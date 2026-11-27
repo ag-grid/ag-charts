@@ -57,6 +57,7 @@ interface EventMap {
     'pressed-settings': { sourceEvent: Event };
     'pressed-lock': { locked: boolean };
     'pressed-move': null;
+    'pointer-down': null;
     'pressed-escape': { sourceEvent: KeyboardEvent };
     'hid-overlays': null;
     'saved-color': {
@@ -91,7 +92,7 @@ interface AnnotationOptionsButtonOptions extends _ModuleSupport.ToolbarButtonOpt
 // Appended whenever the toolbar opens from the keyboard, whatever the `buttons` options say, since a keyboard user has
 // no other way to move an annotation.
 const KEYBOARD_ONLY_BUTTONS: AnnotationOptionsButtonOptions[] = [
-    { type: 'button', value: AnnotationOptions.Move, icon: 'move', tooltip: 'toolbarAnnotationsMove' },
+    { type: 'button', value: AnnotationOptions.Move, icon: 'move', tooltip: 'toolbarAnnotationsMove', pressed: false },
 ];
 
 class AnnotationOptionsButtonWidget extends ToolbarButtonWidget {
@@ -176,6 +177,7 @@ export class AnnotationOptionsToolbar {
             // eslint-disable-next-line aglint/widget-boundary -- Widget listeners offer no 'pointerdown' event.
             attachListener(this.toolbar.getElement(), 'pointerdown', (event: PointerEvent) => {
                 this.openOverlayAtPointerDown = event.button === 0 ? this.getOpenOverlay() : undefined;
+                this.events.emit('pointer-down', null);
             }),
             this.toolbar.addListener('keydown', ({ sourceEvent }) => {
                 if (sourceEvent.key === 'Escape') this.events.emit('pressed-escape', { sourceEvent });
@@ -221,6 +223,11 @@ export class AnnotationOptionsToolbar {
 
     public focusFirstButton() {
         this.toolbar.getButtonWidget(0)?.focus();
+    }
+
+    /** Shows the Move button as pressed while the arrow keys move the annotation. */
+    public setMovePressed(pressed: boolean) {
+        this.updateButtonByValue(AnnotationOptions.Move, { pressed });
     }
 
     public focusButton(value: AnnotationOptions) {

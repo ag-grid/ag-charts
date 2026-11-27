@@ -148,9 +148,9 @@ export class Annotations extends AbstractModuleInstance {
         onBlur: () => this.onKeyboardBlur(),
         onActivate: (id) => this.openOptionsWithKeyboard(id),
         onMoveKeyDown: (sourceEvent) => this.onMoveKeyDown(sourceEvent),
-        onMoveKeyUp: (sourceEvent) => this.onKeyUp({ sourceEvent }),
         onMoveEnd: () => this.endMove(),
         onMoveBlur: () => this.onMoveBlur(),
+        onMoveHistoryStep: (step) => this.onMoveHistoryStep(step),
     });
 
     /** The id of the annotation that the arrow keys move after the Move Annotation button is pressed, if any. */
@@ -165,6 +165,8 @@ export class Annotations extends AbstractModuleInstance {
     private isRestoringMemento = false;
     /** Whether a settings dialog is open, so its changes are not yet recorded in the history. */
     private holdsHistory = false;
+    /** Whether an action is recorded in the history at once, rather than after the next update. */
+    private recordsNow = false;
 
     constructor(private readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>) {
         super();
@@ -183,6 +185,7 @@ export class Annotations extends AbstractModuleInstance {
             ctx.annotationManager?.setEditingProbe(() => this.isEditing()),
             // An undo or redo steps over the settings dialog's changes, so it applies them first, as one step.
             this.ctx.historyManager.onBeforeStep(() => this.applySettingsDialog()),
+            this.ctx.historyManager.onBeforeStep(() => this.recordMove()),
             ctx.chartState.observe((get) => {
                 const opts = get('options', 'annotations');
                 const enabled = opts?.enabled ?? false;
@@ -656,6 +659,7 @@ export class Annotations extends AbstractModuleInstance {
                 this.reset();
             }),
             optionsToolbar.events.on('pressed-move', () => this.startMove()),
+            optionsToolbar.events.on('pointer-down', () => this.stopMove()),
             optionsToolbar.events.on('pressed-escape', ({ sourceEvent }) => this.onOptionsEscape(sourceEvent)),
             optionsToolbar.events.on('pressed-settings', ({ sourceEvent }) => {
                 this.state.transition('toolbarPressSettings', {
@@ -990,6 +994,12 @@ export class Annotations extends AbstractModuleInstance {
         // Suppress history records caused by side-effects of restoring a memento (undo/redo) — recording them
         // would truncate the redo stack. Likewise, the changes of a settings dialog that has yet to be applied.
         if (this.isRestoringMemento || this.holdsHistory) return;
+
+        if (this.recordsNow) {
+            this.ctx.annotationManager.updateData(this.annotationData.map(serialiseAnnotation) as AgAnnotation[]);
+            this.recordNow(label, types);
+            return;
+        }
 
         this.postUpdateFns.push(() => this.recordNow(label, types));
     }
@@ -1442,7 +1452,7 @@ export class Annotations extends AbstractModuleInstance {
     }
 
     private updateDOMProxy(context: AnnotationContext, seriesRect: BBox, showAnnotations: boolean) {
-        const { domProxy, optionsToolbar, movingId, ctx } = this;
+        const { domProxy, optionsToolbar, ctx } = this;
         if (!showAnnotations) {
             domProxy.clear();
             ctx.annotationManager?.setAnnouncedCount(0);
@@ -1470,7 +1480,7 @@ export class Annotations extends AbstractModuleInstance {
                 id: datum.id,
                 label: describeAnnotation(datum, context),
                 bbox,
-                expanded: index === active && movingId == null,
+                expanded: index === active,
                 selected: index === active,
             });
         });
@@ -1566,15 +1576,14 @@ export class Annotations extends AbstractModuleInstance {
         this.optionsToolbar.setAnchorScene(node);
     }
 
-    /** Escape closes a toolbar opened from the keyboard and returns focus to the annotation's list item. */
+    /**
+     * Escape closes the toolbar and returns focus to the annotation's list item, also when a pointer opened the
+     * toolbar, which hands the annotation over to the keyboard.
+     */
     private onOptionsEscape(sourceEvent: KeyboardEvent) {
-        // TODO: the design wants this for a toolbar opened by a pointer click too, which hands the annotation over
-        // to the keyboard. Decide whether to support that before extending it.
-        if (!this.state.isKeyboardSelected()) return;
-
         const active = this.state.getActive();
         const datum = active == null ? undefined : this.annotationData.at(active);
-        if (datum == null) return;
+        if (datum == null || !this.domProxy.isListed(datum.id)) return;
 
         sourceEvent.preventDefault();
         this.cancel();
@@ -1589,7 +1598,7 @@ export class Annotations extends AbstractModuleInstance {
 
         this.movingId = datum.id;
         this.keyboardFocusId = datum.id;
-        this.optionsToolbar.hide();
+        this.optionsToolbar.setMovePressed(true);
         this.domProxy.startMove(datum.id);
         this.update();
     }
@@ -1609,21 +1618,54 @@ export class Annotations extends AbstractModuleInstance {
         }
     }
 
+    /** Ends the move, keeping it as one action in the history, without moving the focus. */
     private stopMove() {
+        if (this.movingId == null) return;
         this.movingId = undefined;
         this.domProxy.stopMove();
+        this.optionsToolbar.setMovePressed(false);
         this.state.transition('translateEnd');
     }
 
-    /** Escape ends the move, keeping it, and returns focus to the Move button of the toolbar. */
+    /** Ends the move, keeping it, and returns focus to the Move button of the toolbar. */
     private endMove() {
-        const active = this.state.getActive();
         this.stopMove();
-        if (active == null) return;
-
-        this.showOptionsToolbar(active);
         this.optionsToolbar.focusButton(AnnotationOptions.Move);
         this.update();
+    }
+
+    /** Records the moves made so far, at once, as an undo or redo steps over them next. The move goes on. */
+    private recordMove() {
+        if (this.movingId == null) return;
+        this.recordsNow = true;
+        try {
+            this.state.transition('translateEnd');
+        } finally {
+            this.recordsNow = false;
+        }
+    }
+
+    private onMoveHistoryStep(step: 'undo' | 'redo') {
+        const id = this.movingId;
+        const { historyManager, localeManager } = this.ctx;
+        const stepped = step === 'undo' ? historyManager.undo() : historyManager.redo();
+        if (!stepped || id == null) return;
+
+        const active = this.state.getActive();
+        const datum = active == null ? undefined : this.annotationData.at(active);
+        if (datum?.id !== id) {
+            // Restoring a different number of annotations deselects the moving one, which ends the move.
+            this.stopMove();
+            this.domProxy.focus(id);
+            return;
+        }
+
+        const context = this.getAnnotationContext();
+        if (context == null) return;
+
+        const description = describeAnnotation(datum, context);
+        const key = step === 'undo' ? 'ariaAnnounceAnnotationUndo' : 'ariaAnnounceAnnotationRedo';
+        this.domProxy.announceMove(localeManager.t(key, { description }));
     }
 
     /** Leaving the annotation while it moves, such as with Tab, keeps the move and deselects the annotation. */

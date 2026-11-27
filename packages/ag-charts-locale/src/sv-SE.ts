@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_SV_SE: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anteckning ${type}',
     ariaLabelAnnotationRange: '${start} till ${end}',
     ariaLabelMovingAnnotation: 'Flyttar anteckning',
+    ariaAnnounceAnnotationUndo: 'Ångra, ${description}',
+    ariaAnnounceAnnotationRedo: 'Gör om, ${description}',
     ariaLabelAnnotationsToolbar: 'Anteckningar',
     ariaLabelColor: 'Färg',
     ariaLabelColorPicker: 'Färgväljare',

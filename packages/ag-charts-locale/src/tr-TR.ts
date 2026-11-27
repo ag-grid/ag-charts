@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_TR_TR: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} ek açıklaması',
     ariaLabelAnnotationRange: '${start} ile ${end} arası',
     ariaLabelMovingAnnotation: 'Ek açıklama taşınıyor',
+    ariaAnnounceAnnotationUndo: 'Geri al, ${description}',
+    ariaAnnounceAnnotationRedo: 'Yinele, ${description}',
     ariaLabelAnnotationsToolbar: 'Ek Açıklamalar',
     ariaLabelColor: 'Renk',
     ariaLabelColorPicker: 'Renk seçici',

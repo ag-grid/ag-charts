@@ -506,12 +506,11 @@ describe('Annotations keyboard navigation', () => {
     });
 
     describe('Move Annotation', () => {
-        it('hides the toolbar and hands the arrow keys to the annotation', async () => {
+        it('hands the arrow keys to the annotation', async () => {
             await prepareChart([{ type: 'horizontal-line', value: 50 }]);
 
             await startMove();
 
-            expect(toolbarPopover()).toBeNull();
             const handle = activeElement();
             expect(handle?.textContent).toBe('Moving annotation');
             const description = body().querySelector(`#${handle?.getAttribute('aria-describedby')}`);

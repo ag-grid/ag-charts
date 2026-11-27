@@ -67,6 +67,10 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaLabelAnnotationRange: '${start} to ${end}',
     // Screen reader text for an annotation that the arrow keys move, before the first move
     ariaLabelMovingAnnotation: 'Moving annotation',
+    // Screen reader announcement when undo is used while the arrow keys move an annotation, such as 'Undo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationUndo: 'Undo, ${description}',
+    // Screen reader announcement when redo is used while the arrow keys move an annotation, such as 'Redo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationRedo: 'Redo, ${description}',
     // Screen reader text for the color-code label in the picker dialog
     ariaLabelColor: 'Color',
     // Screen reader text for the color picker dialog

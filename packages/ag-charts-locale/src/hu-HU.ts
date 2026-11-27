@@ -48,6 +48,8 @@ export const AG_CHARTS_LOCALE_HU_HU: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} jelölés',
     ariaLabelAnnotationRange: '${start} és ${end} között',
     ariaLabelMovingAnnotation: 'Jelölés mozgatása folyamatban',
+    ariaAnnounceAnnotationUndo: 'Visszavonás, ${description}',
+    ariaAnnounceAnnotationRedo: 'Ismétlés, ${description}',
     ariaLabelAnnotationsToolbar: 'Megjegyzések',
     ariaLabelColor: 'Szín',
     ariaLabelColorPicker: 'Színválasztó',

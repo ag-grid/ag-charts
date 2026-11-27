@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_AR_EG: Record<string, string> = {
     ariaLabelAnnotation: '${description}، تعليق توضيحي ${type}',
     ariaLabelAnnotationRange: '${start} إلى ${end}',
     ariaLabelMovingAnnotation: 'جارٍ نقل التعليق التوضيحي',
+    ariaAnnounceAnnotationUndo: 'تراجع، ${description}',
+    ariaAnnounceAnnotationRedo: 'إعادة، ${description}',
     ariaLabelAnnotationsToolbar: '"التعليقات التوضيحية"',
     ariaLabelColor: 'لون',
     ariaLabelColorPicker: 'منتقي الألوان',

@@ -46,6 +46,8 @@ export const AG_CHARTS_LOCALE_MS_MY: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotasi ${type}',
     ariaLabelAnnotationRange: '${start} hingga ${end}',
     ariaLabelMovingAnnotation: 'Mengalihkan anotasi',
+    ariaAnnounceAnnotationUndo: 'Buat asal, ${description}',
+    ariaAnnounceAnnotationRedo: 'Buat semula, ${description}',
     ariaLabelColor: 'Warna',
     ariaLabelColorPicker: 'Pemilih warna',
     ariaLabelColorPickerAlpha: 'Ketelusan',
