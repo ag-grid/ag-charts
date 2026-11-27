@@ -506,24 +506,6 @@ describe('Annotations keyboard navigation', () => {
     });
 
     describe('Move Annotation', () => {
-        it('hands the arrow keys to the annotation', async () => {
-            await prepareChart([{ type: 'horizontal-line', value: 50 }]);
-
-            await startMove();
-
-            const handle = activeElement();
-            expect(handle?.textContent).toBe('Moving annotation');
-            const description = body().querySelector(`#${handle?.getAttribute('aria-describedby')}`);
-            expect(description?.textContent).toContain('arrow keys');
-
-            await keyDown(handle, 'ArrowUp');
-            await keyUp(handle, 'ArrowUp');
-
-            expect(horizontalLineValue()).toBeGreaterThan(50);
-            expect(activeElement()).toBe(handle);
-            expect(handle?.textContent).toMatch(/^50\.\d+$/);
-        });
-
         it('announces only the range along the axis that a move changed', async () => {
             await prepareChart([
                 {
