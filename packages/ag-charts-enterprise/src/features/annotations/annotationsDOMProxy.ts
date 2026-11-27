@@ -167,6 +167,8 @@ export class AnnotationsDOMProxy {
     /** Hides the mover without moving the focus, which the caller must move on. */
     stopMove() {
         this.movingId = undefined;
+        // The next move may be of an annotation at another angle, which the mover would show until it updates.
+        this.dom?.mover.setRotation(undefined);
         this.dom?.mover.setHidden(true);
     }
 
@@ -292,9 +294,12 @@ export class AnnotationsDOMProxy {
 }
 
 function getButtonBounds({ bbox, rotatedBox }: AnnotationsDOMProxyItem, seriesRect: BBox) {
-    if (rotatedBox != null) {
-        const { x, y, width, height, angle } = clipRotatedBox(rotatedBox, seriesRect);
-        return { bounds: getMinFocusBox(x, y, x + width, y + height, seriesRect), angle };
+    const clipped = rotatedBox == null ? undefined : clipRotatedBox(growToMinFocusSize(rotatedBox), seriesRect);
+    // A box too short to see once clipped, such as a channel zoomed in until it is wider than the series area,
+    // falls back to the axis-aligned box.
+    if (clipped != null && clipped.width >= MIN_FOCUS_SIZE) {
+        const { x, y, width, height, angle } = clipped;
+        return { bounds: new BBox(x - seriesRect.x, y - seriesRect.y, width, height), angle };
     }
 
     const x1 = Math.max(bbox.x, seriesRect.x);
@@ -311,6 +316,12 @@ function getMinFocusBox(x1: number, y1: number, x2: number, y2: number, seriesRe
     const x = (x1 + x2 - width) / 2 - seriesRect.x;
     const y = (y1 + y2 - height) / 2 - seriesRect.y;
     return new BBox(x, y, width, height);
+}
+
+/** Thickens a rotated box about its centre to the minimum size, before it is clipped, so it stays clipped. */
+function growToMinFocusSize(box: RotatedBox): RotatedBox {
+    if (box.height >= MIN_FOCUS_SIZE) return box;
+    return { ...box, y: box.y - (MIN_FOCUS_SIZE - box.height) / 2, height: MIN_FOCUS_SIZE };
 }
 
 function setRotation(widget: ButtonWidget, angle: number | undefined, { width, height }: BBox) {

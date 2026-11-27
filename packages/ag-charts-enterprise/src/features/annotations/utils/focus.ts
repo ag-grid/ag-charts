@@ -27,43 +27,57 @@ export function fitRotatedBox(points: Point[], angle: number, thickness = 0): Ro
 }
 
 /**
- * Shortens a rotated box along its length to the part whose centre line lies inside `rect`, as a long or extended
- * line would otherwise put the focus indicator outside the series area. The box is unchanged if its centre line
- * misses `rect`.
+ * Shortens a rotated box along its length to the part that lies inside `rect`, as a long, extended or zoomed
+ * annotation would otherwise put the focus indicator outside the series area. Both long edges of the result lie
+ * inside `rect`. `undefined` if no part of the box at its full height fits in `rect`.
  */
-export function clipRotatedBox(box: RotatedBox, rect: BoxBounds): RotatedBox {
+export function clipRotatedBox(box: RotatedBox, rect: BoxBounds): RotatedBox | undefined {
     const { width, height, angle } = box;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const startX = box.x + width / 2 - (cos * width) / 2;
-    const startY = box.y + height / 2 - (sin * width) / 2;
+    const centreX = box.x + width / 2;
+    const centreY = box.y + height / 2;
+    const startX = centreX - (cos * width) / 2;
+    const startY = centreY - (sin * width) / 2;
+    const acrossX = (-sin * height) / 2;
+    const acrossY = (cos * height) / 2;
 
-    // Liang-Barsky, with `t` running from 0 to 1 along the centre line.
+    const near = clipSegment(startX - acrossX, startY - acrossY, cos * width, sin * width, rect);
+    const far = clipSegment(startX + acrossX, startY + acrossY, cos * width, sin * width, rect);
+    if (near == null || far == null) return;
+    const t0 = Math.max(near[0], far[0]);
+    const t1 = Math.min(near[1], far[1]);
+    if (t0 >= t1) return;
+
+    const t = (t0 + t1) / 2;
+    const x = startX + cos * width * t;
+    const y = startY + sin * width * t;
+    return toRotatedBox(x * cos + y * sin, y * cos - x * sin, width * (t1 - t0), height, angle);
+}
+
+/**
+ * The part of the segment from (`x`, `y`) along (`dx`, `dy`) that lies inside `rect`, as fractions of its length
+ * (Liang-Barsky). `undefined` if it misses `rect`.
+ */
+function clipSegment(x: number, y: number, dx: number, dy: number, rect: BoxBounds): [number, number] | undefined {
     let t0 = 0;
     let t1 = 1;
-    const edges: [number, number][] = [
-        [-cos * width, startX - rect.x],
-        [cos * width, rect.x + rect.width - startX],
-        [-sin * width, startY - rect.y],
-        [sin * width, rect.y + rect.height - startY],
+    const edges = [
+        [-dx, x - rect.x],
+        [dx, rect.x + rect.width - x],
+        [-dy, y - rect.y],
+        [dy, rect.y + rect.height - y],
     ];
     for (const [p, q] of edges) {
         if (p === 0) {
-            if (q < 0) return box;
+            if (q < 0) return;
         } else if (p < 0) {
             t0 = Math.max(t0, q / p);
         } else {
             t1 = Math.min(t1, q / p);
         }
     }
-    if (t0 >= t1) return box;
-
-    const centre = (t0 + t1) / 2;
-    const centreX = startX + cos * width * centre;
-    const centreY = startY + sin * width * centre;
-    const u = centreX * cos + centreY * sin;
-    const v = centreY * cos - centreX * sin;
-    return toRotatedBox(u, v, width * (t1 - t0), height, angle);
+    return t0 < t1 ? [t0, t1] : undefined;
 }
 
 /** Builds the box from its centre (`u`, `v`) and size in the rotated frame. */

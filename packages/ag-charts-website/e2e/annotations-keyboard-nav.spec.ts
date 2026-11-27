@@ -657,6 +657,32 @@ test.describe('annotations keyboard focus visuals', () => {
         await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-channel.png');
     });
 
+    test('a focused channel zoomed in until it is wider than the chart keeps its focus box in the series area', async ({
+        page,
+    }) => {
+        await updateChart(page, { zoom: { enabled: true } });
+        await setAnnotations(page, [CHANNEL]);
+        await tabToAnnotations(page);
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+
+        // Only the channel's top line crosses this view; the line midway between its lines runs below it.
+        const state = await getChartState(page);
+        await setChartState(page, {
+            ...state,
+            zoom: { ratioX: { start: 0.4, end: 0.6 }, ratioY: { start: 0.56, end: 0.76 } },
+        });
+
+        await expect(item).toBeFocused();
+        const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+        const focusBox = (await item.boundingBox())!;
+        expect(focusBox.x).toBeGreaterThanOrEqual(seriesArea.x - 1);
+        expect(focusBox.y).toBeGreaterThanOrEqual(seriesArea.y - 1);
+        expect(focusBox.x + focusBox.width).toBeLessThanOrEqual(seriesArea.x + seriesArea.width + 1);
+        expect(focusBox.y + focusBox.height).toBeLessThanOrEqual(seriesArea.y + seriesArea.height + 1);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-zoomed-channel.png');
+    });
+
     test('a focused Note shows its text', async ({ page }) => {
         await setAnnotations(page, [COMMENT, NOTE]);
         const icon = await toPagePoint(page, NOTE);
