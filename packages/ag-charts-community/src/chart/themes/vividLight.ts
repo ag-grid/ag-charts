@@ -36,7 +36,7 @@ export class VividLight extends ChartTheme {
             fillsFallback: Object.values(VIVID_FILLS),
             strokes: VIVID_STROKES,
             sequentialColors: getSequentialColors(VIVID_FILLS),
-            divergingColors: [VIVID_FILLS.ORANGE, VIVID_FILLS.YELLOW, VIVID_FILLS.GREEN],
+            colorScaleFills: [VIVID_FILLS.ORANGE, VIVID_FILLS.YELLOW, VIVID_FILLS.GREEN],
             hierarchyColors: [],
             secondSequentialColors: [
                 '#0083ff',

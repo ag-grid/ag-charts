@@ -36,7 +36,7 @@ export class MaterialDark extends DarkTheme {
             fillsFallback: Object.values(MATERIAL_DARK_FILLS),
             strokes: MATERIAL_DARK_STROKES,
             sequentialColors: getSequentialColors(MATERIAL_DARK_FILLS),
-            divergingColors: [MATERIAL_DARK_FILLS.ORANGE, MATERIAL_DARK_FILLS.YELLOW, MATERIAL_DARK_FILLS.GREEN],
+            colorScaleFills: [MATERIAL_DARK_FILLS.ORANGE, MATERIAL_DARK_FILLS.YELLOW, MATERIAL_DARK_FILLS.GREEN],
             // hierarchyColors: [],
             secondSequentialColors: [
                 '#2196f3', // 500

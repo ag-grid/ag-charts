@@ -1,4 +1,4 @@
-import { SAFE_RANGE2_OPERATION, deepClone, jsonWalk, undocumentedThemeOptions } from 'ag-charts-core';
+import { deepClone, jsonWalk, undocumentedThemeOptions } from 'ag-charts-core';
 import type { AgColorScale, ExtensibleSeriesTheme, WithThemeParams } from 'ag-charts-types';
 
 export const MAP_THEME_DEFAULTS: ExtensibleSeriesTheme<'map-shape' | 'map-line' | 'map-marker'> = {
@@ -32,17 +32,6 @@ export function applyMapPalette<T extends object>(object: T): T {
 }
 
 export const MAP_COLOR_SCALE_THEME: WithThemeParams<AgColorScale> = {
-    fills: {
-        $map: [
-            { color: { $value: '$1' } },
-            {
-                $if: [
-                    { $eq: [{ $mapPalette: 'type' }, 'inbuilt'] },
-                    { $mapPalette: 'divergingColors' },
-                    applyMapPalette(SAFE_RANGE2_OPERATION),
-                ],
-            },
-        ],
-    },
+    fills: { $map: [{ color: { $value: '$1' } }, { $mapPalette: 'colorScaleFills' }] },
     mode: 'continuous',
 };
