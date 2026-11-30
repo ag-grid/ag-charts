@@ -3,7 +3,11 @@ import { getStyleInsertionCheck } from './style-insertion-check';
 
 const PAGE_URL = 'http://style-insertion-check.test/';
 
-const cases: { name: string; insert: () => void | Promise<void>; expected: { id: string; scope: string; count: number }[] }[] = [
+const cases: {
+    name: string;
+    insert: () => void | Promise<void>;
+    expected: { id: string; scope: string; count: number }[];
+}[] = [
     {
         name: 'a stylesheet inserted twice into the document head',
         insert: () => {
