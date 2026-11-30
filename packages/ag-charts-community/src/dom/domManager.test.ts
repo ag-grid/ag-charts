@@ -710,7 +710,7 @@ describe('DOMManager', () => {
                     inHead: ['ag-charts-community'],
                 },
                 {
-                    name: 'keeps the in-tree copy when moved into an attached container inside a shadow root',
+                    name: 'drops the in-tree copy for one on the shadow root when moved into a container inside one',
                     mount: () => {
                         const { component, shadow, container } = buildShadowTree();
                         return { target: container, root: shadow, host: component };
@@ -726,6 +726,7 @@ describe('DOMManager', () => {
                 dm.updateContainer();
 
                 expect(idsIn(root)).toEqual(inTree);
+                expect(styleCount(target)).toBe(0);
                 expect(idsIn(doc.head)).toEqual(inHead);
                 dm.destroy();
                 host.remove();
@@ -1163,10 +1164,9 @@ describe('DOMManager', () => {
             expect(shadowB.querySelector(styleSelector)).not.toBeNull();
             expect(shadowB.querySelector('style[data-ag-charts="ag-charts-community"]')).not.toBeNull();
             expect(doc.head.querySelector('style[data-ag-charts]')).toBeNull();
-            // Shadow-root styles live inside the wrapper; they are dropped and recreated rather than carried
-            // along with it into the new root.
-            expect(containerB.querySelectorAll(styleSelector)).toHaveLength(1);
-            expect(containerB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(shadowB.querySelectorAll(styleSelector)).toHaveLength(1);
+            expect(shadowB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(containerB.querySelector('style[data-ag-charts]')).toBeNull();
         });
 
         it('applies a deferred move through setContainer() and the flush', async () => {
@@ -1280,6 +1280,166 @@ describe('DOMManager', () => {
 
             expect(lightContainer.querySelectorAll('div[data-variable-name]')).toHaveLength(0);
             expect(lightContainer.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+        });
+    });
+
+    describe('when several charts share a shadow root', () => {
+        const IDS = ['ag-charts-community', 'ag-charts-enterprise'];
+        const copies = (root: ParentNode, id: string) => root.querySelectorAll(`style[data-ag-charts="${id}"]`).length;
+        const copyCounts = (root: ParentNode) => IDS.map((id) => copies(root, id));
+
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => {
+            vi.useRealTimers();
+            vi.restoreAllMocks();
+        });
+
+        const createChart = (container: HTMLElement, mode: 'normal' | 'minimal' = 'normal') => {
+            const dm = new DOMManager(eventsHub, undefined, doc, container, undefined, undefined, mode);
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            return dm;
+        };
+
+        const moveTo = (dm: DOMManager, container: HTMLElement) => {
+            dm.setContainer(container);
+            dm.updateContainer();
+        };
+
+        const setup = (count = 3) => {
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: count }, () => outer.appendChild(doc.createElement('div')));
+            return { component, shadow, outer, containers, charts: containers.map((c) => createChart(c)) };
+        };
+
+        it.each([
+            { name: 'normal-mode charts', mode: 'normal' as const, createDetached: false },
+            { name: 'minimal-mode charts', mode: 'minimal' as const, createDetached: false },
+            { name: 'minimal-mode charts created detached and placed once sized', mode: 'minimal' as const, createDetached: true },
+        ])('holds one copy per stylesheet in the shadow root for $name', ({ mode, createDetached }) => {
+            const deliverSize = captureSizeCallbacks();
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: 3 }, () => doc.createElement('div'));
+            if (!createDetached) outer.append(...containers);
+            const charts = containers.map((c) => createChart(c, mode));
+            if (createDetached) {
+                outer.append(...containers);
+                deliverSize({ width: 200, height: 30 });
+            }
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            expect(copyCounts(outer)).toEqual([0, 0]);
+            expect(copyCounts(doc.head)).toEqual([0, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it.each([
+            { name: 'destroyed', leave: (dm: DOMManager) => dm.destroy(), newRoot: () => undefined },
+            {
+                name: 'moved to the light DOM',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const target = doc.body.appendChild(doc.createElement('div'));
+                    return { target, root: doc.head, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to another shadow root',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const { shadow, container } = buildShadowTree();
+                    return { target: container, root: shadow, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to a detached container',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    // Each chart in a detached container holds its own copy until attached.
+                    const target = doc.createElement('div');
+                    return { target, root: target, expected: [3, 3] };
+                },
+            },
+        ])('keeps the copy until the last chart is $name', ({ leave, newRoot }) => {
+            const { component, shadow, charts } = setup();
+            const [last, ...others] = charts;
+            const destination = newRoot();
+
+            for (const dm of others) leave(dm, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            leave(last, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            if (destination) {
+                expect(copyCounts(destination.root)).toEqual(destination.expected);
+            }
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('keeps the same copy when a chart moves within the shadow root', () => {
+            const { component, shadow, outer, charts } = setup(1);
+            const copy = shadow.querySelector('style[data-ag-charts="ag-charts-community"]');
+
+            moveTo(charts[0], outer.appendChild(doc.createElement('div')));
+
+            expect(shadow.querySelector('style[data-ag-charts="ag-charts-community"]')).toBe(copy);
+            expect(copy?.parentNode).toBe(shadow);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('removes a stylesheet only once every chart has removed it', () => {
+            const { component, shadow, charts } = setup(2);
+
+            charts[0].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            charts[1].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('removes the copy on destroy however often the chart re-added the stylesheet', () => {
+            const { component, shadow, charts } = setup(1);
+            for (let i = 0; i < 5; i++) {
+                charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            }
+
+            charts[0].destroy();
+
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            component.remove();
+        });
+
+        it('puts the copy back when something else removed it', () => {
+            const { component, shadow, charts } = setup(1);
+            shadow.querySelector('style[data-ag-charts="ag-charts-enterprise"]')?.remove();
+
+            charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('reuses a copy it did not create and leaves it in place', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 1]);
+            expect(existing.parentNode).toBe(shadow);
+            component.remove();
         });
     });
 
