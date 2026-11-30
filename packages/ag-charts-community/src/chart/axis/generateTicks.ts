@@ -278,13 +278,15 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             fit.overlapCount ??= countOverlaps(candidate, rotationIndex, Infinity);
             return fit.overlapCount;
         },
-        // Fixed ticks are only thinned where their labels actually overlap, never to keep the threshold.
+        // Fixed ticks are only thinned where their labels overlap past any allowance, never to keep a gap.
         clearStride: (candidate: TickData, rotationIndex: number) => {
             const { ticks } = fitAt(candidate, rotationIndex).tickData;
-            if (countLabelOverlaps(ticks, rotationIndex, 1, 0) === 0) return 1;
+            const spacing = Math.min(0, spacingAt(labelFrame(rotationIndex).rotation));
+            if (countLabelOverlaps(ticks, rotationIndex, 1, spacing) === 0) return 1;
             const labelCount = ticks.filter(isStridedLabel).length;
             for (let stride = 2; stride < labelCount; stride++) {
-                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1, 0) === 0) return stride;
+                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1, spacing) === 0)
+                    return stride;
             }
             return Math.max(1, labelCount);
         },

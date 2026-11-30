@@ -1931,6 +1931,33 @@ describe('CartesianAxis', () => {
             }
         });
 
+        it('thins fixed ticks only as far as a negative threshold requires', async () => {
+            chart = await createChart({
+                data: [0, 100].map((x) => ({ x, y: x })),
+                axes: {
+                    x: {
+                        type: 'number',
+                        position: 'bottom',
+                        interval: { step: 10 },
+                        label: {
+                            rotation: [0],
+                            collision: { threshold: -60 },
+                            formatter: ({ value }) => `Quite a wide axis label for item ${value}`,
+                        },
+                    },
+                    y: { type: 'number', position: 'right' },
+                },
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            });
+
+            // Neighbours overlap by more than 60px; every other label overlaps by less.
+            const values = getAxisLabelNodes(chart, 'bottom').map((node) =>
+                Number(/\d+$/.exec(getLabelText(node))![0])
+            );
+            expect(values.length).toBeGreaterThan(1);
+            expect(values.slice(1).map((value, i) => value - values[i])).toEqual(values.slice(1).map(() => 20));
+        });
+
         it('measures turned end labels as drawn before hiding them', async () => {
             const first = 'Opening balance';
             chart = await createChart({
