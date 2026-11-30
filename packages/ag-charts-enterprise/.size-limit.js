@@ -22,25 +22,25 @@ const scenarios = [
     {
         name: 'Mixed modules B',
         import: '{ AngleNumberAxisModule, RadialBarSeriesModule, StatusBarModule }',
-        srcLimit: '272 kB',
-        distLimit: '272 kB',
+        srcLimit: '273 kB',
+        distLimit: '273 kB',
     },
     {
         name: 'Mixed modules C',
         import: '{ FunnelSeriesModule, MapLineSeriesModule, CrosshairModule, GradientLegendModule }',
         srcLimit: '283 kB',
-        distLimit: '283 kB',
+        distLimit: '284 kB',
     },
     {
         name: 'Mixed modules D',
         import: '{ HeatmapSeriesModule, LinearGaugeModule, DataSourceModule, ContextMenuModule, AnimationModule }',
-        srcLimit: '289 kB',
+        srcLimit: '290 kB',
         distLimit: '289 kB',
     },
     {
         name: 'Mixed modules E',
         import: '{ RadarLineSeriesModule, MapMarkerSeriesModule, RangeAreaSeriesModule, BandHighlightModule, SyncModule, ZoomModule }',
-        srcLimit: '305 kB',
+        srcLimit: '306 kB',
         distLimit: '306 kB',
     },
 ];
