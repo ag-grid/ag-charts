@@ -23,7 +23,7 @@ type StyleInsertionAllowance =
       };
 
 /** Every known exception to the one-insertion-per-scope rule, each with the reason it is by design or tolerated. */
-export const STYLE_INSERTION_ALLOWLIST: StyleInsertionAllowance[] = [
+const STYLE_INSERTION_ALLOWLIST: StyleInsertionAllowance[] = [
     {
         kind: 'per-chart-in-shadow-root',
         reason: 'DOMManager.addStyles puts one copy in each chart in a shadow root, as the document head is outside it, so a shadow root is counted per parent element (see sparkline-detached-styles.spec.ts).',
