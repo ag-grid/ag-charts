@@ -102,7 +102,7 @@ interface Edges {
     readonly moved: Uint8Array;
 }
 
-interface Join {
+export interface Join {
     /** Points between the two edges: the first ends the incoming edge, the last starts the outgoing one. */
     readonly points: number[];
     /** How far the incoming unmoved edge is trimmed at its end (negative: extended). */
@@ -119,12 +119,8 @@ interface StackEntry {
     endSlide: number;
 }
 
-/**
- * Edges in the canonical walk direction: the fill is on the left of every edge. A ring wound the other way is walked
- * backwards, edge `j` being the source's edge `m - 1 - j` reversed, so that the removal pass sees the same sequence
- * whichever way the source is wound.
- */
-function buildEdges(points: readonly Position[], sourceMoved: Uint8Array, fillLeft: boolean): Edges {
+/** Edges walked with the fill on the left; a ring wound the other way is walked backwards, so winding doesn't matter. */
+export function buildEdges(points: readonly Position[], sourceMoved: Uint8Array, fillLeft: boolean): Edges {
     const m = points.length;
     const edges: Edges = {
         sx: new Float64Array(m),
@@ -168,11 +164,7 @@ function edgeSortsBefore(g: Edges, a: number, b: number): boolean {
     return g.ey[a] < g.ey[b];
 }
 
-/**
- * The edge the removal pass starts from, which it doesn't remove while it judges its neighbours. An unmoved edge is
- * never removed, so it is preferred. The choice is by coordinates, not by position in the ring, so the result is the
- * same whichever vertex the ring starts at.
- */
+/** The edge the removal pass starts from: an unmoved one if any, picked by coordinates so the start vertex doesn't matter. */
 function findAnchor(g: Edges): number {
     const m = g.moved.length;
     let unmoved = -1;
@@ -208,11 +200,19 @@ function bevelJoin(qax: number, qay: number, qbx: number, qby: number): Join {
 }
 
 /**
+ * Whether an unmoved edge of length `len` can take a `slide` at one end (positive: trimmed, negative: extended) while
+ * the other end is slid by `otherSlide`. Either slide is capped at `2·(h + s)`; the edge's drawn length stays above 0.
+ */
+function slideFits(slide: number, otherSlide: number, len: number, cap: number): boolean {
+    return Math.abs(slide) <= cap && slide + otherSlide <= len;
+}
+
+/**
  * Meets edge `a` and the following edge `b` at their shared vertex (or, after edges between them were removed, at the
  * end of `a` and the start of `b`). A mitre where both edges are moved, a slide along the unmoved edge where one is.
  * Past the caps, a bevel or a square step at the original vertex.
  */
-function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, bEndSlide: number, d: number): Join {
+export function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, bEndSlide: number, d: number): Join {
     const vax = g.ex[a];
     const vay = g.ey[a];
     const vbx = g.sx[b];
@@ -246,7 +246,7 @@ function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, bEndSlid
         const m = intersect(qax, qay, g.tx[a], g.ty[a], vbx, vby, g.tx[b], g.ty[b]);
         if (m != null) {
             const slide = (m[0] - vbx) * g.tx[b] + (m[1] - vby) * g.ty[b];
-            if (Math.abs(slide) <= cap && slide <= g.len[b] - bEndSlide) {
+            if (slideFits(slide, bEndSlide, g.len[b], cap)) {
                 return { points: m, endSlide: 0, startSlide: slide };
             }
         }
@@ -257,7 +257,7 @@ function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, bEndSlid
         const m = intersect(vax, vay, g.tx[a], g.ty[a], qbx, qby, g.tx[b], g.ty[b]);
         if (m != null) {
             const slide = (vax - m[0]) * g.tx[a] + (vay - m[1]) * g.ty[a];
-            if (Math.abs(slide) <= cap && slide + aStartSlide <= g.len[a]) {
+            if (slideFits(slide, aStartSlide, g.len[a], cap)) {
                 return { points: m, endSlide: slide, startSlide: 0 };
             }
         }
@@ -269,12 +269,7 @@ function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, bEndSlid
     if (m != null) {
         const endSlide = (vax - m[0]) * g.tx[a] + (vay - m[1]) * g.ty[a];
         const startSlide = (m[0] - vbx) * g.tx[b] + (m[1] - vby) * g.ty[b];
-        if (
-            Math.abs(endSlide) <= cap &&
-            Math.abs(startSlide) <= cap &&
-            endSlide + aStartSlide <= g.len[a] &&
-            startSlide <= g.len[b] - bEndSlide
-        ) {
+        if (slideFits(endSlide, aStartSlide, g.len[a], cap) && slideFits(startSlide, bEndSlide, g.len[b], cap)) {
             return { points: m, endSlide, startSlide };
         }
     }

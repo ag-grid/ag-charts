@@ -41,8 +41,11 @@ import { MapShapeGapIndex } from './mapShapeGapIndex';
 import {
     type GapInsetEdge,
     type GapInsetTrace,
+    type Join,
+    buildEdges,
     insetGapRing,
     insetPolygonRings,
+    joinEdges,
     simplifyGapRing,
 } from './polygonGapInset';
 
@@ -121,6 +124,11 @@ function windingNumber(rings: readonly Position[][], [px, py]: Position): number
         }
     }
     return winding;
+}
+
+/** Rotates an open ring, as `insetGapRing` takes it, to start `shift` vertices on. */
+function rotateOpen(points: readonly Position[], shift: number): Position[] {
+    return rotateRing([...points, points[0]], shift).slice(0, -1);
 }
 
 function keyOf([x, y]: Position): string {
@@ -430,8 +438,7 @@ describe('insetPolygonRings', () => {
             const points = ring as Position[];
             const moved = new Uint8Array(points.length).fill(1);
             const drawn = starts.slice(0, points.length).map((shift) => {
-                const rotated = [...points.slice(shift), ...points.slice(0, shift)];
-                return insetGapRing(rotated, moved, d, true);
+                return insetGapRing(rotateOpen(points, shift), moved, d, true);
             });
 
             expect(drawn[0]).toBeDefined();
@@ -440,8 +447,7 @@ describe('insetPolygonRings', () => {
             }
             // The same ring wound the other way round, which the removal pass walks as the same edges.
             for (const shift of starts.slice(0, points.length)) {
-                const rotated = [...points.slice(shift), ...points.slice(0, shift)];
-                const reversed = insetGapRing([...rotated].reverse(), moved, d, false);
+                const reversed = insetGapRing(rotateOpen(points, shift).reverse(), moved, d, false);
                 expect(vertices(reverseRing(reversed!))).toEqual(vertices(drawn[0]));
             }
         });
@@ -582,6 +588,216 @@ describe('insetPolygonRings', () => {
         });
     });
 
+    describe('joining edges (D-10, D-12, DR2-1)', () => {
+        const d = 2;
+        const cap = 2 * d;
+        type Role = 'start of b' | 'end of a';
+
+        // A join of two edges at their shared vertex, built so that one slide along an unmoved edge is `slide`, the
+        // unmoved edge is `len` long and its other end is already slid by `other` (positive: trimmed, negative:
+        // extended). The fill is on the left, so a positive slide is a convex corner and a negative one a reflex corner.
+        function joinWithSlide(kind: 'a moved' | 'b moved' | 'neither moved', role: Role, c: SlideCase): Join {
+            const { slide, other, len } = c;
+            let points: Position[];
+            let moved: number[];
+            const b = kind === 'neither moved' ? 2 : 1;
+            if (kind === 'a moved') {
+                const theta = Math.asin(d / slide);
+                points = [
+                    [-10, 0],
+                    [0, 0],
+                    [len * Math.cos(theta), len * Math.sin(theta)],
+                ];
+                moved = [1, 0, 0];
+            } else if (kind === 'b moved') {
+                const phi = Math.asin(-d / slide);
+                points = [
+                    [-len * Math.cos(phi), -len * Math.sin(phi)],
+                    [0, 0],
+                    [10, 0],
+                ];
+                moved = [0, 1, 0];
+            } else {
+                // The moved edge between them is gone: `a` ends at the origin, `b` is vertical and meets `a`'s line
+                // `end` along it, `start` along `b`.
+                const [end, start] = role === 'end of a' ? [slide, 0] : [0, slide];
+                const [lenA, lenB] = role === 'end of a' ? [len, 10] : [10, len];
+                points = [
+                    [-lenA, 0],
+                    [0, 0],
+                    [-end, -start],
+                    [-end, -start + lenB],
+                ];
+                moved = [0, 1, 0, 0];
+            }
+            const g = buildEdges(points, Uint8Array.from(moved), true);
+            return role === 'end of a' ? joinEdges(g, 0, b, other, 0, d) : joinEdges(g, 0, b, 0, other, d);
+        }
+
+        interface SlideCase {
+            name: string;
+            slide: number;
+            other: number;
+            len: number;
+            fits: boolean;
+        }
+
+        // The limits on one slide, each just inside and just outside: `2·(h + s)` either way, the edge's own length for
+        // a forward slide, that length less the slide at its other end, and (A2) more than the edge when the other end
+        // was extended. A reflex slide isn't limited by the edge's length.
+        const slideCases: SlideCase[] = [
+            {
+                name: 'a forward slide just inside twice the distance',
+                slide: cap - 0.01,
+                other: 0,
+                len: 100,
+                fits: true,
+            },
+            {
+                name: 'a forward slide just past twice the distance',
+                slide: cap + 0.01,
+                other: 0,
+                len: 100,
+                fits: false,
+            },
+            {
+                name: 'a reflex slide just inside twice the distance',
+                slide: -(cap - 0.01),
+                other: 0,
+                len: 100,
+                fits: true,
+            },
+            {
+                name: 'a reflex slide just past twice the distance',
+                slide: -(cap + 0.01),
+                other: 0,
+                len: 100,
+                fits: false,
+            },
+            { name: 'a forward slide just inside the edge', slide: 2.99, other: 0, len: 3, fits: true },
+            { name: 'a forward slide just past the edge', slide: 3.01, other: 0, len: 3, fits: false },
+            { name: 'a reflex slide on an edge shorter than it', slide: -3, other: 0, len: 0.5, fits: true },
+            { name: 'two forward slides just inside the edge', slide: 2.99, other: 1.5, len: 4.5, fits: true },
+            { name: 'two forward slides just past the edge', slide: 3.01, other: 1.5, len: 4.5, fits: false },
+            {
+                name: 'a forward slide past the edge, the other end extended to make room',
+                slide: 3.5,
+                other: -3,
+                len: 1,
+                fits: true,
+            },
+            {
+                name: 'a forward slide past the edge and the room the other end made',
+                slide: 3.5,
+                other: -3,
+                len: 0.4,
+                fits: false,
+            },
+        ];
+
+        const joins = [
+            ['a moved', 'start of b'],
+            ['b moved', 'end of a'],
+            ['neither moved', 'end of a'],
+            ['neither moved', 'start of b'],
+        ] as const;
+        const table = joins.flatMap(([kind, role]) => slideCases.map((c) => ({ kind, role, c, name: c.name })));
+
+        // A slide of exactly twice the distance, or one that leaves the edge no length, still fits.
+        const exact: SlideCase[] = [
+            { name: 'a forward slide of exactly twice the distance', slide: cap, other: 0, len: 100, fits: true },
+            { name: 'a reflex slide of exactly twice the distance', slide: -cap, other: 0, len: 100, fits: true },
+            { name: 'two slides that use the whole edge', slide: 3, other: 1, len: 4, fits: true },
+        ];
+        const tableExact = (['end of a', 'start of b'] as const).flatMap((role) =>
+            exact.map((c) => ({ kind: 'neither moved' as const, role, c, name: c.name }))
+        );
+
+        it.each([...table, ...tableExact])('$kind, slide at the $role: $name', ({ kind, role, c }) => {
+            const join = joinWithSlide(kind, role, c);
+
+            if (c.fits) {
+                expect(join.points).toHaveLength(2);
+                expect(role === 'end of a' ? join.endSlide : join.startSlide).toBeCloseTo(c.slide, 9);
+                expect(role === 'end of a' ? join.startSlide : join.endSlide).toBe(0);
+            } else {
+                // Past a limit the corner is a square step at the original vertex.
+                expect(join.points).toHaveLength(4);
+                expect([join.endSlide, join.startSlide]).toEqual([0, 0]);
+            }
+        });
+
+        describe('a reflex corner between moved edges, after the edges between them were removed', () => {
+            // `a` ends at (0, 0) and `b` starts at (6, 0): the edge between them is gone. The two offset lines meet
+            // 6.4 from `a`'s end but 2.53 from the segment between the ends.
+            function reflexJoin(angle: number): Join {
+                const tip: Position = [6 + 10 * Math.cos(angle), 10 * Math.sin(angle)];
+                const points: Position[] = [[-10, 0], [0, 0], [6, 0], tip];
+                return joinEdges(buildEdges(points, Uint8Array.from([1, 1, 1, 0]), true), 0, 2, 0, 0, 2.5);
+            }
+
+            it('measures how far the mitre is from the original vertices from the segment between them (D-12)', () => {
+                const join = reflexJoin(-0.3);
+
+                expect(join.points).toHaveLength(2);
+                expect(join.points[0]).toBeCloseTo(6.378, 2);
+                expect(join.points[1]).toBeCloseTo(2.5, 9);
+            });
+
+            it('bevels the corner when the mitre is more than twice the distance from that segment (D-12)', () => {
+                expect(reflexJoin(-2.8).points).toHaveLength(4);
+            });
+
+            it('measures from the segment, not from the end of `b`, when the mitre is near `a`', () => {
+                // `a` rises to (0, 0), and `b` starts at (6, 0): the mitre is at (-0.38, 2.5), 2.53 from the segment
+                // but 6.4 from `b`'s start.
+                const rise = 0.3;
+                const points: Position[] = [
+                    [-10 * Math.cos(rise), -10 * Math.sin(rise)],
+                    [0, 0],
+                    [6, 0],
+                    [16, 0],
+                ];
+                const g = buildEdges(points, Uint8Array.from([1, 1, 1, 0]), true);
+                const join = joinEdges(g, 0, 2, 0, 0, 2.5);
+
+                expect(join.points).toHaveLength(2);
+                expect(join.points[0]).toBeCloseTo(-0.378, 2);
+            });
+        });
+
+        describe('moved edges that meet head on or run parallel', () => {
+            const along = (from: Position, to: Position) => [from, to] as const;
+            const join = (a: readonly [Position, Position], b: readonly [Position, Position]): Join =>
+                joinEdges(buildEdges([a[0], a[1], b[0], b[1]], Uint8Array.from([1, 1, 1, 0]), true), 0, 2, 0, 0, 2);
+
+            it('offsets the shared vertex along the normal when the edges continue in line (D-12)', () => {
+                expect(join(along([-5, 0], [0, 0]), along([0, 0], [5, 0])).points).toEqual([0, 2]);
+            });
+
+            it('bevels a spike that doubles back on itself (D-12)', () => {
+                expect(join(along([-5, 0], [0, 0]), along([0, 0], [-5, 0])).points).toHaveLength(4);
+            });
+
+            it('bevels parallel edges that do not share a vertex (D-12)', () => {
+                expect(join(along([-5, 0], [0, 0]), along([3, 0], [8, 0])).points).toHaveLength(4);
+            });
+
+            it('bevels the corner when the two offset lines meet beyond the range of a number', () => {
+                // Nearly parallel edges, one of them starting 1e308 away: the mitre isn't finite.
+                const points: Position[] = [
+                    [-1e-4, -10],
+                    [0, 0],
+                    [1e308, 0],
+                    [1e308, 10],
+                ];
+                const edges = buildEdges(points, Uint8Array.from([1, 1, 1, 0]), true);
+
+                expect(joinEdges(edges, 0, 2, 0, 0, 2).points).toHaveLength(4);
+            });
+        });
+    });
+
     describe('removal pass', () => {
         // Every edge of the ring is moved, and the needle's edges, which include the one the ring is anchored on,
         // reverse one after another from its tip.
@@ -610,7 +826,7 @@ describe('insetPolygonRings', () => {
                 const expected = vertices([...insetGapRing(ring, moved, d, true)!]);
 
                 for (const shift of [1, 17, 40, ring.length - 1]) {
-                    const rotated = [...ring.slice(shift), ...ring.slice(0, shift)];
+                    const rotated = rotateOpen(ring, shift);
                     expect(vertices(insetGapRing(rotated, moved, d, true))).toEqual(expected);
                     expect(vertices(reverseRing(insetGapRing([...rotated].reverse(), moved, d, false)!))).toEqual(
                         expected
@@ -787,6 +1003,16 @@ describe('insetPolygonRings', () => {
 
             expect(exterior(index, a, 2.8)).toBeDefined();
             expect(exterior(index, a, 2.9)).toBeUndefined();
+        });
+
+        it('draws a polygon down to a drawn area of exactly half a pixel and no less (D-15)', () => {
+            // One shared side, 4 tall and 3 wide: the drawn area is 4 × (3 − d).
+            const a = rect(0, 0, 3, 4);
+            const index = indexRings(a, rect(3, 0, 13, 4));
+
+            expect(exterior(index, a, 2.8625)).toBeDefined(); // 0.55
+            expect(exterior(index, a, 2.875)).toBeDefined(); // 0.5
+            expect(exterior(index, a, 2.8875)).toBeUndefined(); // 0.45
         });
 
         it('collapses a polygon whose exterior has fewer than 3 distinct vertices (D-15)', () => {
@@ -1384,21 +1610,6 @@ function sweep(topology: GapTopology, zoom: number, d: number): SweepResult {
     return result;
 }
 
-describe('gap sweep', () => {
-    const topologies = SWEEP_TOPOLOGIES;
-    const cases = topologies.flatMap(([name, topology]) =>
-        [1, 16].flatMap((zoom) => [2.5, 4].map((d) => ({ name, topology, zoom, d })))
-    );
-
-    it.each(cases)('$name at zoom $zoom with d = $d draws a consistent outline', ({ topology, zoom, d }) => {
-        const first = sweep(topology, zoom, d);
-
-        expect(first.problems).toEqual([]);
-        expect(first.moved).toBeGreaterThan(0);
-        expect(sweep(topology, zoom, d)).toEqual(first);
-    });
-});
-
 /** What a topology draws, per polygon: `null` for a collapsed one, else the signed area of each drawn ring. */
 function outlines(topology: GapTopology, zoom: number, d: number): (number[] | null)[] {
     const { index, fixed, screen } = createScene(topology, zoom);
@@ -1407,38 +1618,6 @@ function outlines(topology: GapTopology, zoom: number, d: number): (number[] | n
         return drawn == null ? null : drawn.map((ring) => signedArea(ring));
     });
 }
-
-describe('gap sweep: start vertex', () => {
-    const cases = SWEEP_TOPOLOGIES.flatMap(([name, topology]) =>
-        [1, 16].flatMap((zoom) => [2.5, 4].map((d) => ({ name, topology, zoom, d })))
-    );
-
-    it.each(cases)(
-        '$name at zoom $zoom with d = $d draws the same whichever vertex every ring starts at',
-        ({ topology, zoom, d }) => {
-            const expected = outlines(topology, zoom, d);
-            expect(expected.some((areas) => areas != null)).toBe(true);
-
-            for (const shift of [1, 3]) {
-                const actual = outlines(rotateTopology(topology, shift), zoom, d);
-                const differing: string[] = [];
-                for (const [p, areas] of expected.entries()) {
-                    const other = actual[p];
-                    const same =
-                        areas == null || other == null
-                            ? areas === other
-                            : areas.length === other.length &&
-                              areas.every((area, r) => Math.abs(area - other[r]) <= 1e-6 * Math.max(1, Math.abs(area)));
-                    if (!same)
-                        differing.push(
-                            `polygon ${p} shift ${shift}: ${JSON.stringify(areas)} vs ${JSON.stringify(other)}`
-                        );
-                }
-                expect(differing.slice(0, 5)).toEqual([]);
-            }
-        }
-    );
-});
 
 /** Differences between what two draws of one topology give per polygon, as readable lines. */
 function differences(expected: (number[] | null)[], actual: (number[] | null)[], label: string): string[] {
@@ -1455,21 +1634,32 @@ function differences(expected: (number[] | null)[], actual: (number[] | null)[],
     return differing;
 }
 
-describe('gap sweep: winding', () => {
-    const cases = SWEEP_TOPOLOGIES.flatMap(([name, topology]) =>
-        [1, 16].flatMap((zoom) => [2.5, 4].map((d) => ({ name, topology, zoom, d })))
-    );
+const SWEEP_CASES = SWEEP_TOPOLOGIES.flatMap(([name, topology]) =>
+    [1, 16].flatMap((zoom) => [2.5, 4].map((d) => ({ name, topology, zoom, d })))
+);
 
-    it.each(cases)(
-        '$name at zoom $zoom with d = $d draws the same whichever way every ring is wound',
+describe('gap sweep', () => {
+    it.each(SWEEP_CASES)('$name at zoom $zoom with d = $d draws a consistent outline', ({ topology, zoom, d }) => {
+        const first = sweep(topology, zoom, d);
+
+        expect(first.problems).toEqual([]);
+        expect(first.moved).toBeGreaterThan(0);
+        expect(sweep(topology, zoom, d)).toEqual(first);
+    });
+
+    it.each(SWEEP_CASES)(
+        '$name at zoom $zoom with d = $d draws the same whichever vertex every ring starts at and whichever way it is wound',
         ({ topology, zoom, d }) => {
             const expected = outlines(topology, zoom, d);
             expect(expected.some((areas) => areas != null)).toBe(true);
 
-            const reversed = outlines(reverseTopology(topology), zoom, d);
+            const differing = [1, 3].flatMap((shift) =>
+                differences(expected, outlines(rotateTopology(topology, shift), zoom, d), `shift ${shift}`)
+            );
             // Reversing a ring flips the sign of its signed area.
-            const flipped = reversed.map((areas) => areas?.map((area) => -area) ?? null);
-            expect(differences(expected, flipped, 'reversed').slice(0, 5)).toEqual([]);
+            const reversed = outlines(reverseTopology(topology), zoom, d).map((areas) => areas?.map((a) => -a) ?? null);
+            differing.push(...differences(expected, reversed, 'reversed'));
+            expect(differing.slice(0, 5)).toEqual([]);
         }
     );
 });
