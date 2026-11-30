@@ -1,13 +1,43 @@
-import { AgCartesianChartOptions, AgCharts, LegendModule } from 'ag-charts-community';
-import { AreaSeriesModule, CategoryAxisModule, ModuleRegistry, NumberAxisModule } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgCartesianSeriesOptions, AgCharts } from 'ag-charts-community';
+import {
+    BarSeriesModule,
+    CategoryAxisModule,
+    LegendModule,
+    LineSeriesModule,
+    ModuleRegistry,
+    NumberAxisModule,
+} from 'ag-charts-community';
 
 import { getData } from './data';
 
-ModuleRegistry.registerModules([AreaSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
+ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, LineSeriesModule, NumberAxisModule]);
+
+function getSeries(solid: boolean): AgCartesianSeriesOptions[] {
+    return [
+        {
+            type: 'bar',
+            xKey: 'month',
+            yKey: 'sales',
+            yName: 'Sales',
+        },
+        {
+            type: 'line',
+            xKey: 'month',
+            yKey: 'target',
+            yName: 'Target',
+            marker: {
+                size: 18,
+                strokeWidth: 2,
+                fill: solid ? { type: 'solid' } : undefined,
+            },
+        },
+    ];
+}
+
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     title: {
-        text: 'Sales by Month',
+        text: 'Sales vs Target',
     },
     data: getData(),
     theme: {
@@ -15,49 +45,20 @@ const options: AgCartesianChartOptions = {
             fills: [
                 { type: 'pattern', pattern: 'forward-slanted-lines', stroke: '#2b5c95' },
                 { type: 'pattern', pattern: 'crosshatch', stroke: '#c84164' },
-                { type: 'pattern', pattern: 'horizontal-lines', stroke: '#3d803d' },
             ],
+            strokes: ['#2b5c95', '#c84164'],
         },
     },
-    series: [
-        {
-            type: 'area',
-            xKey: 'month',
-            yKey: 'subscriptions',
-            yName: 'Subscriptions',
-            stacked: true,
-            marker: {
-                enabled: true,
-                fill: { type: 'solid' },
-            },
-        },
-        {
-            type: 'area',
-            xKey: 'month',
-            yKey: 'services',
-            yName: 'Services',
-            stacked: true,
-            marker: {
-                enabled: true,
-                fill: { type: 'solid' },
-            },
-        },
-        {
-            type: 'area',
-            xKey: 'month',
-            yKey: 'products',
-            yName: 'Products',
-            stacked: true,
-            marker: {
-                enabled: true,
-                fill: { type: 'solid', fillOpacity: 0.5 },
-            },
-        },
-    ],
+    series: getSeries(false),
     axes: {
         x: { type: 'category' },
         y: { type: 'number' },
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+function toggleSolid(solid: boolean) {
+    options.series = getSeries(solid);
+    chart.update(options);
+}
