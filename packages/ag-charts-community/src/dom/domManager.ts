@@ -57,6 +57,7 @@ const CSS_VARIABLE_NAME = /^--[\w-]+$/;
 const CSS_LOADED_MARKER = '--ag-charts-css-loaded';
 const ENTERPRISE_CSS_LOADED_MARKER = '--ag-charts-enterprise-css-loaded';
 const CSS_VERSION_MARKER = '--ag-charts-css-version';
+const STYLE_ID_ATTRIBUTE = 'data-ag-charts';
 const CONTAINER_MODIFIERS = {
     safeHorizontal: 'ag-charts-wrapper--safe-horizontal',
     safeVertical: 'ag-charts-wrapper--safe-vertical',
@@ -208,7 +209,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     // set, not a count, because `addStyles` re-asserts the same id on every update.
     private static readonly shadowStyles = new WeakMap<
         DocumentFragment,
-        Map<string, { element?: HTMLElement; owners: Set<DOMManager> }>
+        Map<string, { element: HTMLElement; created: boolean; owners: Set<DOMManager> }>
     >();
 
     readonly anchorName = `--${createId(this)}`;
@@ -924,8 +925,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     }
 
     addStyles(id: string, styles: string) {
-        const dataAttribute = 'data-ag-charts';
-
         this.styles.set(id, styles);
 
         if (this.staticStyles != null) return;
@@ -937,7 +936,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.skipCss) return;
 
         const checkId = (el: Element) => {
-            return el.getAttribute(dataAttribute) === id;
+            return el.getAttribute(STYLE_ID_ATTRIBUTE) === id;
         };
 
         const addStyleElement = (el: ParentNode & Node) => {
@@ -952,9 +951,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
                 skippingMetaElements = false;
 
-                if (checkId(child)) return;
+                if (checkId(child)) return child;
 
-                if (child.hasAttribute(dataAttribute)) {
+                if (child.hasAttribute(STYLE_ID_ATTRIBUTE)) {
                     insertAfterEl = child;
                 }
             }
@@ -997,7 +996,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         // Avoid setting innerHTML on elements we've already configured to avoid style recalculations
         if (styleElement == null || checkId(styleElement)) return;
 
-        styleElement.setAttribute(dataAttribute, id);
+        styleElement.setAttribute(STYLE_ID_ATTRIBUTE, id);
         styleElement.innerHTML = styles;
     }
 
@@ -1006,9 +1005,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.releaseShadowStyles(id);
     }
 
-    /** Claims the shared copy of `id` in the chart's shadow root, returning the element only when newly placed. */
-    private acquireShadowStyles(id: string, addStyleElement: (root: DocumentFragment) => HTMLElement | undefined) {
-        const root = this.shadowDocumentRoot!.getRootNode();
+    /** Claims the shared copy of `id` in the chart's shadow root. */
+    private acquireShadowStyles(id: string, addStyleElement: (root: DocumentFragment) => HTMLElement) {
+        const root = this.getShadowRoot();
         if (!isDocumentFragment(root)) return;
         if (this.shadowStylesRoot !== root) {
             this.releaseShadowStyles();
@@ -1022,18 +1021,15 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         }
 
         let entry = rootStyles.get(id);
-        let placed: HTMLElement | undefined;
-        if (entry == null) {
+        if (entry?.element.parentNode !== root) {
+            const element = addStyleElement(root);
             // A copy already in the root that this did not create is reused, but never removed.
-            placed = addStyleElement(root);
-            entry = { element: placed, owners: new Set() };
+            const created = !element.hasAttribute(STYLE_ID_ATTRIBUTE);
+            entry = { element, created, owners: entry?.owners ?? new Set() };
             rootStyles.set(id, entry);
-        } else if (entry.element != null && entry.element.parentNode !== root) {
-            placed = addStyleElement(root);
-            entry.element = placed;
         }
         entry.owners.add(this);
-        return placed;
+        return entry.element;
     }
 
     /** Releases this chart's claim on `id`, or on every id when omitted, removing copies left with no owner. */
@@ -1049,7 +1045,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         for (const styleId of id == null ? this.styles.keys() : [id]) {
             const entry = rootStyles.get(styleId);
             if (entry?.owners.delete(this) !== true || entry.owners.size > 0) continue;
-            entry.element?.remove();
+            if (entry.created) entry.element.remove();
             rootStyles.delete(styleId);
         }
         if (rootStyles.size === 0) {

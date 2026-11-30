@@ -131,6 +131,11 @@ describe('DOMManager', () => {
 
             expect(container).toMatchSnapshot();
             expect(doc.head).toMatchInlineSnapshot(`<head />`);
+            const shared = shadow.querySelector(idSelector('test'));
+            expect(shared?.parentNode).toBe(shadow);
+            expect(shared?.getAttribute('nonce')).toBe('416d1177');
+            expect(shared?.innerHTML).toBe('.test { width: 100% }');
+            dm.destroy();
         });
     });
 
@@ -1436,6 +1441,22 @@ describe('DOMManager', () => {
             dm.destroy();
             expect(copyCounts(shadow)).toEqual([0, 1]);
             expect(existing.parentNode).toBe(shadow);
+            component.remove();
+        });
+
+        it('puts a copy back when a reused copy it did not create is removed', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            existing.remove();
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 0]);
             component.remove();
         });
     });
