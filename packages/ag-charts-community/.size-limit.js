@@ -4,8 +4,8 @@ const scenarios = [
     {
         name: 'Full package',
         import: '*',
-        srcLimit: '410 kB',
-        distLimit: '411 kB',
+        srcLimit: '407 kB',
+        distLimit: '409 kB',
     },
     {
         name: 'CartesianChart only',
