@@ -95,9 +95,7 @@ export interface AgChartThemePalette {
      * Default: `['solid']`
      */
     lineDashes?: (PixelSize[] | AgLineDashName)[];
-    /**
-     * The colours of the default `colorScale.fills` of Heatmap, Map Shape, Map Line, Map Marker, Scatter, Bubble, Sunburst and Treemap Series, at least two. Defaults to the colour scale colours of the theme. A series that sets its own `colorScale.fills` replaces them entirely. The colour scale of Scatter and Bubble Series is only available in AG Charts Enterprise.
-     */
+    /** The array of colours to be used in a colour scale. */
     colorScaleFills?: CssColor[];
     /** Colours used for positive or upward values, such as rising prices in Financial Charts. */
     up?: AgPaletteColors;
