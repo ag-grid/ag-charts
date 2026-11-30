@@ -3,7 +3,7 @@ export type RoadmapItem = {
     title: string;
     desc: string;
     q: number;
-    year?: number;
+    year: number;
     why: string;
     status: 'planned' | 'in-progress' | 'shipped';
     link: string | null;

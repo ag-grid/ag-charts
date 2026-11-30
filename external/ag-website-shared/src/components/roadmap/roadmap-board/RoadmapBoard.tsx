@@ -18,7 +18,7 @@ export const RoadmapBoard: React.FC<RoadmapBoardProps> = ({ roadmapData: { items
     const [filter, setFilter] = useState<'all' | 'planned' | 'in-progress' | 'shipped'>('all');
     const framework = useFrameworkFromStore();
 
-    const groupedByQuarter = groupRoadmapByQuarter(items, new Date().getFullYear());
+    const groupedByQuarter = groupRoadmapByQuarter(items);
 
     const statusList = [...new Set(items.map((item) => item.status))];
 
