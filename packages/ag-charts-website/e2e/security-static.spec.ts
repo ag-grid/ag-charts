@@ -308,20 +308,20 @@ async function addedStyles(page: Page): Promise<string[]> {
 /** Creates a further chart, in a container of its own or in a new shadow root, and waits for its first update. */
 async function createChart(page: Page, options: Record<string, unknown>, { shadow = false } = {}) {
     await page.evaluate(
-        async ({ options, shadow }) => {
+        async ({ chartOptions, inShadow }) => {
             const win = window as unknown as PageWindow;
             const host = document.body.appendChild(document.createElement('div'));
-            const root = shadow ? host.attachShadow({ mode: 'open' }) : host;
-            if (shadow) win.__watchStyles(root);
+            const root = inShadow ? host.attachShadow({ mode: 'open' }) : host;
+            if (inShadow) win.__watchStyles(root);
             const container = root.appendChild(document.createElement('div'));
             // Through CSSOM, as a `style` attribute is a violation.
             container.style.width = '600px';
             container.style.height = '400px';
-            const chart = win.agCharts.AgCharts.create({ ...options, container });
+            const chart = win.agCharts.AgCharts.create({ ...chartOptions, container });
             win.__charts.push(chart);
             await chart.waitForUpdate();
         },
-        { options, shadow }
+        { chartOptions: options, inShadow: shadow }
     );
 }
 
