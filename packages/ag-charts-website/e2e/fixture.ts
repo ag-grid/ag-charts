@@ -1,5 +1,7 @@
 import { Page, test as base, expect } from '@playwright/test';
 
+import { installStyleInsertionCheck } from './style-insertion-check';
+
 const LOCATOR_ACTIONS = new Set([
     'click',
     'dblclick',
@@ -101,7 +103,7 @@ const PAGE_LOCATOR_METHODS = [
 ] as const;
 
 export const test = base.extend({
-    page: ({ page }, use) => {
+    page: async ({ page }, use) => {
         Object.assign(page, {
             mouse: stabilityProxy(page, page.mouse),
             keyboard: stabilityProxy(page, page.keyboard),
@@ -115,7 +117,9 @@ export const test = base.extend({
             };
         }
 
-        use(page);
+        const styleInsertionCheck = await installStyleInsertionCheck(page);
+        await use(page);
+        await styleInsertionCheck.assertNoViolations();
     },
 });
 
