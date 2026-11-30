@@ -764,6 +764,60 @@ describe('insetPolygonRings', () => {
             });
         });
 
+        describe('a convex corner between moved edges, after the edges between them were removed (D-12, D-14)', () => {
+            // `a` ends at (0, 0), `b` starts at (6, 0), and fill is to the left of both. `b` turns left from `a` by
+            // `turn`, so the offset lines (y = 2.5, and `b`'s line 2.5 to its left) meet far out when `turn` is near 180°.
+            function convexJoin(turn: number, gap: readonly [Position, Position]): Join {
+                const [va, vb] = gap;
+                const tip: Position = [vb[0] + 10 * Math.cos(turn), vb[1] + 10 * Math.sin(turn)];
+                const points: Position[] = [[va[0] - 10, va[1]], va, vb, tip];
+                return joinEdges(buildEdges(points, Uint8Array.from([1, 1, 1, 0]), true), 0, 2, 0, 0, 2.5);
+            }
+
+            it('bevels at the two moved edge ends when the mitre is more than twice the distance from the segment between them', () => {
+                const turn = Math.PI - 0.1;
+                const join = convexJoin(turn, [
+                    [0, 0],
+                    [6, 0],
+                ]);
+
+                // Each end is its vertex plus 2.5 along its edge's left normal.
+                expect(join.points).toHaveLength(4);
+                expect(join.points[0]).toBeCloseTo(0, 9);
+                expect(join.points[1]).toBeCloseTo(2.5, 9);
+                expect(join.points[2]).toBeCloseTo(6 - 2.5 * Math.sin(turn), 9);
+                expect(join.points[3]).toBeCloseTo(2.5 * Math.cos(turn), 9);
+                expect([join.endSlide, join.startSlide]).toEqual([0, 0]);
+            });
+
+            it('mitres when the mitre is within twice the distance from that segment', () => {
+                // `b` points straight up: the offset lines meet at (3.5, 2.5), 2.5 from the segment.
+                const join = convexJoin(Math.PI / 2, [
+                    [0, 0],
+                    [6, 0],
+                ]);
+
+                expect(join.points).toHaveLength(2);
+                expect(join.points[0]).toBeCloseTo(3.5, 9);
+                expect(join.points[1]).toBeCloseTo(2.5, 9);
+            });
+
+            it('keeps an uncapped mitre between edges that were neighbours in the source ring (D-12)', () => {
+                const turn = Math.PI - 0.1;
+                const points: Position[] = [
+                    [-10, 0],
+                    [0, 0],
+                    [10 * Math.cos(turn), 10 * Math.sin(turn)],
+                    [-5, -20],
+                ];
+                const g = buildEdges(points, Uint8Array.from([1, 1, 0, 0]), true);
+                const join = joinEdges(g, 0, 1, 0, 0, 2.5);
+
+                expect(join.points).toHaveLength(2);
+                expect(Math.hypot(join.points[0], join.points[1])).toBeGreaterThan(5);
+            });
+        });
+
         describe('moved edges that meet head on or run parallel', () => {
             const along = (from: Position, to: Position) => [from, to] as const;
             const join = (a: readonly [Position, Position], b: readonly [Position, Position]): Join =>
@@ -832,6 +886,41 @@ describe('insetPolygonRings', () => {
                 }
             }
         );
+
+        it('bevels the join of two nearly antiparallel moved edges once the edge between them is removed (D-12, D-14)', () => {
+            // A tongue 1 to 2 wide sticks out of a block, narrower than d = 2.5: `a` runs along its bottom to (0, 0), the
+            // tip edge reverses and is removed, and `b` comes back along its top from (1, 1). Left of both is the fill.
+            const ring: Position[] = [
+                [-60, -30],
+                [-20, -30],
+                [-20, 0],
+                [0, 0],
+                [1, 1],
+                [-20, 2],
+                [-20, 30],
+                [-60, 30],
+            ];
+            const moved = Uint8Array.from([0, 0, 1, 1, 1, 0, 0, 0]);
+            const d = 2.5;
+
+            // Worked from the Spec. The bevel ends are the removed edge's neighbours' original ends, offset by d along
+            // their left normals: `a` ends at (0, 0), so (0, 2.5), and `b` starts at (1, 1) and runs along (-21, 1).
+            const length = Math.hypot(21, 1);
+            const bevelEnd: Position = [1 - (d * 1) / length, 1 - (d * 21) / length];
+            // `b`'s offset line meets the unmoved edge's line x = -20 where it extends back past (-20, 2).
+            const bEnd: Position = [-20, bevelEnd[1] + ((-20 - bevelEnd[0]) * 1) / -21];
+
+            expectRing(insetGapRing(ring, moved, d, true), [
+                [-60, -30],
+                [-20, -30],
+                [-20, 2.5],
+                [0, 2.5],
+                bevelEnd,
+                bEnd,
+                [-20, 30],
+                [-60, 30],
+            ]);
+        });
     });
 
     describe('enclaves and holes', () => {
@@ -1691,6 +1780,58 @@ describe('gap sweep', () => {
             const reversed = outlines(reverseTopology(topology), zoom, d).map((areas) => areas?.map((a) => -a) ?? null);
             differing.push(...differences(expected, reversed, 'reversed'));
             expect(differing.slice(0, 5)).toEqual([]);
+        }
+    );
+});
+
+/** How far `point` lies outside `ring`: 0 inside it, else the distance to its nearest edge. */
+function distanceOutside(ring: readonly Position[], [px, py]: Position, limit: number): number {
+    let nearest = Infinity;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+        const [x0, y0] = ring[j];
+        const [x1, y1] = ring[i];
+        if (y0 > py !== y1 > py && px < ((x1 - x0) * (py - y0)) / (y1 - y0) + x0) inside = !inside;
+        // Edges whose box is further than `limit` can't be the nearest one that matters.
+        if (
+            px < Math.min(x0, x1) - limit ||
+            px > Math.max(x0, x1) + limit ||
+            py < Math.min(y0, y1) - limit ||
+            py > Math.max(y0, y1) + limit
+        ) {
+            continue;
+        }
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const lengthSquared = dx * dx + dy * dy;
+        const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / lengthSquared));
+        nearest = Math.min(nearest, Math.hypot(px - x0 - t * dx, py - y0 - t * dy));
+    }
+    return inside ? 0 : nearest;
+}
+
+describe('gap sweep: no spike past the original outline (D-22, DR2-7)', () => {
+    const cases = SWEEP_TOPOLOGIES.flatMap(([name, topology]) =>
+        [0.75, 1, 1.5, 2, 2.5, 16].flatMap((zoom) => [2.5, 4].map((d) => ({ name, topology, zoom, d })))
+    );
+
+    it.each(cases)(
+        '$name at zoom $zoom with d = $d draws no exterior vertex more than 2d outside its original ring',
+        ({ topology, zoom, d }) => {
+            const { index, fixed, screen } = createScene(topology, zoom);
+            const spikes: string[] = [];
+
+            for (let p = 0; p < fixed.length; p += 1) {
+                const drawn = insetPolygonRings(screen[p], index.getPolygonRingInfo(fixed[p]) ?? [], d);
+                if (drawn == null || drawn[0] === screen[p][0]) continue;
+                for (const vertex of drawn[0]) {
+                    // Nothing within 2d of an edge can exceed 2d, so edges further than that are skipped.
+                    const outside = distanceOutside(screen[p][0], vertex, 2 * d + 1);
+                    if (outside > 2 * d) spikes.push(`polygon ${p}: ${round(outside)} px outside at ${vertex}`);
+                }
+            }
+
+            expect(spikes.slice(0, 5)).toEqual([]);
         }
     );
 });

@@ -235,8 +235,10 @@ export function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, b
         }
         const mitre = intersect(qax, qay, g.tx[a], g.ty[a], qbx, qby, g.tx[b], g.ty[b]);
         if (mitre == null) return bevelJoin(qax, qay, qbx, qby);
-        const convex = cross > 0;
-        if (!convex && segmentDistanceToPointSquared(vax, vay, vbx, vby, mitre[0], mitre[1]) > cap * cap) {
+        // A convex mitre is uncapped (D-12) only between edges that are neighbours in the source ring. After a D-14
+        // removal the two edges meet at a vertex that was never a corner, so they get the reflex limit either way.
+        const limited = cross <= 0 || vax !== vbx || vay !== vby;
+        if (limited && segmentDistanceToPointSquared(vax, vay, vbx, vby, mitre[0], mitre[1]) > cap * cap) {
             return bevelJoin(qax, qay, qbx, qby);
         }
         return { points: mitre, endSlide: 0, startSlide: 0 };
