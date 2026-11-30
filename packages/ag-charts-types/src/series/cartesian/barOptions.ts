@@ -127,7 +127,7 @@ export interface AgBarSeriesThemeableOptions<TDatum = DatumDefault, TContext = C
      *
      * The baseline and the end of the stack stay where they are, and the gap has no effect on bars that are not stacked.
      *
-     * __Note:__ A segment that is shorter than its share of the gap is not drawn.
+     * __Note:__ A segment that is shorter than its share of the gap is not drawn, but it can still be hovered, so its tooltip still shows.
      */
     gap?: PixelSize;
     /** Configuration for the shadow used behind the chart series. */

@@ -57,6 +57,7 @@ export function addGapPickBoxesToQuadtree<TDatum extends SeriesNodeDatum & GapPi
 ): void {
     for (const datum of nodeData) {
         const drawn = drawnBounds(datum);
+        // A collapsed segment is not drawn but keeps its pick area, by design: its value stays reachable by hover.
         if (drawn == null || datum.pickLength <= 0 || datum.missing) continue;
         const pickBBox = (datum.pickBBox ??= new QuadtreePickBBox());
         if (gapAlongX) {
