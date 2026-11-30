@@ -1,4 +1,5 @@
 .env.local
+.env.*.local
 playwright-report/
 e2e/generated/
 
