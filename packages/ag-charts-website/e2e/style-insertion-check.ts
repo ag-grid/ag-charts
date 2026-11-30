@@ -137,8 +137,9 @@ function initStyleInsertionCheck({ binding, global, perChartInShadowRoot }: Init
     };
 
     // A document observer does not see into shadow trees.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const attachShadow = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+    Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) {
         const shadowRoot = attachShadow.call(this, init);
         observe(shadowRoot);
         return shadowRoot;
