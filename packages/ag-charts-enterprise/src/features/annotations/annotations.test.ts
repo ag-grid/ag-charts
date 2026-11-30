@@ -70,8 +70,8 @@ describe('Annotations', () => {
     const CANCEL = '.ag-charts-color-picker__cancel-button';
     const APPLY = '.ag-charts-color-picker__apply-button';
     const PALETTE = '.ag-charts-color-picker__palette';
-    const DIALOG_CANCEL = '.ag-charts-dialog__actions button:first-child';
-    const DIALOG_APPLY = '.ag-charts-dialog__actions button:last-child';
+    const DIALOG_APPLY = '.ag-charts-dialog__actions button:first-child';
+    const DIALOG_CANCEL = '.ag-charts-dialog__actions button:last-child';
     /** The example with Apply and Cancel buttons on the colour picker and the settings dialog. */
     const ACTION_BUTTONS_OPTIONS: AgCartesianChartOptions = {
         ...ANNOTATIONS_EXAMPLE_OPTIONS,

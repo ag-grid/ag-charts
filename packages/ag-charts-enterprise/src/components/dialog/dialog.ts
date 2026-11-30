@@ -385,8 +385,8 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         applyButton.setEnabled(false);
         cancelButton.addListener('click', () => this.cancel());
         applyButton.addListener('click', () => this.apply());
-        actions.addChild(cancelButton);
         actions.addChild(applyButton);
+        actions.addChild(cancelButton);
         this.applyButton = applyButton;
         return actions;
     }
