@@ -268,7 +268,7 @@ export interface AgAxisLabelStylerParams<TContext = ContextDefault> extends AgBa
 /** Configuration controlling when neighbouring axis labels collide, and whether colliding labels are removed. */
 export interface AgAxisLabelCollisionOptions {
     /**
-     * The gap in pixels below which neighbouring labels are treated as colliding. A negative value lets labels overlap by up to that amount before they collide. Applies to unrotated cartesian labels; rotated labels are packed edge to edge.
+     * The gap in pixels below which neighbouring labels are treated as colliding. A negative value allows labels to overlap without colliding. Applies to unrotated cartesian labels; rotated labels are packed edge to edge.
      *
      * Default: `5` on radius axes and `0` on angle and grouped-category axes. On other cartesian axes, `10`.
      */

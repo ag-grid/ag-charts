@@ -1941,8 +1941,9 @@ describe('CartesianAxis', () => {
                         interval: { step: 10 },
                         label: {
                             rotation: [0],
-                            collision: { threshold: -60 },
-                            formatter: ({ value }) => `Quite a wide axis label for item ${value}`,
+                            fontSize: 40,
+                            collision: { threshold: -20 },
+                            formatter: ({ value }) => `Items ${value}`,
                         },
                     },
                     y: { type: 'number', position: 'right' },
@@ -1950,7 +1951,7 @@ describe('CartesianAxis', () => {
                 series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
             });
 
-            // Neighbours overlap by more than 60px; every other label overlaps by less.
+            // Neighbours overlap by more than the 20px the threshold shrinks each label by; every other label by less.
             const values = getAxisLabelNodes(chart, 'bottom').map((node) =>
                 Number(/\d+$/.exec(getLabelText(node))![0])
             );

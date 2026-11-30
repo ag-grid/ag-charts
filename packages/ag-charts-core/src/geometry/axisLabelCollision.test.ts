@@ -47,16 +47,22 @@ describe('axisLabelsOverlap', () => {
     });
 
     it.each([
-        ['along the text', box(0), box(5), 15],
-        ['across the text', box(0), { ...box(0), y: 6 }, 4],
-    ])('lets boxes overlap by up to a negative spacing, %s', (_, first, second, overlap) => {
+        ['along the text', { x: 30, y: 0 }],
+        ['across the text', { x: 0, y: 30 }],
+    ])('shrinks a box on every side by a negative spacing, %s', (_, offset) => {
+        const first = { x: 0, y: 0, width: 40, height: 40 };
+        const second = { ...first, ...offset };
         for (const boxes of [
             [first, second],
             [second, first],
         ]) {
-            expect(axisLabelsOverlap(boxes, -(overlap - 1))).toBe(true);
-            expect(axisLabelsOverlap(boxes, -overlap)).toBe(false);
+            expect(axisLabelsOverlap(boxes, -9)).toBe(true);
+            expect(axisLabelsOverlap(boxes, -10)).toBe(false);
         }
+    });
+
+    it('lets a box a negative spacing shrinks away overlap anything', () => {
+        expect(axisLabelsOverlap([box(0), box(0)], -5)).toBe(false);
     });
 
     it('counts each box colliding with an earlier one, up to the limit', () => {
@@ -284,19 +290,19 @@ describe('radial axis labels', () => {
         expect(visible(spaced).length).toBeLessThan(visible(loose).length);
     });
 
-    // Three 80×14 labels 30px apart, so neighbours overlap by 50px.
+    // Three 120×120 labels 100px apart, so neighbours overlap by 20px.
     const overlapping = (): RadialAxisLabel[] =>
-        [0, 30, 60].map((x) => ({ x, y: 0, hidden: false, box: { x: x - 40, y: -7, width: 80, height: 14 } }));
+        [0, 100, 200].map((x) => ({ x, y: 0, hidden: false, box: { x: x - 60, y: -60, width: 120, height: 120 } }));
     it.each([
         ['category', hideCollidingRadialCategoryLabels],
         ['number', hideCollidingRadialNumberLabels],
-    ])('lets %s labels overlap by up to a negative threshold and no further', (_, hide) => {
-        const within = overlapping();
-        hide(within, -60);
-        expect(visible(within)).toEqual([0, 1, 2]);
+    ])('shrinks %s label boxes by a negative threshold', (_, hide) => {
+        const cleared = overlapping();
+        hide(cleared, -20);
+        expect(visible(cleared)).toEqual([0, 1, 2]);
 
-        const beyond = overlapping();
-        hide(beyond, -20);
-        expect(visible(beyond)).not.toEqual([0, 1, 2]);
+        const colliding = overlapping();
+        hide(colliding, -10);
+        expect(visible(colliding)).not.toEqual([0, 1, 2]);
     });
 });
