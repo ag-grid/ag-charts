@@ -65,7 +65,12 @@ const chartScriptLocalePath = getCacheBustingUrl(getChartLocaleScriptPath(siteUr
     </head>
 
     <body>
-        <Fragment set:html={indexFragment} />
+        <main style="display: contents">
+            <h1 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">
+                {title}
+            </h1>
+            <Fragment set:html={indexFragment} />
+        </main>
         <script src={isEnterprise ? chartScriptEnterprisePath : chartScriptPath} crossorigin="anonymous"></script>
         {hasLocale && <script src={chartScriptLocalePath} crossorigin="anonymous"></script>}
         <Scripts baseUrl={appLocation} files={scriptFiles} />

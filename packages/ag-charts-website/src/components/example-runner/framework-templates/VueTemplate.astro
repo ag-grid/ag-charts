@@ -53,9 +53,14 @@ const {
         <Fragment set:html={headFragment} />
     </head>
     <body>
-        <div id="app">
-            <my-component></my-component>
-        </div>
+        <main style="display: contents">
+            <h1 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">
+                {title}
+            </h1>
+            <div id="app">
+                <my-component></my-component>
+            </div>
+        </main>
 
         <Scripts baseUrl={appLocation} files={scriptFiles} />
         <ExampleModules
