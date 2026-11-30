@@ -33,6 +33,7 @@ function getBenchmarkConfig() {
     return getShadowRootConfig(
         [
             'bars-spread',
+            'bars-large',
             'areas-markers',
             'highlight',
             'many-markers',
@@ -41,6 +42,7 @@ function getBenchmarkConfig() {
             'item-shadow-bar',
             'item-shadow-heatmap',
             'item-shadow-scatter',
+            'theme-defaults',
         ],
         chart,
         (opts) => AgCharts.create(opts),

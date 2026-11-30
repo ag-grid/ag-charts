@@ -6,8 +6,7 @@
   "targets": {
     "build": {
       "executor": "nx:noop",
-      "dependsOn": ["build:types", "build:package", "build:umd"],
-      "inputs": [],
+      "dependsOn": ["build:types", "build:package", "build:umd", "build:css"],
       "outputs": [],
       "configurations": {
         "watch": {},
@@ -15,6 +14,7 @@
       }
     },
     "build:types": {},
+    "build:css": {},
     "build:test": {},
     "build:package": {
       "options": {
@@ -101,12 +101,15 @@
         "{workspaceRoot}/tools/package/dist-artefacts.js"
       ],
       "options": {
-        "commands": ["node tools/package/sanity-check-package.js dist/packages/contents/ag-charts-community/package"]
+        "commands": [
+          "node tools/package/sanity-check-package.js dist/packages/contents/ag-charts-community/package --allowed-ext css"
+        ]
       }
     },
     "test:validate-size": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
+      "inputs": ["production", "^production"],
       "options": {
         "cwd": "{projectRoot}",
         "command": "size-limit"

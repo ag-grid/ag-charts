@@ -26,7 +26,7 @@ export interface BuildRoadmapMarkdownOptions {
     /** Resolve an item's `./`-prefixed docs link — the site's `urlWithPrefix` bound to a framework. */
     resolveUrl: (url: string) => string;
     /**
-     * Year the quarter headings are labelled with. The page uses the current year via
+     * Year for items without their own `year`. The page falls back to the current year via
      * `new Date()`; passed in here so the generated markdown is deterministic for the build.
      */
     year: number;
@@ -80,9 +80,9 @@ export function buildRoadmapMarkdown({
     }
 
     // Same grouping and ordering as RoadmapBoard.
-    for (const [quarter, items] of groupRoadmapByQuarter(roadmapData.items)) {
-        document.push(`## Q${quarter} ${year}`);
-        for (const item of items) {
+    for (const group of groupRoadmapByQuarter(roadmapData.items, year)) {
+        document.push(`## Q${group.quarter} ${group.year}`);
+        for (const item of group.items) {
             const title = item.link ? `[${item.title}](${toAbsoluteUrl(resolveUrl(item.link), siteRoot)})` : item.title;
             // Status reads as a label because the page conveys it with a coloured pill.
             document.push(`### ${title} (${item.status.replace(/-/g, ' ')})`);

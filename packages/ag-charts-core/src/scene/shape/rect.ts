@@ -352,6 +352,12 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
 
     private borderClipPath?: ExtendedPath2D;
 
+    /** Whether the stroke covers the rect and leaves no fill path, so its glow is cast from {@link paintedByStroke}. */
+    protected coveredByStroke = false;
+    private paintedByStroke?: ExtendedPath2D;
+    private paintedByStrokeStale = false;
+    private readonly paintedByStrokeRect = { x: 0, y: 0, width: 0, height: 0 };
+
     private lastUpdatePathStrokeWidth: number = this.__strokeWidth;
 
     /** The stroke width is written without marking the path dirty (see `setStyleProperties`), so check it here. */
@@ -412,6 +418,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
             borderPath.clear();
         }
         this.plainRect = false;
+        this.coveredByStroke = false;
 
         if (w === 0 || h === 0) {
             this.effectiveStrokeWidth = 0;
@@ -466,11 +473,15 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         }
 
         if (strokeWidth > 0) {
+            let visibleX = x;
+            let visibleY = y;
             let visibleW = w;
             let visibleH = h;
             if (clipBBox != null) {
-                visibleW = Math.min(x + w, clipBBox.x + clipBBox.width) - Math.max(x, clipBBox.x);
-                visibleH = Math.min(y + h, clipBBox.y + clipBBox.height) - Math.max(y, clipBBox.y);
+                visibleX = Math.max(x, clipBBox.x);
+                visibleY = Math.max(y, clipBBox.y);
+                visibleW = Math.min(x + w, clipBBox.x + clipBBox.width) - visibleX;
+                visibleH = Math.min(y + h, clipBBox.y + clipBBox.height) - visibleY;
             }
 
             if (w < pixelSize) {
@@ -480,6 +491,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
                 borderPath.lineTo(lx, y + h);
                 strokeWidth = pixelSize;
                 this.borderClipPath = undefined;
+                this.setPaintedByStroke(x, y, pixelSize, h);
             } else if (h < pixelSize) {
                 // Too narrow, draw a horizontal stroke
                 const ly = y + pixelSize / 2;
@@ -487,6 +499,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
                 borderPath.lineTo(x + w, ly);
                 strokeWidth = pixelSize;
                 this.borderClipPath = undefined;
+                this.setPaintedByStroke(x, y, w, pixelSize);
             } else if (strokeWidth < visibleW && strokeWidth < visibleH) {
                 const halfStrokeWidth = strokeWidth / 2;
                 x += halfStrokeWidth;
@@ -522,6 +535,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
                     const cornerRadii: CornerRadii = { topLeft, topRight, bottomRight, bottomLeft };
                     clippedRoundRect(this.borderClipPath, x, y, w, h, cornerRadii, clipBBox);
                     clippedRoundRect(borderPath, x, y, w, h, cornerRadii, clipBBox);
+                    this.setPaintedByStroke(visibleX, visibleY, visibleW, visibleH);
                 }
             }
         } else {
@@ -546,6 +560,34 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         this.effectiveStrokeWidth = strokeWidth;
         this.lastUpdatePathStrokeWidth = strokeWidth;
         this.microPixelEffectOpacity = microPixelEffectOpacity;
+    }
+
+    private setPaintedByStroke(x: number, y: number, width: number, height: number) {
+        const painted = this.paintedByStrokeRect;
+        this.coveredByStroke = true;
+        if (painted.x === x && painted.y === y && painted.width === width && painted.height === height) return;
+        painted.x = x;
+        painted.y = y;
+        painted.width = width;
+        painted.height = height;
+        this.paintedByStrokeStale = true;
+    }
+
+    protected override getGlowPathPaintedByStroke(): Path2D | undefined {
+        if (!this.coveredByStroke || !super.hasStrokeOutline()) return;
+        this.paintedByStroke ??= new ExtendedPath2D();
+        if (this.paintedByStrokeStale) {
+            const { x, y, width, height } = this.paintedByStrokeRect;
+            this.paintedByStroke.clear();
+            this.paintedByStroke.rect(x, y, width, height);
+            this.paintedByStrokeStale = false;
+        }
+        return this.paintedByStroke.getPath2D();
+    }
+
+    /** A stroke that covers the rect paints no outline past it, so a glow and its `gap` are measured from what it paints. */
+    protected override hasStrokeOutline(): boolean {
+        return !this.coveredByStroke && super.hasStrokeOutline();
     }
 
     protected override computeBBox(): BBox {

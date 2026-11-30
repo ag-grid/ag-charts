@@ -94,6 +94,27 @@
         "production": {}
       }
     },
+    "build:css": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^build:css"],
+      "inputs": [
+        "{projectRoot}/src/**/*.css",
+        "{projectRoot}/src/version.ts",
+        "{workspaceRoot}/packages/ag-charts-community/src/**/*.css",
+        "{workspaceRoot}/packages/ag-charts-community/src/version.ts",
+        "{workspaceRoot}/tools/esbuild/build-css.js",
+        "{workspaceRoot}/esbuild.config.css.cjs",
+        "sharedGlobals",
+        {
+          "externalDependencies": ["npm:esbuild"]
+        }
+      ],
+      "outputs": ["{projectRoot}/dist/css"],
+      "options": {
+        "command": "node tools/esbuild/build-css.js {projectRoot}"
+      }
+    },
     "build:test": {
       "executor": "nx:run-commands",
       "cache": true,
@@ -197,7 +218,7 @@
       }
     },
     "lint": {
-      "inputs": ["default", "buildOutputExcludes", "{workspaceRoot}/eslint*"],
+      "inputs": ["default", "buildOutputExcludes", "{workspaceRoot}/eslint*", "^production"],
       "outputs": [],
       "cache": true
     },
@@ -263,11 +284,6 @@
       "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
       "cache": true
     },
-    "nx:noop": {
-      "cache": true,
-      "inputs": [],
-      "outputs": []
-    },
     "nx:run-script": {
       "cache": true,
       "inputs": ["production"],
@@ -287,8 +303,5 @@
   "defaultProject": "all",
   "defaultBase": "latest",
   "cacheDirectory": ".nx/cache",
-  "affected": {
-    "legacy": true
-  },
   "analytics": false
 }

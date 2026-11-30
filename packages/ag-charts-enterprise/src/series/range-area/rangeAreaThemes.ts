@@ -11,11 +11,12 @@ import {
     LABEL_OVERFLOW_DEFAULTS,
     LABEL_PLACEMENT_STYLE_DEFAULTS,
     MARKER_SERIES_HIGHLIGHT_STYLE,
+    MARKER_SERIES_SELECTION_THEME,
     NEAREST_TOOLTIP_THEME,
     type NonNullablePath,
+    PALETTE_LINE_DASH_THEME_DEFAULT,
     SEGMENTATION_DEFAULTS,
     SERIES_GLOW_BUCKETS,
-    SERIES_SELECTION_THEME,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
     fillSolidDefaults,
@@ -24,6 +25,7 @@ import {
     inheritedShadowFillTheme,
     interpolationThemeTemplate,
     lineDashThemeDefault,
+    solidLayeredLineDashThemeDefault,
     themeLineHeight,
     withGlowThemeDefaults,
 } from 'ag-charts-core';
@@ -31,7 +33,7 @@ import {
 type RangeAreaItemOptions = NonNullablePath<AgChartThemeOverrides, 'range-area', 'series', 'item'>;
 
 const RANGE_AREA_ITEM: WithThemeParams<RangeAreaItemOptions[keyof RangeAreaItemOptions]> = {
-    lineDash: lineDashThemeDefault({ $path: '/series/$index/lineDash' }),
+    lineDash: solidLayeredLineDashThemeDefault({ $path: '/series/$index/lineDash' }),
     lineDashOffset: {
         $path: '/series/$index/lineDashOffset',
     },
@@ -140,6 +142,7 @@ export const RANGE_AREA_SERIES_THEME: WithThemeParams<AgChartThemeOverrides['ran
         stroke: { $palette: 'stroke' },
         strokeWidth: 1,
         ...STROKE_STYLE_THEME_DEFAULTS,
+        lineDash: PALETTE_LINE_DASH_THEME_DEFAULT,
         marker: {
             enabled: false,
             shadow: SHADOW_THEME_DEFAULTS,
@@ -180,9 +183,10 @@ export const RANGE_AREA_SERIES_THEME: WithThemeParams<AgChartThemeOverrides['ran
             SERIES_GLOW_BUCKETS,
             {
                 glow: ['low', 'high'].map((item) => `/series/$index/item/${item}/marker/glow`),
+                inheritedGlow: '/series/$index/marker/glow',
             }
         ),
-        selection: SERIES_SELECTION_THEME,
+        selection: MARKER_SERIES_SELECTION_THEME,
         segmentation: SEGMENTATION_DEFAULTS,
         invertedStyle: {
             enabled: false,
