@@ -1421,7 +1421,7 @@ describe('DataModel', () => {
                 { id: 'C', count: 30, amount: 300.7 },
             ];
 
-            const { sources } = dataSetSources(data);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (count, amount), not keys
@@ -1439,7 +1439,7 @@ describe('DataModel', () => {
                 { timestamp: new Date(2024, 0, 3), dateValue: new Date(2024, 0, 3), primitiveValue: 30 },
             ];
 
-            const { sources } = dataSetSources(data);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (not the timestamp key)
@@ -1456,7 +1456,7 @@ describe('DataModel', () => {
                 { key: 'B', primitiveValue: 20, objectValue: new Date(2024, 0, 2) },
             ];
 
-            const { sources } = dataSetSources(data);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (not the key)
@@ -2734,7 +2734,7 @@ describe('DataModel', () => {
                 const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 10000 }, (_, i) => ({ x: i, y: i }));
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -2788,7 +2788,7 @@ describe('DataModel', () => {
                 const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 500 }, (_, i) => ({ x: i, y: i }));
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -3087,7 +3087,7 @@ describe('DataModel', () => {
                 date: new Date(`2024-01-${String(i + 1).padStart(2, '0')}`),
                 value: i * 10,
             }));
-            const { sources } = dataSetSources(data);
+            const sources = basicDataSet(data);
 
             const result = dataModel.processData(sources)!;
 

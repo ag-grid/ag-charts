@@ -284,7 +284,7 @@ describe('DataModel', () => {
                 const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = [{ x: 1, y: 10 }];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -341,7 +341,7 @@ describe('DataModel', () => {
                 const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = [{ x: 1, y: 10 }];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
                 const reprocessed = dataModel.reprocessData(processedData!, undefined, undefined);
@@ -1662,7 +1662,7 @@ describe('DataModel', () => {
                     { x: 1, y: 10 },
                     { x: malformed(null), y: 20 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1683,7 +1683,7 @@ describe('DataModel', () => {
                     { x: malformed(null), y: 20 },
                     { x: 'B', y: 30 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1704,7 +1704,7 @@ describe('DataModel', () => {
                     { x: 'null', y: 30 }, // string "null" is different from actual null
                     { x: 'B', y: 40 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1755,7 +1755,7 @@ describe('DataModel', () => {
                     { x: malformed(null), y: 20 },
                     { x: 'B', y: 30 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 // Process data with null key - should NOT emit warnings
                 dataModel.processData(sources);
@@ -1793,7 +1793,7 @@ describe('DataModel', () => {
                     { x: malformed(null), y: 25 }, // Multiple nulls
                     { x: 'B', y: 30 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1816,7 +1816,7 @@ describe('DataModel', () => {
                     { x: malformed(null), y: 20 },
                     { x: 'B', y: 30 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1839,7 +1839,7 @@ describe('DataModel', () => {
                     { x: malformed(undefined), y: 20 },
                     { x: 'B', y: 30 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -1862,7 +1862,7 @@ describe('DataModel', () => {
                     { x: malformed(undefined), y: 30 },
                     { x: 'B', y: 40 },
                 ];
-                const { sources } = dataSetSources(initialData);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
