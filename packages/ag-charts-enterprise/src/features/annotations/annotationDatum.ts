@@ -1,15 +1,7 @@
-import type { Formatter, TextAlign } from 'ag-charts-community';
+import type { FontStyle, FontWeight, Formatter, TextAlign } from 'ag-charts-community';
 import { FONT_SIZE, generateUUID, isObject } from 'ag-charts-core';
+import type { AgAnnotationAxisVisibility, AgLineDashName, Padding, PixelSize } from 'ag-charts-types';
 
-import type {
-    AxisLabelDatum,
-    AxisLabelFormatterParams,
-    FillFields,
-    FontFields,
-    LineStyleFields,
-    SelectionAxesFields,
-    StrokeFields,
-} from './annotationFields';
 import type {
     AnnotationOptionsColorPickerType,
     AnnotationType,
@@ -19,21 +11,34 @@ import type {
     LineTextPosition,
 } from './annotationTypes';
 
-export type {
-    AxisLabelDatum,
-    AxisLabelFormatterParams,
-    AxisShadingDatum,
-    FillFields,
-    FontFields,
-    LineStyleFields,
-    SelectionAxesFields,
-    SelectionAxisLabelDatum,
-    StrokeFields,
-} from './annotationFields';
-
 /****************
  * Field groups *
  ****************/
+
+export interface FillFields {
+    fill?: string;
+    fillOpacity?: number;
+}
+
+export interface StrokeFields {
+    stroke?: string;
+    strokeOpacity?: number;
+    strokeWidth?: number;
+}
+
+export interface LineStyleFields {
+    lineDash?: PixelSize[] | AgLineDashName;
+    lineDashOffset?: number;
+}
+
+export interface FontFields {
+    fontStyle?: FontStyle;
+    fontWeight?: FontWeight;
+    fontSize: number;
+    fontFamily: string;
+    lineHeight?: number;
+    color?: string;
+}
 
 export interface LabelFields {
     padding?: number;
@@ -44,6 +49,10 @@ export interface LabelFields {
 export interface ExtendableFields {
     extendStart?: boolean;
     extendEnd?: boolean;
+}
+
+export interface AxisLabelFormatterParams {
+    readonly value: any;
 }
 
 /*****************
@@ -57,6 +66,29 @@ export interface BackgroundDatum extends FillFields {}
 export interface ChannelMiddleDatum extends StrokeFields, LineStyleFields {
     visible?: boolean;
 }
+
+export interface AxisLabelDatum extends StrokeFields, LineStyleFields, FillFields, FontFields {
+    enabled?: boolean;
+    visible?: AgAnnotationAxisVisibility;
+    cornerRadius: number;
+    textAlign: TextAlign;
+    formatter?: Formatter<AxisLabelFormatterParams>;
+    padding?: Padding;
+}
+
+/** The axis labels at an annotation's points, which are shown according to `visible`, not `enabled`. */
+export type SelectionAxisLabelDatum = Omit<AxisLabelDatum, 'enabled'>;
+
+export interface SelectionAxesFields {
+    axisLabel: SelectionAxisLabelDatum;
+    axisShading: FillFields;
+}
+
+/** When each kind of annotation shows its axis labels and shading, unless it sets otherwise. */
+export const DEFAULT_AXIS_VISIBILITY = {
+    crossLine: 'always',
+    other: 'selected',
+} as const satisfies Record<string, AgAnnotationAxisVisibility>;
 
 export interface LineTextDatum extends FontFields {
     label: string;

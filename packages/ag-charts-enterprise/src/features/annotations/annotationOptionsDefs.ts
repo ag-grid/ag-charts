@@ -25,6 +25,7 @@ import {
 import type {
     AgAnnotationAxes,
     AgAnnotationAxisLabel,
+    AgAnnotationAxisLabelStyles,
     AgAnnotationAxisLabelVisibility,
     AgAnnotationHandleStyles,
     AgAnnotationOptionsToolbarButton,
@@ -67,14 +68,18 @@ const annotationHandleStylesDefs: OptionsDefs<AgAnnotationHandleStyles> = {
     ...lineDashOptionsDef,
 };
 
-export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
-    enabled: boolean,
+const annotationAxisLabelStylesDef: OptionsDefs<AgAnnotationAxisLabelStyles> = {
     cornerRadius: positiveNumber,
     padding: padding,
     ...fontOptionsDef,
     ...fillOptionsDef,
     ...strokeOptionsDef,
     ...lineDashOptionsDef,
+};
+
+export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
+    enabled: boolean,
+    ...annotationAxisLabelStylesDef,
 };
 
 const annotationAxisLabelVisibilityDef: OptionsDefs<AgAnnotationAxisLabelVisibility> = {
@@ -88,12 +93,7 @@ export const annotationCrossLineAxisLabelDef: OptionsDefs<AgCrossLineAxisLabel> 
 
 export const annotationSelectionAxisLabelDef: OptionsDefs<AgAnnotationSelectionAxisLabel> = {
     ...annotationAxisLabelVisibilityDef,
-    cornerRadius: positiveNumber,
-    padding: padding,
-    ...fontOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
+    ...annotationAxisLabelStylesDef,
 };
 
 const annotationAxesDefs: OptionsDefs<AgAnnotationAxes> = {

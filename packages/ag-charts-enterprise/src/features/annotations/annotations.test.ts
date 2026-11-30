@@ -2583,6 +2583,34 @@ describe('Annotations', () => {
 
         const visibleAxisLabels = () =>
             findSceneNodes(chart, (node) => node.name === ANNOTATION_AXIS_LABEL_GROUP && node.visible);
+        const axisLabelTexts = () =>
+            visibleAxisLabels().map((group) =>
+                String([...(group as Group).children()].find((c) => c instanceof Text)?.text)
+            );
+
+        // The depth of the narrowest shading, which is that of the y axis.
+        const shadingDepth = () =>
+            Math.min(
+                ...(
+                    findSceneNodes(
+                        chart,
+                        (node) => node.name === 'AnnotationSelectionAxisShading' && node.visible
+                    ) as any[]
+                ).map((node) => node.width as number)
+            );
+
+        const updateOptions = async (options: object) => {
+            await chart.update(prepareEnterpriseTestOptions({ ...options, initialState: undefined }) as never);
+            await waitForChartStability(chart);
+        };
+
+        // The same options throughout, so that only the layout tells the labels that the values format differently.
+        const withDecimals = (annotations: AgAnnotationsOptions) => {
+            const precision = { decimals: 6 };
+            const { axes, ...options } = withAxes('bottom', 'left', annotations);
+            const formatter = ({ value }: { value: unknown }) => Number(value).toFixed(precision.decimals);
+            return { precision, options: { ...options, axes: { ...axes, y: { ...axes.y, label: { formatter } } } } };
+        };
 
         // The labels of the y axis lie left of the series area.
         const yAxisLabelRects = () => {
@@ -2743,12 +2771,7 @@ describe('Annotations', () => {
 
             // The mock canvas is bound to the first chart, so the others are updates of it.
             for (const { annotations, themed, select } of rest) {
-                await chart.update(
-                    prepareEnterpriseTestOptions({
-                        ...withAxes('bottom', 'left', annotations, themed),
-                        initialState: undefined,
-                    }) as never
-                );
+                await updateOptions(withAxes('bottom', 'left', annotations, themed));
                 await chart.setState({ ...chart.getState(), annotations: [LINE, PARALLEL_CHANNEL, cross] });
                 await waitForChartStability(chart);
                 if (select) await clickDatum(LINE_BODY.x, LINE_BODY.y);
@@ -2762,11 +2785,8 @@ describe('Annotations', () => {
             await prepareChart({ annotations: [cross] }, withAxes('bottom', 'left', {}));
             expect(visibleAxisLabels()).toHaveLength(1);
 
-            await chart.update(
-                prepareEnterpriseTestOptions({
-                    ...withAxes('bottom', 'left', {}, { 'horizontal-line': { axisLabel: { visible: 'selected' } } }),
-                    initialState: undefined,
-                }) as never
+            await updateOptions(
+                withAxes('bottom', 'left', {}, { 'horizontal-line': { axisLabel: { visible: 'selected' } } })
             );
             await chart.setState({ ...chart.getState(), annotations: [cross] });
             await waitForChartStability(chart);
@@ -2805,10 +2825,7 @@ describe('Annotations', () => {
             ];
             expect(saved()).toEqual(expected);
 
-            await chart.update(
-                prepareEnterpriseTestOptions({ ...withStyles(BLUE, 'never'), initialState: undefined }) as never
-            );
-            await waitForChartStability(chart);
+            await updateOptions(withStyles(BLUE, 'never'));
 
             expect(saved()).toEqual(expected);
             expect(visibleAxisLabels()).toHaveLength(5);
@@ -2828,9 +2845,7 @@ describe('Annotations', () => {
             await prepareChart({ annotations }, withAxes('bottom', 'left', { axisLabel: { visible: 'always' } }));
 
             // The y axis's labels are numbers and the x axis's are dates.
-            const yTexts = visibleAxisLabels()
-                .map((group) => String([...(group as Group).children()].find((child) => child instanceof Text)?.text))
-                .filter((text) => /^\d+$/.test(text));
+            const yTexts = axisLabelTexts().filter((text) => /^\d+$/.test(text));
             expect(visibleAxisLabels()).toHaveLength(12);
             expect([...yTexts].sort((a, b) => Number(a) - Number(b))).toEqual(['15', '20', '30', '45', '60', '75']);
 
@@ -3056,37 +3071,22 @@ describe('Annotations', () => {
 
         // The depth and label width grow only while the annotation is selected: unselected, they follow the text.
         it('redraws and shrinks the labels and shading of an annotation that is always shown, when the axis formats differently', async () => {
-            // The same options throughout, so that only the layout tells the labels that the values format differently.
-            let decimals = 6;
-            const { axes, ...options } = withAxes('bottom', 'left', { axisLabel: { visible: 'always' } });
-            const formatter = ({ value }: { value: unknown }) => Number(value).toFixed(decimals);
-            const sameOptions = { ...options, axes: { ...axes, y: { ...axes.y, label: { formatter } } } };
-            await prepareChart({ annotations: [LINE] }, sameOptions);
+            const { precision, options } = withDecimals({ axisLabel: { visible: 'always' } });
+            await prepareChart({ annotations: [LINE] }, options);
 
             const yLabels = () =>
-                visibleAxisLabels()
-                    .map((group) => String([...(group as Group).children()].find((c) => c instanceof Text)?.text))
+                axisLabelTexts()
                     .filter((text) => /^\d+(\.\d+)?$/.test(text))
                     .sort((a, b) => a.localeCompare(b));
-            const yDepth = () =>
-                Math.min(
-                    ...(
-                        findSceneNodes(
-                            chart,
-                            (node) => node.name === 'AnnotationSelectionAxisShading' && node.visible
-                        ) as any[]
-                    ).map((node) => node.width as number)
-                );
 
             expect(yLabels()).toEqual(['25.000000', '75.000000']);
-            const wide = yDepth();
+            const wide = shadingDepth();
 
-            decimals = 0;
-            await chart.update(prepareEnterpriseTestOptions({ ...sameOptions, initialState: undefined }) as never);
-            await waitForChartStability(chart);
+            precision.decimals = 0;
+            await updateOptions(options);
 
             expect(yLabels()).toEqual(['25', '75']);
-            expect(yDepth()).toBeLessThan(wide);
+            expect(shadingDepth()).toBeLessThan(wide);
             await compare();
         });
 
@@ -3119,17 +3119,13 @@ describe('Annotations', () => {
                 start: { x: day(20), y: 25 + dy },
                 end: { x: day(80), y: 75 - dy },
             }));
-            let decimals = 6;
-            const { axes, ...options } = withAxes('bottom', 'left', { axisLabel: { visible: 'always' } });
-            const formatter = ({ value }: { value: unknown }) => Number(value).toFixed(decimals);
-            const sameOptions = { ...options, axes: { ...axes, y: { ...axes.y, label: { formatter } } } };
-            await prepareChart({ annotations: lines }, sameOptions);
+            const { precision, options } = withDecimals({ axisLabel: { visible: 'always' } });
+            await prepareChart({ annotations: lines }, options);
 
             const update = vi.spyOn(AxisLabelScene.prototype, 'update');
             try {
-                decimals = 0;
-                await chart.update(prepareEnterpriseTestOptions({ ...sameOptions, initialState: undefined }) as never);
-                await waitForChartStability(chart);
+                precision.decimals = 0;
+                await updateOptions(options);
                 // The y axis spans 0 to 100, and only the probes at its ends read these values.
                 const probes = update.mock.calls.filter(([{ value }]) => value === 0 || value === 100);
                 expect(probes).toHaveLength(2);

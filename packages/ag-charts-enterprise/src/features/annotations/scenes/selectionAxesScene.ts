@@ -1,7 +1,7 @@
 import { type BBox, ChartAxisDirection, Rect, deepClone, objectsEqual } from 'ag-charts-core';
 import type { Point } from 'ag-charts-core';
 
-import type { AxisShadingDatum, SelectionAxisLabelDatum } from '../annotationDatum';
+import type { FillFields, SelectionAxisLabelDatum } from '../annotationDatum';
 import type { AnnotationAxisContext } from '../annotationTypes';
 import { getGroupingValue } from '../utils/scale';
 import { invert } from '../utils/values';
@@ -13,7 +13,7 @@ interface UpdateOpts {
     /** Where the annotation's handles are, relative to the series area. */
     points: Point[];
     axisLabel: SelectionAxisLabelDatum;
-    axisShading: AxisShadingDatum;
+    axisShading: FillFields;
     selected: boolean;
     seriesRect: BBox;
     context: AnnotationAxisContext;
@@ -179,7 +179,7 @@ class AxisSelectionOverlay {
     private updateShading(
         positions: number[],
         length: number,
-        axisShading: AxisShadingDatum,
+        axisShading: FillFields,
         show: boolean,
         labelReach: number,
         seriesRect: BBox,
@@ -253,7 +253,7 @@ export class SelectionAxesScene {
     private last?: {
         coords: number[];
         axisLabel: SelectionAxisLabelDatum;
-        axisShading: AxisShadingDatum;
+        axisShading: FillFields;
         selected: boolean;
         layoutVersion: number;
     };
@@ -267,6 +267,7 @@ export class SelectionAxesScene {
     }
 
     hide() {
+        if (!this.last) return;
         this.last = undefined;
         this.x.hide();
         this.y.hide();

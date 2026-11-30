@@ -19,7 +19,7 @@ import {
 } from 'ag-charts-community';
 import { FONT_SIZE_RATIO, themeLineHeight } from 'ag-charts-core';
 
-import { DEFAULT_AXIS_VISIBILITY } from './annotationFields';
+import { DEFAULT_AXIS_VISIBILITY } from './annotationDatum';
 import { DEFAULT_MAGNET } from './utils/magnet';
 
 export const DEFAULT_FIBONACCI_STROKES = [
@@ -73,6 +73,8 @@ const axisLabel: WithThemeParams<AgCrossLineAxisLabel> = {
     visible: axisVisible(DEFAULT_AXIS_VISIBILITY.crossLine),
 };
 
+const background = { fill: { $ref: 'foregroundColor' }, fillOpacity: 0.075 } as const;
+
 // The labels and shading use the annotation colour, not the colours that a user picks for an annotation.
 const axes: WithThemeParams<AgAnnotationAxes> = {
     axisLabel: {
@@ -80,7 +82,7 @@ const axes: WithThemeParams<AgAnnotationAxes> = {
         fill: { $ref: 'annotationColor' },
         visible: axisVisible(DEFAULT_AXIS_VISIBILITY.other),
     },
-    axisShading: { fill: { $ref: 'annotationColor' }, fillOpacity: 0.075 },
+    axisShading: { fill: { $ref: 'annotationColor' }, fillOpacity: background.fillOpacity },
 };
 
 const text = {
@@ -119,10 +121,9 @@ export const MEASURER_STATISTICS_THEME: WithThemeParams<AgMeasurerAnnotationStat
 
 export const QUICK_MEASURER_DIVIDER_THEME = { stroke: '#fff', strokeWidth: 1, strokeOpacity: 0.5 };
 
-const background = { fill: { $ref: 'foregroundColor' }, fillOpacity: 0.075 } as const;
-
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
+    ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'foregroundColor' },
     handle: { ...handle },
@@ -137,6 +138,7 @@ const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
 
 const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     ...stroke,
+    ...axes,
     background: { ...background },
     handle: { ...handle },
     text: { ...lineText },
@@ -274,9 +276,9 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
 
     // Fibonnaccis
-    'fibonacci-retracement': { ...fibonacci, ...axes },
+    'fibonacci-retracement': { ...fibonacci },
 
-    'fibonacci-retracement-trend-based': { ...fibonacci, ...axes },
+    'fibonacci-retracement-trend-based': { ...fibonacci },
 
     // Texts
     callout: {
@@ -337,15 +339,12 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
 
     // Measurers
     'date-range': {
-        ...axes,
         ...measurer,
     },
     'price-range': {
-        ...axes,
         ...measurer,
     },
     'date-price-range': {
-        ...axes,
         ...measurer,
     },
     'quick-date-price-range': {

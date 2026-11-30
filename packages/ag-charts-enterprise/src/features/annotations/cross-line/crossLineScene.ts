@@ -1,6 +1,6 @@
 import { type BBox, type Bounds4, ChartAxisDirection, type Point, Vec2, Vec4 } from 'ag-charts-core';
 
-import { DEFAULT_AXIS_VISIBILITY } from '../annotationFields';
+import { DEFAULT_AXIS_VISIBILITY } from '../annotationDatum';
 import type { AnnotationAxisContext, AnnotationContext } from '../annotationTypes';
 import { AnnotationScene } from '../scenes/annotationScene';
 import { AxisLabelScene } from '../scenes/axisLabelScene';
@@ -37,8 +37,7 @@ export class CrossLineScene extends AnnotationScene<never> {
     };
     private isHorizontal = false;
 
-    /** `alwaysShowsAxisLabel` is for a line that cannot be selected, so the visibility options do not apply to it. */
-    constructor(private readonly alwaysShowsAxisLabel = false) {
+    constructor() {
         super();
         this.append([this.line, this.middle]);
     }
@@ -125,10 +124,8 @@ export class CrossLineScene extends AnnotationScene<never> {
 
         const { axisLabel, seriesRect } = this;
         const { direction, position } = axisContext;
-        const shown =
-            this.alwaysShowsAxisLabel ||
-            isShown(datum.axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.crossLine, this.selected);
-        if (datum.axisLabel.enabled && shown) {
+        const visible = datum.axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.crossLine;
+        if (datum.axisLabel.enabled && isShown(visible, this.selected)) {
             axisLabel.visible = this.visible;
 
             const labelCorner = position === 'left' || position === 'top' ? Vec4.start(coords) : Vec4.end(coords);
