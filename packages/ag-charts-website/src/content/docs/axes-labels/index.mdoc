@@ -106,13 +106,13 @@ Set `label.rotation` to an angle to always rotate labels by that amount, or to a
 }
 ```
 
-Category axes default to `[0, 335]`, so their labels rotate only when they do not fit unrotated. Most other axes default to `0`.
+Category axes default to `[0, 335]`, so their labels rotate only when they do not fit at `0`. Most other axes default to `0`.
 
 ### Skipping
 
 Label skipping is performed automatically when there is a high likelihood of collisions between labels. Labels that would collide are not displayed.
 
-A collision is defined as unrotated labels coming within 10 pixels of each other. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap for unrotated labels.
+A collision is defined as horizontal labels coming within 10 pixels of each other. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
 
 ```js format="snippet"
 {

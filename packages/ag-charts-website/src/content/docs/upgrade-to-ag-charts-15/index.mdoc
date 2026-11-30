@@ -108,7 +108,7 @@ This release includes the following behaviour changes:
 - Setting `maxWidth`, `maxHeight` or `minimumFontSize` no longer changes how `truncate` behaves. `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes.
 - Category axis labels are truncated with an ellipsis by default, once every angle in the `rotation` list has been tried.
 - With `collision.alwaysShow: true`, labels still try each angle in the `rotation` list. Previously `avoidCollisions: false` also disabled `autoRotate`.
-- `collision.threshold` applies to unrotated labels only. Rotated labels are packed edge to edge, whereas `minSpacing` applied at every rotation.
+- `collision.threshold` applies only to labels that are not rotated. Rotated labels are packed edge to edge, whereas `minSpacing` applied at every rotation.
 - Ordinal Time axis labels collide at the same 10px gap as other axes, instead of 40px, so more labels are shown.
 
 ### Cross Lines
