@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_MS_MY: Record<string, string> = {
     ariaAnnounceSelectedItem: 'dipilih',
     ariaAnnounceUnselectedItem: 'tidak dipilih',
     ariaAnnounceChart: 'carta, ${seriesCount}[number] siri',
+    ariaAnnounceChartWithCaption: 'carta, ${caption}, ${seriesCount}[number] siri',
+    ariaAnnounceChartWithAnnotations: 'carta, ${seriesCount}[number] siri, ${annotationCount}[number] anotasi',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'carta, ${caption}, ${seriesCount}[number] siri, ${annotationCount}[number] anotasi',
     ariaAnnounceStandaloneChart: 'carta, ${caption}',
     ariaAnnounceHierarchyChart: 'carta hierarki, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'carta hierarki',
     ariaAnnounceGaugeChart: 'carta tolok, ${caption}',
     ariaAnnounceHierarchyDatum: 'tahap ${level}[number], ${count}[number] anak, ${description}',
     ariaAnnounceFlowProportionLink: 'pautan ${index} daripada ${count}, dari ${from} ke ${to}, ${sizeName} ${size}',

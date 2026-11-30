@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_FIL_PH: Record<string, string> = {
     ariaAnnounceSelectedItem: 'napili',
     ariaAnnounceUnselectedItem: 'hindi napili',
     ariaAnnounceChart: 'tsart, ${seriesCount}[number] serye',
+    ariaAnnounceChartWithCaption: 'tsart, ${caption}, ${seriesCount}[number] serye',
+    ariaAnnounceChartWithAnnotations: 'tsart, ${seriesCount}[number] serye, ${annotationCount}[number] anotasyon',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'tsart, ${caption}, ${seriesCount}[number] serye, ${annotationCount}[number] anotasyon',
     ariaAnnounceStandaloneChart: 'tsart, ${caption}',
     ariaAnnounceHierarchyChart: 'tsart ng hierarchy, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'tsart ng hierarchy',
     ariaAnnounceGaugeChart: 'tsart na gauge, ${caption}',
     ariaAnnounceHierarchyDatum: 'antas ${level}[number], ${count}[number] na anak, ${description}',
     ariaAnnounceFlowProportionLink: 'link ${index} sa ${count}, mula sa ${from} papunta sa ${to}, ${sizeName} ${size}',

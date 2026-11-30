@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_RU_RU: Record<string, string> = {
     ariaAnnounceSelectedItem: 'выбрано',
     ariaAnnounceUnselectedItem: 'не выбрано',
     ariaAnnounceChart: 'диаграмма, ${seriesCount}[number] серий',
+    ariaAnnounceChartWithCaption: 'диаграмма, ${caption}, ${seriesCount}[number] серий',
+    ariaAnnounceChartWithAnnotations: 'диаграмма, ${seriesCount}[number] серий, ${annotationCount}[number] аннотаций',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'диаграмма, ${caption}, ${seriesCount}[number] серий, ${annotationCount}[number] аннотаций',
     ariaAnnounceStandaloneChart: 'диаграмма, ${caption}',
     ariaAnnounceHierarchyChart: 'иерархическая диаграмма, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'иерархическая диаграмма',
     ariaAnnounceGaugeChart: 'диаграмма-шкала, ${caption}',
     ariaAnnounceHierarchyDatum: 'уровень ${level}[number], ${count}[number] дочерних элементов, ${description}',
     ariaAnnounceFlowProportionLink: 'связь ${index} из ${count}, от ${from} до ${to}, ${sizeName} ${size}',

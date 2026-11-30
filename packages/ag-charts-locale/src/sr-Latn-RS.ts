@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_SR_LATN_RS: Record<string, string> = {
     ariaAnnounceSelectedItem: 'izabrano',
     ariaAnnounceUnselectedItem: 'neizabrano',
     ariaAnnounceChart: 'grafikon, ${seriesCount}[number] serija',
+    ariaAnnounceChartWithCaption: 'grafikon, ${caption}, ${seriesCount}[number] serija',
+    ariaAnnounceChartWithAnnotations: 'grafikon, ${seriesCount}[number] serija, ${annotationCount}[number] anotacija',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'grafikon, ${caption}, ${seriesCount}[number] serija, ${annotationCount}[number] anotacija',
     ariaAnnounceStandaloneChart: 'grafikon, ${caption}',
     ariaAnnounceHierarchyChart: 'hijerarhijski grafikon, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'hijerarhijski grafikon',
     ariaAnnounceGaugeChart: 'grafikon tipa merač, ${caption}',
     ariaAnnounceHierarchyDatum: 'nivo ${level}[number], ${count}[number] dece, ${description}',
     ariaAnnounceFlowProportionLink: 'veza ${index} od ${count}, od ${from} do ${to}, ${sizeName} ${size}',
