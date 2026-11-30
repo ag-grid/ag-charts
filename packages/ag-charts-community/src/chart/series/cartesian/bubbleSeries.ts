@@ -256,6 +256,7 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     readonly anchor: Point;
     readonly insideOffset: Point | undefined;
     readonly insideSize: { width: number; height: number } | undefined;
+    readonly insideInset: number;
     /** Series-area rect a label must fit within; a label overflowing it fails collision containment. */
     readonly region?: BoxBounds;
     readonly count: number;
@@ -323,6 +324,7 @@ interface BubbleSeriesNodeDatumContext extends CartesianMarkerLikeContext<Bubble
     readonly labelMarkerStrokeWidth: number;
     readonly labelInsideOffset: Point | undefined;
     readonly labelInsideSize: { width: number; height: number } | undefined;
+    readonly labelInsideInset: number;
     readonly labelTextDomain: any[];
     readonly labelPadding: { left: number; right: number; top: number; bottom: number };
     readonly labelTextMeasurer: { measureLines: (text: string) => { width: number; height: number } };
@@ -727,6 +729,7 @@ export abstract class BubbleScatterSeries<
         const avoid = resolveLabelAvoidance(label.collision);
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow, insideOnly);
         const labelPadding = expandPlacementLabelBoxExtent(label);
+        const markerInset = itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true));
 
         const xScale = xAxis.scale;
         const yScale = yAxis.scale;
@@ -791,6 +794,7 @@ export abstract class BubbleScatterSeries<
             // measures full text so directional fallbacks aren't constrained to the marker.
             labelInsideSize:
                 !insideOnly && insideRect ? { width: insideRect.width, height: insideRect.height } : undefined,
+            labelInsideInset: !insideOnly && insideRect ? markerInset : 0,
             labelTextDomain: [],
             labelPadding,
             labelTextMeasurer: cachedTextMeasurer(label),
@@ -801,10 +805,7 @@ export abstract class BubbleScatterSeries<
                           base: labelFit,
                           threshold: label.collision.threshold ?? 0,
                           masked: true,
-                          clearance: itemLabelClearance(
-                              itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true)),
-                              labelPadding
-                          ),
+                          clearance: itemLabelClearance(markerInset, labelPadding),
                       }
                     : undefined,
             // Keeps the label on a marker too small to hold even an ellipsis.
@@ -1095,6 +1096,7 @@ export abstract class BubbleScatterSeries<
             markerStrokeWidth: ctx.labelMarkerStrokeWidth,
             insideOffset: ctx.labelInsideOffset,
             insideSize: ctx.labelInsideSize,
+            insideInset: ctx.labelInsideInset,
             region: ctx.plotRegion,
             placement: ctx.labelPlacement,
             count: 1,
@@ -1137,6 +1139,7 @@ export abstract class BubbleScatterSeries<
         mutableNode.markerRestyled = undefined;
         mutableNode.insideOffset = ctx.labelInsideOffset;
         mutableNode.insideSize = ctx.labelInsideSize;
+        mutableNode.insideInset = ctx.labelInsideInset;
         mutableNode.region = ctx.plotRegion;
         mutableNode.placement = ctx.labelPlacement;
 

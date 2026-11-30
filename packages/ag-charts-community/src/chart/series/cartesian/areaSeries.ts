@@ -1119,6 +1119,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             labelStyled: labelContext.labelStyled,
             labelInsideOffset: labelContext.labelInsideOffset,
             labelInsideSize: labelContext.labelInsideSize,
+            labelInsideInset: labelContext.labelInsideInset,
             labelAnchor: labelContext.labelAnchor,
             labelMarkerShape: labelContext.labelMarkerShape,
             labelMarkerStrokeWidth: labelContext.labelMarkerStrokeWidth,
@@ -1279,6 +1280,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 markerDatum,
                 insideOffset: ctx.labelInsideOffset,
                 insideSize: ctx.labelInsideSize,
+                insideInset: ctx.labelInsideInset,
                 region: ctx.labelRegion,
                 placement: 'top',
                 // Markerless points still nudge their label clear of the area with a small fixed gap.

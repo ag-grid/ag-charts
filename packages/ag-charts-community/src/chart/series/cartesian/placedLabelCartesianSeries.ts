@@ -73,6 +73,8 @@ export interface PlacedLabelContext extends LabelMeasureContext {
     readonly labelInsideOffset: Point | undefined;
     /** Marker inscribed-rect size for a mixed `inside`+directional list, so an oversized inside candidate cascades. */
     readonly labelInsideSize: { width: number; height: number } | undefined;
+    /** How far a {@link labelInsideSize} candidate is held in from its marker's edge. */
+    readonly labelInsideInset: number;
     /** Marker anchor, so a label placed on an anchored/off-centre shape (e.g. pin) tracks its drawn centre. */
     readonly labelAnchor: Point | undefined;
     /** Marker shape, so labels avoid each marker's outline rather than its nominal circle. */
@@ -95,6 +97,7 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelStyled: false,
     labelInsideOffset: undefined,
     labelInsideSize: undefined,
+    labelInsideInset: 0,
     labelAnchor: undefined,
     labelMarkerShape: undefined,
     labelMarkerStrokeWidth: 0,
@@ -216,12 +219,13 @@ export abstract class PlacedLabelCartesianSeries<
         } = resolveInsidePlacement(toArray(label.placement), shape);
         const insideFit = insideOnly ? resolveLabelFit(label, false, true) : undefined;
         const labelPadding = expandPlacementLabelBoxExtent(label);
+        const markerInset = itemContentInset(itemPadding, markerStrokeWidth / 2);
         const insideMarkerFit: InsideMarkerFit | undefined = insideFit
             ? {
                   base: insideFit,
                   threshold: collision.threshold ?? 0,
                   masked: false,
-                  clearance: itemLabelClearance(itemContentInset(itemPadding, markerStrokeWidth / 2), labelPadding),
+                  clearance: itemLabelClearance(markerInset, labelPadding),
               }
             : undefined;
         return {
@@ -237,6 +241,7 @@ export abstract class PlacedLabelCartesianSeries<
             labelStyled: label.itemStyler != null,
             labelInsideOffset,
             labelInsideSize,
+            labelInsideInset: labelInsideSize == null ? 0 : markerInset,
             labelAnchor: Marker.anchor(shape),
             labelMarkerShape: shape,
             labelMarkerStrokeWidth: markerStrokeWidth,

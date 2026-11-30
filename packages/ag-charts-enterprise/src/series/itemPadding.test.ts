@@ -461,8 +461,8 @@ function boxOutline(label: Text, { x, y, width, height }: BBox, grow: number) {
     return points;
 }
 
-/** The labels drawn closer than `padding` to the edge of the item they sit in. */
-function labelsTooCloseToTheirItem(chart: ChartOrProxy, items: Item[], padding: number) {
+/** The labels drawn closer than `padding` to the edge of the item they sit in; `outsideAllowed` skips any sitting in none. */
+function labelsTooCloseToTheirItem(chart: ChartOrProxy, items: Item[], padding: number, outsideAllowed = false) {
     // Shapes are drawn on whole or half pixels, so the edge a label is measured to can be half a pixel out.
     const tolerance = 0.5;
     const offenders: string[] = [];
@@ -474,6 +474,7 @@ function labelsTooCloseToTheirItem(chart: ChartOrProxy, items: Item[], padding: 
             .filter((item) => item.contains(centre.canvasX, centre.canvasY))
             .sort((a, b) => a.area - b.area)
             .at(0);
+        if (owner == null && outsideAllowed) continue;
         if (owner == null || points.some((point) => !owner.contains(point.x, point.y))) {
             offenders.push(String(label.text));
         }
@@ -586,6 +587,20 @@ describe('itemPadding', () => {
             expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), 12)).toEqual([]);
         });
     });
+
+    it.each(['scatter', 'bubble', 'line', 'area'])(
+        'holds the inside candidate of a %s mixed placement list clear of its marker edge',
+        async (name) => {
+            const c = caseNamed(name);
+            const mixed: PaddingOption = (padding) => ({
+                itemPadding: padding,
+                label: { ...markerLabel, placement: ['inside', 'top'] },
+            });
+            await render(c.options(mixed(12)));
+            const items = (c.items ?? shapeItems)(chart!);
+            expect(labelsTooCloseToTheirItem(chart!, items, 12, true)).toEqual([]);
+        }
+    );
 
     describe('labels placed outside their items', () => {
         const OUTSIDE: { name: string; options: (padding: number) => AgChartOptions }[] = [

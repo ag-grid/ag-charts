@@ -298,6 +298,8 @@ export interface PointLabelDatum {
      * `inside` is the sole placement, where the text is instead fitted to the marker up front.
      */
     readonly insideSize?: Readonly<{ width: number; height: number }>;
+    /** How far an {@link insideSize} candidate is held in from its marker's edge, as `itemPadding` and the stroke set. */
+    readonly insideInset?: number;
     readonly placement: LabelPlacement | undefined;
     /**
      * Ordered fallback placements, tried in turn until one fits; the label is dropped if none do.
@@ -2511,7 +2513,7 @@ function insideMarkerCandidateContainer(
     const height = (upright ? insideSize.height : insideSize.width) * markerSize;
     // Only a negative threshold reaches the budget, matching how the candidate's containment region is
     // deflated: a positive one is clearance from obstacles, not room taken off the marker.
-    const inset = 2 * containmentThreshold(threshold);
+    const inset = 2 * (containmentThreshold(threshold) + (d.insideInset ?? 0));
     candidateContainer.width = Math.max(0, width - boxWidthOf(pad) - inset);
     candidateContainer.height = Math.max(0, height - boxHeightOf(pad) - inset);
     return candidateContainer;
@@ -4225,8 +4227,9 @@ function insideRegionFor(
     const insideSize = placement === 'inside' ? insideSizeOf(d) : undefined;
     if (insideSize == null) return undefined;
     const markerSize = markerSizeOf(d);
-    const rw = insideSize.width * markerSize;
-    const rh = insideSize.height * markerSize;
+    const inset = 2 * (d.insideInset ?? 0);
+    const rw = Math.max(0, insideSize.width * markerSize - inset);
+    const rh = Math.max(0, insideSize.height * markerSize - inset);
     insideRegionBox.x = x + boxWidth / 2 - rw / 2;
     insideRegionBox.y = y + boxHeight / 2 - rh / 2;
     insideRegionBox.width = rw;
