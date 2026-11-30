@@ -57,6 +57,8 @@ export interface LinearSettingsDialogOptions extends DialogOptions {
     onChangeTextColor: Required<ColorPickerOptions>['onChange'];
     onChangeHideTextColor: () => void;
     onChangeTextFontSize: (fontSize: number) => void;
+    /** Called as a colour picker opens; the function it returns puts back what the colour changes beyond the colour. */
+    captureColor: (colorType: AnnotationOptionsColorPickerType) => () => void;
     /** Called as the dialog closes, with how it closed. */
     onClose?: (outcome: DialogCloseOutcome) => void;
 }
@@ -176,6 +178,7 @@ export class AnnotationSettingsDialog extends Dialog {
 
     private refreshCoordinateInputs?: () => void;
     private onClose?: (outcome: DialogCloseOutcome) => void;
+    private captureColor?: LinearSettingsDialogOptions['captureColor'];
 
     constructor(ctx: DynamicContext<_ModuleSupport.ChartRegistry>) {
         super(ctx, 'settings');
@@ -199,6 +202,7 @@ export class AnnotationSettingsDialog extends Dialog {
     public show(datum: SettingsDialogDatumType, passedOptions: LinearSettingsDialogOptions) {
         const options = this.trackChanges(passedOptions);
         this.onClose = options.onClose;
+        this.captureColor = options.captureColor;
         const tabsOptions: SettingsTabs =
             isTextType(datum) || isShapeType(datum)
                 ? this.createTextualTabs(datum, options)
@@ -622,6 +626,7 @@ export class AnnotationSettingsDialog extends Dialog {
             hasMultiColorOption,
             onChange,
             onChangeHide,
+            captureColor: () => this.captureColor?.(colorType) ?? (() => {}),
         });
     }
 

@@ -2471,6 +2471,8 @@ describe('Annotations', () => {
             'cancels a colour from the settings dialog without undoing earlier dialog edits%s',
             async (_name, options, cancel) => {
                 await select([{ type: 'horizontal-line', value: 50, stroke: '#ff0000', strokeWidth: 2 }], options);
+                const axisLabelFill = () => (chart.getState().annotations?.[0] as any).axisLabel?.fill;
+                const axisLabelBefore = axisLabelFill();
                 await press('button[title="Settings"]');
 
                 await changeStrokeWidth('8');
@@ -2483,6 +2485,7 @@ describe('Annotations', () => {
 
                 expect(dialogSwatches()).toEqual(swatchesBefore);
                 expect(chartBody().querySelector('.ag-charts-dialog')).not.toBeNull();
+                expect(axisLabelFill()).toEqual(axisLabelBefore);
                 await compare();
             }
         );
