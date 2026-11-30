@@ -1136,6 +1136,22 @@ describe('insetPolygonRings', () => {
             }
         });
 
+        it('keeps a vertex exactly 0.5px from the previous kept one, on both rings', () => {
+            const { a, b } = splitByBorder([
+                [10, 0],
+                [10, 3],
+                [10, 3.5],
+                [10, 10],
+            ]);
+            const index = indexRings(a, b);
+
+            for (const ring of [a, b]) {
+                const { points } = simplifyGapRing(ring, index.getRingInfo(ring)!)!;
+                const onBorder = points.filter(([x]) => x === 10).map(([, y]) => y);
+                expect(new Set(onBorder)).toEqual(new Set([0, 3, 3.5, 10]));
+            }
+        });
+
         it('never drops a tripoint or the end of a run', () => {
             const { r1, r2, r3 } = tripoint();
             const index = indexRings(r1, r2, r3);
