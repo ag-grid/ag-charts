@@ -54,6 +54,7 @@ import {
     isErased,
     isGradientFill,
     isNumberEqual,
+    itemLabelInset,
     itemLabelInsets,
     itemLabelRoom,
     lineHeightAtSize,
@@ -1074,8 +1075,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const tags = pairTags(primary, secondary);
 
         const stroke = tile.stroke ?? cycledValue(this.options.strokes, node.path?.[0] ?? 0);
-        const insets = itemLabelInsets(tile.padding, stroke, tile.strokeWidth);
-        const room = insetItemRect(bbox, insets.inset);
+        const room = insetItemRect(bbox, itemLabelInset(tile.padding, stroke, tile.strokeWidth));
         const alwaysShow = blocks.some(({ fit }) => fit.fitOverflow != null);
         const { threshold } = (primary == null ? tile.secondaryLabel : tile.label).collision ?? {};
         // A stack measures its own drawn boxes, so its room is not inset by them.
@@ -1083,7 +1083,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             blocks,
             spacing: tile.label.spacing,
         });
-        return restyled ? { ...datum, insets } : datum;
+        return restyled ? { ...datum, insets: itemLabelInsets(tile.padding, stroke, tile.strokeWidth) } : datum;
     }
 
     private groupLabelDatum(node: TreemapNode): TreemapPlacedLabelDatum | undefined {

@@ -41,6 +41,7 @@ import {
     insetItemRegion,
     isArray,
     itemLabelClearance,
+    itemLabelInset,
     itemLabelInsets,
     itemLabelRoom,
     keptCharacters,
@@ -397,7 +398,8 @@ export class MapShapeSeries
 
         const { labelKey, label } = this.options;
         if (labelKey == null || !label.enabled) return;
-        const padding = this.labelItemInsets().inset;
+        const { padding: itemPadding, stroke, strokeWidth } = this.options;
+        const padding = itemLabelInset(itemPadding, stroke, strokeWidth, true);
 
         const labelText = this.getLabelText<AgMapShapeSeriesLabelFormatterParams>(
             labelValue,
