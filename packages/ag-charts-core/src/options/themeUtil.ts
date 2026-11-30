@@ -702,7 +702,7 @@ export const STROKE_STYLE_THEME_DEFAULTS = {
 export const PALETTE_LINE_DASH_THEME_DEFAULT = lineDashThemeDefault({ $palette: 'lineDash' });
 
 /** {@link STROKE_STYLE_THEME_DEFAULTS} resolved, for styles built outside the theme. */
-export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [0], lineDashOffset: 0 };
+export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [], lineDashOffset: 0 };
 
 /** Font size, family and weight taken from the theme params; most text theme blocks spread this. */
 export const FONT_THEME_DEFAULTS = {
