@@ -1301,7 +1301,7 @@ describe('DOMManager', () => {
         const setup = (count = 3) => {
             const { component, shadow, outer } = buildShadowTree();
             const containers = Array.from({ length: count }, () => outer.appendChild(doc.createElement('div')));
-            return { component, shadow, outer, containers, charts: containers.map((c) => createChart(c)) };
+            return { component, shadow, outer, charts: containers.map((c) => createChart(c)) };
         };
 
         it.each([
