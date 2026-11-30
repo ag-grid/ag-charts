@@ -37,7 +37,7 @@ import {
 import indonesiaTimorTopology from '../map-test/indonesiaTimorTopology.json';
 import southernAfricaItalyTopology from '../map-test/southernAfricaItalyTopology.json';
 import worldTopology from '../map-test/worldTopology.json';
-import { lineStringDistance } from './lineStringUtil';
+import { lineStringDistance, segmentDistanceToPointSquared } from './lineStringUtil';
 import { MapShapeGapIndex } from './mapShapeGapIndex';
 import {
     type GapInsetEdge,
@@ -1764,6 +1764,7 @@ describe('gap sweep', () => {
 
         expect(first.problems).toEqual([]);
         expect(first.moved).toBeGreaterThan(0);
+        expect(first.moved - first.collapsed).toBeGreaterThan(0);
         expect(sweep(topology, zoom, d)).toEqual(first);
     });
 
@@ -1801,11 +1802,7 @@ function distanceOutside(ring: readonly Position[], [px, py]: Position, limit: n
         ) {
             continue;
         }
-        const dx = x1 - x0;
-        const dy = y1 - y0;
-        const lengthSquared = dx * dx + dy * dy;
-        const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / lengthSquared));
-        nearest = Math.min(nearest, Math.hypot(px - x0 - t * dx, py - y0 - t * dy));
+        nearest = Math.min(nearest, Math.sqrt(segmentDistanceToPointSquared(x0, y0, x1, y1, px, py)));
     }
     return inside ? 0 : nearest;
 }
@@ -1820,10 +1817,12 @@ describe('gap sweep: no spike past the original outline (D-22, DR2-7)', () => {
         ({ topology, zoom, d }) => {
             const { index, fixed, screen } = createScene(topology, zoom);
             const spikes: string[] = [];
+            let checked = 0;
 
             for (let p = 0; p < fixed.length; p += 1) {
                 const drawn = insetPolygonRings(screen[p], index.getPolygonRingInfo(fixed[p]) ?? [], d);
                 if (drawn == null || drawn[0] === screen[p][0]) continue;
+                checked += 1;
                 for (const vertex of drawn[0]) {
                     // Nothing within 2d of an edge can exceed 2d, so edges further than that are skipped.
                     const outside = distanceOutside(screen[p][0], vertex, 2 * d + 1);
@@ -1831,6 +1830,8 @@ describe('gap sweep: no spike past the original outline (D-22, DR2-7)', () => {
                 }
             }
 
+            // A case that draws nothing, such as one projected out of range, would pass without checking anything.
+            expect(checked).toBeGreaterThan(0);
             expect(spikes.slice(0, 5)).toEqual([]);
         }
     );

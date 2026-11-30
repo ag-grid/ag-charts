@@ -106,7 +106,9 @@ export function bounds(topology: GapTopology): { lon0: number; lat0: number; lon
 
 /**
  * Builds the index from the fixed-scale projection, and projects every ring to screen space at `zoom` times the
- * extent of the topology (centred on its middle, or on `centre`).
+ * extent of the topology (centred on its middle, or on `centre`). A zoom below 1 would widen the latitude range past
+ * Mercator's limit for a topology as tall as the world, so it projects at zoom 1 and shrinks the screen rings about the
+ * middle of the viewport instead. Throws if any projected coordinate isn't finite.
  */
 export function createScene(
     topology: GapTopology,
@@ -118,8 +120,10 @@ export function createScene(
     const b = bounds(topology);
     const cLon = centre?.[0] ?? (b.lon0 + b.lon1) / 2;
     const cLat = centre?.[1] ?? (b.lat0 + b.lat1) / 2;
-    const halfLon = (b.lon1 - b.lon0) / 2 / zoom;
-    const halfLat = (b.lat1 - b.lat0) / 2 / zoom;
+    const projectedZoom = Math.max(zoom, 1);
+    const shrink = Math.min(zoom, 1);
+    const halfLon = (b.lon1 - b.lon0) / 2 / projectedZoom;
+    const halfLat = (b.lat1 - b.lat0) / 2 / projectedZoom;
     const scale = new MercatorScale(
         [
             [cLon - halfLon, cLat - halfLat],
@@ -143,7 +147,21 @@ export function createScene(
         regions.push({ hasGap: hasGap(f), polygons: fixedPolygons });
         for (let i = 0; i < polygons.length; i += 1) {
             fixed.push(fixedPolygons[i]);
-            screen.push(polygons[i].map((ring) => ring.map((p) => scale.convert(p))));
+            screen.push(
+                polygons[i].map((ring) =>
+                    ring.map((p) => {
+                        const [x, y] = scale.convert(p);
+                        const point: Position = [
+                            width / 2 + (x - width / 2) * shrink,
+                            height / 2 + (y - height / 2) * shrink,
+                        ];
+                        if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
+                            throw new Error(`${p} projects to ${point} at zoom ${zoom}`);
+                        }
+                        return point;
+                    })
+                )
+            );
         }
     }
 
