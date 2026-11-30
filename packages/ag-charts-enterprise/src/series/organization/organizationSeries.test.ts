@@ -4019,6 +4019,16 @@ describe('OrganizationSeries', () => {
         it.each([
             ['without captions', NUMERIC_ID_ORG_CHART, 'chart, 1 series'],
             ['with a title', { ...NUMERIC_ID_ORG_CHART, title: { text: 'Staff' } }, 'chart, Staff'],
+            [
+                'with every caption',
+                {
+                    ...NUMERIC_ID_ORG_CHART,
+                    title: { text: 'Staff' },
+                    subtitle: { text: 'London' },
+                    footnote: { text: 'Draft' },
+                },
+                'chart, Staff',
+            ],
         ])('names an organization chart %s', async (_name, options, expected) => {
             chart = await createEnterpriseChart(options);
 

@@ -1,5 +1,5 @@
 import * as Debug from '../logging/debugLogger';
-import type { AxisID, ElementID } from './idBranding';
+import type { AxisID, ElementID, ElementIDList } from './idBranding';
 
 type IDTypes = ElementID | AxisID;
 
@@ -41,6 +41,10 @@ export function createId<T extends IDTypes | string = string>(instance: Identifi
 
 export function createElementId(): ElementID {
     return `ag-charts-${nextElementID++}` as ElementID;
+}
+
+export function joinElementIds(ids: readonly ElementID[]): ElementIDList | undefined {
+    return ids.length === 0 ? undefined : (ids.join(' ') as ElementIDList);
 }
 
 export function generateUUID(): string {
