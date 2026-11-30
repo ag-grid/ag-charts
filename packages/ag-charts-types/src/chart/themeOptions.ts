@@ -95,6 +95,8 @@ export interface AgChartThemePalette {
      * Default: `['solid']`
      */
     lineDashes?: (PixelSize[] | AgLineDashName)[];
+    /** The array of colours to be used in a colour scale. */
+    colorScaleFills?: CssColor[];
     /** Colours used for positive or upward values, such as rising prices in Financial Charts. */
     up?: AgPaletteColors;
     /** Colours used for negative or downward values, such as falling prices in Financial Charts. */

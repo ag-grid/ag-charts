@@ -29,7 +29,7 @@ export type DefaultColors = {
     fillsFallback: string[];
     strokes: { [key: string]: string };
     sequentialColors: { [key: string]: string[] };
-    divergingColors: string[];
+    colorScaleFills: string[];
     hierarchyColors: string[];
     secondSequentialColors: string[];
     secondDivergingColors: string[];

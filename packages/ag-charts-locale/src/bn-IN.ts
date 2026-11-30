@@ -48,6 +48,8 @@ export const AG_CHARTS_LOCALE_BN_IN: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} মন্তব্য',
     ariaLabelAnnotationRange: '${start} থেকে ${end}',
     ariaLabelMovingAnnotation: 'মন্তব্য সরানো হচ্ছে',
+    ariaAnnounceAnnotationUndo: 'পূর্বাবস্থা, ${description}',
+    ariaAnnounceAnnotationRedo: 'পুনরায় করুন, ${description}',
     ariaLabelColor: 'রঙ',
     ariaLabelColorPicker: 'রঙ নির্বাচক',
     ariaLabelColorPickerAlpha: 'স্বচ্ছতা',

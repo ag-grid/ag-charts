@@ -265,6 +265,10 @@ export abstract class Widget<
         }
     }
 
+    setAriaPressed(ariaPressed: BaseAttributeTypeMap['aria-pressed'] | undefined) {
+        this.setAttributeIfChanged('aria-pressed', ariaPressed);
+    }
+
     setAriaSelected(ariaSelected: BaseAttributeTypeMap['aria-selected'] | undefined) {
         this.setAttributeIfChanged('aria-selected', ariaSelected);
     }

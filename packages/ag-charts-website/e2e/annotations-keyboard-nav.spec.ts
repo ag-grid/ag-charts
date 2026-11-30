@@ -21,6 +21,10 @@ function optionsToolbar(page: Page): Locator {
     return page.getByRole('dialog', { name: 'Annotation Options' });
 }
 
+function moveButton(page: Page): Locator {
+    return optionsToolbar(page).getByRole('button', { name: 'Move Annotation' });
+}
+
 async function getHorizontalLineValues(page: Page): Promise<number[]> {
     const annotations = (await getChartState(page)).annotations ?? [];
     return annotations.map((annotation) => (annotation as { value: number }).value);
@@ -60,10 +64,38 @@ async function clickFirstLine(page: Page) {
     await expect(optionsToolbar(page)).toBeVisible();
 }
 
+async function getBackground(locator: Locator) {
+    return locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+}
+
+function deleteButton(page: Page): Locator {
+    return optionsToolbar(page).getByRole('button', { name: 'Delete' });
+}
+
+/**
+ * Moves the first annotation up in one move ended with Enter, as `setState()` leaves nothing in the history to undo
+ * back to, then up three times in a second move, ending it with Enter if asked. Returns the value after each move.
+ */
+async function moveTwice(page: Page, { endSecond }: { endSecond: boolean }) {
+    await startMove(page);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    const [first] = await getHorizontalLineValues(page);
+
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 3; i++) {
+        await page.keyboard.press('ArrowUp');
+    }
+    if (endSecond) await page.keyboard.press('Enter');
+    const [second] = await getHorizontalLineValues(page);
+    expect(second).toBeGreaterThan(first);
+    return { first, second };
+}
+
 /** Starts the Move Annotation flow on the first annotation, leaving the focus on the annotation's mover. */
 async function startMove(page: Page) {
     await openOptionsFromKeyboard(page);
-    await optionsToolbar(page).getByRole('button', { name: 'Move Annotation' }).focus();
+    await moveButton(page).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator(':focus')).toHaveAccessibleName('Moving annotation');
 }
@@ -133,12 +165,10 @@ test.describe('annotations keyboard navigation', () => {
     }) => {
         await tabToAnnotations(page);
         await page.keyboard.press('Enter');
-        const moveButton = optionsToolbar(page).getByRole('button', { name: 'Move Annotation' });
-        await moveButton.focus();
+        await moveButton(page).focus();
 
         await page.keyboard.press('Enter');
 
-        await expect(optionsToolbar(page)).toHaveCount(0);
         await expect(page.locator(':focus')).toHaveAccessibleName('Moving annotation');
         await expect(page.locator(':focus')).toHaveAccessibleDescription(/arrow keys/);
 
@@ -152,7 +182,158 @@ test.describe('annotations keyboard navigation', () => {
 
         await page.keyboard.press('Escape');
 
-        await expect(moveButton).toBeFocused();
+        await expect(moveButton(page)).toBeFocused();
+    });
+
+    test('Enter ends a move, keeping it, and returns to the Move button, which is pressed until then', async ({
+        page,
+    }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await expect(optionsToolbar(page)).toBeVisible();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(moveButton(page)).not.toBeFocused();
+        // Polled, as the background fades in.
+        await expect
+            .poll(async () => (await getBackground(moveButton(page))) === (await getBackground(deleteButton(page))))
+            .toBe(false);
+
+        await page.keyboard.press('Enter');
+
+        await expect(moveButton(page)).toBeFocused();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('Space ends a move, keeping it, and returns to the Move button, which is pressed until then', async ({
+        page,
+    }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await expect(optionsToolbar(page)).toBeVisible();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(moveButton(page)).not.toBeFocused();
+        // Polled, as the background fades in.
+        await expect
+            .poll(async () => (await getBackground(moveButton(page))) === (await getBackground(deleteButton(page))))
+            .toBe(false);
+
+        await page.keyboard.press('Space');
+
+        await expect(moveButton(page)).toBeFocused();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('Escape ends a move, keeping it, and returns to the Move button, which is pressed until then', async ({
+        page,
+    }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await expect(optionsToolbar(page)).toBeVisible();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(moveButton(page)).not.toBeFocused();
+        // Polled, as the background fades in.
+        await expect
+            .poll(async () => (await getBackground(moveButton(page))) === (await getBackground(deleteButton(page))))
+            .toBe(false);
+
+        await page.keyboard.press('Escape');
+
+        await expect(moveButton(page)).toBeFocused();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('the Annotation Options Toolbar follows a moving annotation', async ({ page }) => {
+        await startMove(page);
+        const before = (await optionsToolbar(page).boundingBox())!;
+
+        await page.keyboard.press('Shift+ArrowUp');
+
+        await expect.poll(async () => (await optionsToolbar(page).boundingBox())!.y).toBeLessThan(before.y - 2);
+    });
+
+    test('Shift+Tab ends a move, keeping it, and returns to the Move button', async ({ page }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await page.keyboard.press('Shift+Tab');
+
+        await expect(moveButton(page)).toBeFocused();
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('clicking Lock in the toolbar ends a move, keeping it, and locks the annotation', async ({ page }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await optionsToolbar(page).getByRole('switch', { name: 'Lock' }).click();
+
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.getByRole('button', { name: 'Moving annotation' })).toHaveCount(0);
+        await expect.poll(async () => (await getChartState(page)).annotations?.[0]?.locked).toBe(true);
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('clicking Line Color in the toolbar ends a move, keeping it, and opens the colour picker', async ({
+        page,
+    }) => {
+        await startMove(page);
+        await page.keyboard.press('ArrowUp');
+
+        await optionsToolbar(page).getByRole('button', { name: 'Line Color' }).click();
+
+        await expect(moveButton(page)).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.getByRole('button', { name: 'Moving annotation' })).toHaveCount(0);
+        await expect(optionsToolbar(page).getByRole('button', { name: 'Line Color' })).toHaveAttribute(
+            'aria-expanded',
+            'true'
+        );
+        expect((await getHorizontalLineValues(page))[0]).toBeGreaterThan(30);
+    });
+
+    test('undo and redo during a move step over the whole move so far, and announce the annotation', async ({
+        page,
+    }) => {
+        const values = await moveTwice(page, { endSecond: false });
+
+        await page.keyboard.press('ControlOrMeta+z');
+
+        expect((await getHorizontalLineValues(page))[0]).toBe(values.first);
+        await expect(page.locator(':focus')).toHaveAccessibleName(/^Undo, 3\d\.\d+, Horizontal Line annotation$/);
+
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+
+        expect((await getHorizontalLineValues(page))[0]).toBe(values.second);
+        await expect(page.locator(':focus')).toHaveAccessibleName(/^Redo, 3\d\.\d+, Horizontal Line annotation$/);
+    });
+
+    test('a move ended with Enter is undone in one step', async ({ page }) => {
+        const values = await moveTwice(page, { endSecond: true });
+
+        await page.locator(SWAPCHAIN).focus();
+        await page.keyboard.press('ControlOrMeta+z');
+
+        expect((await getHorizontalLineValues(page))[0]).toBe(values.first);
+    });
+
+    test('Escape in a toolbar opened by a pointer deselects the annotation and focuses it in the list', async ({
+        page,
+    }) => {
+        // The first line is at 30 on a 0 to 100 y axis.
+        await clickSeriesArea(page, 0.7);
+        await optionsToolbar(page).getByRole('button').first().focus();
+
+        await page.keyboard.press('Escape');
+
+        await expect(optionsToolbar(page)).toHaveCount(0);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).not.toHaveAttribute('aria-current');
     });
 
     const toolbarOpeners = [

@@ -41,6 +41,8 @@ export interface ToolbarButtonWidgetOptions {
     buttonSize?: number;
     /** Makes the button a switch that is on when `true`; a command button when absent. */
     checked?: boolean;
+    /** Makes the button a toggle button that is pressed when `true`; a command button when absent. */
+    pressed?: boolean;
 }
 
 export interface ToolbarButtonInteractionOptions {
@@ -197,6 +199,7 @@ export class ToolbarButtonWidget extends ButtonWidget {
         this.setAriaChecked(options.checked);
         // The tooltip can follow the switch state, which aria-checked already announces.
         this.setAriaDescription(options.checked == null ? undefined : '');
+        this.setAriaPressed(options.pressed);
 
         const haspopup = getAriaHasPopupOfValue(options.value);
         this.opensDialog = haspopup === 'dialog';
