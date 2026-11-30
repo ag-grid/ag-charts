@@ -963,9 +963,10 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     }) {
         const drawnStyles = this.drawnItemStyles.layer(isHighlight);
         drawnStyles.clear();
+        const keepDrawn = this.options.label.enabled && this.restylesItemStrokes();
         datumSelection.each((_, nodeDatum) => {
             nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
-            drawnStyles.set(nodeDatum.datumIndex, nodeDatum.style);
+            if (keepDrawn) drawnStyles.set(nodeDatum.datumIndex, nodeDatum.style);
         });
     }
 

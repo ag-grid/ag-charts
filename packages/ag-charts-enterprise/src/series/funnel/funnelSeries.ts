@@ -183,10 +183,11 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
         const drawnStyles = this.drawnItemStyles.layer(isHighlight);
         if (isHighlight) drawnStyles.clear();
+        const keepDrawn = this.options.label.enabled && this.restylesItemStrokes();
 
         datumSelection.each((rect, datum) => {
             const style = this.getItemStyle(datum, isHighlight);
-            drawnStyles.set(datum.datumIndex, style);
+            if (keepDrawn) drawnStyles.set(datum.datumIndex, style);
             rect.setStyleProperties(style, fillBBox);
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;
