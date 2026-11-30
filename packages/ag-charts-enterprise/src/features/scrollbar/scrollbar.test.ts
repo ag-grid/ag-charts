@@ -950,7 +950,9 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
         const chart = await createSizedChart({
             data: LONG_LABEL_DATA.map(({ x, y }, index) => ({ x: [`group${Math.floor(index / 10)}`, x], y })),
             series: [{ type: 'bar', direction: 'horizontal', xKey: 'x', yKey: 'y', width: 20 }],
-            axes: { y: { type: 'grouped-category', position: 'left', thickness: axisThickness } },
+            axes: {
+                y: { type: 'grouped-category', position: 'left', thickness: axisThickness, label: { truncate: false } },
+            },
             scrollbar: { enabled: true },
             legend: { enabled: false },
         });
@@ -1034,7 +1036,10 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
     });
 
     it('keeps the track outside the series area when the axis is thinner than the scrollbar', async () => {
-        const chart = await createLongLabelChart({ position: 'left', axis: { thickness: 4 } });
+        const chart = await createLongLabelChart({
+            position: 'left',
+            axis: { thickness: 4, label: { truncate: false } },
+        });
 
         await scrollLongLabelIntoView(chart, 'left');
         findLongLabelNode(chart, 'left');
