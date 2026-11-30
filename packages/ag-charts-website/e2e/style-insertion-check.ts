@@ -120,8 +120,8 @@ function initStyleInsertionCheck({ binding, global, perChartInShadowRoot }: Init
             const seen = new Set<Element>();
             for (const record of records) {
                 if (record.target.getRootNode() !== root) continue;
-                for (const node of Array.from(record.addedNodes)) {
-                    if (!(node instanceof Element)) continue;
+                for (const node of Array.from(record.addedNodes) as Element[]) {
+                    if (node.nodeType !== Node.ELEMENT_NODE) continue;
                     if (node.matches(selector) && !seen.has(node)) {
                         seen.add(node);
                         count(root, node, record.target);
@@ -129,7 +129,7 @@ function initStyleInsertionCheck({ binding, global, perChartInShadowRoot }: Init
                     for (const style of Array.from(node.querySelectorAll(selector))) {
                         if (seen.has(style)) continue;
                         seen.add(style);
-                        count(root, style, style.parentNode);
+                        count(root, style, style.parentNode ?? node);
                     }
                 }
             }
@@ -160,7 +160,7 @@ function isAllowed(violation: StyleInsertionViolation) {
     return STYLE_INSERTION_ALLOWLIST.some(
         (entry) =>
             entry.kind === 'example' &&
-            pathname.includes(`/${entry.page}/examples/${entry.example}`) &&
+            `${pathname}/`.includes(`/${entry.page}/examples/${entry.example}/`) &&
             entry.id === violation.id &&
             entry.scope === violation.scope &&
             violation.count <= entry.maxCount
