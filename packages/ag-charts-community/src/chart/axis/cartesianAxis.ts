@@ -435,7 +435,7 @@ export abstract class CartesianAxis<
             axisRotation: this.horizontal ? Math.PI / -2 : 0,
             isVertical: this.direction === ChartAxisDirection.Y,
             sizeLimit: this.chartLayout?.sizeLimit,
-            labelRoom: isLabelFitEnabled(label) ? this.getLabelRoom(scrollbar, scrollbarThickness) : undefined,
+            labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
             labelStyle:
                 isLabelFitEnabled(label) && label.itemStyler != null
                     ? (value, formattedValue) => ({
