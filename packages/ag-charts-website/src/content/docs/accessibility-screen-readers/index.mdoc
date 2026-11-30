@@ -1,0 +1,91 @@
+---
+title: 'Screen Readers'
+description: 'How $framework charts work with screen readers: what is announced, how to customise ARIA labels and how to announce chart updates.'
+---
+
+Users who are visually impaired will typically require the assistance of a screen reader to interpret and interact with web-based applications.
+
+Screen readers for Windows include
+{% link href="https://www.nvaccess.org/download/" isExternal=true %}NVDA{% /link %},
+{% link href="https://support.freedomscientific.com/Downloads/JAWS" isExternal=true %}JAWS{% /link %},
+{% link href="https://support.microsoft.com/en-us/windows/complete-guide-to-narrator-e4397a0d-ef4f-b386-d8ae-c172f109bdb1" isExternal=true %}Windows Narrator{% /link %},
+and Mac users have the built-in {% link href="https://support.apple.com/en-gb/guide/voiceover/welcome/10" isExternal=true %}VoiceOver{% /link %} screen reader.
+Our accessibility testing has focused on these screen readers.
+
+## What Is Announced
+
+AG Charts generates announcements for screen readers via a standards-based accessibility implementation based on the currently focused chart element.
+
+- The chart is announced with a name built from its title and number of series, such as "chart, Fuel Expenditure by Quarter, 3 series".
+- Each data item, legend item and control has its own name, such as "Diesel, Legend item 2 of 3".
+- Instructions are announced where they are needed, such as "Press Space or Enter to toggle visibility" on a legend item.
+
+Screen readers follow keyboard focus, so a user moves through the chart with the keys described in [Keyboard Navigation](./accessibility-keyboard-navigation/). The focus outline shows for keyboard focus but not for mouse clicks.
+
+All announcement text can be translated or replaced. See [Localisation](./localisation/).
+
+## Customising ARIA Labels
+
+Set `ariaLabel` to replace the name the chart generates for itself.
+
+```js format="snippet"
+{
+    ariaLabel: 'Fuel expenditure by quarter for petrol, diesel and electric vehicles',
+}
+```
+
+Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`. Set `ariaLabel` on a button that shows only an icon.
+
+```js format="snippet"
+{
+    zoom: {
+        buttons: {
+            buttons: [
+                { icon: 'zoom-in', value: 'zoom-in', section: 'zoom', ariaLabel: 'Zoom in' },
+                { icon: 'zoom-out', value: 'zoom-out', section: 'zoom', ariaLabel: 'Zoom out' },
+            ],
+        },
+    },
+}
+```
+
+{% note %}
+Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any button that has none of these.
+{% /note %}
+
+## Announcing Updates
+
+The chart announces loading and no-data messages. It does not announce data updates, since several charts on one page would interrupt each other.
+
+{% chartExampleRunner title="Announcing Updates" name="live-announcements" type="generated" /%}
+
+To announce a change, write a message to an `aria-live` region in your application from a chart event, such as `seriesVisibilityChange`, `selectionChange` or `zoom`.
+
+```js format="snippet"
+{
+    listeners: {
+        seriesVisibilityChange: (event) => {
+            const status = document.getElementById('status');
+            if (status) {
+                status.textContent = `${event.seriesId} series ${event.visible ? 'shown' : 'hidden'}`;
+            }
+        },
+    },
+}
+```
+
+In this example:
+
+- Click a legend item, or focus it and press {% kbd "↵ Enter" /%}, to hide or show a series.
+- The `seriesVisibilityChange` listener writes a message such as "Diesel series hidden" to the 'Status' element, which has `aria-live="polite"`.
+- A screen reader announces the message without moving focus.
+
+When your application streams data into a chart, announce the changes it makes in the same way.
+
+## Large Datasets
+
+Screen readers explore the chart one data point at a time. For large datasets, consider also providing the data as a table.
+
+## API Reference
+
+{% apiReference id="AgBaseChartOptions" include=["ariaLabel"] /%}
