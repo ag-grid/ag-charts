@@ -164,6 +164,11 @@ export function microBorder(count = 30): { a: Ring; b: Ring } {
     }
     border.push([10, 10]);
 
+    return splitByBorder(border);
+}
+
+/** Two rings either side of x = 10 that share `border`, which runs from (10, 0) to (10, 10). */
+export function splitByBorder(border: Position[]): { a: Ring; b: Ring } {
     return {
         a: [[0, 0], ...border, [0, 10], [0, 0]],
         b: [...[...border].reverse(), [20, 0], [20, 10], [10, 10]],

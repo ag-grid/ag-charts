@@ -22,6 +22,7 @@ import {
     rotateRing,
     scaleRing,
     sideBySide,
+    splitByBorder,
     thinNotch,
     tooth,
     tripoint,
@@ -593,9 +594,8 @@ describe('insetPolygonRings', () => {
         const cap = 2 * d;
         type Role = 'start of b' | 'end of a';
 
-        // A join of two edges at their shared vertex, built so that one slide along an unmoved edge is `slide`, the
-        // unmoved edge is `len` long and its other end is already slid by `other` (positive: trimmed, negative:
-        // extended). The fill is on the left, so a positive slide is a convex corner and a negative one a reflex corner.
+        // Joins two edges so that an unmoved edge `len` long takes `slide`, its far end already slid by `other`.
+        // Positive trims the edge at a convex corner and negative extends it at a reflex one (fill on the left).
         function joinWithSlide(kind: 'a moved' | 'b moved' | 'neither moved', role: Role, c: SlideCase): Join {
             const { slide, other, len } = c;
             let points: Position[];
@@ -642,9 +642,7 @@ describe('insetPolygonRings', () => {
             fits: boolean;
         }
 
-        // The limits on one slide, each just inside and just outside: `2·(h + s)` either way, the edge's own length for
-        // a forward slide, that length less the slide at its other end, and (A2) more than the edge when the other end
-        // was extended. A reflex slide isn't limited by the edge's length.
+        // Each D-10 limit, just inside and just outside. The edge's length doesn't limit a reflex slide.
         const slideCases: SlideCase[] = [
             {
                 name: 'a forward slide just inside twice the distance',
@@ -1119,6 +1117,23 @@ describe('insetPolygonRings', () => {
             }
             expect(sizes[0]).toBeLessThan(80);
             expect(sizes[2]).toBe(80);
+        });
+
+        it('drops a vertex 0.49px from the previous kept one and keeps one 0.51px from it, on both rings', () => {
+            const { a, b } = splitByBorder([
+                [10, 0],
+                [10, 3],
+                [10, 3.49],
+                [10, 3.51],
+                [10, 10],
+            ]);
+            const index = indexRings(a, b);
+
+            for (const ring of [a, b]) {
+                const { points } = simplifyGapRing(ring, index.getRingInfo(ring)!)!;
+                const onBorder = points.filter(([x]) => x === 10).map(([, y]) => y);
+                expect(new Set(onBorder)).toEqual(new Set([0, 3, 3.51, 10]));
+            }
         });
 
         it('never drops a tripoint or the end of a run', () => {
