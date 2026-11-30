@@ -18,8 +18,6 @@ env:
     GIT_CONFIG_KEY_1: maintenance.auto
     GIT_CONFIG_VALUE_1: 'false'
     NX_NO_CLOUD: true
-    NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-    NX_BRANCH: ${{ github.ref }}
     AG_SKIP_NATIVE_DEP_VERSION_CHECK: true
     DEPLOYMENT_APP_ID: 957224
     IBM_TELEMETRY_DISABLED: 'true'

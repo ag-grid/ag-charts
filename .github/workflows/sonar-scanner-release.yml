@@ -11,8 +11,6 @@ env:
     GIT_CONFIG_KEY_1: maintenance.auto
     GIT_CONFIG_VALUE_1: 'false'
     NX_NO_CLOUD: true
-    NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-    NX_BRANCH: ${{ github.ref }}
     SONAR_PROJECT: ag-charts-community
     SONAR_SOURCE_PROJECT: ag-charts-community-latest
     IBM_TELEMETRY_DISABLED: 'true'

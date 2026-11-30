@@ -50,8 +50,6 @@ env:
     GIT_CONFIG_KEY_1: maintenance.auto
     GIT_CONFIG_VALUE_1: 'false'
     NX_NO_CLOUD: true
-    NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-    NX_BRANCH: ${{ github.ref }}
     BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
     # Shards are balanced by per-example cost (tools/benchmark/benchmark-costs.json), so an extra shard
     # shortens the critical path for little extra runner time: setup runs in parallel.
