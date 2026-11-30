@@ -43,6 +43,36 @@ const cases: {
         expected: [{ id: 'x', scope: 'document', count: 2 }],
     },
     {
+        name: 'one stylesheet node inserted, removed and inserted again in one task',
+        insert: () => {
+            const style = document.createElement('style');
+            style.setAttribute('data-ag-charts', 'x');
+            document.head.append(style);
+            style.remove();
+            document.head.append(style);
+        },
+        expected: [{ id: 'x', scope: 'document', count: 2 }],
+    },
+    {
+        name: 'two stylesheets inserted into a container detached in the same task',
+        insert: () => {
+            const container = document.body.appendChild(document.createElement('div'));
+            container.innerHTML = '<style data-ag-charts="x"></style><style data-ag-charts="x"></style>';
+            container.remove();
+        },
+        expected: [{ id: 'x', scope: 'document', count: 2 }],
+    },
+    {
+        name: 'a stylesheet inserted into a container while it is briefly detached',
+        insert: () => {
+            const container = document.body.appendChild(document.createElement('div'));
+            container.remove();
+            container.innerHTML = '<style data-ag-charts="x"></style>';
+            document.body.append(container);
+        },
+        expected: [],
+    },
+    {
         name: 'a stylesheet inserted twice into one parent in a shadow root',
         insert: () => {
             const shadowRoot = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });

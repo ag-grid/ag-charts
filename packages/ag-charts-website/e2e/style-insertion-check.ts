@@ -113,25 +113,41 @@ function initStyleInsertionCheck({ binding, global, perChartInShadowRoot }: Init
         (window as any)[binding]?.(violation);
     };
 
-    // A node removed from the observed tree stays observed until the callback, so the record's target decides the scope.
-    // De-duplicated per batch: a style inserted into a just-inserted element is both a descendant and an added node.
+    // Records are replayed backwards from the delivered tree, judging each insertion against the tree as it stood then,
+    // as a removed node stays observed until delivery and a target may have been detached since.
     const observe = (root: Document | ShadowRoot) => {
         new MutationObserver((records) => {
-            const seen = new Set<Element>();
-            for (const record of records) {
-                if (record.target.getRootNode() !== root) continue;
-                for (const node of Array.from(record.addedNodes) as Element[]) {
+            const styles = new Set<Element>();
+            for (const { addedNodes, removedNodes } of records) {
+                for (const node of [...Array.from(addedNodes), ...Array.from(removedNodes)] as Element[]) {
                     if (node.nodeType !== Node.ELEMENT_NODE) continue;
-                    if (node.matches(selector) && !seen.has(node)) {
-                        seen.add(node);
-                        count(root, node, record.target);
-                    }
-                    for (const style of Array.from(node.querySelectorAll(selector))) {
-                        if (seen.has(style)) continue;
-                        seen.add(style);
-                        count(root, style, style.parentNode ?? node);
+                    if (node.matches(selector)) styles.add(node);
+                    for (const style of Array.from(node.querySelectorAll(selector))) styles.add(style);
+                }
+            }
+            if (styles.size === 0) return;
+
+            // Parents as they stood just after the record being replayed; nodes not listed have their live parent.
+            const parents = new Map<Node, Node | null>();
+            const parentOf = (node: Node) => (parents.has(node) ? (parents.get(node) ?? null) : node.parentNode);
+            const isWithin = (node: Node, ancestor: Node) => {
+                for (let current: Node | null = node; current != null; current = parentOf(current)) {
+                    if (current === ancestor) return true;
+                }
+                return false;
+            };
+
+            for (let i = records.length - 1; i >= 0; i--) {
+                const { target, addedNodes, removedNodes } = records[i];
+                if (isWithin(target, root)) {
+                    for (const node of Array.from(addedNodes)) {
+                        for (const style of styles) {
+                            if (isWithin(style, node)) count(root, style, parentOf(style));
+                        }
                     }
                 }
+                addedNodes.forEach((node) => parents.set(node, null));
+                removedNodes.forEach((node) => parents.set(node, target));
             }
         }).observe(root, { childList: true, subtree: true });
     };
