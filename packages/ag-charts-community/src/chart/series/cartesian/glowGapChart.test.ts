@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AgCartesianChartOptions, AgChartOptions, AgDropShadowOptions } from 'ag-charts-types';
 
-import { visibleItems } from '../../test/glowRender';
+import { BAND_GLOW, expectGlowBand, pixelsRightOf, visibleItems } from '../../test/glowRender';
+import type { SeriesSelectionName } from '../../test/seriesAccessors';
 import {
     type Chart,
-    chartPixelAt,
     createChart,
     deproxy,
     expectWarningMessages,
@@ -53,15 +53,10 @@ describe('glow gap in a chart', () => {
         return created;
     };
 
-    const pixelAt = (x: number, y: number) => chartPixelAt(chart!, x, y);
-
-    const firstItem = () => visibleItems(chart!)[0];
+    const firstItem = (selection?: SeriesSelectionName) => visibleItems(chart!, selection)[0];
 
     /** The pixel `distance` to the right of the first item, along the line across its middle, which is inside it if negative. */
-    const rightOfFirstItem = () => {
-        const { x, y, width, height } = firstItem();
-        return (distance: number) => pixelAt(x + width + distance, y + height / 2);
-    };
+    const rightOfFirstItem = (selection?: SeriesSelectionName) => pixelsRightOf(chart!, firstItem(selection));
 
     const hoverFirst = async () => {
         const { x, y, width, height } = firstItem();
@@ -143,6 +138,106 @@ describe('glow gap in a chart', () => {
             await hoverFirst();
 
             expect(rightOfFirstItem()(2)).toEqual(expected);
+        });
+    });
+
+    describe('around an item with a wide stroke', () => {
+        const GAP = 1;
+        const STROKED = { fill: 'blue', fillOpacity: 1, stroke: 'darkslategray' };
+
+        const donut = (options: object): AgChartOptions => ({
+            data: [{ value: 1 }],
+            series: [
+                {
+                    type: 'donut',
+                    angleKey: 'value',
+                    innerRadiusRatio: 0.5,
+                    fills: ['blue'],
+                    strokes: ['darkslategray'],
+                    ...options,
+                },
+            ],
+        });
+
+        // The outer edge of the stroke, past the item's bounds: a marker's stroke is centred on its outline, while a bar's and
+        // a donut sector's are drawn inside their bounds.
+        describe.each([
+            {
+                name: 'marker',
+                build: (style: object) => markers({ ...STROKED, ...style }),
+                outerEdge: (strokeWidth: number) => strokeWidth / 2,
+            },
+            { name: 'bar', build: (style: object) => bars({ ...STROKED, ...style }), outerEdge: () => 0 },
+            { name: 'donut sector', build: donut, outerEdge: () => 0, selection: 'itemSelection' as const },
+        ])('such as a $name', ({ build, outerEdge, selection }) => {
+            it.each([
+                { strokeWidth: 6 },
+                { strokeWidth: 12 },
+                { strokeWidth: 18 },
+                { strokeWidth: 24 },
+                { strokeWidth: 24, strokeOpacity: 0 },
+            ])(
+                'should grow the glow a gap and a spread past the outer edge of a stroke of $strokeWidth',
+                async (stroke) => {
+                    await create(build({ glow: BAND_GLOW, ...stroke }));
+
+                    expectGlowBand(rightOfFirstItem(selection), outerEdge(stroke.strokeWidth));
+                }
+            );
+        });
+
+        // The stroke covers a bar no wider than it, and a bar under a pixel wide is drawn as a pixel-wide line, faded by its width.
+        describe.each([
+            { caster: 'the series', glows: { glow: BAND_GLOW }, hovered: false },
+            {
+                caster: 'the highlight copy',
+                glows: { highlight: { highlightedItem: { glow: BAND_GLOW } } },
+                hovered: true,
+            },
+        ])('cast by $caster', ({ glows, hovered }) => {
+            it.each([
+                { width: 10, strokeWidth: 12, fillOpacity: 1, paintedEdge: 0 },
+                { width: 0.5, strokeWidth: 4, fillOpacity: 1, paintedEdge: 0.5 },
+                { direction: 'horizontal', width: 0.5, strokeWidth: 4, fillOpacity: 1, paintedEdge: 0 },
+                { width: 10, strokeWidth: 12, fillOpacity: 0, paintedEdge: 0 },
+                { width: 0.5, strokeWidth: 8, fillOpacity: 0, paintedEdge: 0.5 },
+            ])(
+                'should grow the glow a gap and a spread past the painted edge of a bar $width wide with a stroke of $strokeWidth and a fill opacity of $fillOpacity',
+                async ({ paintedEdge, ...bar }) => {
+                    await create(bars({ ...STROKED, ...glows, ...bar }));
+                    if (hovered) await hoverFirst();
+
+                    expectGlowBand(rightOfFirstItem(), paintedEdge);
+                }
+            );
+        });
+
+        it('should blur a glow with no spread or gap from the outer edge of a stroke of 24', async () => {
+            const strokeWidth = 24;
+            await create(
+                markers({ ...STROKED, strokeWidth, glow: { blur: 8, spread: 0, fill: 'red', fillOpacity: 1 } })
+            );
+            const at = rightOfFirstItem();
+
+            expect(isGlowing(at(strokeWidth / 2 + 2))).toBe(true);
+            expect(at(strokeWidth / 2 + 40)).toEqual(WHITE);
+        });
+
+        it('should keep the default hover glow visible past a stroke of 6', async () => {
+            const strokeWidth = 6;
+            await create(
+                markers({
+                    stroke: 'darkslategray',
+                    strokeWidth,
+                    highlight: { highlightedItem: { glow: { fill: 'red' } } },
+                })
+            );
+            await hoverFirst();
+            const pixel = rightOfFirstItem()(strokeWidth / 2 + GAP + 1);
+
+            expect(pixel[0]).toBe(255);
+            // The default glow is red at an opacity of 0.6, which takes most of the green out of the white beneath it.
+            expect(pixel[1]).toBeLessThanOrEqual(160);
         });
     });
 

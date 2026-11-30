@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_SR_RS: Record<string, string> = {
     ariaAnnounceSelectedItem: 'изабрано',
     ariaAnnounceUnselectedItem: 'неизабрано',
     ariaAnnounceChart: 'графикон, ${seriesCount}[number] серија',
+    ariaAnnounceChartWithCaption: 'графикон, ${caption}, ${seriesCount}[number] серија',
+    ariaAnnounceChartWithAnnotations: 'графикон, ${seriesCount}[number] серија, ${annotationCount}[number] анотација',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'графикон, ${caption}, ${seriesCount}[number] серија, ${annotationCount}[number] анотација',
     ariaAnnounceStandaloneChart: 'графикон, ${caption}',
     ariaAnnounceHierarchyChart: 'хијерархијски графикон, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'хијерархијски графикон',
     ariaAnnounceGaugeChart: 'графикон типа мерач, ${caption}',
     ariaAnnounceHierarchyDatum: 'ниво ${level}[number], ${count}[number] деце, ${description}',
     ariaAnnounceFlowProportionLink: 'веза ${index} од ${count}, од ${from} до ${to}, ${sizeName} ${size}',

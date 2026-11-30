@@ -62,6 +62,7 @@ import type { SeriesGrouping } from '../module/seriesGrouping';
 import { migrateLineStyle } from './annotation/annotationManager';
 import { Background } from './background/background';
 import { ChartBorder } from './background/chartBorder';
+import { seriesCountChartAriaLabel } from './chartAriaLabel';
 import { ChartAxes } from './chartAxes';
 import type { ChartCaption } from './chartCaption';
 import { ChartCaptions } from './chartCaptions';
@@ -368,6 +369,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             container,
             styleContainer,
             styleNonce: options.processedOptions.styleNonce,
+            injectStyles: options.injectStyles,
             skipCss,
             agDocument,
             domMode: options.optionMetadata.domMode,
@@ -407,6 +409,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 this.update(ChartUpdateType.PERFORM_LAYOUT);
             }),
             ctx.eventsHub.on('chart:request-update', (e) => this.update(e.type, e.opts)),
+            ctx.eventsHub.on('annotations:announced-count-change', () => this.updateAriaLabels()),
             ctx.scene.on('scene-changed', () => this.update(ChartUpdateType.SCENE_RENDER))
         );
         ctx.scene.setDirection(ctx.domManager.isRtl);
@@ -416,8 +419,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 getLoadingSpinner(
                     ctx.agDocument,
                     this.overlays.loading.getText(ctx.localeManager),
-                    ctx.animationManager.defaultDuration,
-                    ctx.domManager.styleNonce
+                    ctx.animationManager.defaultDuration
                 ),
             validation: () =>
                 getValidationOverlay({
@@ -635,20 +637,27 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
     getCaptionText(): string {
         return [this.title, this.subtitle, this.footnote]
-            .filter((caption) => caption.enabled && caption.text != null && caption.text !== '')
-            .map((caption) => caption.text)
+            .filter((caption) => caption.enabled)
+            .map((caption) => toPlainText(caption.text))
+            .filter((text) => text !== '')
             .join('. ');
     }
 
     private getAriaLabel(): string {
-        return this.series[0]?.getChartAriaLabel(this.getCaptionText(), this.series) ?? this.getDefaultAriaLabel();
+        const ariaLabel = this.ctx.chartState.getValue('options')?.ariaLabel;
+        if (ariaLabel != null && ariaLabel !== '') return ariaLabel;
+
+        const caption = this.getCaptionText();
+        return this.series[0]?.getChartAriaLabel(caption, this.series) ?? this.getDefaultAriaLabel(caption);
     }
 
-    private getDefaultAriaLabel(): string {
-        return (
-            this.chartType.getDefaultAriaLabel?.() ??
-            this.ctx.localeManager.t('ariaAnnounceChart', { seriesCount: this.series.length })
-        );
+    private getDefaultAriaLabel(caption: string): string {
+        const chartTypeLabel = this.chartType.getDefaultAriaLabel?.();
+        if (chartTypeLabel != null) return chartTypeLabel;
+
+        const { localeManager, annotationManager } = this.ctx;
+        const annotationCount = annotationManager?.getAnnouncedCount() ?? 0;
+        return seriesCountChartAriaLabel(localeManager, caption, this.series.length, annotationCount);
     }
 
     private refreshSeriesUserVisibility(

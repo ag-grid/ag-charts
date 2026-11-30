@@ -14,8 +14,13 @@ export const AG_CHARTS_LOCALE_LV_LV: Record<string, string> = {
     ariaAnnounceSelectedItem: 'atlasīts',
     ariaAnnounceUnselectedItem: 'nav atlasīts',
     ariaAnnounceChart: 'diagramma, ${seriesCount}[number] rindas',
+    ariaAnnounceChartWithCaption: 'diagramma, ${caption}, ${seriesCount}[number] rindas',
+    ariaAnnounceChartWithAnnotations: 'diagramma, ${seriesCount}[number] rindas, ${annotationCount}[number] anotācijas',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'diagramma, ${caption}, ${seriesCount}[number] rindas, ${annotationCount}[number] anotācijas',
     ariaAnnounceStandaloneChart: 'diagramma, ${caption}',
     ariaAnnounceHierarchyChart: 'hierarhijas diagramma, ${caption}',
+    ariaAnnounceHierarchyChartWithoutCaption: 'hierarhijas diagramma',
     ariaAnnounceGaugeChart: 'mērinstrumenta diagramma, ${caption}',
     ariaAnnounceHierarchyDatum: 'līmenis ${level}[number], ${count}[number] pakārtoti elementi, ${description}',
     ariaAnnounceFlowProportionLink: 'saite ${index} no ${count}, no ${from} uz ${to}, ${sizeName} ${size}',
