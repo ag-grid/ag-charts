@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_SK_SK: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotácia ${type}',
     ariaLabelAnnotationRange: '${start} až ${end}',
     ariaLabelMovingAnnotation: 'Presúvanie anotácie',
+    ariaAnnounceAnnotationUndo: 'Späť, ${description}',
+    ariaAnnounceAnnotationRedo: 'Znova, ${description}',
     ariaLabelAnnotationsToolbar: 'Poznámky',
     ariaLabelColor: 'Farba',
     ariaLabelColorPicker: 'Výber farby',

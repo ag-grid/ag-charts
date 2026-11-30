@@ -46,6 +46,8 @@ export const AG_CHARTS_LOCALE_LT_LT: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotacija ${type}',
     ariaLabelAnnotationRange: 'nuo ${start} iki ${end}',
     ariaLabelMovingAnnotation: 'Anotacijos perkėlimas',
+    ariaAnnounceAnnotationUndo: 'Atšaukti, ${description}',
+    ariaAnnounceAnnotationRedo: 'Atkurti, ${description}',
     ariaLabelColor: 'Spalva',
     ariaLabelColorPicker: 'Spalvos parinkiklis',
     ariaLabelColorPickerAlpha: 'Skaidrumas',

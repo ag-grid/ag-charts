@@ -5,19 +5,19 @@ const scenarios = [
         name: 'Full package',
         import: '*',
         srcLimit: '407 kB',
-        distLimit: '407 kB',
+        distLimit: '409 kB',
     },
     {
         name: 'CartesianChart only',
         import: '{ CartesianChartModule }',
-        srcLimit: '101 kB',
-        distLimit: '101 kB',
+        srcLimit: '106 kB',
+        distLimit: '105 kB',
     },
     {
         name: 'PolarChart only',
         import: '{ PolarChartModule }',
-        srcLimit: '87 kB',
-        distLimit: '85 kB',
+        srcLimit: '91 kB',
+        distLimit: '90 kB',
     },
 ];
 

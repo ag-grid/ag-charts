@@ -88,7 +88,7 @@ export function accessibleDefaultColors<T extends AccessiblePaletteColors>(
         fillsFallback: Object.values(colors),
         strokes,
         sequentialColors: getSequentialColors(colors),
-        divergingColors: [colors.BLUE, colors.GRAY, colors.ORANGE],
+        colorScaleFills: [colors.BLUE, colors.GRAY, colors.ORANGE],
         up: pair('GREEN'),
         down: pair('ORANGE'),
         neutral: pair('GRAY'),

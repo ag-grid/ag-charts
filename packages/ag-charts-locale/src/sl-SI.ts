@@ -46,6 +46,8 @@ export const AG_CHARTS_LOCALE_SL_SI: Record<string, string> = {
     ariaLabelAnnotation: '${description}, opomba ${type}',
     ariaLabelAnnotationRange: 'od ${start} do ${end}',
     ariaLabelMovingAnnotation: 'Premikanje opombe',
+    ariaAnnounceAnnotationUndo: 'Razveljavi, ${description}',
+    ariaAnnounceAnnotationRedo: 'Uveljavi, ${description}',
     ariaLabelColor: 'Barva',
     ariaLabelColorPicker: 'Izbirnik barv',
     ariaLabelColorPickerAlpha: 'Prosojnost',
