@@ -1470,4 +1470,64 @@ ignore:
             Used in build & dev - not included in final production build
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-11-24T10:29:27.838Z
+  SNYK-JS-SHARP-20552492:
+    - astro@7.4.2 > sharp@0.35.4:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T01:36:10.395Z
+  SNYK-JS-SHARP-21347772:
+    - astro@7.4.2 > sharp@0.35.4:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T01:36:10.395Z
+  SNYK-JS-AJV-15274295:
+    - '@astrojs/check@0.9.12 > @astrojs/language-server@2.17.3 > volar-service-yaml@0.0.71 > yaml-language-server@1.23.0 > ajv@8.17.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T01:36:10.395Z
+  SNYK-JS-TINYPOOL-23049706:
+    - 'vitest@2.1.9 > tinypool@1.0.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-community@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-enterprise@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-test@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+  SNYK-JS-TINYPOOL-23049738:
+    - 'vitest@2.1.9 > tinypool@1.0.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-community@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-enterprise@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
+    - 'ag-charts-test@* > *':
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-11-29T20:42:59.245Z
 patch: {}

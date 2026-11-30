@@ -81,7 +81,7 @@ import {
     resetAxisLineSelectionFn,
 } from './axisUtil';
 import { generateTicks, labelAlongExtent } from './generateTicks';
-import { isLabelFitEnabled, labelFitsRoom } from './generateTicksUtils';
+import { isLabelFitEnabled } from './generateTicksUtils';
 
 type AxisAnimationState = 'empty' | 'ready';
 type AxisAnimationEvent = { reset: undefined; resize: undefined; update: FromToDiff };
@@ -437,7 +437,7 @@ export abstract class CartesianAxis<
             isVertical: this.direction === ChartAxisDirection.Y,
             sizeLimit: this.chartLayout?.sizeLimit,
             alongBounds: this.chartLayout?.alongBounds,
-            labelRoom: labelFitsRoom(label) ? this.getLabelRoom(scrollbar, scrollbarThickness) : undefined,
+            labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
             labelStyle:
                 isLabelFitEnabled(label) && label.itemStyler != null
                     ? (value, formattedValue) => ({

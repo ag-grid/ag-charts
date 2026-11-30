@@ -7,6 +7,7 @@ import { DonutNodeTag } from '../series/polar/donutSeries';
 import {
     getAxisGridLineVisibility,
     getBarSeriesContextNodeData,
+    getBarSeriesGapInsets,
     getFilteredValueExceedUnfiltered,
     getHistogramBins,
     getLabelBoxCornerRadius,
@@ -490,6 +491,34 @@ describe('community series test accessors', () => {
 
             expect(getSeriesContextNodeData(chart).nodeData).toHaveLength(3);
             expect(errorFrom(() => getBarSeriesContextNodeData(chart))?.name).toBe('AssertionError');
+        });
+    });
+
+    describe('getBarSeriesGapInsets', () => {
+        it('returns the inset at each edge of every bar with a gap, a collapsed bar included', async () => {
+            chart = await createChart({
+                // `y` in A is too short for its half of the gap, so it is not drawn.
+                data: [
+                    { x: 'A', y: 1, y2: 100 },
+                    { x: 'B', y: 50, y2: 50 },
+                ],
+                series: [
+                    { type: 'bar', xKey: 'x', yKey: 'y', stacked: true, gap: 40 },
+                    { type: 'bar', xKey: 'x', yKey: 'y2', stacked: true, gap: 40 },
+                ],
+            });
+
+            const [collapsed, drawn] = getBarSeriesGapInsets(chart, 0);
+            expect(collapsed.drawnHeight).toBe(0);
+            expect(drawn).toMatchObject({ datumIndex: 1, top: 20, bottom: 0 });
+            expect(drawn.drawnHeight).toBeGreaterThan(0);
+            expect(getBarSeriesGapInsets(chart, 1)[1]).toMatchObject({ datumIndex: 1, top: 0, bottom: 20 });
+        });
+
+        it('is empty for a series with no gap', async () => {
+            chart = await createChart(barOptions);
+
+            expect(getBarSeriesGapInsets(chart)).toEqual([]);
         });
     });
 

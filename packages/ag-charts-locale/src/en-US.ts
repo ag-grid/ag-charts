@@ -9,13 +9,18 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'unselected',
     // Screen reader announcement when focusing a chart
     ariaAnnounceChart: 'chart, ${seriesCount}[number] series',
-    // Screen reader announcement when focusing a chart that has a title, subtitle or footnote
+    // Screen reader announcement when focusing a chart that has a title
     ariaAnnounceChartWithCaption: 'chart, ${caption}, ${seriesCount}[number] series',
+    // Screen reader announcement when focusing a chart that has annotations in its keyboard list
+    ariaAnnounceChartWithAnnotations: 'chart, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
+    // Screen reader announcement when focusing a chart that has a title and annotations in its keyboard list
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'chart, ${caption}, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
     // Screen reader announcement when focusing a standalone chart (gauges, pyramid)
     ariaAnnounceStandaloneChart: 'chart, ${caption}',
     // Screen reader announcement when focusing a hierarchy chart
     ariaAnnounceHierarchyChart: 'hierarchy chart, ${caption}',
-    // Screen reader announcement when focusing a hierarchy chart that has no title, subtitle or footnote
+    // Screen reader announcement when focusing a hierarchy chart that has no title
     ariaAnnounceHierarchyChartWithoutCaption: 'hierarchy chart',
     // Screen reader announcement when focusing a gauge chart
     ariaAnnounceGaugeChart: 'gauge chart, ${caption}',

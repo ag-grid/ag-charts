@@ -21,6 +21,7 @@ import {
     delay,
     deproxy,
     expectWarningsCalls,
+    getChartAriaDescription,
     getChartAriaLabel,
     iconSvg,
     preloadImages,
@@ -703,23 +704,31 @@ describe('Caption', () => {
             legend: { enabled: false },
         };
 
-        it.each(['title', 'subtitle', 'footnote'] as const)(
-            'disabling %s hides the node, re-enabling shows it again',
-            async (key) => {
+        // Only the subtitle and footnote describe the chart; the title names it instead.
+        it.each([
+            ['title', undefined],
+            ['subtitle', 'Caption'],
+            ['footnote', 'Caption'],
+        ] as const)(
+            'disabling %s hides the node and its description, re-enabling shows them again',
+            async (key, description) => {
                 const proxy = (await createChart({
                     ...baseOptions,
                     [key]: { text: 'Caption', enabled: true },
                 })) as AgChartProxy;
                 const chartInstance = deproxy(proxy);
                 expect(chartInstance[key].node.visible).toBe(true);
+                expect(getChartAriaDescription(proxy)).toBe(description);
 
                 await proxy.update(prepareTestOptions({ ...baseOptions, [key]: { text: 'Caption', enabled: false } }));
                 await waitForChartStability(chartInstance);
                 expect(chartInstance[key].node.visible).toBe(false);
+                expect(getChartAriaDescription(proxy)).toBeUndefined();
 
                 await proxy.update(prepareTestOptions({ ...baseOptions, [key]: { text: 'Caption', enabled: true } }));
                 await waitForChartStability(chartInstance);
                 expect(chartInstance[key].node.visible).toBe(true);
+                expect(getChartAriaDescription(proxy)).toBe(description);
 
                 proxy.destroy();
             }
@@ -1133,6 +1142,7 @@ describe('Caption', () => {
             });
         });
     });
+
     describe('chart accessible name', () => {
         let instance: ChartOrProxy | undefined;
 
@@ -1149,7 +1159,7 @@ describe('Caption', () => {
             series: [{ type: 'pie', angleKey: 'count', legendItemKey: 'fruit' }],
         };
 
-        it.each<[name: string, options: AgChartOptions, expected: string]>([
+        it.each<[name: string, options: AgChartOptions, expectedName: string, expectedDescription?: string]>([
             ['a cartesian chart without captions', titleChartOptions, 'chart, 1 series'],
             [
                 'a cartesian chart with a title',
@@ -1164,7 +1174,8 @@ describe('Caption', () => {
                     subtitle: { text: 'Europe' },
                     footnote: { text: 'Unaudited' },
                 },
-                'chart, Q3 revenue. Europe. Unaudited, 1 series',
+                'chart, Q3 revenue, 1 series',
+                'Europe Unaudited',
             ],
             [
                 'a cartesian chart with a segmented title',
@@ -1186,10 +1197,11 @@ describe('Caption', () => {
             ],
             ['a pie chart without captions', pieChartOptions, 'chart, 1 series'],
             ['a pie chart with a title', { ...pieChartOptions, title: { text: 'Fruit' } }, 'chart, Fruit, 1 series'],
-        ])('names %s', async (_name, options, expected) => {
+        ])('names and describes %s', async (_name, options, expectedName, expectedDescription) => {
             instance = await createChart(options);
 
-            expect(getChartAriaLabel(instance)).toBe(expected);
+            expect(getChartAriaLabel(instance)).toBe(expectedName);
+            expect(getChartAriaDescription(instance)).toBe(expectedDescription);
         });
     });
 });

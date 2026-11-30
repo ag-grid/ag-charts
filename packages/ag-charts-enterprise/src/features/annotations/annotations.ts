@@ -12,6 +12,7 @@ import {
     Selection,
     Vec2,
     addValues,
+    clamp,
     deepClone,
     generateUUID,
     isValidDate,
@@ -65,6 +66,7 @@ import { getKeyboardCreateOffsets } from './utils/keyboardCreate';
 import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet';
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
+import { captureColor } from './utils/styles';
 import { isEphemeralType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
@@ -199,6 +201,7 @@ export class Annotations extends AbstractModuleInstance {
                 this.yAxis?.button?.destroy();
                 this.textInput.destroy();
                 this.domProxy.destroy();
+                ctx.annotationManager?.setAnnouncedCount(0);
             }
         );
     }
@@ -576,6 +579,7 @@ export class Annotations extends AbstractModuleInstance {
                     },
                     onChangeTextColor: onChangeColor('text-color'),
                     onChangeHideTextColor: onChangeHideColor('text-color'),
+                    captureColor: (colorType) => captureColor(datum, colorType),
                     onChangeTextFontSize: (fontSize) => {
                         if (!isTextType(datum) && !hasLineText(datum)) return;
                         this.setFontSizeAndDefault(datum.type, fontSize);
@@ -938,6 +942,7 @@ export class Annotations extends AbstractModuleInstance {
     private onPreRender() {
         if (!(this.opts.enabled ?? true)) {
             this.domProxy.clear();
+            this.ctx.annotationManager?.setAnnouncedCount(0);
             this.reconcileKeyboardFocus();
             return;
         }
@@ -1439,35 +1444,42 @@ export class Annotations extends AbstractModuleInstance {
     }
 
     private updateDOMProxy(context: AnnotationContext, seriesRect: BBox, showAnnotations: boolean) {
-        const { domProxy, optionsToolbar, movingId } = this;
+        const { domProxy, optionsToolbar, movingId, ctx } = this;
         if (!showAnnotations) {
             domProxy.clear();
+            ctx.annotationManager?.setAnnouncedCount(0);
             return;
         }
 
         const domainBBox = getDomainBBox(context);
         const active = this.state.getActive();
         const items: AnnotationsDOMProxyItem[] = [];
+        let announcedCount = 0;
         this.annotations.each((node, datum, index) => {
-            if (!node.visible) return;
-            // A pointer cannot select a read-only or ephemeral annotation, so the keyboard does not list it.
-            if (datum.readOnly === true || isEphemeralType(datum)) return;
+            if (!node.visible || isEphemeralType(datum)) return;
 
             // Pointer users cannot reach an annotation outside the domain, so neither does the keyboard. The
             // intersection is inclusive, as a horizontal or vertical line has no height or width.
             const bbox = node.getFocusBBox();
             if (bbox.intersection(domainBBox) == null) return;
 
+            // The chart's accessible name counts read-only annotations, but a pointer cannot select one, so the
+            // keyboard does not list it.
+            announcedCount++;
+            if (datum.readOnly === true) return;
+
             items.push({
                 id: datum.id,
                 label: describeAnnotation(datum, context),
                 bbox,
                 expanded: index === active && movingId == null,
+                selected: index === active,
             });
         });
 
         domProxy.setHasPopup(optionsToolbar.isEnabled());
         domProxy.update(items, seriesRect);
+        ctx.annotationManager?.setAnnouncedCount(announcedCount);
     }
 
     /** Keeps the keyboard on a listed annotation's control, and on one that can still move for the mover. */
@@ -1511,7 +1523,7 @@ export class Annotations extends AbstractModuleInstance {
         const { seriesRect } = context;
         const { x, y } = target.computeCenter();
         if (!seriesRect.containsPoint(x, y)) {
-            this.ctx.zoomManager?.panToBBox(seriesRect, target);
+            this.ctx.zoomManager?.panToBBox(seriesRect, fitPanTarget(target, seriesRect));
         }
     }
 
@@ -1756,6 +1768,21 @@ function getKeyboardTranslation(sourceEvent: KeyboardEvent, context: AnnotationC
         default:
             return { x: 0, y: 0 };
     }
+}
+
+/**
+ * `panToBBox()` does not pan along an axis that the target is longer than the viewport on, which would leave a long
+ * annotation outside the viewport. Shortens such a target to the part of it nearest to the viewport instead.
+ */
+function fitPanTarget(target: BBox, viewport: BBox) {
+    const [x, width] = fitPanTargetAxis(target.x, target.width, viewport.x, viewport.width);
+    const [y, height] = fitPanTargetAxis(target.y, target.height, viewport.y, viewport.height);
+    return new BBox(x, y, width, height);
+}
+
+function fitPanTargetAxis(start: number, length: number, viewportStart: number, viewportLength: number) {
+    if (length <= viewportLength) return [start, length];
+    return [clamp(start, viewportStart, start + length - viewportLength), viewportLength];
 }
 
 /** The canvas area that the axis domains span, which extends past the series area while the chart is zoomed. */

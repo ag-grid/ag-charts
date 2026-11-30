@@ -14,6 +14,8 @@ import {
     basicDataSet,
     categoryKey,
     categoryValue,
+    createDataModel,
+    dataSetSources,
     expectedKeys,
     extractGroupValues,
     groupAverage,
@@ -52,12 +54,7 @@ describe('DataModel', () => {
     describe('ungrouped processing', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.SIMPLE_LINE_CHART_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('date'), value('petrol'), value('diesel')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('date'), value('petrol'), value('diesel')] });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -68,12 +65,9 @@ describe('DataModel', () => {
 
         describe('property tests', () => {
             describe('simple data', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('kp'), value('vp1'), value('vp2'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [rangeKey('kp'), value('vp1'), value('vp2'), SMALLEST_KEY_INTERVAL],
+                });
                 const data = basicDataSet([
                     { kp: 2, vp1: 5, vp2: 7 },
                     { kp: 3, vp1: 1, vp2: 2 },
@@ -117,12 +111,7 @@ describe('DataModel', () => {
 
             describe('ISO 8601 datetime string data', () => {
                 const isoTimeValue = { ...value('date'), timeDomain: true };
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('kp'), isoTimeValue, value('vp1')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('kp'), isoTimeValue, value('vp1')] });
                 const isoDates = ['2024-01-01T00:00:00Z', '2024-01-02T00:00:00Z', '2024-01-03T00:00:00Z'];
                 const data = basicDataSet(isoDates.map((date, kp) => ({ kp, date, vp1: kp * 2 })));
 
@@ -149,13 +138,10 @@ describe('DataModel', () => {
             });
 
             describe('category data', () => {
-                const dataModel = new DataModel<any, any, false>(
-                    {
-                        props: [categoryKey('kp'), value('vp1'), value('vp2')],
-                        groupByKeys: false,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('kp'), value('vp1'), value('vp2')],
+                    groupByKeys: false,
+                });
                 const data = basicDataSet([
                     { kp: 'Q1', vp1: 5, vp2: 7 },
                     { kp: 'Q1', vp1: 1, vp2: 2 },
@@ -183,13 +169,10 @@ describe('DataModel', () => {
             });
 
             describe('category data with toString()', () => {
-                const dataModel = new DataModel<any, any, false>(
-                    {
-                        props: [categoryKey('kp'), value('vp1'), value('vp2')],
-                        groupByKeys: false,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('kp'), value('vp1'), value('vp2')],
+                    groupByKeys: false,
+                });
                 const dataSet = [
                     { kp: { toString: () => 'Q1' }, vp1: 5, vp2: 7 },
                     { kp: { toString: () => 'Q1' }, vp1: 1, vp2: 2 },
@@ -223,17 +206,14 @@ describe('DataModel', () => {
     describe('ungrouped processing - accumulated and normalised properties', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.SIMPLE_PIE_CHART_EXAMPLE.series?.[0].data ?? []);
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [
-                        accumulatedPropertyValue('population'),
-                        categoryValue('religion'),
-                        value('population'),
-                        normalisePropertyTo('population', [0, 2 * Math.PI]),
-                    ],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    accumulatedPropertyValue('population'),
+                    categoryValue('religion'),
+                    value('population'),
+                    normalisePropertyTo('population', [0, 2 * Math.PI]),
+                ],
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -244,18 +224,15 @@ describe('DataModel', () => {
 
         describe('property tests', () => {
             describe('simple data', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [
-                            rangeKey('kp'),
-                            accumulatedPropertyValue('vp1'),
-                            accumulatedPropertyValue('vp2'),
-                            value('vp3'),
-                            normalisePropertyTo('vp1', [0, 100]),
-                        ],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [
+                        rangeKey('kp'),
+                        accumulatedPropertyValue('vp1'),
+                        accumulatedPropertyValue('vp2'),
+                        value('vp3'),
+                        normalisePropertyTo('vp1', [0, 100]),
+                    ],
+                });
                 const data = basicDataSet([
                     { kp: 2, vp1: 5, vp2: 7, vp3: 1 },
                     { kp: 3, vp1: 1, vp2: -5, vp3: 2 },
@@ -295,13 +272,10 @@ describe('DataModel', () => {
             });
 
             describe('category data', () => {
-                const dataModel = new DataModel<any, any, false>(
-                    {
-                        props: [categoryKey('kp'), value('vp1'), value('vp2')],
-                        groupByKeys: false,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('kp'), value('vp1'), value('vp2')],
+                    groupByKeys: false,
+                });
                 const data = basicDataSet([
                     { kp: 'Q1', vp1: 5, vp2: 7 },
                     { kp: 'Q1', vp1: 1, vp2: 2 },
@@ -333,13 +307,10 @@ describe('DataModel', () => {
     describe('grouped processing - grouped example', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.GROUPED_BAR_CHART_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('type'), value('total', 'all'), value('regular', 'all'), sum('all')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('type'), value('total', 'all'), value('regular', 'all'), sum('all')],
+                groupByKeys: true,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -349,13 +320,10 @@ describe('DataModel', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), value('vp1'), value('vp2')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), value('vp1'), value('vp2')],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', vp1: 5, vp2: 7 },
                 { kp: 'Q1', vp1: 1, vp2: 2 },
@@ -408,13 +376,10 @@ describe('DataModel', () => {
             });
 
             it('should only sum per data-item', () => {
-                const dataModel2 = new DataModel<any, any, true>(
-                    {
-                        props: [categoryKey('kp'), value('vp1', 'all'), value('vp2', 'all'), sum('all')],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const dataModel2 = createDataModel({
+                    props: [categoryKey('kp'), value('vp1', 'all'), value('vp2', 'all'), sum('all')],
+                    groupByKeys: true,
+                });
                 const data2 = basicDataSet([
                     { kp: 'Q1', vp1: 5, vp2: 7 },
                     { kp: 'Q1', vp1: 1, vp2: 2 },
@@ -432,18 +397,15 @@ describe('DataModel', () => {
             });
 
             it('should ignore missing scoped values when aggregating', () => {
-                const raggedModel = new DataModel<any, any, true>(
-                    {
-                        props: [
-                            categoryKey('key', ['left', 'right']),
-                            scopedValue('left', 'value', 'shared'),
-                            scopedValue('right', 'value', 'shared'),
-                            sum('shared'),
-                        ],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const raggedModel = createDataModel({
+                    props: [
+                        categoryKey('key', ['left', 'right']),
+                        scopedValue('left', 'value', 'shared'),
+                        scopedValue('right', 'value', 'shared'),
+                        sum('shared'),
+                    ],
+                    groupByKeys: true,
+                });
 
                 const sources = new Map<string, DataSet<any>>([
                     [
@@ -486,13 +448,10 @@ describe('DataModel', () => {
 
     describe('grouped processing - category objects', () => {
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), value('vp1'), value('vp2')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), value('vp1'), value('vp2')],
+                groupByKeys: true,
+            });
             const dataSet = [
                 { kp: { id: 1, q: 'Q1' }, vp1: 5, vp2: 7 },
                 { kp: { id: 2, q: 'Q1' }, vp1: 1, vp2: 2 },
@@ -546,13 +505,10 @@ describe('DataModel', () => {
 
     describe('grouped processing - time-series example', () => {
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [{ ...rangeKey('kp'), validation: (v) => v instanceof Date }, value('vp1'), value('vp2')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [{ ...rangeKey('kp'), validation: (v) => v instanceof Date }, value('vp1'), value('vp2')],
+                groupByKeys: true,
+            });
             const dataSet = [
                 { kp: new Date('2023-01-01T00:00:00.000Z'), vp1: 5, vp2: 7 },
                 { kp: new Date('2023-01-02T00:00:00.000Z'), vp1: 1, vp2: 2 },
@@ -639,13 +595,10 @@ describe('DataModel', () => {
             });
 
             it('should only sum per data-item', () => {
-                const dataModel2 = new DataModel<any, any, true>(
-                    {
-                        props: [categoryKey('kp'), value('vp1', 'all'), value('vp2', 'all'), sum('all')],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const dataModel2 = createDataModel({
+                    props: [categoryKey('kp'), value('vp1', 'all'), value('vp2', 'all'), sum('all')],
+                    groupByKeys: true,
+                });
                 const data2 = basicDataSet([
                     { kp: 'Q1', vp1: 5, vp2: 7 },
                     { kp: 'Q1', vp1: 1, vp2: 2 },
@@ -667,20 +620,17 @@ describe('DataModel', () => {
     describe('grouped processing - stacked example', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.STACKED_BAR_CHART_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('type'),
-                        value('ownerOccupied', 'all'),
-                        value('privateRented', 'all'),
-                        value('localAuthority', 'all'),
-                        value('housingAssociation', 'all'),
-                        sum('all'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('type'),
+                    value('ownerOccupied', 'all'),
+                    value('privateRented', 'all'),
+                    value('localAuthority', 'all'),
+                    value('housingAssociation', 'all'),
+                    sum('all'),
+                ],
+                groupByKeys: true,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -690,21 +640,18 @@ describe('DataModel', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        value('vp1', 'group1'),
-                        value('vp2', 'group1'),
-                        value('vp3', 'group2'),
-                        value('vp4', 'group2'),
-                        sum('group1'),
-                        sum('group2'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    value('vp1', 'group1'),
+                    value('vp2', 'group1'),
+                    value('vp3', 'group2'),
+                    value('vp4', 'group2'),
+                    sum('group1'),
+                    sum('group2'),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', vp1: 5, vp2: 7, vp3: 1, vp4: 5 },
                 { kp: 'Q1', vp1: 1, vp2: 2, vp3: 2, vp4: 4 },
@@ -783,19 +730,16 @@ describe('DataModel', () => {
     describe('grouped processing - stacked with accumulation example', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.STACKED_BAR_CHART_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('type'),
-                        accumulatedPropertyValue('ownerOccupied'),
-                        accumulatedPropertyValue('privateRented'),
-                        accumulatedPropertyValue('localAuthority'),
-                        accumulatedPropertyValue('housingAssociation'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('type'),
+                    accumulatedPropertyValue('ownerOccupied'),
+                    accumulatedPropertyValue('privateRented'),
+                    accumulatedPropertyValue('localAuthority'),
+                    accumulatedPropertyValue('housingAssociation'),
+                ],
+                groupByKeys: true,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -805,19 +749,16 @@ describe('DataModel', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        accumulatedPropertyValue('vp1'),
-                        accumulatedPropertyValue('vp2'),
-                        accumulatedPropertyValue('vp3'),
-                        accumulatedPropertyValue('vp4'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    accumulatedPropertyValue('vp1'),
+                    accumulatedPropertyValue('vp2'),
+                    accumulatedPropertyValue('vp3'),
+                    accumulatedPropertyValue('vp4'),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', vp1: 5, vp2: 7, vp3: 1, vp4: 5 },
                 { kp: 'Q1', vp1: 1, vp2: 2, vp3: 2, vp4: 4 },
@@ -865,23 +806,20 @@ describe('DataModel', () => {
     describe('grouped processing - stacked and normalised example', () => {
         it('should generated the expected results for 100% stacked columns example', () => {
             const data = basicDataSet(examples.ONE_HUNDRED_PERCENT_STACKED_COLUMNS_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('type'),
-                        value('white', 'all'),
-                        value('mixed', 'all'),
-                        value('asian', 'all'),
-                        value('black', 'all'),
-                        value('chinese', 'all'),
-                        value('other', 'all'),
-                        sum('all'),
-                        normaliseGroupTo('all', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('type'),
+                    value('white', 'all'),
+                    value('mixed', 'all'),
+                    value('asian', 'all'),
+                    value('black', 'all'),
+                    value('chinese', 'all'),
+                    value('other', 'all'),
+                    sum('all'),
+                    normaliseGroupTo('all', 100),
+                ],
+                groupByKeys: true,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -892,23 +830,20 @@ describe('DataModel', () => {
 
         it('should generated the expected results for 100% stacked area example', () => {
             const data = basicDataSet(examples.ONE_HUNDRED_PERCENT_STACKED_AREA_GRAPH_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('month'),
-                        value('petroleum', 'all'),
-                        value('naturalGas', 'all'),
-                        value('bioenergyWaste', 'all'),
-                        value('nuclear', 'all'),
-                        value('windSolarHydro', 'all'),
-                        value('imported', 'all'),
-                        sum('all'),
-                        normaliseGroupTo('all', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('month'),
+                    value('petroleum', 'all'),
+                    value('naturalGas', 'all'),
+                    value('bioenergyWaste', 'all'),
+                    value('nuclear', 'all'),
+                    value('windSolarHydro', 'all'),
+                    value('imported', 'all'),
+                    sum('all'),
+                    normaliseGroupTo('all', 100),
+                ],
+                groupByKeys: true,
+            });
 
             const result = dataModel.processData(data)!;
             expect(result).toMatchSnapshot({
@@ -920,23 +855,20 @@ describe('DataModel', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        value('vp1', 'group1'),
-                        value('vp2', 'group1'),
-                        value('vp3', 'group2'),
-                        value('vp4', 'group2'),
-                        sum('group1'),
-                        sum('group2'),
-                        normaliseGroupTo('group1', 100),
-                        normaliseGroupTo('group2', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    value('vp1', 'group1'),
+                    value('vp2', 'group1'),
+                    value('vp3', 'group2'),
+                    value('vp4', 'group2'),
+                    sum('group1'),
+                    sum('group2'),
+                    normaliseGroupTo('group1', 100),
+                    normaliseGroupTo('group2', 100),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', vp1: 5, vp2: 7, vp3: 1, vp4: 5 },
                 { kp: 'Q1', vp1: 1, vp2: 2, vp3: 2, vp4: 4 },
@@ -1047,21 +979,18 @@ describe('DataModel', () => {
     describe('grouped processing - stacked with accumulation and normalised example', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet(examples.STACKED_BAR_CHART_EXAMPLE.data ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('type'),
-                        ...accumulatedGroupValues(
-                            ['ownerOccupied', 'privateRented', 'localAuthority', 'housingAssociation'],
-                            'all'
-                        ),
-                        range('all'),
-                        normaliseGroupTo('all', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('type'),
+                    ...accumulatedGroupValues(
+                        ['ownerOccupied', 'privateRented', 'localAuthority', 'housingAssociation'],
+                        'all'
+                    ),
+                    range('all'),
+                    normaliseGroupTo('all', 100),
+                ],
+                groupByKeys: true,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -1071,18 +1000,15 @@ describe('DataModel', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        ...accumulatedGroupValues(['vp1', 'vp2', 'vp3', 'vp4'], 'all'),
-                        range('all'),
-                        normaliseGroupTo('all', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    ...accumulatedGroupValues(['vp1', 'vp2', 'vp3', 'vp4'], 'all'),
+                    range('all'),
+                    normaliseGroupTo('all', 100),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', vp1: 5, vp2: 7, vp3: 1, vp4: 5 },
                 { kp: 'Q1', vp1: 1, vp2: 2, vp3: 2, vp4: 4 },
@@ -1191,13 +1117,10 @@ describe('DataModel', () => {
 
         it('should generated the expected results for simple histogram example with hard-coded buckets', () => {
             const data = basicDataSet(examples.SIMPLE_HISTOGRAM_CHART_EXAMPLE.data?.slice(0, 20) ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('engine-size'), rowCountProperty('count'), groupCount(), SORT_DOMAIN_GROUPS],
-                    groupByFn,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [categoryKey('engine-size'), rowCountProperty('count'), groupCount(), SORT_DOMAIN_GROUPS],
+                groupByFn,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -1208,18 +1131,15 @@ describe('DataModel', () => {
 
         it('should generated the expected results for simple histogram example with average bucket calculation', () => {
             const data = basicDataSet(examples.XY_HISTOGRAM_WITH_MEAN_EXAMPLE.data?.slice(0, 20) ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('engine-size'),
-                        value('highway-mpg', 'mpg'),
-                        groupAverage('mpg'),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [
+                    categoryKey('engine-size'),
+                    value('highway-mpg', 'mpg'),
+                    groupAverage('mpg'),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn,
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -1230,27 +1150,24 @@ describe('DataModel', () => {
 
         it('should generated the expected results for simple histogram example with area bucket calculation', () => {
             const data = basicDataSet(examples.HISTOGRAM_WITH_SPECIFIED_BINS_EXAMPLE.data?.slice(0, 20) ?? []);
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        rangeKey('curb-weight'),
-                        value('curb-weight', 'weight'),
-                        area('weight', groupCount()),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn: () => {
-                        return (keys) => {
-                            if (typeof keys[0] === 'number' && keys[0] < 2000) {
-                                return [0, 2000];
-                            } else if (typeof keys[0] === 'number' && keys[0] <= 3000) {
-                                return [2000, 3000];
-                            }
-                            return [3000, 4500];
-                        };
-                    },
+            const dataModel = createDataModel<true>({
+                props: [
+                    rangeKey('curb-weight'),
+                    value('curb-weight', 'weight'),
+                    area('weight', groupCount()),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn: () => {
+                    return (keys) => {
+                        if (typeof keys[0] === 'number' && keys[0] < 2000) {
+                            return [0, 2000];
+                        } else if (typeof keys[0] === 'number' && keys[0] <= 3000) {
+                            return [2000, 3000];
+                        }
+                        return [3000, 4500];
+                    };
                 },
-                testLogger
-            );
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -1263,23 +1180,20 @@ describe('DataModel', () => {
     describe('repeated property processing', () => {
         it('should generated the expected results', () => {
             const data = basicDataSet([...(examples.PIE_IN_A_DONUT.series?.[0]?.data?.map((v) => ({ ...v })) ?? [])]);
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [
-                        accumulatedPropertyValue('share', 'angleGroup', 'angle'),
-                        {
-                            ...rangedValueProperty('share', {
-                                id: 'radius',
-                                min: 0.05,
-                                max: 0.7,
-                            }),
-                            scopes: ['test'],
-                        },
-                        normalisePropertyTo({ id: 'angle' }, [0, 1]),
-                    ],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    accumulatedPropertyValue('share', 'angleGroup', 'angle'),
+                    {
+                        ...rangedValueProperty('share', {
+                            id: 'radius',
+                            min: 0.05,
+                            max: 0.7,
+                        }),
+                        scopes: ['test'],
+                    },
+                    normalisePropertyTo({ id: 'angle' }, [0, 1]),
+                ],
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -1291,23 +1205,20 @@ describe('DataModel', () => {
 
     describe('multiple data sources', () => {
         it.fails('should generate the expected results', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [
-                        {
-                            scopes: ['test1', 'test2'],
-                            property: 'year',
-                            type: 'key' as const,
-                            valueType: 'category' as const,
-                        },
-                        scopedValue(['test1', 'test2'], 'ie'),
-                        scopedValue(['test1', 'test2'], 'chrome'),
-                        scopedValue(['test1', 'test2'], 'firefox'),
-                        scopedValue(['test1', 'test2'], 'safari'),
-                    ],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    {
+                        scopes: ['test1', 'test2'],
+                        property: 'year',
+                        type: 'key' as const,
+                        valueType: 'category' as const,
+                    },
+                    scopedValue(['test1', 'test2'], 'ie'),
+                    scopedValue(['test1', 'test2'], 'chrome'),
+                    scopedValue(['test1', 'test2'], 'firefox'),
+                    scopedValue(['test1', 'test2'], 'safari'),
+                ],
+            });
 
             const data1 = DATA_BROWSER_MARKET_SHARE.map((d) => d);
             const data2 = DATA_BROWSER_MARKET_SHARE.map((d) => ({
@@ -1337,12 +1248,7 @@ describe('DataModel', () => {
 
     describe('mid-dataset insertions', () => {
         it('should match full processing when inserting within ungrouped data', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const initialData = [
                 { x: 1, y: 10 },
@@ -1350,8 +1256,7 @@ describe('DataModel', () => {
                 { x: 4, y: 40 },
                 { x: 5, y: 50 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
 
             const processedData = dataModel.processData(sources);
 
@@ -1373,12 +1278,7 @@ describe('DataModel', () => {
         });
 
         it('should stay aligned after transaction, full process, and another transaction with mid insert', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const initialData = [
                 { x: 0, y: 0 },
@@ -1386,8 +1286,7 @@ describe('DataModel', () => {
                 { x: 4, y: 40 },
                 { x: 6, y: 60 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
 
             const processedData = dataModel.processData(sources);
             processedData!.reduced = { diff: {} };
@@ -1422,20 +1321,14 @@ describe('DataModel', () => {
         });
 
         it('should handle insertion at index 0 (prepend boundary)', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const initialData = [
                 { x: 2, y: 20 },
                 { x: 3, y: 30 },
                 { x: 4, y: 40 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
 
             const processedData = dataModel.processData(sources);
             processedData!.reduced = { diff: {} };
@@ -1453,20 +1346,14 @@ describe('DataModel', () => {
         });
 
         it('should handle insertion at last valid index (append boundary)', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const initialData = [
                 { x: 1, y: 10 },
                 { x: 2, y: 20 },
                 { x: 3, y: 30 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
 
             const processedData = dataModel.processData(sources);
             processedData!.reduced = { diff: {} };
@@ -1484,19 +1371,13 @@ describe('DataModel', () => {
         });
 
         it('should handle multiple sequential mid-insertions', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const initialData = [
                 { x: 1, y: 10 },
                 { x: 5, y: 50 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
 
             const processedData = dataModel.processData(sources);
             processedData!.reduced = { diff: {} };
@@ -1532,12 +1413,7 @@ describe('DataModel', () => {
 
     describe('columnNeedValueOf optimization', () => {
         it('should correctly identify columns with primitive values', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count'), value('amount')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count'), value('amount')] });
 
             const data = [
                 { id: 'A', count: 10, amount: 100.5 },
@@ -1545,8 +1421,7 @@ describe('DataModel', () => {
                 { id: 'C', count: 30, amount: 300.7 },
             ];
 
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (count, amount), not keys
@@ -1554,12 +1429,9 @@ describe('DataModel', () => {
         });
 
         it('should correctly identify value columns with Date objects', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('timestamp'), value('dateValue'), value('primitiveValue')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [rangeKey('timestamp'), value('dateValue'), value('primitiveValue')],
+            });
 
             const data = [
                 { timestamp: new Date(2024, 0, 1), dateValue: new Date(2024, 0, 1), primitiveValue: 10 },
@@ -1567,8 +1439,7 @@ describe('DataModel', () => {
                 { timestamp: new Date(2024, 0, 3), dateValue: new Date(2024, 0, 3), primitiveValue: 30 },
             ];
 
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (not the timestamp key)
@@ -1576,20 +1447,16 @@ describe('DataModel', () => {
         });
 
         it('should correctly identify columns with mixed object types', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('key'), value('primitiveValue'), value('objectValue')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('key'), value('primitiveValue'), value('objectValue')],
+            });
 
             const data = [
                 { key: 'A', primitiveValue: 10, objectValue: new Date(2024, 0, 1) },
                 { key: 'B', primitiveValue: 20, objectValue: new Date(2024, 0, 2) },
             ];
 
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             // columnNeedValueOf only tracks value columns (not the key)
@@ -1597,20 +1464,16 @@ describe('DataModel', () => {
         });
 
         it('should handle incremental updates without losing columnNeedValueOf metadata', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('timestamp'), value('dateValue'), value('primitiveValue')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [rangeKey('timestamp'), value('dateValue'), value('primitiveValue')],
+            });
 
             const initialData = [
                 { timestamp: new Date(2024, 0, 1), dateValue: new Date(2024, 0, 1), primitiveValue: 10 },
                 { timestamp: new Date(2024, 0, 2), dateValue: new Date(2024, 0, 2), primitiveValue: 20 },
             ];
 
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnNeedValueOf).toEqual([true, false]);
@@ -1627,38 +1490,28 @@ describe('DataModel', () => {
 
     describe('columnValueType tag', () => {
         it('should tag number-only value columns as "number"', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count'), value('amount')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count'), value('amount')] });
 
             const data = [
                 { id: 'A', count: 10, amount: 100.5 },
                 { id: 'B', count: 20, amount: 200.3 },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['number', 'number']);
         });
 
         it('should tag bigint-only value columns as "bigint"', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count')] });
 
             const data = [
                 { id: 'A', count: 10n },
                 { id: 'B', count: 9007199254740993n },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['bigint']);
@@ -1667,19 +1520,14 @@ describe('DataModel', () => {
         it('should retain bigint values in the column and continuous domain', () => {
             // bigint values flow into the column and build a bigint ContinuousDomain; the scale and
             // aggregation arithmetic that consumes them is bigint-safe.
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count')] });
 
             const data = [
                 { id: 'A', count: 10n },
                 { id: 'B', count: 20n },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources)!;
 
             expect(processedData.columnValueType).toEqual(['bigint']);
@@ -1690,19 +1538,14 @@ describe('DataModel', () => {
         it('should retain bigint keys in the key column', () => {
             // bigint keys flow through extraction unchanged, since the SORT_DOMAIN_GROUPS comparator is
             // bigint-safe.
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const data = [
                 { x: 1n, y: 10 },
                 { x: 2n, y: 20 },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources)!;
 
             expect(processedData.keys).toEqual(expectedKeys([1n, 2n]));
@@ -1711,13 +1554,10 @@ describe('DataModel', () => {
         it('should sort grouped bigint keys without throwing', () => {
             // SORT_DOMAIN_GROUPS compares bigint keys directly; subtraction would yield a
             // bigint that Array.sort ToNumber-coerces and throws on.
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [rangeKey('x'), value('y'), SORT_DOMAIN_GROUPS],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [rangeKey('x'), value('y'), SORT_DOMAIN_GROUPS],
+                groupByKeys: true,
+            });
 
             const data = [
                 { x: 3n, y: 30 },
@@ -1725,38 +1565,28 @@ describe('DataModel', () => {
                 { x: 2n, y: 20 },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources)!;
 
             expect(processedData.reduced!.sortedGroupDomain).toEqual([[1n], [2n], [3n]]);
         });
 
         it('should tag Date value columns as "date"', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('when')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('when')] });
 
             const data = [
                 { id: 'A', when: new Date(2024, 0, 1) },
                 { id: 'B', when: new Date(2024, 0, 2) },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['date']);
         });
 
         it('should tag a column mixing number and bigint as "mixed-numeric" and warn once', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count')] });
 
             const data = [
                 { id: 'A', count: 10 },
@@ -1764,7 +1594,7 @@ describe('DataModel', () => {
                 { id: 'C', count: 30n },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['mixed-numeric']);
@@ -1778,12 +1608,7 @@ describe('DataModel', () => {
         });
 
         it('should warn once when a date column mixes in a non-date value', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('when')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('when')] });
 
             const data = [
                 { id: 'A', when: new Date(2024, 0, 1) },
@@ -1791,7 +1616,7 @@ describe('DataModel', () => {
                 { id: 'C', when: new Date(2024, 0, 3) },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['date']);
@@ -1805,12 +1630,7 @@ describe('DataModel', () => {
         });
 
         it('should tag plain-object value columns as "object"', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('category')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('category')] });
 
             const category = (label: string) => ({ id: label, label, toString: () => label });
             const data = [
@@ -1818,27 +1638,21 @@ describe('DataModel', () => {
                 { id: 'B', category: category('two') },
             ];
 
-            const sources = basicDataSet(data).set('test', new DataSet(data, testLogger));
+            const sources = basicDataSet(data);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['object']);
         });
 
         it('should preserve the columnValueType tag across incremental reprocessing', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('id'), value('count')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('id'), value('count')] });
 
             const initialData = [
                 { id: 'A', count: 10n },
                 { id: 'B', count: 20n },
             ];
 
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(initialData);
             const processedData = dataModel.processData(sources);
 
             expect(processedData!.columnValueType).toEqual(['bigint']);
@@ -1852,12 +1666,7 @@ describe('DataModel', () => {
 
     describe('bigint aggregation (AG-16608)', () => {
         it('should accumulate a bigint value column into bigint running totals', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('kp'), accumulatedPropertyValue('vp')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('kp'), accumulatedPropertyValue('vp')] });
             const data = basicDataSet([
                 { kp: 1, vp: 5n },
                 { kp: 2, vp: 3n },
@@ -1872,12 +1681,7 @@ describe('DataModel', () => {
 
         it('should clamp negative bigints when accumulating with onlyPositive', () => {
             // accumulatedPropertyValue uses accumulatedValue(true): a negative bigint contributes 0n.
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('kp'), accumulatedPropertyValue('vp')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('kp'), accumulatedPropertyValue('vp')] });
             const data = basicDataSet([
                 { kp: 1, vp: 5n },
                 { kp: 2, vp: -4n },
@@ -1890,13 +1694,10 @@ describe('DataModel', () => {
         });
 
         it('should stack bigint value columns into bigint totals', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all'), range('all')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all'), range('all')],
+                groupByKeys: true,
+            });
             const data = basicDataSet([{ kp: 'Q1', a: 5n, b: 7n }]);
 
             const result = dataModel.processData(data)!;
@@ -1921,15 +1722,12 @@ describe('DataModel', () => {
         const aggregatePerDatum = (layout: 'grouped' | 'ungrouped', props: any[], rows: Record<string, unknown>[]) => {
             const keyedRows = rows.map((row, i) => ({ kp: `Q${i + 1}`, x: i + 1, ...row }));
             if (layout === 'grouped') {
-                const dataModel = new DataModel<any, any, true>(
-                    { props: [categoryKey('kp'), ...props], groupByKeys: true },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [categoryKey('kp'), ...props], groupByKeys: true });
                 const result = dataModel.processData(basicDataSet(keyedRows))!;
                 expect(result.type).toEqual('grouped');
                 return { aggregation: result.groups.map((g) => g.aggregation), aggValues: result.domain.aggValues! };
             }
-            const dataModel = new DataModel<any, any>({ props: [rangeKey('x'), ...props] }, testLogger);
+            const dataModel = createDataModel({ props: [rangeKey('x'), ...props] });
             const result = dataModel.processData(basicDataSet(keyedRows))!;
             expect(result.type).toEqual('ungrouped');
             return { aggregation: result.aggregation!, aggValues: result.domain.aggValues! };
@@ -2022,18 +1820,15 @@ describe('DataModel', () => {
         );
 
         it('should keep bigint totals exact across the datums of a bucket', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        rangeKey('x'),
-                        value('y', 'yy'),
-                        scoped(groupSum('groupSum', { matchGroupId: 'yy' })),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn: histogramGroupBy,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [
+                    rangeKey('x'),
+                    value('y', 'yy'),
+                    scoped(groupSum('groupSum', { matchGroupId: 'yy' })),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn: histogramGroupBy,
+            });
             const data = basicDataSet([
                 { x: 1, y: big },
                 { x: 2, y: 1n },
@@ -2048,13 +1843,10 @@ describe('DataModel', () => {
         });
 
         it('should store a distinct aggregation tuple per group and in the domain', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), value('a', 'all'), sum('all'), range('all'), groupCount()],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), value('a', 'all'), sum('all'), range('all'), groupCount()],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', a: 1 },
                 { kp: 'Q2', a: 2 },
@@ -2093,21 +1885,18 @@ describe('DataModel', () => {
         });
 
         it('should aggregate histogram buckets with count, sum, average and area', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        rangeKey('x'),
-                        value('y', 'yy'),
-                        groupCount(),
-                        scoped(groupSum('groupSum', { matchGroupId: 'yy' })),
-                        groupAverage('yy'),
-                        area('yy', groupSum('areaSum', { matchGroupId: 'yy' })),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn: histogramGroupBy,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [
+                    rangeKey('x'),
+                    value('y', 'yy'),
+                    groupCount(),
+                    scoped(groupSum('groupSum', { matchGroupId: 'yy' })),
+                    groupAverage('yy'),
+                    area('yy', groupSum('areaSum', { matchGroupId: 'yy' })),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn: histogramGroupBy,
+            });
             const data = basicDataSet([
                 { x: 1, y: 4 },
                 { x: 2, y: -2 },
@@ -2171,19 +1960,16 @@ describe('DataModel', () => {
         };
 
         it('should normalise stacked columns that hold negative and missing values', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        value('a', 'all'),
-                        value('b', 'all'),
-                        sum('all'),
-                        normaliseGroupTo('all', 100),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    value('a', 'all'),
+                    value('b', 'all'),
+                    sum('all'),
+                    normaliseGroupTo('all', 100),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', a: 30, b: -10 },
                 { kp: 'Q2', a: undefined, b: 20 },
@@ -2203,13 +1989,10 @@ describe('DataModel', () => {
         });
 
         it('should aggregate a stacked area with negative and missing values', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all'), range('all')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all'), range('all')],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', a: 4, b: 6 },
                 { kp: 'Q2', a: undefined, b: 3 },
@@ -2238,22 +2021,19 @@ describe('DataModel', () => {
         });
 
         it('should not change a processed result when the model processes another data set', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        rangeKey('x'),
-                        value('y', 'yy'),
-                        sum('yy'),
-                        range('yy'),
-                        groupCount(),
-                        groupAverage('yy'),
-                        area('yy', groupSum('areaSum', { matchGroupId: 'yy' })),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn: bucketOf40,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [
+                    rangeKey('x'),
+                    value('y', 'yy'),
+                    sum('yy'),
+                    range('yy'),
+                    groupCount(),
+                    groupAverage('yy'),
+                    area('yy', groupSum('areaSum', { matchGroupId: 'yy' })),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn: bucketOf40,
+            });
 
             const first = dataModel.processData(basicDataSet(bucketedRows()))!;
             const firstAggregation = structuredClone(first.groups.map((g) => g.aggregation));
@@ -2298,10 +2078,10 @@ describe('DataModel', () => {
                     return acc;
                 },
             });
-            const dataModel = new DataModel<any, any, true>(
-                { props: [rangeKey('x'), value('y', 'yy'), probe, SORT_DOMAIN_GROUPS], groupByFn: bucketOf40 },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [rangeKey('x'), value('y', 'yy'), probe, SORT_DOMAIN_GROUPS],
+                groupByFn: bucketOf40,
+            });
             const rows = bucketedRows();
 
             const result = dataModel.processData(basicDataSet(rows))!;
@@ -2323,26 +2103,23 @@ describe('DataModel', () => {
         });
 
         it('should support an aggregate function that ignores the output tuple', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        rangeKey('x'),
-                        value('y', 'yy'),
-                        scoped({
-                            id: 'legacy',
-                            matchGroupIds: ['yy'],
-                            type: 'aggregate' as const,
-                            aggregateFunction: (values: any[]): [number, number] => {
-                                const numbers = values.filter((v) => typeof v === 'number');
-                                return [Math.min(0, ...numbers), Math.max(0, ...numbers)];
-                            },
-                        }),
-                        SORT_DOMAIN_GROUPS,
-                    ],
-                    groupByFn: bucketOf40,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel<true>({
+                props: [
+                    rangeKey('x'),
+                    value('y', 'yy'),
+                    scoped({
+                        id: 'legacy',
+                        matchGroupIds: ['yy'],
+                        type: 'aggregate' as const,
+                        aggregateFunction: (values: any[]): [number, number] => {
+                            const numbers = values.filter((v) => typeof v === 'number');
+                            return [Math.min(0, ...numbers), Math.max(0, ...numbers)];
+                        },
+                    }),
+                    SORT_DOMAIN_GROUPS,
+                ],
+                groupByFn: bucketOf40,
+            });
             const rows = bucketedRows();
 
             const result = dataModel.processData(basicDataSet(rows))!;
@@ -2359,13 +2136,10 @@ describe('DataModel', () => {
 
     describe('stacking on a date column (AG-16608)', () => {
         it('should reject a stacked date-tagged column with a warning and render empty', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all')],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', a: new Date(2024, 0, 1), b: new Date(2024, 0, 2) },
                 { kp: 'Q2', a: new Date(2024, 0, 3), b: new Date(2024, 0, 4) },
@@ -2389,13 +2163,10 @@ describe('DataModel', () => {
         });
 
         it('should not reject a stacked number column', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('kp'), ...accumulatedGroupValues(['a', 'b'], 'all')],
+                groupByKeys: true,
+            });
             const data = basicDataSet([{ kp: 'Q1', a: 5, b: 7 }]);
 
             const result = dataModel.processData(data)!;
@@ -2409,18 +2180,12 @@ describe('DataModel', () => {
     describe('update operations', () => {
         describe('ungrouped data', () => {
             it('should process updated items correctly', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
                 const item2 = { x: 3, y: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources);
 
@@ -2435,18 +2200,12 @@ describe('DataModel', () => {
             });
 
             it('should handle multiple updated items', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
                 const item2 = { x: 3, y: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources);
                 processedData!.reduced = { diff: {} };
@@ -2463,17 +2222,11 @@ describe('DataModel', () => {
             });
 
             it('should handle combined update and append', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
-                const dataSet = new DataSet([item0, item1], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1]);
 
                 const processedData = dataModel.processData(sources);
                 processedData!.reduced = { diff: {} };
@@ -2490,17 +2243,11 @@ describe('DataModel', () => {
             });
 
             it('should handle combined update and prepend', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 2, y: 20 };
                 const item1 = { x: 3, y: 30 };
-                const dataSet = new DataSet([item0, item1], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1]);
 
                 const processedData = dataModel.processData(sources);
                 processedData!.reduced = { diff: {} };
@@ -2517,18 +2264,12 @@ describe('DataModel', () => {
             });
 
             it('should handle combined update, remove, and add', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
                 const item2 = { x: 3, y: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources);
                 processedData!.reduced = { diff: {} };
@@ -2549,17 +2290,11 @@ describe('DataModel', () => {
             });
 
             it('should preserve update behavior through multiple reprocessing cycles', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
-                const dataSet = new DataSet([item0, item1], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1]);
 
                 const initialProcessedData = dataModel.processData(sources)!;
                 initialProcessedData.reduced = { diff: {} };
@@ -2582,19 +2317,15 @@ describe('DataModel', () => {
 
         describe('grouped data', () => {
             it('should process updated items in grouped data', () => {
-                const dataModel = new DataModel<any, any, true>(
-                    {
-                        props: [categoryKey('category'), value('value')],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('category'), value('value')],
+                    groupByKeys: true,
+                });
 
                 const item0 = { category: 'A', value: 10 };
                 const item1 = { category: 'B', value: 20 };
                 const item2 = { category: 'C', value: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources)!;
 
@@ -2610,19 +2341,15 @@ describe('DataModel', () => {
             });
 
             it('should handle multiple updates in grouped data', () => {
-                const dataModel = new DataModel<any, any, true>(
-                    {
-                        props: [categoryKey('category'), value('value')],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('category'), value('value')],
+                    groupByKeys: true,
+                });
 
                 const item0 = { category: 'A', value: 10 };
                 const item1 = { category: 'B', value: 20 };
                 const item2 = { category: 'C', value: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources)!;
 
@@ -2640,18 +2367,14 @@ describe('DataModel', () => {
             });
 
             it('should handle updates with category key changes', () => {
-                const dataModel = new DataModel<any, any, true>(
-                    {
-                        props: [categoryKey('category'), value('value')],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [categoryKey('category'), value('value')],
+                    groupByKeys: true,
+                });
 
                 const item0 = { category: 'A', value: 10 };
                 const item1 = { category: 'B', value: 20 };
-                const dataSet = new DataSet([item0, item1], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1]);
 
                 const processedData = dataModel.processData(sources)!;
 
@@ -2671,18 +2394,14 @@ describe('DataModel', () => {
 
         describe('accumulated and normalized properties', () => {
             it('should handle updates with accumulated values', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), accumulatedPropertyValue('y'), normalisePropertyTo('y', [0, 100])],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({
+                    props: [rangeKey('x'), accumulatedPropertyValue('y'), normalisePropertyTo('y', [0, 100])],
+                });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
                 const item2 = { x: 3, y: 30 };
-                const dataSet = new DataSet([item0, item1, item2], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item2]);
 
                 const processedData = dataModel.processData(sources);
 
@@ -2708,18 +2427,12 @@ describe('DataModel', () => {
 
         describe('with mid-dataset insertions', () => {
             it('should handle update combined with mid-dataset insertion', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const item0 = { x: 1, y: 10 };
                 const item1 = { x: 2, y: 20 };
                 const item3 = { x: 4, y: 40 };
-                const dataSet = new DataSet([item0, item1, item3], testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources([item0, item1, item3]);
 
                 const processedData = dataModel.processData(sources);
                 processedData!.reduced = { diff: {} };
@@ -2745,15 +2458,9 @@ describe('DataModel', () => {
                 initialData: any[],
                 transaction: Parameters<DataSet['addTransaction']>[0]
             ) => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = basicDataSet(initialData).set('test', dataSet);
+                const { dataSet, sources } = dataSetSources(initialData);
                 const processedData = dataModel.processData(sources);
 
                 dataSet.addTransaction(transaction);
@@ -2871,16 +2578,10 @@ describe('DataModel', () => {
                 });
 
                 it('should return initialValue for all-NaN data', () => {
-                    const dataModel = new DataModel<any, any>(
-                        {
-                            props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                        },
-                        testLogger
-                    );
+                    const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                     const initialData = Array.from({ length: 10000 }, (_, i) => ({ x: Number.NaN, y: i }));
-                    const dataSet = new DataSet(initialData, testLogger);
-                    const sources = basicDataSet(initialData).set('test', dataSet);
+                    const { dataSet, sources } = dataSetSources(initialData);
 
                     const processedData = dataModel.processData(sources);
 
@@ -2926,12 +2627,7 @@ describe('DataModel', () => {
 
     describe('optimization metadata', () => {
         it('should collect optimization metadata when debug enabled', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const dataSet = new DataSet(
                 [
@@ -2952,12 +2648,7 @@ describe('DataModel', () => {
         });
 
         it('should track reprocessing applied', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const dataSet = new DataSet(
                 [
@@ -2979,13 +2670,10 @@ describe('DataModel', () => {
         });
 
         it('should explain why reprocessing is not supported', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('category'), value('value', 'value'), sum('value')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [categoryKey('category'), value('value', 'value'), sum('value')],
+                groupByKeys: true,
+            });
 
             const dataSet = new DataSet(
                 [
@@ -3003,13 +2691,7 @@ describe('DataModel', () => {
         });
 
         it('should track shared datum indices for grouped data', () => {
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [categoryKey('category'), value('value')],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [categoryKey('category'), value('value')], groupByKeys: true });
 
             const dataSet = new DataSet(
                 [
@@ -3029,12 +2711,7 @@ describe('DataModel', () => {
         });
 
         it('should always collect metadata for testing', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [rangeKey('x'), value('y')],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
             const dataSet = new DataSet(
                 [
@@ -3054,16 +2731,10 @@ describe('DataModel', () => {
 
         describe('banded reducer optimizations', () => {
             it('should track reducer banding metadata when banding is applied', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 10000 }, (_, i) => ({ x: i, y: i }));
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -3082,16 +2753,10 @@ describe('DataModel', () => {
             });
 
             it('should report correct band statistics after incremental update', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 10000 }, (_, i) => ({ x: i, y: i }));
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -3120,16 +2785,10 @@ describe('DataModel', () => {
             });
 
             it('should not apply banding for small datasets', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 500 }, (_, i) => ({ x: i, y: i }));
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const sources = basicDataSet(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -3142,16 +2801,10 @@ describe('DataModel', () => {
             });
 
             it('should track low scan ratio for rolling window operations', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y'), SMALLEST_KEY_INTERVAL] });
 
                 const initialData = Array.from({ length: 10000 }, (_, i) => ({ x: i, y: i }));
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const processedData = dataModel.processData(sources);
 
@@ -3176,12 +2829,7 @@ describe('DataModel', () => {
     describe('KEY_SORT_ORDERS metadata', () => {
         describe('continuous keys', () => {
             it('should track ascending sorted unique keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([
                     { x: 1, y: 10 },
                     { x: 2, y: 20 },
@@ -3199,12 +2847,7 @@ describe('DataModel', () => {
             });
 
             it('should track descending sorted unique keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([
                     { x: 100, y: 10 },
                     { x: 75, y: 20 },
@@ -3221,12 +2864,7 @@ describe('DataModel', () => {
             });
 
             it('should detect unordered keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([
                     { x: 1, y: 10 },
                     { x: 5, y: 20 },
@@ -3242,12 +2880,7 @@ describe('DataModel', () => {
             });
 
             it('should detect duplicate keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([
                     { x: 1, y: 10 },
                     { x: 2, y: 20 },
@@ -3264,12 +2897,7 @@ describe('DataModel', () => {
             });
 
             it('should track Date keys correctly', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('date'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('date'), value('y')] });
                 const data = basicDataSet([
                     { date: new Date('2024-01-01'), y: 10 },
                     { date: new Date('2024-01-02'), y: 20 },
@@ -3285,12 +2913,7 @@ describe('DataModel', () => {
             });
 
             it('should track bigint keys beyond the safe-integer range', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 // Ascending bigints past Number.MAX_SAFE_INTEGER must be tracked relationally, not skipped, so
                 // a bigint-keyed series is still recognised as ordered/unique for animation.
                 const data = basicDataSet([
@@ -3308,12 +2931,7 @@ describe('DataModel', () => {
             });
 
             it('should handle single-element data', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([{ x: 42, y: 10 }]);
 
                 const result = dataModel.processData(data)!;
@@ -3325,12 +2943,7 @@ describe('DataModel', () => {
             });
 
             it('should handle empty data', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
                 const data = basicDataSet([]);
 
                 const result = dataModel.processData(data)!;
@@ -3343,12 +2956,7 @@ describe('DataModel', () => {
 
         describe('category keys', () => {
             it('should track unique category keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [categoryKey('category'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [categoryKey('category'), value('y')] });
                 const data = basicDataSet([
                     { category: 'A', y: 10 },
                     { category: 'B', y: 20 },
@@ -3363,12 +2971,7 @@ describe('DataModel', () => {
             });
 
             it('should detect duplicate category keys', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [categoryKey('category'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [categoryKey('category'), value('y')] });
                 const data = basicDataSet([
                     { category: 'A', y: 10 },
                     { category: 'A', y: 15 },
@@ -3385,20 +2988,14 @@ describe('DataModel', () => {
 
         describe('incremental updates', () => {
             it('should maintain metadata for ascending append', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = [
                     { x: 1, y: 10 },
                     { x: 2, y: 20 },
                     { x: 3, y: 30 },
                 ];
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const result = dataModel.processData(sources)!;
                 expect(result[KEY_SORT_ORDERS].get(0)?.sortOrder).toBe(1);
@@ -3412,20 +3009,14 @@ describe('DataModel', () => {
             });
 
             it('should detect order violation on append', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = [
                     { x: 1, y: 10 },
                     { x: 2, y: 20 },
                     { x: 3, y: 30 },
                 ];
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const result = dataModel.processData(sources)!;
                 expect(result[KEY_SORT_ORDERS].get(0)?.sortOrder).toBe(1);
@@ -3437,20 +3028,14 @@ describe('DataModel', () => {
             });
 
             it('should detect duplicates on append', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = [
                     { x: 1, y: 10 },
                     { x: 2, y: 20 },
                     { x: 3, y: 30 },
                 ];
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const result = dataModel.processData(sources)!;
                 expect(result[KEY_SORT_ORDERS].get(0)?.isUnique).toBe(true);
@@ -3462,16 +3047,10 @@ describe('DataModel', () => {
             });
 
             it('should handle rolling window appends (ascending)', () => {
-                const dataModel = new DataModel<any, any>(
-                    {
-                        props: [rangeKey('x'), value('y')],
-                    },
-                    testLogger
-                );
+                const dataModel = createDataModel({ props: [rangeKey('x'), value('y')] });
 
                 const initialData = Array.from({ length: 100 }, (_, i) => ({ x: i, y: i * 10 }));
-                const dataSet = new DataSet(initialData, testLogger);
-                const sources = new Map([['test', dataSet]]);
+                const { dataSet, sources } = dataSetSources(initialData);
 
                 const result = dataModel.processData(sources)!;
                 expect(result[KEY_SORT_ORDERS].get(0)?.sortOrder).toBe(1);
@@ -3495,24 +3074,20 @@ describe('DataModel', () => {
 
     describe('sorted domain optimization', () => {
         it('should produce correct domains with sorted unique Date keys', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('date'), value('value')],
-                    domainBandingConfig: {
-                        minDataSizeForBanding: 10,
-                        targetBandCount: 3,
-                        enableBanding: true,
-                    },
+            const dataModel = createDataModel({
+                props: [categoryKey('date'), value('value')],
+                domainBandingConfig: {
+                    minDataSizeForBanding: 10,
+                    targetBandCount: 3,
+                    enableBanding: true,
                 },
-                testLogger
-            );
+            });
 
             const data = Array.from({ length: 30 }, (_, i) => ({
                 date: new Date(`2024-01-${String(i + 1).padStart(2, '0')}`),
                 value: i * 10,
             }));
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const sources = basicDataSet(data);
 
             const result = dataModel.processData(sources)!;
 
@@ -3526,24 +3101,20 @@ describe('DataModel', () => {
         });
 
         it('should handle incremental updates with sorted unique Date keys', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('date'), value('value')],
-                    domainBandingConfig: {
-                        minDataSizeForBanding: 10,
-                        targetBandCount: 3,
-                        enableBanding: true,
-                    },
+            const dataModel = createDataModel({
+                props: [categoryKey('date'), value('value')],
+                domainBandingConfig: {
+                    minDataSizeForBanding: 10,
+                    targetBandCount: 3,
+                    enableBanding: true,
                 },
-                testLogger
-            );
+            });
 
             const data = Array.from({ length: 30 }, (_, i) => ({
                 date: new Date(`2024-01-${String(i + 1).padStart(2, '0')}`),
                 value: i * 10,
             }));
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(data);
 
             const result = dataModel.processData(sources)!;
 
@@ -3562,24 +3133,20 @@ describe('DataModel', () => {
         });
 
         it('should handle rolling window with sorted unique Date keys', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('date'), value('value')],
-                    domainBandingConfig: {
-                        minDataSizeForBanding: 10,
-                        targetBandCount: 5,
-                        enableBanding: true,
-                    },
+            const dataModel = createDataModel({
+                props: [categoryKey('date'), value('value')],
+                domainBandingConfig: {
+                    minDataSizeForBanding: 10,
+                    targetBandCount: 5,
+                    enableBanding: true,
                 },
-                testLogger
-            );
+            });
 
             const data = Array.from({ length: 30 }, (_, i) => ({
                 date: new Date(`2024-01-${String(i + 1).padStart(2, '0')}`),
                 value: i * 10,
             }));
-            const dataSet = new DataSet(data, testLogger);
-            const sources = basicDataSet(data).set('test', dataSet);
+            const { dataSet, sources } = dataSetSources(data);
 
             let result: any = dataModel.processData(sources)!;
 
@@ -3612,12 +3179,7 @@ describe('DataModel', () => {
 
     describe('ISO 8601 / time-axis data extraction', () => {
         function timeKeyModel() {
-            return new DataModel<any, any>(
-                {
-                    props: [scoped(keyProperty('x', 'time')), scoped(valueProperty('y', 'number'))],
-                },
-                testLogger
-            );
+            return createDataModel({ props: [scoped(keyProperty('x', 'time')), scoped(valueProperty('y', 'number'))] });
         }
 
         it('accepts ISO 8601 strings on a time axis and preserves the original string', () => {
@@ -3674,12 +3236,7 @@ describe('DataModel', () => {
         });
 
         it("promotes a column mixing Date, ISO string and epoch number/bigint to the 'date' tag", () => {
-            const model = new DataModel<any, any>(
-                {
-                    props: [scoped(valueProperty('v', 'time'))],
-                },
-                testLogger
-            );
+            const model = createDataModel({ props: [scoped(valueProperty('v', 'time'))] });
             const result = model.processData(
                 basicDataSet([
                     { v: new Date('2024-01-01T00:00:00Z') },
@@ -3693,12 +3250,9 @@ describe('DataModel', () => {
         });
 
         it('rejects ISO 8601 strings on a numeric axis', () => {
-            const model = new DataModel<any, any>(
-                {
-                    props: [scoped(keyProperty('x', 'number')), scoped(valueProperty('y', 'number'))],
-                },
-                testLogger
-            );
+            const model = createDataModel({
+                props: [scoped(keyProperty('x', 'number')), scoped(valueProperty('y', 'number'))],
+            });
             const result = model.processData(
                 basicDataSet([
                     { x: 1, y: 1 },
@@ -3779,13 +3333,10 @@ describe('DataModel', () => {
         });
 
         it('uses ISO 8601 strings as-is on a category axis (no time validation, no parsing)', () => {
-            const model = new DataModel<any, any, false>(
-                {
-                    props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
-                    groupByKeys: false,
-                },
-                testLogger
-            );
+            const model = createDataModel({
+                props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
+                groupByKeys: false,
+            });
             const result = model.processData(
                 basicDataSet([
                     { x: '2024-01-15', y: 1 },
@@ -3800,13 +3351,10 @@ describe('DataModel', () => {
         it('does not warn about timezone ambiguity for mixed-offset ISO strings on a category axis', () => {
             // A category axis keeps ISO strings as opaque labels, so the timezone-ambiguity warning
             // must not fire even though the sniffer tags the column 'date'.
-            const model = new DataModel<any, any, false>(
-                {
-                    props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
-                    groupByKeys: false,
-                },
-                testLogger
-            );
+            const model = createDataModel({
+                props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
+                groupByKeys: false,
+            });
             model.processData(
                 basicDataSet([
                     { x: '2024-01-15T10:00:00Z', y: 1 },
@@ -3843,8 +3391,7 @@ describe('DataModel', () => {
                 { x: Date.parse('2024-01-15T09:00:00Z'), y: 1 },
                 { x: Date.parse('2024-01-15T10:00:00Z'), y: 2 },
             ];
-            const dataSet = new DataSet(initialData, testLogger);
-            const sources = basicDataSet(initialData).set(ISO_SCOPE, dataSet);
+            const { dataSet, sources } = dataSetSources(initialData, [ISO_SCOPE]);
 
             const processed = model.processData(sources)!;
             const keys = processed.keys[0].get(ISO_SCOPE)!;
@@ -3858,13 +3405,10 @@ describe('DataModel', () => {
         });
 
         it('keeps ISO-shaped strings as labels in a category-axis domain (AG-16654 guard)', () => {
-            const model = new DataModel<any, any, false>(
-                {
-                    props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
-                    groupByKeys: false,
-                },
-                testLogger
-            );
+            const model = createDataModel({
+                props: [scoped(keyProperty('x')), scoped(valueProperty('y', 'number'))],
+                groupByKeys: false,
+            });
             const result = model.processData(
                 basicDataSet([
                     { x: '2024-01-15', y: 1 },

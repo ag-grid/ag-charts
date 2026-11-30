@@ -1,7 +1,7 @@
 import type { Direction } from 'ag-charts-types';
 
 import { entries } from '../data/iterators';
-import type { ElementID } from '../identity/idBranding';
+import type { ElementID, ElementIDList } from '../identity/idBranding';
 import type { Nullable } from '../types/global';
 import { isHTMLElement } from './globalsProxy';
 
@@ -37,7 +37,7 @@ export type BaseAttributeTypeMap = {
     'aria-checked': boolean;
     'aria-controls': ElementID;
     'aria-current': boolean;
-    'aria-describedby': ElementID;
+    'aria-describedby': ElementID | ElementIDList;
     'aria-disabled': boolean;
     'aria-expanded': boolean;
     'aria-haspopup': 'true' | 'false' | 'menu' | 'dialog' | 'grid' | 'listbox' | 'tree';
@@ -83,7 +83,7 @@ const AttributeTypeParsers: { [K in keyof InputAttributeTypeMap]: (value: string
     'aria-checked': booleanParser,
     'aria-controls': stringParser<ElementID>,
     'aria-current': booleanParser,
-    'aria-describedby': stringParser<ElementID>,
+    'aria-describedby': stringParser<ElementID | ElementIDList>,
     'aria-disabled': booleanParser,
     'aria-expanded': booleanParser,
     'aria-haspopup': stringParser<BaseAttributeTypeMap['aria-haspopup']>,

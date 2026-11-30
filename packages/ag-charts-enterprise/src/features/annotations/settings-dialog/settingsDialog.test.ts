@@ -50,6 +50,7 @@ describe('AnnotationSettingsDialog coordinates', () => {
             onChangeLineStyleWidth: noop,
             onChangeTextColor: noop,
             onChangeHideTextColor: noop,
+            captureColor: () => noop,
             onChangeTextFontSize: noop,
         };
         dialog.show(datum, options);

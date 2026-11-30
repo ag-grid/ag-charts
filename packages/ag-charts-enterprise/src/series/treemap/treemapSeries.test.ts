@@ -2396,6 +2396,11 @@ describe('TreemapSeries', () => {
         it.each([
             ['without captions', options, 'hierarchy chart'],
             ['with a title', { ...options, title: { text: 'Budget' } }, 'hierarchy chart, Budget'],
+            [
+                'with every caption',
+                { ...options, title: { text: 'Budget' }, subtitle: { text: 'FY26' }, footnote: { text: 'Draft' } },
+                'hierarchy chart, Budget',
+            ],
         ])('names a treemap %s', async (_name, chartOptions, expected) => {
             chart = await createEnterpriseChart(chartOptions);
 
