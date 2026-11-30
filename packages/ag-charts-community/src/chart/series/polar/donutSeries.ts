@@ -52,6 +52,7 @@ import {
     drawnItemInset,
     extractDomain,
     fitCircleToLabels,
+    fitItemLabelToRect,
     fitLabelTextAutoSize,
     fontWithSize,
     formatValue,
@@ -2371,6 +2372,12 @@ export class DonutSeries extends PolarSeries<
                             0,
                             drawnAsFitted
                         )(fit);
+                } else {
+                    // The inscribed square's side shrinks by Math.SQRT2 per unit of inset, not by the 2 a rect room loses.
+                    room.refit = (inset) => {
+                        const side = insetItemSpan(2 * outerRadius, inset) * Math.SQRT1_2;
+                        return fitItemLabelToRect(label.text, fitPolicy, undefined, font, side, side);
+                    };
                 }
                 sectorLabelRooms.set(datum.datumIndex, room);
             }

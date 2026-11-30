@@ -442,7 +442,7 @@ export class MapMarkerSeries
             const insets = this.labelItemInsets;
             if (insets != null) {
                 const { base } = insideMarkerFit;
-                itemRoom = insideMarkerLabelRoom(insets, base, policy, labelText, labelStyle);
+                itemRoom = insideMarkerLabelRoom(insets, base, policy, labelText, labelStyle, overflow);
             }
         }
         const text = measureLabelText(fittedText, labelStyle);

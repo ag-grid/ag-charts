@@ -1171,7 +1171,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             if (datum.stack == null) {
                 this.writeGroupTitle(datum, placedLabel);
             } else if (placedLabel.stack != null) {
-                this.writeTileLabels(datum, placedLabel.stack);
+                this.writeTileLabels(datum, placedLabel.stack, placedLabel);
             }
         }
         this.updateLabelNodes();
@@ -1190,17 +1190,30 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         );
     }
 
-    private writeTileLabels(datum: TreemapPlacedLabelDatum, stack: FittedLabelStack) {
+    private writeTileLabels(datum: TreemapPlacedLabelDatum, stack: FittedLabelStack, placed: PlacedLabel<unknown>) {
         const { node, room, tags, stack: labelStack, insets } = datum;
         const layouts = this.tileLabelLayouts(datum, room, stack);
         if (insets != null && labelStack != null && node.bbox != null) {
             const { bbox } = node;
             let refitted: { inset: number; layouts: (LabelLayout | undefined)[] } | undefined;
-            // The stack re-fits as one to the tile held further in, as the engine fitted it.
+            const { shrunkTo } = placed;
+            const { anchor } = placed.candidate as TreemapLabelCandidate;
+            // The stack re-fits as one to the tile held further in, never past the room a collision shrank it into.
             const refitStack = (inset: number) => {
                 if (refitted?.inset !== inset) {
                     const inner = insetItemRect(bbox, inset);
-                    const fitted = fitLabelStack(labelStack, inner);
+                    let container: { width: number; height: number } = inner;
+                    if (shrunkTo != null) {
+                        // Pinned at its aligned edge or centre, a shrunk stack gives up only what an aligned edge takes.
+                        const delta = inset - insets.inset;
+                        const alongX = anchor.textAlign === 'center' ? 0 : delta;
+                        const alongY = anchor.textBaseline === 'middle' ? 0 : delta;
+                        container = {
+                            width: Math.max(0, Math.min(inner.width, shrunkTo.width - alongX)),
+                            height: Math.max(0, Math.min(inner.height, shrunkTo.height - alongY)),
+                        };
+                    }
+                    const fitted = fitLabelStack(labelStack, container);
                     refitted = { inset, layouts: fitted == null ? [] : this.tileLabelLayouts(datum, inner, fitted) };
                 }
                 return refitted.layouts;

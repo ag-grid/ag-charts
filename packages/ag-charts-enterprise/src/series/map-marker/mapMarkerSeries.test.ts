@@ -1177,7 +1177,18 @@ describe('MapMarkerSeries', () => {
     });
 
     describe('inside labels', () => {
-        it('draws an always-shown inside label on a marker too small to hold it', async () => {
+        it.each([
+            { drawn: 'at rest', stroke: {}, hover: false },
+            {
+                drawn: 'under a highlight that restrokes it',
+                stroke: {
+                    stroke: 'black',
+                    strokeWidth: 1,
+                    highlight: { highlightedItem: { strokeWidth: 6 }, unhighlightedItem: { strokeWidth: 6 } },
+                },
+                hover: true,
+            },
+        ])('draws an always-shown inside label on a marker too small to hold it $drawn', async ({ stroke, hover }) => {
             chart = await createEnterpriseChart({
                 ...SIMPLIFIED_EXAMPLE,
                 animation: { enabled: false },
@@ -1189,13 +1200,21 @@ describe('MapMarkerSeries', () => {
                         labelKey: 'name',
                         size: 2,
                         label: { enabled: true, placement: 'inside', collision: { alwaysShow: true } },
+                        ...stroke,
                     },
                 ],
             });
+            const drawnTexts = () =>
+                getSeriesLabelTexts(chart!, 1)
+                    .filter((text) => text.visible && text.text !== '')
+                    .map((text) => text.text);
+            if (hover) {
+                const { x, y, width, height } = Transformable.toCanvas(getSeriesLabelTexts(chart, 1)[0]);
+                await hoverAction(x + width / 2, y + height / 2)(chart);
+            }
 
-            const drawn = getSeriesLabelTexts(chart, 1).filter((text) => text.visible);
-            expect(drawn).toHaveLength(ukData.length);
-            expect(drawn.map((text) => text.text)).toEqual(expect.arrayContaining(ukData.map(({ name }) => name)));
+            expect(drawnTexts()).toHaveLength(ukData.length);
+            expect(drawnTexts()).toEqual(expect.arrayContaining(ukData.map(({ name }) => name)));
         });
     });
 });

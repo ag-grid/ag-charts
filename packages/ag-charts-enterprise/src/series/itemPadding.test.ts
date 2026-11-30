@@ -1174,6 +1174,20 @@ describe('itemPadding', () => {
             await compareImageSnapshot(chart!, ctx);
         });
 
+        it('re-fits a lone pie sector label to the square inscribed in the pie a state stroke leaves', async () => {
+            const lonePie = (strokeWidth: number, state?: object) =>
+                caseNamed('pie with one sector').options({ strokes: ['black'], strokeWidth, ...state });
+            const drawn = () => drawnLabels(chart!).map(({ text, fontSize }) => ({ text, fontSize }));
+            await render(lonePie(depth));
+            const restingAtDepth = drawn();
+            expect(restingAtDepth).toHaveLength(1);
+
+            await render(lonePie(1, stateStrokes(depth).highlight));
+            await actAtLabel(drawnLabels(chart!)[0]);
+
+            expect(drawn()).toEqual(restingAtDepth);
+        });
+
         it('keeps a donut label a thinner state stroke gives more room', async () => {
             await render(
                 sectorChart('donut', stageData, {
@@ -1237,34 +1251,55 @@ describe('itemPadding', () => {
             await compareImageSnapshot(chart!, ctx);
         });
 
-        it('moves a label placed outside a marker clear of its stroke', async () => {
-            const scatter = (strokeWidth: number): AgChartOptions => ({
-                ...cartesian(
-                    {
-                        type: 'scatter',
-                        xKey: 'x',
-                        yKey: 'y',
-                        labelKey: 'name',
-                        size: 30,
-                        stroke: 'black',
-                        strokeWidth,
-                        label: { placement: 'top' },
-                    },
-                    markerData
-                ),
-                // Room above every marker, so no label has to give way to the edge.
-                axes: { y: { type: 'number', position: 'left', max: 100 }, x: { type: 'number', position: 'bottom' } },
+        const marker = { size: 30, stroke: 'black' };
+        const top = { xKey: 'x', yKey: 'y', label: { placement: 'top' as const } };
+        const MARKED = [
+            {
+                name: 'scatter',
+                series: (style: object): AgCartesianSeriesOptions => ({
+                    type: 'scatter',
+                    labelKey: 'name',
+                    ...top,
+                    ...marker,
+                    ...style,
+                }),
+            },
+            {
+                name: 'line',
+                series: (style: object): AgCartesianSeriesOptions => ({
+                    type: 'line',
+                    ...top,
+                    marker: { ...marker, ...style },
+                }),
+            },
+        ];
+        const marked = (series: AgCartesianSeriesOptions): AgChartOptions => ({
+            ...cartesian(series, markerData),
+            // Room above every marker, so no label has to give way to the edge.
+            axes: { y: { type: 'number', position: 'left', max: 100 }, x: { type: 'number', position: 'bottom' } },
+        });
+        const bottoms = (target: ChartOrProxy) =>
+            drawnLabels(target).map((label) => {
+                const { y, height } = label.getTextMeasureBBox();
+                return Transformable.toCanvasPoint(label, 0, y + height).canvasY;
             });
-            const bottoms = (target: ChartOrProxy) =>
-                drawnLabels(target).map((label) => {
-                    const { y, height } = label.getTextMeasureBBox();
-                    return Transformable.toCanvasPoint(label, 0, y + height).canvasY;
-                });
+
+        it('moves a label placed outside a marker clear of its stroke', async () => {
+            const scatter = (strokeWidth: number) => marked(MARKED[0].series({ strokeWidth }));
             const unstroked = bottoms(await render(scatter(0)));
             const stroked = bottoms(await render(scatter(16)));
             expect(stroked.length).toBe(markerData.length);
             expect(stroked.map((bottom, i) => unstroked[i] - bottom)).toEqual(markerData.map(() => 8));
             await compareImageSnapshot(chart!, ctx);
+        });
+
+        it.each(MARKED)('moves a $name label clear of the stroke an itemStyler draws', async ({ series }) => {
+            const stroked = bottoms(await render(marked(series({ strokeWidth: 10 }))));
+            const styled = bottoms(
+                await render(marked(series({ strokeWidth: 1, itemStyler: () => ({ strokeWidth: 10 }) })))
+            );
+            expect(styled.length).toBe(markerData.length);
+            expect(styled).toEqual(stroked);
         });
     });
 

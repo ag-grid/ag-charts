@@ -32,6 +32,7 @@ import type { FontOptions } from '../types/text';
 import { LineSplitter } from '../types/text';
 import { type BoxBounds, boxCollides, boxContains, isFiniteBox } from './boxBounds';
 import { type FitRegion, InsetMaskFitRegion } from './fitRegion';
+import { drawnStrokeWidth } from './itemPadding';
 import { type FittedLabelStack, type LabelStack, fitLabelStack } from './labelStack';
 import {
     type InsideMarkerFit,
@@ -271,6 +272,8 @@ export interface PointLabelDatum {
     readonly markerShape?: AgMarkerShape;
     /** Width of the resting stroke centred on the marker's outline, which labels outside the marker clear. */
     readonly markerStrokeWidth?: number;
+    /** Width of the stroke a marker `itemStyler` drew, overriding {@link markerStrokeWidth}. */
+    readonly styledMarkerStrokeWidth?: number;
     /** Box spanned by marks drawn over the point (error bars), which a directional label sits beyond. */
     readonly overlayBounds?: BoxBounds;
     readonly label: MeasuredLabel;
@@ -534,6 +537,8 @@ export interface PlacedLabel<PLD = PointLabelDatum> extends MeasuredLabel, Reado
     readonly candidate?: PositionedLabelCandidate;
     /** How the datum's {@link PointLabelDatum.stack} was fitted to the chosen candidate. */
     readonly stack?: FittedLabelStack;
+    /** The glyph budget a collision shrank the label into, in its candidate's container axes; unset when not shrunk. */
+    readonly shrunkTo?: { readonly width: number; readonly height: number };
 }
 
 /**
@@ -640,13 +645,14 @@ export function applyStyledMarker(
         markerSize?: number;
         markerShape?: AgMarkerShape;
         markerRestyled?: boolean;
+        styledMarkerStrokeWidth?: number;
         anchor?: Point;
     },
-    style: { size?: number; shape?: AgMarkerShape } | undefined,
+    style: { size?: number; shape?: AgMarkerShape; stroke?: unknown; strokeWidth?: number } | undefined,
     seriesShape: AgMarkerShape | undefined,
     itemStyled: boolean
 ): boolean {
-    const { markerSize: previousSize, markerShape: previousShape } = datum;
+    const { markerSize: previousSize, markerShape: previousShape, styledMarkerStrokeWidth: previousStroke } = datum;
     // An itemStyler's size supersedes the gap baked from the configured size; any other style's only when it
     // resizes the marker. Assigned even when undefined, so a size from an earlier update cannot linger.
     const size = style?.size;
@@ -656,12 +662,18 @@ export function applyStyledMarker(
     datum.anchor = markerShapeAnchor(datum.markerShape);
     datum.markerRestyled =
         datum.markerShape !== seriesShape || (datum.markerSize != null && datum.markerSize !== datum.point.size);
-    return datum.markerSize !== previousSize || datum.markerShape !== previousShape;
+    datum.styledMarkerStrokeWidth =
+        itemStyled && style != null ? drawnStrokeWidth(style.stroke, style.strokeWidth) : undefined;
+    return (
+        datum.markerSize !== previousSize ||
+        datum.markerShape !== previousShape ||
+        datum.styledMarkerStrokeWidth !== previousStroke
+    );
 }
 
 /** How far a drawn marker's stroke reaches past its outline. */
 function markerStrokeOutset(d: PointLabelDatum): number {
-    return markerSizeOf(d) > 0 ? (d.markerStrokeWidth ?? 0) / 2 : 0;
+    return markerSizeOf(d) > 0 ? (d.styledMarkerStrokeWidth ?? d.markerStrokeWidth ?? 0) / 2 : 0;
 }
 
 /** A styled shape the label may trace: none for a marker that is not drawn or a name with no built-in shape. */
@@ -3126,6 +3138,9 @@ interface CandidateChoice {
     candidate: PositionedLabelCandidate | undefined;
     fontSize: number | undefined;
     stack: FittedLabelStack | undefined;
+    /** The glyph budget a shrink fitted the candidate into; `NaN` when it was not shrunk. */
+    shrunkWidth: number;
+    shrunkHeight: number;
     ordinal: number;
 }
 
@@ -3160,13 +3175,18 @@ const bestChoice: CandidateChoice = {
     candidate: undefined,
     fontSize: undefined,
     stack: undefined,
+    shrunkWidth: Number.NaN,
+    shrunkHeight: Number.NaN,
     ordinal: 0,
 };
 
 // Stack fitted to the candidate being tested, read back by `recordBestChoice`.
 let candidateStack: FittedLabelStack | undefined;
 
-/** Records the candidate currently in {@link candidateBox} as the cascade's best, if it outranks the incumbent. */
+/**
+ * Records the candidate currently in {@link candidateBox} as the cascade's best, if it outranks the incumbent;
+ * `true` when it did.
+ */
 function recordBestChoice(
     tier: number,
     score: number,
@@ -3178,9 +3198,9 @@ function recordBestChoice(
     offsetY: number,
     placement: LabelPlacement | undefined,
     candidate: PositionedLabelCandidate | undefined
-) {
+): boolean {
     if (tier > bestChoice.tier || (tier === bestChoice.tier && score >= bestChoice.score && !deferredOutranks(score))) {
-        return;
+        return false;
     }
     bestChoice.tier = tier;
     bestChoice.ordinal = recordOrdinal;
@@ -3197,6 +3217,9 @@ function recordBestChoice(
     bestChoice.candidate = candidate;
     bestChoice.fontSize = candidateFontSize;
     bestChoice.stack = candidateStack;
+    bestChoice.shrunkWidth = Number.NaN;
+    bestChoice.shrunkHeight = Number.NaN;
+    return true;
 }
 
 /** A deferred shrink tying the incumbent still wins when the cascade would have reached it first. */
@@ -3223,6 +3246,9 @@ function placeBestChoice(index: number, d: PointLabelDatum): PlacedLabel | undef
         candidate: bestChoice.candidate,
         fontSize: bestChoice.fontSize,
         stack: bestChoice.stack,
+        shrunkTo: Number.isNaN(bestChoice.shrunkWidth)
+            ? undefined
+            : { width: bestChoice.shrunkWidth, height: bestChoice.shrunkHeight },
     };
 }
 
@@ -3446,7 +3472,7 @@ function recordShrunkChoice(
     placement: LabelPlacement | undefined,
     candidate: PositionedLabelCandidate | undefined
 ) {
-    recordBestChoice(
+    const recorded = recordBestChoice(
         TIER_FIT,
         candidateLabel.dropped + candidateLabel.shrink,
         candidateLabel.text,
@@ -3458,6 +3484,9 @@ function recordShrunkChoice(
         placement,
         candidate
     );
+    if (!recorded) return;
+    bestChoice.shrunkWidth = shrunkContainer.width;
+    bestChoice.shrunkHeight = shrunkContainer.height;
 }
 
 /**

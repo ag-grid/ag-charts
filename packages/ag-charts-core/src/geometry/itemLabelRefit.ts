@@ -13,7 +13,7 @@ import {
     itemStrokeDepth,
     refitItemLabelRoom,
 } from './itemPadding';
-import type { LabelFitDescriptor, PositionedLabelCandidate } from './labelPlacement';
+import type { LabelFitDescriptor, PlacedLabel } from './labelPlacement';
 
 /** How an item holds its labels in: the padding option and the inset it merged to with the resting stroke. */
 export interface ItemLabelInsets {
@@ -43,40 +43,48 @@ function inwardOf(low: boolean, high: boolean): number {
     return high ? -1 : 0;
 }
 
+/** What a room keeps of the label the engine placed: the candidate it chose, its turn and any shrink. */
+type PlacedItemLabel = Pick<PlacedLabel<unknown>, 'candidate' | 'rotation' | 'shrunkTo'>;
+
 /**
- * The room the placement engine fitted an inside label into, written into `out` when given; `undefined` for a
- * candidate with no container. A shaped room re-fits to the candidate's shape held further in, as the engine
- * fitted it. `spacing` is the gap an anchored end keeps from its item's edge.
+ * The room the engine fitted an inside label into, capped by any room a collision shrank it into; `undefined`
+ * for a candidate with no container. `spacing` is the gap an anchored end keeps from its item's edge.
  */
 function placedItemLabelRoom(
     out: ItemLabelSource | undefined,
     insets: ItemLabelInsets,
     fit: LabelFitDescriptor,
-    candidate: PositionedLabelCandidate | undefined,
-    rotationDeg: number,
+    placed: PlacedItemLabel,
     spacing: number
 ): ItemLabelSource | undefined {
-    const fitTo = candidate?.fitTo;
+    const fitTo = placed.candidate?.fitTo;
     if (fitTo?.container == null) return undefined;
     const { container, shape } = fitTo;
+    const { shrunkTo } = placed;
     // An anchored label faces the end it hangs off, so its alignment says which way that end moves in.
     const { textAlign, textBaseline } = fitTo.anchor;
     const room = out ?? {
         ...insets,
         text: fit.text,
         fit: fit.policy,
+        fitOverflow: fit.fitOverflow,
         width: 0,
         height: 0,
         spacing: 0,
         anchorX: 0,
         anchorY: 0,
+        shrunkWidth: undefined,
+        shrunkHeight: undefined,
     };
     room.text = fit.text;
     room.fit = fit.policy;
+    room.fitOverflow = fit.fitOverflow;
     // The room is kept in canvas axes, so a quarter-turned label's glyph width runs along its height.
-    const turned = rotationDeg % 180 !== 0;
+    const turned = (placed.rotation ?? 0) % 180 !== 0;
     room.width = turned ? container.height : container.width;
     room.height = turned ? container.width : container.height;
+    room.shrunkWidth = turned ? shrunkTo?.height : shrunkTo?.width;
+    room.shrunkHeight = turned ? shrunkTo?.width : shrunkTo?.height;
     room.padding = insets.padding;
     room.inset = insets.inset;
     room.centred = insets.centred;
@@ -87,7 +95,15 @@ function placedItemLabelRoom(
         shape == null
             ? undefined
             : (inset) =>
-                  refitToShape(fit, fitTo.font ?? fit.font, container, shape, fitTo.shapeAlign, inset - insets.inset);
+                  refitToShape(
+                      fit,
+                      fitTo.font ?? fit.font,
+                      container,
+                      shrunkTo,
+                      shape,
+                      fitTo.shapeAlign,
+                      inset - insets.inset
+                  );
     return room;
 }
 
@@ -99,15 +115,12 @@ export function keepPlacedItemLabelRoom(
     target: { itemRoom?: ItemLabelSource },
     insets: ItemLabelInsets | undefined,
     fit: LabelFitDescriptor | undefined,
-    candidate: PositionedLabelCandidate | undefined,
-    rotationDeg: number,
+    placed: PlacedItemLabel,
     spacing: number
 ): void {
     if (insets == null && target.itemRoom == null) return;
     target.itemRoom =
-        insets == null || fit == null
-            ? undefined
-            : placedItemLabelRoom(target.itemRoom, insets, fit, candidate, rotationDeg, spacing);
+        insets == null || fit == null ? undefined : placedItemLabelRoom(target.itemRoom, insets, fit, placed, spacing);
 }
 
 /** The style each layer last drew its items with, by datum index, which their labels re-fit to. */
@@ -124,11 +137,15 @@ export class DrawnItemStyles<TStyle extends { stroke?: unknown; strokeWidth?: nu
     }
 }
 
-/** Fits a label as the engine fitted it to its candidate's shape and container, each held `delta` further in. */
+/**
+ * Fits a label as the engine fitted it to its candidate's shape and container, each held `delta` further in, and
+ * within any room a collision shrank it into.
+ */
 function refitToShape(
     fit: Pick<LabelFitDescriptor, 'text' | 'policy' | 'fitOverflow'>,
     font: FontOptions,
     container: { width: number; height: number },
+    shrunkTo: { readonly width: number; readonly height: number } | undefined,
     shape: FitRegion,
     shapeAlign: RegionAlign | undefined,
     delta: number
@@ -138,8 +155,16 @@ function refitToShape(
         fit.text,
         {
             ...policy,
-            maxWidth: Math.min(policy.maxWidth ?? Infinity, Math.max(0, container.width - 2 * delta)),
-            maxHeight: Math.min(policy.maxHeight ?? Infinity, Math.max(0, container.height - 2 * delta)),
+            maxWidth: Math.min(
+                policy.maxWidth ?? Infinity,
+                Math.max(0, container.width - 2 * delta),
+                shrunkTo?.width ?? Infinity
+            ),
+            maxHeight: Math.min(
+                policy.maxHeight ?? Infinity,
+                Math.max(0, container.height - 2 * delta),
+                shrunkTo?.height ?? Infinity
+            ),
             region: insetFitRegion(shape, delta, delta),
             regionAlign: shapeAlign,
         },
@@ -167,25 +192,57 @@ export function itemLabelRoom(
 }
 
 /**
- * The room a label inside a marker was fitted into by `policy`, when `base` is how the series fits it; a marker
- * fitted by its shape re-fits to that shape held further in.
+ * The room a label inside a marker was fitted into by `policy`, kept within `shrunkTo` when a collision shrank
+ * it, when `base` is how the series fits it; a marker fitted by its shape re-fits to that shape held further in.
+ * `fitOverflow` keeps a label that nothing fits drawn, as it was at rest.
  */
 export function insideMarkerLabelRoom(
     insets: ItemLabelInsets,
     base: LabelFit | undefined,
     policy: LabelFit,
     text: NormalisedTextOrSegments,
-    font: FontOptions
+    font: FontOptions,
+    fitOverflow: LabelFit | undefined,
+    shrunkTo?: { readonly width: number; readonly height: number }
 ): ItemLabelSource | undefined {
     if (base == null) return undefined;
     const { region, maxWidth = Infinity, maxHeight = Infinity } = policy;
     const room = itemLabelRoom(insets, text, base, maxWidth, maxHeight);
+    room.fitOverflow = fitOverflow;
+    room.shrunkWidth = shrunkTo?.width;
+    room.shrunkHeight = shrunkTo?.height;
     if (region != null) {
         const container = { width: maxWidth, height: maxHeight };
         room.refit = (inset) =>
-            refitToShape({ text, policy }, font, container, region, policy.regionAlign, inset - insets.inset);
+            refitToShape(
+                { text, policy, fitOverflow },
+                font,
+                container,
+                shrunkTo,
+                region,
+                policy.regionAlign,
+                inset - insets.inset
+            );
     }
     return room;
+}
+
+/** A label fitted by `fit` within a `width` by `height` room as well as its own bounds. */
+export function fitItemLabelToRect(
+    text: NormalisedTextOrSegments,
+    fit: LabelFit,
+    fitOverflow: LabelFit | undefined,
+    font: FontOptions,
+    width: number,
+    height: number
+): { text: NormalisedTextOrSegments; fontSize: number } {
+    const bounded = {
+        ...fit,
+        maxWidth: Math.min(fit.maxWidth ?? Infinity, width),
+        maxHeight: Math.min(fit.maxHeight ?? Infinity, height),
+    };
+    const { text: fitted, fontSize = font.fontSize } = fitLabelTextOrOverflowAutoSize(text, bounded, fitOverflow, font);
+    return { text: fitted, fontSize };
 }
 
 type RefitTextNode = Pick<Text, 'text' | 'fontSize' | 'lineHeight' | 'x' | 'y' | 'getTextMeasureBBox'>;
@@ -205,6 +262,7 @@ const rectRefits = new WeakMap<
     {
         text: NormalisedTextOrSegments;
         fit: LabelFit;
+        fitOverflow: LabelFit | undefined;
         font: FontOptions;
         width: number;
         height: number;
@@ -263,19 +321,16 @@ function rectRefit(room: ItemLabelSource, glyphRoom: { width: number; height: nu
     if (
         last?.text !== room.text ||
         last.fit !== room.fit ||
+        last.fitOverflow !== room.fitOverflow ||
         last.width !== width ||
         last.height !== height ||
         !sameFont(last.font, font)
     ) {
-        const fit = {
-            ...room.fit,
-            maxWidth: Math.min(room.fit.maxWidth ?? Infinity, width),
-            maxHeight: Math.min(room.fit.maxHeight ?? Infinity, height),
-        };
-        const { text, fontSize = font.fontSize } = fitLabelTextOrOverflowAutoSize(room.text, fit, undefined, font);
+        const { text, fit, fitOverflow } = room;
+        const fitted = fitItemLabelToRect(text, fit, fitOverflow, font, width, height);
         const { fontStyle, fontWeight, fontFamily, lineHeight } = font;
         const fontKey = { fontSize: font.fontSize, fontStyle, fontWeight, fontFamily, lineHeight };
-        last = { text: room.text, fit: room.fit, font: fontKey, width, height, fitted: { text, fontSize } };
+        last = { text, fit, fitOverflow, font: fontKey, width, height, fitted };
         rectRefits.set(room, last);
     }
     return last.fitted;

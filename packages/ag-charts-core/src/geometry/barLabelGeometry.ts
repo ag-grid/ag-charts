@@ -347,7 +347,8 @@ export function applyBarLabelOrientation<TStyleDatum = object>(
     placed: readonly PlacedLabel<unknown>[],
     insets?: ItemLabelInsets | ((datum: BarPlacedLabelDatum<TStyleDatum>) => ItemLabelInsets | undefined)
 ): void {
-    for (const { datum, rotation, offsetX, offsetY, candidate, text, fontSize } of placed) {
+    for (const label of placed) {
+        const { datum, rotation, offsetX, offsetY, candidate, text, fontSize } = label;
         const { target, fit } = datum as BarPlacedLabelDatum;
         const itemInsets =
             typeof insets === 'function' ? fit && insets(datum as BarPlacedLabelDatum<TStyleDatum>) : insets;
@@ -355,8 +356,7 @@ export function applyBarLabelOrientation<TStyleDatum = object>(
             target,
             itemInsets,
             fit,
-            candidate,
-            rotation ?? 0,
+            label,
             (candidate as BarPositionedCandidate | undefined)?.endSpacing ?? 0
         );
         target.rotation = toRadians(rotation ?? 0);

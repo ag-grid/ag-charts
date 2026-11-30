@@ -1412,7 +1412,15 @@ export abstract class BubbleScatterSeries<
         const itemRoom =
             insets == null || fit == null || placed.placement !== 'inside'
                 ? undefined
-                : insideMarkerLabelRoom(insets, fit.insideMarker?.base, fit.policy, fit.text, fit.font);
+                : insideMarkerLabelRoom(
+                      insets,
+                      fit.insideMarker?.base,
+                      fit.policy,
+                      fit.text,
+                      fit.font,
+                      fit.fitOverflow,
+                      placed.shrunkTo
+                  );
         return {
             ...placed.datum,
             itemRoom,

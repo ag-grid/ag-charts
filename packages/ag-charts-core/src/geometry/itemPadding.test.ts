@@ -82,6 +82,16 @@ describe('itemPadding', () => {
             refitItemLabelRoom({ ...room, spacing: 8, anchorY: -1 }, 'red', 12, out);
             expect(out).toEqual({ width: 60, height: 26, shiftX: 0, shiftY: -4 });
         });
+
+        it.each([
+            { stroke: 'deeper', inset: 2, strokeWidth: 6, expected: { width: 26, height: 20, shiftX: 4, shiftY: 0 } },
+            { stroke: 'thinner', inset: 6, strokeWidth: 0, expected: { width: 34, height: 20, shiftX: -4, shiftY: 0 } },
+        ])('keeps a $stroke stroke from growing a label past the room it shrank into', (c) => {
+            const out = refit();
+            const shrunk = { ...room, inset: c.inset, anchorX: 1, shrunkWidth: 30, shrunkHeight: 20 };
+            refitItemLabelRoom(shrunk, 'red', c.strokeWidth, out);
+            expect(out).toEqual(c.expected);
+        });
     });
 
     describe('itemEdgeInset', () => {

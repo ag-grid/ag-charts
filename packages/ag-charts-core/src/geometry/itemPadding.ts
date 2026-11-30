@@ -56,6 +56,9 @@ export interface ItemLabelRoom {
     spacing: number;
     anchorX: number;
     anchorY: number;
+    /** The smaller room a collision shrank the label into, which no re-fit outgrows; unset when not shrunk. */
+    shrunkWidth?: number;
+    shrunkHeight?: number;
 }
 
 /** A label fitted afresh to its item's own shape: its text and size, and where its node is drawn when that moves. */
@@ -70,6 +73,8 @@ export interface ItemLabelFit {
 export interface ItemLabelSource extends ItemLabelRoom {
     text: NormalisedTextOrSegments;
     fit: LabelFit;
+    /** The fit that keeps a label drawn when {@link fit} leaves nothing of it, as `alwaysShow` does at rest. */
+    fitOverflow?: LabelFit;
     /**
      * Fits the label to its item's own shape held `inset` in from its edge, for a shape no rect stands for;
      * `undefined` when nothing fits. Without it the label re-fits to the room's rect.
@@ -101,11 +106,22 @@ export function refitItemLabelRoom(
     const delta = inset - room.inset;
     if (delta === 0) return false;
     const anchored = itemEdgeInset(inset, room.spacing) - itemEdgeInset(room.inset, room.spacing);
-    out.width = Math.max(0, room.width - delta - (room.anchorX === 0 ? delta : anchored));
-    out.height = Math.max(0, room.height - delta - (room.anchorY === 0 ? delta : anchored));
+    out.width = refitSpan(room.width, room.shrunkWidth, delta, room.anchorX, anchored);
+    out.height = refitSpan(room.height, room.shrunkHeight, delta, room.anchorY, anchored);
     out.shiftX = room.anchorX === 0 ? 0 : room.anchorX * anchored;
     out.shiftY = room.anchorY === 0 ? 0 : room.anchorY * anchored;
     return true;
+}
+
+/**
+ * A room's span on one axis once its edges move in by `delta`, its anchored end, if any, by `anchored`. A label
+ * shrunk clear of a collision stays pinned at its anchored end or centre, so only an anchored end takes from it.
+ */
+function refitSpan(span: number, shrunk: number | undefined, delta: number, anchor: number, anchored: number) {
+    const near = anchor === 0 ? 0 : anchored;
+    const moved = Math.max(0, span - delta - (anchor === 0 ? delta : near));
+    if (shrunk == null) return moved;
+    return Math.min(moved, Math.max(0, shrunk - near));
 }
 
 /**

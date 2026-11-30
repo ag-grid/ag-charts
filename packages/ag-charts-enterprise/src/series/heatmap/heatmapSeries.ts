@@ -1283,10 +1283,11 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         }
         const { itemPadding, stroke, strokeWidth } = this.options;
         const insets = this.restyledItemLabelInsets(itemPadding, stroke, strokeWidth);
-        for (const { datum, candidate, text, fontSize, offsetX, offsetY } of placed as PlacedLabel<unknown>[]) {
+        for (const label of placed as PlacedLabel<unknown>[]) {
+            const { datum, candidate, text, fontSize, offsetX, offsetY } = label;
             const { target, fit } = datum as HeatmapPlacedLabelDatum;
             const { anchor } = candidate as HeatmapLabelCandidate;
-            keepPlacedItemLabelRoom(target, insets, fit, candidate, 0, 0);
+            keepPlacedItemLabelRoom(target, insets, fit, label, 0);
             target.hidden = false;
             target.x = anchor.x;
             target.y = anchor.y;
