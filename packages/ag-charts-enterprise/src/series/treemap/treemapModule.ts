@@ -46,7 +46,7 @@ export const TreemapSeriesModule: SeriesModuleDefinition<AgTreemapSeriesOptions>
                 $applyCycle: [{ $palette: 'strokes' }],
             },
             colorScale: {
-                fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'divergingColors' }] },
+                fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },
                 mode: 'continuous',
             },
             tooltip: SERIES_TOOLTIP_THEME,

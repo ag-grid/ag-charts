@@ -415,6 +415,7 @@ const themeOptionsBaseDef: OptionsDefs<AgChartTheme> = {
         strokes: arrayOf(color),
         markerShapes: arrayOf(shapeValidator),
         lineDashes: arrayOf(lineDash),
+        colorScaleFills: arrayOf(color),
         up: { fill: or(color, gradientStrict), stroke: color },
         down: { fill: or(color, gradientStrict), stroke: color },
         neutral: { fill: or(color, gradientStrict), stroke: color },

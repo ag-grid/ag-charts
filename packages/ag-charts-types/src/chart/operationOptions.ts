@@ -89,7 +89,7 @@ type PaletteParam =
     | 'gradients'
     | 'gradient'
     | 'sequentialColors'
-    | 'divergingColors'
+    | 'colorScaleFills'
     | 'hierarchyColors'
     | 'secondSequentialColors'
     | 'secondDivergingColors'

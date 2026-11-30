@@ -42,7 +42,7 @@ export class DarkTheme extends ChartTheme {
             fillsFallback: Object.values(DEFAULT_DARK_FILLS),
             strokes: DEFAULT_DARK_STROKES,
             sequentialColors: getSequentialColors(DEFAULT_DARK_FILLS),
-            divergingColors: [DEFAULT_DARK_FILLS.ORANGE, DEFAULT_DARK_FILLS.YELLOW, DEFAULT_DARK_FILLS.GREEN],
+            colorScaleFills: [DEFAULT_DARK_FILLS.ORANGE, DEFAULT_DARK_FILLS.YELLOW, DEFAULT_DARK_FILLS.GREEN],
             hierarchyColors: ['#192834', '#253746', '#324859', '#3f596c', '#4d6a80'],
             secondSequentialColors: [
                 '#5090dc',
