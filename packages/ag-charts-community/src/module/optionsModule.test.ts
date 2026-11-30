@@ -1027,11 +1027,12 @@ describe('ChartOptions', () => {
             const beneath = [
                 'dash-dot',
                 [1, 2, 3, 4],
+                [9, 9],
                 { $if: [true, 'dash-dot', 'dot'] },
                 { $if: [true, [9, 9, 9], [1]] },
             ];
             for (const dash of beneath) {
-                for (const array of [[6, 4], [6], []]) {
+                for (const array of [[4, 6], [6, 4], [6], [4], []]) {
                     expect(resolve(dash, array), `${JSON.stringify(array)} over ${JSON.stringify(dash)}`).toEqual(
                         array
                     );
