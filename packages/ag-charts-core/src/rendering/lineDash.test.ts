@@ -17,7 +17,7 @@ function svgAttributes(lineDash: number[]) {
 describe('stock line dash patterns', () => {
     it('defines each stock pattern as documented, in multiples of the stroke width', () => {
         expect(LINE_DASH_PATTERNS).toEqual({
-            solid: [0],
+            solid: [],
             dot: [1, 1.5],
             dash: [3, 2],
             'dash-dot': [3, 1.5, 1, 1.5],
@@ -30,10 +30,10 @@ describe('stock line dash patterns', () => {
         });
     });
 
-    it('gives each stock pattern a non-empty pattern of non-negative lengths', () => {
+    it('gives each stock pattern but solid a non-empty pattern of non-negative lengths', () => {
         for (const name of NAMES) {
             const pattern = LINE_DASH_PATTERNS[name];
-            expect(pattern.length, name).toBeGreaterThan(0);
+            expect(pattern.length > 0, name).toBe(name !== 'solid');
             expect(
                 pattern.every((length) => length >= 0),
                 name

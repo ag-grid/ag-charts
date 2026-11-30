@@ -369,9 +369,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -384,9 +382,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -509,9 +505,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -524,9 +518,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -649,9 +641,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -664,9 +654,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -1187,9 +1175,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_COMBINATION_SERIES_CHART_EXAMP
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -1322,9 +1308,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_COMBINATION_SERIES_CHART_EXAMP
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -1448,9 +1432,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_COMBINATION_SERIES_CHART_EXAMP
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -1463,9 +1445,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_COMBINATION_SERIES_CHART_EXAMP
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -1917,9 +1897,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -1932,9 +1910,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2058,9 +2034,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2073,9 +2047,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2199,9 +2171,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2214,9 +2184,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2340,9 +2308,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2355,9 +2321,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2481,9 +2445,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2496,9 +2458,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2622,9 +2582,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2637,9 +2595,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -2763,9 +2719,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -2778,9 +2732,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_MARKER_SHAPES_EXAMPLE i
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -3239,9 +3191,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -3375,9 +3325,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -3511,9 +3459,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -3647,9 +3593,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -3783,9 +3727,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -3919,9 +3861,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -4055,9 +3995,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -4191,9 +4129,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CUSTOM_TOOLTIPS_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -4644,9 +4580,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_PER_MARKER_CUSTOMISATION_EXAMP
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxRenderedItems": 2000,
       "maxSize": 100,
@@ -5113,9 +5047,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -5128,9 +5060,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -5253,9 +5183,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -5268,9 +5196,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -5393,9 +5319,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -5408,9 +5332,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -5533,9 +5455,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -5548,9 +5468,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -6002,9 +5920,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -6017,9 +5933,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -6153,9 +6067,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -6168,9 +6080,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -6304,9 +6214,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -6319,9 +6227,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -6455,9 +6361,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -6470,9 +6374,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -6606,9 +6508,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -6621,9 +6521,7 @@ exports[`ChartOptions > #prepareOptions > for AREA_GRAPH_WITH_NEGATIVE_VALUES_EX
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -7089,9 +6987,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_EXAMPLE it should prepar
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -7553,9 +7449,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_WITH_LABELS_EXAMPLE it s
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -8017,9 +7911,7 @@ exports[`ChartOptions > #prepareOptions > for BUBBLE_GRAPH_WITH_CATEGORIES_EXAMP
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxRenderedItems": 2000,
       "maxSize": 30,
@@ -8474,9 +8366,7 @@ exports[`ChartOptions > #prepareOptions > for BUBBLE_GRAPH_WITH_NEGATIVE_VALUES_
       },
       "labelKey": "city",
       "labelName": "City",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxRenderedItems": 2000,
       "maxSize": 100,
@@ -8933,9 +8823,7 @@ exports[`ChartOptions > #prepareOptions > for COLUMN_CHART_WITH_NEGATIVE_VALUES_
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -9066,9 +8954,7 @@ exports[`ChartOptions > #prepareOptions > for COLUMN_CHART_WITH_NEGATIVE_VALUES_
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -9526,9 +9412,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -9662,9 +9546,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10126,9 +10008,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10262,9 +10142,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10398,9 +10276,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10534,9 +10410,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10670,9 +10544,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10806,9 +10678,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -10942,9 +10812,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_COLUMN_EXAMPLE it should p
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -11398,9 +11266,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -11413,9 +11279,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -11539,9 +11403,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -11554,9 +11416,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -11680,9 +11540,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -11695,9 +11553,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -11821,9 +11677,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -11836,9 +11690,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -11962,9 +11814,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -11977,9 +11827,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12103,9 +11951,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12118,9 +11964,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12244,9 +12088,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12259,9 +12101,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12385,9 +12225,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12400,9 +12238,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12526,9 +12362,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12541,9 +12375,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12667,9 +12499,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12682,9 +12512,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12808,9 +12636,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12823,9 +12649,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -12949,9 +12773,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -12964,9 +12786,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -13090,9 +12910,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -13105,9 +12923,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -13231,9 +13047,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -13246,9 +13060,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -13372,9 +13184,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -13387,9 +13197,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -13513,9 +13321,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -13528,9 +13334,7 @@ exports[`ChartOptions > #prepareOptions > for LINE_GRAPH_WITH_GAPS_EXAMPLE it sh
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -13975,9 +13779,7 @@ exports[`ChartOptions > #prepareOptions > for LOG_AXIS_EXAMPLE it should prepare
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -13990,9 +13792,7 @@ exports[`ChartOptions > #prepareOptions > for LOG_AXIS_EXAMPLE it should prepare
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -14444,9 +14244,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -14459,9 +14257,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -14603,9 +14399,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -14618,9 +14412,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -14762,9 +14554,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -14777,9 +14567,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -14921,9 +14709,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -14936,9 +14722,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -15080,9 +14864,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -15095,9 +14877,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -15239,9 +15019,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -15254,9 +15032,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -15398,9 +15174,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -15413,9 +15187,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_AREA_G
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -15892,9 +15664,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 1,
@@ -16029,9 +15799,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 1,
@@ -16166,9 +15934,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 1,
@@ -16629,9 +16395,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -16765,9 +16529,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -16901,9 +16663,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -17037,9 +16797,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -17173,9 +16931,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -17309,9 +17065,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_COLUMN
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "normalizedTo": 100,
@@ -17793,9 +17547,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -17808,9 +17560,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -17943,9 +17693,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -17958,9 +17706,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -18093,9 +17839,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -18108,9 +17852,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -18243,9 +17985,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -18258,9 +17998,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -18729,9 +18467,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_COLUMN_CHART_EXAMPLE it sho
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -19173,9 +18909,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_DONUT_CHART_EXAMPLE it shou
         },
       ],
       "innerRadiusRatio": 0.5,
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "outerRadiusOffset": 0,
@@ -19681,9 +19415,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_LINE_CHART_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -19696,9 +19428,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_LINE_CHART_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -19821,9 +19551,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_LINE_CHART_EXAMPLE it shoul
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -19836,9 +19564,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_LINE_CHART_EXAMPLE it shoul
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -20245,9 +19971,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_PIE_CHART_EXAMPLE it should
           "opacity": 0.5,
         },
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "outerRadiusOffset": 0,
@@ -20721,9 +20445,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_SCATTER_CHART_EXAMPLE it sh
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxRenderedItems": 2000,
       "nodeClickRange": "exact",
@@ -21193,9 +20915,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21208,9 +20928,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -21350,9 +21068,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21365,9 +21081,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -21507,9 +21221,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21522,9 +21234,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -21664,9 +21374,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21679,9 +21387,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -21821,9 +21527,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21836,9 +21540,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -21978,9 +21680,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -21993,9 +21693,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -22470,9 +22168,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -22606,9 +22302,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -22742,9 +22436,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -22878,9 +22570,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -23342,9 +23032,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_COLUMN_GRAPH_EXAMPLE it sh
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -23478,9 +23166,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_COLUMN_GRAPH_EXAMPLE it sh
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -23614,9 +23300,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_COLUMN_GRAPH_EXAMPLE it sh
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -23750,9 +23434,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_COLUMN_GRAPH_EXAMPLE it sh
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -23886,9 +23568,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_COLUMN_GRAPH_EXAMPLE it sh
         "placement": "inside-center",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -24377,9 +24057,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a bar spar
         "placement": "inside-end",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -24880,9 +24558,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a bar spar
         "placement": "inside-end",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -25385,9 +25061,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a horizont
         "placement": "inside-end",
         "spacing": 8,
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "nodeClickRange": "exact",
       "segmentation": {
@@ -25878,9 +25552,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -25894,9 +25566,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
           "spread": 2,
         },
         "itemStyler": [Function],
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -26385,9 +26055,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -26400,9 +26068,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -26891,9 +26557,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": false,
@@ -26906,9 +26570,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a line spa
           "gap": 1,
           "spread": 2,
         },
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,
@@ -27399,9 +27061,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves an area sp
         "padding": 8,
         "placement": "top",
       },
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "enabled": true,
@@ -27415,9 +27075,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves an area sp
           "spread": 2,
         },
         "itemStyler": [Function],
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shadow": {
           "blur": 5,

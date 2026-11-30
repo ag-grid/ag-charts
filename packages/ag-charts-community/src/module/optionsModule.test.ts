@@ -1296,9 +1296,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1429,9 +1427,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1562,9 +1558,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1695,9 +1689,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1819,9 +1811,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1834,9 +1824,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -1957,9 +1945,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1972,9 +1958,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2115,9 +2099,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2248,9 +2230,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2381,9 +2361,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2514,9 +2492,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2638,9 +2614,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2653,9 +2627,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2776,9 +2748,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2791,9 +2761,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2934,9 +2902,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3067,9 +3033,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3200,9 +3164,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3333,9 +3295,7 @@ describe('ChartOptions', () => {
                     "placement": "inside-center",
                     "spacing": 8,
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3457,9 +3417,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3472,9 +3430,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -3595,9 +3551,7 @@ describe('ChartOptions', () => {
                     "padding": 8,
                     "placement": "top",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3610,9 +3564,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,

@@ -11,16 +11,12 @@ exports[`AreaSeries > AG-11673 styler > init > callbacks > params 1`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 7,
@@ -46,16 +42,12 @@ exports[`AreaSeries > AG-11673 styler > init > callbacks > params 1`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 7,

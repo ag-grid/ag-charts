@@ -197,8 +197,8 @@ describe('palette.lineDashes', () => {
             [8, 4],
             [8, 4],
         ]);
-        expect(seriesDash(0)).toEqual([0]);
-        expect(getSeriesOptions<ResolvedOptions>(chart!, 1).marker?.lineDash).toEqual([0]);
+        expect(seriesDash(0)).toEqual([]);
+        expect(getSeriesOptions<ResolvedOptions>(chart!, 1).marker?.lineDash).toEqual([]);
 
         expect(
             getSeriesOptions<ResolvedOptions>(chart!, 4).segmentation?.segments.map((segment) => segment.lineDash)

@@ -12,9 +12,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -32,9 +30,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -55,9 +51,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -75,9 +69,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -103,9 +95,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -123,9 +113,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -146,9 +134,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -166,9 +152,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -189,9 +173,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -209,9 +191,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -232,9 +212,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -252,9 +230,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -275,9 +251,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -295,9 +269,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -325,9 +297,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -345,9 +315,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -368,9 +336,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -388,9 +354,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -411,9 +375,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -431,9 +393,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -461,9 +421,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -481,9 +439,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -504,9 +460,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -524,9 +478,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -547,9 +499,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -567,9 +517,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -590,9 +538,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -610,9 +556,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -633,9 +577,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -653,9 +595,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -676,9 +616,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -696,9 +634,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -719,9 +655,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -739,9 +673,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -769,9 +701,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -789,9 +719,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -812,9 +740,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -832,9 +758,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -855,9 +779,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -875,9 +797,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -898,9 +818,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -918,9 +836,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -941,9 +857,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -961,9 +875,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -984,9 +896,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1004,9 +914,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1032,9 +940,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1052,9 +958,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1075,9 +979,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1095,9 +997,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1118,9 +1018,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1138,9 +1036,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1161,9 +1057,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1181,9 +1075,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1204,9 +1096,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1224,9 +1114,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1247,9 +1135,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1267,9 +1153,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1295,9 +1179,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1315,9 +1197,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1338,9 +1218,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1358,9 +1236,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1381,9 +1257,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1401,9 +1275,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1424,9 +1296,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1444,9 +1314,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1467,9 +1335,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1487,9 +1353,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1510,9 +1374,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1530,9 +1392,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[0] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1558,9 +1418,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1578,9 +1436,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1601,9 +1457,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1621,9 +1475,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1644,9 +1496,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1664,9 +1514,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1687,9 +1535,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1707,9 +1553,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1730,9 +1574,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1750,9 +1592,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1773,9 +1613,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1793,9 +1631,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > legendItem[1] 1
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1821,9 +1657,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1841,9 +1675,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1864,9 +1696,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1884,9 +1714,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1912,9 +1740,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -1932,9 +1758,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -1955,9 +1779,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -1975,9 +1797,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -1998,9 +1818,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2018,9 +1836,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2041,9 +1857,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2061,9 +1875,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2084,9 +1896,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2104,9 +1914,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2127,9 +1935,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2147,9 +1953,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2170,9 +1974,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2190,9 +1992,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2218,9 +2018,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2238,9 +2036,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2261,9 +2057,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2281,9 +2075,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2304,9 +2096,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2324,9 +2114,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2347,9 +2135,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2367,9 +2153,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2390,9 +2174,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2410,9 +2192,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2433,9 +2213,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2453,9 +2231,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2476,9 +2252,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2496,9 +2270,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[0].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2524,9 +2296,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2544,9 +2314,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2567,9 +2335,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2587,9 +2353,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2610,9 +2374,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2630,9 +2392,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2653,9 +2413,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fbd0c0",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2673,9 +2431,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#aa4520",
         "strokeOpacity": 1,
@@ -2696,9 +2452,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2716,9 +2470,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2739,9 +2491,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2759,9 +2509,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2782,9 +2530,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2802,9 +2548,7 @@ exports[`BoxPlotSeries > AG-15782 styler > highlights > single > series[1].datum
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "#b07513",
         "strokeOpacity": 1,
@@ -2833,9 +2577,7 @@ exports[`BoxPlotSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "fill": "lime",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s1_max",
       "maxName": "s1_max",
@@ -2853,9 +2595,7 @@ exports[`BoxPlotSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "seagreen",
         "strokeOpacity": 1,
@@ -2879,9 +2619,7 @@ exports[`BoxPlotSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "fill": "#fee5bb",
       "fillOpacity": 1,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "maxKey": "s2_max",
       "maxName": "s2_max",
@@ -2899,9 +2637,7 @@ exports[`BoxPlotSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "strokeOpacity": 1,
       "strokeWidth": 2,
       "whisker": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "stroke": "gold",
         "strokeOpacity": 1,
