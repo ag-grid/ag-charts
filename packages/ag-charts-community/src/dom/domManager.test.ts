@@ -56,6 +56,19 @@ describe('DOMManager', () => {
         return { component, shadow, outer, inner, container };
     };
 
+    const STYLE_SELECTOR = 'style[data-ag-charts]';
+    const STYLE_IDS = ['ag-charts-community', 'ag-charts-enterprise'];
+    const idSelector = (id: string) => `style[data-ag-charts="${id}"]`;
+    const chartStyleCount = (root: ParentNode) => root.querySelectorAll(STYLE_SELECTOR).length;
+    const idsIn = (root: ParentNode) => STYLE_IDS.filter((id) => root.querySelector(idSelector(id)) != null);
+    const copyCounts = (root: ParentNode) => STYLE_IDS.map((id) => root.querySelectorAll(idSelector(id)).length);
+
+    // Moving a manager that already has a container is deferred to the flush.
+    const moveTo = (dm: DOMManager, container: HTMLElement) => {
+        dm.setContainer(container);
+        dm.updateContainer();
+    };
+
     const shadowWatchers = (shadow: ShadowRoot, name = '--my-color') =>
         Array.from(shadow.querySelectorAll(`div[data-variable-name="${name}"]`));
 
@@ -118,6 +131,11 @@ describe('DOMManager', () => {
 
             expect(container).toMatchSnapshot();
             expect(doc.head).toMatchInlineSnapshot(`<head />`);
+            const shared = shadow.querySelector(idSelector('test'));
+            expect(shared?.parentNode).toBe(shadow);
+            expect(shared?.getAttribute('nonce')).toBe('416d1177');
+            expect(shared?.innerHTML).toBe('.test { width: 100% }');
+            dm.destroy();
         });
     });
 
@@ -568,12 +586,6 @@ describe('DOMManager', () => {
     });
 
     describe('when styles are placed for a detached container', () => {
-        const SELECTOR = 'style[data-ag-charts]';
-        const IDS = ['ag-charts-community', 'ag-charts-enterprise'];
-        const idSelector = (id: string) => `style[data-ag-charts="${id}"]`;
-        const styleCount = (root: ParentNode) => root.querySelectorAll(SELECTOR).length;
-        const idsIn = (root: ParentNode) => IDS.filter((id) => root.querySelector(idSelector(id)) != null);
-
         beforeEach(() => vi.useFakeTimers());
         afterEach(() => {
             vi.useRealTimers();
@@ -589,7 +601,8 @@ describe('DOMManager', () => {
                 for (const record of observer.takeRecords()) {
                     for (const node of Array.from(record.addedNodes)) {
                         if (node instanceof Element) {
-                            total += Number(node.matches(SELECTOR)) + node.querySelectorAll(SELECTOR).length;
+                            total +=
+                                Number(node.matches(STYLE_SELECTOR)) + node.querySelectorAll(STYLE_SELECTOR).length;
                         }
                     }
                 }
@@ -627,20 +640,20 @@ describe('DOMManager', () => {
 
             const dm = createMinimal(container);
             expect(inserted()).toBe(0);
-            expect(styleCount(container)).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
 
             // Attached but not yet sized, as in a hidden cell: unstyled, so it must stay hidden.
             doc.body.append(container);
-            expect(styleCount(doc.head)).toBe(0);
+            expect(chartStyleCount(doc.head)).toBe(0);
             expect(visibility()).toBe('hidden');
 
             fireResize(container);
 
             expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
             expect(visibility()).toBe('');
-            expect(idsIn(doc.head)).toEqual(IDS);
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
             expect(inserted()).toBe(0);
-            expect(styleCount(container)).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
             dm.destroy();
             container.remove();
         });
@@ -650,21 +663,21 @@ describe('DOMManager', () => {
             const container = doc.createElement('div');
             doc.body.append(container);
             const dm = createMinimal(container);
-            expect(idsIn(doc.head)).toEqual(IDS);
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
 
             const cell = doc.createElement('div');
             const inserted = trackInsertedStyles(cell);
             dm.setContainer(cell);
             expect(inserted()).toBe(0);
-            expect(styleCount(cell)).toBe(0);
+            expect(chartStyleCount(cell)).toBe(0);
 
             doc.body.append(cell);
             fireResize(cell);
 
             expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
             expect(inserted()).toBe(0);
-            expect(styleCount(cell)).toBe(0);
-            expect(idsIn(doc.head)).toEqual(IDS);
+            expect(chartStyleCount(cell)).toBe(0);
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
             dm.destroy();
             container.remove();
             cell.remove();
@@ -679,13 +692,13 @@ describe('DOMManager', () => {
             doc.body.append(component);
             const shadow = component.attachShadow({ mode: 'open' });
             shadow.append(container);
-            expect(styleCount(shadow)).toBe(0);
+            expect(chartStyleCount(shadow)).toBe(0);
 
             fireResize(container);
 
             expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
-            expect(idsIn(shadow)).toEqual(IDS);
-            expect(styleCount(doc.head)).toBe(0);
+            expect(idsIn(shadow)).toEqual(STYLE_IDS);
+            expect(chartStyleCount(doc.head)).toBe(0);
             dm.destroy();
             component.remove();
         });
@@ -710,7 +723,7 @@ describe('DOMManager', () => {
                     inHead: ['ag-charts-community'],
                 },
                 {
-                    name: 'keeps the in-tree copy when moved into an attached container inside a shadow root',
+                    name: 'drops the in-tree copy for one on the shadow root when moved into a container inside one',
                     mount: () => {
                         const { component, shadow, container } = buildShadowTree();
                         return { target: container, root: shadow, host: component };
@@ -726,6 +739,7 @@ describe('DOMManager', () => {
                 dm.updateContainer();
 
                 expect(idsIn(root)).toEqual(inTree);
+                expect(chartStyleCount(target)).toBe(0);
                 expect(idsIn(doc.head)).toEqual(inHead);
                 dm.destroy();
                 host.remove();
@@ -1108,12 +1122,6 @@ describe('DOMManager', () => {
             return container;
         };
 
-        // Moving a manager that already has a container is deferred to the flush.
-        const moveTo = (dm: DOMManager, container: HTMLElement) => {
-            dm.setContainer(container);
-            dm.updateContainer();
-        };
-
         it('moves the styles from the head into the shadow root when moving light DOM to shadow DOM', () => {
             const { shadow, container: shadowContainer } = buildShadowTree();
             const dm = new DOMManager(eventsHub, undefined, doc, newLightContainer());
@@ -1163,10 +1171,9 @@ describe('DOMManager', () => {
             expect(shadowB.querySelector(styleSelector)).not.toBeNull();
             expect(shadowB.querySelector('style[data-ag-charts="ag-charts-community"]')).not.toBeNull();
             expect(doc.head.querySelector('style[data-ag-charts]')).toBeNull();
-            // Shadow-root styles live inside the wrapper; they are dropped and recreated rather than carried
-            // along with it into the new root.
-            expect(containerB.querySelectorAll(styleSelector)).toHaveLength(1);
-            expect(containerB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(shadowB.querySelectorAll(styleSelector)).toHaveLength(1);
+            expect(shadowB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(containerB.querySelector('style[data-ag-charts]')).toBeNull();
         });
 
         it('applies a deferred move through setContainer() and the flush', async () => {
@@ -1280,6 +1287,177 @@ describe('DOMManager', () => {
 
             expect(lightContainer.querySelectorAll('div[data-variable-name]')).toHaveLength(0);
             expect(lightContainer.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+        });
+    });
+
+    describe('when several charts share a shadow root', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => {
+            vi.useRealTimers();
+            vi.restoreAllMocks();
+        });
+
+        const createChart = (container: HTMLElement, mode: 'normal' | 'minimal' = 'normal') => {
+            const dm = new DOMManager(eventsHub, undefined, doc, container, undefined, undefined, mode);
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            return dm;
+        };
+
+        const setup = (count = 3) => {
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: count }, () => outer.appendChild(doc.createElement('div')));
+            return { component, shadow, outer, charts: containers.map((c) => createChart(c)) };
+        };
+
+        it.each([
+            { name: 'normal-mode charts', mode: 'normal' as const, createDetached: false },
+            { name: 'minimal-mode charts', mode: 'minimal' as const, createDetached: false },
+            {
+                name: 'minimal-mode charts created detached and placed once sized',
+                mode: 'minimal' as const,
+                createDetached: true,
+            },
+        ])('holds one copy per stylesheet in the shadow root for $name', ({ mode, createDetached }) => {
+            const deliverSize = captureSizeCallbacks();
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: 3 }, () => doc.createElement('div'));
+            if (!createDetached) outer.append(...containers);
+            const charts = containers.map((c) => createChart(c, mode));
+            if (createDetached) {
+                outer.append(...containers);
+                deliverSize({ width: 200, height: 30 });
+            }
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            expect(copyCounts(outer)).toEqual([0, 0]);
+            expect(copyCounts(doc.head)).toEqual([0, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it.each([
+            { name: 'destroyed', leave: (dm: DOMManager) => dm.destroy(), newRoot: () => undefined },
+            {
+                name: 'moved to the light DOM',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const target = doc.body.appendChild(doc.createElement('div'));
+                    return { target, root: doc.head, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to another shadow root',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const { shadow, container } = buildShadowTree();
+                    return { target: container, root: shadow, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to a detached container',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    // Each chart in a detached container holds its own copy until attached.
+                    const target = doc.createElement('div');
+                    return { target, root: target, expected: [3, 3] };
+                },
+            },
+        ])('keeps the copy until the last chart is $name', ({ leave, newRoot }) => {
+            const { component, shadow, charts } = setup();
+            const [last, ...others] = charts;
+            const destination = newRoot();
+
+            for (const dm of others) leave(dm, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            leave(last, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            if (destination) {
+                expect(copyCounts(destination.root)).toEqual(destination.expected);
+            }
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('keeps the same copy when a chart moves within the shadow root', () => {
+            const { component, shadow, outer, charts } = setup(1);
+            const copy = shadow.querySelector(idSelector('ag-charts-community'));
+
+            moveTo(charts[0], outer.appendChild(doc.createElement('div')));
+
+            expect(shadow.querySelector(idSelector('ag-charts-community'))).toBe(copy);
+            expect(copy?.parentNode).toBe(shadow);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('removes a stylesheet only once every chart has removed it', () => {
+            const { component, shadow, charts } = setup(2);
+
+            charts[0].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            charts[1].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('removes the copy on destroy however often the chart re-added the stylesheet', () => {
+            const { component, shadow, charts } = setup(1);
+            for (let i = 0; i < 5; i++) {
+                charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            }
+
+            charts[0].destroy();
+
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            component.remove();
+        });
+
+        it('puts the copy back when something else removed it', () => {
+            const { component, shadow, charts } = setup(1);
+            shadow.querySelector(idSelector('ag-charts-enterprise'))?.remove();
+
+            charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('reuses a copy it did not create and leaves it in place', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 1]);
+            expect(existing.parentNode).toBe(shadow);
+            component.remove();
+        });
+
+        it('puts a copy back when a reused copy it did not create is removed', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            existing.remove();
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            component.remove();
         });
     });
 
