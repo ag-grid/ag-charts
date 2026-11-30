@@ -2,11 +2,6 @@
     "//": "Accepted axe-core findings for the CI scan (e2e/a11y-axe.spec.ts). Each group lists every example explicitly: no wildcards. A (rule, example) pair covers both the load and focus passes. Remove an entry once the report lists it as stale; add one only with a reason. See scripts/a11y/axe-allowlist.ts.",
     "groups": [
         {
-            "rule": "label-content-name-mismatch",
-            "reason": "Fires only on the financial charts showcase; the cause has not been investigated yet.",
-            "examples": ["financial-charts/financial-charts-showcase"]
-        },
-        {
             "rule": "landmark-one-main",
             "reason": "Fires only on sync/basic-sync, which hosts two charts in a bare wrapper div with no main landmark; the cause has not been investigated further.",
             "examples": ["sync/basic-sync"]
