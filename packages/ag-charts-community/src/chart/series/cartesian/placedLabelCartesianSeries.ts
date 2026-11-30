@@ -28,6 +28,7 @@ import {
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
+    placedInsideFitPolicy,
     refitItemLabelNode,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
@@ -151,7 +152,7 @@ export abstract class PlacedLabelCartesianSeries<
                     : insideMarkerLabelRoom(
                           insets,
                           fit.insideMarker?.base,
-                          fit.policy,
+                          placedInsideFitPolicy(placed.datum, fit),
                           fit.text,
                           fit.font,
                           fit.fitOverflow,

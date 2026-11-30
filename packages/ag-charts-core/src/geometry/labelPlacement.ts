@@ -2378,6 +2378,13 @@ function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit 
     return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), restyledPolicy);
 }
 
+/** {@link insideFitPolicy} as a fresh object, for a caller that keeps it past the next placement. */
+export function placedInsideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
+    const { insideMarker } = fit;
+    if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
+    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d));
+}
+
 /** No text to place; a restyled marker's label is re-fitted from its source, not its series-bound measurement. */
 function isUnlabelled(d: PointLabelDatum): boolean {
     if (d.label.text !== '') return false;

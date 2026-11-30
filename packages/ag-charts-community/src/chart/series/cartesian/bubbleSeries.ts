@@ -53,6 +53,7 @@ import {
     markerLabelRect,
     markerShapeAnalysis,
     measurePlacedLabel,
+    placedInsideFitPolicy,
     placedLabelFit,
     refitItemLabelNode,
     rescaleVisibleRange,
@@ -1418,7 +1419,7 @@ export abstract class BubbleScatterSeries<
                 : insideMarkerLabelRoom(
                       insets,
                       fit.insideMarker?.base,
-                      fit.policy,
+                      placedInsideFitPolicy(placed.datum, fit),
                       fit.text,
                       fit.font,
                       fit.fitOverflow,

@@ -1050,6 +1050,18 @@ describe('itemPadding', () => {
             await compareImageSnapshot(chart!, ctx);
         });
 
+        const shrunkByStyler = (size: number) => ({ ...squareMarker, itemStyler: () => ({ size }) });
+        it.each([
+            { name: 'scatter', options: markerCase('scatter', shrunkByStyler(40)) },
+            { name: 'line', options: markerCase('line', { marker: { size: 60, ...shrunkByStyler(40) } }) },
+        ])('re-fits $name labels to the marker an itemStyler shrinks', async ({ options }) => {
+            await render(options(stateStrokes(2 * depth).highlight));
+            await actAtLabel(drawnLabels(chart!)[0]);
+
+            expect(drawnLabels(chart!).length).toBeGreaterThan(0);
+            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
+        });
+
         const shortHierarchy = [
             {
                 name: 'home',
