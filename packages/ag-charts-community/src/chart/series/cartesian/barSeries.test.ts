@@ -48,6 +48,7 @@ import {
 } from '../../test/data';
 import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
+import { HARD_GLOW } from '../../test/glowRender';
 import { testLegendItemName } from '../../test/legendItemName';
 import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
@@ -63,6 +64,7 @@ import {
     chartPixelAt,
     clickAction,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     createSceneGeometrySampler,
     deproxy,
@@ -5541,32 +5543,26 @@ describe('BarSeries stacked stroke wider than the visible segment', () => {
     });
 
     const STROKE = [255, 0, 0, 255];
+    const GLOW = [0, 255, 0, 255];
+
+    const thinTopSegments = (top: object): AgCartesianChartOptions => ({
+        data: [
+            { q: 'Q1', a: 42, b: 3 },
+            { q: 'Q2', a: 35, b: 4 },
+        ],
+        series: [
+            { type: 'bar', xKey: 'q', yKey: 'a', stacked: true, fill: 'blue', strokeWidth: 0 },
+            { type: 'bar', xKey: 'q', yKey: 'b', stacked: true, fill: 'green', stroke: 'red', ...top },
+        ],
+        axes: { x: { type: 'category' }, y: { type: 'number', max: 90 } },
+        animation: { enabled: false },
+    });
 
     it.each([
         { name: 'wider than the segment', strokeWidth: 30 },
         { name: 'wider than the bar', strokeWidth: 1000 },
     ])('fills only the visible rounded segment with a stroke $name', async ({ strokeWidth }) => {
-        chart = await createChart({
-            data: [
-                { q: 'Q1', a: 42, b: 3 },
-                { q: 'Q2', a: 35, b: 4 },
-            ],
-            series: [
-                { type: 'bar', xKey: 'q', yKey: 'a', stacked: true, fill: 'blue', strokeWidth: 0 },
-                {
-                    type: 'bar',
-                    xKey: 'q',
-                    yKey: 'b',
-                    stacked: true,
-                    fill: 'green',
-                    stroke: 'red',
-                    strokeWidth,
-                    cornerRadius: 10,
-                },
-            ],
-            axes: { x: { type: 'category' }, y: { type: 'number', max: 90 } },
-            animation: { enabled: false },
-        });
+        chart = await createChart(thinTopSegments({ strokeWidth, cornerRadius: 10 }));
 
         const { seriesRect } = deproxy(chart);
         const { nodeData } = getBarSeriesContextNodeData(chart, 1);
@@ -5579,6 +5575,20 @@ describe('BarSeries stacked stroke wider than the visible segment', () => {
             expect(pixelMatches(chartPixelAt(chart, left + width / 2, top + height + 3), STROKE)).toBe(false);
             expect(pixelMatches(chartPixelAt(chart, left + 1, top + 1), STROKE)).toBe(false);
         }
+    });
+
+    it('casts the glow of a segment drawn by its stroke alone from its rounded visible area', async () => {
+        const options = (cornerRadius: number) =>
+            thinTopSegments({ strokeWidth: 30, cornerRadius, glow: { ...HARD_GLOW, fill: '#00ff00', spread: 8 } });
+        chart = await createChart(options(10));
+        const roundedGlow = countChartPixels(chart, GLOW);
+
+        await chart.update(prepareTestOptions(options(0)));
+        await waitForChartStability(chart);
+        const squareGlow = countChartPixels(chart, GLOW);
+
+        expect(roundedGlow).toBeGreaterThan(0);
+        expect(roundedGlow).toBeLessThan(squareGlow);
     });
 
     it('draws only the visible part of each segment when its stroke is wider than the segment or the bar', async () => {

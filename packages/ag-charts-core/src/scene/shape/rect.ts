@@ -351,6 +351,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
     private readonly crispCentreScratch = { start: 0, length: 0 };
 
     private borderClipPath?: ExtendedPath2D;
+    private readonly cornerRadiiScratch: CornerRadii = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
 
     /** Whether the stroke covers the rect and leaves no fill path, so its glow is cast from {@link paintedByStroke}. */
     protected coveredByStroke = false;
@@ -473,15 +474,11 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         }
 
         if (strokeWidth > 0) {
-            let visibleX = x;
-            let visibleY = y;
             let visibleW = w;
             let visibleH = h;
             if (clipBBox != null) {
-                visibleX = Math.max(x, clipBBox.x);
-                visibleY = Math.max(y, clipBBox.y);
-                visibleW = Math.min(x + w, clipBBox.x + clipBBox.width) - visibleX;
-                visibleH = Math.min(y + h, clipBBox.y + clipBBox.height) - visibleY;
+                visibleW = Math.min(x + w, clipBBox.x + clipBBox.width) - Math.max(x, clipBBox.x);
+                visibleH = Math.min(y + h, clipBBox.y + clipBBox.height) - Math.max(y, clipBBox.y);
             }
 
             if (w < pixelSize) {
@@ -528,14 +525,19 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
                     clippedRoundRect(borderPath, x, y, w, h, cornerRadii, adjustedClipBBox);
                 }
             } else {
-                // Skip the fill and just render the stroke.
-                this.borderClipPath = this.borderClipPath ?? new ExtendedPath2D();
-                this.borderClipPath.clear();
+                // Skip the fill and just render the stroke, which is drawn along this clip.
+                this.borderClipPath ??= new ExtendedPath2D();
+                if (!this.borderClipPath.isEmpty()) {
+                    this.borderClipPath.clear();
+                }
                 if (visibleW > 0 && visibleH > 0) {
-                    const cornerRadii: CornerRadii = { topLeft, topRight, bottomRight, bottomLeft };
+                    const cornerRadii = this.cornerRadiiScratch;
+                    cornerRadii.topLeft = topLeft;
+                    cornerRadii.topRight = topRight;
+                    cornerRadii.bottomRight = bottomRight;
+                    cornerRadii.bottomLeft = bottomLeft;
                     clippedRoundRect(this.borderClipPath, x, y, w, h, cornerRadii, clipBBox);
-                    clippedRoundRect(borderPath, x, y, w, h, cornerRadii, clipBBox);
-                    this.setPaintedByStroke(visibleX, visibleY, visibleW, visibleH);
+                    this.coveredByStroke = true;
                 }
             }
         } else {
@@ -575,6 +577,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
 
     protected override getGlowPathPaintedByStroke(): Path2D | undefined {
         if (!this.coveredByStroke || !super.hasStrokeOutline()) return;
+        if (this.borderClipPath != null) return this.borderClipPath.getPath2D();
         this.paintedByStroke ??= new ExtendedPath2D();
         if (this.paintedByStrokeStale) {
             const { x, y, width, height } = this.paintedByStrokeRect;
@@ -847,7 +850,7 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
                 ctx.lineJoin = lineJoin;
             }
 
-            ctx.stroke(borderPath.getPath2D());
+            ctx.stroke((borderClipPath ?? borderPath).getPath2D());
             ctx.globalAlpha = globalAlpha;
         }
     }
