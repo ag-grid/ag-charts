@@ -9,6 +9,7 @@ import {
     type FeatureCollection,
     type Geometry,
     Group,
+    InsetMaskFitRegion,
     type LabelFit,
     type LabelFitDescriptor,
     LinearScale,
@@ -50,6 +51,7 @@ import {
 import type {
     BBox,
     InsideMarkerFit,
+    InsideMarkerPolicyScratch,
     ItemLabelSource,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
@@ -167,6 +169,12 @@ export class MapMarkerSeries
     private readonly sizeScale = new LinearScale();
     /** How an `inside`-only label is fitted to its marker this pass, as scatter fits its own. */
     private labelInsideMarkerFit: InsideMarkerFit | undefined;
+    /** Whether state can resize or reshape markers, so the engine re-fits their labels to the marker drawn. */
+    private labelInsideMarkerRefits = false;
+    private readonly labelInsideMarkerPolicy: InsideMarkerPolicyScratch = {
+        policy: {},
+        region: new InsetMaskFitRegion(),
+    };
 
     private readonly markerGroup = this.contentGroup.appendChild(
         new Group({ name: 'markerGroup', batchShadows: 'shared' })
@@ -422,20 +430,25 @@ export class MapMarkerSeries
             fittedText = fitLabelText(labelText, labelFit, labelStyle);
         } else {
             insideAnalysis = markerShapeAnalysis(shape);
-            const policy = insideMarkerPolicy(insideMarkerFit, insideAnalysis, point.size);
+            // The engine keeps a re-fitted label's policy, so only a label fitted once may share the scratch.
+            const refits = this.labelInsideMarkerRefits;
+            const scratch = refits ? undefined : this.labelInsideMarkerPolicy;
+            const policy = insideMarkerPolicy(insideMarkerFit, insideAnalysis, point.size, scratch);
             // Like scatter, an `alwaysShow` label keeps its text on a marker too small to hold even an ellipsis.
             const fitOverflow = label.collision.alwaysShow ? insideMarkerFit.base : undefined;
             fittedText = fitLabelTextOrOverflow(labelText, policy, fitOverflow, labelStyle);
-            // The engine re-fits a marker a styler draws at another size or shape from the unfitted text.
-            fit = {
-                text: labelText,
-                policy,
-                font: labelStyle,
-                boxPadding: box,
-                fitOverflow,
-                insideMarker: insideMarkerFit,
-                boundByRegion: false,
-            };
+            if (refits) {
+                // The engine re-fits a marker a styler draws at another size or shape from the unfitted text.
+                fit = {
+                    text: labelText,
+                    policy,
+                    font: labelStyle,
+                    boxPadding: box,
+                    fitOverflow,
+                    insideMarker: insideMarkerFit,
+                    boundByRegion: false,
+                };
+            }
         }
         const text = measureLabelText(fittedText, labelStyle);
         const width = text.width + box.left + box.right;
@@ -475,10 +488,12 @@ export class MapMarkerSeries
     private resolveLabelInsideMarkerFit(labelStyle: NormalisedChartLabelStyleOptions) {
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         const base = this.insideOnlyLabelFit();
+        this.labelInsideMarkerRefits = base != null && (this.restylesMarkers() || this.itemLabelRefit.enabled);
         if (base == null) {
             this.labelInsideMarkerFit = undefined;
             return;
         }
+        this.labelInsideMarkerPolicy.policy = { ...base };
         const inset = itemLabelInset(itemPadding, stroke, strokeWidth, true);
         this.labelInsideMarkerFit = {
             base,
