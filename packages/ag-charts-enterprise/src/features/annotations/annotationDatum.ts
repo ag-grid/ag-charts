@@ -7,6 +7,7 @@ import type {
     FillFields,
     FontFields,
     LineStyleFields,
+    SelectionAxesFields,
     StrokeFields,
 } from './annotationFields';
 import type {
@@ -21,12 +22,12 @@ import type {
 export type {
     AxisLabelDatum,
     AxisLabelFormatterParams,
+    AxisShadingDatum,
     FillFields,
     FontFields,
     LineStyleFields,
-    SelectionAxisLabelStyles,
-    SelectionAxisShadingStyles,
-    SelectionAxisStyles,
+    SelectionAxesFields,
+    SelectionAxisLabelDatum,
     StrokeFields,
 } from './annotationFields';
 
@@ -84,13 +85,13 @@ export interface AnnotationDatumBase {
     readOnly?: boolean;
 }
 
-export interface StartEndFields {
+export interface StartEndFields extends SelectionAxesFields {
     start: DataPoint;
     end: DataPoint;
     handle: HandleDatum;
 }
 
-export interface PointFields {
+export interface PointFields extends SelectionAxesFields {
     x?: DataPoint['x'];
     y?: DataPoint['y'];
     handle: HandleDatum;
@@ -151,6 +152,10 @@ export function createAxisLabelDatum(): AxisLabelDatum {
     return { ...createFontFields(), cornerRadius: 2, textAlign: 'center' };
 }
 
+export function createSelectionAxesFields(): SelectionAxesFields {
+    return { axisLabel: createAxisLabelDatum(), axisShading: {} };
+}
+
 export function createLineTextDatum(): LineTextDatum {
     return { ...createFontFields(), label: '', position: 'top', alignment: 'left' };
 }
@@ -168,9 +173,9 @@ export function createAnnotationDatumBase(): Omit<AnnotationDatumBase, 'type'> {
 }
 
 export function createStartEndFields(): StartEndFields {
-    return { start: {}, end: {}, handle: createHandleDatum() };
+    return { start: {}, end: {}, handle: createHandleDatum(), ...createSelectionAxesFields() };
 }
 
 export function createPointFields(): PointFields {
-    return { handle: createHandleDatum() };
+    return { handle: createHandleDatum(), ...createSelectionAxesFields() };
 }

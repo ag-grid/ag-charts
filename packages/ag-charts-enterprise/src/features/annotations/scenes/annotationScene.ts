@@ -2,6 +2,7 @@ import { _ModuleSupport } from 'ag-charts-community';
 import { Group, Transformable, ZIndexMap, isObject } from 'ag-charts-core';
 import type { Node, Point } from 'ag-charts-core';
 
+import { DEFAULT_AXIS_VISIBILITY, type SelectionAxesFields } from '../annotationFields';
 import type { AnnotationContext } from '../annotationTypes';
 import { isShown } from '../utils/selectionAxes';
 import { Handle } from './handle';
@@ -37,16 +38,15 @@ export abstract class AnnotationScene<D = unknown> extends Group<D> {
     }
 
     /** The datum is `undefined` for an annotation that has no selection axes, such as a horizontal line. */
-    public updateSelectionAxes(datum: { type: string } | undefined, context: AnnotationContext) {
+    public updateSelectionAxes(datum: SelectionAxesFields | undefined, context: AnnotationContext) {
         // Runs for every annotation on every pre-render, so the cases that show nothing return first.
         if (datum == null || !this.visible || !this.axesVisible) {
             this.selectionAxes?.hide();
             return;
         }
 
-        // The scene's own `type` groups several annotation types, such as the measurers.
-        const styles = context.getSelectionAxes(datum.type);
-        if (!isShown(styles.visible, this.selected)) {
+        const { axisLabel, axisShading } = datum;
+        if (!isShown(axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.other, this.selected)) {
             this.selectionAxes?.hide();
             return;
         }
@@ -57,7 +57,8 @@ export abstract class AnnotationScene<D = unknown> extends Group<D> {
         }
         this.selectionAxes.update({
             points: this.getSelectionPoints(datum, context),
-            styles,
+            axisLabel,
+            axisShading,
             selected: this.selected,
             seriesRect: context.seriesRect,
             xAxis: context.xAxis,

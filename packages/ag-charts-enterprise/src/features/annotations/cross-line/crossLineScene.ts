@@ -1,5 +1,6 @@
 import { type BBox, type Bounds4, ChartAxisDirection, type Point, Vec2, Vec4 } from 'ag-charts-core';
 
+import { DEFAULT_AXIS_VISIBILITY } from '../annotationFields';
 import type { AnnotationAxisContext, AnnotationContext } from '../annotationTypes';
 import { AnnotationScene } from '../scenes/annotationScene';
 import { AxisLabelScene } from '../scenes/axisLabelScene';
@@ -62,7 +63,7 @@ export class CrossLineScene extends AnnotationScene<never> {
         this.updateLine(datum, coords);
         this.updateHandle(datum, coords);
         this.updateText(datum, coords);
-        this.updateAxisLabel(datum, axisContext, coords, context);
+        this.updateAxisLabel(datum, axisContext, coords);
     }
 
     private updateLine(datum: CrossLineDatum, coords: Bounds4) {
@@ -119,17 +120,14 @@ export class CrossLineScene extends AnnotationScene<never> {
         return axisLabel;
     }
 
-    private updateAxisLabel(
-        datum: CrossLineDatum,
-        axisContext: AnnotationAxisContext,
-        coords: Bounds4,
-        context: AnnotationContext
-    ) {
+    private updateAxisLabel(datum: CrossLineDatum, axisContext: AnnotationAxisContext, coords: Bounds4) {
         this.axisLabel ??= this.createAxisLabel(axisContext);
 
         const { axisLabel, seriesRect } = this;
         const { direction, position } = axisContext;
-        const shown = this.alwaysShowsAxisLabel || isShown(context.getSelectionAxes(datum.type).visible, this.selected);
+        const shown =
+            this.alwaysShowsAxisLabel ||
+            isShown(datum.axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.crossLine, this.selected);
         if (datum.axisLabel.enabled && shown) {
             axisLabel.visible = this.visible;
 

@@ -2709,7 +2709,8 @@ describe('Annotations', () => {
             await compare();
         });
 
-        // The top-level `visible` is the default of each type that sets none of its own.
+        // The top-level `visible` is the default of each type that sets none of its own. The default is copied
+        // onto an annotation when it is drawn or restored, so each case restores the annotations afresh.
         it('shows the axis labels and shading as `visible` sets, whether or not the annotation is selected', async () => {
             const cross: AgAnnotation = { type: 'horizontal-line', value: 90 };
             const cases: Array<{
@@ -2748,6 +2749,8 @@ describe('Annotations', () => {
                         initialState: undefined,
                     }) as never
                 );
+                await chart.setState({ ...chart.getState(), annotations: [LINE, PARALLEL_CHANNEL, cross] });
+                await waitForChartStability(chart);
                 if (select) await clickDatum(LINE_BODY.x, LINE_BODY.y);
                 await waitForChartStability(chart);
                 await compare();
@@ -2755,10 +2758,8 @@ describe('Annotations', () => {
         });
 
         it('shows the label of a cross-line when it is selected, and by default always', async () => {
-            await prepareChart(
-                { annotations: [{ type: 'horizontal-line', value: 60 }] },
-                withAxes('bottom', 'left', {})
-            );
+            const cross: AgAnnotation = { type: 'horizontal-line', value: 60 };
+            await prepareChart({ annotations: [cross] }, withAxes('bottom', 'left', {}));
             expect(visibleAxisLabels()).toHaveLength(1);
 
             await chart.update(
@@ -2767,6 +2768,7 @@ describe('Annotations', () => {
                     initialState: undefined,
                 }) as never
             );
+            await chart.setState({ ...chart.getState(), annotations: [cross] });
             await waitForChartStability(chart);
             expect(visibleAxisLabels()).toHaveLength(0);
 
@@ -2777,21 +2779,39 @@ describe('Annotations', () => {
             expect(visibleAxisLabels()).toHaveLength(0);
         });
 
-        it('keeps `visible`, the shading and the label styles out of the saved state', async () => {
-            await prepareChart(
-                { annotations: [LINE, { type: 'horizontal-line', value: 60 }] },
+        // As with the stroke and fill, the options of the type are copied onto an annotation when it is drawn.
+        it('saves `visible`, the shading and the label styles in the state, so a theme change does not restyle them', async () => {
+            const withStyles = (fill: string, visible: 'always' | 'never') =>
                 withAxes(
                     'bottom',
                     'left',
-                    { axisLabel: { visible: 'always' } },
-                    { line: { axisLabel: { fill: GREEN }, axisShading: { fill: BLUE } } }
-                )
+                    { axisLabel: { visible } },
+                    { line: { axisLabel: { fill }, axisShading: { fill } } }
+                );
+            await prepareChart(
+                { annotations: [LINE, { type: 'horizontal-line', value: 60 }] },
+                withStyles(GREEN, 'always')
             );
 
-            const [line, cross] = chart.getState().annotations as Array<Record<string, any>>;
-            expect(line.axisLabel).toBeUndefined();
-            expect(line.axisShading).toBeUndefined();
-            expect(cross.axisLabel.visible).toBeUndefined();
+            const saved = () =>
+                (chart.getState().annotations as Array<Record<string, any>>).map(({ axisLabel, axisShading }) => ({
+                    visible: axisLabel?.visible,
+                    labelFill: axisLabel?.fill,
+                    shadingFill: axisShading?.fill,
+                }));
+            const expected = [
+                { visible: 'always', labelFill: GREEN, shadingFill: GREEN },
+                { visible: 'always', labelFill: expect.any(String), shadingFill: undefined },
+            ];
+            expect(saved()).toEqual(expected);
+
+            await chart.update(
+                prepareEnterpriseTestOptions({ ...withStyles(BLUE, 'never'), initialState: undefined }) as never
+            );
+            await waitForChartStability(chart);
+
+            expect(saved()).toEqual(expected);
+            expect(visibleAxisLabels()).toHaveLength(5);
         });
 
         // A single point has one label per axis and nothing to shade between. The callout's is at its pointer's tip.
@@ -3140,26 +3160,23 @@ describe('Annotations', () => {
             expect(Math.max(...yAxisLabelWidths())).toBeLessThan(held);
         });
 
-        // These types have no axis label state, so a restore warns about it and keeps the annotation.
-        it('ignores the axis label and shading options that saved state holds for lines and channels', async () => {
-            const axisLabel = { enabled: true, fill: RED };
-            await prepareChart({
-                annotations: [
-                    { ...LINE, axisLabel, axisShading: { fill: RED } },
-                    { ...PARALLEL_CHANNEL, axisLabel },
-                ],
-            } as never);
+        it('restores the axis styles that saved state holds, and fills the rest from the theme', async () => {
+            const axisLabel = { fill: RED, visible: 'always' };
+            await prepareChart(
+                {
+                    annotations: [
+                        { ...LINE, axisLabel, axisShading: { fill: RED } },
+                        { ...PARALLEL_CHANNEL, axisLabel: { visible: 'never' } },
+                    ],
+                } as never,
+                withAxes()
+            );
 
-            expectWarningsCalls().toEqual([
-                ['AG Charts - Unknown option `annotations[0][type=line].axisLabel`, ignoring.'],
-                ['AG Charts - Unknown option `annotations[0][type=line].axisShading`, ignoring.'],
-                ['AG Charts - Unknown option `annotations[1][type=parallel-channel].axisLabel`, ignoring.'],
-            ]);
             const [line, channel] = chart.getState().annotations as Array<Record<string, any>>;
-            expect(line).toMatchObject({ type: 'line' });
-            expect(channel).toMatchObject({ type: 'parallel-channel' });
-            expect(line.axisLabel).toBeUndefined();
-            expect(channel.axisLabel).toBeUndefined();
+            expect(line.axisLabel).toMatchObject(axisLabel);
+            expect(line.axisShading).toMatchObject({ fill: RED, fillOpacity: expect.any(Number) });
+            expect(channel.axisLabel).toMatchObject({ visible: 'never', fontSize: expect.any(Number) });
+            expect(visibleAxisLabels()).toHaveLength(4);
         });
 
         it('writes the state of a selected annotation back so that it restores unchanged', async () => {

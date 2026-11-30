@@ -18,34 +18,34 @@ import type { CssColor, PixelSize } from './types';
 
 export interface AgAnnotationsThemeableOptions extends AgAnnotationsOptions {
     // Lines
-    line?: AgLineAnnotationStyles & AgAnnotationAxes;
-    'horizontal-line'?: AgCrossLineAnnotationStyles & AgCrossLineAxisLabelVisibility;
-    'vertical-line'?: AgCrossLineAnnotationStyles & AgCrossLineAxisLabelVisibility;
+    line?: AgLineAnnotationStyles;
+    'horizontal-line'?: AgCrossLineAnnotationStyles;
+    'vertical-line'?: AgCrossLineAnnotationStyles;
 
     // Channels
-    'disjoint-channel'?: AgDisjointChannelAnnotationStyles & AgAnnotationAxes;
-    'parallel-channel'?: AgParallelChannelAnnotationStyles & AgAnnotationAxes;
+    'disjoint-channel'?: AgDisjointChannelAnnotationStyles;
+    'parallel-channel'?: AgParallelChannelAnnotationStyles;
 
     // Fibonaccis
-    'fibonacci-retracement'?: AgFibonacciAnnotationStyles & AgAnnotationAxes;
-    'fibonacci-retracement-trend-based'?: AgFibonacciAnnotationStyles & AgAnnotationAxes;
+    'fibonacci-retracement'?: AgFibonacciAnnotationStyles;
+    'fibonacci-retracement-trend-based'?: AgFibonacciAnnotationStyles;
 
     // Texts
-    callout?: AgCalloutAnnotationStyles & AgAnnotationAxes;
-    comment?: AgCommentAnnotationStyles & AgAnnotationAxes;
-    note?: AgNoteAnnotationStyles & AgAnnotationAxes;
-    text?: AgTextAnnotationStyles & AgAnnotationAxes;
+    callout?: AgCalloutAnnotationStyles;
+    comment?: AgCommentAnnotationStyles;
+    note?: AgNoteAnnotationStyles;
+    text?: AgTextAnnotationStyles;
 
     // Shapes
-    arrow?: AgLineAnnotationStyles & AgAnnotationAxes;
-    'arrow-up'?: AgShapeAnnotationStyles & AgAnnotationAxes;
-    'arrow-down'?: AgShapeAnnotationStyles & AgAnnotationAxes;
+    arrow?: AgLineAnnotationStyles;
+    'arrow-up'?: AgShapeAnnotationStyles;
+    'arrow-down'?: AgShapeAnnotationStyles;
 
     // Measurers
-    'date-range'?: AgMeasurerAnnotationStyles & AgAnnotationAxes;
-    'price-range'?: AgMeasurerAnnotationStyles & AgAnnotationAxes;
-    'date-price-range'?: AgMeasurerAnnotationStyles & AgAnnotationAxes;
-    'quick-date-price-range'?: AgQuickMeasurerAnnotationStyles & AgAnnotationAxes;
+    'date-range'?: AgMeasurerAnnotationStyles;
+    'price-range'?: AgMeasurerAnnotationStyles;
+    'date-price-range'?: AgMeasurerAnnotationStyles;
+    'quick-date-price-range'?: AgQuickMeasurerAnnotationStyles;
 }
 
 export interface AgAnnotationAxesButtons extends Toggleable {
@@ -57,7 +57,8 @@ export interface AgAnnotationAxesButtons extends Toggleable {
 export interface AgAnnotationHandleStyles extends FillOptions, StrokeOptions, LineDashOptions {}
 
 // Lines
-export interface AgLineAnnotationStyles extends Extendable, Writeable, Visible, StrokeOptions, LineOptions {
+export interface AgLineAnnotationStyles
+    extends Extendable, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandleStyles;
     /** Configuration for the line text. */
@@ -66,7 +67,7 @@ export interface AgLineAnnotationStyles extends Extendable, Writeable, Visible, 
 
 export interface AgCrossLineAnnotationStyles extends Writeable, Visible, StrokeOptions, LineOptions {
     /** Configuration for the annotation axis label. */
-    axisLabel?: AgAnnotationAxisLabel;
+    axisLabel?: AgCrossLineAxisLabel;
     /** Configuration for the drag handle. */
     handle?: AgAnnotationHandleStyles;
     /** Configuration for the line text. */
@@ -98,7 +99,7 @@ export interface AgFibonacciAnnotationStyles extends AgLineAnnotationStyles {
 }
 
 // Texts
-export interface AgTextAnnotationStyles extends TextOptions, Writeable, Visible {
+export interface AgTextAnnotationStyles extends TextOptions, Writeable, Visible, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandleStyles;
 }
@@ -115,13 +116,14 @@ export interface AgNoteAnnotationStyles extends AgTextAnnotationStyles, StrokeOp
 }
 
 // Shapes
-export interface AgShapeAnnotationStyles extends Writeable, Visible, FillOptions {
+export interface AgShapeAnnotationStyles extends Writeable, Visible, FillOptions, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandleStyles;
 }
 
 // Measurers
-export interface AgMeasurerAnnotationStyles extends StrokeOptions, LineOptions, Extendable, Writeable, Visible {
+export interface AgMeasurerAnnotationStyles
+    extends StrokeOptions, LineOptions, Extendable, Writeable, Visible, AgAnnotationAxes {
     /** Configuration for the background fill. */
     background?: FillOptions;
     /** Configuration for the drag handles. */
@@ -132,7 +134,7 @@ export interface AgMeasurerAnnotationStyles extends StrokeOptions, LineOptions, 
     text?: AgLineAnnotationTextStyles;
 }
 
-export interface AgQuickMeasurerAnnotationStyles extends Visible {
+export interface AgQuickMeasurerAnnotationStyles extends Visible, AgAnnotationAxes {
     /** Configuration for the annotation when measuring up the y-axis. */
     up?: AgQuickMeasurerAnnotationDirectionStyles;
     /** Configuration for the annotation when measuring down the y-axis. */
@@ -206,7 +208,7 @@ export type AgAnnotation =
 // ********************/
 
 export interface AgLineAnnotation
-    extends AnnotationLinePoints, Extendable, Writeable, Visible, StrokeOptions, LineOptions {
+    extends AnnotationLinePoints, Extendable, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the trend line annotation.*/
     type: 'line';
     /** Configuration for the drag handles. */
@@ -233,7 +235,7 @@ export interface AgCrossLineAnnotation extends Writeable, Visible, StrokeOptions
     /** Position of the annotation specified in terms of the axis values. */
     value: AgAnnotationValue;
     /** Configuration for the annotation axis label. */
-    axisLabel?: AgAnnotationAxisLabel;
+    axisLabel?: AgCrossLineAxisLabel;
     /** Configuration for the drag handle. */
     handle?: AgAnnotationHandle;
 }
@@ -273,7 +275,8 @@ export interface AgFibonacciRetracementTrendBasedAnnotation extends AgFibonacciA
 // * Channel Annotations *
 // ***********************/
 /** Configuration for channel annotation styling. */
-export interface AgChannelAnnotationStyles extends Extendable, Writeable, Visible, StrokeOptions, LineOptions {
+export interface AgChannelAnnotationStyles
+    extends Extendable, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandle;
     /** Configuration for the channel text. */
@@ -345,7 +348,7 @@ export interface AgTextAnnotation extends AgTextAnnotationStyles, AgAnnotationPo
 // ********************/
 
 export interface AgArrowAnnotation
-    extends AnnotationLinePoints, Extendable, Writeable, Visible, StrokeOptions, LineOptions {
+    extends AnnotationLinePoints, Extendable, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the arrow annotation.*/
     type: 'arrow';
     handle?: AgAnnotationHandle;
@@ -353,7 +356,7 @@ export interface AgArrowAnnotation
     text?: AgLineAnnotationText;
 }
 
-export interface AgArrowMarkAnnotation extends AgAnnotationPoint, Writeable, Visible, FillOptions {
+export interface AgArrowMarkAnnotation extends AgAnnotationPoint, Writeable, Visible, FillOptions, AgAnnotationAxes {
     /** Configuration for the arrow mark annotation.*/
     handle?: AgAnnotationHandle;
 }
@@ -419,7 +422,8 @@ export interface AgQuickDatePriceRangeAnnotation extends AgMeasurerAnnotation {
     down?: AgMeasurerAnnotationDirection;
 }
 
-export interface AgMeasurerAnnotation extends AnnotationLinePoints, Writeable, Visible, StrokeOptions, LineOptions {
+export interface AgMeasurerAnnotation
+    extends AnnotationLinePoints, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandle;
     /** Configuration for the line text. */
@@ -489,10 +493,8 @@ export interface AgAnnotationAxisLabelVisibility {
     visible?: AgAnnotationAxisVisibility;
 }
 
-/** Configuration for the axis label of a horizontal or vertical line, which sets when it is shown. */
-export interface AgCrossLineAxisLabelVisibility {
-    axisLabel?: AgAnnotationAxisLabelVisibility;
-}
+/** Configuration for the axis label of a horizontal or vertical line. */
+export interface AgCrossLineAxisLabel extends AgAnnotationAxisLabel, AgAnnotationAxisLabelVisibility {}
 
 /** Configuration for the axis labels shown at the points of an annotation. */
 export interface AgAnnotationSelectionAxisLabel extends AgAnnotationAxisLabelStyles, AgAnnotationAxisLabelVisibility {}
@@ -500,7 +502,7 @@ export interface AgAnnotationSelectionAxisLabel extends AgAnnotationAxisLabelSty
 /** Configuration for the shading drawn over an axis between the points of an annotation. */
 export interface AgAnnotationAxisShading extends FillOptions {}
 
-/** The axis labels and shading of an annotation's points, which are not part of its state. */
+/** The axis labels and shading of an annotation's points. */
 export interface AgAnnotationAxes {
     /** Configuration for the axis label of each point, on both axes. */
     axisLabel?: AgAnnotationSelectionAxisLabel;

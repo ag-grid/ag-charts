@@ -34,26 +34,25 @@ export interface AxisLabelFormatterParams {
 
 export interface AxisLabelDatum extends StrokeFields, LineStyleFields, FillFields, FontFields {
     enabled?: boolean;
+    visible?: AgAnnotationAxisVisibility;
     cornerRadius: number;
     textAlign: TextAlign;
     formatter?: Formatter<AxisLabelFormatterParams>;
     padding?: Padding;
 }
 
-/** The styles of the axis labels at an annotation's points. */
-export type SelectionAxisLabelStyles = Omit<AxisLabelDatum, 'enabled'>;
+/** The axis labels at an annotation's points, which are shown according to `visible`, not `enabled`. */
+export type SelectionAxisLabelDatum = Omit<AxisLabelDatum, 'enabled'>;
 
-export type SelectionAxisShadingStyles = FillFields;
+export type AxisShadingDatum = FillFields;
 
-/** When each kind of annotation shows its axis labels and shading, unless the options say otherwise. */
+export interface SelectionAxesFields {
+    axisLabel: SelectionAxisLabelDatum;
+    axisShading: AxisShadingDatum;
+}
+
+/** When each kind of annotation shows its axis labels and shading, unless it sets otherwise. */
 export const DEFAULT_AXIS_VISIBILITY = {
     crossLine: 'always',
     other: 'selected',
 } as const satisfies Record<string, AgAnnotationAxisVisibility>;
-
-/** When an annotation type shows axis labels and shading, and their styles, which are not saved in its state. */
-export interface SelectionAxisStyles {
-    visible: AgAnnotationAxisVisibility;
-    axisLabel: SelectionAxisLabelStyles;
-    axisShading: SelectionAxisShadingStyles;
-}

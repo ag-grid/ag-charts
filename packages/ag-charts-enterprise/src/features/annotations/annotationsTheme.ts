@@ -1,6 +1,5 @@
 import {
     type AgAnnotationAxes,
-    type AgAnnotationAxisLabel,
     type AgAnnotationAxisLabelStyles,
     type AgAnnotationAxisVisibility,
     type AgAnnotationHandleStyles,
@@ -9,6 +8,7 @@ import {
     type AgAnnotationsThemeableOptions,
     type AgAnnotationsToolbar,
     type AgChannelAnnotationTextStyles,
+    type AgCrossLineAxisLabel,
     type AgFibonacciAnnotationStyles,
     type AgLineAnnotationTextStyles,
     type AgMeasurerAnnotationStatistics,
@@ -67,7 +67,7 @@ const axisVisible = (fallback: AgAnnotationAxisVisibility) => ({
     $path: ['/annotations/axisLabel/visible', fallback] as [string, AgAnnotationAxisVisibility],
 });
 
-const axisLabel: WithThemeParams<AgAnnotationAxisLabel & { visible?: AgAnnotationAxisVisibility }> = {
+const axisLabel: WithThemeParams<AgCrossLineAxisLabel> = {
     ...axisLabelStyles,
     enabled: true,
     visible: axisVisible(DEFAULT_AXIS_VISIBILITY.crossLine),

@@ -1,10 +1,9 @@
-import { type BBox, ChartAxisDirection, Rect } from 'ag-charts-core';
+import { type BBox, ChartAxisDirection, Rect, deepClone, objectsEqual } from 'ag-charts-core';
 import type { Point } from 'ag-charts-core';
 
-import type { SelectionAxisStyles } from '../annotationDatum';
+import type { AxisShadingDatum, SelectionAxisLabelDatum } from '../annotationDatum';
 import type { AnnotationAxisContext } from '../annotationTypes';
 import { getGroupingValue } from '../utils/scale';
-import { isShown } from '../utils/selectionAxes';
 import { invert } from '../utils/values';
 import { AxisLabelScene } from './axisLabelScene';
 
@@ -13,7 +12,8 @@ type AxisPosition = NonNullable<AnnotationAxisContext['position']>;
 interface UpdateOpts {
     /** Where the annotation's handles are, relative to the series area. */
     points: Point[];
-    styles: SelectionAxisStyles;
+    axisLabel: SelectionAxisLabelDatum;
+    axisShading: AxisShadingDatum;
     selected: boolean;
     seriesRect: BBox;
     context: AnnotationAxisContext;
@@ -29,17 +29,18 @@ interface AxisEdge {
     outward: 1 | -1;
 }
 
+// How far the labels at the axis ends reach depends on the axis and the label styles, so annotations that share
+// styles share it. The styles live on each datum, so they are matched by value.
+const edgeReaches = new WeakMap<
+    AnnotationAxisContext['attachLabel'],
+    { layoutVersion: number; entries: Array<{ axisLabel: SelectionAxisLabelDatum; reach: number }> }
+>();
+
 function getAxisEdge({ x, y, width, height }: BBox, isX: boolean, position: AxisPosition): AxisEdge {
     const outward = position === 'top' || position === 'left' ? -1 : 1;
     const [start, size] = isX ? [y, height] : [x, width];
     return { isX, origin: outward > 0 ? start + size : start, outward };
 }
-
-// How far the labels at the axis ends reach depends on the axis and the label styles, so annotations share it.
-const edgeReaches = new WeakMap<
-    AnnotationAxisContext['attachLabel'],
-    WeakMap<object, { layoutVersion: number; reach: number }>
->();
 
 /**
  * The labels and shading for one axis of an annotation. They are attached to the axis, as a horizontal or
@@ -62,7 +63,7 @@ class AxisSelectionOverlay {
         this.shading.visible = false;
     }
 
-    update({ points, styles, selected, seriesRect, context, layoutVersion }: UpdateOpts) {
+    update({ points, axisLabel, axisShading, selected, seriesRect, context, layoutVersion }: UpdateOpts) {
         this.attach(context);
 
         const isX = context.direction === ChartAxisDirection.X;
@@ -80,31 +81,21 @@ class AxisSelectionOverlay {
         const positions = [...byPixel.values()];
         const inRange = positions.filter((p) => context.inRange(p));
 
-        const shown = isShown(styles.visible, selected);
-        this.updateLabels(inRange, styles.axisLabel, shown, selected, seriesRect, context, edge);
+        this.updateLabels(inRange, axisLabel, selected, seriesRect, context, edge);
 
         // Wider labels deepen the shading, which only grows while selected, so that it does not flicker as a handle drags.
-        const showShading = shown && positions.length >= 2;
+        const showShading = positions.length >= 2;
         const reach = showShading
-            ? this.measureLabelReach(inRange.length, styles.axisLabel, layoutVersion, seriesRect, context, edge)
+            ? this.measureLabelReach(inRange.length, axisLabel, layoutVersion, seriesRect, context, edge)
             : 0;
         this.labelReach = selected ? Math.max(this.labelReach, reach) : reach;
-        this.updateShading(
-            positions,
-            length,
-            styles.axisShading,
-            showShading,
-            this.labelReach,
-            seriesRect,
-            context,
-            edge
-        );
+        this.updateShading(positions, length, axisShading, showShading, this.labelReach, seriesRect, context, edge);
     }
 
     /** How far the axis labels reach from the axis: the deepest of those drawn and of those at either end of the axis. */
     private measureLabelReach(
         drawn: number,
-        axisLabel: SelectionAxisStyles['axisLabel'],
+        axisLabel: SelectionAxisLabelDatum,
         layoutVersion: number,
         seriesRect: BBox,
         context: AnnotationAxisContext,
@@ -118,16 +109,19 @@ class AxisSelectionOverlay {
     }
 
     private measureEdgeReach(
-        axisLabel: SelectionAxisStyles['axisLabel'],
+        axisLabel: SelectionAxisLabelDatum,
         layoutVersion: number,
         seriesRect: BBox,
         context: AnnotationAxisContext,
         { isX, origin, outward }: AxisEdge
     ) {
-        const byStyles = edgeReaches.get(context.attachLabel) ?? new WeakMap();
-        edgeReaches.set(context.attachLabel, byStyles);
-        const cached = byStyles.get(axisLabel);
-        if (cached?.layoutVersion === layoutVersion) return cached.reach;
+        let cache = edgeReaches.get(context.attachLabel);
+        if (cache?.layoutVersion !== layoutVersion) {
+            cache = { layoutVersion, entries: [] };
+            edgeReaches.set(context.attachLabel, cache);
+        }
+        const cached = cache.entries.find((entry) => objectsEqual(entry.axisLabel, axisLabel));
+        if (cached) return cached.reach;
 
         const probe = (this.probe ??= new AxisLabelScene());
         const length = isX ? seriesRect.width : seriesRect.height;
@@ -142,14 +136,13 @@ class AxisSelectionOverlay {
             });
             reach = Math.max(reach, probe.getReach(isX, outward, origin));
         }
-        byStyles.set(axisLabel, { layoutVersion, reach });
+        cache.entries.push({ axisLabel: deepClone(axisLabel), reach });
         return reach;
     }
 
     private updateLabels(
         positions: number[],
-        axisLabel: SelectionAxisStyles['axisLabel'],
-        enabled: boolean,
+        axisLabel: SelectionAxisLabelDatum,
         hold: boolean,
         seriesRect: BBox,
         context: AnnotationAxisContext,
@@ -168,7 +161,7 @@ class AxisSelectionOverlay {
 
         for (const [index, label] of labels.entries()) {
             const p = positions[index];
-            label.visible = enabled && p != null;
+            label.visible = p != null;
             if (!label.visible || !hold) label.resetWidth();
             if (!label.visible) continue;
 
@@ -186,7 +179,7 @@ class AxisSelectionOverlay {
     private updateShading(
         positions: number[],
         length: number,
-        axisShading: SelectionAxisStyles['axisShading'],
+        axisShading: AxisShadingDatum,
         show: boolean,
         labelReach: number,
         seriesRect: BBox,
@@ -257,11 +250,17 @@ class AxisSelectionOverlay {
 export class SelectionAxesScene {
     private readonly x = new AxisSelectionOverlay();
     private readonly y = new AxisSelectionOverlay();
-    private last?: { coords: number[]; styles: SelectionAxisStyles; selected: boolean; layoutVersion: number };
+    private last?: {
+        coords: number[];
+        axisLabel: SelectionAxisLabelDatum;
+        axisShading: AxisShadingDatum;
+        selected: boolean;
+        layoutVersion: number;
+    };
 
     update(opts: Omit<UpdateOpts, 'context'> & { xAxis: AnnotationAxisContext; yAxis: AnnotationAxisContext }) {
         const { xAxis, yAxis, ...rest } = opts;
-        if (this.isUnchanged(rest.points, rest.styles, rest.selected, rest.layoutVersion)) return;
+        if (this.isUnchanged(rest)) return;
 
         this.x.update({ ...rest, context: xAxis });
         this.y.update({ ...rest, context: yAxis });
@@ -284,21 +283,29 @@ export class SelectionAxesScene {
     }
 
     // Runs for every shown annotation on every pre-render, so an overlay that would redraw as it is stays as it is.
-    private isUnchanged(points: Point[], styles: SelectionAxisStyles, selected: boolean, layoutVersion: number) {
+    // The styles live on the annotation's datum, which changes in place, so they are compared by value.
+    private isUnchanged({ points, axisLabel, axisShading, selected, layoutVersion }: Omit<UpdateOpts, 'context'>) {
         const last = this.last;
         if (
-            last?.styles === styles &&
-            last.selected === selected &&
+            last?.selected === selected &&
             last.layoutVersion === layoutVersion &&
             last.coords.length === points.length * 2 &&
-            points.every((p, i) => last.coords[i * 2] === p.x && last.coords[i * 2 + 1] === p.y)
+            points.every((p, i) => last.coords[i * 2] === p.x && last.coords[i * 2 + 1] === p.y) &&
+            objectsEqual(last.axisLabel, axisLabel) &&
+            objectsEqual(last.axisShading, axisShading)
         ) {
             return true;
         }
 
         const coords: number[] = [];
         for (const { x, y } of points) coords.push(x, y);
-        this.last = { coords, styles, selected, layoutVersion };
+        this.last = {
+            coords,
+            axisLabel: deepClone(axisLabel),
+            axisShading: deepClone(axisShading),
+            selected,
+            layoutVersion,
+        };
         return false;
     }
 }

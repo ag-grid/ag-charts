@@ -29,6 +29,7 @@ import type {
     AgAnnotationHandleStyles,
     AgAnnotationOptionsToolbarButton,
     AgAnnotationOptionsToolbarSwitch,
+    AgAnnotationSelectionAxisLabel,
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
     AgAnnotationsToolbarButton,
@@ -39,6 +40,7 @@ import type {
     AgChannelAnnotationTextStyles,
     AgCommentAnnotationStyles,
     AgCrossLineAnnotationStyles,
+    AgCrossLineAxisLabel,
     AgDisjointChannelAnnotationStyles,
     AgFibonacciAnnotationStyles,
     AgLastPriceLineOptions,
@@ -65,11 +67,46 @@ const annotationHandleStylesDefs: OptionsDefs<AgAnnotationHandleStyles> = {
     ...lineDashOptionsDef,
 };
 
+export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
+    enabled: boolean,
+    cornerRadius: positiveNumber,
+    padding: padding,
+    ...fontOptionsDef,
+    ...fillOptionsDef,
+    ...strokeOptionsDef,
+    ...lineDashOptionsDef,
+};
+
+const annotationAxisLabelVisibilityDef: OptionsDefs<AgAnnotationAxisLabelVisibility> = {
+    visible: union('always', 'never', 'selected'),
+};
+
+export const annotationCrossLineAxisLabelDef: OptionsDefs<AgCrossLineAxisLabel> = {
+    ...annotationAxisLabelOptionsDef,
+    ...annotationAxisLabelVisibilityDef,
+};
+
+export const annotationSelectionAxisLabelDef: OptionsDefs<AgAnnotationSelectionAxisLabel> = {
+    ...annotationAxisLabelVisibilityDef,
+    cornerRadius: positiveNumber,
+    padding: padding,
+    ...fontOptionsDef,
+    ...fillOptionsDef,
+    ...strokeOptionsDef,
+    ...lineDashOptionsDef,
+};
+
+const annotationAxesDefs: OptionsDefs<AgAnnotationAxes> = {
+    axisLabel: annotationSelectionAxisLabelDef,
+    axisShading: fillOptionsDef,
+};
+
 export const annotationTextStylesDef: OptionsDefs<AgTextAnnotationStyles> = {
     visible: boolean,
     locked: boolean,
     readOnly: boolean,
     handle: annotationHandleStylesDefs,
+    ...annotationAxesDefs,
     ...fontOptionsDef,
 };
 
@@ -83,34 +120,6 @@ export const annotationChannelTextDefs: OptionsDefs<AgChannelAnnotationTextStyle
     position: union('top', 'inside', 'bottom'),
     alignment: union('left', 'center', 'right'),
     ...fontOptionsDef,
-};
-
-export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
-    enabled: boolean,
-    cornerRadius: positiveNumber,
-    padding: padding,
-    ...fontOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
-};
-
-const axisVisibility = union('always', 'never', 'selected');
-
-const annotationAxisLabelVisibilityDef: OptionsDefs<AgAnnotationAxisLabelVisibility> = { visible: axisVisibility };
-
-/** The axis labels and shading of an annotation's points, which are set for an annotation type and not saved. */
-const annotationAxesDefs: OptionsDefs<AgAnnotationAxes> = {
-    axisLabel: {
-        ...annotationAxisLabelVisibilityDef,
-        cornerRadius: positiveNumber,
-        padding: padding,
-        ...fontOptionsDef,
-        ...fillOptionsDef,
-        ...strokeOptionsDef,
-        ...lineDashOptionsDef,
-    },
-    axisShading: fillOptionsDef,
 };
 
 const annotationChannelMiddleDefs: OptionsDefs<AgChannelAnnotationMiddle> = {
@@ -142,6 +151,7 @@ export const annotationLineStyleDefs: OptionsDefs<AgLineAnnotationStyles> = {
     extendEnd: boolean,
     handle: annotationHandleStylesDefs,
     text: annotationLineTextDefs,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -158,7 +168,7 @@ export const annotationCrossLineStyleDefs: OptionsDefs<AgCrossLineAnnotationStyl
     visible: boolean,
     locked: boolean,
     readOnly: boolean,
-    axisLabel: annotationAxisLabelOptionsDef,
+    axisLabel: annotationCrossLineAxisLabelDef,
     handle: annotationHandleStylesDefs,
     text: annotationLineTextDefs,
     ...annotationLineOptionsDef,
@@ -174,6 +184,7 @@ export const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> 
     handle: annotationHandleStylesDefs,
     text: annotationChannelTextDefs,
     background: fillOptionsDef,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -224,6 +235,7 @@ export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {
     locked: boolean,
     readOnly: boolean,
     handle: annotationHandleStylesDefs,
+    ...annotationAxesDefs,
     ...fillOptionsDef,
 };
 
@@ -237,6 +249,7 @@ export const annotationMeasurerStylesDefs: OptionsDefs<AgMeasurerAnnotationStyle
     text: annotationLineTextDefs,
     background: fillOptionsDef,
     statistics: annotationMeasurerStatisticsOptionsDefs,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -245,6 +258,7 @@ export const annotationQuickMeasurerStylesDefs: OptionsDefs<AgQuickMeasurerAnnot
     visible: boolean,
     up: annotationQuickMeasurerDirectionStylesDefs,
     down: annotationQuickMeasurerDirectionStylesDefs,
+    ...annotationAxesDefs,
 };
 
 export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
@@ -358,29 +372,24 @@ function withThemeTextAlign<T>(defs: OptionsDefs<T>): OptionsDefs<T> {
     return { ...defs, textAlign: undocumented(textAlign) };
 }
 
-const crossLineThemeDefs = {
-    ...annotationCrossLineStyleDefs,
-    axisLabel: { ...annotationAxisLabelOptionsDef, ...annotationAxisLabelVisibilityDef },
-};
-
 export const annotationThemeOptionsDef: OptionsDefs<AgAnnotationsThemeableOptions> = {
     ...annotationOptionsDef,
-    line: { ...annotationLineStyleDefs, ...annotationAxesDefs },
-    'horizontal-line': crossLineThemeDefs,
-    'vertical-line': crossLineThemeDefs,
-    'disjoint-channel': { ...annotationDisjointChannelStyleDefs, ...annotationAxesDefs },
-    'parallel-channel': { ...annotationParallelChannelStyleDefs, ...annotationAxesDefs },
-    'fibonacci-retracement': { ...annotationFibonacciStylesDefs, ...annotationAxesDefs },
-    'fibonacci-retracement-trend-based': { ...annotationFibonacciStylesDefs, ...annotationAxesDefs },
-    callout: { ...withThemeTextAlign(annotationCalloutStylesDefs), ...annotationAxesDefs },
-    comment: { ...withThemeTextAlign(annotationCommentStylesDefs), ...annotationAxesDefs },
-    note: { ...withThemeTextAlign(annotationNoteStylesDefs), ...annotationAxesDefs },
-    text: { ...withThemeTextAlign(annotationTextStylesDef), ...annotationAxesDefs },
-    arrow: { ...annotationLineStyleDefs, ...annotationAxesDefs },
-    'arrow-up': { ...annotationShapeStylesDefs, ...annotationAxesDefs },
-    'arrow-down': { ...annotationShapeStylesDefs, ...annotationAxesDefs },
-    'date-range': { ...annotationMeasurerStylesDefs, ...annotationAxesDefs },
-    'price-range': { ...annotationMeasurerStylesDefs, ...annotationAxesDefs },
-    'date-price-range': { ...annotationMeasurerStylesDefs, ...annotationAxesDefs },
-    'quick-date-price-range': { ...annotationQuickMeasurerStylesDefs, ...annotationAxesDefs },
+    line: annotationLineStyleDefs,
+    'horizontal-line': annotationCrossLineStyleDefs,
+    'vertical-line': annotationCrossLineStyleDefs,
+    'disjoint-channel': annotationDisjointChannelStyleDefs,
+    'parallel-channel': annotationParallelChannelStyleDefs,
+    'fibonacci-retracement': annotationFibonacciStylesDefs,
+    'fibonacci-retracement-trend-based': annotationFibonacciStylesDefs,
+    callout: withThemeTextAlign(annotationCalloutStylesDefs),
+    comment: withThemeTextAlign(annotationCommentStylesDefs),
+    note: withThemeTextAlign(annotationNoteStylesDefs),
+    text: withThemeTextAlign(annotationTextStylesDef),
+    arrow: annotationLineStyleDefs,
+    'arrow-up': annotationShapeStylesDefs,
+    'arrow-down': annotationShapeStylesDefs,
+    'date-range': annotationMeasurerStylesDefs,
+    'price-range': annotationMeasurerStylesDefs,
+    'date-price-range': annotationMeasurerStylesDefs,
+    'quick-date-price-range': annotationQuickMeasurerStylesDefs,
 };
