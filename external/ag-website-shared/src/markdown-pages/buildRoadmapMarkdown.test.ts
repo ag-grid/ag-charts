@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildRoadmapMarkdown } from './buildRoadmapMarkdown';
 
-const item = (id: string, q: number, year?: number) => ({
+const item = (id: string, q: number, year: number) => ({
     id,
     title: id,
     desc: '',
@@ -18,7 +18,6 @@ const build = (items: ReturnType<typeof item>[]) =>
         roadmapData: { lastUpdated: '2026-12-09', items },
         productName: 'AG Charts',
         resolveUrl: (url) => url,
-        year: 2026,
     });
 
 describe('buildRoadmapMarkdown', () => {
@@ -28,10 +27,6 @@ describe('buildRoadmapMarkdown', () => {
         expect(output).toContain('## Q1 2027');
         expect(output).toContain('## Q2 2027');
         expect(output).not.toMatch(/## Q\d 2026/);
-    });
-
-    it('falls back to the given year for items without one', () => {
-        expect(build([item('a', 3)])).toContain('## Q3 2026');
     });
 
     it('keeps the same quarter of different years apart', () => {
