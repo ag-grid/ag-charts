@@ -1333,19 +1333,41 @@ describe('ChartTheme', () => {
             return series.map((_, index) => getSeriesOptions<ThemedSeriesOptions>(chart, index));
         };
 
-        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
-            'fills %s bar series solid, then patterned from the second series',
-            async (theme) => {
+        it.each([
+            ['ag-accessible', ['#4884cb', '#be6503', '#257a38']],
+            ['ag-accessible-dark', ['#56b4e9', '#e69f00', '#2fbf8f']],
+        ] as const)(
+            'fills each %s bar series with a pattern in its stroke colour over a tint of its fill',
+            async (theme, fills) => {
                 const series = await createThemedChart(theme, cartesianSeries('bar'));
-                const [solid, first, second] = series.map((s) => s.fill);
+                const patterns = ['forward-slanted-lines', 'vertical-dashed-lines', 'polka-dots'];
 
-                expect(solid).toEqual(expect.any(String));
-                expect(first).toMatchObject({
-                    type: 'pattern',
-                    pattern: 'forward-slanted-lines',
-                    backgroundFillOpacity: 0.2,
-                });
-                expect(second).toMatchObject({ type: 'pattern', pattern: 'vertical-lines' });
+                for (const [index, { fill, stroke }] of series.entries()) {
+                    expect(fill).toMatchObject({
+                        type: 'pattern',
+                        pattern: patterns[index],
+                        stroke,
+                        backgroundFill: fills[index],
+                        backgroundFillOpacity: 0.45,
+                    });
+                }
+            }
+        );
+
+        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
+            'draws each %s area series as a translucent pattern with a square legend marker',
+            async (theme) => {
+                const series = await createThemedChart(theme, cartesianSeries('area'));
+
+                for (const { fill, fillOpacity } of series) {
+                    expect(fill).toMatchObject({ type: 'pattern' });
+                    expect(fillOpacity).toBe(0.6);
+                }
+                expect(getLegendItemNodes(chart).map((node) => node.marker?.shape)).toEqual([
+                    'square',
+                    'square',
+                    'square',
+                ]);
             }
         );
 
@@ -1362,18 +1384,6 @@ describe('ChartTheme', () => {
                 }
             }
         );
-
-        it('tints area series by their own fill, not the palette entry', async () => {
-            const series = await createThemedChart(
-                'ag-accessible',
-                cartesianSeries('area', [
-                    { fill: { type: 'pattern', pattern: 'crosshatch', fill: '#ff0000' } },
-                    { fill: '#00ff00' },
-                ])
-            );
-
-            expect(series.map((s) => s.fillOpacity)).toEqual([1, 0.2, 1]);
-        });
 
         it('keeps user overrides above the built-in ones', async () => {
             const series = await createThemedChart(
