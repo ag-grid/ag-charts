@@ -189,7 +189,11 @@ describe('glow gap in a chart', () => {
         // The stroke covers a bar no wider than it, and a bar under a pixel wide is drawn as a pixel-wide line, faded by its width.
         describe.each([
             { caster: 'the series', glows: { glow: BAND_GLOW }, hovered: false },
-            { caster: 'the highlight copy', glows: { highlight: { highlightedItem: { glow: BAND_GLOW } } }, hovered: true },
+            {
+                caster: 'the highlight copy',
+                glows: { highlight: { highlightedItem: { glow: BAND_GLOW } } },
+                hovered: true,
+            },
         ])('cast by $caster', ({ glows, hovered }) => {
             it.each([
                 { width: 10, strokeWidth: 12, fillOpacity: 1, paintedEdge: 0 },
