@@ -7,16 +7,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -37,16 +33,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -67,16 +59,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -102,16 +90,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -132,16 +116,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -162,16 +142,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -192,16 +168,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -222,16 +194,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -252,16 +220,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -282,16 +246,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -312,16 +272,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -342,16 +298,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -372,16 +324,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -409,16 +357,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -439,16 +383,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -469,16 +409,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -499,16 +435,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -536,16 +468,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -566,16 +494,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -596,16 +520,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -626,16 +546,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -656,16 +572,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -686,16 +598,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -716,16 +624,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -746,16 +650,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -776,16 +676,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -813,16 +709,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -843,16 +735,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -873,16 +761,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -903,16 +787,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -938,16 +818,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -968,16 +844,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -998,16 +870,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1028,16 +896,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1058,16 +922,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1088,16 +948,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1123,16 +979,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1153,16 +1005,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1183,16 +1031,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1213,16 +1057,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1243,16 +1083,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1273,16 +1109,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1303,16 +1135,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1333,16 +1161,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1363,16 +1187,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[0]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1398,16 +1218,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1428,16 +1244,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1458,16 +1270,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1488,16 +1296,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1518,16 +1322,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1548,16 +1348,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1578,16 +1374,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1608,16 +1400,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1638,16 +1426,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > legendItem[1]
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1673,16 +1457,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1703,16 +1483,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1733,16 +1509,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1768,16 +1540,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1798,16 +1566,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1828,16 +1592,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1858,16 +1618,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1888,16 +1644,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1918,16 +1670,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1948,16 +1696,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1978,16 +1722,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2008,16 +1748,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2038,16 +1774,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2068,16 +1800,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2098,16 +1826,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2128,16 +1852,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2163,16 +1883,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2193,16 +1909,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2223,16 +1935,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2253,16 +1961,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2283,16 +1987,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2313,16 +2013,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2343,16 +2039,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2373,16 +2065,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2403,16 +2091,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2433,16 +2117,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2463,16 +2143,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2493,16 +2169,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2523,16 +2195,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[0].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2558,16 +2226,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2588,16 +2252,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2618,16 +2278,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2648,16 +2304,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2678,16 +2330,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2708,16 +2356,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2738,16 +2382,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2768,16 +2408,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2798,16 +2434,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2828,16 +2460,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2858,16 +2486,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2888,16 +2512,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2918,16 +2538,12 @@ exports[`RadarLineSeries > AG-15782 styler > highlights > single > series[1].dat
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2966,9 +2582,7 @@ exports[`RadarLineSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "marker": {
         "fill": "mediumseagreen",
         "fillOpacity": 0.2,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "heart",
         "size": 40,
@@ -2992,16 +2606,12 @@ exports[`RadarLineSeries > AG-15782 styler > init > callbacks > params 1`] = `
         "name": "tank - heavy armor",
       },
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3022,16 +2632,12 @@ exports[`RadarLineSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "angleKey": "trait",
       "candidateState": undefined,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
