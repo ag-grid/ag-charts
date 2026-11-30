@@ -87,6 +87,11 @@ This release includes the following behaviour changes:
 - The default value of `crossAt.titlePlacement` has changed from `'crossing'` to `'edge'`.
 - The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` (for most charts with 2 or 3 series) to `'single'` for every chart. Set `tooltip.mode` or `highlight.mode` to `'shared'` to restore the previous behaviour.
 
+### Colour Scales
+
+- Colour scales no longer derive from `palette.fills`. The default `colorScale.fills` of Heatmap, Map Shape, Map Line, Map Marker, Scatter, Bubble, Sunburst and Treemap series now come from the new `palette.colorScaleFills` option.
+- A Heatmap or Map series with a custom `palette.fills` and no `colorScale.fills` now uses the colour scale of the theme, instead of one built from the custom fills. To keep a custom colour scale, set `palette.colorScaleFills` or the series `colorScale.fills`.
+
 ### OHLC Series
 
 - The default `seriesId` and legend label for OHLC series has changed from `ohlc-1` to `OhlcSeries-1`.
