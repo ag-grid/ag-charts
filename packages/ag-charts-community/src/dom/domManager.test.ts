@@ -59,7 +59,7 @@ describe('DOMManager', () => {
     const STYLE_SELECTOR = 'style[data-ag-charts]';
     const STYLE_IDS = ['ag-charts-community', 'ag-charts-enterprise'];
     const idSelector = (id: string) => `style[data-ag-charts="${id}"]`;
-    const styleCount = (root: ParentNode) => root.querySelectorAll(STYLE_SELECTOR).length;
+    const chartStyleCount = (root: ParentNode) => root.querySelectorAll(STYLE_SELECTOR).length;
     const idsIn = (root: ParentNode) => STYLE_IDS.filter((id) => root.querySelector(idSelector(id)) != null);
     const copyCounts = (root: ParentNode) => STYLE_IDS.map((id) => root.querySelectorAll(idSelector(id)).length);
 
@@ -635,11 +635,11 @@ describe('DOMManager', () => {
 
             const dm = createMinimal(container);
             expect(inserted()).toBe(0);
-            expect(styleCount(container)).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
 
             // Attached but not yet sized, as in a hidden cell: unstyled, so it must stay hidden.
             doc.body.append(container);
-            expect(styleCount(doc.head)).toBe(0);
+            expect(chartStyleCount(doc.head)).toBe(0);
             expect(visibility()).toBe('hidden');
 
             fireResize(container);
@@ -648,7 +648,7 @@ describe('DOMManager', () => {
             expect(visibility()).toBe('');
             expect(idsIn(doc.head)).toEqual(STYLE_IDS);
             expect(inserted()).toBe(0);
-            expect(styleCount(container)).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
             dm.destroy();
             container.remove();
         });
@@ -664,14 +664,14 @@ describe('DOMManager', () => {
             const inserted = trackInsertedStyles(cell);
             dm.setContainer(cell);
             expect(inserted()).toBe(0);
-            expect(styleCount(cell)).toBe(0);
+            expect(chartStyleCount(cell)).toBe(0);
 
             doc.body.append(cell);
             fireResize(cell);
 
             expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
             expect(inserted()).toBe(0);
-            expect(styleCount(cell)).toBe(0);
+            expect(chartStyleCount(cell)).toBe(0);
             expect(idsIn(doc.head)).toEqual(STYLE_IDS);
             dm.destroy();
             container.remove();
@@ -687,13 +687,13 @@ describe('DOMManager', () => {
             doc.body.append(component);
             const shadow = component.attachShadow({ mode: 'open' });
             shadow.append(container);
-            expect(styleCount(shadow)).toBe(0);
+            expect(chartStyleCount(shadow)).toBe(0);
 
             fireResize(container);
 
             expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
             expect(idsIn(shadow)).toEqual(STYLE_IDS);
-            expect(styleCount(doc.head)).toBe(0);
+            expect(chartStyleCount(doc.head)).toBe(0);
             dm.destroy();
             component.remove();
         });
@@ -734,7 +734,7 @@ describe('DOMManager', () => {
                 dm.updateContainer();
 
                 expect(idsIn(root)).toEqual(inTree);
-                expect(styleCount(target)).toBe(0);
+                expect(chartStyleCount(target)).toBe(0);
                 expect(idsIn(doc.head)).toEqual(inHead);
                 dm.destroy();
                 host.remove();
