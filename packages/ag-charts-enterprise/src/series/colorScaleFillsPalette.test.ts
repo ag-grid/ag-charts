@@ -116,6 +116,8 @@ const CASES: Case[] = [
 /** Not the colours of any built-in theme, nor of `FILLS`, so that nothing can match them by chance. */
 const COLOR_SCALE_FILLS = ['#ff00ff', '#00ffff', '#ffff00'];
 const FILLS = ['blue', 'red'];
+/** Polychroma's colour scale has two colours, not three; the accessible themes' middle colour is grey. */
+const BASE_THEMES = ['ag-polychroma', 'ag-accessible'];
 /** Shorter than the palette's, so that none of its elements can show through an element-wise merge. */
 const SERIES_FILLS = ['#000000', '#ffffff'];
 
@@ -132,7 +134,11 @@ describe('palette.colorScaleFills', () => {
     /** Renders the chart of `testCase` and returns the colours that its colour scale resolved to. */
     const render = async (
         { options, index }: Case,
-        { palette, colorScaleFills }: { palette?: object; colorScaleFills?: string[] } = {}
+        {
+            palette,
+            colorScaleFills,
+            baseTheme,
+        }: { palette?: object; colorScaleFills?: string[]; baseTheme?: string } = {}
     ) => {
         chart?.destroy();
         const series = (options.series as object[]).map((s, i) =>
@@ -143,7 +149,7 @@ describe('palette.colorScaleFills', () => {
         chart = await createEnterpriseChart({
             ...options,
             series,
-            theme: { palette },
+            theme: { baseTheme, palette },
             width: 600,
             height: 400,
             animation: { enabled: false },
@@ -162,11 +168,19 @@ describe('palette.colorScaleFills', () => {
         );
         await compareImageSnapshot(chart!, ctx);
 
-        // A custom `palette.fills` alone leaves the colour scale at the theme's default.
+        // A custom `palette.fills` alone leaves the colour scale at the theme's default. Only Heatmap and the Map series
+        // derived their scale from it before, so this guards those four; the rest never did.
         const theme = await render(testCase);
         expect(theme).toHaveLength(3);
         expect(theme).not.toEqual(COLOR_SCALE_FILLS);
         expect(await render(testCase, { palette: { fills: FILLS } })).toEqual(theme);
+
+        // The default is the base theme's own, whatever its number of colours or their order.
+        for (const baseTheme of BASE_THEMES) {
+            const base = await render(testCase, { baseTheme });
+            expect(base).not.toEqual(theme);
+            expect(await render(testCase, { baseTheme, palette: { fills: FILLS } })).toEqual(base);
+        }
 
         // A series' own `colorScale.fills` replaces the palette's outright.
         expect(

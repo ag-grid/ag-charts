@@ -268,6 +268,8 @@ describe('themes.ts', () => {
             { palette: { lineDashes: [[4, 2], 'dot', []] }, warns: false },
             { palette: { lineDashes: [] }, warns: false },
             { palette: { colorScaleFills: ['blue', 5] }, warns: true },
+            { palette: { colorScaleFills: ['blue'] }, warns: true },
+            { palette: { colorScaleFills: [] }, warns: true },
             { palette: { colorScaleFills: ['blue', '#ff0000'] }, warns: false },
         ])('validates palette $palette', async ({ palette, warns }) => {
             const chart = AgCharts.create({
