@@ -835,6 +835,9 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         bboxOverride?: BBox,
         fillBBoxOverride?: BBox
     ) {
+        const paintedByStroke = slot === 'glow' ? this.getGlowPathPaintedByStroke() : undefined;
+        path = paintedByStroke ?? path;
+
         // A label or error bar that cuts its series' glows has no glow of its own, but still has a footprint.
         if (shadowPass.erase != null) {
             this.eraseFootprint(slot, ctx, path, shadowPass.erase, shadowPass.erasePainted);
@@ -853,7 +856,17 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
             (dilatesShadow(shadow) || shadowPass.opaque || shadowPass.tinted || this.castsOverFillAlpha(slot)) &&
             path != null
         ) {
-            this.renderSpreadMask(slot, ctx, path, spread, drawsFill, drawsStroke, hasExtras, bboxOverride);
+            this.renderSpreadMask(
+                slot,
+                ctx,
+                path,
+                spread,
+                drawsFill,
+                drawsStroke,
+                hasExtras,
+                paintedByStroke != null,
+                bboxOverride
+            );
             return;
         }
 
@@ -957,9 +970,9 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         return false;
     }
 
-    /** Whether the path a mask is drawn from is already all that the stroke paints, so it is cast as a fill and not stroked again. */
-    protected isPathPaintedByStroke(): boolean {
-        return false;
+    /** What the stroke paints, when it covers the item and leaves its path empty: every glow is cast from it as a fill. */
+    protected getGlowPathPaintedByStroke(): Path2D | undefined {
+        return undefined;
     }
 
     /**
@@ -978,6 +991,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         drawsFill: boolean,
         drawsStroke: boolean,
         hasExtras: boolean,
+        paintedByStroke: boolean,
         bboxOverride?: BBox
     ) {
         const base = this.getSpreadStrength(slot, drawsFill, drawsStroke, hasExtras, shadowPass.tinted);
@@ -985,7 +999,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         const strength = shadowPass.opaque && base > 0 ? 1 : base * ctx.globalAlpha;
         if (strength <= 0 || !isFiniteNumber(strength)) return;
 
-        if (drawsStroke && this.isPathPaintedByStroke()) {
+        if (drawsStroke && paintedByStroke) {
             drawsFill = true;
             drawsStroke = false;
         }
@@ -1468,10 +1482,10 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         // The strength is worked out as it is for a shadow batch's mask, so that paint casting nothing there casts nothing here.
         const fillAlpha =
             mode === 'stroke' || fill == null || fill === 'none' || fillOpacity <= 0 ? 0 : this.getMaxFillAlpha(fill);
-        const drawsFill = fillAlpha > 0;
+        let drawsFill = fillAlpha > 0;
         // A transparent stroke colour casts nothing, so it must not suppress the extras' shadow below.
         const strokeAlpha = mode !== 'fill' && this.hasVisibleStroke() ? this.getStrokeAlpha(this.__stroke) : 0;
-        const drawsStroke = strokeAlpha > 0;
+        let drawsStroke = strokeAlpha > 0;
         const extrasOpacity = mode === 'fill' ? 0 : this.getSilhouetteExtrasOpacity();
         if (!drawsFill && !drawsStroke && extrasOpacity <= 0) return;
 
@@ -1493,6 +1507,13 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         strength *= ctx.globalAlpha;
         ctx.globalAlpha = globalAlpha;
         if (strength <= 0) return;
+
+        const paintedByStroke = slot === 'glow' ? this.getGlowPathPaintedByStroke() : undefined;
+        if (paintedByStroke != null) {
+            path = paintedByStroke;
+            drawsFill ||= drawsStroke;
+            drawsStroke = false;
+        }
 
         const { canvas, context: scratch } = getSpreadCanvas(ctx, width, height, maxWidth, maxHeight);
         scratch.setTransform(1, 0, 0, 1, 0, 0);

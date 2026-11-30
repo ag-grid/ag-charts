@@ -558,7 +558,8 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         this.paintedByStrokeStale = true;
     }
 
-    private getPaintedByStroke(): Path2D {
+    protected override getGlowPathPaintedByStroke(): Path2D | undefined {
+        if (!this.coveredByStroke || !super.hasStrokeOutline()) return;
         this.paintedByStroke ??= new ExtendedPath2D();
         if (this.paintedByStrokeStale) {
             const { x, y, width, height } = this.paintedByStrokeRect;
@@ -567,16 +568,6 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
             this.paintedByStrokeStale = false;
         }
         return this.paintedByStroke.getPath2D();
-    }
-
-    /** A glow mask of a rect its stroke covers is drawn from what the stroke paints, in place of the rect's path. */
-    protected override isPathPaintedByStroke(): boolean {
-        return (
-            this.coveredByStroke &&
-            shadowPass.state === 'mask' &&
-            shadowPass.slot === 'glow' &&
-            super.hasStrokeOutline()
-        );
     }
 
     /** A stroke that covers the rect paints no outline past it, so a glow and its `gap` are measured from what it paints. */
@@ -783,8 +774,6 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         if (this.fillsDirectly()) {
             // No path: `executeFill` fills the rect itself, and a plain rect has no stroke to draw.
             this.fillStroke(ctx, logger);
-        } else if (this.isPathPaintedByStroke()) {
-            this.fillStroke(ctx, logger, this.getPaintedByStroke());
         } else {
             super.drawPath(ctx, logger);
         }
