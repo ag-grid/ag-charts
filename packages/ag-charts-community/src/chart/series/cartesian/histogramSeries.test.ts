@@ -705,11 +705,9 @@ describe('HistogramSeries', () => {
         });
 
         it('lets an explicit spacing override the default gap', async () => {
-            // spacing: 0 replaces the theme's default 8px spacing, pinning the label flush to the bar top.
+            // spacing: 0 replaces the theme's default 8px spacing, pinning the label against the bar's stroke.
             chart = await createChart(
-                exampleOptions(
-                    withPlacement({ placement: 'inside-end', spacing: 0 }, { itemPadding: 0, strokeWidth: 0 })
-                )
+                exampleOptions(withPlacement({ placement: 'inside-end', spacing: 0 }, { itemPadding: 0 }))
             );
             await compare();
         });
