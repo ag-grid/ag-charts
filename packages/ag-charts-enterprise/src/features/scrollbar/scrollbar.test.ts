@@ -863,24 +863,22 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
     }
 
     it.each<AgCartesianAxisPosition>(['left', 'right', 'top', 'bottom'])(
-        'keeps a %s axis and its scrollbar still and clear of a long label as it scrolls into view',
+        'keeps a %s scrollbar clear of a long label as it scrolls into view',
         async (position) => {
             const chart = await createLongLabelChart({ position });
             const { spacing } = getPositionScrollbarState(chart, position).properties;
-            const seriesRect = getSeriesRect(chart).clone();
-            const track = getTrackExtent(chart, position);
 
-            expect(track.near).toBeCloseTo(
+            expect(getTrackExtent(chart, position).near).toBeCloseTo(
                 getAxisLabelThickness(chart, getScrollbarAxisId(chart, position)) + spacing,
                 0
             );
 
             await scrollLongLabelIntoView(chart, position);
 
-            expect(getSeriesRect(chart)).toEqual(seriesRect);
-            expect(getTrackExtent(chart, position)).toEqual(track);
             expect(findLongLabelNode(chart, position).datum.textUntruncated).toBe(LONG_LABEL);
-            expect(getLongLabelExtent(chart, position).far).toBeLessThanOrEqual(track.near + 0.5);
+            expect(getLongLabelExtent(chart, position).far).toBeLessThanOrEqual(
+                getTrackExtent(chart, position).near + 0.5
+            );
             expectTrackBetweenSeriesAndPaddingEdge(chart, position);
             if (position === 'left') {
                 await compareImageSnapshot(chart, ctx, {

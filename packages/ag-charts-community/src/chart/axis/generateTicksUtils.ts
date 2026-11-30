@@ -25,7 +25,6 @@ import {
     fitLabelTextAutoSize,
     fontWithSize,
     getMaxInnerRectSize,
-    getMinOuterRectSizeInto,
     hasRealChars,
     intervalCeil,
     intervalExtent,
@@ -338,49 +337,6 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     });
 
     return ticks;
-}
-
-/**
- * The label of each `domain` value that reaches furthest across the axis, fitted on one line to the room and
- * turned by `rotation` degrees. One line bounds any wrap of the same text, and leaves the band out of it.
- */
-export function findWidestLabelOnOneLine<S extends Scale<D, number, TickInterval<S>>, D>(
-    options: GenerateTicksOptions<S, D>,
-    rotation: number
-): TickDatum | undefined {
-    const { domain, label, isVertical, tickFormatter } = options;
-    const room = options.labelRoom ?? options.sizeLimit ?? Infinity;
-    const formatter = axisTickFormatter(label.enabled, false, domain, domain, 0, undefined, tickFormatter);
-    const fit = axisLabelFit(label, isVertical, room, Infinity, rotation, 'never');
-    const measurer = cachedTextMeasurer(label);
-    const outer = { width: 0, height: 0 };
-
-    let widest: TickDatum | undefined;
-    let widestExtent = -Infinity;
-    for (let i = 0; i < domain.length; i++) {
-        const tick = domain[i];
-        const inputText = formatter(false, tick, i);
-        const { text, fontSize } = fitLabelTextAutoSize(inputText, fit, label);
-        const tickLabel = toWrappedLabel(text) ?? inputText;
-        const textMetrics = measureFittedLabel(tickLabel, label, fontSize, measurer);
-        getMinOuterRectSizeInto(outer, rotation, textMetrics.width, textMetrics.height);
-        const extent = isVertical ? outer.width : outer.height;
-        if (extent <= widestExtent) continue;
-        widestExtent = extent;
-        const isTruncated = tickLabel !== inputText && isLabelTruncated(tickLabel);
-        widest = {
-            tick,
-            tickId: `reserved:${i}`,
-            tickLabel,
-            isPrimary: false,
-            index: i,
-            textUntruncated: isTruncated ? toPlainText(inputText) : undefined,
-            fontSize,
-            textMetrics,
-            translation: 0,
-        };
-    }
-    return widest;
 }
 
 function toWrappedLabel(text: NormalisedTextOrSegments): NormalisedTextOrSegments | null {

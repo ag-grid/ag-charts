@@ -988,7 +988,7 @@ export abstract class Axis<
         return { primaryTickCount, bbox };
     }
 
-    protected invalidateLayoutCache() {
+    private invalidateLayoutCache() {
         this.unzoomedTickLayoutCache = undefined;
         this.tickLayoutCache = undefined;
         this.tickLayout = undefined;
