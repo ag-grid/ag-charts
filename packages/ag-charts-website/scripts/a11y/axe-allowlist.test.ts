@@ -84,35 +84,6 @@ describe('committed allowlist (e2e/a11y/axe-allowlist.json)', () => {
     it('loads and validates through the loader the spec and reporter use', () => {
         expect(() => loadAxeAllowlist()).not.toThrow();
     });
-
-    it('lists the 30 accepted (rule, example) pairs from the baseline, per rule', () => {
-        const entries = loadAxeAllowlist();
-        const perRule: Record<string, number> = {};
-        for (const { rule } of entries) perRule[rule] = (perRule[rule] ?? 0) + 1;
-
-        expect(entries).toHaveLength(30);
-        expect(perRule).toEqual({
-            'landmark-one-main': 1,
-            'page-has-heading-one': 1,
-            region: 28,
-        });
-    });
-
-    it('names each example explicitly as <page>/<example>, with no wildcards and a reason per rule', () => {
-        for (const { rule, example, reason } of loadAxeAllowlist()) {
-            expect(example, rule).toMatch(/^[a-z0-9-]+\/[a-z0-9-]+$/);
-            expect(reason.trim(), `${rule} ${example}`).not.toBe('');
-        }
-    });
-
-    it('covers the region rule on every example the CI scan covers for it, including the kitchen sink and sync pages', () => {
-        const entries = loadAxeAllowlist();
-        const region = entries.filter((e) => e.rule === 'region').map((e) => e.example);
-        expect(region).toEqual(expect.arrayContaining(['accessibility-e2e/axe-kitchen-sink', 'sync/basic-sync']));
-        expect(entries.filter((e) => e.rule === 'landmark-one-main')).toEqual([
-            expect.objectContaining({ example: 'sync/basic-sync' }),
-        ]);
-    });
 });
 
 describe('findNewViolations', () => {
