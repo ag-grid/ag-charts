@@ -45,7 +45,7 @@ export interface ChartTypeHost<E extends ChartTypeEnv = ChartTypeEnv> extends Se
     readonly chartOptions: EnvType<E, 'chartOptions'>;
     getOptions(): AgChartOptions;
     getSeriesAreaPadding(): { top: number; right: number; bottom: number; left: number };
-    getCaptionText(): string;
+    getTitleText(): string;
     applySeries(
         host: SeriesHost<EnvType<E, 'series'>>,
         optSeries: AgChartOptions['series'],

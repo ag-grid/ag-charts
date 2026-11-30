@@ -3,6 +3,7 @@ import type {
     ClickWidgetEvent,
     DblClickWidgetEvent,
     DynamicContext,
+    ElementID,
     LabelFit,
     MouseWidgetEvent,
     NormalisedChartCaptionOptions,
@@ -15,6 +16,7 @@ import {
     RotatableText,
     Transformable,
     callWithContext,
+    createElementId,
     createId,
     fitLabelTextAutoSize,
     fontWithSize,
@@ -109,6 +111,11 @@ export class ChartCaption implements CaptionLike {
     private proxyText?: BoundedTextWidget;
     private lastProxyTextContent?: string;
 
+    get a11yTextId(): ElementID | undefined {
+        if (this.proxyText == null || !this.enabled || toPlainText(this.text) === '') return undefined;
+        return this.proxyText.id;
+    }
+
     constructor(
         private readonly ctx: DynamicContext<ChartRegistry>,
         private readonly key: AgCaptionType
@@ -189,6 +196,7 @@ export class ChartCaption implements CaptionLike {
         const { id: domManagerId } = this;
         if (this.proxyText == null) {
             this.proxyText = proxyInteractionService.createProxyElement({ type: 'text', domManagerId, where });
+            this.proxyText.id = createElementId();
             this.proxyText.addListener('contextmenu', (ev) => this.handleContextMenu(moduleCtx, ev));
             this.proxyText.addListener('click', (ev) => this.handleClick(moduleCtx, ev));
             this.proxyText.addListener('dblclick', (ev) => this.handleClick(moduleCtx, ev));

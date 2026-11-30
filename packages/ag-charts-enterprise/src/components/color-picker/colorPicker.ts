@@ -129,8 +129,8 @@ export class ColorPicker extends _ModuleSupport.AnchoredPopover<ColorPickerOptio
             );
             // There is nothing to apply until the colour changes.
             applyButton.setEnabled(false);
-            actionsRow.addChild(cancelButton);
             actionsRow.addChild(applyButton);
+            actionsRow.addChild(cancelButton);
             colorPicker.addChild(actionsRow);
         }
 

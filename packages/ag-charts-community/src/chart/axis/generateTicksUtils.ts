@@ -21,6 +21,7 @@ import {
     createIdsGenerator,
     dropFirstWhile,
     dropLastWhile,
+    fitLabelText,
     fitLabelTextAutoSize,
     fontWithSize,
     getMaxInnerRectSize,
@@ -82,7 +83,7 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     interval: AxisIntervalOptions<TScale> | undefined;
     minimumTimeGranularity?: AgTimeIntervalUnit;
     sizeLimit?: number;
-    /** Room across the axis for labels, net of ticks and scrollbars; set only when fitting. */
+    /** Room across the axis for labels, net of ticks and scrollbars. */
     labelRoom?: number;
     /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
     labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
@@ -236,8 +237,9 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             tickFormatter
         );
 
-        let maxWidth = isVertical ? sizeLimit : maxBandwidth;
-        let maxHeight = isVertical ? maxBandwidth : sizeLimit;
+        const room = options.labelRoom ?? sizeLimit;
+        let maxWidth = isVertical ? room : maxBandwidth;
+        let maxHeight = isVertical ? maxBandwidth : room;
 
         if (label.rotation != null && label.rotation !== 0) {
             const innerRect = getMaxInnerRectSize(label.rotation, maxWidth, maxHeight);
@@ -254,7 +256,6 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             textWrap: label.wrapping ?? 'never',
         };
 
-        const room = options.labelRoom ?? sizeLimit;
         const fitBounds = (fitLabel: ChartAxisLabel) => {
             const rotation = fitLabel.rotation ?? 0;
             const wrapping = fitLabel.wrapping ?? 'never';
@@ -264,6 +265,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             };
         };
         const fitOptions = isLabelFitEnabled(label) ? fitBounds(label) : undefined;
+        // A label the wrap cannot fit to its band is drawn on one line, so it still has to stop at the room.
+        const roomFit = Number.isFinite(room)
+            ? axisLabelFit(label, isVertical, room, Infinity, label.rotation ?? 0, 'never')
+            : undefined;
 
         for (let i = 0; i < rawTicks.length; i++) {
             const tick = rawTicks[i];
@@ -293,9 +298,9 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 ({ text: wrappedLabel, fontSize } = fitted);
             } else if (label.avoidCollisions) {
                 const wrapped = wrapTextOrSegments(inputText, wrapOptions);
-                wrappedLabel = wrapped === '' ? null : wrapped;
-                if (wrappedLabel === EllipsisChar) {
-                    wrappedLabel = null;
+                wrappedLabel = toWrappedLabel(wrapped);
+                if (wrappedLabel == null && roomFit != null) {
+                    wrappedLabel = toWrappedLabel(fitLabelText(inputText, roomFit, label));
                 }
             }
 
@@ -332,6 +337,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     });
 
     return ticks;
+}
+
+function toWrappedLabel(text: NormalisedTextOrSegments): NormalisedTextOrSegments | null {
+    return text === '' || text === EllipsisChar ? null : text;
 }
 
 export function isLabelFitEnabled(label: { maxWidth?: number; maxHeight?: number; minimumFontSize?: number }) {

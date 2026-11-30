@@ -17,19 +17,16 @@ export interface RoadmapQuarter<T> {
 /**
  * Group roadmap items into quarters of a year, in the order quarters first appear, with each quarter's
  * items ordered by status. The sort is stable, so items sharing a status keep their JSON order.
- * Items without a `year` belong to `fallbackYear`.
  *
  * Shared by `RoadmapBoard` and the markdown twin so both list items identically.
  */
 export function groupRoadmapByQuarter<T extends Pick<RoadmapItem, 'q' | 'year'> & { status: string }>(
-    items: T[],
-    fallbackYear: number
+    items: T[]
 ): RoadmapQuarter<T>[] {
     const byQuarter = new Map<string, RoadmapQuarter<T>>();
     for (const item of items) {
-        const year = item.year ?? fallbackYear;
-        const key = `${year}-${item.q}`;
-        const group = byQuarter.get(key) ?? { quarter: item.q, year, items: [] };
+        const key = `${item.year}-${item.q}`;
+        const group = byQuarter.get(key) ?? { quarter: item.q, year: item.year, items: [] };
         group.items.push(item);
         byQuarter.set(key, group);
     }

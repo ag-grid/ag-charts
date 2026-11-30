@@ -54,7 +54,7 @@ test.describe('annotation action buttons (showActionButtons)', () => {
     const { url } = toExamplePageUrl('annotations-e2e', 'action-buttons', 'vanilla');
 
     test.describe('colour picker', () => {
-        test('shows Cancel and Apply, with Apply disabled until the colour changes', async ({ page }) => {
+        test('shows Apply and Cancel, with Apply disabled until the colour changes', async ({ page }) => {
             await openColorPicker(page, url);
             const apply = page.locator(PICKER).getByRole('button', { name: 'Apply' });
             const cancel = page.locator(PICKER).getByRole('button', { name: 'Cancel' });
@@ -113,7 +113,7 @@ test.describe('annotation action buttons (showActionButtons)', () => {
     test.describe('settings dialog', () => {
         const dialog = (page: Page) => page.getByRole('dialog', { name: 'Annotation Settings' });
 
-        test('shows Cancel and Apply, with Apply disabled until a setting changes', async ({ page }) => {
+        test('shows Apply and Cancel, with Apply disabled until a setting changes', async ({ page }) => {
             await openSettings(page, url);
             const apply = dialog(page).getByRole('button', { name: 'Apply' });
 

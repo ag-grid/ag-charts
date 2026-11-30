@@ -93,6 +93,8 @@ interface ColorPickerOptions {
     hasMultiColorOption: boolean;
     onChange: (colorOpacity: string, color: string, opacity: number, isMultiColor: boolean) => void;
     onChangeHide: () => void;
+    /** Called as the picker opens; the function it returns puts back what a colour change overwrites beyond the colour. */
+    captureColor: () => () => void;
 }
 
 /**
@@ -385,8 +387,8 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         applyButton.setEnabled(false);
         cancelButton.addListener('click', () => this.cancel());
         applyButton.addListener('click', () => this.apply());
-        actions.addChild(cancelButton);
         actions.addChild(applyButton);
+        actions.addChild(cancelButton);
         this.applyButton = applyButton;
         return actions;
     }
@@ -398,6 +400,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         altText,
         onChange,
         onChangeHide,
+        captureColor,
         isMultiColor,
         hasMultiColorOption,
     }: ColorPickerOptions) {
@@ -425,6 +428,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
             const opening = { ...current };
             let settled = { ...opening };
             let opened = false;
+            let restoreColor = () => {};
             const changeColor = (
                 newColorOpacity: string,
                 newColor: string,
@@ -456,6 +460,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
                         // No history record to revert to while the dialog holds it back; restore this colour alone.
                         const { color: c = '', opacity: o = 1, isMultiColor: m = false } = settled;
                         if (c !== '') changeColor(toColorWithOpacity(c, o), c, o, m, true);
+                        restoreColor();
                         return;
                     }
                     onChangeHide();
@@ -463,6 +468,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
             });
             // A colour that was unset has been given the picker's default by now.
             settled = { ...current };
+            restoreColor = captureColor();
             opened = true;
         });
 

@@ -25,11 +25,6 @@ export interface BuildRoadmapMarkdownOptions {
     siteRoot?: string;
     /** Resolve an item's `./`-prefixed docs link — the site's `urlWithPrefix` bound to a framework. */
     resolveUrl: (url: string) => string;
-    /**
-     * Year for items without their own `year`. The page falls back to the current year via
-     * `new Date()`; passed in here so the generated markdown is deterministic for the build.
-     */
-    year: number;
     /** Site-wide frontmatter fields (product, related links, llms.txt) from the rendering site. */
     siteFrontmatter?: SiteFrontmatterFields;
 }
@@ -49,15 +44,14 @@ function formatLastUpdated(dateStr: string): string {
  * groups items by quarter exactly as `RoadmapBoard` does. The page's status filter is interactive;
  * here each item carries its status inline instead.
  *
- * Product-agnostic: the caller injects `productName`, `resolveUrl` and the year, so AG Grid,
- * AG Charts and AG Studio share this module.
+ * Product-agnostic: the caller injects `productName` and `resolveUrl`, so AG Grid, AG Charts and
+ * AG Studio share this module.
  */
 export function buildRoadmapMarkdown({
     roadmapData,
     productName,
     siteRoot,
     resolveUrl,
-    year,
     siteFrontmatter,
 }: BuildRoadmapMarkdownOptions): string {
     const document: string[] = [
@@ -80,7 +74,7 @@ export function buildRoadmapMarkdown({
     }
 
     // Same grouping and ordering as RoadmapBoard.
-    for (const group of groupRoadmapByQuarter(roadmapData.items, year)) {
+    for (const group of groupRoadmapByQuarter(roadmapData.items)) {
         document.push(`## Q${group.quarter} ${group.year}`);
         for (const item of group.items) {
             const title = item.link ? `[${item.title}](${toAbsoluteUrl(resolveUrl(item.link), siteRoot)})` : item.title;
