@@ -15,6 +15,7 @@ export {
     type UndocumentedChartOptions,
     type UndocumentedSeriesOptions,
     getBarSeriesContextNodeData,
+    getBarSeriesGapInsets,
     getSeriesLabelObstacles,
     isBarSeriesAggregating,
     withUndocumentedChartOptions,

@@ -4,6 +4,7 @@ import type { AgBarSeriesOptions, AgCartesianChartOptions, AgChartInstance } fro
 
 import {
     getBarSeriesContextNodeData,
+    getBarSeriesGapInsets,
     holdsBarDatumGroupIndex,
     isBarSeriesAggregating,
     withUndocumentedOptions,
@@ -362,21 +363,37 @@ describe('bar series gap', () => {
             return Math.max(above.start - below.end, below.start - above.end);
         };
 
-        it.each(['vertical', 'horizontal'] as const)(
-            '%s: AC6 a column with segments on both sides of the axis has no gap at the axis',
-            async (direction) => {
-                await open(stackOptions({ gaps: [0, 0, 0], direction, data: SIGNED_DATA }));
+        // Each SIGNED_DATA column has two segments on one side of the axis and one on the other. `sideGaps` is the
+        // pixels between the two that share a side, by column: half of each one's gap.
+        const SIGNED_GAPS = [
+            { gaps: [4, 4, 4], sideGaps: [4, 4, 4, 4] },
+            { gaps: [4, 0, 0], sideGaps: [0, 0, 2, 2] },
+            { gaps: [0, 4, 0], sideGaps: [2, 2, 2, 2] },
+            { gaps: [0, 0, 4], sideGaps: [2, 2, 0, 0] },
+            { gaps: [4, 0, 4], sideGaps: [2, 2, 2, 2] },
+        ];
+        const SIGNED_CASES: ((typeof SIGNED_GAPS)[number] & { direction: Direction; normalizedTo?: number })[] = [
+            ...SIGNED_GAPS.map((c) => ({ ...c, direction: 'vertical' as const })),
+            ...SIGNED_GAPS.map((c) => ({ ...c, direction: 'horizontal' as const })),
+            { ...SIGNED_GAPS[0], direction: 'vertical', normalizedTo: 100 },
+        ];
+
+        it.each(SIGNED_CASES)(
+            '$direction, gaps $gaps, normalizedTo $normalizedTo: AC6 a column with segments on both sides of the axis has no gap at the axis',
+            async ({ gaps, sideGaps, direction, normalizedTo }) => {
+                const signed = (g: number[]) => stackOptions({ gaps: g, direction, normalizedTo, data: SIGNED_DATA });
+                await open(signed([0, 0, 0]));
                 const base = [0, 1, 2, 3].map((c) => runsThrough(direction, c));
                 expect(base.map((r) => r.length)).toEqual([3, 3, 3, 3]);
 
-                await update(stackOptions({ gaps: [4, 4, 4], direction, data: SIGNED_DATA }));
+                await update(signed(gaps));
                 for (const [category, row] of SIGNED_DATA.entries()) {
                     const gapped = runsThrough(direction, category);
-                    // The only separation inside a side is its 4px; positive and negative segments meet at zero.
+                    // The only separation is inside a side; positive and negative segments meet at zero.
                     expect(
                         [...gapsBetween(gapped)].sort((a, b) => a - b),
                         `column ${category}`
-                    ).toEqual([0, 4]);
+                    ).toEqual([0, sideGaps[category]]);
                     expect(axisGapOf(gapped, row), `column ${category}`).toBe(0);
                     for (const positive of [true, false]) {
                         // Each side keeps its edge on the axis and its far end on its true value.
@@ -384,41 +401,10 @@ describe('bar series gap', () => {
                         expectInsetOf(
                             side,
                             sideOf(gapped, row, positive),
-                            side.map(() => 4),
+                            gapsOf(side, gaps, direction, positive),
                             direction,
                             positive
                         );
-                    }
-                }
-            }
-        );
-
-        it.each(['vertical', 'horizontal'] as const)(
-            '%s: a gap of 4 beside a gap of 0 across the axis leaves no gap there',
-            async (direction) => {
-                await open(stackOptions({ gaps: [0, 0, 0], direction, data: SIGNED_DATA }));
-                const base = [0, 1, 2, 3].map((c) => runsThrough(direction, c));
-
-                for (const gaps of [
-                    [4, 0, 0],
-                    [0, 4, 0],
-                    [0, 0, 4],
-                    [4, 0, 4],
-                ]) {
-                    await update(stackOptions({ gaps, direction, data: SIGNED_DATA }));
-                    for (const [category, row] of SIGNED_DATA.entries()) {
-                        const gapped = runsThrough(direction, category);
-                        expect(axisGapOf(gapped, row), `gaps ${gaps}, column ${category}`).toBe(0);
-                        for (const positive of [true, false]) {
-                            const side = sideOf(base[category], row, positive);
-                            expectInsetOf(
-                                side,
-                                sideOf(gapped, row, positive),
-                                gapsOf(side, gaps, direction, positive),
-                                direction,
-                                positive
-                            );
-                        }
                     }
                 }
             }
@@ -454,31 +440,6 @@ describe('bar series gap', () => {
             for (const category of [0, 1, 2, 3]) {
                 expect(runsThrough('vertical', category).at(-1)!.end).toBe(ctx.snapshot().height);
                 expect(runsThrough('vertical', category)[0].start).toBe(0);
-            }
-        });
-
-        it('a normalised stack with segments on both sides of the axis has no gap at the axis', async () => {
-            await open(stackOptions({ gaps: [0, 0, 0], normalizedTo: 100, data: SIGNED_DATA }));
-            const base = [0, 1, 2, 3].map((c) => runsThrough('vertical', c));
-
-            await update(stackOptions({ gaps: [4, 4, 4], normalizedTo: 100, data: SIGNED_DATA }));
-            for (const [category, row] of SIGNED_DATA.entries()) {
-                const gapped = runsThrough('vertical', category);
-                expect(
-                    [...gapsBetween(gapped)].sort((a, b) => a - b),
-                    `column ${category}`
-                ).toEqual([0, 4]);
-                expect(axisGapOf(gapped, row), `column ${category}`).toBe(0);
-                for (const positive of [true, false]) {
-                    const side = sideOf(base[category], row, positive);
-                    expectInsetOf(
-                        side,
-                        sideOf(gapped, row, positive),
-                        side.map(() => 4),
-                        'vertical',
-                        positive
-                    );
-                }
             }
         });
 
@@ -742,22 +703,38 @@ describe('bar series gap', () => {
             expect(gapped[1].end).toBe(bottom.end);
         });
 
-        it('a collapsed segment keeps its pick area, so hovering the empty space picks it', async () => {
+        it('a collapsed segment keeps its pick area: hover and click there pick it, and keyboard focus stops on it', async () => {
             await open(stackOptions({ gaps: [0, 0, 0], data: SMALL }));
             const base = fromBaseline(runsThrough('vertical', 0), 'vertical', true);
             const small = base[0];
 
-            await update(stackOptions({ gaps: [20, 20, 20], data: SMALL }));
+            const options = stackOptions({ gaps: [20, 20, 20], data: SMALL });
+            const clicked = collectClicks(options);
+            await update(options);
             const x = categoryCentre(ctx.snapshot(), 'vertical', 0);
-            await hoverAction(x, (small.start + small.end) / 2)(chart!);
+            // Off the middle of the slice: the zero-length clip sits there, and is hit even without the pick area.
+            const y = small.start + 2;
+            await hoverAction(x, y)(chart!);
             await waitForChartStability(chart!);
 
-            // Documents what happens today, pending a decision: the segment is not drawn, but its pick area is kept, so
-            // hovering the empty space where it was picks it.
+            // By design the segment is not drawn but keeps its pick area, so its value can still be reached.
             const { nodeData } = getBarSeriesContextNodeData(chart!, 0);
             expect(nodeData[0].clipBBox?.height).toBe(0);
             expect(nodeData[0].pickLength).toBeGreaterThan(0);
             expect(deproxy(chart!).ctx.highlightManager.getActiveHighlight()).toMatchObject({ yKey: 'a' });
+            const tooltip = document.querySelector('.ag-charts-tooltip');
+            expect(tooltip?.hasAttribute('data-presented-as-popover')).toBe(true);
+            expect(tooltip?.textContent).toMatch(/^A\s*1$/); // Series a's value in column A.
+
+            await clickAction(x, y)(chart!);
+            expect(clicked).toEqual(['a']);
+
+            // Focus steps off the collapsed segment to the series above it, and back onto it.
+            await tabIntoChart(chart!);
+            await pressKey(chart!, 'ArrowDown');
+            expect(getSeriesAreaFocus(chart!)).toEqual({ seriesIndex: 1, datumIndex: 0 });
+            await pressKey(chart!, 'ArrowUp');
+            expect(getSeriesAreaFocus(chart!)).toEqual({ seriesIndex: 0, datumIndex: 0 });
         });
     });
 
@@ -1109,21 +1086,6 @@ describe('bar series gap', () => {
 
         const aggregating = () => isBarSeriesAggregating(chart!, 0);
 
-        /**
-         * The drawn bucket nodes of a series with how far each edge was pulled in, in pixels, from the clip against the
-         * segment before the inset. `top` and `bottom` are canvas edges.
-         */
-        const nodeInsets = (series: number) =>
-            getBarSeriesContextNodeData(chart!, series)
-                .nodeData.filter((d) => d.clipBBox != null && d.pickLength > 0)
-                .map(({ datumIndex, x, width, clipBBox, pickStart, pickLength }) => ({
-                    datumIndex,
-                    x,
-                    width,
-                    top: Math.round((clipBBox!.y - pickStart) * 1000) / 1000,
-                    bottom: Math.round((pickStart + pickLength - clipBBox!.y - clipBBox!.height) * 1000) / 1000,
-                }));
-
         const value = (row: Row, series: number) => Number(row[KEYS[series]]);
 
         /** The end inset from the top datum's row: half the gap if a later series has a same-sign value there, else 0. */
@@ -1141,7 +1103,12 @@ describe('bar series gap', () => {
          * below it has a value of the same sign. The bucket's start is the lowest start of its rows, which sits on the
          * baseline when any row has no neighbour.
          */
-        function expectedStart(rows: Row[], xs: number[], series: number, node: ReturnType<typeof nodeInsets>[number]) {
+        function expectedStart(
+            rows: Row[],
+            xs: number[],
+            series: number,
+            node: ReturnType<typeof getBarSeriesGapInsets>[number]
+        ) {
             const sign = Math.sign(value(rows[node.datumIndex], series));
             const covered: Row[] = [];
             for (let r = Math.max(0, node.datumIndex - 40); r < Math.min(rows.length, node.datumIndex + 40); r++) {
@@ -1227,7 +1194,7 @@ describe('bar series gap', () => {
 
                 const seen = new Set<string>();
                 for (const series of [0, 1, 2]) {
-                    const insets = nodeInsets(series);
+                    const insets = getBarSeriesGapInsets(chart!, series);
                     expect(insets.length).toBeGreaterThan(0);
                     for (const node of insets) {
                         const { datumIndex, top, bottom } = node;
@@ -1246,7 +1213,7 @@ describe('bar series gap', () => {
 
                 if (skew === 'isolatedDuplicateKeys') {
                     // A bucket holds each repeated key, with both rows of its group, and is inset like any other.
-                    const buckets = nodeInsets(1);
+                    const buckets = getBarSeriesGapInsets(chart!, 1);
                     for (const duplicate of DUPLICATE_ROWS) {
                         expect(
                             buckets.some((n) => xs[duplicate] >= n.x - 1e-6 && xs[duplicate] <= n.x + n.width + 1e-6),

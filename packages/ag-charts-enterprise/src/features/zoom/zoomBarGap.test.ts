@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgBarSeriesOptions, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
 import {
     getBarSeriesContextNodeData,
+    getBarSeriesGapInsets,
     isBarSeriesAggregating,
     scrollAction,
     setupMockCanvas,
@@ -36,14 +37,11 @@ describe('bar gap when zooming', () => {
         } as AgCartesianChartOptions;
     }
 
-    /** How far, in pixels, each segment is pulled in from the segment it had before the gap, at each edge. */
+    /** The [top, bottom] inset of each drawn segment. */
     function insets(seriesIndex: number) {
-        return getBarSeriesContextNodeData(chart!, seriesIndex)
-            .nodeData.filter((d) => d.clipBBox != null && d.pickLength > 0 && d.clipBBox.height > 0)
-            .map((d) => [
-                Math.round((d.clipBBox!.y - d.pickStart) * 1000) / 1000,
-                Math.round((d.pickStart + d.pickLength - d.clipBBox!.y - d.clipBBox!.height) * 1000) / 1000,
-            ]);
+        return getBarSeriesGapInsets(chart!, seriesIndex)
+            .filter((d) => d.drawnHeight > 0)
+            .map((d) => [d.top, d.bottom]);
     }
 
     function height(seriesIndex: number) {

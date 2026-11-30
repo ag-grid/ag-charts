@@ -210,6 +210,24 @@ export function getBarSeriesContextNodeData(chartOrProxy: ChartOrProxy<any>, ind
     return context as BarSeriesContextNodeData;
 }
 
+/**
+ * How far, in pixels, the gap pulls each canvas edge of a vertical bar in from the segment before the inset, for every
+ * node with such a segment. A collapsed bar is included, with a `drawnHeight` of 0.
+ */
+export function getBarSeriesGapInsets(chartOrProxy: ChartOrProxy<any>, index = 0) {
+    const round = (pixels: number) => Math.round(pixels * 1000) / 1000;
+    return getBarSeriesContextNodeData(chartOrProxy, index)
+        .nodeData.filter((d) => d.clipBBox != null && d.pickLength > 0)
+        .map(({ datumIndex, x, width, clipBBox, pickStart, pickLength }) => ({
+            datumIndex,
+            x,
+            width,
+            drawnHeight: clipBBox!.height,
+            top: round(clipBBox!.y - pickStart),
+            bottom: round(pickStart + pickLength - clipBBox!.y - clipBBox!.height),
+        }));
+}
+
 // The context a bar series builds its nodes from is private; it holds the aggregation filter while data is aggregated.
 interface BarAggregationHost {
     nodeDatumContext?: { dataAggregationFilter?: unknown };
