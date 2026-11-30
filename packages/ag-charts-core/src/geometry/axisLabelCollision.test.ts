@@ -283,4 +283,20 @@ describe('radial axis labels', () => {
         hideCollidingRadialNumberLabels(spaced, 40);
         expect(visible(spaced).length).toBeLessThan(visible(loose).length);
     });
+
+    // Three 80×14 labels 30px apart, so neighbours overlap by 50px.
+    const overlapping = (): RadialAxisLabel[] =>
+        [0, 30, 60].map((x) => ({ x, y: 0, hidden: false, box: { x: x - 40, y: -7, width: 80, height: 14 } }));
+    it.each([
+        ['category', hideCollidingRadialCategoryLabels],
+        ['number', hideCollidingRadialNumberLabels],
+    ])('lets %s labels overlap by up to a negative threshold and no further', (_, hide) => {
+        const within = overlapping();
+        hide(within, -60);
+        expect(visible(within)).toEqual([0, 1, 2]);
+
+        const beyond = overlapping();
+        hide(beyond, -20);
+        expect(visible(beyond)).not.toEqual([0, 1, 2]);
+    });
 });

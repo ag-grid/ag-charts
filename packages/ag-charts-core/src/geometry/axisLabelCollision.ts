@@ -14,12 +14,17 @@ export function tickLabelSpacing(threshold: number | undefined, rotation: number
  */
 function labelBoxCollides(other: BoxBounds, { x, y, width, height }: BoxBounds, spacing: number): boolean {
     if (spacing >= 0) return boxCollides(other, x, y, width + spacing, height + spacing);
-    const overlapX = Math.min(x + width, other.x + other.width) - Math.max(x, other.x);
-    const overlapY = Math.min(y + height, other.y + other.height) - Math.max(y, other.y);
+    return overlapsBeyond(other, { x, y, width, height }, -spacing);
+}
+
+/** True when two boxes overlap by more than `allowance`, measured along the direction they are apart in. */
+function overlapsBeyond(a: BoxBounds, b: BoxBounds, allowance: number): boolean {
+    const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
     if (overlapX <= 0 || overlapY <= 0) return false;
     const apartAlongX =
-        Math.abs(x + width / 2 - other.x - other.width / 2) >= Math.abs(y + height / 2 - other.y - other.height / 2);
-    return (apartAlongX ? overlapX : overlapY) > -spacing;
+        Math.abs(a.x + a.width / 2 - b.x - b.width / 2) >= Math.abs(a.y + a.height / 2 - b.y - b.height / 2);
+    return (apartAlongX ? overlapX : overlapY) > allowance;
 }
 
 /** Boxes colliding with an earlier one at `spacing`, counted up to `limit`. */
@@ -176,6 +181,7 @@ function radialLabelsCollide(prev: RadialAxisLabel, next: RadialAxisLabel, thres
 
     const a = prev.box!;
     const b = next.box!;
+    if (threshold != null && threshold < 0) return overlapsBeyond(a, b, -threshold);
     const grow = threshold == null ? 0 : threshold / 2;
     return boxCollides(
         { x: a.x - grow, y: a.y - grow, width: a.width + grow * 2, height: a.height + grow * 2 },
