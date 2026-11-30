@@ -124,15 +124,22 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         const anchors = this.resolvedAnchors;
         const sole = anchors.length === 1;
         const positionedCandidates: PositionedLabelCandidate[] = [];
-        let text: NormalisedTextOrSegments | undefined;
+        let firstText: NormalisedTextOrSegments | undefined;
+        const { chosen } = this;
+        const drawn = this.measureLabel();
+        // The label is laid out at each other placement to measure it there, as its text is fitted to each one's room.
+        let laidOut = chosen;
         this.candidateIndices.clear();
         for (let index = 0; index < anchors.length; index++) {
-            const fitted = this.footprintAt(index);
-            if (fitted == null) continue;
-            const { footprint } = fitted;
+            if (index !== chosen && index !== laidOut) {
+                this.layoutLabel(index);
+                laidOut = index;
+            }
+            const measured = index === chosen ? drawn : this.measureLabel();
+            if (measured == null) continue;
+            const { footprint, text } = measured;
             const { width, height } = footprint;
-            // The drawn placement may have no text to fit, while a fallback does.
-            text ??= fitted.text;
+            firstText ??= text;
             const box = { x: footprint.x - seriesRect.x, y: footprint.y - seriesRect.y, width, height };
             // Already the rotated footprint, so it carries no rotation for the engine to inflate it by again.
             const candidate: PositionedLabelCandidate = {
@@ -144,13 +151,15 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             this.candidateIndices.set(candidate, index);
             positionedCandidates.push(candidate);
         }
+        if (laidOut !== chosen) this.layoutLabel(chosen);
 
         const [first] = positionedCandidates;
-        if (first == null || text == null) return;
+        if (first == null || firstText == null) return;
         return {
             point: { x: 0, y: 0, size: 0 },
             label: {
-                text: this.drawnText() ?? text,
+                // The drawn placement may have no text to fit, while a fallback does.
+                text: drawn?.text ?? firstText,
                 width: first.box.width,
                 height: first.box.height,
             },
@@ -193,14 +202,9 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         return { x: box.x - seriesRect.x, y: box.y - seriesRect.y, width: box.width, height: box.height };
     }
 
-    /** The label is laid out at another placement to measure it there, as its text is fitted to each one's room. */
-    private footprintAt(index: number): { footprint: BBox; text: NormalisedTextOrSegments } | undefined {
-        const { chosen, labelNode } = this;
-        if (index !== chosen) this.layoutLabel(index);
+    private measureLabel(): { footprint: BBox; text: NormalisedTextOrSegments } | undefined {
         const text = this.drawnText();
-        const fitted = text == null ? undefined : { footprint: Transformable.toCanvas(labelNode), text };
-        if (index !== chosen) this.layoutLabel(chosen);
-        return fitted;
+        return text == null ? undefined : { footprint: Transformable.toCanvas(this.labelNode), text };
     }
 
     private drawnText(): NormalisedTextOrSegments | undefined {
