@@ -3391,7 +3391,7 @@ describe('DataModel', () => {
                 { x: Date.parse('2024-01-15T09:00:00Z'), y: 1 },
                 { x: Date.parse('2024-01-15T10:00:00Z'), y: 2 },
             ];
-            const { dataSet, sources } = dataSetSources(initialData, ISO_SCOPE);
+            const { dataSet, sources } = dataSetSources(initialData, [ISO_SCOPE]);
 
             const processed = model.processData(sources)!;
             const keys = processed.keys[0].get(ISO_SCOPE)!;
