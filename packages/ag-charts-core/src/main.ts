@@ -185,6 +185,7 @@ export * from './dom/dragInterpreter';
 export * from './dom/focusIndicator';
 export * from './dom/focusSwapChain';
 export * from './dom/globalsProxy';
+export { mapKeyboardEventToAction } from './dom/keyBindings';
 export { hasNoModifiers } from './dom/keynavUtil';
 export * from './dom/longTapInterpreter';
 export * from './dom/perWindowRegistry';

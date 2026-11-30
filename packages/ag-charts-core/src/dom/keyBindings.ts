@@ -1,4 +1,4 @@
-import { entries } from 'ag-charts-core';
+import { entries } from '../data/iterators';
 
 type KeyModifiers = {
     readonly ctrlOrMeta?: boolean;

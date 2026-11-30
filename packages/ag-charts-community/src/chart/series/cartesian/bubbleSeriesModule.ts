@@ -43,7 +43,7 @@ export const BUBBLE_SCATTER_COLOR_SCALE_THEME: Operation | WithThemeParams<AgCol
     fills: {
         $if: [
             { $isPackageType: 'enterprise' },
-            { $map: [{ color: { $value: '$1' } }, { $palette: 'divergingColors' }] },
+            { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },
             undefined,
         ],
     },

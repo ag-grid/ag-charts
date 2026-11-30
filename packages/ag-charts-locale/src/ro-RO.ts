@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_RO_RO: Record<string, string> = {
     ariaLabelAnnotation: '${description}, adnotare ${type}',
     ariaLabelAnnotationRange: '${start} până la ${end}',
     ariaLabelMovingAnnotation: 'Se mută adnotarea',
+    ariaAnnounceAnnotationUndo: 'Anulare, ${description}',
+    ariaAnnounceAnnotationRedo: 'Refacere, ${description}',
     ariaLabelAnnotationsToolbar: 'Adnotări',
     ariaLabelColor: 'Culoare',
     ariaLabelColorPicker: 'Selector de culoare',

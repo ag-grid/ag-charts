@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_FA_IR: Record<string, string> = {
     ariaLabelAnnotation: '${description}، حاشیه‌نویسی ${type}',
     ariaLabelAnnotationRange: '${start} تا ${end}',
     ariaLabelMovingAnnotation: 'در حال جابه‌جایی حاشیه‌نویسی',
+    ariaAnnounceAnnotationUndo: 'واگرد، ${description}',
+    ariaAnnounceAnnotationRedo: 'ازنو، ${description}',
     ariaLabelAnnotationsToolbar: 'یادداشت‌ها',
     ariaLabelColor: 'رنگ',
     ariaLabelColorPicker: 'انتخاب‌گر رنگ',

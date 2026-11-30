@@ -10,14 +10,14 @@ const scenarios = [
     {
         name: 'CartesianChart only',
         import: '{ CartesianChartModule }',
-        srcLimit: '105 kB',
-        distLimit: '104 kB',
+        srcLimit: '106 kB',
+        distLimit: '105 kB',
     },
     {
         name: 'PolarChart only',
         import: '{ PolarChartModule }',
-        srcLimit: '90 kB',
-        distLimit: '89 kB',
+        srcLimit: '91 kB',
+        distLimit: '90 kB',
     },
 ];
 
