@@ -10,7 +10,7 @@ import {
 } from '../../aggregateFunctions';
 import type { AggregatePropertyDefinition, GroupedData, PropertyId, Scoped } from '../../dataModel';
 import { DataModel } from '../../dataModel';
-import type { PropertyDefinition } from '../../dataModelTypes';
+import type { DataModelOptions, PropertyDefinition } from '../../dataModelTypes';
 import { DataSet } from '../../dataSet';
 import {
     accumulateGroup as actualAccumulateGroup,
@@ -209,4 +209,15 @@ export function verifyDomain(
     if (expected.count !== undefined) {
         expect(data.input.count).toBe(expected.count);
     }
+}
+
+// Fixture factories
+export function createDataModel<Grouped extends boolean | undefined = undefined>(opts: DataModelOptions<any, Grouped>) {
+    return new DataModel<any, any, Grouped>(opts, testLogger);
+}
+
+/** A DataSet of `data` and the single-scope sources map that holds it. */
+export function dataSetSources<T>(data: T[], scope = 'test') {
+    const dataSet = new DataSet(data, testLogger);
+    return { dataSet, sources: new Map([[scope, dataSet]]) };
 }
