@@ -4,7 +4,6 @@ import {
     FONT_SIZE_RATIO,
     GLOW_THEME_DEFAULTS,
     ITEM_PADDING_THEME_DEFAULTS,
-    LABEL_OVERFLOW_DEFAULTS,
     PART_WHOLE_HIGHLIGHT_STYLE,
     PLACED_LABEL_BOXING_DEFAULTS,
     SERIES_GLOW_BUCKETS,
@@ -34,7 +33,8 @@ export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
         },
         calloutLabel: {
             ...PLACED_LABEL_BOXING_DEFAULTS('outside'),
-            ...LABEL_OVERFLOW_DEFAULTS,
+            wrapping: 'on-space',
+            truncate: true,
             enabled: true,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
@@ -47,7 +47,8 @@ export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
         },
         sectorLabel: {
             ...PLACED_LABEL_BOXING_DEFAULTS('inside'),
-            ...LABEL_OVERFLOW_DEFAULTS,
+            wrapping: 'on-space',
+            truncate: false,
             enabled: true,
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             fontSize: { $ref: 'seriesLabelFontSize' },

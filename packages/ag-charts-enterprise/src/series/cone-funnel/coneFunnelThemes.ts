@@ -4,8 +4,6 @@ import {
     FILL_PATTERN_SINGLE_DEFAULTS,
     ITEM_GLOW_BUCKETS,
     LABEL_BOXING_DEFAULTS,
-    LABEL_OVERFLOW_ALWAYS_SHOW,
-    LABEL_OVERFLOW_DEFAULTS,
     NEAREST_TOOLTIP_THEME,
     SAFE_FILLS_OPERATION,
     SELECTION_LINE_DASH_STATES,
@@ -53,7 +51,8 @@ export const CONE_FUNNEL_SERIES_THEME: ExtensibleSeriesTheme<'cone-funnel'> = {
         glow: { enabled: false, fillOpacity: 0.4, blur: 2, spread: 4 },
         label: {
             ...LABEL_BOXING_DEFAULTS,
-            ...LABEL_OVERFLOW_DEFAULTS,
+            wrapping: 'on-space',
+            truncate: false,
             enabled: true,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
@@ -62,7 +61,7 @@ export const CONE_FUNNEL_SERIES_THEME: ExtensibleSeriesTheme<'cone-funnel'> = {
             color: { $ref: 'textColor' },
             collision: {
                 threshold: 4,
-                alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW,
+                alwaysShow: false,
             },
             placement: 'start-center',
             spacing: 4,

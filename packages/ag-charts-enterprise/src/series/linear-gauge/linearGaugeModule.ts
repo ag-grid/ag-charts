@@ -77,7 +77,7 @@ const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
             minimumFontSize: FONT_SIZE.SMALL,
             spacing: 18,
             wrapping: 'on-space',
-            truncate: true,
+            truncate: false,
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside', 'chartBackgroundColor'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside', 'foregroundColor'),
         },

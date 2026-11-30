@@ -10,6 +10,7 @@ import {
     createSceneGeometrySampler,
     deproxy,
     expectSceneTrajectory,
+    getSeriesOptions,
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
@@ -156,6 +157,18 @@ describe('RadialGaugeSeries', () => {
 
             chart = deproxy(AgCharts.createGauge(options));
             await compare();
+        });
+
+        it.each([
+            [12, 12],
+            [30, 18],
+        ])('resolves the label minimumFontSize for fontSize %i to %i', async (fontSize, minimumFontSize) => {
+            const options: AgRadialGaugeOptions = { ...EXAMPLE_OPTIONS, label: { enabled: true, fontSize } };
+            prepareEnterpriseTestOptions(options);
+
+            chart = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(chart);
+            expect(getSeriesOptions<AgRadialGaugeOptions>(chart).label?.minimumFontSize).toBe(minimumFontSize);
         });
     });
 

@@ -41,11 +41,11 @@ export const HEATMAP_SERIES_THEME: ExtensibleSeriesTheme<'heatmap'> = {
             fontFamily: { $ref: 'seriesLabelFontFamily' },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             wrapping: 'on-space',
-            truncate: true,
+            truncate: false,
             textAlign: 'center',
             verticalAlign: 'middle',
         },
-        itemPadding: 3,
+        itemPadding: 2,
         tooltip: SERIES_TOOLTIP_THEME,
         colorScale: {
             fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },

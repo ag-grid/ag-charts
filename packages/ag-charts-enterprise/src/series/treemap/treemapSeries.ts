@@ -250,7 +250,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const cached = node.groupTitle;
         if (cached?.width === bbox.width && cached.height === bbox.height) return cached.title;
 
-        const box = this.styledLabel(node, this.groupLabelOptions(), TextNodeTag.Primary).box;
+        const box = this.styledLabel(node, this.options.group.label, TextNodeTag.Primary).box;
         const title = this.fitGroupTitle(labelValue, bbox, padding, box);
         node.groupTitle = { width: bbox.width, height: bbox.height, title };
         return title;
@@ -263,7 +263,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         box: Required<PaddingOptions>
     ): GroupTitle | undefined {
         const heightRatioThreshold = 3;
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
         const { fontSize, maxHeight = Infinity } = label;
         const floorFontSize = resolveMinimumFontSize(label.minimumFontSize, fontSize);
         const heightCap = bbox.height / heightRatioThreshold;
@@ -298,12 +298,6 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         );
         const bandHeight = Math.max(labelHeight, Math.min(Math.max(natural.height, fontSize), height));
         return { ...fitted, bandHeight, box };
-    }
-
-    /** Group headers are a single line that truncates unless the user configures their fit. */
-    private groupLabelOptions(): TreemapLabelOptions {
-        const { label } = this.options.group;
-        return { ...label, wrapping: label.wrapping ?? 'never', truncate: label.truncate ?? true };
     }
 
     private getNodePadding(node: TreemapNode, bbox: BBox) {
@@ -1091,7 +1085,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const title = this.groupTitle(node, bbox);
         if (title == null) return;
         const { padding } = this.options.group;
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
         const { box } = title;
         const boxWidth = box.left + box.right;
         const room = {
@@ -1177,7 +1171,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     }
 
     private writeGroupTitle({ node, fit }: TreemapPlacedLabelDatum, placed: PlacedLabel<unknown>) {
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
         const { anchor } = placed.candidate as TreemapLabelCandidate;
         node.label = this.labelLayout(
             label,

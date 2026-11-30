@@ -53,20 +53,20 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             color: { $ref: 'chartBackgroundColor' },
             truncate: true,
-            wrapping: 'never',
+            wrapping: 'on-space',
             spacing: 2,
         },
         secondaryLabel: {
             ...LABEL_BOXING_DEFAULTS,
             enabled: true,
             fontFamily: { $ref: 'seriesLabelFontFamily' },
-            fontSize: { $rem: [FONT_SIZE_RATIO.SMALLEST, 'seriesLabelFontSize'] },
+            fontSize: { $rem: [FONT_SIZE_RATIO.SMALLER, 'seriesLabelFontSize'] },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
-            minimumFontSize: { $rem: [7 / BASE_FONT_SIZE, 'seriesLabelFontSize'] },
+            minimumFontSize: { $rem: [9 / BASE_FONT_SIZE, 'seriesLabelFontSize'] },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             color: { $ref: 'chartBackgroundColor' },
-            truncate: true,
-            wrapping: 'never',
+            truncate: false,
+            wrapping: 'on-space',
         },
         innerLabels: {
             $apply: {
@@ -80,7 +80,7 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             },
         },
         gap: 2,
-        padding: 3,
+        padding: 2,
         glow: NEUTRAL_GLOW_THEME_DEFAULTS,
         highlight: withFollowedGlowThemeDefaults(
             {

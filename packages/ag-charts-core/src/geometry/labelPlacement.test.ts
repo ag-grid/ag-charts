@@ -2939,18 +2939,14 @@ describe('resolveLabelFit', () => {
     });
 
     it.each([
-        [undefined, false, 'ellipsis'],
-        [undefined, true, 'ellipsis'],
         [true, false, 'ellipsis'],
+        [true, true, 'ellipsis'],
         [false, false, undefined],
         [false, true, 'hide'],
-    ] as const)(
-        'resolves truncate:%s with collision avoidance %s against a default to truncate to %s',
-        (truncate, hideOnOverflow, expected) => {
-            const fit = resolveLabelFit({ wrapping: 'on-space', truncate }, hideOnOverflow, true);
-            expect(fit?.overflowStrategy).toBe(expected);
-        }
-    );
+    ] as const)('resolves truncate:%s with collision avoidance %s to %s', (truncate, hideOnOverflow, expected) => {
+        const fit = resolveLabelFit({ wrapping: 'on-space', truncate }, hideOnOverflow);
+        expect(fit?.overflowStrategy).toBe(expected);
+    });
 });
 
 describe('resolveAlwaysLabelFit', () => {

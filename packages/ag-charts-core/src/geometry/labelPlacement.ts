@@ -87,38 +87,26 @@ export interface LabelFitOptions {
 /**
  * Resolves the label-surface fit fields to an engine {@link LabelFit}, mapping the public `truncate`
  * boolean onto the internal overflow strategy:
- *  - `truncate: true`, or `defaultToTruncate` while `truncate` is unset → `'ellipsis'`: the bound is applied and overflow truncates with an ellipsis.
- *  - `truncate` unset + `hideOnOverflow` → `'hide'`: the bound is applied and the label hides if it overflows.
- *  - otherwise → a fit is produced only when `wrapping` or `minimumFontSize` is set (so wrap and font
- *    reduction apply on their own); with none of the three the full text renders unbounded, as before.
+ *  - `truncate: true` → `'ellipsis'`: the bound is applied and overflow truncates with an ellipsis.
+ *  - otherwise, with `hideOnOverflow` → `'hide'`: the bound is applied and the label hides if it overflows.
+ *  - otherwise → a fit is produced only when `wrapping` or `minimumFontSize` is set; with none of the
+ *    three the full text renders unbounded.
  *
- * `maxWidth`/`maxHeight` alone never activate a fit, so series carrying only a `maxWidth` default stay
- * unbounded exactly as before.
- *
- * @param defaultToTruncate When `truncate` is unset, ellipsise on overflow rather than hide. Used by
- * inside-marker labels, which are bound to the marker box and must never vanish when the text overruns it.
+ * `maxWidth`/`maxHeight` alone never activate a fit.
  */
-export function resolveLabelFit(
-    fit: LabelFitOptions,
-    hideOnOverflow = false,
-    defaultToTruncate = false
-): LabelFit | undefined {
-    const overflowStrategy = resolveOverflowStrategy(fit.truncate, hideOnOverflow, defaultToTruncate);
+export function resolveLabelFit(fit: LabelFitOptions, hideOnOverflow = false): LabelFit | undefined {
+    const overflowStrategy = resolveOverflowStrategy(fit.truncate, hideOnOverflow);
     if (overflowStrategy == null && fit.wrapping == null && fit.minimumFontSize == null) return undefined;
     return toLabelFit(fit, overflowStrategy);
 }
 
 /** The {@link resolveLabelFit} policy for a label that is always fitted, whether or not it opted in. */
 export function resolveAlwaysLabelFit(fit: LabelFitOptions, hideOnOverflow = false): LabelFit {
-    return toLabelFit(fit, resolveOverflowStrategy(fit.truncate, hideOnOverflow, false));
+    return toLabelFit(fit, resolveOverflowStrategy(fit.truncate, hideOnOverflow));
 }
 
-function resolveOverflowStrategy(
-    truncate: boolean | undefined,
-    hideOnOverflow: boolean,
-    defaultToTruncate: boolean
-): OverflowStrategy | undefined {
-    if (truncate ?? defaultToTruncate) return 'ellipsis';
+function resolveOverflowStrategy(truncate: boolean | undefined, hideOnOverflow: boolean): OverflowStrategy | undefined {
+    if (truncate) return 'ellipsis';
     return hideOnOverflow ? 'hide' : undefined;
 }
 
