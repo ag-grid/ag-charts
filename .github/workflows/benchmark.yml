@@ -632,17 +632,16 @@ jobs:
     # The `benchmarks` section of the PR report comment (tools/benchmark/pr-benchmark-section.js):
     # the latest result in full, runs in progress, and a row per earlier run. These jobs check out
     # the default branch, never the PR head, so no PR code runs with `pull-requests: write` or
-    # `packages: read` (the shared pr-report-comment action installs @ag-grid/dev-prompts). They
-    # read, update and rewrite the section, so one PR's writes queue behind each other.
+    # `packages: read` (the shared pr-report-comment action installs @ag-grid/dev-prompts).
+    # Runs on one PR can write the section at the same time. There is no concurrency group (a newly
+    # queued job would cancel a pending one, losing its update): each job re-reads and merges until
+    # its own update is live.
     pr-comment-start:
         runs-on: ubuntu-24.04
         timeout-minutes: 10
         needs: resolve
         if: github.event_name == 'issue_comment' && github.event.issue.pull_request
         continue-on-error: true
-        concurrency:
-            group: benchmark-pr-comment-${{ github.event.issue.number }}
-            cancel-in-progress: false
         permissions:
             contents: read
             pull-requests: write
@@ -656,9 +655,18 @@ jobs:
                       .github/actions
                       tools/benchmark
 
+            - name: Install the PR report module
+              id: pr-report
+              uses: ./.github/actions/pr-report-comment
+              with:
+                  pr_number: ${{ github.event.issue.number }}
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+                  install_only: 'true'
+
             - name: Write benchmarks section (running)
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               env:
+                  PR_REPORT_MODULE: ${{ steps.pr-report.outputs.module_path }}
                   RUN_ID: ${{ github.run_id }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
                   COMMENT_BODY: ${{ github.event.comment.body }}
@@ -666,24 +674,20 @@ jobs:
               with:
                   script: |
                       const path = require('node:path');
+                      const { pathToFileURL } = require('node:url');
+                      if (!process.env.PR_REPORT_MODULE) {
+                        core.warning('The PR report module is not installed; benchmarks section not updated.');
+                        return;
+                      }
                       const section = require(path.join(process.env.GITHUB_WORKSPACE, 'tools/benchmark/pr-benchmark-section.js'));
-                      const comments = await github.paginate(github.rest.issues.listComments, {
+                      await section.writeSection({
+                        change: section.buildChange({ mode: 'start', env: process.env }),
+                        github,
                         ...context.repo,
-                        issue_number: context.issue.number,
-                        per_page: 100,
+                        issueNumber: context.issue.number,
+                        prReport: await import(pathToFileURL(process.env.PR_REPORT_MODULE).href),
+                        log: { info: core.info, warning: core.warning },
                       });
-                      section.writeFragment({
-                        mode: 'start',
-                        comments,
-                        env: process.env,
-                        outDir: path.join(process.env.RUNNER_TEMP, 'pr-sections'),
-                      });
-
-            - name: Upsert benchmarks section
-              uses: ./.github/actions/pr-report-comment
-              with:
-                  pr_number: ${{ github.event.issue.number }}
-                  github_token: ${{ secrets.GITHUB_TOKEN }}
 
     # Runs however the run ended (a failed resolve, a cancel), so a run never stays "running".
     pr-comment-finish:
@@ -692,9 +696,6 @@ jobs:
         needs: [check-permissions, resolve, build, benchmark, report, pr-comment-start]
         if: always() && github.event_name == 'issue_comment' && github.event.issue.pull_request && needs.check-permissions.outputs.allowed == 'true'
         continue-on-error: true
-        concurrency:
-            group: benchmark-pr-comment-${{ github.event.issue.number }}
-            cancel-in-progress: false
         permissions:
             contents: read
             issues: write # the reaction on the /benchmarks comment
@@ -717,10 +718,18 @@ jobs:
                   name: benchmark-results
                   path: ${{ runner.temp }}/benchmark-results
 
+            - name: Install the PR report module
+              id: pr-report
+              uses: ./.github/actions/pr-report-comment
+              with:
+                  pr_number: ${{ github.event.issue.number }}
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+                  install_only: 'true'
+
             - name: Write benchmarks section (result)
-              id: section
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               env:
+                  PR_REPORT_MODULE: ${{ steps.pr-report.outputs.module_path }}
                   RUN_ID: ${{ github.run_id }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
                   COMMENT_BODY: ${{ github.event.comment.body }}
@@ -735,21 +744,28 @@ jobs:
               with:
                   script: |
                       const path = require('node:path');
+                      const { pathToFileURL } = require('node:url');
                       const section = require(path.join(process.env.GITHUB_WORKSPACE, 'tools/benchmark/pr-benchmark-section.js'));
-                      const comments = await github.paginate(github.rest.issues.listComments, {
-                        ...context.repo,
-                        issue_number: context.issue.number,
-                        per_page: 100,
-                      });
-                      const outcome = section.writeFragment({
-                        mode: 'finish',
-                        comments,
-                        env: process.env,
-                        outDir: path.join(process.env.RUNNER_TEMP, 'pr-sections'),
-                      });
-                      core.info(`Benchmarks ${outcome.summary}`);
+                      const change = section.buildChange({ mode: 'finish', env: process.env });
+                      core.info(`Benchmarks ${change.outcome.summary}`);
+                      if (process.env.PR_REPORT_MODULE) {
+                        try {
+                          await section.writeSection({
+                            change,
+                            github,
+                            ...context.repo,
+                            issueNumber: context.issue.number,
+                            prReport: await import(pathToFileURL(process.env.PR_REPORT_MODULE).href),
+                            log: { info: core.info, warning: core.warning },
+                          });
+                        } catch (e) {
+                          core.warning(`Could not update the benchmarks section: ${e.message}`);
+                        }
+                      } else {
+                        core.warning('The PR report module is not installed; benchmarks section not updated.');
+                      }
                       // 🚀 when a comparison was produced, whatever it found; 😕 when the run failed or was cancelled.
-                      const compared = process.env.REPORT_RESULT === 'success' && outcome.status !== 'error';
+                      const compared = process.env.REPORT_RESULT === 'success' && change.outcome.status !== 'error';
                       try {
                         await github.rest.reactions.createForIssueComment({
                           ...context.repo,
@@ -759,9 +775,3 @@ jobs:
                       } catch (e) {
                         core.warning(`Could not react to the /benchmarks comment: ${e.message}`);
                       }
-
-            - name: Upsert benchmarks section
-              uses: ./.github/actions/pr-report-comment
-              with:
-                  pr_number: ${{ github.event.issue.number }}
-                  github_token: ${{ secrets.GITHUB_TOKEN }}

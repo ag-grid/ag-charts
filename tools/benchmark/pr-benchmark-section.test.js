@@ -6,14 +6,14 @@ const test = require('node:test');
 
 const {
     MAX_HISTORY,
-    SECTION_FILE,
+    buildChange,
     finishRun,
     parseScope,
     readState,
     renderFragment,
     runOutcome,
     startRun,
-    writeFragment,
+    writeSection,
 } = require('./pr-benchmark-section');
 
 /** The `benchmarks` section of a PR, as the `/benchmarks` start and finish jobs write it across runs. */
@@ -41,17 +41,8 @@ const running = (runId, startedAt = new Date(NOW).toISOString()) => ({
 });
 
 /** The PR comment the shared action would hold for this fragment, as far as `readState` reads it. */
-function reportComment(fragment, type = 'Bot') {
-    return { user: { type }, body: `<!-- pr-report -->\n\n<details>\n${fragment}\n</details>\n` };
-}
-
-function withTempDir(fn) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-benchmark-section-'));
-    try {
-        return fn(dir);
-    } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
-    }
+function reportComment(fragment, type = 'Bot', id = 1) {
+    return { id, user: { type }, body: `<!-- pr-report -->\n\n<details>\n${fragment}\n</details>\n` };
 }
 
 test('parseScope reads the example names from the first line of a /benchmarks comment', () => {
@@ -170,74 +161,170 @@ test('with no finished run yet the heading has no status, so the summary has no 
     assert.equal(heading, '## Benchmarks: running (all examples)');
 });
 
-test('writeFragment records a run at start and its comparison at finish', () =>
-    withTempDir((dir) => {
-        const outDir = path.join(dir, 'pr-sections');
-        const comparisonJson = path.join(dir, 'browser-benchmark.json');
-        const comparisonLog = path.join(dir, 'browser-benchmark.log');
-        fs.writeFileSync(comparisonJson, JSON.stringify({ notable: [], excluded: [], errors: [] }));
-        fs.writeFileSync(comparisonLog, 'Comparing base vs. head\n┌───┐\n');
-        const env = {
-            RUN_ID: '46404399951',
-            RUN_URL: 'https://github.com/o/r/actions/runs/46404399951',
-            COMMENT_BODY: '/benchmarks high-perf-bar\n<!-- multica-agent -->\n',
-            HEAD_SHA: '705c0067ee0123456789',
-            BASE_LABEL: 'merge-base 0291867be6 (latest)',
+const SUCCESS = {
+    RESOLVE_RESULT: 'success',
+    BUILD_RESULT: 'success',
+    BENCHMARK_RESULT: 'success',
+    REPORT_RESULT: 'success',
+};
+const runEnv = (runId, extra = {}) => ({
+    RUN_ID: String(runId),
+    RUN_URL: `https://github.com/o/r/actions/runs/${runId}`,
+    COMMENT_BODY: '/benchmarks high-perf-bar\n<!-- multica-agent -->\n',
+    HEAD_SHA: '705c0067ee0123456789',
+    BASE_LABEL: 'merge-base 0291867be6 (latest)',
+    ...extra,
+});
+
+/** A comparison report on disk, as the `benchmark-results` artifact holds it, for the duration of `fn`. */
+async function withComparison(fn, comparison = { notable: [], excluded: [], errors: [] }) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-benchmark-section-'));
+    try {
+        const files = {
+            COMPARISON_JSON: path.join(dir, 'browser-benchmark.json'),
+            COMPARISON_LOG: path.join(dir, 'browser-benchmark.log'),
         };
-        const fragmentPath = path.join(outDir, SECTION_FILE);
+        fs.writeFileSync(files.COMPARISON_JSON, JSON.stringify(comparison));
+        fs.writeFileSync(files.COMPARISON_LOG, 'Comparing base vs. head\n┌───┐\n');
+        return await fn(files);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
 
-        assert.equal(writeFragment({ mode: 'start', comments: [], env, outDir, now: NOW }), null);
-        const started = fs.readFileSync(fragmentPath, 'utf8');
-        assert.match(started, /^## Benchmarks: running \(<code>high-perf-bar<\/code>\)/);
-
-        const outcome = writeFragment({
-            mode: 'finish',
-            comments: [reportComment(started)],
-            env: {
-                ...env,
-                RESOLVE_RESULT: 'success',
-                BUILD_RESULT: 'success',
-                BENCHMARK_RESULT: 'success',
-                REPORT_RESULT: 'success',
-                COMPARISON_JSON: comparisonJson,
-                COMPARISON_LOG: comparisonLog,
-            },
-            outDir,
-            now: NOW + HOUR,
+/**
+ * A PR with one report comment, and stand-ins for the GitHub client and the shared pr-report module:
+ * an upsert replaces the comment with the section's content. `onUpsert` runs after each write, to play
+ * a concurrent writer.
+ */
+function fakePr({ onUpsert = () => {} } = {}) {
+    const pr = { comments: [], writes: 0, warnings: [] };
+    const github = {
+        rest: { issues: { listComments: 'listComments' } },
+        paginate: async () => pr.comments.map((c) => ({ ...c })),
+    };
+    const prReport = {
+        parseFragment: (_file, raw) => {
+            const [heading, ...rest] = raw.split('\n');
+            return { id: 'benchmarks', order: '40', title: heading, content: rest.join('\n') };
+        },
+        upsertSections: async ({ sections }) => {
+            pr.comments = [reportComment(sections[0].content)];
+            pr.writes++;
+            onUpsert(pr);
+            return { outcome: 'written', overflowed: [] };
+        },
+    };
+    const write = (change) =>
+        writeSection({
+            change,
+            github,
+            owner: 'o',
+            repo: 'r',
+            issueNumber: 1,
+            prReport,
+            sleep: async () => {},
+            log: { info: () => {}, warning: (m) => pr.warnings.push(m) },
         });
-        assert.deepEqual(outcome, { status: 'ok', summary: 'no notable regressions' });
-        const done = fs.readFileSync(fragmentPath, 'utf8');
-        assert.match(done, /^## \[ok\] Benchmarks: no notable regressions \(<code>high-perf-bar<\/code>\)\n/);
+    pr.state = () => readState(pr.comments);
+    return { pr, write };
+}
+
+test('a start then a finish leave the run as the latest result, with its comparison', () =>
+    withComparison(async (files) => {
+        const { pr, write } = fakePr();
+        assert.equal(await write(buildChange({ mode: 'start', env: runEnv(5), now: NOW })), true);
+        assert.match(pr.comments[0].body, /⏱️ \*\*Running:\*\* \[run 5\]/);
+
+        const change = buildChange({ mode: 'finish', env: { ...runEnv(5), ...SUCCESS, ...files }, now: NOW + HOUR });
+        assert.deepEqual(change.outcome, { status: 'ok', summary: 'no notable regressions' });
+        assert.equal(await write(change), true);
+        const state = pr.state();
+        assert.deepEqual(state.running, []);
+        assert.equal(state.latest.runId, 5);
+        assert.equal(state.latest.headSha, '705c0067ee0123456789');
+        assert.equal(state.latest.report, 'Comparing base vs. head\n┌───┐\n');
         assert.match(
-            done,
+            pr.comments[0].body,
             /head `705c0067ee` · against merge-base 0291867be6 \(latest\) · finished 2026-11-30 13:00 UTC/
         );
-        assert.match(done, /```\nComparing base vs\. head\n┌───┐\n```/);
-        assert.doesNotMatch(done, /Running:/);
+        assert.equal(pr.writes, 2);
     }));
 
-test('writeFragment reports a run whose report job left no comparison as failed, without a table', () =>
-    withTempDir((dir) => {
-        const outDir = path.join(dir, 'pr-sections');
-        const outcome = writeFragment({
-            mode: 'finish',
-            comments: [],
-            env: {
-                RUN_ID: '7',
-                RUN_URL: 'https://example.test/runs/7',
-                COMMENT_BODY: '/benchmarks no-such-example',
-                RESOLVE_RESULT: 'failure',
-                BUILD_RESULT: 'skipped',
-                BENCHMARK_RESULT: 'skipped',
-                REPORT_RESULT: 'skipped',
-                COMPARISON_JSON: path.join(dir, 'missing.json'),
+test('a finish whose report job left no comparison is a failure, shown without a table', async () => {
+    const { pr, write } = fakePr();
+    const change = buildChange({
+        mode: 'finish',
+        env: {
+            ...runEnv(7, { COMMENT_BODY: '/benchmarks no-such-example', HEAD_SHA: '' }),
+            RESOLVE_RESULT: 'failure',
+            BUILD_RESULT: 'skipped',
+            BENCHMARK_RESULT: 'skipped',
+            REPORT_RESULT: 'skipped',
+            COMPARISON_JSON: '/no/such/file.json',
+        },
+        now: NOW,
+    });
+    assert.deepEqual(change.outcome, { status: 'error', summary: 'failed in the resolve job' });
+    await write(change);
+    assert.match(pr.comments[0].body, /❌ Benchmarks failed in the resolve job\./);
+    assert.match(pr.comments[0].body, /head — · against/);
+    assert.doesNotMatch(pr.comments[0].body, /```/);
+});
+
+test('a change that is already live is not written again (a re-run of the job)', () =>
+    withComparison(async (files) => {
+        const { pr, write } = fakePr();
+        const change = buildChange({ mode: 'finish', env: { ...runEnv(5), ...SUCCESS, ...files }, now: NOW });
+        await write(change);
+        await write(change);
+        assert.equal(pr.writes, 1);
+    }));
+
+test('applying the same change twice gives the same state, so retrying writers converge', () =>
+    withComparison((files) => {
+        const start = buildChange({ mode: 'start', env: runEnv(6), now: NOW });
+        const finish = buildChange({ mode: 'finish', env: { ...runEnv(5), ...SUCCESS, ...files }, now: NOW });
+        let state = startRun(empty(), running(4), NOW);
+        state = start.apply(finish.apply(state));
+        assert.deepEqual(start.apply(state), state);
+        assert.deepEqual(finish.apply(state), state);
+        assert.equal(start.reflected(state) && finish.reflected(state), true);
+    }));
+
+test('a start that arrives after its run finished does not list the run as running again', () => {
+    const state = finishRun(empty(), finished(5), NOW);
+    assert.deepEqual(startRun(state, running(5), NOW).running, []);
+});
+
+test('an update a concurrent writer overwrote is merged into what that writer left, so neither is lost', () =>
+    withComparison(async (files) => {
+        // Another run's start read the comment before this write and lands its stale copy after it.
+        const other = buildChange({ mode: 'start', env: runEnv(9, { COMMENT_BODY: '/benchmarks' }), now: NOW });
+        let collided = false;
+        const { pr, write } = fakePr({
+            onUpsert: (p) => {
+                if (collided) return;
+                collided = true;
+                p.comments = [reportComment(renderFragment(other.apply(empty())))];
             },
-            outDir,
-            now: NOW,
         });
-        assert.deepEqual(outcome, { status: 'error', summary: 'failed in the resolve job' });
-        const fragment = fs.readFileSync(path.join(outDir, SECTION_FILE), 'utf8');
-        assert.match(fragment, /^## \[error\] Benchmarks: failed in the resolve job \(<code>no-such-example<\/code>\)/);
-        assert.match(fragment, /head — · finished/);
-        assert.doesNotMatch(fragment, /```/);
+        const mine = buildChange({ mode: 'finish', env: { ...runEnv(5), ...SUCCESS, ...files }, now: NOW });
+        assert.equal(await write(mine), true);
+        const state = pr.state();
+        assert.equal(state.latest.runId, 5);
+        assert.deepEqual(
+            state.running.map((r) => r.runId),
+            [9]
+        );
+        assert.equal(pr.writes, 2);
+    }));
+
+test('the writer gives up, with a warning, when its update never stays live', () =>
+    withComparison(async (files) => {
+        const { pr, write } = fakePr({ onUpsert: (p) => (p.comments = []) });
+        const change = buildChange({ mode: 'finish', env: { ...runEnv(5), ...SUCCESS, ...files }, now: NOW });
+        assert.equal(await write(change), false);
+        assert.equal(pr.writes, 6);
+        assert.match(pr.warnings[0], /could not confirm/);
     }));

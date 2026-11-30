@@ -1,6 +1,7 @@
 /**
  * The `benchmarks` section of the consolidated PR report comment (`<!-- pr-report -->`), written by
- * the `/benchmarks` jobs in .github/workflows/benchmark.yml through .github/actions/pr-report-comment.
+ * the `/benchmarks` jobs in .github/workflows/benchmark.yml with the shared pr-report.mjs module that
+ * .github/actions/pr-report-comment installs.
  *
  * The section shows the latest finished run in full, any runs still in progress, and a one-line row
  * for each earlier run. That history only lives in the comment, so the section carries its own state
@@ -10,7 +11,6 @@
  */
 
 const fs = require('node:fs');
-const path = require('node:path');
 
 const SECTION_FILE = '40-benchmarks.md';
 const REPORT_MARKER = '<!-- pr-report -->';
@@ -49,7 +49,8 @@ function parseScope(commentBody) {
  * person's comment cannot plant a state.
  */
 function readState(comments) {
-    for (const comment of comments ?? []) {
+    const oldestFirst = [...(comments ?? [])].sort((a, b) => a.id - b.id);
+    for (const comment of oldestFirst) {
         if (comment?.user?.type !== 'Bot') continue;
         const body = String(comment.body ?? '');
         if (!body.trimStart().startsWith(REPORT_MARKER)) continue;
@@ -80,13 +81,20 @@ function dropExpiredRunning(running, now) {
     return running.filter((r) => now - Date.parse(r.startedAt) < RUNNING_EXPIRY_MS);
 }
 
-/** Record a run that has started. A run already recorded (a re-run of its jobs) is replaced. */
+const hasFinished = (state, runId) => state.latest?.runId === runId || state.history.some((r) => r.runId === runId);
+
+/**
+ * Record a run that has started. A run already listed (a re-run of its jobs) is replaced in place, and
+ * one that has already finished is not listed again, so applying the same start twice changes nothing.
+ */
 function startRun(state, run, now = Date.now()) {
-    const running = dropExpiredRunning(
-        state.running.filter((r) => r.runId !== run.runId),
-        now
-    );
-    return { ...state, running: [...running, run] };
+    const running = dropExpiredRunning(state.running, now);
+    if (hasFinished(state, run.runId)) return { ...state, running: running.filter((r) => r.runId !== run.runId) };
+    const index = running.findIndex((r) => r.runId === run.runId);
+    return {
+        ...state,
+        running: index === -1 ? [...running, run] : running.map((r, i) => (i === index ? run : r)),
+    };
 }
 
 /**
@@ -210,25 +218,32 @@ function readReport(file) {
     return file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
+const sameEntry = (a, b) => a != null && JSON.stringify(a) === JSON.stringify(b);
+const withoutReport = ({ report: _report, ...rest }) => rest;
+
 /**
- * Write the section fragment for the `start` or `finish` of the current run into `outDir`, and return
- * the run's outcome (`null` on start). `env` carries the workflow values; `comments` are the PR's.
+ * The update one job makes to the section, fixed when the job starts so every attempt applies the same
+ * change: `apply` merges it into whatever state is live, and `reflected` says whether the live state
+ * already holds it. `outcome` is the run's verdict (`null` on start). `env` carries the workflow values.
  */
-function writeFragment({ mode, comments, env, outDir, now = Date.now() }) {
+function buildChange({ mode, env, now = Date.now() }) {
     const run = {
         runId: Number(env.RUN_ID),
         url: env.RUN_URL,
         scope: parseScope(env.COMMENT_BODY),
         headSha: env.HEAD_SHA || '',
     };
-    const state = readState(comments);
-    let next;
-    let outcome = null;
     if (mode === 'start') {
-        next = startRun(state, { ...run, startedAt: new Date(now).toISOString() }, now);
-    } else if (mode === 'finish') {
+        const started = { ...run, startedAt: new Date(now).toISOString() };
+        return {
+            outcome: null,
+            apply: (state) => startRun(state, started, now),
+            reflected: (state) => state.running.some((r) => sameEntry(r, started)) || hasFinished(state, started.runId),
+        };
+    }
+    if (mode === 'finish') {
         const comparison = readComparison(env.COMPARISON_JSON);
-        outcome = runOutcome(
+        const outcome = runOutcome(
             {
                 resolve: env.RESOLVE_RESULT,
                 build: env.BUILD_RESULT,
@@ -238,28 +253,88 @@ function writeFragment({ mode, comments, env, outDir, now = Date.now() }) {
             comparison
         );
         const report = comparison ? readReport(env.COMPARISON_LOG) : '';
-        next = finishRun(
-            state,
-            {
-                ...run,
-                baseLabel: env.BASE_LABEL || '',
-                finishedAt: new Date(now).toISOString(),
-                ...outcome,
-                ...(report ? { report } : {}),
-            },
-            now
-        );
-    } else {
-        throw new Error(`pr-benchmark-section: unknown mode ${JSON.stringify(mode)}`);
+        const finished = {
+            ...run,
+            baseLabel: env.BASE_LABEL || '',
+            finishedAt: new Date(now).toISOString(),
+            ...outcome,
+            ...(report ? { report } : {}),
+        };
+        return {
+            outcome,
+            apply: (state) => finishRun(state, finished, now),
+            // A run that finished later may already have moved this one into the history.
+            reflected: (state) =>
+                sameEntry(state.latest, finished) || state.history.some((r) => sameEntry(r, withoutReport(finished))),
+        };
     }
-    fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(path.join(outDir, SECTION_FILE), renderFragment(next));
-    return outcome;
+    throw new Error(`pr-benchmark-section: unknown mode ${JSON.stringify(mode)}`);
+}
+
+/**
+ * Merge `change` into the PR's `benchmarks` section until the live comment holds it. Other runs of
+ * this workflow write the same section at the same time, so each attempt re-reads the live state and
+ * merges into it; the shared action's own check compares exact content, which another writer's merge
+ * changes, so success is judged here by whether this job's change is present. `prReport` is the shared
+ * pr-report.mjs module. Returns true once the change is confirmed.
+ */
+async function writeSection({
+    change,
+    github,
+    owner,
+    repo,
+    issueNumber,
+    prReport,
+    log = { info: () => {}, warning: () => {} },
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    maxAttempts = 6,
+    settleMs = 4000,
+}) {
+    const liveState = async () =>
+        readState(
+            await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: issueNumber,
+                per_page: 100,
+            })
+        );
+
+    for (let attempt = 1; ; attempt++) {
+        const state = await liveState();
+        if (change.reflected(state)) {
+            log.info(`benchmarks section: up to date (after ${attempt - 1} write(s)).`);
+            return true;
+        }
+        if (attempt > maxAttempts) break;
+        const section = prReport.parseFragment(SECTION_FILE, renderFragment(change.apply(state)));
+        const result = await prReport.upsertSections({
+            github,
+            owner,
+            repo,
+            issueNumber,
+            sections: [section],
+            maxAttempts: 1,
+            settleMs,
+            // Its "could not confirm" is expected when another writer merged in; this loop judges success.
+            log: { info: log.info, warning: log.info },
+            sleep,
+        });
+        if (result?.overflowed?.includes(section.id)) {
+            log.warning('benchmarks section: too large for the PR report comment; replaced by a notice.');
+            return false;
+        }
+        // Spread the retries of writers that collided, so they stop overwriting each other.
+        await sleep(Math.round(500 * attempt * (1 + Math.random())));
+    }
+    log.warning(`benchmarks section: could not confirm this run's update after ${maxAttempts} writes.`);
+    return false;
 }
 
 module.exports = {
     MAX_HISTORY,
     SECTION_FILE,
+    buildChange,
     finishRun,
     parseScope,
     readState,
@@ -267,5 +342,5 @@ module.exports = {
     runOutcome,
     startRun,
     verdictFromComparison,
-    writeFragment,
+    writeSection,
 };
