@@ -759,8 +759,7 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
     async function createLongLabelChart({ position, axis, scrollbar, stacked }: LongLabelCase) {
         const vertical = isVerticalPosition(position);
         const categoryKey = vertical ? 'y' : 'x';
-        // Untruncated, so the long label needs more room than the axis is granted.
-        const label = vertical ? { truncate: false } : { rotation: 90, truncate: false };
+        const label = vertical ? {} : { rotation: 90 };
         const axes: Record<string, any> = {
             [categoryKey]: { type: 'category', position, label, ...axis },
         };
@@ -1037,7 +1036,10 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
     });
 
     it('keeps the track outside the series area when the axis is thinner than the scrollbar', async () => {
-        const chart = await createLongLabelChart({ position: 'left', axis: { thickness: 4 } });
+        const chart = await createLongLabelChart({
+            position: 'left',
+            axis: { thickness: 4, label: { truncate: false } },
+        });
 
         await scrollLongLabelIntoView(chart, 'left');
         findLongLabelNode(chart, 'left');
