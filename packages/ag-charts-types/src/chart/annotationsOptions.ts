@@ -167,7 +167,7 @@ export interface AgAnnotationMagnet extends Toggleable {
 export interface AgAnnotationsOptions extends Toggleable {
     /** The options for the axes buttons */
     axesButtons?: AgAnnotationAxesButtons;
-    /** When annotations show their axis labels and shading, for each type that sets no `axisLabel.visible` of its own. */
+    /** When annotations drawn or restored from now on show their axis labels and shading, for each type that sets no `axisLabel.visible` of its own. */
     axisLabel?: AgAnnotationAxisLabelVisibility;
     /** Configuration for snapping annotation points to the values of the nearest datum. */
     magnet?: AgAnnotationMagnet;

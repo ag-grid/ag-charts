@@ -44,10 +44,11 @@ const font: WithThemeParams<TextOptions> = {
 const background = { fill: { $ref: 'annotationColor' }, fillOpacity: 0.2 } as const;
 
 // The shading of the axes matches the annotations' backgrounds, which are denser than the default.
-const axes = { axisShading: { fillOpacity: background.fillOpacity } } as const;
+const axes = { axisLabel: { color: 'white' }, axisShading: { fillOpacity: background.fillOpacity } } as const;
 
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
+    ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'annotationColor' },
     handle: { ...handle },
@@ -62,6 +63,7 @@ const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
 
 const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     ...stroke,
+    ...axes,
     background: { ...background },
     handle: { ...handle },
     text: { ...lineText },
@@ -106,9 +108,9 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
 
     // Fibonnaccis
-    'fibonacci-retracement': { ...fibonacci, ...axes },
+    'fibonacci-retracement': { ...fibonacci },
 
-    'fibonacci-retracement-trend-based': { ...fibonacci, ...axes },
+    'fibonacci-retracement-trend-based': { ...fibonacci },
 
     // Texts
     callout: {
@@ -170,15 +172,12 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Measurers
     'date-range': {
         ...measurer,
-        ...axes,
     },
     'price-range': {
         ...measurer,
-        ...axes,
     },
     'date-price-range': {
         ...measurer,
-        ...axes,
     },
     'quick-date-price-range': {
         ...axes,

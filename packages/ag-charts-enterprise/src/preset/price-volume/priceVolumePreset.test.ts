@@ -1012,7 +1012,7 @@ describe('priceVolumePreset', () => {
         });
     });
 
-    describe('annotation axes (AG-12118)', () => {
+    describe('annotation axes', () => {
         const data = getStockData().slice(0, 40);
         // Both dates are before the clocks change in London, so their labels carry no hour.
         const [start, end] = [

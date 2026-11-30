@@ -2588,16 +2588,11 @@ describe('Annotations', () => {
                 String([...(group as Group).children()].find((c) => c instanceof Text)?.text)
             );
 
+        const visibleShading = () =>
+            findSceneNodes(chart, (node) => node.name === 'AnnotationSelectionAxisShading' && node.visible) as Rect[];
+
         // The depth of the narrowest shading, which is that of the y axis.
-        const shadingDepth = () =>
-            Math.min(
-                ...(
-                    findSceneNodes(
-                        chart,
-                        (node) => node.name === 'AnnotationSelectionAxisShading' && node.visible
-                    ) as any[]
-                ).map((node) => node.width as number)
-            );
+        const shadingDepth = () => Math.min(...visibleShading().map((node) => node.width));
 
         const updateOptions = async (options: object) => {
             await chart.update(prepareEnterpriseTestOptions({ ...options, initialState: undefined }) as never);
@@ -2616,7 +2611,7 @@ describe('Annotations', () => {
         const yAxisLabelRects = () => {
             const { x: left } = getSeriesRect(chart);
             return visibleAxisLabels()
-                .map((group) => [...(group as Group).children()].find((c) => c instanceof Rect) as any)
+                .map((group) => [...(group as Group).children()].find((c) => c instanceof Rect) as Rect)
                 .filter((rect) => rect.x + rect.width / 2 < left);
         };
         const yAxisLabelWidths = (): number[] => yAxisLabelRects().map((rect) => rect.width);
@@ -3025,34 +3020,27 @@ describe('Annotations', () => {
                 }
             );
 
-            const shading = () =>
-                findSceneNodes(
-                    chart,
-                    (node) => node.name === 'AnnotationSelectionAxisShading' && node.visible
-                ) as any[];
-            // The y axis's shading is the narrower of the two.
-            const yDepth = () => Math.min(...shading().map((node) => node.width));
             const { x: left, y: top, width, height } = getSeriesRect(chart);
 
             await clickDatum(LINE_BODY.x, LINE_BODY.y);
-            expect(shading()).toHaveLength(2);
+            expect(visibleShading()).toHaveLength(2);
             await compare();
 
             // Dragging the end handle from 75 labels it with values of many digits, such as 43.2171.
             const end = { x: left + width * 0.8, y: top + height * 0.25 };
             await mouseDownAction(end.x, end.y)(chart);
-            const depths = [yDepth()];
+            const depths = [shadingDepth()];
             const labelWidths = [yAxisLabelWidths()];
             for (const dy of [7, 33, 61, 12, 90]) {
                 await hoverAction(end.x, end.y + dy)(chart);
                 await waitForChartStability(chart);
-                depths.push(yDepth());
+                depths.push(shadingDepth());
 
                 labelWidths.push(yAxisLabelWidths());
 
                 // The labels of the y axis fit within its shading.
                 for (const rect of yAxisLabelRects()) {
-                    expect(rect.x).toBeGreaterThanOrEqual(Math.min(...shading().map((node) => node.x)) - 0.5);
+                    expect(rect.x).toBeGreaterThanOrEqual(Math.min(...visibleShading().map((node) => node.x)) - 0.5);
                 }
             }
             await mouseUpAction(end.x, end.y + 90)(chart);
