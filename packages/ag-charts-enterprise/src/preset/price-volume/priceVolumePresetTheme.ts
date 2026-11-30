@@ -43,6 +43,9 @@ const font: WithThemeParams<TextOptions> = {
 
 const background = { fill: { $ref: 'annotationColor' }, fillOpacity: 0.2 } as const;
 
+// The shading of the axes matches the annotations' backgrounds, which are denser than the default.
+const axes = { axisShading: { fillOpacity: background.fillOpacity } } as const;
+
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
@@ -69,6 +72,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Lines
     line: {
         ...stroke,
+        ...axes,
         handle: { ...handle },
         text: { ...lineText },
     },
@@ -88,25 +92,28 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Channels
     'disjoint-channel': {
         ...stroke,
+        ...axes,
         background: { ...background },
         handle: { ...handle },
         text: { ...lineText },
     },
     'parallel-channel': {
         ...stroke,
+        ...axes,
         background: { ...background },
         handle: { ...handle },
         text: { ...lineText },
     },
 
     // Fibonnaccis
-    'fibonacci-retracement': { ...fibonacci },
+    'fibonacci-retracement': { ...fibonacci, ...axes },
 
-    'fibonacci-retracement-trend-based': { ...fibonacci },
+    'fibonacci-retracement-trend-based': { ...fibonacci, ...axes },
 
     // Texts
     callout: {
         ...stroke,
+        ...axes,
         ...font,
         color: { $ref: 'textColor' },
         handle: { ...handle },
@@ -115,6 +122,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     comment: {
         ...font,
+        ...axes,
         color: 'white',
         fontWeight: 700,
         handle: { ...handle },
@@ -122,6 +130,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     note: {
         ...font,
+        ...axes,
         color: { $ref: 'annotationTextboxTextColor' },
         fill: { $ref: 'annotationColor' },
         stroke: { $ref: 'chartBackgroundColor' },
@@ -136,20 +145,24 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     text: {
         ...font,
+        ...axes,
         handle: { ...handle },
     },
 
     // Shapes
     arrow: {
         ...stroke,
+        ...axes,
         handle: { ...handle },
         text: { ...lineText },
     },
     'arrow-up': {
+        ...axes,
         fill: { $palette: 'up.fill' },
         handle: { ...handle, stroke: { $ref: 'annotationColor' } },
     },
     'arrow-down': {
+        ...axes,
         fill: { $palette: 'down.fill' },
         handle: { ...handle, stroke: { $ref: 'annotationColor' } },
     },
@@ -157,14 +170,18 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Measurers
     'date-range': {
         ...measurer,
+        ...axes,
     },
     'price-range': {
         ...measurer,
+        ...axes,
     },
     'date-price-range': {
         ...measurer,
+        ...axes,
     },
     'quick-date-price-range': {
+        ...axes,
         up: {
             ...stroke,
             fill: { $ref: 'annotationColor' },
