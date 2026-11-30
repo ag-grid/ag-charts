@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_UK_UA: Record<string, string> = {
     ariaLabelAnnotation: '${description}, анотація ${type}',
     ariaLabelAnnotationRange: 'від ${start} до ${end}',
     ariaLabelMovingAnnotation: 'Переміщення анотації',
+    ariaAnnounceAnnotationUndo: 'Скасувати, ${description}',
+    ariaAnnounceAnnotationRedo: 'Повторити, ${description}',
     ariaLabelAnnotationsToolbar: 'Анотації',
     ariaLabelColor: 'Колір',
     ariaLabelColorPicker: 'Вибір кольору',

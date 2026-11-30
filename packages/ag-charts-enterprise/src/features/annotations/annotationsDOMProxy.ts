@@ -9,6 +9,7 @@ import {
     type KeyboardWidgetEvent,
     ListWidget,
     createElementId,
+    mapKeyboardEventToAction,
 } from 'ag-charts-core';
 
 const ROOT_ID = 'annotations';
@@ -31,9 +32,9 @@ export interface AnnotationsDOMProxyListener {
     onBlur(): void;
     onActivate(id: string, sourceEvent: Event): void;
     onMoveKeyDown(sourceEvent: KeyboardEvent): void;
-    onMoveKeyUp(sourceEvent: KeyboardEvent): void;
     onMoveEnd(): void;
     onMoveBlur(): void;
+    onMoveHistoryStep(step: 'undo' | 'redo'): void;
 }
 
 /** The root owns the other widgets, so destroying it destroys them all. */
@@ -172,7 +173,6 @@ export class AnnotationsDOMProxy {
 
         const dom = new AnnotationsDOM(this.ctx);
         dom.mover.addListener('keydown', this.onMoveKeyDown);
-        dom.mover.addListener('keyup', ({ sourceEvent }) => this.listener.onMoveKeyUp(sourceEvent));
         dom.mover.addListener('blur', () => {
             if (this.movingId != null) this.listener.onMoveBlur();
         });
@@ -254,6 +254,13 @@ export class AnnotationsDOMProxy {
     }
 
     private readonly onMoveKeyDown = ({ sourceEvent }: KeyboardWidgetEvent<'keydown'>) => {
+        const action = mapKeyboardEventToAction(sourceEvent)?.name;
+        if (action === 'undo' || action === 'redo') {
+            this.listener.onMoveHistoryStep(action);
+            sourceEvent.preventDefault();
+            return;
+        }
+
         switch (sourceEvent.key) {
             case 'ArrowUp':
             case 'ArrowDown':
@@ -262,12 +269,14 @@ export class AnnotationsDOMProxy {
                 this.listener.onMoveKeyDown(sourceEvent);
                 break;
             case 'Escape':
-                this.listener.onMoveEnd();
-                break;
             case 'Enter':
             case ' ':
-                // TODO: the design leaves Space and Enter open while moving: firing an annotation click,
-                // or saving and returning to the toolbar. Ignore them until that is decided.
+                this.listener.onMoveEnd();
+                break;
+            case 'Tab':
+                // The toolbar is not before the mover in the DOM, so Shift+Tab would not reach it.
+                if (!sourceEvent.shiftKey) return;
+                this.listener.onMoveEnd();
                 break;
             default:
                 return;

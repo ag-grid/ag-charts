@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_HR_HR: Record<string, string> = {
     ariaLabelAnnotation: '${description}, oznaka ${type}',
     ariaLabelAnnotationRange: '${start} do ${end}',
     ariaLabelMovingAnnotation: 'Pomicanje oznake',
+    ariaAnnounceAnnotationUndo: 'Poništi, ${description}',
+    ariaAnnounceAnnotationRedo: 'Ponovi, ${description}',
     ariaLabelAnnotationsToolbar: 'Oznake',
     ariaLabelColor: 'Boja',
     ariaLabelColorPicker: 'Birač boja',

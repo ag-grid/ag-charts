@@ -47,6 +47,8 @@ export const AG_CHARTS_LOCALE_NB_NO: Record<string, string> = {
     ariaLabelAnnotation: '${description}, merknad ${type}',
     ariaLabelAnnotationRange: '${start} til ${end}',
     ariaLabelMovingAnnotation: 'Flytter merknad',
+    ariaAnnounceAnnotationUndo: 'Angre, ${description}',
+    ariaAnnounceAnnotationRedo: 'Gjør om, ${description}',
     ariaLabelAnnotationsToolbar: 'Notater',
     ariaLabelColor: 'Farge',
     ariaLabelColorPicker: 'Fargevelger',

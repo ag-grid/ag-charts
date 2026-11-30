@@ -46,6 +46,8 @@ export const AG_CHARTS_LOCALE_SR_LATN_RS: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotacija ${type}',
     ariaLabelAnnotationRange: '${start} do ${end}',
     ariaLabelMovingAnnotation: 'Pomeranje anotacije',
+    ariaAnnounceAnnotationUndo: 'Poništi, ${description}',
+    ariaAnnounceAnnotationRedo: 'Ponovi, ${description}',
     ariaLabelColor: 'Boja',
     ariaLabelColorPicker: 'Birač boja',
     ariaLabelColorPickerAlpha: 'Providnost',
