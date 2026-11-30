@@ -21,14 +21,13 @@ import {
     applyStyledMarker,
     cachedTextMeasurer,
     drawnStrokeWidth,
-    insideMarkerLabelRoom,
     insideMarkerPolicy,
     itemContentInset,
     itemLabelClearance,
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
-    placedInsideFitPolicy,
+    placedInsideMarkerLabelRoom,
     refitItemLabelNode,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
@@ -74,8 +73,8 @@ export interface PlacedLabelContext extends LabelMeasureContext {
     readonly labelInsideOffset: Point | undefined;
     /** Marker inscribed-rect size for a mixed `inside`+directional list, so an oversized inside candidate cascades. */
     readonly labelInsideSize: { width: number; height: number } | undefined;
-    /** How far a {@link labelInsideSize} candidate is held in from its marker's edge. */
-    readonly labelInsideInset: number;
+    /** The `itemPadding` a {@link labelInsideSize} candidate keeps from its marker's edge. */
+    readonly labelInsidePadding: number | undefined;
     /** Marker anchor, so a label placed on an anchored/off-centre shape (e.g. pin) tracks its drawn centre. */
     readonly labelAnchor: Point | undefined;
     /** Marker shape, so labels avoid each marker's outline rather than its nominal circle. */
@@ -98,7 +97,7 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelStyled: false,
     labelInsideOffset: undefined,
     labelInsideSize: undefined,
-    labelInsideInset: 0,
+    labelInsidePadding: undefined,
     labelAnchor: undefined,
     labelMarkerShape: undefined,
     labelMarkerStrokeWidth: 0,
@@ -144,21 +143,7 @@ export abstract class PlacedLabelCartesianSeries<
         const mutable = datum as MutablePlacedLabelFields;
         mutable.placement = placed.placement ?? datum.placement;
         // Only a series whose states restroke its markers keeps rooms, so other labels never grow the property.
-        if (insets != null) {
-            const { fit } = placed.datum;
-            mutable.itemRoom =
-                fit == null || placed.placement !== 'inside'
-                    ? undefined
-                    : insideMarkerLabelRoom(
-                          insets,
-                          fit.insideMarker?.base,
-                          placedInsideFitPolicy(placed.datum, fit),
-                          fit.text,
-                          fit.font,
-                          fit.fitOverflow,
-                          placed.shrunkTo
-                      );
-        }
+        if (insets != null) mutable.itemRoom = placedInsideMarkerLabelRoom(insets, placed);
         // A re-fitted label is fitted to the candidate the engine chose, so the node must render that text
         // at that size and reserve its box rather than the up-front measurement the cascade started from.
         if (placed.datum.fit != null) {
@@ -181,7 +166,7 @@ export abstract class PlacedLabelCartesianSeries<
     /** The insets labels inside markers keep at rest, when a state can draw the markers with another stroke. */
     private labelItemInsets(): ItemLabelInsets | undefined {
         const { stroke, strokeWidth } = this.labelMarker;
-        return this.restyledItemLabelInsets(this.labelItemPadding, stroke, strokeWidth, true);
+        return this.itemLabelRefit.insets(this.labelItemPadding, stroke, strokeWidth, true);
     }
 
     /** The style the marker under `datum`'s label is drawn with, as `updateDatumNodes` resolves it. */
@@ -242,7 +227,7 @@ export abstract class PlacedLabelCartesianSeries<
             labelStyled: label.itemStyler != null,
             labelInsideOffset,
             labelInsideSize,
-            labelInsideInset: labelInsideSize == null ? 0 : markerInset,
+            labelInsidePadding: labelInsideSize == null ? undefined : itemPadding,
             labelAnchor: Marker.anchor(shape),
             labelMarkerShape: shape,
             labelMarkerStrokeWidth: markerStrokeWidth,
@@ -381,9 +366,10 @@ export abstract class PlacedLabelCartesianSeries<
                 text.fill = color;
                 text.visible = true;
                 text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
-                if (datum.itemRoom != null) {
-                    const drawn = this.drawnItemStroke(datum, isHighlight, activeHighlight);
-                    refitItemLabelNode(text, datum.itemRoom, drawn?.stroke, drawn?.strokeWidth, style, 'free');
+                const drawn =
+                    datum.itemRoom == null ? undefined : this.drawnItemStroke(datum, isHighlight, activeHighlight);
+                if (datum.itemRoom != null && drawn != null) {
+                    refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
                 }
                 text.setBoxing(style);
             } else {

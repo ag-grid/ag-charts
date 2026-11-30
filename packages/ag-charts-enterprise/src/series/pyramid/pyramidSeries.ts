@@ -10,7 +10,6 @@ import {
     type CallbackParamRules,
     type ChartAnimationPhase,
     type DomainWithMetadata,
-    DrawnItemStyles,
     type DynamicContext,
     Group,
     type LabelFit,
@@ -38,7 +37,6 @@ import {
     fontWithSize,
     isArray,
     itemLabelInset,
-    itemLabelInsets,
     measureLabelText,
     measureTextSegments,
     mergeDefaults,
@@ -781,7 +779,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     override updatePlacedLabelData(placed: PlacedLabel<PyramidNodeLabelDatum>[]) {
         applyBarLabelOrientation<PyramidNodeLabelDatum>(
             placed,
-            this.restylesItemStrokes()
+            this.itemLabelRefit.enabled
                 ? ({ styleDatum }) => styleDatum && this.labelItemInsets(styleDatum.datumIndex)
                 : undefined
         );
@@ -874,17 +872,18 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         return opts.datumSelection.update(opts.nodeData);
     }
 
-    /** The style each layer last drew its stages in, by datum index; the highlighted datum is shared by both layers. */
-    private readonly drawnItemStyles = new DrawnItemStyles<NormalisedPyramidSeriesStyle>();
-
     drawnItemStroke(datum: PyramidNodeLabelDatum, isHighlight: boolean) {
-        return this.drawnItemStyles.get(isHighlight, datum.datumIndex);
+        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     /** How a stage holds its inside labels in; a stage is a path, so its stroke is centred on the outline. */
     private labelItemInsets(datumIndex: number) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
+        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
     }
 
     private labelItemInset(datumIndex: number) {
@@ -961,12 +960,11 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         datumSelection: Selection<PyramidNodeDatum, FunnelConnector<PyramidNodeDatum>>;
         isHighlight: boolean;
     }) {
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
-        drawnStyles.clear();
-        const keepDrawn = this.options.label.enabled && this.restylesItemStrokes();
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        drawnStyles?.clear();
         datumSelection.each((_, nodeDatum) => {
             nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
-            if (keepDrawn) drawnStyles.set(nodeDatum.datumIndex, nodeDatum.style);
+            drawnStyles?.set(nodeDatum.datumIndex, nodeDatum.style);
         });
     }
 

@@ -7,13 +7,19 @@ import { type FitRegion, insetFitRegion } from './fitRegion';
 import {
     type ItemLabelFit,
     type ItemLabelRefit,
+    type ItemLabelRoom,
     type ItemLabelSource,
     drawnItemInset,
     itemContentInset,
     itemStrokeDepth,
     refitItemLabelRoom,
 } from './itemPadding';
-import type { LabelFitDescriptor, PlacedLabel } from './labelPlacement';
+import {
+    type LabelFitDescriptor,
+    type PlacedLabel,
+    type PointLabelDatum,
+    placedInsideFitPolicy,
+} from './labelPlacement';
 
 /** How an item holds its labels in: the padding option and the inset it merged to with the resting stroke. */
 export interface ItemLabelInsets {
@@ -83,8 +89,7 @@ function placedItemLabelRoom(
     const turned = (placed.rotation ?? 0) % 180 !== 0;
     room.width = turned ? container.height : container.width;
     room.height = turned ? container.width : container.height;
-    room.shrunkWidth = turned ? shrunkTo?.height : shrunkTo?.width;
-    room.shrunkHeight = turned ? shrunkTo?.width : shrunkTo?.height;
+    keepItemLabelShrink(room, placed);
     room.padding = insets.padding;
     room.inset = insets.inset;
     room.centred = insets.centred;
@@ -97,6 +102,7 @@ function placedItemLabelRoom(
             : (inset) =>
                   refitToShape(
                       fit,
+                      fit.policy,
                       fitTo.font ?? fit.font,
                       container,
                       shrunkTo,
@@ -105,6 +111,26 @@ function placedItemLabelRoom(
                       inset - insets.inset
                   );
     return room;
+}
+
+/** Caps `room` at the room a collision shrank its placed label into, which no re-fit outgrows. */
+export function keepItemLabelShrink(room: ItemLabelRoom, placed: Pick<PlacedLabel<unknown>, 'rotation' | 'shrunkTo'>) {
+    const { shrunkTo } = placed;
+    // The room is kept in canvas axes, so a quarter-turned label's glyph width runs along its height.
+    const turned = (placed.rotation ?? 0) % 180 !== 0;
+    room.shrunkWidth = turned ? shrunkTo?.height : shrunkTo?.width;
+    room.shrunkHeight = turned ? shrunkTo?.width : shrunkTo?.height;
+}
+
+/** `policy` held within any room a collision shrank `room`'s label into. */
+export function withinShrunkRoom(policy: LabelFit, room: ItemLabelRoom): LabelFit {
+    const { shrunkWidth, shrunkHeight } = room;
+    if (shrunkWidth == null && shrunkHeight == null) return policy;
+    return {
+        ...policy,
+        maxWidth: Math.min(policy.maxWidth ?? Infinity, shrunkWidth ?? Infinity),
+        maxHeight: Math.min(policy.maxHeight ?? Infinity, shrunkHeight ?? Infinity),
+    };
 }
 
 /**
@@ -123,26 +149,60 @@ export function keepPlacedItemLabelRoom(
         insets == null || fit == null ? undefined : placedItemLabelRoom(target.itemRoom, insets, fit, placed, spacing);
 }
 
-/** The style each layer last drew its items with, by datum index, which their labels re-fit to. */
-export class DrawnItemStyles<TStyle extends { stroke?: unknown; strokeWidth?: number }> {
+/** The part of an item's drawn style its in-item label re-fits to. */
+export interface DrawnItemStroke {
+    readonly stroke?: unknown;
+    readonly strokeWidth?: number;
+}
+
+/**
+ * Whether a series' in-item labels re-fit to the stroke state draws their items with, and what a re-fit needs: the
+ * insets each label keeps against its item's resting stroke, and the style each layer last drew each item with.
+ * While labels do not re-fit it keeps nothing, so a series without restyled strokes pays no per-datum cost.
+ */
+export class ItemLabelRefitter<TStyle extends DrawnItemStroke = DrawnItemStroke> {
+    private active: boolean | undefined;
     private readonly layers = [new Map<number, TStyle>(), new Map<number, TStyle>()] as const;
 
-    /** The styles the main layer, or the highlight layer, last drew. */
-    layer(isHighlight: boolean): Map<number, TStyle> {
+    /** `resolveActive` says whether labels re-fit; it is read once until {@link invalidate}. */
+    constructor(private readonly resolveActive: () => boolean) {}
+
+    /** Re-reads whether labels re-fit on next use, as after the options or data it depends on change. */
+    invalidate(): void {
+        this.active = undefined;
+        this.layers[0].clear();
+        this.layers[1].clear();
+    }
+
+    get enabled(): boolean {
+        this.active ??= this.resolveActive();
+        return this.active;
+    }
+
+    /** The insets a label keeps against its item's resting stroke; `undefined` while labels do not re-fit. */
+    insets(padding: number, stroke: unknown, strokeWidth: number | undefined, centred = false) {
+        return this.enabled ? itemLabelInsets(padding, stroke, strokeWidth, centred) : undefined;
+    }
+
+    /** The store a layer records its drawn styles in; `undefined` while labels do not re-fit, so nothing is kept. */
+    drawnLayer(isHighlight: boolean): Map<number, TStyle> | undefined {
+        if (!this.enabled) return undefined;
         return this.layers[isHighlight ? 1 : 0];
     }
 
-    get(isHighlight: boolean, datumIndex: number): TStyle | undefined {
-        return this.layer(isHighlight).get(datumIndex);
+    drawn(isHighlight: boolean, datumIndex: number): TStyle | undefined {
+        return this.layers[isHighlight ? 1 : 0].get(datumIndex);
     }
 }
 
 /**
  * Fits a label as the engine fitted it to its candidate's shape and container, each held `delta` further in, and
- * within any room a collision shrank it into.
+ * within any room a collision shrank it into. `limits` are the configured bounds, which the resting room's never
+ * stand in for, so a thinner stroke can grow the label.
  */
 function refitToShape(
     fit: Pick<LabelFitDescriptor, 'text' | 'policy' | 'fitOverflow'>,
+    limits: Pick<LabelFit, 'maxWidth' | 'maxHeight'>,
     font: FontOptions,
     container: { width: number; height: number },
     shrunkTo: { readonly width: number; readonly height: number } | undefined,
@@ -156,12 +216,12 @@ function refitToShape(
         {
             ...policy,
             maxWidth: Math.min(
-                policy.maxWidth ?? Infinity,
+                limits.maxWidth ?? Infinity,
                 Math.max(0, container.width - 2 * delta),
                 shrunkTo?.width ?? Infinity
             ),
             maxHeight: Math.min(
-                policy.maxHeight ?? Infinity,
+                limits.maxHeight ?? Infinity,
                 Math.max(0, container.height - 2 * delta),
                 shrunkTo?.height ?? Infinity
             ),
@@ -192,20 +252,19 @@ export function itemLabelRoom(
 }
 
 /**
- * The room a label inside a marker was fitted into by `policy`, kept within `shrunkTo` when a collision shrank
- * it, when `base` is how the series fits it; a marker fitted by its shape re-fits to that shape held further in.
- * `fitOverflow` keeps a label that nothing fits drawn, as it was at rest.
+ * The room the engine fitted an `inside` label of a marker into, fitted as the series fits the marker it is drawn
+ * as and within any room a collision shrank it into; `undefined` for a label placed elsewhere or without `insets`.
  */
-export function insideMarkerLabelRoom(
-    insets: ItemLabelInsets,
-    base: LabelFit | undefined,
-    policy: LabelFit,
-    text: NormalisedTextOrSegments,
-    font: FontOptions,
-    fitOverflow: LabelFit | undefined,
-    shrunkTo?: { readonly width: number; readonly height: number }
+export function placedInsideMarkerLabelRoom(
+    insets: ItemLabelInsets | undefined,
+    placed: PlacedLabel<PointLabelDatum>
 ): ItemLabelSource | undefined {
-    if (base == null) return undefined;
+    const { fit } = placed.datum;
+    const base = fit?.insideMarker?.base;
+    if (insets == null || fit == null || base == null || placed.placement !== 'inside') return undefined;
+    const policy = placedInsideFitPolicy(placed.datum, fit);
+    const { text, font, fitOverflow } = fit;
+    const { shrunkTo } = placed;
     const { region, maxWidth = Infinity, maxHeight = Infinity } = policy;
     const room = itemLabelRoom(insets, text, base, maxWidth, maxHeight);
     room.fitOverflow = fitOverflow;
@@ -216,6 +275,7 @@ export function insideMarkerLabelRoom(
         room.refit = (inset) =>
             refitToShape(
                 { text, policy, fitOverflow },
+                base,
                 font,
                 container,
                 shrunkTo,

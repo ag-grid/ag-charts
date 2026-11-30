@@ -27,7 +27,6 @@ import type {
 } from 'ag-charts-core';
 import {
     ColorScale,
-    DrawnItemStyles,
     Group,
     PointerEvents,
     Selection,
@@ -42,7 +41,6 @@ import {
     isArray,
     itemLabelClearance,
     itemLabelInset,
-    itemLabelInsets,
     itemLabelRoom,
     keptCharacters,
     lineHeightAtSize,
@@ -185,8 +183,8 @@ interface LabelFitting {
 function resolveLabelFitting(
     label: NormalisedMapShapeSeriesLabelOptions,
     layoutFont: FontOptions,
-    insets: ItemLabelInsets,
-    restyled: boolean
+    inset: number,
+    itemInsets: ItemLabelInsets | undefined
 ): LabelFitting {
     const { maxWidth, maxHeight, wrapping, truncate, minimumFontSize } = label;
     const { fontFamily, fontStyle, fontWeight, fontSize, lineHeight } = layoutFont;
@@ -194,8 +192,8 @@ function resolveLabelFitting(
     return {
         fit: { ...fit, boxed: labelHasBox(label) },
         font: { fontFamily, fontStyle, fontWeight, fontSize, lineHeight },
-        inset: itemLabelClearance(insets.inset, expandLabelBoxExtent(label)),
-        itemInsets: restyled ? insets : undefined,
+        inset: itemLabelClearance(inset, expandLabelBoxExtent(label)),
+        itemInsets,
     };
 }
 export class MapShapeSeries
@@ -527,8 +525,6 @@ export class MapShapeSeries
 
     private previousLabelLayouts: Map<string, LabelLayout> | undefined = undefined;
     private appliedPlacedLabels: PlacedLabel<unknown>[] | undefined = undefined;
-    /** The style each layer last drew its shapes in, by datum index, while a state restyles their strokes. */
-    private readonly drawnItemStyles = new DrawnItemStyles<MapShapeNodeDatum['style']>();
     override createNodeData() {
         const { id: seriesId, dataModel, processedData, options, scale, previousLabelLayouts } = this;
         const { label, legendItemName, colorKey } = options;
@@ -536,11 +532,13 @@ export class MapShapeSeries
 
         if (dataModel == null || processedData == null) return;
 
+        const { padding, stroke, strokeWidth } = this.options;
+        // A shape's stroke is centred on its outline.
         const labelFitting = resolveLabelFitting(
             label,
             this.getLabelLayoutFont(),
-            this.labelItemInsets(),
-            this.restylesItemStrokes()
+            itemLabelInset(padding, stroke, strokeWidth, true),
+            this.itemLabelRefit.insets(padding, stroke, strokeWidth, true)
         );
         if (!this.visible) {
             return { itemId: seriesId, nodeData: [], labelData: [], labelTargets: [], labelFitting };
@@ -827,12 +825,6 @@ export class MapShapeSeries
         return style;
     }
 
-    /** How far a label is held in from its shape's edge; a shape's stroke is centred on its outline. */
-    private labelItemInsets() {
-        const { padding, stroke, strokeWidth } = this.options;
-        return itemLabelInsets(padding, stroke, strokeWidth, true);
-    }
-
     /** Laid out with the unhighlighted `itemStyler` result, so hovering restyles a label without reflowing it. */
     private getLabelLayoutFont(): FontOptions {
         const { label } = this.options;
@@ -902,9 +894,8 @@ export class MapShapeSeries
         const fillBBox = getTopologyShapeFillBBox(this.scale);
         const { shadow, glow } = this.options;
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
-        drawnStyles.clear();
-        const restyled = this.contextNodeData?.labelFitting.itemInsets != null;
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        drawnStyles?.clear();
 
         datumSelection.each((geoGeometry, nodeDatum) => {
             const { projectedGeometry } = nodeDatum;
@@ -919,7 +910,7 @@ export class MapShapeSeries
 
             // Style is resolved by getItemStyle; colour refs are gone by render.
             geoGeometry.setStyleProperties(nodeDatum.style as NormalisedMapShapeSeriesStyle, fillBBox);
-            if (restyled) drawnStyles.set(nodeDatum.datumIndex, nodeDatum.style);
+            drawnStyles?.set(nodeDatum.datumIndex, nodeDatum.style);
 
             const castState = this.getItemCastState(highlightedDatum, isHighlight, nodeDatum.datumIndex);
             geoGeometry.fillShadow = this.resolveItemShadow(
@@ -966,7 +957,6 @@ export class MapShapeSeries
     }) {
         const { options } = this;
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
         labelSelection.each((label, labelDatum) => {
             const { x, y, text, fontSize, lineHeight, datumIndex } = labelDatum;
             type P = AgMapShapeSeriesLabelFormatterParams;
@@ -996,7 +986,7 @@ export class MapShapeSeries
             label.textAlign = 'center';
             label.textBaseline = 'middle';
             if (labelDatum.itemRoom != null) {
-                const drawn = drawnStyles.get(datumIndex);
+                const drawn = this.itemLabelRefit.drawn(isHighlight, datumIndex);
                 if (drawn != null)
                     refitItemLabelNode(label, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style);
             }
@@ -1219,6 +1209,10 @@ export class MapShapeSeries
     protected override computeFocusBounds(opts: _ModuleSupport.PickFocusInputs): Path | undefined {
         const geometry = findFocusedGeoGeometry(this, opts);
         return geometry?.projectedGeometry == null ? undefined : geometry;
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     protected override hasItemStylers(): boolean {

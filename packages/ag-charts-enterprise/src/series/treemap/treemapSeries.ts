@@ -55,7 +55,6 @@ import {
     isGradientFill,
     isNumberEqual,
     itemLabelInset,
-    itemLabelInsets,
     itemLabelRoom,
     lineHeightAtSize,
     measureLabelText,
@@ -1051,15 +1050,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     override getLabelData(): PointLabelDatum[] {
         if (!this.usesPlacedLabels) return [];
         const data: TreemapPlacedLabelDatum[] = [];
-        const restyled = this.restylesItemStrokes();
         this.rootNode?.walk((node) => {
-            const datum = node.children.length === 0 ? this.tileLabelDatum(node, restyled) : this.groupLabelDatum(node);
+            const datum = node.children.length === 0 ? this.tileLabelDatum(node) : this.groupLabelDatum(node);
             if (datum != null) data.push(datum);
         });
         return data;
     }
 
-    private tileLabelDatum(node: TreemapNode, restyled: boolean): TreemapPlacedLabelDatum | undefined {
+    private tileLabelDatum(node: TreemapNode): TreemapPlacedLabelDatum | undefined {
         const { bbox, labelText: primaryText, secondaryLabelText: secondaryText } = node;
         if (bbox == null) return;
         const { tile } = this.options;
@@ -1083,7 +1081,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             blocks,
             spacing: tile.label.spacing,
         });
-        return restyled ? { ...datum, insets: itemLabelInsets(tile.padding, stroke, tile.strokeWidth) } : datum;
+        const insets = this.itemLabelRefit.insets(tile.padding, stroke, tile.strokeWidth);
+        return insets == null ? datum : { ...datum, insets };
     }
 
     private groupLabelDatum(node: TreemapNode): TreemapPlacedLabelDatum | undefined {
@@ -1600,6 +1599,11 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     /** Tiles are restyled through `tile.highlight` rather than the series' own `highlight`. */
     protected override itemHighlight() {
         return this.options.tile.highlight;
+    }
+
+    protected override hasItemLabels(): boolean {
+        const { label, secondaryLabel } = this.options.tile;
+        return label.enabled || secondaryLabel.enabled;
     }
 
     protected override hasItemStylers(): boolean {

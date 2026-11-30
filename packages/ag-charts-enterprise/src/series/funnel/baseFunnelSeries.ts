@@ -28,7 +28,6 @@ import type {
 } from 'ag-charts-core';
 import {
     ChartAxisDirection,
-    DrawnItemStyles,
     Group,
     PointerEvents,
     Selection,
@@ -598,11 +597,8 @@ export abstract class BaseFunnelSeries<
         return 0;
     }
 
-    /** The style each layer last drew its stages in, by datum index. */
-    protected readonly drawnItemStyles = new DrawnItemStyles<{ stroke?: unknown; strokeWidth?: number }>();
-
     drawnItemStroke(datum: FunnelNodeLabelDatum, isHighlight: boolean) {
-        return this.drawnItemStyles.get(isHighlight, datum.datumIndex);
+        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
     }
 
     /** The placement-style overrides for a resolved placement; `undefined` where a series has none. */
@@ -748,7 +744,7 @@ export abstract class BaseFunnelSeries<
 
     protected override updateNodes(seriesHighlighted: boolean, nodeRefresh: boolean) {
         // Only new node data changes which stages exist; a highlight change redraws just the stages it restyles.
-        if (nodeRefresh) this.drawnItemStyles.layer(false).clear();
+        if (nodeRefresh) this.itemLabelRefit.drawnLayer(false)?.clear();
         super.updateNodes(seriesHighlighted, nodeRefresh);
 
         const { connectorSelection } = this;
@@ -902,7 +898,7 @@ export abstract class BaseFunnelSeries<
     override updatePlacedLabelData(placed: PlacedLabel<FunnelNodeLabelDatum>[]) {
         applyBarLabelOrientation<FunnelNodeLabelDatum>(
             placed,
-            this.restylesItemStrokes()
+            this.itemLabelRefit.enabled
                 ? ({ styleDatum }) => styleDatum && this.labelItemInsets(styleDatum.datumIndex)
                 : undefined
         );

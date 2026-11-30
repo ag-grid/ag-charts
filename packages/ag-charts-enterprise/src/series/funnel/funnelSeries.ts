@@ -5,15 +5,7 @@ import {
     _ModuleSupport,
 } from 'ag-charts-community';
 import type { DynamicContext, NormalisedFunnelSeriesOwnOptions, RequireOptional, Selection } from 'ag-charts-core';
-import {
-    ChartAxisDirection,
-    Rect,
-    cycledValue,
-    itemLabelInset,
-    itemLabelInsets,
-    mergeDefaults,
-    withoutCasts,
-} from 'ag-charts-core';
+import { ChartAxisDirection, Rect, cycledValue, itemLabelInset, mergeDefaults, withoutCasts } from 'ag-charts-core';
 
 import {
     BaseFunnelSeries,
@@ -107,9 +99,13 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         };
     }
 
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
+    }
+
     protected override labelItemInsets(datumIndex: number) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
     }
 
     protected override labelItemInset(datumIndex: number) {
@@ -181,13 +177,12 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
 
         const fillBBox = this.getShapeFillBBox();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
-        if (isHighlight) drawnStyles.clear();
-        const keepDrawn = this.options.label.enabled && this.restylesItemStrokes();
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        if (isHighlight) drawnStyles?.clear();
 
         datumSelection.each((rect, datum) => {
             const style = this.getItemStyle(datum, isHighlight);
-            if (keepDrawn) drawnStyles.set(datum.datumIndex, style);
+            drawnStyles?.set(datum.datumIndex, style);
             rect.setStyleProperties(style, fillBBox);
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;

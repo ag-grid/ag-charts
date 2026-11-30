@@ -9,7 +9,6 @@ import type {
     DistantObject,
     DomainWithMetadata,
     DynamicContext,
-    ItemLabelInsets,
     Node,
     NormalisedChartLabelCollisionOptions,
     NormalisedColorType,
@@ -39,6 +38,7 @@ import {
     Group,
     HIDDEN_MARKER_STYLE,
     HOVER_GLOW_PART_DEFAULTS,
+    ItemLabelRefitter,
     LRUCache,
     PointerEvents,
     SERIES_GLOW_OVERLAY_Z_INDEX,
@@ -57,7 +57,6 @@ import {
     isGradientFill,
     isPatternFill,
     isSupportedMarkerShape,
-    itemLabelInsets,
     jsonDiff,
     mergeDefaults,
     mergeGlow,
@@ -500,6 +499,7 @@ export abstract class Series<
         this.inPlaceGlow = undefined;
         this.anySeriesGlow = undefined;
         this.redrawnPass = undefined;
+        this.itemLabelRefit.invalidate();
         this.legendItemName =
             'legendItemName' in options && typeof options.legendItemName === 'string'
                 ? options.legendItemName
@@ -514,6 +514,7 @@ export abstract class Series<
     }
 
     protected onDataChange() {
+        this.itemLabelRefit.invalidate();
         this.nodeDataRefresh = true;
         this.processedDataUpdated = true;
         this._pickNodeCache.clear();
@@ -1930,14 +1931,15 @@ export abstract class Series<
         return false;
     }
 
-    /** The insets an in-item label keeps against its item's resting stroke, while a state can restroke the item. */
-    protected restyledItemLabelInsets(
-        padding: number,
-        stroke: unknown,
-        strokeWidth: number | undefined,
-        centred = false
-    ): ItemLabelInsets | undefined {
-        return this.restylesItemStrokes() ? itemLabelInsets(padding, stroke, strokeWidth, centred) : undefined;
+    /**
+     * Whether in-item labels re-fit to the stroke state draws their items with, and the insets and drawn styles a
+     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and a state restrokes items.
+     */
+    protected readonly itemLabelRefit = new ItemLabelRefitter(() => this.hasItemLabels() && this.restylesItemStrokes());
+
+    /** Whether the series draws labels inside its items that fit to their item's edges. */
+    protected hasItemLabels(): boolean {
+        return false;
     }
 
     protected pickNodeClosestDatum(_point: Point): SeriesNodePickMatch | undefined {

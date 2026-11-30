@@ -1282,7 +1282,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             labelDatum.hidden = true;
         }
         const { itemPadding, stroke, strokeWidth } = this.options;
-        const insets = this.restyledItemLabelInsets(itemPadding, stroke, strokeWidth);
+        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth);
         for (const label of placed as PlacedLabel<unknown>[]) {
             const { datum, candidate, text, fontSize, offsetX, offsetY } = label;
             const { target, fit } = datum as HeatmapPlacedLabelDatum;

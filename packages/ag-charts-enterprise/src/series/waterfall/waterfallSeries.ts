@@ -48,7 +48,6 @@ import {
     insideAnchorSpacing,
     isContinuous,
     itemContentInset,
-    itemLabelInsets,
     itemStrokeDepth,
     maxValue,
     measureLabelText,
@@ -1358,12 +1357,12 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
             let insets = insetsByType.get(itemType);
             if (insets == null) {
                 const { stroke, strokeWidth } = this.getItemConfig(itemType);
-                insets = itemLabelInsets(this.options.itemPadding, stroke, strokeWidth);
-                insetsByType.set(itemType, insets);
+                insets = this.itemLabelRefit.insets(this.options.itemPadding, stroke, strokeWidth);
+                if (insets != null) insetsByType.set(itemType, insets);
             }
             return insets;
         };
-        applyBarLabelOrientation(placed, this.restylesItemStrokes() ? insetsOf : undefined);
+        applyBarLabelOrientation(placed, this.itemLabelRefit.enabled ? insetsOf : undefined);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

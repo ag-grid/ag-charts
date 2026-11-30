@@ -4,14 +4,13 @@ import {
     type CallbackParamRules,
     type ChartAnimationPhase,
     ColorScale,
-    DrawnItemStyles,
     type DynamicContext,
     type Feature,
     type FeatureCollection,
     type Geometry,
     Group,
-    InsetMaskFitRegion,
     type LabelFit,
+    type LabelFitDescriptor,
     LinearScale,
     type NormalisedChartLabelStyleOptions,
     type NormalisedMapMarkerSeriesOwnOptions,
@@ -34,14 +33,14 @@ import {
     fitLabelText,
     fitLabelTextOrOverflow,
     formatValue,
-    insideMarkerLabelRoom,
     insideMarkerPolicy,
     isSupportedMarkerShape,
     itemLabelClearance,
-    itemLabelInsets,
+    itemLabelInset,
     markerShapeAnalysis,
     measureLabelText,
     mergeDefaults,
+    placedInsideMarkerLabelRoom,
     refitItemLabelNode,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
@@ -51,8 +50,6 @@ import {
 import type {
     BBox,
     InsideMarkerFit,
-    InsideMarkerPolicyScratch,
-    ItemLabelInsets,
     ItemLabelSource,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
@@ -91,7 +88,7 @@ const {
 export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
-    readonly itemRoom?: ItemLabelSource;
+    itemRoom?: ItemLabelSource;
 }
 
 export interface MapMarkerNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -170,13 +167,6 @@ export class MapMarkerSeries
     private readonly sizeScale = new LinearScale();
     /** How an `inside`-only label is fitted to its marker this pass, as scatter fits its own. */
     private labelInsideMarkerFit: InsideMarkerFit | undefined;
-    private labelItemInsets: ItemLabelInsets | undefined;
-    /** The style each layer last drew its markers in, by datum index, while a state restyles their strokes. */
-    private readonly drawnItemStyles = new DrawnItemStyles<NormalisedMapMarkerSeriesStyle>();
-    private readonly labelInsideMarkerPolicy: InsideMarkerPolicyScratch = {
-        policy: {},
-        region: new InsetMaskFitRegion(),
-    };
 
     private readonly markerGroup = this.contentGroup.appendChild(
         new Group({ name: 'markerGroup', batchShadows: 'shared' })
@@ -423,31 +413,31 @@ export class MapMarkerSeries
         if (labelText == null) return;
 
         const insideMarkerFit = this.labelInsideMarkerFit;
+        // Inflate the text by the label's drawn box (padding + border stroke) so collisions avoid the box.
+        const box = expandLabelBoxExtent(labelStyle);
         let insideAnalysis: MarkerShapeAnalysis | undefined;
         let fittedText: NormalisedTextOrSegments;
-        let itemRoom: ItemLabelSource | undefined;
+        let fit: LabelFitDescriptor | undefined;
         if (insideMarkerFit == null) {
             fittedText = fitLabelText(labelText, labelFit, labelStyle);
         } else {
             insideAnalysis = markerShapeAnalysis(shape);
-            const policy = insideMarkerPolicy(
-                insideMarkerFit,
-                insideAnalysis,
-                point.size,
-                this.labelInsideMarkerPolicy
-            );
+            const policy = insideMarkerPolicy(insideMarkerFit, insideAnalysis, point.size);
             // Like scatter, an `alwaysShow` label keeps its text on a marker too small to hold even an ellipsis.
-            const overflow = label.collision.alwaysShow ? insideMarkerFit.base : undefined;
-            fittedText = fitLabelTextOrOverflow(labelText, policy, overflow, labelStyle);
-            const insets = this.labelItemInsets;
-            if (insets != null) {
-                const { base } = insideMarkerFit;
-                itemRoom = insideMarkerLabelRoom(insets, base, policy, labelText, labelStyle, overflow);
-            }
+            const fitOverflow = label.collision.alwaysShow ? insideMarkerFit.base : undefined;
+            fittedText = fitLabelTextOrOverflow(labelText, policy, fitOverflow, labelStyle);
+            // The engine re-fits a marker a styler draws at another size or shape from the unfitted text.
+            fit = {
+                text: labelText,
+                policy,
+                font: labelStyle,
+                boxPadding: box,
+                fitOverflow,
+                insideMarker: insideMarkerFit,
+                boundByRegion: false,
+            };
         }
         const text = measureLabelText(fittedText, labelStyle);
-        // Inflate the text by the label's drawn box (padding + border stroke) so collisions avoid the box.
-        const box = expandLabelBoxExtent(labelStyle);
         const width = text.width + box.left + box.right;
         const height = text.height + box.top + box.bottom;
         const anchor = Marker.anchor(shape);
@@ -465,28 +455,37 @@ export class MapMarkerSeries
             region: placement === 'inside' ? undefined : labelRegion,
             datumIndex,
             datumId: createDatumId(index, idValue, lonValue, latValue),
-            itemRoom,
+            fit,
         };
     }
 
-    // Only an `inside`-only label is bound to its marker, so directional fallbacks stay full-size.
-    private resolveLabelInsideMarkerFit(labelStyle: NormalisedChartLabelStyleOptions) {
-        const { label, itemPadding, stroke, strokeWidth } = this.options;
+    /** How an `inside`-only label is fitted to its marker; directional fallbacks stay full-size, so have none. */
+    private insideOnlyLabelFit(): LabelFit | undefined {
+        const { label, labelKey } = this.options;
+        if (labelKey == null || !label.enabled) return undefined;
         const placements = toArray(label.placement);
         const insideOnly = placements.length > 0 && placements.every((placement) => placement === 'inside');
-        const base = insideOnly ? resolveLabelFit(label, false, true) : undefined;
-        const insets = itemLabelInsets(itemPadding, stroke, strokeWidth, true);
-        this.labelItemInsets = base != null && this.restylesItemStrokes() ? insets : undefined;
-        this.labelInsideMarkerFit =
-            base == null
-                ? undefined
-                : {
-                      base,
-                      threshold: label.collision.threshold ?? 0,
-                      masked: false,
-                      clearance: itemLabelClearance(insets.inset, expandLabelBoxExtent(labelStyle)),
-                  };
-        if (base != null) this.labelInsideMarkerPolicy.policy = { ...base };
+        return insideOnly ? resolveLabelFit(label, false, true) : undefined;
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.insideOnlyLabelFit() != null;
+    }
+
+    private resolveLabelInsideMarkerFit(labelStyle: NormalisedChartLabelStyleOptions) {
+        const { label, itemPadding, stroke, strokeWidth } = this.options;
+        const base = this.insideOnlyLabelFit();
+        if (base == null) {
+            this.labelInsideMarkerFit = undefined;
+            return;
+        }
+        const inset = itemLabelInset(itemPadding, stroke, strokeWidth, true);
+        this.labelInsideMarkerFit = {
+            base,
+            threshold: label.collision.threshold ?? 0,
+            masked: false,
+            clearance: itemLabelClearance(inset, expandLabelBoxExtent(labelStyle)),
+        };
     }
 
     private resolveColumn<T>(
@@ -808,6 +807,13 @@ export class MapMarkerSeries
     }
 
     public override updatePlacedLabelData(labelData: PlacedLabel<MapMarkerNodeLabelDatum>[]) {
+        const { itemPadding, stroke, strokeWidth } = this.options;
+        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth, true);
+        for (const placed of labelData) {
+            if (insets != null || placed.datum.itemRoom != null) {
+                placed.datum.itemRoom = placedInsideMarkerLabelRoom(insets, placed);
+            }
+        }
         this.placedLabelData = labelData;
         this.labelSelection = this.labelSelection.update(labelData, (text) => {
             text.pointerEvents = PointerEvents.None;
@@ -825,7 +831,6 @@ export class MapMarkerSeries
     }) {
         const { options } = this;
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
         labelSelection.each((label, placedLabel) => {
             const { x, y, width, height, text, datum: labelDatum } = placedLabel;
             type P = AgMapMarkerSeriesLabelFormatterParams;
@@ -855,7 +860,7 @@ export class MapMarkerSeries
             label.textAlign = 'center';
             label.textBaseline = 'middle';
             if (labelDatum?.itemRoom != null) {
-                const drawn = drawnStyles.get(labelDatum.datumIndex);
+                const drawn = this.itemLabelRefit.drawn(isHighlight, labelDatum.datumIndex);
                 if (drawn != null)
                     refitItemLabelNode(label, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style);
             }
@@ -1043,14 +1048,13 @@ export class MapMarkerSeries
         const { shape: seriesShape, itemStyler } = this.options;
         const itemStyled = itemStyler != null;
         let labelMarkersChanged = false;
-        const drawnStyles = this.drawnItemStyles.layer(isHighlight);
-        drawnStyles.clear();
-        const restyled = this.labelItemInsets != null;
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        drawnStyles?.clear();
 
         markerSelection.each((marker, markerDatum) => {
             const { datum, point, label } = markerDatum;
             const style = this.getMarkerItemStyle(markerDatum, isHighlight);
-            if (restyled) drawnStyles.set(markerDatum.datumIndex, style);
+            drawnStyles?.set(markerDatum.datumIndex, style);
             if (stampLabels && label != null) {
                 labelMarkersChanged = applyStyledMarker(label, style, seriesShape, itemStyled) || labelMarkersChanged;
             }

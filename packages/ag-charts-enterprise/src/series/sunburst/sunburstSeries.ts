@@ -44,7 +44,6 @@ import {
     isFullSweep,
     isGradientFill,
     itemContentInset,
-    itemLabelInsets,
     itemLabelRoom,
     itemStrokeDepth,
     measureLabelText,
@@ -55,7 +54,7 @@ import {
     setSectorGlowEnds,
     withoutCasts,
 } from 'ag-charts-core';
-import type { Path } from 'ag-charts-core';
+import type { ItemLabelInsets, Path } from 'ag-charts-core';
 import type {
     AgGlowOptions,
     AgSunburstSeriesItemStylerParams,
@@ -972,7 +971,6 @@ export class SunburstSeries extends HierarchySeries<
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<SunburstNode>[]) {
-        const restyled = this.restylesItemStrokes();
         this.rootNode?.walk((node) => {
             node.label = undefined;
             node.secondaryLabel = undefined;
@@ -981,12 +979,7 @@ export class SunburstSeries extends HierarchySeries<
         for (const placedLabel of placed as PlacedLabel<unknown>[]) {
             if (placedLabel.stack == null) continue;
             const { labelPlacement } = placedLabel.candidate as SunburstLabelCandidate;
-            this.writeSectorLabels(
-                placedLabel.datum as SunburstPlacedLabelDatum,
-                labelPlacement,
-                placedLabel.stack,
-                restyled
-            );
+            this.writeSectorLabels(placedLabel.datum as SunburstPlacedLabelDatum, labelPlacement, placedLabel.stack);
         }
         this.updateLabelNodes();
     }
@@ -994,14 +987,15 @@ export class SunburstSeries extends HierarchySeries<
     private writeSectorLabels(
         { node, tags, stack: labelStack }: SunburstPlacedLabelDatum,
         labelPlacement: LabelPlacement,
-        stack: FittedLabelStack,
-        restyled: boolean
+        stack: FittedLabelStack
     ) {
         const { ring } = node;
         if (ring == null) return;
         const layouts = this.sectorLabelLayouts(ring, tags, labelStack, labelPlacement, stack);
-        if (restyled && labelStack != null) {
-            this.keepSectorLabelRooms(node, ring, tags, labelStack, labelPlacement, stack, layouts);
+        const { padding, strokes, strokeWidth } = this.options;
+        const insets = this.itemLabelRefit.insets(padding, cycledValue(strokes, node.path?.[0] ?? 0), strokeWidth);
+        if (insets != null && labelStack != null) {
+            this.keepSectorLabelRooms(insets, ring, tags, labelStack, labelPlacement, stack, layouts);
         }
         for (let index = 0; index < tags.length; index++) {
             if (tags[index] === TextNodeTag.Primary) {
@@ -1015,7 +1009,7 @@ export class SunburstSeries extends HierarchySeries<
 
     /** Lets each block re-fit, with the rest of its stack, to the ring a state's stroke holds further in. */
     private keepSectorLabelRooms(
-        node: SunburstNode,
+        insets: ItemLabelInsets,
         ring: SunburstLabelRing,
         tags: readonly TextNodeTag[],
         labelStack: NonNullable<SunburstPlacedLabelDatum['stack']>,
@@ -1023,8 +1017,6 @@ export class SunburstSeries extends HierarchySeries<
         stack: FittedLabelStack,
         layouts: readonly (LabelLayout | undefined)[]
     ) {
-        const { padding, strokes, strokeWidth } = this.options;
-        const insets = itemLabelInsets(padding, cycledValue(strokes, node.path?.[0] ?? 0), strokeWidth);
         let refitted: { inset: number; layouts: (LabelLayout | undefined)[]; height: number } | undefined;
         // The stack re-fits as one, in the form it was placed in.
         const refitStack = (inset: number) => {
@@ -1386,6 +1378,11 @@ export class SunburstSeries extends HierarchySeries<
 
     protected override itemHighlight() {
         return this.options.highlight;
+    }
+
+    protected override hasItemLabels(): boolean {
+        const { label, secondaryLabel } = this.options;
+        return label.enabled || secondaryLabel.enabled;
     }
 
     protected override hasItemStylers(): boolean {

@@ -1561,7 +1561,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
 
     override updatePlacedLabelData(placed: PlacedLabel<RangeBarNodeLabelDatum>[]) {
         const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.restyledItemLabelInsets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
         // yLow and yHigh route independently, so only the colliding end is hidden.
         applyPlacedBarLabelVisibility(
             this.contextNodeData?.labelData,

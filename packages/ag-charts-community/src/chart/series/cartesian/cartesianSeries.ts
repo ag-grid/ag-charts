@@ -1731,6 +1731,10 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
 
     protected abstract isLabelEnabled(): boolean;
 
+    protected override hasItemLabels(): boolean {
+        return this.isLabelEnabled();
+    }
+
     protected getScaling(scale: Scale<any, any>): Scaling | undefined {
         if (scale instanceof LogScale) {
             const { range, domain } = scale;

@@ -1242,7 +1242,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
 
     override updatePlacedLabelData(placed: PlacedLabel<HistogramNodeDatum>[]) {
         const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.restyledItemLabelInsets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

@@ -2170,7 +2170,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
     override updatePlacedLabelData(placed: PlacedLabel<BarNodeDatum>[]) {
         const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.restyledItemLabelInsets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

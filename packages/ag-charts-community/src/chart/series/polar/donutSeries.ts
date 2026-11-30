@@ -64,7 +64,6 @@ import {
     isGradientFill,
     isStringFillArray,
     itemLabelInset,
-    itemLabelInsets,
     itemLabelRoom,
     jsonDiff,
     mergeDefaults,
@@ -84,6 +83,7 @@ import {
     toNumber,
     toPlainText,
     toRadians,
+    withinShrunkRoom,
     withoutCasts,
     wrapTextOrSegments,
     writePlacedPolarLabels,
@@ -358,7 +358,6 @@ export class DonutSeries extends PolarSeries<
     private labelTargets: { readonly label: PolarLabelDatum }[] = [];
     private readonly sectorLabels = new Map<number, PolarLabelDatum>();
     /** Each sector label's room, kept while a state can restyle the sectors' strokes. */
-    private readonly sectorLabelRooms = new Map<number, ItemLabelSource>();
     private readonly calloutLabels = new Map<number, PolarLabelDatum>();
     private readonly calloutProbeText = new Text();
     private innerLabelTargets: PolarLabelDatum[] = [];
@@ -1297,7 +1296,7 @@ export class DonutSeries extends PolarSeries<
     /** How a sector label is held in from its sector's edges against its resting stroke. */
     private sectorLabelInsets({ datumIndex }: PieDonutNodeDatum) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
     }
 
     private sectorLabelInset({ datumIndex }: PieDonutNodeDatum) {
@@ -2302,12 +2301,10 @@ export class DonutSeries extends PolarSeries<
     }
 
     private sectorLabelData(data: PointLabelDatum[]) {
-        const { sectorLabels, sectorLabelRooms } = this;
+        const { sectorLabels } = this;
         const { sectorLabel } = this.options;
         sectorLabels.clear();
-        sectorLabelRooms.clear();
         if (!sectorLabel.enabled) return;
-        const restyled = this.restylesItemStrokes();
 
         const { positionOffset, positionRatio } = sectorLabel;
         const policy = resolveAlwaysLabelFit(sectorLabel);
@@ -2351,15 +2348,10 @@ export class DonutSeries extends PolarSeries<
             };
             sectorLabels.set(datum.datumIndex, label);
             const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boundByRegion: true };
-            if (restyled) {
+            const insets = this.sectorLabelInsets(datum);
+            if (insets != null) {
                 const { width = 0, height = 0 } = fitTarget.container ?? {};
-                const room: ItemLabelSource = itemLabelRoom(
-                    this.sectorLabelInsets(datum),
-                    label.text,
-                    fitPolicy,
-                    width,
-                    height
-                );
+                const room: ItemLabelSource = itemLabelRoom(insets, label.text, fitPolicy, width, height);
                 if (fitTarget.container == null) {
                     // The node draws relative to the series centre, so the wedge is placed about the origin.
                     room.refit = (inset) =>
@@ -2371,15 +2363,16 @@ export class DonutSeries extends PolarSeries<
                             0,
                             0,
                             drawnAsFitted
-                        )(fit);
+                        )({ ...fit, policy: withinShrunkRoom(fitPolicy, room) });
                 } else {
                     // The inscribed square's side shrinks by Math.SQRT2 per unit of inset, not by the 2 a rect room loses.
                     room.refit = (inset) => {
                         const side = insetItemSpan(2 * outerRadius, inset) * Math.SQRT1_2;
-                        return fitItemLabelToRect(label.text, fitPolicy, undefined, font, side, side);
+                        const shrunkPolicy = withinShrunkRoom(fitPolicy, room);
+                        return fitItemLabelToRect(label.text, shrunkPolicy, undefined, font, side, side);
                     };
                 }
-                sectorLabelRooms.set(datum.datumIndex, room);
+                label.itemRoom = room;
             }
             this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit);
         }
@@ -2480,7 +2473,7 @@ export class DonutSeries extends PolarSeries<
                 text.setFont(fontWithSize(style, label.fittedFontSize));
                 text.setAlign(label);
                 text.setBoxing(style);
-                const room = this.sectorLabelRooms.get(datum.datumIndex);
+                const room = label.itemRoom;
                 let inset: number | undefined;
                 if (room != null) {
                     const { stroke } = datum.sectorFormat;
@@ -2907,6 +2900,10 @@ export class DonutSeries extends PolarSeries<
 
     override getChartAriaLabel(caption: string, series: readonly UnknownSeries[]) {
         return seriesCountChartAriaLabel(this.ctx.localeManager, caption, series.length);
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.options.sectorLabel.enabled;
     }
 
     protected override hasItemStylers(): boolean {

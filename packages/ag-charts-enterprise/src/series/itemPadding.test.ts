@@ -1328,6 +1328,84 @@ describe('itemPadding', () => {
             expect(styled.length).toBe(markerData.length);
             expect(styled).toEqual(stroked);
         });
+
+        const labelBoxes = (target: ChartOrProxy) =>
+            drawnLabels(target).map((label) => {
+                const { x, y, width, height } = label.getTextMeasureBBox();
+                const { canvasX, canvasY } = Transformable.toCanvasPoint(label, x, y);
+                return { text: label.text, fontSize: label.fontSize, x: canvasX, y: canvasY, width, height };
+            });
+
+        it('fits a map-marker label to the size an itemStyler draws its marker at', async () => {
+            const mapMarker = (sizing: object) =>
+                fromCase('map-marker', {
+                    ...squareMarker,
+                    label: { ...BOXED, enabled: true, placement: INSIDE, formatter: () => LONG_TEXT },
+                    ...sizing,
+                })({});
+            const small = labelBoxes(await render(mapMarker({ size: 40 })));
+            const large = labelBoxes(await render(mapMarker({ size: 120 })));
+            expect(large).not.toEqual(small);
+
+            const styled = labelBoxes(await render(mapMarker({ size: 40, itemStyler: () => ({ size: 120 }) })));
+
+            expect(styled).toEqual(large);
+        });
+
+        it('holds a mixed-placement inside label clear of the stroke an itemStyler draws', async () => {
+            const scatter = (style: object) =>
+                marked({
+                    type: 'scatter',
+                    xKey: 'x',
+                    yKey: 'y',
+                    labelKey: 'name',
+                    shape: 'square',
+                    stroke: 'black',
+                    size: 60,
+                    label: { ...BOXED, placement: [INSIDE, 'top'] },
+                    ...style,
+                });
+            const thin = labelBoxes(await render(scatter({ strokeWidth: 2 })));
+            const thick = labelBoxes(await render(scatter({ strokeWidth: 40 })));
+            expect(thick).not.toEqual(thin);
+
+            const styled = labelBoxes(
+                await render(scatter({ strokeWidth: 2, itemStyler: () => ({ strokeWidth: 40 }) }))
+            );
+
+            expect(styled).toEqual(thick);
+        });
+
+        it('grows a label inside a bubble to the room a thinner state stroke leaves', async () => {
+            const bubble = (strokeWidth: number, state?: object): AgChartOptions => ({
+                ...cartesian(
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'y',
+                        sizeKey: 'size',
+                        labelKey: 'name',
+                        minSize: 60,
+                        maxSize: 90,
+                        stroke: 'black',
+                        strokeWidth,
+                        label: { ...FITTED, placement: INSIDE, formatter: () => LONG_TEXT },
+                        ...state,
+                    },
+                    // One bubble, so no neighbour's collision hides a label the thinner stroke grows.
+                    markerData.slice(1, 2)
+                ),
+            });
+            const drawn = () => drawnLabels(chart!).map(({ text, fontSize }) => ({ text, fontSize }));
+            await render(bubble(1));
+            const atThin = drawn();
+            await render(bubble(2 * depth, stateStrokes(1).highlight));
+            expect(drawn()).not.toEqual(atThin);
+
+            await actAtLabel(drawnLabels(chart!)[0]);
+
+            expect(drawn()).toEqual(atThin);
+        });
     });
 
     describe('image snapshots', () => {
