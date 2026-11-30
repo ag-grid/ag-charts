@@ -137,6 +137,8 @@ interface RangeBarNodeLabelDatum extends Readonly<Point> {
     /** Engine-routed label the placement engine dropped (no candidate fit); rendered invisible. */
     hidden?: boolean;
     datum: any;
+    /** The bar the label belongs to, whose drawn style a stroke re-fit reads. */
+    bar: RangeBarNodeDatum;
     itemType: 'high' | 'low';
     series: _ModuleSupport.CartesianSeriesNodeDatum['series'];
 }
@@ -806,7 +808,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         labelParams.yLowValue = prepared.yLowValue;
         labelParams.yHighValue = prepared.yHighValue;
         labelParams.datum = prepared.datum;
-        this.updateLabelData(ctx, labelParams);
+        this.updateLabelData(ctx, labelParams, node);
     }
 
     /**
@@ -930,7 +932,11 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
      * This avoids array allocations during incremental updates.
      * Uses positional params (no destructuring) for performance in hot path.
      */
-    private updateLabelData(ctx: RangeBarSeriesNodeDatumContext, params: LabelUpdateParams): void {
+    private updateLabelData(
+        ctx: RangeBarSeriesNodeDatumContext,
+        params: LabelUpdateParams,
+        bar: RangeBarNodeDatum
+    ): void {
         const labels = params.labels;
 
         // Skip all label computation if labels are disabled - getLabelText is expensive
@@ -1083,6 +1089,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             yLowLabel.text = yLowText;
             yLowLabel.fittedFontSize = yLowFontSize;
             yLowLabel.datum = datum;
+            labels[0].bar = bar;
         } else {
             labels[0] = {
                 datumIndex,
@@ -1098,6 +1105,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
                 fittedFontSize: yLowFontSize,
                 itemType: 'low',
                 datum,
+                bar,
                 series: this,
             };
         }
@@ -1116,6 +1124,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             yHighLabel.text = yHighText;
             yHighLabel.fittedFontSize = yHighFontSize;
             yHighLabel.datum = datum;
+            labels[1].bar = bar;
         } else {
             labels[1] = {
                 datumIndex,
@@ -1131,6 +1140,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
                 fittedFontSize: yHighFontSize,
                 itemType: 'high',
                 datum,
+                bar,
                 series: this,
             };
         }
@@ -1375,15 +1385,13 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         datum: RangeBarNodeLabelDatum,
         isHighlight: boolean,
         activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined
-    ): NormalisedRangeBarSeriesStyle {
-        const { datumIndex } = datum;
-        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-        return this.getItemStyle(
-            datumIndex,
+    ): NormalisedRangeBarSeriesStyle | undefined {
+        return this.drawnItemStyle(
+            datum.datumIndex,
             isHighlight,
-            highlightState,
-            this.getDataSelectionState(datumIndex),
-            this.getDataCandidacyState(datumIndex)
+            activeHighlight,
+            datum.bar,
+            this.contextNodeData?.styles
         );
     }
 
