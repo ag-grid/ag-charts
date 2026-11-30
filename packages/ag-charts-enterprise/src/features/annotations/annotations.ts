@@ -66,6 +66,7 @@ import { getKeyboardCreateOffsets } from './utils/keyboardCreate';
 import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet';
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
+import { captureColor } from './utils/styles';
 import { isEphemeralType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
@@ -578,6 +579,7 @@ export class Annotations extends AbstractModuleInstance {
                     },
                     onChangeTextColor: onChangeColor('text-color'),
                     onChangeHideTextColor: onChangeHideColor('text-color'),
+                    captureColor: (colorType) => captureColor(datum, colorType),
                     onChangeTextFontSize: (fontSize) => {
                         if (!isTextType(datum) && !hasLineText(datum)) return;
                         this.setFontSizeAndDefault(datum.type, fontSize);
