@@ -1008,7 +1008,8 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
     /** Claims the shared copy of `id` in the chart's shadow root, returning the element only when newly placed. */
     private acquireShadowStyles(id: string, addStyleElement: (root: DocumentFragment) => HTMLElement | undefined) {
-        const root = this.shadowDocumentRoot!.getRootNode() as DocumentFragment;
+        const root = this.shadowDocumentRoot!.getRootNode();
+        if (!isDocumentFragment(root)) return;
         if (this.shadowStylesRoot !== root) {
             this.releaseShadowStyles();
             this.shadowStylesRoot = root;
