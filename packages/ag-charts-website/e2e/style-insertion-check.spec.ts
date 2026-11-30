@@ -54,10 +54,11 @@ const cases: {
         expected: [{ id: 'x', scope: 'document', count: 2 }],
     },
     {
-        name: 'two stylesheets inserted into a container detached in the same task',
+        name: 'two stylesheets inserted into a container emptied and detached in the same task',
         insert: () => {
             const container = document.body.appendChild(document.createElement('div'));
             container.innerHTML = '<style data-ag-charts="x"></style><style data-ag-charts="x"></style>';
+            container.replaceChildren();
             container.remove();
         },
         expected: [{ id: 'x', scope: 'document', count: 2 }],
