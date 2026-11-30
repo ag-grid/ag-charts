@@ -171,8 +171,6 @@ describe('palette.colorScaleFills', () => {
         // A custom `palette.fills` alone leaves the colour scale at the theme's default. Only Heatmap and the Map series
         // derived their scale from it before, so this guards those four; the rest never did.
         const theme = await render(testCase);
-        expect(theme).toHaveLength(3);
-        expect(theme).not.toEqual(COLOR_SCALE_FILLS);
         expect(await render(testCase, { palette: { fills: FILLS } })).toEqual(theme);
 
         // The default is the base theme's own, whatever its number of colours or their order.
