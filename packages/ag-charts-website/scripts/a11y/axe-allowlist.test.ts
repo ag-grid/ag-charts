@@ -85,14 +85,13 @@ describe('committed allowlist (e2e/a11y/axe-allowlist.json)', () => {
         expect(() => loadAxeAllowlist()).not.toThrow();
     });
 
-    it('lists the 48 accepted (rule, example) pairs from the baseline, per rule', () => {
+    it('lists the 31 accepted (rule, example) pairs from the baseline, per rule', () => {
         const entries = loadAxeAllowlist();
         const perRule: Record<string, number> = {};
         for (const { rule } of entries) perRule[rule] = (perRule[rule] ?? 0) + 1;
 
-        expect(entries).toHaveLength(48);
+        expect(entries).toHaveLength(31);
         expect(perRule).toEqual({
-            'aria-command-name': 17,
             'label-content-name-mismatch': 1,
             'landmark-one-main': 1,
             'page-has-heading-one': 1,
