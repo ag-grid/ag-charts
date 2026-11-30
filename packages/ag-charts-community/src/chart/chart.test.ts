@@ -44,6 +44,7 @@ import {
     deproxy,
     doubleClickAction,
     expectWarningsCalls,
+    getChartAriaDescription,
     getChartAriaLabel,
     hoverAction,
     prepareTestOptions,
@@ -2302,10 +2303,16 @@ describe('Chart', () => {
         it.each([
             ['a cartesian chart', barOptions],
             ['a pie chart', pieOptions],
-        ])('replaces the generated accessible name of %s', async (_name, options) => {
-            chart = deproxy(await createChart({ ...options, title: { text: 'Q3 revenue' }, ariaLabel: 'Sales' }));
+        ])('replaces the generated accessible name of %s, keeping its description', async (_name, options) => {
+            const captions = {
+                title: { text: 'Q3 revenue' },
+                subtitle: { text: 'Europe' },
+                footnote: { text: 'Unaudited' },
+            };
+            chart = deproxy(await createChart({ ...options, ...captions, ariaLabel: 'Sales' }));
 
             expect(getChartAriaLabel(chart)).toBe('Sales');
+            expect(getChartAriaDescription(chart)).toBe('Europe Unaudited');
         });
 
         it('keeps the generated accessible name when empty', async () => {

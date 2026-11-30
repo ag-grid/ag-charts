@@ -32,6 +32,7 @@ import {
     enterpriseRegistry,
     getPath,
     getWindow,
+    isDefined,
     isFiniteNumber,
     isInputPending,
     isObject,
@@ -635,19 +636,15 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         return this.sharedCategoryGroup.get(this.series, hoveredSeries, hoveredDatumIndex).get(series);
     }
 
-    getCaptionText(): string {
-        return [this.title, this.subtitle, this.footnote]
-            .filter((caption) => caption.enabled)
-            .map((caption) => toPlainText(caption.text))
-            .filter((text) => text !== '')
-            .join('. ');
+    getTitleText(): string {
+        return this.title.enabled ? toPlainText(this.title.text) : '';
     }
 
     private getAriaLabel(): string {
         const ariaLabel = this.ctx.chartState.getValue('options')?.ariaLabel;
         if (ariaLabel != null && ariaLabel !== '') return ariaLabel;
 
-        const caption = this.getCaptionText();
+        const caption = this.getTitleText();
         return this.series[0]?.getChartAriaLabel(caption, this.series) ?? this.getDefaultAriaLabel(caption);
     }
 
@@ -1104,7 +1101,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     }
 
     private updateAriaLabels() {
-        this.ctx.domManager.updateCanvasLabel(this.getAriaLabel());
+        const { domManager } = this.ctx;
+        domManager.updateCanvasLabel(this.getAriaLabel());
+        // The subtitle and footnote supplement the name rather than form part of it, so they describe the chart.
+        domManager.updateCanvasDescription([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined));
     }
 
     private checkUpdateShortcut(checkUpdateType: ChartUpdateType) {

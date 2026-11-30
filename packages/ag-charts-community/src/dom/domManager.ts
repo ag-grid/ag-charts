@@ -5,6 +5,7 @@ import {
     type CanvasOrigin,
     type CanvasPoint,
     type ClientPoint,
+    type ElementID,
     type ElementSize,
     type Logger,
     type PerWindowEntry,
@@ -24,6 +25,7 @@ import {
     isDocumentFragment,
     isNode,
     isObject,
+    joinElementIds,
     kebabCase,
     setAttribute,
     strictObjectKeys,
@@ -709,6 +711,10 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
     updateCanvasLabel(ariaLabel: string) {
         setAttribute(this.rootElements['canvas-proxy'].element, 'aria-label', ariaLabel);
+    }
+
+    updateCanvasDescription(describedBy: readonly ElementID[]) {
+        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-describedby', joinElementIds(describedBy));
     }
 
     private readonly onFocusIn = ({ target }: FocusEvent) => {

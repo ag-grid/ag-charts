@@ -1447,6 +1447,25 @@ export function getChartAriaLabel(chart: ChartOrProxy) {
     return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
 }
 
+/**
+ * The chart's accessible description: the text of the elements its canvas proxy is described by, joined by spaces.
+ * Ids are looked up inside the chart, because `setupMockCanvas` resets the id counter and a chart left over from an
+ * earlier test can hold the same id.
+ */
+export function getChartAriaDescription(chart: ChartOrProxy) {
+    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const describedBy = canvasProxy.getAttribute('aria-describedby');
+    if (describedBy == null) return undefined;
+    return describedBy
+        .split(' ')
+        .map((id) => {
+            const element = canvasProxy.querySelector(`[id="${id}"]`);
+            expect(element, `aria-describedby references a missing element #${id}`).not.toBeNull();
+            return element!.textContent;
+        })
+        .join(' ');
+}
+
 // The series-area widget handles keyboard navigation.
 export async function pressKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
     const seriesArea = document.querySelector<HTMLElement>('.ag-charts-series-area');
