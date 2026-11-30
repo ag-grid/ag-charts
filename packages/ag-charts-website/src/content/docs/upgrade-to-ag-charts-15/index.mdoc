@@ -56,6 +56,13 @@ This release includes the following breaking changes:
 
 {% /if %}
 
+### Axis Labels
+
+- `label.avoidCollisions` has been removed. Use `label.collision.alwaysShow` instead, which has the opposite sense: `avoidCollisions: false` becomes `collision.alwaysShow: true`.
+- `label.minSpacing` has been removed. Use `label.collision.threshold` instead. Axis `interval.minSpacing` is unchanged.
+- `label.autoRotate` and `label.autoRotateAngle` have been removed. Use a `label.rotation` list instead, for example `rotation: [0, 335]`.
+- Funnel and Cone Funnel series `stageLabel.avoidCollisions` and `stageLabel.minSpacing` have been removed. Use `stageLabel.collision.alwaysShow` and `stageLabel.collision.threshold` instead.
+
 ### Types
 
 - The `AgChartSubtitleOptions` and `AgChartFooterOptions` types have been removed. Use `AgChartCaptionOptions` instead.
@@ -95,6 +102,14 @@ This release includes the following behaviour changes:
 ### OHLC Series
 
 - The default `seriesId` and legend label for OHLC series has changed from `ohlc-1` to `OhlcSeries-1`.
+
+### Axis Labels
+
+- Setting `maxWidth`, `maxHeight` or `minimumFontSize` no longer changes how `truncate` behaves. `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes.
+- Category axis labels are truncated with an ellipsis by default, once every angle in the `rotation` list has been tried.
+- With `collision.alwaysShow: true`, labels still try each angle in the `rotation` list. Previously `avoidCollisions: false` also disabled `autoRotate`.
+- `collision.threshold` applies to unrotated labels only. Rotated labels are packed edge to edge, whereas `minSpacing` applied at every rotation.
+- Ordinal Time axis labels collide at the same 10px gap as other axes, instead of 40px, so more labels are shown.
 
 ### Cross Lines
 
