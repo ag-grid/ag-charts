@@ -37,6 +37,7 @@ import {
     cycledValue,
     fontWithSize,
     isArray,
+    itemLabelInset,
     itemLabelInsets,
     measureLabelText,
     measureTextSegments,
@@ -611,7 +612,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
 
         if (!label.enabled) return labelDatum;
 
-        const itemInset = this.labelItemInsets(datumIndex).inset;
+        const itemInset = this.labelItemInset(datumIndex);
         const measured = measureLabelText(text, label);
         const spanOf = (size: { width: number; height: number }) => (trapezoid.vertical ? size.height : size.width);
         const buildCandidates = (index: number, rect: BoxBounds) =>
@@ -884,6 +885,11 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     private labelItemInsets(datumIndex: number) {
         const { itemPadding, strokes, strokeWidth } = this.options;
         return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
+    }
+
+    private labelItemInset(datumIndex: number) {
+        const { itemPadding, strokes, strokeWidth } = this.options;
+        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
     }
 
     protected getItemStyle(

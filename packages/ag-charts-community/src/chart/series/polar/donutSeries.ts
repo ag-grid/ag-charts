@@ -62,6 +62,7 @@ import {
     isFullSweep,
     isGradientFill,
     isStringFillArray,
+    itemLabelInset,
     itemLabelInsets,
     itemLabelRoom,
     jsonDiff,
@@ -1298,8 +1299,9 @@ export class DonutSeries extends PolarSeries<
         return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
     }
 
-    private sectorLabelInset(datum: PieDonutNodeDatum) {
-        return this.sectorLabelInsets(datum).inset;
+    private sectorLabelInset({ datumIndex }: PieDonutNodeDatum) {
+        const { itemPadding, strokes, strokeWidth } = this.options;
+        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
     }
 
     /** The wedge a sector label is fitted to and shown in. */

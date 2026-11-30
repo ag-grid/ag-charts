@@ -593,6 +593,11 @@ export abstract class BaseFunnelSeries<
         return undefined;
     }
 
+    /** The `inset` of {@link labelItemInsets} alone. */
+    protected labelItemInset(_datumIndex: number): number {
+        return 0;
+    }
+
     /** The style each layer last drew its stages in, by datum index. */
     protected readonly drawnItemStyles = new DrawnItemStyles<{ stroke?: unknown; strokeWidth?: number }>();
 
@@ -681,7 +686,7 @@ export abstract class BaseFunnelSeries<
         };
 
         const measured = measureLabelText(text, label);
-        const itemInset = this.labelItemInsets(datumIndex)?.inset ?? 0;
+        const itemInset = this.labelItemInset(datumIndex);
         const candidates = labelContext.placements.flatMap((placement, index) =>
             buildBarLabelCandidates<AgFunnelSeriesLabelFormatterParams, FunnelLabelPlacement>({
                 ...labelContext.axes[index],

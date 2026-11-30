@@ -29,7 +29,12 @@ export function itemLabelInsets(
     strokeWidth: number | undefined,
     centred = false
 ): ItemLabelInsets {
-    return { padding, inset: itemContentInset(padding, itemStrokeDepth(stroke, strokeWidth, centred)), centred };
+    return { padding, inset: itemLabelInset(padding, stroke, strokeWidth, centred), centred };
+}
+
+/** The `inset` of {@link itemLabelInsets} alone. */
+export function itemLabelInset(padding: number, stroke: unknown, strokeWidth: number | undefined, centred = false) {
+    return itemContentInset(padding, itemStrokeDepth(stroke, strokeWidth, centred));
 }
 
 /** Which way an anchored label's end moves in: `1` from the low side, `-1` from the high side, `0` when centred. */

@@ -5,7 +5,15 @@ import {
     _ModuleSupport,
 } from 'ag-charts-community';
 import type { DynamicContext, NormalisedFunnelSeriesOwnOptions, RequireOptional, Selection } from 'ag-charts-core';
-import { ChartAxisDirection, Rect, cycledValue, itemLabelInsets, mergeDefaults, withoutCasts } from 'ag-charts-core';
+import {
+    ChartAxisDirection,
+    Rect,
+    cycledValue,
+    itemLabelInset,
+    itemLabelInsets,
+    mergeDefaults,
+    withoutCasts,
+} from 'ag-charts-core';
 
 import {
     BaseFunnelSeries,
@@ -102,6 +110,11 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     protected override labelItemInsets(datumIndex: number) {
         const { itemPadding, strokes, strokeWidth } = this.options;
         return itemLabelInsets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+    }
+
+    protected override labelItemInset(datumIndex: number) {
+        const { itemPadding, strokes, strokeWidth } = this.options;
+        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
     }
 
     protected override labelPlacementStyle(placement: AgFunnelSeriesLabelPlacement | undefined) {
