@@ -153,7 +153,7 @@ test.describe('shared toolbar button state', () => {
 
     test('toolbar buttons keep a complete border beside disabled ones and as they change state', async ({ page }) => {
         // The data spans less than a year, so the longer ranges are disabled.
-        await expect(page.getByRole('button', { name: '1 year' })).toHaveAttribute('aria-disabled', 'true');
+        await expect(page.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-disabled', 'true');
         await expect(page.locator('.ag-charts-range-buttons--buttons')).toHaveScreenshot(
             'button-state-disabled-range-buttons.png',
             { animations: 'disabled' }

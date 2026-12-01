@@ -97,7 +97,7 @@ export abstract class Widget<
 
     protected abstract destructor(): void;
 
-    private setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
+    protected setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
         name: A,
         value: BaseAttributeTypeMap[A] | undefined
     ) {

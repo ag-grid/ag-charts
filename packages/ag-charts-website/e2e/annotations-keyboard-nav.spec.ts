@@ -14,6 +14,13 @@ const LINE_ANNOTATIONS = [
     { type: 'horizontal-line', value: 60 },
 ];
 
+// A pointer cannot select the middle line, but the keyboard lists it.
+const READ_ONLY_BETWEEN_LINES = [
+    { type: 'horizontal-line', value: 30 },
+    { type: 'horizontal-line', value: 60, readOnly: true },
+    { type: 'horizontal-line', value: 90 },
+];
+
 function annotationItems(page: Page): Locator {
     return page.getByRole('list', { name: 'Annotations' }).getByRole('button');
 }
@@ -148,6 +155,13 @@ async function moveTwice(page: Page, { endSecond }: { endSecond: boolean }) {
     const [second] = await getHorizontalLineValues(page);
     expect(second).toBeGreaterThan(first);
     return { first, second };
+}
+
+/** Moves the focus to the read-only line of `READ_ONLY_BETWEEN_LINES` with the arrow keys. */
+async function focusReadOnlyLine(page: Page) {
+    await tabToAnnotations(page);
+    await page.keyboard.press('ArrowDown');
+    await expect(annotationItems(page).nth(1)).toBeFocused();
 }
 
 /** Starts the Move Annotation flow on the first annotation, leaving the focus on the annotation's mover. */
@@ -612,6 +626,107 @@ test.describe('annotations keyboard navigation', () => {
             for (const item of keyboardOnlyItems(page)) {
                 await expect(item).toHaveCount(0);
             }
+        });
+    });
+
+    test.describe('with a read-only annotation', () => {
+        test.beforeEach(async ({ page }) => {
+            await setAnnotations(page, READ_ONLY_BETWEEN_LINES);
+        });
+
+        test('the arrow keys reach it as a disabled item, named by its description, and pass on', async ({ page }) => {
+            await focusReadOnlyLine(page);
+
+            const item = annotationItems(page).nth(1);
+            await expect(item).toHaveAccessibleName('60, Horizontal Line annotation');
+            await expect(item).toHaveAccessibleDescription('');
+            await expect(item).toHaveAttribute('aria-disabled', 'true');
+            await expect(item).not.toHaveAttribute('aria-haspopup');
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'false');
+            await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-read-only-line.png');
+
+            await page.keyboard.press('ArrowDown');
+
+            await expect(annotationItems(page).nth(2)).toBeFocused();
+            expect(await getHorizontalLineValues(page)).toEqual([30, 60, 90]);
+        });
+
+        test("the chart's annotation count matches the list, which includes it", async ({ page }) => {
+            await expect(annotationItems(page)).toHaveCount(3);
+            await expect(page.locator('.ag-charts-canvas-proxy')).toHaveAttribute(
+                'aria-label',
+                'chart, 1 series, 3 annotations'
+            );
+        });
+
+        for (const key of ['Enter', 'Space']) {
+            test(`${key} does not open the Annotation Options Toolbar`, async ({ page }) => {
+                await focusReadOnlyLine(page);
+
+                await page.keyboard.press(key);
+
+                await expect(optionsToolbar(page)).toHaveCount(0);
+                await expect(annotationItems(page).nth(1)).toBeFocused();
+                await expect(annotationItems(page).nth(1)).not.toHaveAttribute('aria-current');
+            });
+        }
+
+        for (const key of ['Delete', 'Backspace']) {
+            test(`${key} does not delete it`, async ({ page }) => {
+                await focusReadOnlyLine(page);
+
+                await page.keyboard.press(key);
+
+                await expect(annotationItems(page)).toHaveCount(3);
+                await expect(annotationItems(page).nth(1)).toBeFocused();
+                expect(await getHorizontalLineValues(page)).toEqual([30, 60, 90]);
+            });
+        }
+
+        test('an update that makes the annotation read-only moves the focus from its toolbar to it', async ({
+            page,
+        }) => {
+            await openOptionsFromKeyboard(page);
+
+            await setAnnotations(page, [{ ...READ_ONLY_BETWEEN_LINES[0], readOnly: true }]);
+
+            await expect(optionsToolbar(page)).toHaveCount(0);
+            await expect(annotationItems(page).first()).toBeFocused();
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test('an update that makes a moving annotation read-only ends the move and focuses it', async ({ page }) => {
+            await startMove(page);
+
+            await setAnnotations(page, [{ ...READ_ONLY_BETWEEN_LINES[0], readOnly: true }]);
+
+            await expect(optionsToolbar(page)).toHaveCount(0);
+            await expect(annotationItems(page).first()).toBeFocused();
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test('focusing it outside the viewport pans to it', async ({ page }) => {
+            await updateChart(page, { zoom: { enabled: true } });
+            const state = await getChartState(page);
+            await setChartState(page, {
+                ...state,
+                zoom: { ratioX: { start: 0, end: 0.2 } },
+                annotations: [
+                    {
+                        type: 'parallel-channel',
+                        start: { x: 50, y: 30 },
+                        end: { x: 80, y: 60 },
+                        height: 10,
+                        readOnly: true,
+                    },
+                ] as typeof state.annotations,
+            });
+
+            await tabToAnnotations(page);
+
+            await expect(annotationItems(page).first()).toBeFocused();
+            // The channel spans 0.5 to 0.8 of the x axis, so the viewport pans to show its start.
+            await expect.poll(async () => (await getChartState(page)).zoom?.ratioX?.start).toBeCloseTo(0.5, 1);
         });
     });
 });

@@ -45,7 +45,7 @@ export class AbstractButtonWidget<TElement extends HTMLElement>
     }
 
     setEnabled(enabled: boolean) {
-        setAttribute(this.elem, 'aria-disabled', !enabled);
+        this.setAttributeIfChanged('aria-disabled', !enabled);
     }
 
     setControlled(controls: ExpandableWidget<TElement> | undefined): void {

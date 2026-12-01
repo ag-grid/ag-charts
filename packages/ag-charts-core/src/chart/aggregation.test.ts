@@ -2,6 +2,7 @@ import { nextPowerOf2 } from '../data/numberArray';
 import { seedRandom } from '../test/random';
 import {
     AGGREGATION_INDEX_UNSET,
+    AGGREGATION_INDEX_X_MAX,
     AGGREGATION_INDEX_X_MIN,
     AGGREGATION_INDEX_Y_MAX,
     AGGREGATION_INDEX_Y_MIN,
@@ -240,6 +241,7 @@ describe('computeExtremesAggregation', () => {
     it.each<[string, number, number, number]>([
         ['negative ranges', 1200, -10, -50],
         ['extreme high/low spread', 1000, 1e6, -1e6],
+        ['identical high and low', 1200, 50, 50],
     ])('records the constant high and low as every bucket extreme: %s', (_name, length, high, low) => {
         const { filters } = run({ length, domain: [0, length], high: () => high, low: () => low });
 
@@ -251,6 +253,41 @@ describe('computeExtremesAggregation', () => {
                 expect(valueData[aggIndex + AGGREGATION_INDEX_Y_MAX]).toBe(high);
                 expect(valueData[aggIndex + AGGREGATION_INDEX_Y_MIN]).toBe(low);
             }
+        }
+    });
+
+    it.each<[string, Case]>([
+        [
+            'high rising, low falling',
+            { length: 1000, domain: [0, 1000], high: (i) => 50 + i * 0.1, low: (i) => 50 - i * 0.1 },
+        ],
+        ['high rising', { length: 1500, domain: [0, 1500], high: (i) => i, low: () => 0 }],
+        ['low falling', { length: 1500, domain: [0, 1500], high: () => 100, low: (i) => 100 - i }],
+    ])('indexes the first, last, highest and lowest datum of every bucket: %s', (_name, input) => {
+        const highValues = Array.from({ length: input.length }, (_, i) => input.high!(i));
+        const lowValues = Array.from({ length: input.length }, (_, i) => input.low!(i));
+        const { filters } = run(input);
+
+        expect(filters).toBeDefined();
+        for (const { maxRange, indexData, valueData } of filters!) {
+            let previousXMax = -1;
+            for (let i = 0; i < maxRange; i++) {
+                const aggIndex = i * AGGREGATION_SPAN;
+                const xMin = indexData[aggIndex + AGGREGATION_INDEX_X_MIN];
+                const xMax = indexData[aggIndex + AGGREGATION_INDEX_X_MAX];
+                // Contiguous data: every bucket is set and follows on from the one before.
+                expect(xMin).toBe(previousXMax + 1);
+                expect(xMax).toBeGreaterThanOrEqual(xMin);
+                previousXMax = xMax;
+
+                const bucketHigh = Math.max(...highValues.slice(xMin, xMax + 1));
+                const bucketLow = Math.min(...lowValues.slice(xMin, xMax + 1));
+                expect(highValues[indexData[aggIndex + AGGREGATION_INDEX_Y_MAX]]).toBe(bucketHigh);
+                expect(lowValues[indexData[aggIndex + AGGREGATION_INDEX_Y_MIN]]).toBe(bucketLow);
+                expect(valueData[aggIndex + AGGREGATION_INDEX_Y_MAX]).toBe(bucketHigh);
+                expect(valueData[aggIndex + AGGREGATION_INDEX_Y_MIN]).toBe(bucketLow);
+            }
+            expect(previousXMax).toBe(input.length - 1);
         }
     });
 
