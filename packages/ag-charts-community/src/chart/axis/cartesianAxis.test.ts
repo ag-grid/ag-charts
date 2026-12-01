@@ -2080,7 +2080,7 @@ describe('CartesianAxis', () => {
             }
         });
 
-        it('keeps rotated labels whole when they clear their neighbours along the text', async () => {
+        it('thins rotated labels that overlap their neighbours across the text', async () => {
             const months = [
                 'January',
                 'February',
@@ -2105,7 +2105,7 @@ describe('CartesianAxis', () => {
             });
 
             const texts = getAxisLabelTexts(chart, 'bottom').map((text) => text.replaceAll('\n', ' '));
-            expect(texts).toEqual(months);
+            expect(texts).toEqual(months.filter((_, i) => i % 2 === 0));
         });
 
         it('still turns to a later rotation when labels are always shown', async () => {
@@ -2124,7 +2124,7 @@ describe('CartesianAxis', () => {
             for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
         });
 
-        it('keeps unrotated labels the collision threshold apart, turning them rather than removing any', async () => {
+        it('keeps labels the collision threshold apart at every rotation', async () => {
             const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
             const options = (threshold?: number): AgCartesianChartOptions => ({
                 data: quarters.map((category, i) => ({ category, value: i + 1 })),
@@ -2141,30 +2141,7 @@ describe('CartesianAxis', () => {
             chart.destroy();
 
             chart = await createChart(options(300));
-            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(quarters);
-            for (const node of getAxisLabelNodes(chart, 'bottom')) {
-                expect(node.datum.rotation).toBeCloseTo(toRadians(335));
-            }
-        });
-
-        it('applies the collision threshold to labels turned back to horizontal', async () => {
-            // Tall and narrow, so only unrotated labels clear each other, and then not by the threshold.
-            const tallLabels = Array.from({ length: 8 }, (_, i) => Array.from({ length: 8 }, () => i).join('\n'));
-            chart = await createChart({
-                data: tallLabels.map((category, i) => ({ category, value: i + 1 })),
-                axes: {
-                    x: {
-                        type: 'category',
-                        position: 'bottom',
-                        label: { rotation: [90, 0], collision: { threshold: 300 } },
-                    },
-                    y: { type: 'number', position: 'left' },
-                },
-                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
-            });
-
-            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(tallLabels.filter((_, i) => i % 2 === 0));
-            for (const node of getAxisLabelNodes(chart, 'bottom')) expect(node.datum.rotation).toBeCloseTo(Math.PI / 2);
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(['Q1', 'Q3']);
         });
 
         describe('with ticks fixed by the interval', () => {

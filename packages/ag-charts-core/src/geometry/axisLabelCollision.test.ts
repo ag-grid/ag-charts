@@ -23,9 +23,13 @@ describe('tickLabelSpacing', () => {
         expect(tickLabelSpacing(4, 2 * Math.PI)).toBe(4);
     });
 
-    it('packs rotated labels edge to edge, upside down included, whatever the threshold', () => {
+    it('packs rotated labels edge to edge without a threshold, upside down included', () => {
         expect(tickLabelSpacing(undefined, Math.PI / 2)).toBe(0);
-        expect(tickLabelSpacing(40, Math.PI)).toBe(0);
+        expect(tickLabelSpacing(undefined, Math.PI)).toBe(0);
+    });
+
+    it('keeps the threshold between rotated labels', () => {
+        expect(tickLabelSpacing(40, Math.PI / 2)).toBe(40);
     });
 });
 
@@ -65,9 +69,9 @@ describe('axisLabelsOverlap', () => {
     });
 
     it.each([
-        ['along the text', box(19)],
-        ['across the text', { ...box(0), y: 9 }],
-    ])('lets boxes packed edge to edge touch by up to a pixel, %s', (_, other) => {
+        ['along the text', box(20)],
+        ['across the text', { ...box(0), y: 10 }],
+    ])('lets boxes packed edge to edge touch but not overlap, %s', (_, other) => {
         expect(axisLabelsOverlap([box(0), other])).toBe(false);
         expect(axisLabelsOverlap([box(0), { ...other, x: other.x - 0.5, y: other.y - 0.5 }])).toBe(true);
     });
