@@ -1175,4 +1175,46 @@ describe('MapMarkerSeries', () => {
             expect(drawn).toHaveLength(placed.length);
         });
     });
+
+    describe('inside labels', () => {
+        it.each([
+            { drawn: 'at rest', stroke: {}, hover: false },
+            {
+                drawn: 'under a highlight that restrokes it',
+                stroke: {
+                    stroke: 'black',
+                    strokeWidth: 1,
+                    highlight: { highlightedItem: { strokeWidth: 6 }, unhighlightedItem: { strokeWidth: 6 } },
+                },
+                hover: true,
+            },
+        ])('draws an always-shown inside label on a marker too small to hold it $drawn', async ({ stroke, hover }) => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                animation: { enabled: false },
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        labelKey: 'name',
+                        size: 2,
+                        label: { enabled: true, placement: 'inside', collision: { alwaysShow: true } },
+                        ...stroke,
+                    },
+                ],
+            });
+            const drawnTexts = () =>
+                getSeriesLabelTexts(chart!, 1)
+                    .filter((text) => text.visible && text.text !== '')
+                    .map((text) => text.text);
+            if (hover) {
+                const { x, y, width, height } = Transformable.toCanvas(getSeriesLabelTexts(chart, 1)[0]);
+                await hoverAction(x + width / 2, y + height / 2)(chart);
+            }
+
+            expect(drawnTexts()).toHaveLength(ukData.length);
+            expect(drawnTexts()).toEqual(expect.arrayContaining(ukData.map(({ name }) => name)));
+        });
+    });
 });

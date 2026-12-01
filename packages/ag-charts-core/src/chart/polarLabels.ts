@@ -1,5 +1,7 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
+import { keepItemLabelShrink } from '../geometry/itemLabelRefit';
+import type { ItemLabelSource } from '../geometry/itemPadding';
 import {
     type CandidateFitTarget,
     type LabelAvoidance,
@@ -29,6 +31,8 @@ export interface PolarLabelDatum {
     placedX?: number;
     placedY?: number;
     placed?: boolean;
+    /** The room the label was fitted into inside its item, kept while a state can restroke the item. */
+    itemRoom?: ItemLabelSource;
 }
 
 /** The room a fitted polar label fits to, or the placer that fits and positions it. */
@@ -116,10 +120,12 @@ export function writePlacedPolarLabels(
     for (const { label } of nodeData) {
         if (label != null) label.placed = false;
     }
-    for (const { datum, text, fontSize, offsetX = 0, offsetY = 0 } of placed) {
+    for (const label of placed) {
+        const { datum, text, fontSize, offsetX = 0, offsetY = 0 } = label;
         if (!isPolarPointLabelDatum(datum)) continue;
         const { target } = datum;
         target.placed = true;
+        if (target.itemRoom != null) keepItemLabelShrink(target.itemRoom, label);
         target.fittedText = datum.fit == null ? undefined : text;
         target.fittedFontSize = fontSize;
         target.placedX = target.x + offsetX;
