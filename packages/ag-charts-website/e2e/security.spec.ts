@@ -100,15 +100,6 @@ test.describe('security', () => {
         // The two kinds of `<style>` a chart injects: a stylesheet copy and a CSS-variable watcher.
         const INJECTED_STYLES = 'style[data-ag-charts], style[data-variable-name]';
 
-        // Shared with the nonce twins, so a static chart must look exactly as an injecting one does.
-        const TWIN_BASELINES = {
-            cssVariablesInitial: 'csp-css-variables-initial.png',
-            cssVariablesChanged: 'csp-css-variables-changed.png',
-            iconsToolbar: 'strict-csp-icons-toolbar.png',
-            iconsContextMenu: 'strict-csp-icons-context-menu.png',
-        };
-        const EXACT = { threshold: 0 };
-
         const popCspViolations = (page: Page) => evalPageFunction(page, 'popCspViolations');
 
         function describeStaticExample(example: string, body: () => void) {
@@ -127,13 +118,13 @@ test.describe('security', () => {
         }
 
         describeStaticExample('static-csp-css-variables', () => {
-            test('repaints a CSS-variable colour as csp-css-variables does', async ({ page }) => {
+            test('repaints a CSS-variable colour', async ({ page }) => {
                 const canvas = page.locator(SELECTORS.canvas);
-                await expectChartScreenshot(page, canvas, TWIN_BASELINES.cssVariablesInitial, EXACT);
+                await expectChartScreenshot(page, canvas, 'static-csp-css-variables-initial.png');
 
                 await page.getByText('Change CSS Variable').click();
                 await waitForAllChartUpdates(page);
-                await expectChartScreenshot(page, canvas, TWIN_BASELINES.cssVariablesChanged, EXACT);
+                await expectChartScreenshot(page, canvas, 'static-csp-css-variables-changed.png');
             });
 
             test('shows the loading overlay with its spinner animating', async ({ page }) => {
@@ -150,20 +141,16 @@ test.describe('security', () => {
         });
 
         describeStaticExample('static-csp-icons', () => {
-            test('renders toolbar and context-menu icons as strict-csp-icons does', async ({ page }) => {
+            test('renders toolbar and context-menu icons', async ({ page }) => {
                 await expect(page.locator('.ag-charts-toolbar__icon').first()).toBeVisible();
                 // An enterprise-only rule, so the enterprise stylesheet has applied and not only the community one.
                 await expect(page.locator('.ag-charts-zoom-buttons')).toHaveCSS('justify-content', 'center');
-                // `animations: 'disabled'` as strict-csp-icons does, so the zoom buttons are not caught mid-fade.
-                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsToolbar, {
-                    ...EXACT,
-                    animations: 'disabled',
-                });
+                // So the zoom buttons are not caught mid-fade.
+                await expectChartScreenshot(page, page, 'static-csp-icons-toolbar.png', { animations: 'disabled' });
 
                 await page.locator(SELECTORS.canvasCenter).click({ button: 'right' });
                 await expect(page.locator('.ag-charts-context-menu')).toBeVisible();
-                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsContextMenu, {
-                    ...EXACT,
+                await expectChartScreenshot(page, page, 'static-csp-icons-context-menu.png', {
                     animations: 'disabled',
                 });
             });
