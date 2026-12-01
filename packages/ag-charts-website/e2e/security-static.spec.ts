@@ -305,14 +305,32 @@ async function addedStyles(page: Page): Promise<string[]> {
     return page.evaluate(() => (window as unknown as PageWindow).__addedStyles);
 }
 
-/** Creates a further chart, in a container of its own or in a new shadow root, and waits for its first update. */
-async function createChart(page: Page, options: Record<string, unknown>, { shadow = false } = {}) {
+/**
+ * Creates a further chart, in a container of its own or in a new shadow root, and waits for its first update.
+ * `stylesheet` is linked inside the shadow root first, as the document's stylesheets do not reach into it.
+ */
+async function createChart(
+    page: Page,
+    options: Record<string, unknown>,
+    { shadow = false, stylesheet }: { shadow?: boolean; stylesheet?: string } = {}
+) {
     await page.evaluate(
-        async ({ chartOptions, inShadow }) => {
+        async ({ chartOptions, inShadow, shadowStylesheet }) => {
             const win = window as unknown as PageWindow;
             const host = document.body.appendChild(document.createElement('div'));
             const root = inShadow ? host.attachShadow({ mode: 'open' }) : host;
             if (inShadow) win.__watchStyles(root);
+            if (shadowStylesheet != null) {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = shadowStylesheet;
+                const loaded = new Promise((resolve, reject) => {
+                    link.onload = resolve;
+                    link.onerror = reject;
+                });
+                root.appendChild(link);
+                await loaded;
+            }
             const container = root.appendChild(document.createElement('div'));
             // Through CSSOM, as a `style` attribute is a violation.
             container.style.width = '600px';
@@ -321,7 +339,7 @@ async function createChart(page: Page, options: Record<string, unknown>, { shado
             win.__charts.push(chart);
             await chart.waitForUpdate();
         },
-        { chartOptions: options, inShadow: shadow }
+        { chartOptions: options, inShadow: shadow, shadowStylesheet: stylesheet }
     );
 }
 
@@ -432,11 +450,13 @@ async function repaintFirstBar(page: Page) {
         .toBe(true);
 }
 
+/** The first chart canvas on the page; a locator pierces open shadow roots, so it also finds one there. */
+const firstCanvas = (page: Page) => page.locator('canvas').first();
+
 /** The centre, in device pixels, of the left-most region of `rgb` on the chart's canvas. */
 async function firstBarCentre(page: Page, rgb: readonly number[]) {
-    return page.evaluate(
-        ({ target, tolerance }) => {
-            const canvas = document.querySelector('canvas')!;
+    return firstCanvas(page).evaluate(
+        (canvas: HTMLCanvasElement, { target, tolerance }) => {
             const { width, height } = canvas;
             const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
             const near = (x: number, y: number) => {
@@ -468,10 +488,11 @@ async function firstBarCentre(page: Page, rgb: readonly number[]) {
 }
 
 async function pixelAt(page: Page, point: { x: number; y: number }) {
-    return page.evaluate(({ x, y }) => {
-        const canvas = document.querySelector('canvas')!;
-        return Array.from(canvas.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3));
-    }, point);
+    return firstCanvas(page).evaluate(
+        (canvas: HTMLCanvasElement, { x, y }) =>
+            Array.from(canvas.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3)),
+        point
+    );
 }
 
 const SPARKLINE_COUNT = 10;
@@ -689,6 +710,22 @@ test.describe('security: routed origin', () => {
 
         expect(await violations(page)).toEqual([]);
         expect(await addedStyles(page)).toEqual(injected);
+    });
+
+    test('a static chart in a shadow root is styled by a stylesheet linked there, and repaints', async ({ page }) => {
+        await render(page, { mode: MODES.static, enterprise: true });
+        await createChart(page, withTheme(CSS_VARIABLE_OPTIONS, 'ag-default', MODES.static), {
+            shadow: true,
+            stylesheet: stylesheetPath('enterprise'),
+        });
+        await settle(page);
+
+        // The document's stylesheet does not reach into the shadow root, so only the one linked there positions it.
+        await expect(page.locator('.ag-charts-wrapper')).toHaveCSS('position', 'relative');
+        await repaintFirstBar(page);
+
+        expect(await violations(page)).toEqual([]);
+        expect(await addedStyles(page)).toEqual([]);
     });
 
     test('detached sparklines attached after settling add no style element', async ({ page }) => {
