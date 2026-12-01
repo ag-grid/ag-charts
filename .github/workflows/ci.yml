@@ -181,6 +181,12 @@ jobs:
             # verify deliberately — keeps the full six-variant sweep. Must stay in step with the e2e
             # job below.
             AG_E2E_FRAMEWORKS: ${{ github.event_name != 'pull_request' && 'vanilla,typescript,reactFunctional,reactFunctionalTs,angular,vue3' || 'vanilla' }}
+            # Nx evicts the least recently read cache entries above this size, in place of the tidy
+            # step's full reset. An env var rather than nx.json maxCacheSize, so it applies only to
+            # this job (the only one that saves the Nx cache) and not to developer machines. Nx
+            # counts output bytes, not `du`. Keep it above one run's working set plus the previous
+            # run's entries (~2.3GB in Dec 2026); see the logged size at the end of this job.
+            NX_MAX_CACHE_SIZE: 3GB
         outputs:
             nx_base: ${{ steps.setup.outputs.base }}
             test_count: ${{ steps.matrix.outputs.test_count }}
@@ -216,9 +222,9 @@ jobs:
               with:
                   cache_mode: ${{ github.event.inputs.clean_checkout == 'true' && 'off' || 'rw' }}
                   free_disk_space: false
-                  # Above a clean baseline on disk (~1.7GB restored from latest), so PR runs reuse it
-                  # instead of always resetting. It compresses to ~100MB when stored.
-                  tidy_nx_cache_pr_threshold_mb: 2560
+                  # NX_MAX_CACHE_SIZE above bounds the cache instead: the tidy step's hard-coded 1GB
+                  # limit for latest reset the whole cache on every push.
+                  tidy_nx_cache: false
                   # PRs restore from the entry latest saved; saving their own would use ~260MB of the
                   # shared 10GB quota each time the lockfile changes.
                   save_yarn_cache: ${{ github.event_name == 'push' }}
@@ -424,6 +430,11 @@ jobs:
                       packages/ag-charts-website/e2e/generated/
                       packages/ag-charts-demos/seeds/*/*/dist/
                       !packages/*/dist/**/*.map
+
+            # The size Setup's post step saves, for retuning NX_MAX_CACHE_SIZE.
+            - name: Log Nx cache size
+              if: always()
+              run: if [[ -d .nx/cache ]] ; then du -sm .nx/cache ; fi
 
     lint:
         runs-on: ubuntu-24.04
