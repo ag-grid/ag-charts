@@ -59,19 +59,24 @@ export const DIRECTION_SWAP_AXES: WithThemeParams<Record<string, CartesianAxis>>
     },
 };
 
-export const SAFE_FILL_OPERATION: any = {
-    $if: [
-        {
-            $or: [
-                { $isGradient: { $palette: 'fill' } },
-                { $isPattern: { $palette: 'fill' } },
-                { $isImage: { $value: '$1' } },
-            ],
-        },
-        { $palette: 'fillFallback' },
-        { $palette: 'fill' },
-    ],
-};
+/** `paletteOp` lets a map series read its index-shifted `$mapPalette` instead of the plain `$palette`. */
+export function safeFillOperation(paletteOp: '$palette' | '$mapPalette' = '$palette'): any {
+    return {
+        $if: [
+            {
+                $or: [
+                    { $isGradient: { [paletteOp]: 'fill' } },
+                    { $isPattern: { [paletteOp]: 'fill' } },
+                    { $isImage: { $value: '$1' } },
+                ],
+            },
+            { [paletteOp]: 'fillFallback' },
+            { [paletteOp]: 'fill' },
+        ],
+    };
+}
+
+export const SAFE_FILL_OPERATION: any = safeFillOperation();
 
 export const SAFE_FILLS_OPERATION: any = {
     $if: [

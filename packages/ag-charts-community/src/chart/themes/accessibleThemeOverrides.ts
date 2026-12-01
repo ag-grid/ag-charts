@@ -6,6 +6,7 @@ import {
     SAFE_FILL_OPERATION,
     fillSolidDefaults,
     mergeDefaultsShallowOperations,
+    safeFillOperation,
 } from 'ag-charts-core';
 import type {
     AgChartAllThemeParams,
@@ -99,6 +100,10 @@ const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size:
 
 const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
 const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
+
+// A colour scale fills each marker by value at full opacity, so a tint would misrepresent it.
+const MAP_MARKER_FILL_OPACITY: Operation = { $if: [HAS_COLOR_KEY, 1, SOLID_FILL_OPACITY] };
+const MAP_MARKER = { fill: safeFillOperation('$mapPalette'), fillOpacity: MAP_MARKER_FILL_OPACITY, size: MARKER_SIZE };
 
 // With markers off, the marker shape only styles the legend item, which then matches the area.
 function areaLegendMarkerShape(markersEnabled: Operation): Operation {
@@ -223,6 +228,7 @@ const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
     },
     nightingale: { series: NIGHTINGALE_STROKE },
     'map-shape': { series: MAP_SERIES_STROKE },
+    'map-marker': { series: MAP_MARKER },
     pie: { series: STROKE },
     donut: { series: STROKE },
     'radial-bar': { series: STROKE },

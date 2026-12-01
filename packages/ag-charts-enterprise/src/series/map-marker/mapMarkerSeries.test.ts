@@ -16,6 +16,7 @@ import {
     clickAction,
     compareImageSnapshot,
     computeLegendBBox,
+    createChart,
     createSceneGeometrySampler,
     deproxy,
     expectMonotonic,
@@ -582,6 +583,47 @@ describe('MapMarkerSeries', () => {
             const { ctx: chartCtx, id } = deproxy(chart);
             chartCtx.highlightManager.updateHighlight(id, missingNode);
             await compare();
+        });
+    });
+
+    describe('AG-19544 accessible theme', () => {
+        it('solid-fills its markers like scatter, not a pattern', async () => {
+            const scatterChart = await createChart({
+                theme: 'ag-accessible',
+                data: [{ x: 1, y: 2 }],
+                series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }],
+            } as AgChartOptions);
+            const scatterStyle = getSeriesOptions<{ fillOpacity: number; size: number; strokeWidth: number }>(
+                scatterChart,
+                0
+            );
+            destroyChart(scatterChart);
+
+            chart = deproxy(await createEnterpriseChart({ ...SIMPLIFIED_EXAMPLE, theme: 'ag-accessible' }));
+            const { fill, fillOpacity, size, strokeWidth } = getSeriesOptions<AgMapMarkerSeriesOptions>(chart, 1);
+
+            expect(typeof fill).toBe('string');
+            expect(fillOpacity).toBe(scatterStyle.fillOpacity);
+            expect(size).toBe(scatterStyle.size);
+            expect(strokeWidth).toBe(scatterStyle.strokeWidth);
+        });
+
+        it('keeps a solid, full-opacity fill for a colour scale', async () => {
+            chart = deproxy(
+                await createEnterpriseChart({
+                    data: ukData,
+                    topology: ukTopology,
+                    theme: 'ag-accessible',
+                    series: [
+                        { type: 'map-shape-background' },
+                        { type: 'map-marker', idKey: 'name', colorKey: 'population' },
+                    ],
+                })
+            );
+            const { fill, fillOpacity } = getSeriesOptions<AgMapMarkerSeriesOptions>(chart, 1);
+
+            expect(typeof fill).toBe('string');
+            expect(fillOpacity).toBe(1);
         });
     });
 
