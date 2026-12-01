@@ -1,11 +1,6 @@
 // @ag-skip-fws
 import { AgChartOptions, AgCharts } from 'ag-charts-community';
 
-const cspViolations: string[] = [];
-document.addEventListener('securitypolicyviolation', (e) =>
-    cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`)
-);
-
 // Static, but the page does not load the AG Charts stylesheet.
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
@@ -25,8 +20,4 @@ document.getElementById('addInlineStyle')?.addEventListener('click', () => {
     const style = document.createElement('style');
     style.textContent = 'body { margin: 1px; }';
     document.head.appendChild(style);
-});
-
-(window as any).agE2E = Object.assign((window as any).agE2E ?? {}, {
-    popCspViolations: () => cspViolations.splice(0),
 });

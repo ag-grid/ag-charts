@@ -20,10 +20,10 @@ ModuleRegistry.registerModules([
     ZoomModule,
 ]);
 
-const cspViolations: string[] = [];
-document.addEventListener('securitypolicyviolation', (e) =>
-    cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`)
-);
+// An `<img>` icon, so the policy's `img-src data:` is exercised by more than the stylesheet's own icons.
+const MENU_ICON_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5"><path d="M12 17V3m-6 8 6 6 6-6M19 21H5"/></svg>'
+)}`;
 
 // The same chart as strict-csp-icons, styled by the page's stylesheet instead of a nonced injected one.
 const options: AgCartesianChartOptions = {
@@ -53,10 +53,22 @@ const options: AgCartesianChartOptions = {
             visible: 'always',
         },
     },
+    contextMenu: {
+        items: [
+            {
+                label: 'Export',
+                // @ts-expect-error undocumented option
+                iconUrl: MENU_ICON_URL,
+                action: () => {},
+            },
+            'defaults',
+        ],
+    },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
 
-(window as any).agE2E = Object.assign((window as any).agE2E ?? {}, {
-    popCspViolations: () => cspViolations.splice(0),
+// A strict `script-src` blocks inline `onclick` attributes, so the control is wired up here.
+document.getElementById('darkTheme')?.addEventListener('click', () => {
+    chart.updateDelta({ theme: 'ag-default-dark' });
 });

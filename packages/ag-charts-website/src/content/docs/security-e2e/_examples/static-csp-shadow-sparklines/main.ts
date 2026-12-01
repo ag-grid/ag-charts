@@ -14,12 +14,6 @@ import {
 
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LineSeriesModule, NumberAxisModule]);
 
-const cspViolations: string[] = [];
-// The event is composed, so a violation in the shadow root reaches this listener too.
-document.addEventListener('securitypolicyviolation', (e) =>
-    cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`)
-);
-
 const SPARKLINE_COUNT = 10;
 
 const chartOptions: AgCartesianChartOptions = {
@@ -81,8 +75,4 @@ document.getElementById('createSparklines')?.addEventListener('click', async () 
 document.getElementById('toggleVariable')?.addEventListener('click', () => {
     const current = document.body.style.getPropertyValue('--my-brand-colour');
     document.body.style.setProperty('--my-brand-colour', current === '#d33b2b' ? '#2b7cd3' : '#d33b2b');
-});
-
-(window as any).agE2E = Object.assign((window as any).agE2E ?? {}, {
-    popCspViolations: () => cspViolations.splice(0),
 });

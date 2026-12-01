@@ -60,12 +60,15 @@ const BUNDLES: Record<string, string> = {
     '/ag-charts-enterprise.css': toPageUrl('dev/ag-charts-enterprise/dist/css/ag-charts-enterprise.css'),
 };
 
-// A static chart under `style-src 'self'`: styled by the linked stylesheet, so the policy allows no injected style.
-const STATIC_REPRO_SCRIPT = `
+// Ahead of the stylesheet, so a violation while it loads is recorded too.
+const CSP_VIOLATION_RECORDER = `
 const violations = [];
 document.addEventListener('securitypolicyviolation', (e) => violations.push(e.violatedDirective + ' ' + e.blockedURI));
 window.agE2E = { popCspViolations: () => violations.splice(0) };
+`;
 
+// A static chart under `style-src 'self'`: styled by the linked stylesheet, so the policy allows no injected style.
+const STATIC_REPRO_SCRIPT = `
 // Sized through CSSOM, as a \`style\` attribute is itself a \`style-src\` violation.
 const container = document.getElementById('myChart');
 container.style.width = '600px';
@@ -89,6 +92,7 @@ function staticReproPage() {
         <meta charset="UTF-8" />
         <meta http-equiv="Content-Security-Policy" content="style-src 'self'" />
         <title>Static licence watermark repro</title>
+        <script>${CSP_VIOLATION_RECORDER}</script>
         <link rel="stylesheet" href="/ag-charts-enterprise.css" />
     </head>
     <body>
@@ -118,7 +122,24 @@ async function watermarkStyle(watermark: Locator) {
     return watermark.evaluate((el) => {
         const own = getComputedStyle(el);
         const logo = getComputedStyle(el, '::before');
-        return { position: own.position, fontFamily: own.fontFamily, logo: logo.backgroundImage };
+        return {
+            position: own.position,
+            fontFamily: own.fontFamily,
+            logo: logo.backgroundImage,
+            animations: el.getAnimations().map((a) => (a as CSSAnimation).animationName),
+        };
+    });
+}
+
+/** Pauses the watermark's fade as it is inserted: left running, it removes the element after a few seconds. */
+async function holdWatermarkFade(page: Page) {
+    await page.addInitScript(() => {
+        new MutationObserver((_, observer) => {
+            const animations = document.querySelector('.ag-watermark')?.getAnimations() ?? [];
+            if (animations.length === 0) return;
+            animations.forEach((a) => a.pause());
+            observer.disconnect();
+        }).observe(document, { childList: true, subtree: true });
     });
 }
 
@@ -155,6 +176,7 @@ test.describe('licence watermark', () => {
     });
 
     test('styles the watermark of a static chart from the linked stylesheet under style-src self', async ({ page }) => {
+        await holdWatermarkFade(page);
         await routeRepro(page, staticReproPage());
 
         const watermark = page.locator('#myChart .ag-watermark');
@@ -163,11 +185,8 @@ test.describe('licence watermark', () => {
         expect(style.position).toBe('absolute');
         expect(style.fontFamily).toContain('Impact');
         expect(style.logo).toContain('data:image/svg+xml');
-        // The fade-out keyframes come only from the stylesheet, and the animation is listed during its delay.
-        const animations = await watermark.evaluate((el) =>
-            el.getAnimations().map((a) => (a as CSSAnimation).animationName)
-        );
-        expect(animations).toContain('ag-watermark-fadeout');
+        // The fade-out keyframes come only from the stylesheet.
+        expect(style.animations).toContain('ag-watermark-fadeout');
 
         expect(await evalPageFunction(page, 'popCspViolations')).toEqual([]);
         await expect(page.locator('style[data-ag-charts]')).toHaveCount(0);

@@ -39,6 +39,10 @@ const PART_A_SPECS = [
     '**/tooltip-offset.spec.ts',
     '**/localisation.spec.ts',
     '**/icons.spec.ts',
+    // Static styling (`injectStyles: false`) under a strict CSP: `@property` registration and stylesheet
+    // loading are engine-specific. Their screenshots are compared in Chromium only.
+    '**/security.spec.ts',
+    '**/license-watermark.spec.ts',
 ];
 
 /**

@@ -1,11 +1,6 @@
 // @ag-skip-fws
 import { AgChartOptions, AgCharts } from 'ag-charts-community';
 
-const cspViolations: string[] = [];
-document.addEventListener('securitypolicyviolation', (e) =>
-    cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`)
-);
-
 // The same chart as csp-css-variables, styled by the page's stylesheet instead of a nonced injected one.
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
@@ -31,8 +26,4 @@ document.getElementById('toggleVariable')?.addEventListener('click', () => {
 });
 document.getElementById('showLoading')?.addEventListener('click', () => {
     chart.updateDelta({ loading: true });
-});
-
-(window as any).agE2E = Object.assign((window as any).agE2E ?? {}, {
-    popCspViolations: () => cspViolations.splice(0),
 });
