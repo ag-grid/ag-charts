@@ -74,6 +74,7 @@ This release includes the following breaking changes:
 - Annotation `lineStyle` is removed. Use `lineDash` instead. States supplied with the old option will be automatically migrated to the new option.
 - `sectorSpacing` is removed from pie, donut and sunburst series. Use `gap` instead.
 - Shadow `color` is removed. Use `fill` instead.
+- Background region `label.position` is removed. Use `label.placement` instead, which accepts every `position` value.
 {% /expandingSection %}
 
 ## Behaviour Changes
@@ -132,6 +133,7 @@ This release includes the following behaviour changes:
 ### Background Regions
 
 - Background region labels now default to `wrapping: 'on-space'` and `truncate: true`, so a label longer than its region wraps on spaces and truncates with an ellipsis to fit it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
+- The default value of a background region label `placement` is `['top', 'bottom']`, replacing the previous default `position` of `'top'`, so a label that does not fit above its region is placed below it. Set `placement: 'top'` to keep the previous placement.
 
 ### Series Highlighting
 

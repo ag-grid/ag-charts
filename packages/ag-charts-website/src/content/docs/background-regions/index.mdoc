@@ -71,7 +71,7 @@ In this configuration:
 
 ## Labels
 
-Use `label.position` to place a label relative to its region.
+Use `label.placement` to place a label relative to its region.
 
 {% chartExampleRunner title="Labels" name="region-labels" type="generated" /%}
 
@@ -84,7 +84,7 @@ Use `label.position` to place a label relative to its region.
                 yRange: { start: 20, end: 50 },
                 label: {
                     text: 'Drought Risk',
-                    position: 'top',
+                    placement: 'top',
                 },
             },
         ],
@@ -94,10 +94,10 @@ Use `label.position` to place a label relative to its region.
 
 In this example:
 
-- Use the dropdown to change `position`.
-- Position names give the edge first, then the alignment along it. `top-left` sits above the region, aligned left, and `left-top` sits to its left, aligned top.
+- Use the dropdown to change `placement`.
+- Placement names give the edge first, then the alignment along it. `top-left` sits above the region, aligned left, and `left-top` sits to its left, aligned top.
 - An `inside` prefix places the label within the region.
-- `xOffset` and `yOffset` move the label from its position by the specified number of pixels.
+- `xOffset` and `yOffset` move the label from its placement by the specified number of pixels.
 - Long labels can be wrapped, truncated or shrunk to fit. See [Series Labels: Collision Avoidance](./series-labels/#collision-avoidance).
 
 ## Multiple Axes
@@ -115,7 +115,7 @@ On a chart with [multiple axes](./axes-secondary/) in one direction, use `axis` 
                 yRange: { axis: 'rainfall', start: 100 },
                 label: {
                     text: 'Heavy Rainfall',
-                    position: 'inside-top-left',
+                    placement: 'inside-top-left',
                 },
             },
         ],
@@ -155,7 +155,7 @@ Regions are styled with `fill`, `fillOpacity`, `stroke`, `strokeWidth` and `stro
                 yRange: { start: 27500, end: 63000 },
                 label: {
                     text: 'Retail',
-                    position: 'top-left',
+                    placement: 'top-left',
                     yOffset: -4,
                     color: { ref: 'foregroundColor', mix: 0.35, ontoColor: '#5090dc' },
                     fontSize: 13,

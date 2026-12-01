@@ -809,12 +809,6 @@ export interface AgSeriesAreaBackgroundRegionLabel
     /** The font family to use for the label. A single family name, or an array of names used as fallbacks. */
     fontFamily?: FontFamilyFull;
     /**
-     * The position of the Background Region label.
-     *
-     * @deprecated Use `placement` instead.
-     */
-    position?: AgSeriesAreaBackgroundRegionLabelPosition;
-    /**
      * Where to place the label. An array is tried in order, and the first placement that fits is used.
      *
      * Default: `['top', 'bottom']`
@@ -837,33 +831,3 @@ export interface AgSeriesAreaBackgroundRegionLabel
      */
     yOffset?: PixelSize;
 }
-
-/** The position of a background region's label.
- *
- * For a position outside the region, the first token is the side of the region the label sits on and
- * the second is its alignment along that side — the same twelve names, with the same meaning, as
- * `legend.placement`. An `inside` corner label is flush to both named edges, so token order carries no
- * information there.
- */
-export type AgSeriesAreaBackgroundRegionLabelPosition =
-    | 'top'
-    | 'left'
-    | 'right'
-    | 'bottom'
-    | 'left-top'
-    | 'right-top'
-    | 'left-bottom'
-    | 'right-bottom'
-    | 'inside'
-    | 'inside-left'
-    | 'inside-right'
-    | 'inside-top'
-    | 'inside-bottom'
-    | 'inside-top-left'
-    | 'inside-bottom-left'
-    | 'inside-top-right'
-    | 'inside-bottom-right'
-    | 'top-left'
-    | 'top-right'
-    | 'bottom-left'
-    | 'bottom-right';
