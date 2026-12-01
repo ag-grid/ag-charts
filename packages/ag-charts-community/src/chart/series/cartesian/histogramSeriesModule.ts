@@ -12,6 +12,7 @@ import {
     LABEL_PLACEMENT_STYLE_DEFAULTS,
     MULTI_SERIES_HIGHLIGHT_STYLE,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
@@ -43,8 +44,7 @@ const themeTemplate: ExtensibleSeriesTheme<'histogram'> = {
         aggregation: 'sum',
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-            wrapping: 'on-space',
-            truncate: false,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: false,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),

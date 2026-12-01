@@ -7,6 +7,7 @@ import {
     LABEL_BOXING_DEFAULTS,
     NEUTRAL_GLOW_THEME_DEFAULTS,
     SERIES_INTERACTION_THEME_DEFAULTS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -65,8 +66,7 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             minimumFontSize: { $rem: [9 / BASE_FONT_SIZE, 'seriesLabelFontSize'] },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             color: { $ref: 'chartBackgroundColor' },
-            truncate: false,
-            wrapping: 'on-space',
+            ...SERIES_LABEL_FIT_DEFAULTS,
         },
         innerLabels: {
             $apply: {

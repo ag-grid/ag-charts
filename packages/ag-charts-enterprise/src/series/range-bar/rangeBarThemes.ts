@@ -10,6 +10,7 @@ import {
     MULTI_SERIES_HIGHLIGHT_STYLE,
     SEGMENTATION_DEFAULTS,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -33,8 +34,7 @@ export const RANGE_BAR_SERIES_THEME: WithThemeParams<AgChartThemeOverrides['rang
         cornerRadius: 0,
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-            wrapping: 'on-space',
-            truncate: false,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: false,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),

@@ -1235,7 +1235,9 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                     box: expandPlacementLabelBoxExtent(label),
                 };
             },
-            this.id
+            this.id,
+            undefined,
+            this.datumPaintOrder()
         );
     }
 

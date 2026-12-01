@@ -1241,6 +1241,27 @@ describe('wrapTextSegments — block-leading image', () => {
         expect(markers[1].blockRowSpan).toBe(1);
     });
 
+    it('drops a trailing block image that wrapping would hoist into a row below maxHeight', () => {
+        // The column (110 - 40 - 4 = 66px) wraps the trailing image under 'Shop', where it opens a 40px row of its
+        // own: 40 + 40 = 80px, over the 70px room.
+        const segments: ContentSegment[] = [
+            image('lead', { width: 40, height: 40, block: true }),
+            text('Shop'),
+            image('trail', { width: 40, height: 40, block: true }),
+        ];
+        const result = wrapTextSegments(segments, {
+            font: baseFont,
+            maxWidth: 110,
+            maxHeight: 70,
+            textWrap: 'on-space',
+            overflow: 'ellipsis',
+        });
+
+        expect(imageUrls(result)).toEqual(['https://example.com/lead.png']);
+        expect(textOf(result)).toBe('Shop');
+        expect(measureTextSegments(result, baseFont).height).toBeLessThanOrEqual(70);
+    });
+
     it('stacks a leading inline group above subsequent block rows', () => {
         // First segment is non-block text ending with \n → leading inline group; the block image
         // that follows opens a new row beneath it.

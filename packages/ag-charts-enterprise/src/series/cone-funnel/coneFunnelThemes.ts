@@ -8,6 +8,7 @@ import {
     SAFE_FILLS_OPERATION,
     SELECTION_LINE_DASH_STATES,
     SERIES_INTERACTION_THEME_DEFAULTS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
     cycledFillThemeTemplate,
@@ -51,8 +52,7 @@ export const CONE_FUNNEL_SERIES_THEME: ExtensibleSeriesTheme<'cone-funnel'> = {
         glow: { enabled: false, fillOpacity: 0.4, blur: 2, spread: 4 },
         label: {
             ...LABEL_BOXING_DEFAULTS,
-            wrapping: 'on-space',
-            truncate: false,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: true,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),

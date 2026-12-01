@@ -15,6 +15,7 @@ import {
     PALETTE_LINE_DASH_THEME_DEFAULT,
     SEGMENTATION_DEFAULTS,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
     fillSolidDefaults,
@@ -160,8 +161,7 @@ export const RANGE_AREA_SERIES_THEME: WithThemeParams<AgChartThemeOverrides['ran
         },
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-            wrapping: 'on-space',
-            truncate: false,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: false,
             placement: ['outside', 'inside'],
             fontSize: { $ref: 'seriesLabelFontSize' },

@@ -1,6 +1,7 @@
 import type {
     AgCartesianChartOptions,
     AgChartAllThemeParams,
+    AgChartLabelCollisionPlacement,
     AgChartLabelPlacementStyleOptions,
     AgGlowOptions,
     AgHighlightOptions,
@@ -545,6 +546,12 @@ export const LABEL_BOXING_TOP_LEVEL_DEFAULTS: WithThemeParams<LabelBoxOptions> =
     padding: { $ref: 'seriesLabelPadding' },
     cornerRadius: { $ref: 'seriesLabelBorderRadius' },
 };
+
+/** Series label text fit: wrap on spaces and hide rather than truncate what still does not fit. */
+export const SERIES_LABEL_FIT_DEFAULTS = { wrapping: 'on-space', truncate: false } as const;
+
+/** `label.placement` preference order for labels beside a marker. */
+export const MARKER_LABEL_PLACEMENTS: AgChartLabelCollisionPlacement[] = ['top', 'bottom', 'right', 'left'];
 
 /**
  * Per-placement `border.enabled` default, applying only where the placement styles no border of its

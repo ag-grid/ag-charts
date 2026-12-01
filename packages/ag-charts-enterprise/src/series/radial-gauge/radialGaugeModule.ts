@@ -7,6 +7,7 @@ import {
     SAFE_RANGE2_OPERATION,
     SAFE_STROKE_FILL_OPERATION,
     SERIES_INTERACTION_THEME_DEFAULTS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_TOOLTIP_THEME,
     STROKE_STYLE_THEME_DEFAULTS,
     type SeriesModuleDefinition,
@@ -103,8 +104,7 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                 minimumFontSize: { $if: [{ $lessThan: [{ $path: './fontSize' }, 18] }, { $path: './fontSize' }, 18] },
                 fontFamily: { $ref: 'fontFamily' },
                 color: { $ref: 'textColor' },
-                wrapping: 'on-space',
-                truncate: false,
+                ...SERIES_LABEL_FIT_DEFAULTS,
                 spacing: 0,
             },
             secondaryLabel: {

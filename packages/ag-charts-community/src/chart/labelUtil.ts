@@ -440,7 +440,8 @@ export function barLabelObstaclesFor<TParams, TElement>(
     includeBaked: boolean,
     pick: (element: TElement) => BakedBarLabel | undefined,
     sourceId: string,
-    stackId?: number
+    stackId?: number,
+    paintOrder?: ReadonlyMap<number, number>
 ) {
     const box = expandPlacementLabelBoxExtent(label);
     return barLabelObstacles(
@@ -452,7 +453,8 @@ export function barLabelObstaclesFor<TParams, TElement>(
             return { label: picked, config: fontWithSize(label, picked?.fittedFontSize), box };
         },
         sourceId,
-        stackId
+        stackId,
+        paintOrder
     );
 }
 

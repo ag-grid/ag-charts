@@ -7,6 +7,7 @@ import {
     PART_WHOLE_HIGHLIGHT_STYLE,
     PLACED_LABEL_BOXING_DEFAULTS,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -47,8 +48,7 @@ export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
         },
         sectorLabel: {
             ...PLACED_LABEL_BOXING_DEFAULTS('inside'),
-            wrapping: 'on-space',
-            truncate: false,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: true,
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             fontSize: { $ref: 'seriesLabelFontSize' },

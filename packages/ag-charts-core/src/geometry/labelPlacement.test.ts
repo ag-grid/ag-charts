@@ -2175,13 +2175,20 @@ describe('placeLabels positioned candidates', () => {
                 ['over', 2],
             ]);
             // The label is datum 0 of series 's'; another datum's bar is owned by datum 1.
-            const other = (box: BoxBounds, entityIndex = 1, sourceId = 's', stackId?: number): LabelObstacle => ({
+            const other = (
+                box: BoxBounds,
+                entityIndex = 1,
+                sourceId = 's',
+                stackId?: number,
+                shapePaintOrder?: number
+            ): LabelObstacle => ({
                 kind: 'rect',
                 box,
                 category: 'shape',
                 sourceId,
                 entityIndex,
                 stackId,
+                paintOrder: shapePaintOrder,
             });
             const under = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'under');
             const over = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'over');
@@ -2445,6 +2452,33 @@ describe('placeLabels positioned candidates', () => {
                     { ...shapes, ...avoid },
                     threshold,
                     0,
+                    paintOrder
+                );
+                expect(placed[0].candidate).toBe(expected);
+            });
+
+            it.each([
+                ['stays on its bar across the end of a bar of its own series painted before it', 0, 1, insideStart],
+                ['falls through across the end of a bar of its own series painted after it', 1, 0, elsewhere],
+                [
+                    'falls through across the end of a bar of its own series with no paint order',
+                    undefined,
+                    0,
+                    elsewhere,
+                ],
+            ])('%s', (_, otherPaint, ownPaint, expected) => {
+                const obstacles = [
+                    other(ownBar, 0, 's', undefined, ownPaint),
+                    other(shorter, 1, 's', undefined, otherPaint),
+                ];
+                const { placed } = place(
+                    [insideStart, elsewhere],
+                    obstacles,
+                    ownBar,
+                    true,
+                    shapes,
+                    0,
+                    undefined,
                     paintOrder
                 );
                 expect(placed[0].candidate).toBe(expected);

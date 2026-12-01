@@ -2319,7 +2319,10 @@ function wrapBlockGroup(
 
     // Row height is max(stripHeight, textColumnHeight); strip images are already filtered to maxHeight.
     const innerOptions = { ...options, maxWidth: innerMaxWidth, maxHeight: Math.max(0, maxHeight) };
-    const innerResult = wrapBlockTextColumn(segments, innerOptions, allKeep, lines);
+    let innerResult = wrapBlockTextColumn(segments, innerOptions, allKeep, lines);
+    if (Number.isFinite(maxHeight) && segments.some(isBlockImage)) {
+        innerResult = dropHoistedBlockImages(strip, segments, innerResult, innerOptions, allKeep, lines);
+    }
 
     // A sub-character `innerMaxWidth` can emit an orphan wider than the column, pushing the strip past the tile edge.
     if (
@@ -2333,6 +2336,37 @@ function wrapBlockGroup(
     run.start = strip.length;
     run.options = innerOptions;
     return [...strip, ...innerResult];
+}
+
+/**
+ * A block image the column wraps to a line start opens a row of its own below the strip, which the column's own
+ * height does not count, so block images drop right-to-left ('hide' first) until the whole row fits `maxHeight`.
+ */
+function dropHoistedBlockImages(
+    strip: MeasuredImageSegment[],
+    segments: NormalisedContentSegment[],
+    column: MeasuredSegment[],
+    innerOptions: WrapOptions,
+    allKeep: boolean,
+    lines: FitLines
+): MeasuredSegment[] {
+    const maxHeight = innerOptions.maxHeight ?? Infinity;
+    const working = segments.slice();
+    const overflows = () => measureTextSegments([...strip, ...column], innerOptions.font).height > maxHeight;
+    const drop = () =>
+        dropLastMatching(working, isBlockImageWithStrategy('hide')) ||
+        dropLastMatching(working, isBlockImageWithStrategy('keep'));
+    while (overflows() && drop()) {
+        column = wrapBlockTextColumn(working, innerOptions, allKeep, lines);
+    }
+    return column;
+}
+
+const isBlockImage = (s: NormalisedContentSegment): boolean => s.type === 'image' && s.block === true;
+
+function isBlockImageWithStrategy(strategy: 'hide' | 'keep') {
+    const matches = isImageWithStrategy(strategy);
+    return (s: NormalisedContentSegment): boolean => isBlockImage(s) && matches(s);
 }
 
 // Drops block-leading images right-to-left ('hide' first, then 'keep') until the strip fits `maxWidth`.
