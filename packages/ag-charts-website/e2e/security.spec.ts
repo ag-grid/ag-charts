@@ -67,13 +67,8 @@ test.describe('security', () => {
                 await gotoExample(page, url);
                 await waitForAllChartUpdates(page);
 
-                // The watcher injects an `@property` <style> element per variable; under a nonce-only
-                // `style-src` an un-nonced element is blocked and the chart stops seeing later changes.
-                const watcher = page.locator('style[data-variable-name="--my-brand-colour"]');
-                await expect(watcher).toHaveCount(1);
-                // Read the IDL property, not the attribute: browsers empty the `nonce` content
-                // attribute once the element is inserted, to stop it being exfiltrated via CSS.
-                expect(await watcher.evaluate((el: HTMLStyleElement) => el.nonce)).toBe('9f3c21a8');
+                // The watcher styles its sensor through the CSSOM, which a nonce-only `style-src` does not govern.
+                await expect(page.locator('div[data-css-color="var(--my-brand-colour)"]')).toHaveCount(1);
 
                 await expectChartScreenshot(page, page.locator(SELECTORS.canvas), 'csp-css-variables-initial.png');
 

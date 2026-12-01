@@ -37,6 +37,7 @@ export { byteDifference, differingBytes, expectSamePixels } from './chart/test/e
 export * from './chart/test/solidFills';
 export { isHalfBlack, shadowAt, useFailedRootCast } from './util/test/shadowPixels';
 export * from './chart/test/prepareOptions';
+export { CssColorProbe } from './module/cssColorResolver';
 export { optionAt } from './module/test/moduleAccessors';
 export * from './chart/test/syncFixtures';
 export * from './chart/test/glowGapFixtures';

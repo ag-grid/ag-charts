@@ -488,25 +488,7 @@ class AgChartsInternal {
             chartOptions.recordOptionsArgumentError(argumentIssue);
         }
 
-        if (chartOptions.optionsGraph) {
-            chart.ctx.optionsGraphService.updateCallback((logger, path, partialOptions, resolveOptions) => {
-                const processedCSSVariables = chartOptions.processCSSVariablesPartial(
-                    partialOptions,
-                    chartOptions.processedOptions.container
-                );
-                chart.ctx.domManager.updateCSSVariableWatchers(processedCSSVariables);
-                // A styler's result is rebuilt on each render, so it only needs a render after the attach.
-                chart.ctx.domManager.setDeferredCSSVariables(chartOptions.takePartialDeferredCSSVariables());
-
-                return chartOptions.optionsGraph?.resolvePartial(
-                    logger,
-                    path,
-                    partialOptions,
-                    resolveOptions,
-                    processedCSSVariables
-                );
-            });
-        }
+        AgChartsInternal.resolvePartialsWith(chart, chartOptions);
 
         for (const [id, css] of styles) {
             chart.ctx.domManager.addStyles(id, css);
@@ -547,8 +529,8 @@ class AgChartsInternal {
             (globalThis as any).agChartInstances[chart.id] = chart;
         }
 
-        chart.ctx.domManager.updateCSSVariableWatchers(chartOptions.processedCSSVariables);
-        chart.ctx.domManager.setDeferredCSSVariables(chartOptions.deferredCSSVariables);
+        chart.ctx.domManager.updateCSSVariableWatchers(chartOptions.cssColors?.watched());
+        chart.ctx.domManager.setDeferredCSSVariables(chartOptions.deferredCssColors);
 
         chart.setRequestRefreshListener(() => {
             const refreshedChartOptions = new ChartOptions(
@@ -565,14 +547,33 @@ class AgChartsInternal {
             );
             AgChartsInternal.licenseCheck(chartProxy, licenceScope);
             // A variable that could not be resolved before, such as on a detached container, can be now.
-            chart.ctx.domManager.updateCSSVariableWatchers(refreshedChartOptions.processedCSSVariables);
-            chart.ctx.domManager.setDeferredCSSVariables(refreshedChartOptions.deferredCSSVariables);
+            chart.ctx.domManager.updateCSSVariableWatchers(refreshedChartOptions.cssColors?.watched());
+            chart.ctx.domManager.setDeferredCSSVariables(refreshedChartOptions.deferredCssColors);
+            AgChartsInternal.resolvePartialsWith(chart, refreshedChartOptions);
             AgChartsInternal.requestFactoryUpdate(chart, refreshedChartOptions);
         });
 
         AgChartsInternal.requestFactoryUpdate(chart, chartOptions);
 
         return proxy;
+    }
+
+    /** Routes styler results through `chartOptions`, whose CSS colours are the ones its pass resolved. */
+    private static resolvePartialsWith(chart: Chart, chartOptions: ChartOptions) {
+        const { optionsGraph, cssColors } = chartOptions;
+        if (optionsGraph == null) return;
+
+        const { domManager, optionsGraphService } = chart.ctx;
+        optionsGraphService.updateCallback((logger, path, partialOptions, resolveOptions) => {
+            const seen = cssColors?.version;
+            const resolved = optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
+            if (cssColors != null && cssColors.version !== seen) {
+                domManager.updateCSSVariableWatchers(cssColors.watched());
+                // A styler's result is rebuilt on each render, so it only needs a render after the attach.
+                domManager.setDeferredCSSVariables(cssColors.deferredExpressions());
+            }
+            return resolved;
+        });
     }
 
     // Re-run on every update: the scope may gain enterprise modules, or a key may have been set since.

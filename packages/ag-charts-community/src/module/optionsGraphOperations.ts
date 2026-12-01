@@ -26,6 +26,7 @@ import {
     without,
 } from 'ag-charts-core';
 
+import { isCssColorExpression } from './cssColorResolver';
 import {
     DEFAULTS_EDGE,
     DEPENDENCY_EDGE,
@@ -142,7 +143,7 @@ function getPublicOperation(
             }
 
             // Pass the raw `ontoColor` (not `{ $ref }`) so a literal reaches `Color.fromString` and a `var(--…)` is
-            // substituted for its computed colour by `resolveValueOrCssVariable`.
+            // swapped for its computed colour by `resolveCssColor`.
             if ('ontoColor' in value && typeof value.ontoColor === 'string' && keys.length === 3 + privateOperation) {
                 return { operation: ColorOperation.Mix, values: [{ $ref: value.ref }, value.ontoColor, ratio] };
             }
@@ -381,6 +382,14 @@ function mixOperation(graph: OptionsGraphInterface, vertex: VertexInterface, val
     const colorA = graph.resolveVertexValue(vertex, colorAVertex);
     const colorB = graph.resolveVertexValue(vertex, colorBVertex);
     const ratio = graph.resolveVertexValue(vertex, ratioVertex);
+
+    // An `ontoColor` whose CSS expression has no colour leaves the blend it would have without an `ontoColor`.
+    const rawColorB = graph.getVertexValue(colorBVertex);
+    if (colorB == null && typeof rawColorB === 'string' && isCssColorExpression(rawColorB)) {
+        if (typeof colorA !== 'string' || !isRatio(ratio)) return;
+        const color = Color.fromString(colorA);
+        return new Color(color.r, color.g, color.b, 1 - ratio).toString();
+    }
 
     const pathArray = graph.getPathArray(vertex);
     const warningPrefix = `\`$mix\` json operation failed on [${String(colorA)}, ${String(colorB)}, ${String(ratio)}] at [${pathArray.join('.')}], expecting`;

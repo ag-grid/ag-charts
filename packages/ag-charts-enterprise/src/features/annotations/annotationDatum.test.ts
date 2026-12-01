@@ -354,11 +354,11 @@ describe('Annotation datum lifecycle', () => {
             }
         });
 
-        it('adds no CSS variable watcher for an incomplete var() value in restored text', async () => {
+        it('adds no CSS colour watcher for an incomplete var() value in restored text', async () => {
             const text = 'var(--x, rgb(1,2,3) junk{} .testMarker{})';
             await prepareChart([{ ...MINIMAL_ANNOTATIONS.text, text }]);
 
-            expect(document.querySelectorAll('[data-variable-name]')).toHaveLength(0);
+            expect(document.querySelectorAll('[data-css-color]')).toHaveLength(0);
             expect(chart.getState().annotations[0].text).toBe(text);
         });
 

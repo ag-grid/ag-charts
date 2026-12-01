@@ -4,7 +4,6 @@ import {
     ChartAxisDirection,
     type ChartModuleDefinition,
     type CloneOptions,
-    Color,
     Debug,
     type DeepPartial,
     type FontOptions,
@@ -33,7 +32,6 @@ import {
     isKeyOf,
     isNumericValue,
     isObject,
-    isObjectLike,
     isPlainObject,
     isSymbol,
     joinFormatted,
@@ -83,6 +81,7 @@ import {
     createProvisionalRuntime,
     getValidations,
 } from '../chart/validation/chartValidations';
+import { CssColorResolver } from './cssColorResolver';
 import { resolveInstanceModuleScope } from './instanceModuleScope';
 import {
     type OptionsGraphAccessor,
@@ -92,7 +91,6 @@ import {
     resolveSeriesThemeDefaultsMemoised,
     resolveSeriesThemeOption,
 } from './optionsGraph';
-import { isColorOptionKey } from './optionsGraphUtils';
 import {
     type StructuralCacheEntry,
     VOLATILE_KEYS,
@@ -104,15 +102,6 @@ import type { SeriesGrouping } from './seriesGrouping';
 
 /** What a preset's data transform derives from the rows. */
 type PresetDataUpdate = ReturnType<NonNullable<PresetModuleDefinition<any>['processData']>>;
-
-interface CSSVariableContext {
-    container: HTMLElement;
-    logger: Logger;
-    /** Collects the `var()` values left unresolved on a detached container. */
-    deferred?: Set<string>;
-    /** Set when a value was removed from the node being walked. */
-    removed?: boolean;
-}
 
 interface FontAccumulator {
     /** Google font families to load from the CDN (gated by `loadGoogleFonts`). */
@@ -214,7 +203,6 @@ enum GroupingType {
 }
 
 const stringFormat = (value: string) => `'${value}'`;
-const COMPLETE_CSS_VARIABLE = /^var\(\s*--[\w-]+\s*(?:,[^{};]*)?\)$/;
 
 // TODO: move this somewhere more appropriate
 const AXIS_ID_PREFIX = '__AXIS_ID_';
@@ -315,17 +303,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         indices: Set<number>;
     };
     userDeltaKeys?: Set<string>;
-    processedCSSVariables?: Record<string, string>;
-    /**
-     * The `var()` values that could not be resolved on a detached container, to be resolved once it is attached. Unset
-     * when the pass did not process CSS variables and theme params, as the fast path does not, so the previous pass's
-     * stand.
-     */
-    deferredCSSVariables?: string[];
-    /** What stylers' partial options deferred since it was last taken; see `takePartialDeferredCSSVariables`. */
-    private readonly partialDeferred = new Set<string>();
-    /** The theme's params with the unresolvable `var()` values removed; unset when the theme's own are usable. */
-    processedThemeParams?: PlainObject;
+    /** Resolves this pass's CSS colour expressions; unset without a container, and for sparklines. */
+    cssColors?: CssColorResolver;
+    /** The expressions left unresolved on a detached container; unset when the pass did not resolve the graph. */
+    deferredCssColors?: string[];
     /** Every issue the Logger reported while this pass ran; the chart starts its validation cycle from them. */
     issues: LogIssue[] = [];
     /** False when the fast path or the structural cache carried the previous pass's issues forward unvalidated. */
@@ -474,6 +455,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
                 // The fast path doesn't re-validate, so carry forward the preset options and issues from the
                 // previous options.
                 presetOptions = baseChartOptions.presetOptions;
+                this.cssColors = baseChartOptions.cssColors;
                 this.issues.push(...baseChartOptions.issues);
                 this.revalidated = false;
             } else {
@@ -736,19 +718,11 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         this.processSeriesOptions(options);
         const remappedAxisKeys = this.processAxesOptions(options, chartType);
 
-        if (this.optionMetadata.presetType !== 'sparkline') {
-            this.processedCSSVariables = this.processCSSVariables(options, activeTheme.params);
-        }
+        this.cssColors = this.createCssColors(options);
 
-        const optionsGraph = createOptionsGraphMemoised(
-            activeTheme,
-            options,
-            this.processedCSSVariables,
-            presetOptions,
-            this.moduleRegistry,
-            this.processedThemeParams
-        );
-        const resolvedOptions = optionsGraph.resolve(this.logger) as any;
+        const optionsGraph = createOptionsGraphMemoised(activeTheme, options, presetOptions, this.moduleRegistry);
+        const resolvedOptions = optionsGraph.resolve(this.logger, this.cssColors) as any;
+        this.deferredCssColors = this.cssColors?.deferredExpressions();
         const themeParameters = optionsGraph.resolveParams();
         const annotationThemes = optionsGraph.resolveAnnotationThemes();
         optionsGraph.clearSafe();
@@ -876,15 +850,12 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             }
         }
 
-        if (this.optionMetadata.presetType !== 'sparkline') {
-            this.processedCSSVariables = this.processCSSVariables(processedOptions);
-        }
+        this.cssColors = this.createCssColors(processedOptions);
 
         // Un-memoized graph — each chart needs its own resolution state for stylers' resolvePartial.
         const optionsGraph = createOptionsGraph(
             activeTheme,
             processedOptions as PlainObject,
-            undefined,
             undefined,
             this.moduleRegistry
         );
@@ -1792,25 +1763,15 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         const miniChartSeries = options.navigator?.miniChart?.series;
         if (miniChartSeries == null) return;
 
-        // An empty variable map is passed as `undefined` so the memoised defaults stay shared across charts.
-        const { processedCSSVariables } = this;
-        const cssVariables =
-            processedCSSVariables == null || Object.keys(processedCSSVariables).length === 0
-                ? undefined
-                : processedCSSVariables;
+        // A resolver that saw no expression is passed as `undefined` so the memoised defaults stay shared across charts.
+        const cssColors = this.cssColors != null && this.cssColors.size > 0 ? this.cssColors : undefined;
         // The mini-chart theme omits the main-series keys it ignores; complete them from the type's theme defaults.
         const completed = miniChartSeries.map((series) =>
             series.type == null
                 ? series
                 : mergeDefaults(
                       series,
-                      resolveSeriesThemeDefaultsMemoised(
-                          activeTheme,
-                          series.type,
-                          this.moduleRegistry,
-                          cssVariables,
-                          this.processedThemeParams
-                      )
+                      resolveSeriesThemeDefaultsMemoised(activeTheme, series.type, this.moduleRegistry, cssColors)
                   )
         );
         options.navigator!.miniChart!.series = this.setSeriesGroupingOptions(
@@ -2073,156 +2034,11 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         jsonWalk(options, ChartOptions.removeLeftoverSymbolsJson, new Set(['data']));
     }
 
-    private static processCSSVariablesJSON(
-        this: void,
-        optionsNode: any,
-        _parallelNode: any,
-        ctx: CSSVariableContext | undefined,
-        processedCSSVariables: Record<string, string> | undefined
-    ) {
-        processedCSSVariables ??= {};
-
-        const container = ctx?.container;
-        // An array does not know its own key, so its entries are handled with the object that holds it.
-        if (!ctx || !optionsNode || !isObjectLike(optionsNode) || Array.isArray(optionsNode) || !container) {
-            return processedCSSVariables;
-        }
-
-        for (const key of Object.keys(optionsNode)) {
-            const value = optionsNode[key];
-
-            if (Array.isArray(value)) {
-                if (isColorOptionKey(key)) {
-                    ChartOptions.processCSSVariablesArray(value, ctx, container, processedCSSVariables);
-                }
-            } else if (ChartOptions.isExternalColorVar(value) && isColorOptionKey(key)) {
-                ChartOptions.processCSSVariable(optionsNode, key, ctx, container, processedCSSVariables);
-            }
-        }
-
-        return processedCSSVariables;
-    }
-
-    private static processCSSVariablesArray(
-        array: unknown[],
-        ctx: CSSVariableContext,
-        container: HTMLElement,
-        processedCSSVariables: Record<string, string>
-    ) {
-        for (let i = 0; i < array.length; i++) {
-            const value = array[i];
-            if (Array.isArray(value)) {
-                ChartOptions.processCSSVariablesArray(value, ctx, container, processedCSSVariables);
-            } else if (ChartOptions.isExternalColorVar(value)) {
-                ChartOptions.processCSSVariable(array, i, ctx, container, processedCSSVariables);
-            }
-        }
-    }
-
-    private static processCSSVariable(
-        parent: any,
-        key: string | number,
-        ctx: CSSVariableContext,
-        container: HTMLElement,
-        processedCSSVariables: Record<string, string>
-    ) {
-        const value: string = parent[key];
-        const resolved = ChartOptions.resolveColorVar(value, container);
-        if (!resolved) return;
-
-        if (!resolved.isValid) {
-            // A detached element has no computed style, so a variable with no value yet may be given one once
-            // the container is attached; the value is left out for now and the attach re-resolves it.
-            if (!container.isConnected && resolved.propertyValue === '') {
-                ctx.deferred?.add(value);
-            } else {
-                ctx.logger.warnOnce(`CSS property [${value}] is not a valid color, ignoring.`);
-            }
-            ctx.removed = true;
-            delete parent[key];
-            return;
-        }
-
-        processedCSSVariables[value] ??= resolved.propertyValue;
-    }
-
-    private static isExternalColorVar(value: unknown): value is string {
-        return (
-            typeof value === 'string' &&
-            value.startsWith('var(--') &&
-            !value.startsWith('--ag-charts', 4) &&
-            COMPLETE_CSS_VARIABLE.test(value)
-        );
-    }
-
-    private static resolveColorVar(
-        value: string,
-        container: HTMLElement
-    ): { isValid: boolean; propertyValue: string } | undefined {
-        const propertyKey = value.slice(4, -1);
-        const [mainKey, ...fallbackKeys] = propertyKey.split(',');
-
-        const computedStyle = getComputedStyle(container);
-        let propertyValue = computedStyle.getPropertyValue(mainKey.trim()).trim();
-        let isValid = Color.validColorString(propertyValue);
-
-        if (!isValid && fallbackKeys.length > 0) {
-            const fallback = fallbackKeys.join(',').trim();
-            // A nested `var(--…)` fallback needs the same custom-property lookup, not a raw `getPropertyValue`.
-            if (fallback.startsWith('var(--')) {
-                return ChartOptions.resolveColorVar(fallback, container);
-            }
-            const fallbackValue = computedStyle.getPropertyValue(fallback).trim();
-            propertyValue = fallbackValue === '' ? fallback : fallbackValue;
-            isValid = Color.validColorString(propertyValue);
-        }
-
-        return { isValid, propertyValue };
-    }
-
-    private processCSSVariables(options: Partial<T>, themeParams?: PlainObject) {
+    private createCssColors(options: Partial<T>) {
         const { container } = options;
-        if (container == null) return;
+        if (container == null || this.optionMetadata.presetType === 'sparkline') return;
 
-        const skip = new Set(['data']);
-        // The clone of the user's options holds their `theme` by reference, and the walk below removes values.
-        if (isPlainObject(options.theme)) {
-            options.theme = deepClone(options.theme);
-        }
-        const deferred = new Set<string>();
-        const ctx: CSSVariableContext = { container, logger: this.logger, deferred };
-        let processed = jsonWalk(options, ChartOptions.processCSSVariablesJSON, skip, undefined, ctx);
-        // The options graph resolves theme params apart from `options`, so an invalid `var()` colour there is dropped
-        // too, from a copy because the theme is shared.
-        if (themeParams != null) {
-            const params = deepClone(themeParams);
-            ctx.removed = false;
-            processed = jsonWalk(params, ChartOptions.processCSSVariablesJSON, skip, undefined, ctx, processed);
-            this.processedThemeParams = ctx.removed ? params : undefined;
-        }
-        // Without the theme params this walk is not authoritative, so it reports nothing rather than a list that
-        // would clear what an earlier pass deferred in them.
-        this.deferredCSSVariables = themeParams == null ? undefined : Array.from(deferred);
-        return processed;
-    }
-
-    /** The variables `processCSSVariablesPartial` left out while detached; `undefined` when none, so it never clears. */
-    takePartialDeferredCSSVariables(): string[] | undefined {
-        if (this.partialDeferred.size === 0) return;
-
-        const deferred = Array.from(this.partialDeferred);
-        this.partialDeferred.clear();
-        return deferred;
-    }
-
-    processCSSVariablesPartial(partialOptions: PlainObject | undefined, container: HTMLElement | null | undefined) {
-        if (partialOptions == null || container == null) return;
-
-        return jsonWalk(partialOptions, ChartOptions.processCSSVariablesJSON, new Set(['data']), undefined, {
-            container,
-            logger: this.logger,
-            deferred: this.partialDeferred,
-        } satisfies CSSVariableContext);
+        return new CssColorResolver(container, this.logger);
     }
 
     private specialOverridesDefaults(options: Partial<ChartSpecialOverrides>) {

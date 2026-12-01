@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { AgDocument, EventEmitter, Logger, enterpriseRegistry, getDocument } from 'ag-charts-core';
 
@@ -70,7 +70,7 @@ describe('DOMManager', () => {
     };
 
     const shadowWatchers = (shadow: ShadowRoot, name = '--my-color') =>
-        Array.from(shadow.querySelectorAll(`div[data-variable-name="${name}"]`));
+        Array.from(shadow.querySelectorAll(`div[data-css-color="var(${name})"]`));
 
     const countRefreshes = (dispatch: () => void) => {
         const refresh = vi.fn();
@@ -166,11 +166,11 @@ describe('DOMManager', () => {
             doc.body.append(container);
             const dm = new DOMManager(eventsHub, 'css-watch-normal', doc, container);
 
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+            dm.updateCSSVariableWatchers(['var(--my-color)']);
 
             const sensor = dm.getParent('style-sensors').firstElementChild as HTMLElement | null;
             expect(sensor).not.toBeNull();
-            expect(sensor!.style.getPropertyValue('transition')).toBe('--my-color 1ms');
+            expect(sensor!.style.getPropertyValue('transition')).toBe('color 1ms');
             expect(sensor!.style.getPropertyPriority('transition')).toBe('important');
         });
 
@@ -182,77 +182,34 @@ describe('DOMManager', () => {
             shadow.appendChild(container);
             const dm = new DOMManager(eventsHub, 'css-watch-shadow', doc, container);
 
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+            dm.updateCSSVariableWatchers(['var(--my-color)']);
 
-            const styleEl = shadow.querySelector<HTMLElement>('[data-variable-name="--my-color"]');
+            const styleEl = shadow.querySelector<HTMLElement>('[data-css-color="var(--my-color)"]');
             expect(styleEl).not.toBeNull();
             expect(styleEl!.style.getPropertyValue('transition')).toBe('color 1ms');
             expect(styleEl!.style.getPropertyPriority('transition')).toBe('important');
         });
 
-        // A `style-src` nonce disables `'unsafe-inline'`, so an un-nonced `@property` element is blocked and
-        // the watcher never fires. The shadow-DOM path styles via the CSSOM, which CSP does not govern.
-        it('sets the style nonce on the @property element of every watcher (normal DOM)', () => {
+        it('watches a whole expression as written, without writing it into a stylesheet', () => {
+            const incomplete = 'var(--x, rgb(1,2,3) junk{} .testMarker{} @property --y)';
             const container = doc.createElement('div');
             doc.body.append(container);
             const dm = new DOMManager(eventsHub, 'css-watch-nonce', doc, container);
 
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red', 'var(--my-other-color)': 'blue' });
+            dm.updateCSSVariableWatchers([incomplete, 'var(--a, red)']);
 
-            const styleEls = Array.from(container.querySelectorAll<HTMLStyleElement>('style[data-variable-name]'));
-            expect(styleEls).toHaveLength(2);
-            for (const styleEl of styleEls) {
-                expect(styleEl.getAttribute('nonce')).toBe('css-watch-nonce');
-            }
-        });
-
-        it('omits the nonce attribute when no style nonce is configured', () => {
-            const container = doc.createElement('div');
-            doc.body.append(container);
-            const dm = new DOMManager(eventsHub, undefined, doc, container);
-
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
-
-            const styleEl = container.querySelector<HTMLStyleElement>('style[data-variable-name="--my-color"]');
-            expect(styleEl).not.toBeNull();
-            expect(styleEl!.hasAttribute('nonce')).toBe(false);
-        });
-
-        describe('when the variable name is not a plain custom property name', () => {
-            const incomplete = 'var(--x, rgb(1,2,3) junk{} .testMarker{} @property --y)';
-
-            it.each([
-                ['an incomplete value', incomplete],
-                ['a fallback value', 'var(--a, red)'],
-            ])('adds no watcher for %s (normal DOM)', (_name, key) => {
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const dm = new DOMManager(eventsHub, undefined, doc, container);
-
-                dm.updateCSSVariableWatchers({ [key]: 'red', 'var(--a)': 'red' });
-
-                expect(
-                    Array.from(container.querySelectorAll('[data-variable-name]'), (el) =>
-                        el.getAttribute('data-variable-name')
-                    )
-                ).toEqual(['--a']);
-                dm.destroy();
-                container.remove();
-            });
-
-            it('still watches a fallback value (shadow DOM)', () => {
-                const { shadow, container } = buildShadowTree();
-                const dm = new DOMManager(eventsHub, undefined, doc, container);
-
-                dm.updateCSSVariableWatchers({ 'var(--a, red)': 'red' });
-
-                expect(
-                    Array.from(shadow.querySelectorAll('[data-variable-name]'), (el) =>
-                        el.getAttribute('data-variable-name')
-                    )
-                ).toEqual(['--a, red']);
-                dm.destroy();
-            });
+            const sensors = Array.from(container.querySelectorAll('[data-css-color]'));
+            expect(sensors.map((el) => [el.tagName, el.getAttribute('data-css-color')])).toEqual([
+                ['DIV', 'var(--a, red)'],
+                ['DIV', incomplete],
+            ]);
+            const styleText = Array.from(
+                container.ownerDocument.querySelectorAll('style'),
+                (el) => el.textContent
+            ).join('');
+            expect(styleText).not.toContain('testMarker');
+            dm.destroy();
+            container.remove();
         });
 
         describe('in a shadow root', () => {
@@ -260,8 +217,8 @@ describe('DOMManager', () => {
                 const { shadow, container } = buildShadowTree();
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
                 for (let i = 0; i < 3; i++) {
-                    dm.updateCSSVariableWatchers({});
-                    dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+                    dm.updateCSSVariableWatchers([]);
+                    dm.updateCSSVariableWatchers(['var(--my-color)']);
                 }
 
                 expect(countRefreshes(() => transitionEnd(shadowWatchers(shadow)[0]))).toBe(1);
@@ -270,7 +227,7 @@ describe('DOMManager', () => {
             it("ignores transitions on the chart's own elements", () => {
                 const { container } = buildShadowTree();
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
-                dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+                dm.updateCSSVariableWatchers(['var(--my-color)']);
 
                 expect(countRefreshes(() => transitionEnd(dm.getParent('canvas')))).toBe(0);
             });
@@ -278,7 +235,7 @@ describe('DOMManager', () => {
             it("keeps the watchers in the chart's sensor container, out of the shadow root's layout", () => {
                 const { shadow, container } = buildShadowTree();
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
-                dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+                dm.updateCSSVariableWatchers(['var(--my-color)']);
 
                 expect(shadowWatchers(shadow).map((watcher) => watcher.parentElement?.className)).toEqual([
                     'ag-charts-style-sensors',
@@ -288,7 +245,7 @@ describe('DOMManager', () => {
             it("keeps a minimal-mode chart's watchers on the shadow root, removing them when destroyed", () => {
                 const { shadow, container } = buildShadowTree();
                 const dm = new DOMManager(eventsHub, undefined, doc, container, undefined, undefined, 'minimal');
-                dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+                dm.updateCSSVariableWatchers(['var(--my-color)']);
                 expect(shadowWatchers(shadow).map((watcher) => watcher.parentNode)).toEqual([shadow]);
 
                 dm.destroy();
@@ -444,8 +401,8 @@ describe('DOMManager', () => {
             const container = doc.createElement('div');
             const dm = new DOMManager(eventsHub, 'late-watchers', doc, container);
 
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
-            expect(container.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+            dm.updateCSSVariableWatchers(['var(--my-color)']);
+            expect(container.querySelector('[data-css-color="var(--my-color)"]')).not.toBeNull();
 
             doc.body.append(component);
             const shadow = component.attachShadow({ mode: 'open' });
@@ -461,9 +418,8 @@ describe('DOMManager', () => {
             const container = doc.createElement('div');
             const dm = new DOMManager(eventsHub, 'late-deferred-watchers', doc, container);
 
-            // Watching it in the light DOM would register the variable, so it would resolve to transparent.
             dm.setDeferredCSSVariables(['var(--my-color)']);
-            expect(container.querySelector('[data-variable-name]')).toBeNull();
+            expect(container.querySelector('[data-css-color]')).toBeNull();
 
             doc.body.append(component);
             const shadow = component.attachShadow({ mode: 'open' });
@@ -473,7 +429,7 @@ describe('DOMManager', () => {
             expect(shadowWatchers(shadow)).toHaveLength(0);
 
             // The refresh re-resolves the options, which now find the variable.
-            dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+            dm.updateCSSVariableWatchers(['var(--my-color)']);
             dm.setDeferredCSSVariables([]);
 
             expect(shadowWatchers(shadow)).toHaveLength(1);
@@ -491,7 +447,7 @@ describe('DOMManager', () => {
                 const component = doc.createElement('div');
                 const container = doc.createElement('div');
                 const dm = new DOMManager(eventsHub, 'late-refresh-shadow', doc, container);
-                dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red', 'var(--other-color)': 'blue' });
+                dm.updateCSSVariableWatchers(['var(--my-color)', 'var(--other-color)']);
                 doc.body.append(component);
 
                 expect(countRefreshes(() => attach(dm, component.attachShadow({ mode: 'open' }), container))).toBe(1);
@@ -502,7 +458,7 @@ describe('DOMManager', () => {
                 (key) => {
                     const container = doc.createElement('div');
                     const dm = new DOMManager(eventsHub, 'late-refresh-light', doc, container);
-                    dm.updateCSSVariableWatchers({ [key]: 'red' });
+                    dm.updateCSSVariableWatchers([key]);
 
                     expect(countRefreshes(() => attach(dm, doc.body, container))).toBe(1);
                 }
@@ -512,7 +468,7 @@ describe('DOMManager', () => {
                 const component = doc.createElement('div');
                 const container = doc.createElement('div');
                 const dm = new DOMManager(eventsHub, 'late-refresh-shadow-fallback', doc, container);
-                dm.updateCSSVariableWatchers({ 'var(--my-color, green)': 'green' });
+                dm.updateCSSVariableWatchers(['var(--my-color, green)']);
                 doc.body.append(component);
                 const shadow = component.attachShadow({ mode: 'open' });
 
@@ -557,7 +513,7 @@ describe('DOMManager', () => {
             it('and not again for a later move', () => {
                 const container = doc.createElement('div');
                 const dm = new DOMManager(eventsHub, 'late-refresh-once', doc, container);
-                dm.updateCSSVariableWatchers({ 'var(--my-color)': 'red' });
+                dm.updateCSSVariableWatchers(['var(--my-color)']);
                 attach(dm, doc.body, container);
                 container.remove();
 
@@ -1114,7 +1070,7 @@ describe('DOMManager', () => {
 
         const STYLE_ID = 'move-test';
         const styleSelector = `style[data-ag-charts="${STYLE_ID}"]`;
-        const cssVariables = { 'var(--my-color)': 'red' };
+        const cssVariables = ['var(--my-color)'];
 
         const newLightContainer = () => {
             const container = doc.createElement('div');
@@ -1224,7 +1180,7 @@ describe('DOMManager', () => {
             const { shadow, container: shadowContainer } = buildShadowTree();
             const dm = new DOMManager(eventsHub, undefined, doc, lightContainer);
             dm.updateCSSVariableWatchers(cssVariables);
-            expect(lightContainer.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+            expect(lightContainer.querySelector('[data-css-color="var(--my-color)"]')).not.toBeNull();
 
             moveTo(dm, shadowContainer);
             dm.updateCSSVariableWatchers(cssVariables);
@@ -1243,7 +1199,7 @@ describe('DOMManager', () => {
             dm.updateCSSVariableWatchers(cssVariables);
 
             expect(shadowWatchers(shadow)).toHaveLength(1);
-            expect(shadow.querySelectorAll('[data-variable-name]')).toHaveLength(1);
+            expect(shadow.querySelectorAll('[data-css-color]')).toHaveLength(1);
             expect(countRefreshes(() => transitionEnd(shadowWatchers(shadow)[0]))).toBe(1);
         });
 
@@ -1256,8 +1212,8 @@ describe('DOMManager', () => {
             moveTo(dm, shadowContainer);
             dm.updateCSSVariableWatchers(cssVariables);
 
-            // The light-DOM `<style>` and sensor travel with the chart, so they must be dropped, not just hidden.
-            expect(shadow.querySelectorAll('[data-variable-name]')).toHaveLength(1);
+            // The sensor travels with the chart, so the move must not add a second one for the same expression.
+            expect(shadow.querySelectorAll('[data-css-color]')).toHaveLength(1);
             expect(dm.getParent('style-sensors').children).toHaveLength(1);
             expect(countRefreshes(() => transitionEnd(dm.getParent('style-sensors').children[0]))).toBe(1);
         });
@@ -1272,12 +1228,12 @@ describe('DOMManager', () => {
             moveTo(dm, lightContainer);
             dm.updateCSSVariableWatchers(cssVariables);
 
-            expect(shadow.querySelectorAll('[data-variable-name]')).toHaveLength(0);
-            expect(lightContainer.querySelectorAll('[data-variable-name]')).toHaveLength(1);
+            expect(shadow.querySelectorAll('[data-css-color]')).toHaveLength(0);
+            expect(lightContainer.querySelectorAll('[data-css-color]')).toHaveLength(1);
             expect(dm.getParent('style-sensors').children).toHaveLength(1);
         });
 
-        it('removes the shadow-path CSS-variable watchers when moving to the light DOM', () => {
+        it('keeps a single CSS-variable watcher when moving to the light DOM', () => {
             const { container: shadowContainer } = buildShadowTree();
             const lightContainer = newLightContainer();
             const dm = new DOMManager(eventsHub, undefined, doc, shadowContainer);
@@ -1285,8 +1241,7 @@ describe('DOMManager', () => {
 
             moveTo(dm, lightContainer);
 
-            expect(lightContainer.querySelectorAll('div[data-variable-name]')).toHaveLength(0);
-            expect(lightContainer.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+            expect(lightContainer.querySelectorAll('div[data-css-color="var(--my-color)"]')).toHaveLength(1);
         });
     });
 
@@ -1917,7 +1872,7 @@ describe('DOMManager', () => {
                         undefined,
                         injectStyles === false ? { logger, version: TEST_VERSION } : undefined
                     );
-                    dm.updateCSSVariableWatchers({ 'var(--static-color)': 'red' });
+                    dm.updateCSSVariableWatchers(['var(--static-color)']);
                     return dm;
                 });
                 if (styleContainer != null) parents.push(styleContainer);
@@ -1932,140 +1887,36 @@ describe('DOMManager', () => {
             });
         });
 
-        describe('CSS variable watchers', () => {
-            const stubRegisterProperty = (window: Window, impl: (definition: unknown) => void = () => {}) => {
-                const registerProperty = vi.fn(impl);
-                Object.defineProperty(window, 'CSS', { value: { registerProperty }, configurable: true });
-                return registerProperty;
-            };
-            afterEach(() => {
+        it('watches a CSS colour without registering a property on the window', () => {
+            const registerProperty = vi.fn();
+            Object.defineProperty(doc.window, 'CSS', { value: { registerProperty }, configurable: true });
+            onTestFinished(() => {
                 Reflect.deleteProperty(doc.window, 'CSS');
             });
+            const container = doc.createElement('div');
+            doc.body.append(container);
+            const { logger } = spyOnLogger();
+            const dm = new DOMManager(
+                eventsHub,
+                undefined,
+                doc,
+                container,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                {
+                    logger,
+                    version: TEST_VERSION,
+                }
+            );
 
-            const newStaticManager = (container: HTMLElement, agDocument = doc) => {
-                const { logger, warn } = spyOnLogger();
-                const dm = new DOMManager(
-                    eventsHub,
-                    undefined,
-                    agDocument,
-                    container,
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    { logger, version: TEST_VERSION }
-                );
-                return { dm, warn };
-            };
+            dm.updateCSSVariableWatchers(['var(--static-color)']);
 
-            it('registers each colour once per window, as a colour that inherits and starts transparent', () => {
-                const registerProperty = stubRegisterProperty(doc.window);
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm } = newStaticManager(container);
-                dm.updateCSSVariableWatchers({ 'var(--once-a)': 'red', 'var(--once-b)': 'blue' });
-                const other = doc.createElement('div');
-                doc.body.append(other);
-                newStaticManager(other).dm.updateCSSVariableWatchers({ 'var(--once-a)': 'red' });
-
-                expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual([
-                    { name: '--once-a', syntax: '<color>', inherits: true, initialValue: 'transparent' },
-                    { name: '--once-b', syntax: '<color>', inherits: true, initialValue: 'transparent' },
-                ]);
-                expect(container.querySelectorAll('style')).toHaveLength(0);
-                expect(dm.getParent('style-sensors').children).toHaveLength(2);
-            });
-
-            it('treats an already registered property as registered', () => {
-                const registerProperty = stubRegisterProperty(doc.window, () => {
-                    throw Object.assign(new Error('registered'), { name: 'InvalidModificationError' });
-                });
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm, warn } = newStaticManager(container);
-
-                expect(() => dm.updateCSSVariableWatchers({ 'var(--already)': 'red' })).not.toThrow();
-
-                expect(registerProperty).toHaveBeenCalledTimes(1);
-                expect(warn).not.toHaveBeenCalled();
-            });
-
-            it('does nothing, and does not throw, where the window has no CSS.registerProperty', () => {
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm } = newStaticManager(container);
-
-                expect(() => dm.updateCSSVariableWatchers({ 'var(--no-api)': 'red' })).not.toThrow();
-                expect(container.querySelectorAll('style')).toHaveLength(0);
-            });
-
-            it('does not register a name that is not a plain custom property name', () => {
-                const registerProperty = stubRegisterProperty(doc.window);
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm } = newStaticManager(container);
-
-                dm.updateCSSVariableWatchers({ 'var(--a, fallback)': 'red' });
-
-                expect(registerProperty).not.toHaveBeenCalled();
-            });
-
-            it('registers again on the new window when the container moves into another document', () => {
-                const first = stubRegisterProperty(doc.window);
-                // A document of its own with a window of its own, as an iframe has.
-                const frameDocument = getDocument().implementation.createHTMLDocument('frame');
-                const second = vi.fn();
-                const frameWindow = {
-                    CSS: { registerProperty: second },
-                    document: frameDocument,
-                    addEventListener: () => {},
-                    removeEventListener: () => {},
-                    getComputedStyle: () => ({ ...zeroPaddingComputedStyle(), getPropertyValue: () => '1' }),
-                } as unknown as Window;
-                Object.defineProperty(frameDocument, 'defaultView', { value: frameWindow });
-                // Its own AgDocument, as the move repoints it at the new window.
-                const movingDocument = new AgDocument(getDocument());
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm } = newStaticManager(container, movingDocument);
-                dm.updateCSSVariableWatchers({ 'var(--moved)': 'red' });
-                expect(first).toHaveBeenCalledTimes(1);
-
-                const moved = frameDocument.createElement('div');
-                frameDocument.body.append(moved);
-                dm.setContainer(moved);
-                dm.updateContainer();
-
-                expect(second).toHaveBeenCalledTimes(1);
-                expect(second.mock.calls[0][0]).toMatchObject({ name: '--moved' });
-                expect(first).toHaveBeenCalledTimes(1);
-            });
-
-            it('keeps the registration when the chart is destroyed', () => {
-                const registerProperty = stubRegisterProperty(doc.window);
-                const container = doc.createElement('div');
-                doc.body.append(container);
-                const { dm } = newStaticManager(container);
-                dm.updateCSSVariableWatchers({ 'var(--kept)': 'red' });
-
-                dm.destroy();
-                const other = doc.createElement('div');
-                doc.body.append(other);
-                newStaticManager(other).dm.updateCSSVariableWatchers({ 'var(--kept)': 'red' });
-
-                expect(registerProperty).toHaveBeenCalledTimes(1);
-            });
-
-            it('still uses the colour sensor in a shadow root', () => {
-                const registerProperty = stubRegisterProperty(doc.window);
-                const { shadow, container } = buildShadowTree();
-                const { dm } = newStaticManager(container);
-
-                dm.updateCSSVariableWatchers({ 'var(--shadowed)': 'red' });
-
-                expect(registerProperty).not.toHaveBeenCalled();
-                expect(shadowWatchers(shadow, '--shadowed')).toHaveLength(1);
-            });
+            expect(registerProperty).not.toHaveBeenCalled();
+            expect(container.querySelectorAll('div[data-css-color="var(--static-color)"]')).toHaveLength(1);
+            dm.destroy();
+            container.remove();
         });
 
         describe('stylesheet check', () => {

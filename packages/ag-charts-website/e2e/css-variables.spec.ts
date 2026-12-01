@@ -81,9 +81,8 @@ test.describe('css variables', () => {
         // Watchers sit in a sensor element below the root they belong to, so count at any depth in each root.
         const countWatchers = () =>
             page.evaluate(() => ({
-                shadow: document.getElementById('shadowHost')!.shadowRoot!.querySelectorAll('[data-variable-name]')
-                    .length,
-                light: document.querySelectorAll('[data-variable-name]').length,
+                shadow: document.getElementById('shadowHost')!.shadowRoot!.querySelectorAll('[data-css-color]').length,
+                light: document.querySelectorAll('[data-css-color]').length,
             }));
 
         await page.getByText('Move to shadow root').click();
@@ -237,9 +236,6 @@ test.describe('css variables', () => {
                 test('a later change re-themes a theme param with a fallback without an options update', async ({
                     page,
                 }) => {
-                    // The light-DOM watcher is keyed on the whole `--name, fallback` text, so only the shadow root is
-                    // covered here.
-                    test.skip(target === 'light', 'light-DOM watchers do not support a var() fallback');
                     await open(page);
                     await create(page, 'theme-fallback');
                     await attach(page, target);
