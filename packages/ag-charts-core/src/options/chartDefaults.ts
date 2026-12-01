@@ -171,7 +171,8 @@ export const shapeValidator = or(
         'star',
         'triangle',
         'triangle-down',
-        'hourglass'
+        'hourglass',
+        'wye'
     ),
     callback
 );

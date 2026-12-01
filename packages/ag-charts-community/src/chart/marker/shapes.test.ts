@@ -144,6 +144,32 @@ describe('Marker Shapes', () => {
         });
     });
 
+    describe('wye', () => {
+        it('should render on series markers and legend items', async () => {
+            const options: AgChartOptions = {
+                data: [
+                    { x: 0, y: 10 },
+                    { x: 1, y: 20 },
+                    { x: 2, y: 15 },
+                ],
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        shape: 'wye',
+                        size: 30,
+                        fill: 'teal',
+                        stroke: 'navy',
+                        strokeWidth: 3,
+                    },
+                ],
+            };
+            chart = await createChart(options);
+            await compare();
+        });
+    });
+
     describe('stroke wider than the outline curvature', () => {
         it('should paint curved markers solid out to the outer edge of the stroke', async () => {
             const shapes = ['circle', 'heart', 'pin'] as const;

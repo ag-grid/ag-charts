@@ -27,7 +27,7 @@ const ACCESSIBLE_MARKER_SHAPES: AgMarkerShape[] = [
     'cross',
     'star',
     'plus',
-    'heart',
+    'wye',
     'triangle-down',
     'hourglass',
 ];
