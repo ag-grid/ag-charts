@@ -2402,17 +2402,17 @@ describe('BarSeries', () => {
             expect(shorter.y).toBeGreaterThanOrEqual(taller.y + taller.height);
         });
 
-        // The taller bar covers every slot of the shorter one's label, so no trade can place both.
+        // The later bar is painted over the earlier one, so the earlier bar does not block a label on it.
         it.each([
-            ['shorter bar first', [16, 17], '16'],
-            ['taller bar first', [17, 16], '17'],
-        ])('keeps the first-placed label of two overlapping bars (%s)', async (_, values, kept) => {
+            ['shorter bar first', [16, 17]],
+            ['taller bar first', [17, 16]],
+        ])('places the labels of both overlapping bars (%s)', async (_, values) => {
             chart = await createChart({
                 data: [{ x: 'a', y: 64 }, ...values.map((y) => ({ x: 'b', y }))],
                 series: [{ type: 'bar', xKey: 'x', yKey: 'y', label: { placement: ['outside-end', 'inside-end'] } }],
             });
 
-            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', kept]);
+            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', ...values.map(String)]);
         });
     });
 
@@ -5010,6 +5010,7 @@ describe('BarSeries', () => {
                     category: 'shape',
                     sourceId: 'bars',
                     entityIndex: datumIndex,
+                    paintOrder: expect.any(Number),
                 }))
             );
         });
