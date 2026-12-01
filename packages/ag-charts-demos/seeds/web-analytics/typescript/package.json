@@ -1,6 +1,7 @@
 {
   "name": "ag-charts-demo-web-analytics-typescript",
   "version": "0.0.0",
+  "author": "AG Grid <info@ag-grid.com>",
   "private": true,
   "license": "MIT",
   "scripts": {

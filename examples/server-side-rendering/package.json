@@ -1,5 +1,6 @@
 {
   "name": "ag-charts-server-side-example",
+  "author": "AG Grid <info@ag-grid.com>",
   "private": true,
   "type": "module",
   "scripts": {

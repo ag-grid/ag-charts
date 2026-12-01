@@ -1,6 +1,7 @@
 {
   "name": "ag-charts-community-examples",
   "version": "9.0.1-beta.20231211",
+  "author": "AG Grid <info@ag-grid.com>",
   "type": "commonjs",
   "private": true,
   "dependencies": {

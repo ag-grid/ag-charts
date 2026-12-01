@@ -112,6 +112,7 @@ function renderPackageJson(demoId, { dependencies, devDependencies }) {
     return {
         name: `ag-charts-demo-${demoId}-${FRAMEWORK}`,
         version: '0.0.0',
+        author: 'AG Grid <info@ag-grid.com>',
         private: true,
         license: 'MIT',
         scripts: {

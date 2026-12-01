@@ -1,6 +1,7 @@
 {
   "name": "ag-charts-task-autogen",
   "version": "9.0.1-beta.20231211",
+  "author": "AG Grid <info@ag-grid.com>",
   "private": true,
   "dependencies": {
     "@nx/devkit": "24.0.6",

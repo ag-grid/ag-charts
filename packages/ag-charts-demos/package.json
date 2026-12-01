@@ -1,6 +1,7 @@
 {
   "name": "ag-charts-demos",
   "version": "14.3.0-beta.20261201",
+  "author": "AG Grid <info@ag-grid.com>",
   "license": "MIT",
   "private": true,
   "dependencies": {
