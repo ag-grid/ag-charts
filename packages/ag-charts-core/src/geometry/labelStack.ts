@@ -12,6 +12,8 @@ import {
     fontWithSize,
     isErased,
     keptCharacters,
+    keptContent,
+    lostContent,
     resolveMinimumFontSize,
     showsContent,
 } from '../text/textWrapper';
@@ -88,7 +90,8 @@ type Container = { readonly width: number; readonly height: number } | undefined
 
 /**
  * Fits a stack within `container`, narrowed by `shape` when set: blocks shrink together, truncate only at
- * their minimum, then optional blocks drop last first. `undefined` when no block can be held.
+ * their minimum, then optional blocks drop last first. `undefined` when no block can be held. A fit that cuts a
+ * block to one character is kept only when dropping optional blocks cannot avoid it.
  */
 export function fitLabelStack(
     stack: LabelStack,
@@ -97,14 +100,27 @@ export function fitLabelStack(
     shapeAlign: RegionAlign = 'center'
 ): FittedLabelStack | undefined {
     const included = stack.blocks.map((_, index) => index);
+    let stubbed: FittedLabelStack | undefined;
     for (;;) {
         const fitted = fitStackBlocks(stack, included, container, shape, shapeAlign);
-        if (fitted != null) return fitted;
-        if (included.length <= 1) return undefined;
+        if (fitted != null && !cutsToOneCharacter(stack, fitted)) return fitted;
+        stubbed ??= fitted;
+        if (included.length <= 1) return stubbed;
         const droppable = included.findLastIndex((index) => stack.blocks[index].optional === true);
-        if (droppable < 0) return undefined;
+        if (droppable < 0) return stubbed;
         included.splice(droppable, 1);
     }
+}
+
+/** Whether a block lost text down to a lone character, which reads as a stub rather than a label. */
+function cutsToOneCharacter(stack: LabelStack, fitted: FittedLabelStack) {
+    return fitted.blocks.some(
+        (block, index) =>
+            block != null &&
+            keptContent(block.text) === 1 &&
+            keptCharacters(block.text) === 1 &&
+            lostContent(stack.blocks[index].fit.text, block.text)
+    );
 }
 
 function fitStackBlocks(

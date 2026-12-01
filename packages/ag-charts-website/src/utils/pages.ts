@@ -44,9 +44,9 @@ export const DEV_FILE_PATH_MAP: Record<string, string> = {
     'resolved-interfaces.json': 'dist/packages/ag-charts-types/resolved-interfaces.AUTO.json',
 
     'ag-charts-locale/dist/**': 'packages/ag-charts-locale/dist/**/*.{cjs,mjs,js,map}',
-    'ag-charts-community/dist/**': 'packages/ag-charts-community/dist/**/*.{cjs,mjs,js,map}',
+    'ag-charts-community/dist/**': 'packages/ag-charts-community/dist/**/*.{cjs,mjs,js,map,css}',
     'ag-charts-core/dist/**': 'packages/ag-charts-core/dist/**/*.{cjs,mjs,js,map}',
-    'ag-charts-enterprise/dist/**': 'packages/ag-charts-enterprise/dist/**/*.{cjs,mjs,js,map}',
+    'ag-charts-enterprise/dist/**': 'packages/ag-charts-enterprise/dist/**/*.{cjs,mjs,js,map,css}',
     // Served so the import map can resolve it: an example's `ag-charts-types` import is
     // usually type-only and so erased, but a value import would otherwise 404
     'ag-charts-types/dist/**': 'packages/ag-charts-types/dist/**/*.{cjs,mjs,js,map}',
