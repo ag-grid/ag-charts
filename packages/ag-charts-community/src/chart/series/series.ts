@@ -1439,10 +1439,9 @@ export abstract class Series<
 
     /**
      * The `shadow` to cast in the shadow slot of one copy of an item. The in-place copies of the hovered item and of
-     * `Item`-state items cast `highlightedItem.shadow`; the highlight layer's copy casts none of its own, see
-     * {@link moveShadowToHighlightCopy}. An `itemShadow`, which is what an item styler returned, is merged over that, field
-     * by field. The hovered item's in-place copy is styled in the `OtherItem` state, so its `itemShadow` is the `Item`
-     * state's: see {@link isHoveredInPlace}.
+     * `Item`-state items cast `highlightedItem.shadow`; the highlight layer's copy casts none of its own. An `itemShadow`,
+     * what an item styler returned, is merged over that, field by field. The hovered item's in-place copy is styled in the
+     * `OtherItem` state, so its `itemShadow` is the `Item` state's: see {@link isHoveredInPlace}.
      */
     protected resolveItemShadow(
         shadow: NormalisedDropShadowOptions | undefined,
@@ -1473,11 +1472,7 @@ export abstract class Series<
         );
     }
 
-    /**
-     * The hovered item and the highlight `size` of its highlight-layer copy, for this series' in-place pass to hide that
-     * item's copy where it is drawn larger, as it would otherwise show around the smaller copy, and for the highlight pass
-     * to cast the shadow of a hidden copy instead. Read once per pass.
-     */
+    /** The hovered item and its highlight `size`, read once per pass; the highlight pass also forgets its last copies. */
     protected getInPlaceHide(isHighlight: boolean): InPlaceHide | undefined {
         if (isHighlight) this.highlightCopies?.clear();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
