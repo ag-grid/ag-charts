@@ -1532,7 +1532,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         if (!isColorOptionPath(pathArray ?? this.getPathArray(vertex))) return value;
 
         this.cssColorsConsulted = true;
-        return activeCssColors.resolve(value) ?? UNRESOLVED_CSS_COLOR;
+        return activeCssColors.resolve(value, this.activeLogger) ?? UNRESOLVED_CSS_COLOR;
     }
 
     private resolveCssColorOrUndefined(value: unknown, vertex: Vertex<unknown>) {

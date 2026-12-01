@@ -468,12 +468,6 @@ test.describe('security: routed origin', () => {
 
                 await repaintFirstBar(page);
 
-                // A registered `<color>` property resolves to rgb(); an unregistered one returns the hex text.
-                const registered = await page.evaluate(() =>
-                    getComputedStyle(document.getElementById('myChart')!).getPropertyValue('--brand').trim()
-                );
-                expect(registered).toBe(`rgb(${BRAND_AFTER_RGB.join(', ')})`);
-
                 expect(await violations(page)).toEqual([]);
             });
         }

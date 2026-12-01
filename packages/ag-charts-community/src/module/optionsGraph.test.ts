@@ -2141,7 +2141,7 @@ describe('OptionsGraph', () => {
     describe('css colours', () => {
         const resolverFor = (colors: Record<string, string>) => {
             mockCssColors(colors);
-            return new CssColorResolver(document.body, testLogger);
+            return new CssColorResolver(document.body);
         };
 
         it('should resolve CSS expressions only in colour options', () => {
@@ -2182,7 +2182,7 @@ describe('OptionsGraph', () => {
                 axes: expect.any(Object),
                 series: expect.any(Array),
             });
-            expect(cssColors.watched()).toEqual([]);
+            expect(cssColors.watched()).toEqual(['var(--missing)']);
             expectWarningsCalls().toMatchInlineSnapshot(`
               [
                 [
@@ -2299,7 +2299,7 @@ describe('OptionsGraph', () => {
                 const themeConfig = { line: { fill: { ref: 'accentColor', mix: 0.25, ontoColor: 'var(--brand)' } } };
                 const params = { accentColor: '#ff0000' };
                 mockCssColors({ 'var(--brand)': '#00ff00' });
-                const cssColors = new CssColorResolver(document.body, testLogger);
+                const cssColors = new CssColorResolver(document.body);
                 const options = new OptionsGraph(themeConfig, prepareOptions({}), params).resolve(
                     testLogger,
                     cssColors

@@ -81,6 +81,22 @@ describe('DOMManager', () => {
     };
     const transitionEnd = (target: Element) => target.dispatchEvent(new Event('transitionend', { bubbles: true }));
 
+    // jsdom has no ResizeObserver, so capture the callback the size monitor registers.
+    const captureResizeCallback = () => {
+        expect(doc.isReady(), 'size monitor observes immediately').toBe(true);
+        let callback: ResizeObserverCallback | undefined;
+        const observer: ResizeObserver = { observe() {}, unobserve() {}, disconnect() {} };
+        vi.spyOn(doc, 'createResizeObserver').mockImplementation((cb) => {
+            callback = cb;
+            return observer;
+        });
+        return (target: HTMLElement, width = 200, height = 30) => {
+            expect(callback, 'ResizeObserver callback').toBeDefined();
+            const entry = { target, contentRect: { width, height } };
+            callback!([entry as unknown as ResizeObserverEntry], observer);
+        };
+    };
+
     describe('for normal container cases', () => {
         it('should initialize the expected DOM', () => {
             const container = doc.createElement('div');
@@ -172,6 +188,27 @@ describe('DOMManager', () => {
             expect(sensor).not.toBeNull();
             expect(sensor!.style.getPropertyValue('transition')).toBe('color 1ms');
             expect(sensor!.style.getPropertyPriority('transition')).toBe('important');
+        });
+
+        it('requests a refresh when a container that was not rendered is rendered again', () => {
+            const fireResize = captureResizeCallback();
+            const container = doc.createElement('div');
+            doc.body.append(container);
+            const dm = new DOMManager(eventsHub, 'css-watch-hidden', doc, container);
+            const hideThenShow = () => {
+                fireResize(container, 0, 0);
+                return countRefreshes(() => fireResize(container));
+            };
+
+            fireResize(container);
+            expect(hideThenShow(), 'nothing watched').toBe(0);
+
+            dm.updateCSSVariableWatchers(['var(--my-color)']);
+            expect(countRefreshes(() => fireResize(container, 0, 0))).toBe(0);
+            expect(countRefreshes(() => fireResize(container))).toBe(1);
+            expect(countRefreshes(() => fireResize(container, 300, 30))).toBe(0);
+            dm.destroy();
+            container.remove();
         });
 
         it('sets an important transition on the combined style element (shadow DOM)', () => {
@@ -563,22 +600,6 @@ describe('DOMManager', () => {
                     }
                 }
                 return total;
-            };
-        };
-
-        // jsdom has no ResizeObserver, so capture the callback the size monitor registers.
-        const captureResizeCallback = () => {
-            expect(doc.isReady(), 'size monitor observes immediately').toBe(true);
-            let callback: ResizeObserverCallback | undefined;
-            const observer: ResizeObserver = { observe() {}, unobserve() {}, disconnect() {} };
-            vi.spyOn(doc, 'createResizeObserver').mockImplementation((cb) => {
-                callback = cb;
-                return observer;
-            });
-            return (target: HTMLElement) => {
-                expect(callback, 'ResizeObserver callback').toBeDefined();
-                const entry = { target, contentRect: { width: 200, height: 30 } };
-                callback!([entry as unknown as ResizeObserverEntry], observer);
             };
         };
 

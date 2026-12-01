@@ -200,6 +200,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private lastThemeParameterCount = 0;
     private initiallyConnected?: boolean = undefined;
     private hasDeferredCSSVariables = false;
+    private cssColorWatchersPaused = false;
     private pendingStylesheetCheck?: { checks: Map<string, StylesheetCheck>; marker: string } = undefined;
     containerSize?: ElementSize = undefined;
 
@@ -565,12 +566,14 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.initiallyConnected) {
             this.checkStylesheet();
         }
+        this.cssColorWatchersPaused = false;
         this.sizeMonitor.observe(
             pendingContainer,
-            (size) => {
+            (size, container) => {
                 // Places the styles on attach if no attach observer got there first, always the case in minimal mode.
                 // This callback delivers the size, so no re-read is needed.
                 this.updateStylesLocation(false);
+                this.resumeCSSVariableWatchers(size, container);
                 this.containerSize = size;
                 this.updateContainerSize();
                 this.invalidateRectCaches();
@@ -582,6 +585,18 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.invalidateAllCaches();
         this.updateRtl();
         this.eventsHub.emit('dom:container-change', null);
+    }
+
+    // A watcher cannot fire while its container is not rendered, so what it missed is re-resolved once it is.
+    private resumeCSSVariableWatchers(size: ElementSize, container: HTMLElement) {
+        if (size.width === 0 && size.height === 0) {
+            this.cssColorWatchersPaused = container.isConnected;
+        } else if (this.cssColorWatchersPaused) {
+            this.cssColorWatchersPaused = false;
+            if (this.cssColorWatchers.size > 0) {
+                this.eventsHub.emit('chart:request-refresh', null);
+            }
+        }
     }
 
     setDarkTheme(isDark: boolean) {

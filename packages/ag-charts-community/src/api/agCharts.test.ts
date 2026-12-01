@@ -1147,22 +1147,30 @@ describe('AgCharts', () => {
     });
 
     it('re-resolves a var() in a styler result after a CSS variable change', async () => {
-        const colors = { 'var(--brand)': 'rgb(1, 2, 3)' };
+        const colors: Record<string, string> = { 'var(--brand)': 'rgb(1, 2, 3)' };
         mockCssColors(colors);
         chart = await createChart({
             data: [{ x: 'a', y: 1 }],
             series: [{ type: 'bar', xKey: 'x', yKey: 'y', itemStyler: () => ({}) }],
         } as AgChartOptions);
         const { eventsHub, optionsGraphService } = deproxy(chart).ctx;
-        const styled = () => optionsGraphService.resolvePartial(['series', '0'], { fill: 'var(--brand)' });
+        const styled = (fill = 'var(--brand)') => optionsGraphService.resolvePartial(['series', '0'], { fill });
+        const watched = () =>
+            Array.from(document.querySelectorAll<HTMLElement>('[data-css-color]'), (sensor) => sensor.dataset.cssColor);
+        const lateWarning = ['AG Charts - CSS property [var(--late)] is not a valid color, ignoring.'];
 
         expect(styled()).toMatchObject({ fill: 'rgb(1, 2, 3)' });
+        expect(styled('var(--late)')).not.toMatchObject({ fill: expect.stringContaining('var(') });
+        expect(new Set(watched())).toEqual(new Set(['var(--brand)', 'var(--late)']));
+        expectWarningsCalls().toEqual([lateWarning]);
 
         colors['var(--brand)'] = 'rgb(3, 2, 1)';
+        colors['var(--late)'] = 'rgb(9, 8, 7)';
         eventsHub.emit('chart:request-refresh', null);
         await waitForChartStability(chart);
 
         expect(styled()).toMatchObject({ fill: 'rgb(3, 2, 1)' });
+        expect(styled('var(--late)')).toMatchObject({ fill: 'rgb(9, 8, 7)' });
     });
 
     describe('CSS variables left out of a styler result on a detached container', () => {

@@ -21,6 +21,31 @@ function usesOwnVariable(expression: string) {
     return expression.includes('--ag-charts');
 }
 
+// A canvas keeps its fill style when it is given one it cannot read.
+const UNPAINTED = '#030102';
+
+// A computed colour can be in a form only the browser reads, such as `color(srgb 0.5 1 0.5)` from a
+// `color-mix()`, so it is painted and read back as sRGB.
+function paintedColor(color: string) {
+    const canvas = createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (context == null) return;
+
+    context.fillStyle = UNPAINTED;
+    context.fillStyle = color;
+    if (context.fillStyle === UNPAINTED) return;
+
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return new Color(r / 255, g / 255, b / 255, a / 255).toString();
+}
+
+function readableColor(color: string) {
+    return Color.validColorString(color) ? color : paintedColor(color);
+}
+
 export const CssColorProbe = {
     /** The colour the browser computes for `expression` inside `container`, or `undefined` when it is not a colour. */
     compute(this: void, container: HTMLElement, expression: string): string | undefined {
@@ -43,7 +68,7 @@ export const CssColorProbe = {
         container.appendChild(holder);
         try {
             const color = view.getComputedStyle(probe).color;
-            if (color !== INHERITED_A) return color;
+            if (color !== INHERITED_A) return readableColor(color);
 
             holder.style.color = INHERITED_B;
             return view.getComputedStyle(probe).color === INHERITED_B ? undefined : color;
@@ -57,50 +82,50 @@ export const CssColorProbe = {
 export class CssColorResolver {
     private readonly colors = new Map<string, string | undefined>();
     private readonly deferred = new Set<string>();
+    private readonly reported = new Set<string>();
 
     /** Changes whenever an expression is first seen, so a caller can tell cheaply that there is more to watch. */
     version = 0;
 
-    constructor(
-        private readonly container: HTMLElement,
-        private readonly logger: Logger
-    ) {}
+    constructor(readonly container: HTMLElement) {}
+
+    /** Starts an options pass, which is told once about each expression that has no colour. */
+    beginPass() {
+        this.reported.clear();
+    }
 
     /** The colour `expression` computes to, or `undefined` when it has none. */
-    resolve(expression: string): string | undefined {
+    resolve(expression: string, logger?: Logger): string | undefined {
         const { colors } = this;
-        const known = colors.get(expression);
-        if (known !== undefined || colors.has(expression)) return known;
-
-        // A detached element has no computed style, so the value is left out until the attach re-resolves it.
-        if (!this.container.isConnected) {
-            if (!this.deferred.has(expression)) {
-                this.deferred.add(expression);
-                this.version++;
+        let color = colors.get(expression);
+        if (color === undefined && !colors.has(expression)) {
+            // A detached element has no computed style, so the value is left out until the attach re-resolves it.
+            if (!this.container.isConnected) {
+                if (!this.deferred.has(expression)) {
+                    this.deferred.add(expression);
+                    this.version++;
+                }
+                return;
             }
-            return;
+
+            color = this.compute(expression);
+            colors.set(expression, color);
+            this.deferred.delete(expression);
+            this.version++;
         }
 
-        let color = CssColorProbe.compute(this.container, expression);
-        if (color != null && usesOwnVariable(expression)) {
-            // Only the DOM can read the chart's own variables, so a valid value that uses one stays as text.
-            color = expression;
-        } else if (color != null && !Color.validColorString(color)) {
-            color = undefined;
+        if (color == null && !this.reported.has(expression)) {
+            this.reported.add(expression);
+            logger?.warnOnce(`CSS property [${expression}] is not a valid color, ignoring.`);
         }
-        if (color == null) {
-            this.logger.warnOnce(`CSS property [${expression}] is not a valid color, ignoring.`);
-        }
-        colors.set(expression, color);
-        this.version++;
         return color;
     }
 
-    /** The expressions that resolved to a colour, which are the ones worth watching; one left as text is not. */
+    /** Every expression except one left as text; one with no colour is watched for the day it has one. */
     watched(): string[] {
         const watched: string[] = [];
         for (const [expression, color] of this.colors) {
-            if (color != null && color !== expression) watched.push(expression);
+            if (color !== expression) watched.push(expression);
         }
         return watched;
     }
@@ -112,5 +137,13 @@ export class CssColorResolver {
 
     get size() {
         return this.colors.size + this.deferred.size;
+    }
+
+    private compute(expression: string) {
+        const color = CssColorProbe.compute(this.container, expression);
+        if (color == null) return;
+        // Only the DOM can read the chart's own variables, so a valid value that uses one stays as text.
+        if (usesOwnVariable(expression)) return expression;
+        return Color.validColorString(color) ? color : undefined;
     }
 }

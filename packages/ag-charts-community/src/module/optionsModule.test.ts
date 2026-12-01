@@ -5579,7 +5579,7 @@ describe('ChartOptions', () => {
                 theme,
                 'line',
                 ModuleRegistry.resolveModuleScope(),
-                new CssColorResolver(document.body, new Logger())
+                new CssColorResolver(document.body)
             );
 
             expect(defaults.type).toBe('line');
@@ -5667,6 +5667,38 @@ describe('ChartOptions', () => {
             expect(chartOptions.deferredCssColors).toEqual([]);
             expect(chartOptions.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
             expect(theme).toEqual(createTheme());
+        });
+
+        it('keeps the resolver while the container stays, and replaces it on a move or a refresh', () => {
+            const container = attachedContainer();
+            const other = attachedContainer();
+            const probe = mockCssColors({ 'var(--onto)': '#00ff00' });
+            const base = createChartOptions(container, { theme: createTheme() });
+            const update = (delta: object, refreshCSSVariables = false) =>
+                new ChartOptions<AgChartOptions>(
+                    base,
+                    {} as AgChartOptions,
+                    {},
+                    {},
+                    {},
+                    delta,
+                    false,
+                    refreshCSSVariables
+                );
+
+            const restyled = update({ title: { text: 'Title' } });
+            expect(restyled.revalidated).toBe(true);
+            expect(restyled.cssColors).toBe(base.cssColors);
+            expect(probe).toHaveBeenCalledTimes(1);
+
+            const moved = update({ container: other });
+            expect(moved.revalidated).toBe(true);
+            expect(moved.cssColors).not.toBe(base.cssColors);
+            expect(moved.themeParameters.foregroundColor).toBe('#808000');
+            expect(probe).toHaveBeenLastCalledWith(other, 'var(--onto)');
+
+            expect(update({}, true).cssColors).not.toBe(base.cssColors);
+            expect(probe).toHaveBeenCalledTimes(3);
         });
 
         describe('on a detached container', () => {

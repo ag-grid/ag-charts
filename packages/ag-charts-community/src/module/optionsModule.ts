@@ -438,6 +438,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             if (
                 fastPathPossible &&
                 baseChartOptions != null &&
+                !ChartOptions.leavesCssColorContainer(deltaOptions, baseChartOptions) &&
                 !this.dataChangeNeedsSlowPath(deltaOptions, baseChartOptions, presetDef, presetUpdate)
             ) {
                 ({ activeTheme, processedOptions, fastDelta } = this.fastSetup(
@@ -470,7 +471,12 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
                     optionsGraph,
                     remappedAxisKeys,
                     presetOptions,
-                } = this.slowSetup(processedOverrides, deltaOptions, stripSymbols));
+                } = this.slowSetup(
+                    processedOverrides,
+                    deltaOptions,
+                    stripSymbols,
+                    refreshCSSVariables ? undefined : baseChartOptions?.cssColors
+                ));
                 // Unchanged user data keeps the processed reference, so the chart doesn't read it as changed.
                 if (baseChartOptions != null && this.userOptions.data === baseChartOptions.userOptions.data) {
                     processedOptions.data = baseChartOptions.processedOptions.data;
@@ -613,13 +619,18 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         return activeTheme;
     }
 
-    private slowSetup(processedOverrides: Partial<T>, deltaOptions?: DeepPartial<T> | null, stripSymbols = false) {
+    private slowSetup(
+        processedOverrides: Partial<T>,
+        deltaOptions?: DeepPartial<T> | null,
+        stripSymbols = false,
+        reusableCssColors?: CssColorResolver
+    ) {
         // Minimal-mode structural-output cache fast path.
         const cacheKey = this.computeStructuralCacheKeyForSlowSetup(deltaOptions, stripSymbols);
         if (cacheKey !== undefined) {
             const cached = getStructuralCacheEntry(cacheKey, this.moduleRegistry);
             if (cached) {
-                return this.slowSetupCached(cached);
+                return this.slowSetupCached(cached, reusableCssColors);
             }
         }
 
@@ -718,7 +729,8 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         this.processSeriesOptions(options);
         const remappedAxisKeys = this.processAxesOptions(options, chartType);
 
-        this.cssColors = this.createCssColors(options);
+        this.cssColors = this.createCssColors(options.container, reusableCssColors);
+        this.cssColors?.beginPass();
 
         const optionsGraph = createOptionsGraphMemoised(activeTheme, options, presetOptions, this.moduleRegistry);
         const resolvedOptions = optionsGraph.resolve(this.logger, this.cssColors) as any;
@@ -818,7 +830,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         return computeStructuralCacheKey(this.userOptions);
     }
 
-    private slowSetupCached(cached: StructuralCacheEntry) {
+    private slowSetupCached(cached: StructuralCacheEntry, reusableCssColors?: CssColorResolver) {
         const presetDef =
             this.optionMetadata.presetType == null
                 ? undefined
@@ -850,7 +862,8 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             }
         }
 
-        this.cssColors = this.createCssColors(processedOptions);
+        this.cssColors = this.createCssColors(processedOptions.container, reusableCssColors);
+        this.cssColors?.beginPass();
 
         // Un-memoized graph — each chart needs its own resolution state for stylers' resolvePartial.
         const optionsGraph = createOptionsGraph(
@@ -2034,11 +2047,19 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         jsonWalk(options, ChartOptions.removeLeftoverSymbolsJson, new Set(['data']));
     }
 
-    private createCssColors(options: Partial<T>) {
-        const { container } = options;
+    /** A resolver is kept for as long as its container is, so an expression is computed once, not once a pass. */
+    private createCssColors(container: HTMLElement | null | undefined, reusable?: CssColorResolver) {
         if (container == null || this.optionMetadata.presetType === 'sparkline') return;
+        return reusable?.container === container ? reusable : new CssColorResolver(container);
+    }
 
-        return new CssColorResolver(container, this.logger);
+    /** Whether the delta moves the chart away from the element its CSS colours are resolved against. */
+    private static leavesCssColorContainer(
+        deltaOptions: DeepPartial<AgChartOptions> | null | undefined,
+        base: ChartOptions<any>
+    ) {
+        const container = deltaOptions?.container;
+        return base.cssColors != null && container != null && container !== base.cssColors.container;
     }
 
     private specialOverridesDefaults(options: Partial<ChartSpecialOverrides>) {

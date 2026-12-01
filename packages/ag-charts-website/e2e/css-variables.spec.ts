@@ -105,7 +105,14 @@ test.describe('css variables', () => {
     // resolved then is re-resolved when the container is attached.
     test.describe('on a container that is attached after the chart is created', () => {
         type Scenario =
-            'series-fallback' | 'series-no-fallback' | 'theme-fallback' | 'theme-no-fallback' | 'series-unresolvable';
+            | 'series-fallback'
+            | 'series-no-fallback'
+            | 'theme-fallback'
+            | 'theme-no-fallback'
+            | 'series-unresolvable'
+            | 'series-color-mix'
+            | 'series-own-variable'
+            | 'series-own-variable-invalid';
         type Target = 'shadow' | 'light';
 
         const RED = [255, 0, 0] as const;
@@ -115,6 +122,8 @@ test.describe('css variables', () => {
         const FALLBACK_GREEN = [0, 128, 0] as const;
         const FALLBACK_PURPLE = [128, 0, 128] as const;
         const DEFAULT_BAR = [80, 144, 220] as const;
+        const MIXED_BLUE = [204, 204, 255] as const;
+        const MIXED_RED = [255, 204, 204] as const;
 
         const targets: Target[] = ['shadow', 'light'];
         const hostSelector = (target: Target) => (target === 'shadow' ? '#shadowHost' : '#lightHost');
@@ -133,6 +142,18 @@ test.describe('css variables', () => {
         };
         const changeVariable = (page: Page) => page.evaluate(() => (window as any).changeCSSVariable());
         const updateData = (page: Page) => page.evaluate(() => (window as any).updateDetached());
+        const collectColourWarnings = (page: Page) => {
+            const warnings: string[] = [];
+            page.on('console', (msg) => {
+                if (msg.text().includes('is not a valid color')) warnings.push(msg.text());
+            });
+            return warnings;
+        };
+        const countWatchers = (page: Page, target: Target) =>
+            page.evaluate((into) => {
+                const host = document.querySelector<HTMLElement>(into === 'shadow' ? '#shadowHost' : '#lightHost');
+                return (host?.shadowRoot ?? host)?.querySelectorAll('[data-css-color]').length;
+            }, target);
 
         /** How many pixels of the attached chart's canvas are exactly `rgb`, or -1 if there is no canvas. */
         const countPixels = (page: Page, target: Target, rgb: readonly number[]) =>
@@ -327,17 +348,52 @@ test.describe('css variables', () => {
 
                     await expect.poll(() => cornerIs(page, target, YELLOW)).toBe(true);
                 });
+
+                test('a color-mix() of a var() is painted, and follows a later change', async ({ page }) => {
+                    await open(page);
+                    await create(page, 'series-color-mix');
+                    await attach(page, target);
+                    await seriesIs(page, target, MIXED_BLUE);
+
+                    await changeVariable(page);
+
+                    await seriesIs(page, target, MIXED_RED);
+                    await seriesIsNot(page, target, MIXED_BLUE);
+                });
+
+                test("a valid value of one of the chart's own variables is neither warned about nor watched", async ({
+                    page,
+                }) => {
+                    await open(page);
+                    await create(page, 'series-own-variable');
+
+                    await attach(page, target);
+
+                    expect(await countWatchers(page, target)).toBe(0);
+                    await seriesIsNot(page, target, DEFAULT_BAR);
+                });
+
+                test("an invalid value around one of the chart's own variables warns and paints the default [ignoreConsoleWarnings]", async ({
+                    page,
+                }) => {
+                    const warnings = collectColourWarnings(page);
+                    await open(page);
+                    await create(page, 'series-own-variable-invalid');
+
+                    await attach(page, target);
+
+                    await expect.poll(() => warnings.length).toBe(1);
+                    expect(warnings[0]).toContain('var(--ag-charts-accent-color) red');
+                    await seriesIs(page, target, DEFAULT_BAR);
+                });
             });
         }
 
         for (const target of targets) {
-            test(`nothing is warned about while detached, and a var() still unresolved once attached to the ${target === 'shadow' ? 'shadow root' : 'light DOM'} warns once [ignoreConsoleWarnings]`, async ({
+            test(`nothing is warned about while detached, and a var() still unresolved once attached to the ${target === 'shadow' ? 'shadow root' : 'light DOM'} warns once, then is applied when defined [ignoreConsoleWarnings]`, async ({
                 page,
             }) => {
-                const warnings: string[] = [];
-                page.on('console', (msg) => {
-                    if (msg.text().includes('is not a valid color')) warnings.push(msg.text());
-                });
+                const warnings = collectColourWarnings(page);
                 await open(page);
                 await create(page, 'series-unresolvable');
                 // Give the detached chart time to process its options and to settle.
@@ -357,6 +413,11 @@ test.describe('css variables', () => {
                 expect(warnings).toHaveLength(1);
                 await seriesIs(page, target, DEFAULT_BAR);
                 await seriesIsNot(page, target, RED);
+
+                await page.evaluate(() => (window as any).defineCSSVariable());
+
+                await seriesIs(page, target, RED);
+                expect(warnings).toHaveLength(1);
             });
         }
     });

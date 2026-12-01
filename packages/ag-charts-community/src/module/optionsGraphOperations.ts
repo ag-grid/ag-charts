@@ -377,22 +377,32 @@ function isTransparentOperation(graph: OptionsGraphInterface, vertex: VertexInte
     }
 }
 
+function withOpacity(colorString: string, opacity: number) {
+    const color = Color.fromString(colorString);
+    return new Color(color.r, color.g, color.b, opacity).toString();
+}
+
 function mixOperation(graph: OptionsGraphInterface, vertex: VertexInterface, values: Array<VertexInterface>) {
     const [colorAVertex, colorBVertex, ratioVertex] = values;
     const colorA = graph.resolveVertexValue(vertex, colorAVertex);
     const colorB = graph.resolveVertexValue(vertex, colorBVertex);
     const ratio = graph.resolveVertexValue(vertex, ratioVertex);
 
+    const pathArray = graph.getPathArray(vertex);
+    const warningPrefix = `\`$mix\` json operation failed on [${String(colorA)}, ${String(colorB)}, ${String(ratio)}] at [${pathArray.join('.')}], expecting`;
+
     // An `ontoColor` whose CSS expression has no colour leaves the blend it would have without an `ontoColor`.
     const rawColorB = graph.getVertexValue(colorBVertex);
     if (colorB == null && typeof rawColorB === 'string' && isCssColorExpression(rawColorB)) {
         if (typeof colorA !== 'string' || !isRatio(ratio)) return;
-        const color = Color.fromString(colorA);
-        return new Color(color.r, color.g, color.b, 1 - ratio).toString();
+        try {
+            return withOpacity(colorA, 1 - ratio);
+        } catch {
+            Debug.inDevelopmentMode(() => graph.warnOnce(`${warningPrefix} a color and a number between 0 and 1.`));
+            return;
+        }
     }
 
-    const pathArray = graph.getPathArray(vertex);
-    const warningPrefix = `\`$mix\` json operation failed on [${String(colorA)}, ${String(colorB)}, ${String(ratio)}] at [${pathArray.join('.')}], expecting`;
     const warningMessage = `${warningPrefix} two colors and a number between 0 and 1.`;
 
     if (typeof colorB !== 'string' || !isRatio(ratio)) {
@@ -455,8 +465,7 @@ function opacityOperation(graph: OptionsGraphInterface, vertex: VertexInterface,
     const opacity = graph.resolveVertexValue(vertex, opacityVertex);
 
     if (typeof colorValue === 'string' && isRatio(opacity)) {
-        const color = Color.fromString(colorValue);
-        return new Color(color.r, color.g, color.b, opacity).toString();
+        return withOpacity(colorValue, opacity);
     }
 
     Debug.inDevelopmentMode(() =>
