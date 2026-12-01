@@ -9,10 +9,13 @@
  *
  * Usage (assignment — run from the repo root in the CI init job):
  *   node assign-e2e-shards.js --max <maxShards> --count <testCount> \
- *     --timings <timings.json> --test-dir <playwright testDir> [--specs <file>]
+ *     --timings <timings.json> --test-dir <playwright testDir> [--specs <file>] [--test-list <file>]
  *
  * `--specs` limits the plan to the spec files listed in that file, one per line, relative to the
  * test dir. Without it the plan covers every spec file in the test dir.
+ *
+ * `--test-list` is the output of `playwright test --list` for the same spec files. It weights a
+ * spec file missing from the timings by its test count; see `untimedWeighting()`.
  *
  * Prints a GitHub Actions matrix as JSON: {"include": [{"shard": 1, "args": "<playwright args>"}]}.
  * Each shard's `args` is either a list of spec files (relative to the Playwright package), or a
@@ -54,6 +57,10 @@ const IGNORED_SPECS = ['page-verification.spec.ts'];
 // timings are considered stale and we fall back to count-based sharding.
 const MIN_TIMINGS_COVERAGE = 0.75;
 
+// Minimum number of timed spec files in the test list for their mean seconds per test to weight
+// untimed files; a scoped PR run lists only a few, whose mean says little about other files.
+const MIN_RATE_SAMPLE_FILES = 10;
+
 function parseArgs(argv) {
     const args = { _: [] };
     for (let i = 0; i < argv.length; i++) {
@@ -83,6 +90,56 @@ function findSpecFiles(dir, prefix = '') {
 function median(values) {
     const sorted = [...values].sort((a, b) => a - b);
     return sorted.length === 0 ? 1 : sorted[Math.floor(sorted.length / 2)];
+}
+
+/**
+ * Count tests per spec file in `playwright test --list` output, whose test lines read
+ * `  [project] › file.spec.ts:12:5 › title`. Returns null if the file is missing or lists no tests.
+ */
+function readTestCounts(listPath) {
+    let text;
+    try {
+        text = fs.readFileSync(listPath, 'utf8');
+    } catch {
+        return null;
+    }
+    const counts = new Map();
+    for (const line of text.split(/\r?\n/)) {
+        const match = /^\s*(?:\[[^\]]*\]\s*›\s*)?(\S+\.spec\.ts):\d+:\d+\s*›/.exec(line);
+        if (match) counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+    }
+    return counts.size > 0 ? counts : null;
+}
+
+/**
+ * Weight for a spec file missing from the timings: its listed test count times the timed files'
+ * mean seconds per test, 0 if the list covers it but has no tests, else the timed files' median.
+ */
+function untimedWeighting(timings, known, counts, listed) {
+    const medianSeconds = median(known.map((f) => timings.files[f]));
+    let timedFiles = 0;
+    let timedSeconds = 0;
+    let timedTests = 0;
+    for (const file of known) {
+        const count = counts?.get(file);
+        if (count) {
+            timedFiles++;
+            timedSeconds += timings.files[file];
+            timedTests += count;
+        }
+    }
+    const perTest = timedFiles >= MIN_RATE_SAMPLE_FILES ? timedSeconds / timedTests : undefined;
+    const description =
+        perTest == null
+            ? `median of timed files (${medianSeconds}s; ${counts ? `only ${timedFiles} timed files in the test list` : 'no test list'})`
+            : `test count × ${perTest.toFixed(2)}s per test (${timedTests} tests in timed files), median (${medianSeconds}s) if not listed`;
+    return {
+        description,
+        seconds: (file) => {
+            if (!counts?.has(file)) return listed.has(file) ? 0 : medianSeconds;
+            return perTest == null ? medianSeconds : counts.get(file) * perTest;
+        },
+    };
 }
 
 /**
@@ -188,11 +245,30 @@ function assign(args) {
         return fallback(`timings are stale — only ${known.length}/${specFiles.length} spec files covered`);
     }
 
-    // Unknown (new) spec files get the median duration of known files.
-    const defaultSeconds = median(known.map((f) => timings.files[f]));
+    // The test list covers the spec files in the plan; any of them it does not mention has no tests.
+    const counts = args['test-list'] ? readTestCounts(args['test-list']) : null;
+    const listed = new Set(counts ? (onlySpecs ?? specFiles) : []);
+    const untimed = untimedWeighting(timings, known, counts, listed);
+    console.error(`Untimed spec files are weighted by ${untimed.description}.`);
+
     const weighted = specFiles
-        .map((file) => ({ file, seconds: timings.files[file] ?? defaultSeconds }))
+        .map((file) => ({ file, seconds: timings.files[file] ?? untimed.seconds(file) }))
         .sort((a, b) => b.seconds - a.seconds || (a.file < b.file ? -1 : 1));
+
+    // Stale timings mis-weight shards silently, so name the planned files they miss. Files the
+    // test list shows to have no tests are left out: they never gain timings.
+    const missing = weighted.filter(
+        ({ file, seconds }) =>
+            typeof timings.files[file] !== 'number' &&
+            (seconds > 0 || !counts) &&
+            (!onlySpecs || onlySpecs.includes(file))
+    );
+    if (missing.length > 0) {
+        const list = missing.map(({ file, seconds }) => `${file} (~${Math.round(seconds)}s)`).join(', ');
+        console.error(
+            `::warning title=E2E shard timings::${missing.length} spec file(s) are not in ${args.timings}, so their shard weights are estimates: ${list}. Regenerate the timings file (see the usage notes in assign-e2e-shards.js).`
+        );
+    }
 
     // The full suite's budget makes a limited plan use fewer shards, each paying per-shard setup.
     const budget = smallestBudget(weighted, maxShards);

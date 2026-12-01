@@ -285,6 +285,7 @@ jobs:
                   # A PR that changes only the website runs the specs it can break. Pushes and manual
                   # runs always run everything, and so does any PR the script cannot classify.
                   e2e_specs_file="${RUNNER_TEMP}/e2e-specs.txt"
+                  e2e_list_file="${RUNNER_TEMP}/e2e-list.txt"
                   e2e_cross_browser=true
                   e2e_list_args=()
                   e2e_assign_args=()
@@ -310,7 +311,7 @@ jobs:
                     e2e_nx_count=$(yarn nx show projects --affected --base ${{ steps.setup.outputs.base }} -t test:e2e --json=false | wc -l)
                   fi
                   if [[ ${e2e_nx_count} -gt 0 && ${e2e_scoped_empty} == false ]] ; then
-                    e2e_count=$(cd packages/ag-charts-website/ ; npx playwright test --list "${e2e_list_args[@]}" | grep -v '!!!SKIPPED!!!' | wc -l)
+                    e2e_count=$(cd packages/ag-charts-website/ ; npx playwright test --list "${e2e_list_args[@]}" | grep -v '!!!SKIPPED!!!' | tee "${e2e_list_file}" | wc -l)
                   else
                     e2e_count=0
                   fi
@@ -355,6 +356,7 @@ jobs:
                     --count ${e2e_count} \
                     --timings packages/ag-charts-website/e2e/${e2e_timings} \
                     --test-dir packages/ag-charts-website/e2e \
+                    --test-list "${e2e_list_file}" \
                     "${e2e_assign_args[@]}")
                   echo "e2e_matrix=${e2e_matrix}" >> $GITHUB_OUTPUT
                   echo "e2e_count=${e2e_count}" >> $GITHUB_OUTPUT
