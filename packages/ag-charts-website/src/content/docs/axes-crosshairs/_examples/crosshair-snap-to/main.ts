@@ -33,7 +33,6 @@ const series: AgBoxPlotSeriesOptions = {
     medianKey: 'median',
     q3Key: 'q3',
     maxKey: 'max',
-    crosshairSnapTo: ['median'],
 };
 
 const options: AgCartesianChartOptions = {
@@ -52,24 +51,34 @@ const options: AgCartesianChartOptions = {
             title: {
                 text: 'Hours',
             },
-            crosshair: { enabled: true },
+            crosshair: {
+                enabled: true,
+                snap: true,
+            },
         },
+    },
+    tooltip: {
+        enabled: false,
     },
 };
 
 const chart = AgCharts.create(options);
 
-function snapToMedian() {
-    (options.series![0] as AgBoxPlotSeriesOptions).crosshairSnapTo = ['median'];
+function snapToChange(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    const series = options.series![0] as AgBoxPlotSeriesOptions;
+    if (value === 'quartiles') {
+        series.crosshairSnapTo = ['q1', 'q3'];
+    } else if (value === 'median') {
+        series.crosshairSnapTo = ['median'];
+    } else {
+        delete series.crosshairSnapTo;
+    }
     chart.update(options);
 }
 
-function snapToQuartiles() {
-    (options.series![0] as AgBoxPlotSeriesOptions).crosshairSnapTo = ['q1', 'q3'];
-    chart.update(options);
-}
-
-function snapToNone() {
-    (options.series![0] as AgBoxPlotSeriesOptions).crosshairSnapTo = [];
+function snapModeChange(event: Event) {
+    const series = options.series![0] as AgBoxPlotSeriesOptions;
+    series.crosshairSnapMode = (event.target as HTMLInputElement).value as 'all' | 'nearest';
     chart.update(options);
 }

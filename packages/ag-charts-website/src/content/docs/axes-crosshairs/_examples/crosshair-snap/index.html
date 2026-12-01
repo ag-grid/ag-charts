@@ -1,1 +1,19 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <span>X Axis Snap:</span>
+        <div class="button-group gap-right" role="group" aria-label="X Axis Snap">
+            <input type="radio" id="x-snap-true" name="x-snap" value="true" checked onchange="xSnapChange(event)" />
+            <label for="x-snap-true"><code>true</code></label>
+            <input type="radio" id="x-snap-false" name="x-snap" value="false" onchange="xSnapChange(event)" />
+            <label for="x-snap-false"><code>false</code></label>
+        </div>
+        <span>Y Axis Snap:</span>
+        <div class="button-group" role="group" aria-label="Y Axis Snap">
+            <input type="radio" id="y-snap-true" name="y-snap" value="true" checked onchange="ySnapChange(event)" />
+            <label for="y-snap-true"><code>true</code></label>
+            <input type="radio" id="y-snap-false" name="y-snap" value="false" onchange="ySnapChange(event)" />
+            <label for="y-snap-false"><code>false</code></label>
+        </div>
+    </div>
+</div>
 <div id="myChart"></div>
