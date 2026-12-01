@@ -1,6 +1,8 @@
 import {
     AgCartesianChartOptions,
     AgCharts,
+    AgNumberAxisOptions,
+    AgTimeAxisOptions,
     ContextMenuModule,
     CrosshairModule,
     LineSeriesModule,
@@ -39,6 +41,9 @@ const options: AgCartesianChartOptions = {
             crosshair: {
                 enabled: true,
                 snapInterval: { unit: 'minute', step: 15 },
+                label: {
+                    format: '%H:%M',
+                },
             },
         },
         y: {
@@ -57,4 +62,28 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+function xSnapChange(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    const crosshair = (options.axes!.x as AgTimeAxisOptions).crosshair!;
+    crosshair.snap = value !== 'none';
+    if (value === 'interval') {
+        crosshair.snapInterval = { unit: 'minute', step: 15 };
+    } else {
+        delete crosshair.snapInterval;
+    }
+    chart.update(options);
+}
+
+function ySnapChange(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    const crosshair = (options.axes!.y as AgNumberAxisOptions).crosshair!;
+    crosshair.snap = value !== 'none';
+    if (value === 'interval') {
+        crosshair.snapInterval = 0.25;
+    } else {
+        delete crosshair.snapInterval;
+    }
+    chart.update(options);
+}

@@ -198,7 +198,7 @@ test.describe('forced reflow detection', () => {
     });
 
     test('crosshair label hover should not cause forced reflows', async ({ page }) => {
-        await gotoExample(page, toExamplePageUrl('axes-crosshairs', 'crosshair-snap', 'vanilla').url);
+        await gotoExample(page, toExamplePageUrl('axes-crosshairs-e2e', 'crosshair-snap-disabled', 'vanilla').url);
         await waitForAllChartUpdates(page);
 
         const initialEvents = await traceAction(page, async () => {

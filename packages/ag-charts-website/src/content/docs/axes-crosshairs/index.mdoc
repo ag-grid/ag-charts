@@ -12,7 +12,7 @@ or snapping to a highlighted item. Band highlights emphasise the entire category
 
 ## Enabling Crosshairs
 
-To enable the crosshair feature for a given axis, use the `crosshair` property on the `axes` options object as shown below:
+Crosshairs are disabled by default, except on [Candlestick](./candlestick-series/), [OHLC](./ohlc-series/) and [HLC](./hlc-series/) series and in [Financial Charts](./financial-charts/). To enable the crosshair for an axis, use the `crosshair` property on the `axes` options object as shown below:
 
 ```js format="snippet"
 {
@@ -29,16 +29,26 @@ To enable the crosshair feature for a given axis, use the `crosshair` property o
 
 ## Snap
 
-By default, the crosshair will snap to the position of the highlighted node.
+Each axis crosshair either snaps to the highlighted item or follows the pointer. By default, it snaps to the active item, except on [series with several values per item](#multiple-value-series), where it follows the pointer.
 
-This default behaviour can be modified by using the crosshair `snap` option. When `snap` is `false`, the crosshair will follow the mouse pointer rather than snapping to the highlighted item.
+Set `snap` on each axis crosshair to `true` to snap to the active item.
+
+{% chartExampleRunner title="Crosshair Snap" name="crosshair-snap" type="generated" /%}
 
 ```js format="snippet"
 {
     axes: {
         x: {
+            type: 'category',
+            crosshair: {
+                enabled: true,
+                snap: false,
+            },
+        },
+        y: {
             type: 'number',
             crosshair: {
+                enabled: true,
                 snap: false,
             },
         },
@@ -46,11 +56,14 @@ This default behaviour can be modified by using the crosshair `snap` option. Whe
 }
 ```
 
-{% chartExampleRunner title="Crosshair Snap False" name="crosshair-snap" type="generated" /%}
+In this example:
+
+- Both crosshairs start with the default, snapping to the active data point.
+- Select `false` on either axis to make that crosshair follow the pointer.
 
 ### Snap Interval
 
-Use `snapInterval` on `number`, `log` and `time` axes to round the pointer position to a fixed step, such as a price tick or a time slot. The crosshair then follows the pointer in those steps instead of snapping to the highlighted item. Setting it turns snapping on, unless `snap` is `false`.
+Use `snapInterval` on `number`, `log` and `time` axes to make the crosshair follow the pointer in fixed steps instead of snapping to data points.
 
 {% chartExampleRunner title="Crosshair Snap Interval" name="crosshair-snap-interval" type="generated" /%}
 
@@ -60,12 +73,14 @@ Use `snapInterval` on `number`, `log` and `time` axes to round the pointer posit
         x: {
             type: 'time',
             crosshair: {
+                enabled: true,
                 snapInterval: { unit: 'minute', step: 15 },
             },
         },
         y: {
             type: 'number',
             crosshair: {
+                enabled: true,
                 snapInterval: 0.25,
             },
         },
@@ -75,9 +90,46 @@ Use `snapInterval` on `number`, `log` and `time` axes to round the pointer posit
 
 In this example:
 
-- The `y` axis crosshair rounds to the nearest multiple of `0.25`.
-- The `x` axis crosshair rounds to the nearest 15 minutes. On `time` axes, `snapInterval` takes the same values as [`interval.step`](./axes-intervals/).
-- Hover the chart to see both crosshairs follow the pointer in steps, whichever item is highlighted.
+- The `x` crosshair moves to the 15-minute step nearest the pointer, so it stops between the hourly data points. On `time` axes, `snapInterval` takes the same values as [`interval.step`](./axes-intervals/).
+- The `y` crosshair moves to the multiple of `0.25` nearest the pointer.
+- Select 'Data Points' on either axis to snap to the active data point instead, or 'No Snap' to follow the pointer freely.
+
+### Multiple Value Series
+
+With `snap` enabled, [Box Plot](./box-plot-series/), [Candlestick](./candlestick-series/), [OHLC](./ohlc-series/), [HLC](./hlc-series/), [Range Bar](./range-bar-series/) and [Range Area](./range-area-series/) series show a crosshair at every value of the active item.
+
+Use the series options `crosshairSnapTo` to specify which values to snap to, and `crosshairSnapMode` to show a crosshair for each snapped value or a single crosshair at the nearest value to the pointer.
+
+{% chartExampleRunner title="Crosshair Snap To" name="crosshair-snap-to" type="generated" /%}
+
+```js format="snippet"
+{
+    axes: {
+        y: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                snap: true,
+            },
+        },
+    },
+    series: [
+        {
+            type: 'box-plot',
+            crosshairSnapTo: ['q1', 'q3'],
+            crosshairSnapMode: 'nearest',
+            // ... other options
+        },
+    ],
+}
+```
+
+In this example:
+
+- The `y` crosshair has `snap: true`, so it shows at every value of the active item.
+- Use the 'Snap To' buttons to choose which values can be snapped to, by adding them to the `crosshairSnapTo` array.
+    - Each series uses its own value names, such as `'q1'` and `'median'` for [Box Plot](./box-plot-series/#reference-AgBoxPlotSeriesOptions-crosshairSnapTo), or `'open'` and `'close'` for [Candlestick](./candlestick-series/#reference-AgCandlestickSeriesOptions-crosshairSnapTo). See the [API Reference](./options/#reference-AgChartOptions-series) for more details.
+- Use the 'Snap Mode' buttons to choose to show a single crosshair at the nearest value, or one crosshair for each value.
 
 ## Styles
 
@@ -214,7 +266,6 @@ Note that:
 
 - The structure of the returned DOM is up to you.
 - The elements have custom CSS class attributes, but the default class names can also be used so that the label gets the default styling.
-- The label is positioned allowing for the theme's `crosshairLabelVerticalPadding` and `crosshairLabelHorizontalPadding`, but only an element with the default `ag-charts-crosshair-label-content` class is given that padding.
 - The styles for the elements are defined in the external styles.css file.
 
 {% chartExampleRunner title="Crosshair Custom Label" name="crosshair-custom-label" type="generated" /%}

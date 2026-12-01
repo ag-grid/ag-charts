@@ -40,7 +40,6 @@ const options: AgCartesianChartOptions = {
             type: 'number',
             crosshair: {
                 enabled: true,
-                snap: false,
             },
         },
         x: {
@@ -50,7 +49,6 @@ const options: AgCartesianChartOptions = {
             },
             crosshair: {
                 enabled: true,
-                snap: false,
             },
         },
     },
@@ -67,4 +65,14 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+function xSnapChange(event: Event) {
+    options.axes!.x!.crosshair!.snap = (event.target as HTMLInputElement).value === 'true';
+    chart.update(options);
+}
+
+function ySnapChange(event: Event) {
+    options.axes!.y!.crosshair!.snap = (event.target as HTMLInputElement).value === 'true';
+    chart.update(options);
+}
