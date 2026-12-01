@@ -27,6 +27,8 @@ test.describe('crosshair', () => {
         test.describe(`for ${framework}`, () => {
             test('keynav without snapping', async ({ page }) => {
                 await gotoExample(page, url);
+                await page.locator('label[for="x-snap-false"]').click();
+                await page.locator('label[for="y-snap-false"]').click();
 
                 await page.mouse.click(x, y, { button: 'left' });
                 await expectChartScreenshot(page, page, 'snap-disabled-mouse.png');
