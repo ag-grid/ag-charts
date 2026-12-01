@@ -58,7 +58,14 @@ describe('AG Charts param translation', () => {
                 collectOperations(params[property], operations);
             }
         }
-        expect([...operations].sort()).toEqual(['$foregroundBackgroundMix', '$mix', '$multiply', '$ref', '$rem']);
+        expect([...operations].sort()).toEqual([
+            '$foregroundBackgroundMix',
+            '$mix',
+            '$multiply',
+            '$opacity',
+            '$ref',
+            '$rem',
+        ]);
     });
 
     describe('colour references', () => {
@@ -83,6 +90,14 @@ describe('AG Charts param translation', () => {
                     $mix: [{ $ref: 'textColor' }, { $ref: 'chartBackgroundColor' }, 0.38],
                 })
             ).toEqual({ ref: 'textColor', mix: 0.62, onto: 'chartBackgroundColor' });
+        });
+
+        it('maps $opacity to a mix onto transparent', () => {
+            expect(
+                toStackParamValue('seriesLabelInsideBackgroundColor', {
+                    $opacity: [{ $ref: 'chartBackgroundColor' }, 0.7],
+                })
+            ).toEqual({ ref: 'chartBackgroundColor', mix: 0.7 });
         });
 
         it('maps $rem to a calculation from the font size it scales', () => {

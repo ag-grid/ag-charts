@@ -32,6 +32,17 @@ inputs:
         description: 'npm dist-tag of @ag-grid/dev-prompts to use. Keep in step with pr-review.yml.'
         required: false
         default: canary
+    install_only:
+        description: >-
+            'true' installs the package and sets `module_path` without writing anything, for a caller
+            that calls pr-report.mjs itself (benchmark.yml merges concurrent runs into one section).
+        required: false
+        default: 'false'
+
+outputs:
+    module_path:
+        description: 'Path of the installed pr-report.mjs; empty when the package could not be installed.'
+        value: ${{ steps.install.outputs.module_path }}
 
 runs:
     using: composite
@@ -49,8 +60,10 @@ runs:
           run: |
               set -euo pipefail
               dir="$GITHUB_WORKSPACE/.ag-dev-prompts"
-              if [ -f "$dir/node_modules/@ag-grid/dev-prompts/.github/actions/pr-report-comment/action.yml" ]; then
+              action_dir="$dir/node_modules/@ag-grid/dev-prompts/.github/actions/pr-report-comment"
+              if [ -f "$action_dir/action.yml" ]; then
                   echo "Already installed (an earlier step in this job)."
+                  echo "module_path=$action_dir/pr-report.mjs" >> "$GITHUB_OUTPUT"
                   exit 0
               fi
               mkdir -p "$dir"
@@ -62,13 +75,14 @@ runs:
               (cd "$dir" && npm install --userconfig "$npmrc" --no-save --no-audit --no-fund --silent "@ag-grid/dev-prompts@${CHANNEL}")
               rm -f "$npmrc"
               # A release without the action would make the next step's `uses:` fail the job.
-              if [ ! -f "$dir/node_modules/@ag-grid/dev-prompts/.github/actions/pr-report-comment/action.yml" ]; then
+              if [ ! -f "$action_dir/action.yml" ]; then
                   echo "::warning::@ag-grid/dev-prompts@${CHANNEL} has no pr-report-comment action; PR comment not updated."
                   exit 1
               fi
+              echo "module_path=$action_dir/pr-report.mjs" >> "$GITHUB_OUTPUT"
 
         - name: Upsert consolidated PR comment sections
-          if: steps.install.outcome == 'success'
+          if: steps.install.outcome == 'success' && inputs.install_only != 'true'
           uses: ./.ag-dev-prompts/node_modules/@ag-grid/dev-prompts/.github/actions/pr-report-comment
           with:
               sections-dir: ${{ inputs.sections_dir }}
