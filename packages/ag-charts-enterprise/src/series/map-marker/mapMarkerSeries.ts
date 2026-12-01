@@ -478,7 +478,7 @@ export class MapMarkerSeries
         if (labelKey == null || !label.enabled) return undefined;
         const placements = toArray(label.placement);
         const insideOnly = placements.length > 0 && placements.every((placement) => placement === 'inside');
-        return insideOnly ? resolveLabelFit(label, false, true) : undefined;
+        return insideOnly ? resolveLabelFit(label, !label.collision.alwaysShow) : undefined;
     }
 
     protected override hasItemLabels(): boolean {

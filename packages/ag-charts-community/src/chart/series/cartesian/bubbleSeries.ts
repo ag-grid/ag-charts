@@ -729,7 +729,7 @@ export abstract class BubbleScatterSeries<
         const insideOnly = placements.length > 0 && placements.every((placement) => placement === 'inside');
         const insideRect = placements.includes('inside') ? markerLabelRect(marker.shape) : undefined;
         const avoid = resolveLabelAvoidance(label.collision);
-        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow, insideOnly);
+        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelPadding = expandPlacementLabelBoxExtent(label);
         const markerInset = itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true));
 
