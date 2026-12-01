@@ -103,7 +103,12 @@ const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
 
 // A colour scale fills each marker by value at full opacity, so a tint would misrepresent it.
 const MAP_MARKER_FILL_OPACITY: Operation = { $if: [HAS_COLOR_KEY, 1, SOLID_FILL_OPACITY] };
-const MAP_MARKER = { fill: safeFillOperation('$mapPalette'), fillOpacity: MAP_MARKER_FILL_OPACITY, size: MARKER_SIZE };
+const MAP_MARKER = {
+    ...SOLID_MARKER,
+    fill: safeFillOperation('$mapPalette'),
+    fillOpacity: MAP_MARKER_FILL_OPACITY,
+    size: MARKER_SIZE,
+};
 
 // With markers off, the marker shape only styles the legend item, which then matches the area.
 function areaLegendMarkerShape(markersEnabled: Operation): Operation {
