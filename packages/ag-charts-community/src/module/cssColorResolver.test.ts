@@ -46,14 +46,6 @@ describe('CssColorResolver', () => {
         expect(warnOnce.mock.calls).toEqual([warning, warning]);
     });
 
-    it('treats a colour the canvas cannot parse as having no colour', () => {
-        mockCssColors({ 'var(--x)': 'lch(50% 70 40)' });
-        const { warnOnce, resolve } = createResolver(attachedContainer());
-
-        expect(resolve('var(--x)')).toBeUndefined();
-        expect(warnOnce).toHaveBeenCalledTimes(1);
-    });
-
     it("leaves a valid value that uses the chart's own variables as text, and rejects an invalid one", () => {
         mockCssColors({ 'var(--ag-charts-accent-color)': 'rgb(2, 3, 1)' });
         const { resolver, warnOnce, resolve } = createResolver(attachedContainer());

@@ -1,7 +1,6 @@
 import { type AgChartInstance, type AgChartOptions, AgCharts, type AgGaugeOptions } from 'ag-charts-community';
 import {
     type ChartOrProxy,
-    CssColorProbe,
     type PhasedPropertyExpectation,
     type SceneGeometrySample,
     type SceneNodeExpectation,
@@ -9,6 +8,7 @@ import {
     type TrajectoryExpectation,
     deproxy,
     extractImageData,
+    mockCssColors,
     prepareTestOptions,
     setupMockCanvas,
     waitForChartStability,
@@ -146,12 +146,15 @@ export function mockCssVarColorSupport(container: HTMLElement, vars: Record<stri
     const attached = !container.isConnected;
     if (attached) document.body.append(container);
 
-    const { compute } = CssColorProbe;
-    CssColorProbe.compute = (_element, expression) => vars[expression.slice(4, -1)];
+    const colors: Record<string, string> = {};
+    for (const name of Object.keys(vars)) {
+        colors[`var(${name})`] = vars[name];
+    }
+    const probe = mockCssColors(colors);
 
     return () => {
         Object.defineProperty(CSSStyleDeclaration.prototype, 'color', descriptor);
-        CssColorProbe.compute = compute;
+        probe.mockRestore();
         if (attached) container.remove();
     };
 }

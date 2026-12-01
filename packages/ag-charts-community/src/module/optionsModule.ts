@@ -729,8 +729,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         this.processSeriesOptions(options);
         const remappedAxisKeys = this.processAxesOptions(options, chartType);
 
-        this.cssColors = this.createCssColors(options.container, reusableCssColors);
-        this.cssColors?.beginPass();
+        this.cssColors = this.beginCssColorPass(options.container, reusableCssColors);
 
         const optionsGraph = createOptionsGraphMemoised(activeTheme, options, presetOptions, this.moduleRegistry);
         const resolvedOptions = optionsGraph.resolve(this.logger, this.cssColors) as any;
@@ -862,8 +861,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             }
         }
 
-        this.cssColors = this.createCssColors(processedOptions.container, reusableCssColors);
-        this.cssColors?.beginPass();
+        this.cssColors = this.beginCssColorPass(processedOptions.container, reusableCssColors);
 
         // Un-memoized graph — each chart needs its own resolution state for stylers' resolvePartial.
         const optionsGraph = createOptionsGraph(
@@ -2048,9 +2046,12 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     }
 
     /** A resolver is kept for as long as its container is, so an expression is computed once, not once a pass. */
-    private createCssColors(container: HTMLElement | null | undefined, reusable?: CssColorResolver) {
+    private beginCssColorPass(container: HTMLElement | null | undefined, reusable?: CssColorResolver) {
         if (container == null || this.optionMetadata.presetType === 'sparkline') return;
-        return reusable?.container === container ? reusable : new CssColorResolver(container);
+
+        const cssColors = reusable?.container === container ? reusable : new CssColorResolver(container);
+        cssColors.beginPass();
+        return cssColors;
     }
 
     /** Whether the delta moves the chart away from the element its CSS colours are resolved against. */

@@ -47,7 +47,7 @@ function readableColor(color: string) {
 }
 
 export const CssColorProbe = {
-    /** The colour the browser computes for `expression` inside `container`, or `undefined` when it is not a colour. */
+    /** The colour `expression` computes to inside `container`, in a form the chart reads; `undefined` if not a colour. */
     compute(this: void, container: HTMLElement, expression: string): string | undefined {
         const view = container.ownerDocument.defaultView;
         if (view == null) return;
@@ -59,10 +59,8 @@ export const CssColorProbe = {
         if (probe.style.color === '') return;
 
         holder.style.color = INHERITED_A;
-        if (usesOwnVariable(expression)) {
-            for (const name of expression.match(OWN_VARIABLE) ?? []) {
-                holder.style.setProperty(name, OWN_VARIABLE_STAND_IN);
-            }
+        for (const name of expression.match(OWN_VARIABLE) ?? []) {
+            holder.style.setProperty(name, OWN_VARIABLE_STAND_IN);
         }
         holder.appendChild(probe);
         container.appendChild(holder);
@@ -141,9 +139,7 @@ export class CssColorResolver {
 
     private compute(expression: string) {
         const color = CssColorProbe.compute(this.container, expression);
-        if (color == null) return;
         // Only the DOM can read the chart's own variables, so a valid value that uses one stays as text.
-        if (usesOwnVariable(expression)) return expression;
-        return Color.validColorString(color) ? color : undefined;
+        return color != null && usesOwnVariable(expression) ? expression : color;
     }
 }
