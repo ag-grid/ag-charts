@@ -14,8 +14,8 @@
  * `--specs` limits the plan to the spec files listed in that file, one per line, relative to the
  * test dir. Without it the plan covers every spec file in the test dir.
  *
- * `--test-list` is the output of `playwright test --list` for the same spec files. It weights a
- * spec file missing from the timings by its test count; see `untimedWeighting()`.
+ * `--test-list` is the output of `playwright test --list --reporter=json` for the same spec files.
+ * It weights a spec file missing from the timings by its test count; see `untimedWeighting()`.
  *
  * Prints a GitHub Actions matrix as JSON: {"include": [{"shard": 1, "args": "<playwright args>"}]}.
  * Each shard's `args` is either a list of spec files (relative to the Playwright package), or a
@@ -93,20 +93,28 @@ function median(values) {
 }
 
 /**
- * Count tests per spec file in `playwright test --list` output, whose test lines read
- * `  [project] › file.spec.ts:12:5 › title`. Returns null if the file is missing or lists no tests.
+ * Count tests per spec file in `playwright test --list --reporter=json` output, leaving out
+ * skipped ones. The plain `--list` text cannot be used: it names the file that calls `test()`,
+ * which for generated example specs is a shared helper. Returns null if the list is unreadable.
  */
 function readTestCounts(listPath) {
-    let text;
+    let report;
     try {
-        text = fs.readFileSync(listPath, 'utf8');
+        report = JSON.parse(fs.readFileSync(listPath, 'utf8'));
     } catch {
         return null;
     }
     const counts = new Map();
-    for (const line of text.split(/\r?\n/)) {
-        const match = /^\s*(?:\[[^\]]*\]\s*›\s*)?(\S+\.spec\.ts):\d+:\d+\s*›/.exec(line);
-        if (match) counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+    for (const suite of report.suites ?? []) {
+        let count = 0;
+        const walk = (s) => {
+            for (const spec of s.specs ?? []) {
+                count += (spec.tests ?? []).filter((test) => test.expectedStatus !== 'skipped').length;
+            }
+            (s.suites ?? []).forEach(walk);
+        };
+        walk(suite);
+        counts.set(suite.file, (counts.get(suite.file) ?? 0) + count);
     }
     return counts.size > 0 ? counts : null;
 }
@@ -132,7 +140,7 @@ function untimedWeighting(timings, known, counts, listed) {
     const description =
         perTest == null
             ? `median of timed files (${medianSeconds}s; ${counts ? `only ${timedFiles} timed files in the test list` : 'no test list'})`
-            : `test count × ${perTest.toFixed(2)}s per test (${timedTests} tests in timed files), median (${medianSeconds}s) if not listed`;
+            : `test count × ${perTest.toFixed(2)}s per test (${timedTests} tests in ${timedFiles} timed files), median (${medianSeconds}s) if not listed`;
     return {
         description,
         seconds: (file) => {
@@ -249,7 +257,9 @@ function assign(args) {
     const counts = args['test-list'] ? readTestCounts(args['test-list']) : null;
     const listed = new Set(counts ? (onlySpecs ?? specFiles) : []);
     const untimed = untimedWeighting(timings, known, counts, listed);
-    console.error(`Untimed spec files are weighted by ${untimed.description}.`);
+    console.error(
+        `Test list: ${counts ? `${counts.size} spec files` : 'none'}. Untimed spec files are weighted by ${untimed.description}.`
+    );
 
     const weighted = specFiles
         .map((file) => ({ file, seconds: timings.files[file] ?? untimed.seconds(file) }))
