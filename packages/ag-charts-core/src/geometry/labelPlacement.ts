@@ -568,8 +568,6 @@ export type LabelObstacle =
           readonly entityIndex?: number;
           /** The {@link PointLabelDatum.stackId} of the stacked bar this obstacle stands for. */
           readonly stackId?: number;
-          /** Where the shape is painted among its series' shapes: a higher one is drawn over a lower one. */
-          readonly paintOrder?: number;
           /** The {@link PointLabelDatum.labelGroup} of the placed label this obstacle stands for. */
           readonly labelGroup?: string;
           /** Blocks {@link PointLabelDatum.yields yielding} labels too. */
@@ -861,7 +859,6 @@ let candidateEntityIndex: number | undefined;
 let candidateStackId: number | undefined;
 // The drawn box of the candidate's own shape, looked up from the index on first need per label.
 let candidateOwnShape: BoxBounds | undefined;
-let candidateOwnPaintOrder: number | undefined;
 let candidateOwnShapeResolved = false;
 // Each source's rank in the solve's paint order (higher drawn over lower), and the candidate series' rank.
 let solvePaintOrder: ReadonlyMap<string, number> | undefined;
@@ -1076,7 +1073,6 @@ function matchOwnShape(o: LabelObstacle): boolean {
     if (o.kind !== 'rect' || (o.category ?? 'shape') !== 'shape') return false;
     if (o.entityIndex !== candidateEntityIndex || o.sourceId !== candidateSourceId) return false;
     candidateOwnShape = o.box;
-    candidateOwnPaintOrder = o.paintOrder;
     return true;
 }
 
@@ -1084,16 +1080,13 @@ function resolveOwnShape() {
     if (candidateOwnShapeResolved) return;
     candidateOwnShapeResolved = true;
     candidateOwnShape = undefined;
-    candidateOwnPaintOrder = undefined;
     if (candidateOwnBox != null) obstacleIndex.query(candidateOwnBox, matchOwnShape);
 }
 
-/** True when the candidate's overlap with `under` lies on its own drawn bar, within the slack a negative threshold allows. */
-function overlapLiesOnOwnShape(under: BoxBounds): boolean {
-    resolveOwnShape();
-    const own = candidateOwnShape;
-    if (own == null) return false;
-    let x0: number, y0: number, x1: number, y1: number;
+// The label's own extent, within the slack a negative threshold allows, written by `measureCandidateExtent`.
+const candidateExtent = { x0: 0, y0: 0, x1: 0, y1: 0 };
+
+function measureCandidateExtent() {
     if (candidateOriented) {
         // The rect already carries the threshold, so take back any positive part to measure the label itself.
         const { cx, cy, cos, sin } = candidateRect;
@@ -1101,18 +1094,27 @@ function overlapLiesOnOwnShape(under: BoxBounds): boolean {
         const halfHeight = candidateRect.halfHeight - Math.max(candidateThreshold, 0);
         const extentX = Math.abs(cos) * halfWidth + Math.abs(sin) * halfHeight;
         const extentY = Math.abs(sin) * halfWidth + Math.abs(cos) * halfHeight;
-        x0 = cx - extentX;
-        y0 = cy - extentY;
-        x1 = cx + extentX;
-        y1 = cy + extentY;
+        candidateExtent.x0 = cx - extentX;
+        candidateExtent.y0 = cy - extentY;
+        candidateExtent.x1 = cx + extentX;
+        candidateExtent.y1 = cy + extentY;
     } else {
         const slack = candidateContainSlack;
         const { x, y, width, height } = candidateBox;
-        x0 = x + slack;
-        y0 = y + slack;
-        x1 = x + width - slack;
-        y1 = y + height - slack;
+        candidateExtent.x0 = x + slack;
+        candidateExtent.y0 = y + slack;
+        candidateExtent.x1 = x + width - slack;
+        candidateExtent.y1 = y + height - slack;
     }
+}
+
+/** True when the candidate's overlap with `under` lies on its own drawn bar, within the slack a negative threshold allows. */
+function overlapLiesOnOwnShape(under: BoxBounds): boolean {
+    resolveOwnShape();
+    const own = candidateOwnShape;
+    if (own == null) return false;
+    measureCandidateExtent();
+    let { x0, y0, x1, y1 } = candidateExtent;
     x0 = Math.max(x0, under.x);
     y0 = Math.max(y0, under.y);
     x1 = Math.min(x1, under.x + under.width);
@@ -1128,17 +1130,20 @@ function paintedUnderCandidate(sourceId: string | undefined): boolean {
     return rank != null && rank < candidatePaintRank;
 }
 
-/** True when shape `o` of the candidate's own series is painted before the candidate's own bar. */
-function paintedUnderOwnShape(o: LabelObstacle): boolean {
-    if (o.kind !== 'rect' || o.paintOrder == null) return false;
-    resolveOwnShape();
-    return candidateOwnPaintOrder != null && o.paintOrder < candidateOwnPaintOrder;
+/** True when the label, measured by `measureCandidateExtent`, lies wholly inside `box`. */
+function candidateExtentWithin(box: BoxBounds): boolean {
+    const { x0, y0, x1, y1 } = candidateExtent;
+    return x0 >= box.x && y0 >= box.y && x1 <= box.x + box.width && y1 <= box.y + box.height;
 }
 
-/** True when foreign shape `o` is painted under the candidate's own bar, which covers all of it the label overlaps. */
+/**
+ * True when foreign shape `o` does not compete with the label on its own bar: a bar of another series painted under
+ * it, or a bar of its own series the label lies wholly inside, whichever is drawn on top, since only crossing a
+ * bar's edge makes the label read as that bar's.
+ */
 function foreignShapeHidden(o: LabelObstacle): boolean {
-    const under = o.sourceId === candidateSourceId ? paintedUnderOwnShape(o) : paintedUnderCandidate(o.sourceId);
-    return under && overlapLiesOnOwnShape(o.box);
+    if (o.sourceId === candidateSourceId) return overlapLiesOnOwnShape(o.box) && candidateExtentWithin(o.box);
+    return paintedUnderCandidate(o.sourceId) && overlapLiesOnOwnShape(o.box);
 }
 
 /** True when `o` is one of the obstacles the candidate is allowed to sit on, so no test applies to it. */

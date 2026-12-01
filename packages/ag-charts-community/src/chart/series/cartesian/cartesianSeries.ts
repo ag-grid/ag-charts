@@ -856,21 +856,6 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         }
     }
 
-    /**
-     * Paint position of each datum's node by `datumIndex`: nodes are painted in creation order, not datum order.
-     * Only the series' own placed labels read it, so it is skipped without them.
-     */
-    protected datumPaintOrder(): Map<number, number> | undefined {
-        if (!this.usesPlacedLabels || !this.isLabelEnabled()) return undefined;
-        const order = new Map<number, number>();
-        const selection = this.datumSelection;
-        for (const node of selection.nodes()) {
-            if (selection.isGarbage(node)) continue;
-            order.set(node.unsafeNonNullDatum.datumIndex, node.serialNumber);
-        }
-        return order;
-    }
-
     public getQuadTree(): QuadtreeNearest<DatumOf<TTypes>> {
         if (this.quadtree === undefined) {
             const canvas = this.ctx.scene?.canvas ?? { width: 0, height: 0 };

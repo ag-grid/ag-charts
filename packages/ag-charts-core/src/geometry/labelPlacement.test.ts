@@ -2175,20 +2175,13 @@ describe('placeLabels positioned candidates', () => {
                 ['over', 2],
             ]);
             // The label is datum 0 of series 's'; another datum's bar is owned by datum 1.
-            const other = (
-                box: BoxBounds,
-                entityIndex = 1,
-                sourceId = 's',
-                stackId?: number,
-                shapePaintOrder?: number
-            ): LabelObstacle => ({
+            const other = (box: BoxBounds, entityIndex = 1, sourceId = 's', stackId?: number): LabelObstacle => ({
                 kind: 'rect',
                 box,
                 category: 'shape',
                 sourceId,
                 entityIndex,
                 stackId,
-                paintOrder: shapePaintOrder,
             });
             const under = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'under');
             const over = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'over');
@@ -2291,15 +2284,6 @@ describe('placeLabels positioned candidates', () => {
                     'falls through wholly inside a bar of a series without a paint rank',
                     insideStart,
                     other(containing, 1, 'unranked'),
-                    {},
-                    0,
-                    undefined,
-                    elsewhere,
-                ],
-                [
-                    'falls through wholly inside a neighbouring bar of its own series',
-                    insideStart,
-                    other(containing),
                     {},
                     0,
                     undefined,
@@ -2457,23 +2441,20 @@ describe('placeLabels positioned candidates', () => {
                 expect(placed[0].candidate).toBe(expected);
             });
 
+            // Whichever of two bars of one series is drawn on top, only crossing the other's edge blocks the label.
             it.each([
-                ['stays on its bar across the end of a bar of its own series painted before it', 0, 1, insideStart],
-                ['falls through across the end of a bar of its own series painted after it', 1, 0, elsewhere],
+                ['falls through across the end of another bar of its own series', insideStart, shorter, elsewhere],
+                ['stays on its bar wholly inside another bar of its own series', insideStart, containing, insideStart],
                 [
-                    'falls through across the end of a bar of its own series with no paint order',
-                    undefined,
-                    0,
+                    'falls through wholly inside another bar of its own series, off its bar',
+                    outsideEnd,
+                    { x: 38, y: 30, width: 34, height: 40 },
                     elsewhere,
                 ],
-            ])('%s', (_, otherPaint, ownPaint, expected) => {
-                const obstacles = [
-                    other(ownBar, 0, 's', undefined, ownPaint),
-                    other(shorter, 1, 's', undefined, otherPaint),
-                ];
+            ])('%s', (_, candidate, otherBar, expected) => {
                 const { placed } = place(
-                    [insideStart, elsewhere],
-                    obstacles,
+                    [candidate, elsewhere],
+                    [other(ownBar, 0), other(otherBar, 1)],
                     ownBar,
                     true,
                     shapes,

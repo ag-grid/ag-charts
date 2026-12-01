@@ -548,24 +548,14 @@ export interface RectObstacleSource {
 export function rectLabelObstacles(
     nodeData: readonly RectObstacleSource[] | undefined,
     sourceId: string,
-    stackId?: number,
-    paintOrder?: ReadonlyMap<number, number>
+    stackId?: number
 ): LabelObstacle[] | undefined {
     if (nodeData == null || nodeData.length === 0) return undefined;
     const obstacles: LabelObstacle[] = [];
     for (const { x, y, width, height, phantom, datumIndex } of nodeData) {
         if (phantom === true || width <= 0 || height <= 0) continue;
         const box = { x, y, width, height };
-        const shapePaintOrder = datumIndex == null ? undefined : paintOrder?.get(datumIndex);
-        obstacles.push({
-            kind: 'rect',
-            box,
-            category: 'shape',
-            sourceId,
-            entityIndex: datumIndex,
-            stackId,
-            paintOrder: shapePaintOrder,
-        });
+        obstacles.push({ kind: 'rect', box, category: 'shape', sourceId, entityIndex: datumIndex, stackId });
     }
     return obstacles.length > 0 ? obstacles : undefined;
 }
@@ -613,10 +603,9 @@ export function barLabelObstacles<T>(
     bakeLabels: boolean,
     resolveBaked: (element: T) => BakedLabelSource | undefined,
     sourceId: string,
-    stackId?: number,
-    paintOrder?: ReadonlyMap<number, number>
+    stackId?: number
 ): LabelObstacle[] | undefined {
-    const rects = rectLabelObstacles(nodeData, sourceId, stackId, paintOrder);
+    const rects = rectLabelObstacles(nodeData, sourceId, stackId);
     if (!bakeLabels) return rects;
     const labels = bakedLabelObstacles(labelData, resolveBaked);
     if (labels == null) return rects;

@@ -2081,8 +2081,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             this.isLabelEnabled() && !this.usesPlacedLabels,
             (node) => node.label,
             this.id,
-            this.labelStackId(),
-            this.datumPaintOrder()
+            this.labelStackId()
         );
         return withOverlayLabelObstacles(obstacles, nodeData);
     }

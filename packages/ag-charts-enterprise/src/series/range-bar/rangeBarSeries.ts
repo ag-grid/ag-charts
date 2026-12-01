@@ -1481,9 +1481,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             this.contextNodeData?.labelData,
             this.isLabelEnabled() && !this.usesPlacedLabels,
             (labelDatum) => labelDatum,
-            this.id,
-            undefined,
-            this.datumPaintOrder()
+            this.id
         );
     }
 
