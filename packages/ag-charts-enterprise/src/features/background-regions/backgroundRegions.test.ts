@@ -1408,32 +1408,6 @@ describe('Background Region label placement', () => {
         expect(labelStart).toBeCloseTo(startEdge, 0);
     });
 
-    it('still places a label by the deprecated position, with one warning naming placement', async () => {
-        const { box, region } = await renderPlaced(
-            placementOptions({ position: 'bottom', fontSize: 20 }, { yRange: { start: 20, end: 80 } })
-        );
-
-        expectWarningsCalls().toEqual([
-            [
-                'AG Charts - Option `seriesArea.backgroundRegions[0].label.position` is deprecated. Use `placement` instead.',
-            ],
-        ]);
-        expect(box!.y).toBeGreaterThanOrEqual(region.y + region.height - EPSILON);
-    });
-
-    it('prefers placement over the deprecated position', async () => {
-        const { box, region } = await renderPlaced(
-            placementOptions({ position: 'bottom', placement: 'top', fontSize: 20 }, { yRange: { start: 20, end: 80 } })
-        );
-
-        expectWarningsCalls().toEqual([
-            [
-                'AG Charts - Option `seriesArea.backgroundRegions[0].label.position` is deprecated. Use `placement` instead.',
-            ],
-        ]);
-        expect(box!.y + box!.height).toBeLessThanOrEqual(region.y + EPSILON);
-    });
-
     it.each([
         ['a single placement', 'top'],
         ['a placement list', ['top', 'bottom']],
@@ -1516,63 +1490,6 @@ describe('Background Region label positions', () => {
         }
 
         expect(actual).toEqual(expected);
-    });
-});
-
-const REMOVED_LABEL_POSITIONS = ['top-left-above', 'top-right-above', 'bottom-left-below', 'bottom-right-below'];
-
-describe('Background Region label position validation', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    it('rejects the removed -above / -below position names', async () => {
-        for (const position of REMOVED_LABEL_POSITIONS) {
-            const options: AgCartesianChartOptions = {
-                ...NUMERIC,
-                seriesArea: {
-                    backgroundRegions: [
-                        {
-                            fill: 'lightsalmon',
-                            xRange: { start: 20, end: 80 },
-                            yRange: { start: 20, end: 80 },
-                            label: { position: position as never, text: position },
-                        },
-                    ],
-                },
-            };
-
-            const chart = await createEnterpriseChart(options);
-            chart.destroy();
-        }
-
-        expectWarningsCalls().toMatchInlineSnapshot(`
-          [
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` is deprecated. Use \`placement\` instead.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` cannot be set to \`"top-left-above"\`; expecting a keyword such as 'top', 'left', 'right', 'bottom', 'left-top', 'right-top', 'left-bottom', 'right-bottom', 'inside', 'inside-left', 'inside-right', 'inside-top', 'inside-bottom', 'inside-top-left', 'inside-bottom-left', 'inside-top-right', 'inside-bottom-right', 'top-left', 'top-right', 'bottom-left' or 'bottom-right', ignoring.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` is deprecated. Use \`placement\` instead.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` cannot be set to \`"top-right-above"\`; expecting a keyword such as 'top', 'left', 'right', 'bottom', 'left-top', 'right-top', 'left-bottom', 'right-bottom', 'inside', 'inside-left', 'inside-right', 'inside-top', 'inside-bottom', 'inside-top-left', 'inside-bottom-left', 'inside-top-right', 'inside-bottom-right', 'top-left', 'top-right', 'bottom-left' or 'bottom-right', ignoring.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` is deprecated. Use \`placement\` instead.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` cannot be set to \`"bottom-left-below"\`; expecting a keyword such as 'top', 'left', 'right', 'bottom', 'left-top', 'right-top', 'left-bottom', 'right-bottom', 'inside', 'inside-left', 'inside-right', 'inside-top', 'inside-bottom', 'inside-top-left', 'inside-bottom-left', 'inside-top-right', 'inside-bottom-right', 'top-left', 'top-right', 'bottom-left' or 'bottom-right', ignoring.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` is deprecated. Use \`placement\` instead.",
-            ],
-            [
-              "AG Charts - Option \`seriesArea.backgroundRegions[0].label.position\` cannot be set to \`"bottom-right-below"\`; expecting a keyword such as 'top', 'left', 'right', 'bottom', 'left-top', 'right-top', 'left-bottom', 'right-bottom', 'inside', 'inside-left', 'inside-right', 'inside-top', 'inside-bottom', 'inside-top-left', 'inside-bottom-left', 'inside-top-right', 'inside-bottom-right', 'top-left', 'top-right', 'bottom-left' or 'bottom-right', ignoring.",
-            ],
-          ]
-        `);
     });
 });
 
