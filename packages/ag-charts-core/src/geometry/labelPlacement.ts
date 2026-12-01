@@ -87,38 +87,26 @@ export interface LabelFitOptions {
 /**
  * Resolves the label-surface fit fields to an engine {@link LabelFit}, mapping the public `truncate`
  * boolean onto the internal overflow strategy:
- *  - `truncate: true`, or `defaultToTruncate` while `truncate` is unset → `'ellipsis'`: the bound is applied and overflow truncates with an ellipsis.
- *  - `truncate` unset + `hideOnOverflow` → `'hide'`: the bound is applied and the label hides if it overflows.
- *  - otherwise → a fit is produced only when `wrapping` or `minimumFontSize` is set (so wrap and font
- *    reduction apply on their own); with none of the three the full text renders unbounded, as before.
+ *  - `truncate: true` → `'ellipsis'`: the bound is applied and overflow truncates with an ellipsis.
+ *  - otherwise, with `hideOnOverflow` → `'hide'`: the bound is applied and the label hides if it overflows.
+ *  - otherwise → a fit is produced only when `wrapping` or `minimumFontSize` is set; with none of the
+ *    three the full text renders unbounded.
  *
- * `maxWidth`/`maxHeight` alone never activate a fit, so series carrying only a `maxWidth` default stay
- * unbounded exactly as before.
- *
- * @param defaultToTruncate When `truncate` is unset, ellipsise on overflow rather than hide. Used by
- * inside-marker labels, which are bound to the marker box and must never vanish when the text overruns it.
+ * `maxWidth`/`maxHeight` alone never activate a fit.
  */
-export function resolveLabelFit(
-    fit: LabelFitOptions,
-    hideOnOverflow = false,
-    defaultToTruncate = false
-): LabelFit | undefined {
-    const overflowStrategy = resolveOverflowStrategy(fit.truncate, hideOnOverflow, defaultToTruncate);
+export function resolveLabelFit(fit: LabelFitOptions, hideOnOverflow = false): LabelFit | undefined {
+    const overflowStrategy = resolveOverflowStrategy(fit.truncate, hideOnOverflow);
     if (overflowStrategy == null && fit.wrapping == null && fit.minimumFontSize == null) return undefined;
     return toLabelFit(fit, overflowStrategy);
 }
 
 /** The {@link resolveLabelFit} policy for a label that is always fitted, whether or not it opted in. */
 export function resolveAlwaysLabelFit(fit: LabelFitOptions, hideOnOverflow = false): LabelFit {
-    return toLabelFit(fit, resolveOverflowStrategy(fit.truncate, hideOnOverflow, false));
+    return toLabelFit(fit, resolveOverflowStrategy(fit.truncate, hideOnOverflow));
 }
 
-function resolveOverflowStrategy(
-    truncate: boolean | undefined,
-    hideOnOverflow: boolean,
-    defaultToTruncate: boolean
-): OverflowStrategy | undefined {
-    if (truncate ?? defaultToTruncate) return 'ellipsis';
+function resolveOverflowStrategy(truncate: boolean | undefined, hideOnOverflow: boolean): OverflowStrategy | undefined {
+    if (truncate) return 'ellipsis';
     return hideOnOverflow ? 'hide' : undefined;
 }
 
@@ -1088,16 +1076,17 @@ function matchOwnShape(o: LabelObstacle): boolean {
     return true;
 }
 
-/** True when the candidate's overlap with `under` lies on its own drawn bar, within the slack a negative threshold allows. */
-function overlapLiesOnOwnShape(under: BoxBounds): boolean {
-    if (!candidateOwnShapeResolved) {
-        candidateOwnShapeResolved = true;
-        candidateOwnShape = undefined;
-        if (candidateOwnBox != null) obstacleIndex.query(candidateOwnBox, matchOwnShape);
-    }
-    const own = candidateOwnShape;
-    if (own == null) return false;
-    let x0: number, y0: number, x1: number, y1: number;
+function resolveOwnShape() {
+    if (candidateOwnShapeResolved) return;
+    candidateOwnShapeResolved = true;
+    candidateOwnShape = undefined;
+    if (candidateOwnBox != null) obstacleIndex.query(candidateOwnBox, matchOwnShape);
+}
+
+// The label's own extent, within the slack a negative threshold allows, written by `measureCandidateExtent`.
+const candidateExtent = { x0: 0, y0: 0, x1: 0, y1: 0 };
+
+function measureCandidateExtent() {
     if (candidateOriented) {
         // The rect already carries the threshold, so take back any positive part to measure the label itself.
         const { cx, cy, cos, sin } = candidateRect;
@@ -1105,18 +1094,27 @@ function overlapLiesOnOwnShape(under: BoxBounds): boolean {
         const halfHeight = candidateRect.halfHeight - Math.max(candidateThreshold, 0);
         const extentX = Math.abs(cos) * halfWidth + Math.abs(sin) * halfHeight;
         const extentY = Math.abs(sin) * halfWidth + Math.abs(cos) * halfHeight;
-        x0 = cx - extentX;
-        y0 = cy - extentY;
-        x1 = cx + extentX;
-        y1 = cy + extentY;
+        candidateExtent.x0 = cx - extentX;
+        candidateExtent.y0 = cy - extentY;
+        candidateExtent.x1 = cx + extentX;
+        candidateExtent.y1 = cy + extentY;
     } else {
         const slack = candidateContainSlack;
         const { x, y, width, height } = candidateBox;
-        x0 = x + slack;
-        y0 = y + slack;
-        x1 = x + width - slack;
-        y1 = y + height - slack;
+        candidateExtent.x0 = x + slack;
+        candidateExtent.y0 = y + slack;
+        candidateExtent.x1 = x + width - slack;
+        candidateExtent.y1 = y + height - slack;
     }
+}
+
+/** True when the candidate's overlap with `under` lies on its own drawn bar, within the slack a negative threshold allows. */
+function overlapLiesOnOwnShape(under: BoxBounds): boolean {
+    resolveOwnShape();
+    const own = candidateOwnShape;
+    if (own == null) return false;
+    measureCandidateExtent();
+    let { x0, y0, x1, y1 } = candidateExtent;
     x0 = Math.max(x0, under.x);
     y0 = Math.max(y0, under.y);
     x1 = Math.min(x1, under.x + under.width);
@@ -1132,8 +1130,19 @@ function paintedUnderCandidate(sourceId: string | undefined): boolean {
     return rank != null && rank < candidatePaintRank;
 }
 
-/** True when foreign shape `o` is painted under the candidate's own bar, which covers all of it the label overlaps. */
+/** True when the label, measured by `measureCandidateExtent`, lies wholly inside `box`. */
+function candidateExtentWithin(box: BoxBounds): boolean {
+    const { x0, y0, x1, y1 } = candidateExtent;
+    return x0 >= box.x && y0 >= box.y && x1 <= box.x + box.width && y1 <= box.y + box.height;
+}
+
+/**
+ * True when foreign shape `o` does not compete with the label on its own bar: a bar of another series painted under
+ * it, or a bar of its own series the label lies wholly inside, whichever is drawn on top, since only crossing a
+ * bar's edge makes the label read as that bar's.
+ */
 function foreignShapeHidden(o: LabelObstacle): boolean {
+    if (o.sourceId === candidateSourceId) return overlapLiesOnOwnShape(o.box) && candidateExtentWithin(o.box);
     return paintedUnderCandidate(o.sourceId) && overlapLiesOnOwnShape(o.box);
 }
 

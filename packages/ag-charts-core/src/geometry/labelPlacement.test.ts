@@ -2290,15 +2290,6 @@ describe('placeLabels positioned candidates', () => {
                     elsewhere,
                 ],
                 [
-                    'falls through wholly inside a neighbouring bar of its own series',
-                    insideStart,
-                    other(containing),
-                    {},
-                    0,
-                    undefined,
-                    elsewhere,
-                ],
-                [
                     'falls through across the side of a neighbouring bar of its own series',
                     insideStart,
                     other({ x: 60, y: 30, width: 30, height: 130 }),
@@ -2445,6 +2436,30 @@ describe('placeLabels positioned candidates', () => {
                     { ...shapes, ...avoid },
                     threshold,
                     0,
+                    paintOrder
+                );
+                expect(placed[0].candidate).toBe(expected);
+            });
+
+            // Whichever of two bars of one series is drawn on top, only crossing the other's edge blocks the label.
+            it.each([
+                ['falls through across the end of another bar of its own series', insideStart, shorter, elsewhere],
+                ['stays on its bar wholly inside another bar of its own series', insideStart, containing, insideStart],
+                [
+                    'falls through wholly inside another bar of its own series, off its bar',
+                    outsideEnd,
+                    { x: 38, y: 30, width: 34, height: 40 },
+                    elsewhere,
+                ],
+            ])('%s', (_, candidate, otherBar, expected) => {
+                const { placed } = place(
+                    [candidate, elsewhere],
+                    [other(ownBar, 0), other(otherBar, 1)],
+                    ownBar,
+                    true,
+                    shapes,
+                    0,
+                    undefined,
                     paintOrder
                 );
                 expect(placed[0].candidate).toBe(expected);
@@ -2939,18 +2954,14 @@ describe('resolveLabelFit', () => {
     });
 
     it.each([
-        [undefined, false, 'ellipsis'],
-        [undefined, true, 'ellipsis'],
         [true, false, 'ellipsis'],
+        [true, true, 'ellipsis'],
         [false, false, undefined],
         [false, true, 'hide'],
-    ] as const)(
-        'resolves truncate:%s with collision avoidance %s against a default to truncate to %s',
-        (truncate, hideOnOverflow, expected) => {
-            const fit = resolveLabelFit({ wrapping: 'on-space', truncate }, hideOnOverflow, true);
-            expect(fit?.overflowStrategy).toBe(expected);
-        }
-    );
+    ] as const)('resolves truncate:%s with collision avoidance %s to %s', (truncate, hideOnOverflow, expected) => {
+        const fit = resolveLabelFit({ wrapping: 'on-space', truncate }, hideOnOverflow);
+        expect(fit?.overflowStrategy).toBe(expected);
+    });
 });
 
 describe('resolveAlwaysLabelFit', () => {
