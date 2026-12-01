@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Position } from 'ag-charts-core';
+import { type Position, segmentIntersection } from 'ag-charts-core';
 
 import {
     type Ring,
@@ -30,15 +30,18 @@ import {
 import {
     type GapTopology,
     SWEEP_TOPOLOGIES,
+    bounds,
     createScene,
     reverseTopology,
     rotateTopology,
 } from '../map-test/gapTestUtil';
 import indonesiaTimorTopology from '../map-test/indonesiaTimorTopology.json';
 import southernAfricaItalyTopology from '../map-test/southernAfricaItalyTopology.json';
+import usTopology from '../map-test/usTopology.json';
 import worldTopology from '../map-test/worldTopology.json';
 import { lineStringDistance, segmentDistanceToPointSquared } from './lineStringUtil';
 import { MapShapeGapIndex } from './mapShapeGapIndex';
+import { MercatorScale } from './mercatorScale';
 import {
     type GapInsetEdge,
     type GapInsetTrace,
@@ -765,37 +768,45 @@ describe('insetPolygonRings', () => {
         });
 
         describe('a convex corner between moved edges, after the edges between them were removed (D-12, D-14)', () => {
-            // `a` ends at (0, 0), `b` starts at (6, 0), and fill is to the left of both. `b` turns left from `a` by
-            // `turn`, so the offset lines (y = 2.5, and `b`'s line 2.5 to its left) meet far out when `turn` is near 180°.
-            function convexJoin(turn: number, gap: readonly [Position, Position]): Join {
-                const [va, vb] = gap;
+            // `a` ends at (0, 0), `b` starts at `vb`, and fill is to the left of both. `b` turns left from `a` by
+            // `turn`, so the offset lines are y = 2.5 and `b`'s line 2.5 to its left.
+            function convexJoin(turn: number, vb: Position): Join {
                 const tip: Position = [vb[0] + 10 * Math.cos(turn), vb[1] + 10 * Math.sin(turn)];
-                const points: Position[] = [[va[0] - 10, va[1]], va, vb, tip];
+                const points: Position[] = [[-10, 0], [0, 0], vb, tip];
                 return joinEdges(buildEdges(points, Uint8Array.from([1, 1, 1, 0]), true), 0, 2, 0, 0, 2.5);
             }
 
-            it('bevels at the two moved edge ends when the mitre is more than twice the distance from the segment between them', () => {
-                const turn = Math.PI - 0.1;
-                const join = convexJoin(turn, [
-                    [0, 0],
-                    [6, 0],
-                ]);
+            it.each<{ past: string; turn: number; vb: Position }>([
+                // The offset lines meet near (35.8, 2.5), (89.8, 2.5) and (-44, 2.5) in turn.
+                { past: 'both edge ends', turn: Math.PI - 0.1, vb: [6, 8] },
+                { past: 'the end of `a`', turn: 0.1, vb: [60, -3] },
+                { past: 'the start of `b`', turn: 0.1, vb: [6, 5] },
+            ])('bevels at the two moved edge ends when a far mitre runs past $past', ({ turn, vb }) => {
+                const join = convexJoin(turn, vb);
 
                 // Each end is its vertex plus 2.5 along its edge's left normal.
                 expect(join.points).toHaveLength(4);
                 expect(join.points[0]).toBeCloseTo(0, 9);
                 expect(join.points[1]).toBeCloseTo(2.5, 9);
-                expect(join.points[2]).toBeCloseTo(6 - 2.5 * Math.sin(turn), 9);
-                expect(join.points[3]).toBeCloseTo(2.5 * Math.cos(turn), 9);
+                expect(join.points[2]).toBeCloseTo(vb[0] - 2.5 * Math.sin(turn), 9);
+                expect(join.points[3]).toBeCloseTo(vb[1] + 2.5 * Math.cos(turn), 9);
                 expect([join.endSlide, join.startSlide]).toEqual([0, 0]);
+            });
+
+            it('keeps a far mitre that trims both edges, which is where their offsets cross', () => {
+                // `b` comes back over `a`, so the offset lines meet behind the end of `a` and ahead of the start of `b`.
+                const turn = Math.PI - 0.1;
+                const join = convexJoin(turn, [6, 0]);
+                const along = (2.5 - 2.5 * Math.cos(turn)) / Math.sin(turn);
+
+                expect(join.points).toHaveLength(2);
+                expect(join.points[0]).toBeCloseTo(6 - 2.5 * Math.sin(turn) + along * Math.cos(turn), 9);
+                expect(join.points[1]).toBeCloseTo(2.5, 9);
             });
 
             it('mitres when the mitre is within twice the distance from that segment', () => {
                 // `b` points straight up: the offset lines meet at (3.5, 2.5), 2.5 from the segment.
-                const join = convexJoin(Math.PI / 2, [
-                    [0, 0],
-                    [6, 0],
-                ]);
+                const join = convexJoin(Math.PI / 2, [6, 0]);
 
                 expect(join.points).toHaveLength(2);
                 expect(join.points[0]).toBeCloseTo(3.5, 9);
@@ -887,9 +898,9 @@ describe('insetPolygonRings', () => {
             }
         );
 
-        it('bevels the join of two nearly antiparallel moved edges once the edge between them is removed (D-12, D-14)', () => {
+        it('removes every moved edge of a tongue narrower than d, whose offsets cross past its root (D-14)', () => {
             // A tongue 1 to 2 wide sticks out of a block, narrower than d = 2.5: `a` runs along its bottom to (0, 0), the
-            // tip edge reverses and is removed, and `b` comes back along its top from (1, 1). Left of both is the fill.
+            // tip edge reverses and is removed, and `b` comes back along its top from (1, 1).
             const ring: Position[] = [
                 [-60, -30],
                 [-20, -30],
@@ -901,25 +912,68 @@ describe('insetPolygonRings', () => {
                 [-60, 30],
             ];
             const moved = Uint8Array.from([0, 0, 1, 1, 1, 0, 0, 0]);
-            const d = 2.5;
 
-            // Worked from the Spec. The bevel ends are the removed edge's neighbours' original ends, offset by d along
-            // their left normals: `a` ends at (0, 0), so (0, 2.5), and `b` starts at (1, 1) and runs along (-21, 1).
-            const length = Math.hypot(21, 1);
-            const bevelEnd: Position = [1 - (d * 1) / length, 1 - (d * 21) / length];
-            // `b`'s offset line meets the unmoved edge's line x = -20 where it extends back past (-20, 2).
-            const bEnd: Position = [-20, bevelEnd[1] + ((-20 - bevelEnd[0]) * 1) / -21];
-
-            expectRing(insetGapRing(ring, moved, d, true), [
+            // The offsets of `a` and `b` cross left of x = -20, so both reverse too: the unmoved edges are left, joined
+            // across the root of the tongue.
+            expectRing(insetGapRing(ring, moved, 2.5, true), [
                 [-60, -30],
                 [-20, -30],
-                [-20, 2.5],
-                [0, 2.5],
-                bevelEnd,
-                bEnd,
+                [-20, 0],
+                [-20, 2],
                 [-20, 30],
                 [-60, 30],
             ]);
+        });
+
+        // A tongue whose tip edge reverses, leaving `a` along y = 0 and `b` back along (-20, 11) from (0, 1). Their
+        // offsets at d = 2.5 cross inside both edges, over 2d from the removed tip: a bevel there would draw a loop.
+        const bLength = Math.hypot(20, 11);
+        const [qx, qy] = [(-2.5 * 11) / bLength, 1 - (2.5 * 20) / bLength];
+        const bOffsetY = (x: number) => qy - ((x - qx) * 11) / 20;
+        const crossingX = qx - ((2.5 - qy) * 20) / 11;
+        const tongue: Position[] = [
+            [-60, -30],
+            [-20, -30],
+            [-20, 0],
+            [0, 0],
+            [0, 1],
+            [-20, 12],
+            [-20, 30],
+            [-60, 30],
+        ];
+
+        it.each<{ join: string; ring: Position[]; moved: number[]; expected: Position[] }>([
+            {
+                join: 'mid-walk',
+                ring: tongue,
+                moved: [0, 0, 1, 1, 1, 0, 0, 0],
+                expected: [
+                    [-60, -30],
+                    [-20, -30],
+                    [-20, 2.5],
+                    [crossingX, 2.5],
+                    [-20, bOffsetY(-20)],
+                    [-20, 30],
+                    [-60, 30],
+                ],
+            },
+            {
+                // Turned half way round with every edge moved, the walk starts on `b`, so the join is made last.
+                join: 'closing',
+                ring: tongue.map(([x, y]): Position => [-x, -y]),
+                moved: [1, 1, 1, 1, 1, 1, 1, 1],
+                expected: [
+                    [-crossingX, -2.5],
+                    [22.5, -bOffsetY(-22.5)],
+                    [22.5, -27.5],
+                    [57.5, -27.5],
+                    [57.5, 27.5],
+                    [22.5, 27.5],
+                    [22.5, -2.5],
+                ],
+            },
+        ])('mitres where the offsets cross after a removed edge, at the $join join', ({ ring, moved, expected }) => {
+            expectRing(insetGapRing(ring, Uint8Array.from(moved), 2.5, true), expected);
         });
     });
 
@@ -1835,6 +1889,70 @@ describe('gap sweep: no spike past the original outline (D-22, DR2-7)', () => {
             expect(spikes.slice(0, 5)).toEqual([]);
         }
     );
+});
+
+describe('gap sweep: no loop at the time-zone slivers (TC1, V2)', () => {
+    const d = 2.5;
+
+    /** Every US exterior ring as the four time-zone series draw it at 800 by 600: 760 wide, `gap: 4`, a 1px stroke. */
+    function drawTimeZones() {
+        const topology = usTopology as GapTopology;
+        const { lon0, lat0, lon1, lat1 } = bounds(topology);
+        const shape = MercatorScale.bounds([
+            [lon0, lat0],
+            [lon1, lat1],
+        ]);
+        const { index, fixed, screen, features } = createScene(topology, 1, {
+            width: 760,
+            height: (760 * shape.height) / shape.width,
+        });
+        const rings = screen.map((polygon, p) => {
+            return insetPolygonRings(polygon, index.getPolygonRingInfo(fixed[p]) ?? [], d)?.[0];
+        });
+        return { rings, features };
+    }
+
+    /** Whether edge `i` of `a` meets edge `j` of `b`. */
+    const edgesMeet = (a: readonly Position[], i: number, b: readonly Position[], j: number) =>
+        segmentIntersection(...a[i], ...a[i + 1], ...b[j], ...b[j + 1]) === 1;
+
+    it.each(['Georgia', 'Nevada'])('draws %s with an exterior that does not cross itself', (name) => {
+        const { rings, features } = drawTimeZones();
+        const ring = rings[features.find((f) => f.name === name)!.first]!;
+        const edges = ring.length - 1;
+        const meeting: string[] = [];
+
+        for (let i = 0; i < edges; i += 1) {
+            // Neighbouring edges share a vertex, the last and the first included.
+            for (let j = i + 2; j < edges - (i === 0 ? 1 : 0); j += 1) {
+                if (edgesMeet(ring, i, ring, j)) meeting.push(`edges ${i} and ${j} at ${ring[i]}`);
+            }
+        }
+
+        expect(meeting).toEqual([]);
+    });
+
+    it.each(['Georgia', 'Nevada'])('draws %s overlapping no other state and keeping the gap to each', (name) => {
+        const { rings, features } = drawTimeZones();
+        const own = features.find((f) => f.name === name)!.first;
+        const ring = rings[own]!;
+        const close: string[] = [];
+
+        for (const [p, other] of rings.entries()) {
+            if (p === own || other == null) continue;
+            const crosses = ring.slice(1).some((_, i) => other.slice(1).some((__, j) => edgesMeet(ring, i, other, j)));
+            // With no edges meeting, the closest approach is at a vertex, and a vertex inside the other ring is at 0.
+            const clearance = Math.min(
+                ...ring.map((vertex) => distanceOutside(other, vertex, 2 * d)),
+                ...other.map((vertex) => distanceOutside(ring, vertex, 2 * d))
+            );
+            // Two neighbours' moved edges are 2d apart, the gap plus half of each stroke, give or take 0.5 px (D-8).
+            if (crosses || clearance < 2 * d - 0.5) close.push(`polygon ${p}: ${round(clearance)} px`);
+        }
+
+        expect(rings.length).toBeGreaterThan(1);
+        expect(close).toEqual([]);
+    });
 });
 
 describe('gap sweep: both sides of a border', () => {

@@ -235,9 +235,13 @@ export function joinEdges(g: Edges, a: number, b: number, aStartSlide: number, b
         }
         const mitre = intersect(qax, qay, g.tx[a], g.ty[a], qbx, qby, g.tx[b], g.ty[b]);
         if (mitre == null) return bevelJoin(qax, qay, qbx, qby);
-        // A convex mitre is uncapped (D-12) only between edges that are neighbours in the source ring. After a D-14
-        // removal the two edges meet at a vertex that was never a corner, so they get the reflex limit either way.
-        const limited = cross <= 0 || vax !== vbx || vay !== vby;
+        // A reflex mitre is limited (D-12), and so is a convex one that runs past the end of either offset edge, which
+        // happens only after a D-14 removal. A convex mitre that trims both is where the offsets cross, so a bevel
+        // there would draw a loop; an edge it trims past its far end is reversed, and D-14 removes it.
+        const limited =
+            cross <= 0 ||
+            (mitre[0] - qax) * g.tx[a] + (mitre[1] - qay) * g.ty[a] > 0 ||
+            (qbx - mitre[0]) * g.tx[b] + (qby - mitre[1]) * g.ty[b] > 0;
         if (limited && segmentDistanceToPointSquared(vax, vay, vbx, vby, mitre[0], mitre[1]) > cap * cap) {
             return bevelJoin(qax, qay, qbx, qby);
         }
