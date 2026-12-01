@@ -81,6 +81,21 @@ describe('fitLabelStack', () => {
             expect(fitted?.blocks.map((b) => b?.text)).toEqual(['Information Tec…', 'Alpha']);
         });
 
+        it.each([
+            { halfWidths: [25, 10], expected: ['ADBE', undefined] },
+            { halfWidths: [10, 10], expected: ['A…', '4…'] },
+        ])(
+            'drops an optional block rather than cut a block to one character when that is all it saves ($halfWidths)',
+            ({ halfWidths, expected }) => {
+                const fitted = fitLabelStack(
+                    stack(block('ADBE'), block('4.27%', true)),
+                    undefined,
+                    narrowing(...halfWidths)
+                );
+                expect(fitted?.blocks.map((b) => b?.text)).toEqual(expected);
+            }
+        );
+
         it('keeps an image rather than holding more of the text without it', () => {
             const withLogo: LabelStackBlock = {
                 fit: {
