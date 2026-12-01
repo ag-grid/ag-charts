@@ -60,37 +60,6 @@ Solid fills use a CSS colour string, or an object with type `solid`. Gradient an
 }
 ```
 
-## Solid Colours
-
-A solid fill can also be an object with type `solid`, which holds the colour and its opacity together.
-
-{% chartExampleRunner title="Solid Fill" name="solid-fill" type="generated" /%}
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            marker: {
-                fill: {
-                    type: 'solid',
-                    fillOpacity: 0.5,
-                },
-            },
-        },
-    ],
-}
-```
-
-In this configuration:
-
-- `fill` is the colour. If it is not provided on a series or its markers, the colour comes from the [Theme Palette](./themes/#palette), using the stroke colour where the palette fill is a pattern.
-- `fillOpacity` is the opacity of the colour. It is multiplied with the `fillOpacity` of the series or marker.
-
-In the example above, the palette fills are patterns, and the markers use a `solid` fill to take the stroke colour of their series' pattern. The markers of the last series also set a `fillOpacity`.
-
-See the [Solid API reference](#reference-AgSolidColor) for all the available options.
-
 ## Gradients
 
 {% chartExampleRunner title="Gradient Fill" name="gradient-fill" type="generated" /%}
@@ -247,13 +216,48 @@ Images can be tiled by using the `repeat` property.
 
 See the [Image API reference](#reference-AgImageFill) all the available options.
 
+## Solid Colours
+
+A solid fill can be an object with type `solid`. This is most useful when the palette fill is a pattern, allowing a `solid` marker fill to take the stroke colour of the series pattern.
+
+{% chartExampleRunner title="Solid Fill" name="solid-fill" type="generated" /%}
+
+```js format="snippet"
+{
+    theme: {
+        palette: {
+            fills: [
+                { type: 'pattern', pattern: 'forward-slanted-lines', stroke: '#2b5c95' },
+                { type: 'pattern', pattern: 'crosshatch', stroke: '#c84164' },
+            ],
+        },
+    },
+    series: [
+        { type: 'bar' /* ... */ },
+        {
+            type: 'line',
+            // ...
+            marker: {
+                size: 14,
+                fill: { type: 'solid' },
+            },
+        },
+    ],
+}
+```
+
+In this configuration:
+
+- The palette fills are patterns, so the bars and line markers are patterned by default.
+- Use the "Solid Marker Fill" switch to fill the line markers with the stroke colour of their pattern.
+- `fill` is the colour. If omitted, it comes from the [Theme Palette](./themes/#palette).
+- `fillOpacity` is the opacity of the colour. Any `fillOpacity` set in the series or marker options is applied on top of it.
+
+See the [Solid API reference](#reference-AgSolidColor) for all the available options.
+
 ## API Reference
 
 {% tabs %}
-
-{% tabItem id="AgSolidColor" label="Solid Fill" %}
-{% apiReference id="AgSolidColor" /%}
-{% /tabItem %}
 
 {% tabItem id="AgGradientColor" label="Gradient Fill" %}
 {% apiReference id="AgGradientColor" /%}
@@ -265,6 +269,10 @@ See the [Image API reference](#reference-AgImageFill) all the available options.
 
 {% tabItem id="AgImageFill" label="Image Fill" %}
 {% apiReference id="AgImageFill" /%}
+{% /tabItem %}
+
+{% tabItem id="AgSolidColor" label="Solid Fill" %}
+{% apiReference id="AgSolidColor" /%}
 {% /tabItem %}
 
 {% /tabs %}
