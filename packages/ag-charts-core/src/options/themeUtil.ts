@@ -658,19 +658,11 @@ export const ITEM_PADDING_DEFAULT = 2;
 /** `itemPadding` theme default, spread by every series that draws labels inside its items. */
 export const ITEM_PADDING_THEME_DEFAULTS = { itemPadding: ITEM_PADDING_DEFAULT };
 
-/**
- * A `lineDash` default whose set values (user, theme override or styler) layer over solid instead of the `defaultDash`,
- * so that no element of the default shows through a shorter array, as it would by index.
- */
-export function solidLayeredLineDashThemeDefault(defaultDash: AgLineDashName | number[] | Operation) {
-    return { $applyLineDash: [defaultDash, SIBLING_STROKE_WIDTH, 'solid'] } satisfies Operation;
-}
-
 /** A series stroke's `lineDash` default: the palette's pattern at the series index. */
-export const PALETTE_LINE_DASH_THEME_DEFAULT = solidLayeredLineDashThemeDefault({ $palette: 'lineDash' });
+export const PALETTE_LINE_DASH_THEME_DEFAULT = lineDashThemeDefault({ $palette: 'lineDash' });
 
 /** {@link STROKE_STYLE_THEME_DEFAULTS} resolved, for styles built outside the theme. */
-export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [0], lineDashOffset: 0 };
+export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [], lineDashOffset: 0 };
 
 /** Font size, family and weight taken from the theme params; most text theme blocks spread this. */
 export const FONT_THEME_DEFAULTS = {
@@ -1124,7 +1116,7 @@ export const SEGMENTATION_DEFAULTS: WithThemeParams<AgSeriesSegmentation> = {
                 ],
             },
             strokeOpacity: { $path: '../../../strokeOpacity' },
-            lineDash: solidLayeredLineDashThemeDefault({ $path: '../../../lineDash' }),
+            lineDash: lineDashThemeDefault({ $path: '../../../lineDash' }),
             lineDashOffset: { $path: '../../../lineDashOffset' },
         },
     },

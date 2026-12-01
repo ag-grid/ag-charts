@@ -2,7 +2,7 @@ import type { AgLineDashName, PixelSize } from 'ag-charts-types';
 
 /** The dash and gap lengths of each stock dash name, in multiples of the stroke width. */
 export const LINE_DASH_PATTERNS: Readonly<Record<AgLineDashName, readonly number[]>> = {
-    solid: [0],
+    solid: [],
     dot: [1, 1.5],
     dash: [3, 2],
     'dash-dot': [3, 1.5, 1, 1.5],
