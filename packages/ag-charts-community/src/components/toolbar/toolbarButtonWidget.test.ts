@@ -82,7 +82,7 @@ describe('ToolbarButtonWidget', () => {
         ['ariaLabel', { ariaLabel: 'Aria', tooltip: 'Tooltip', label: 'Label' }, 'Aria'],
         ['tooltip', { tooltip: 'Tooltip', label: 'Label' }, 'Tooltip'],
         ['label', { label: 'Label' }, 'Label'],
-        ['locale key', { ariaLabel: 'toolbarRange1MonthAria', label: '1M' }, '1 month'],
+        ['locale key', { ariaLabel: 'toolbarZoomZoomIn', label: '+' }, 'Zoom in'],
     ])('names the button from its %s', (_, options, expected) => {
         expect(createButton(options).elem.getAttribute('aria-label')).toBe(expected);
     });

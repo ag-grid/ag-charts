@@ -14,6 +14,7 @@ const MARKER_SUPPORTED_SHAPES = new Set([
     'triangle',
     'triangle-down',
     'hourglass',
+    'wye',
 ]);
 
 export function isSupportedMarkerShape(shape: unknown): shape is MarkerSupportedShapes {

@@ -18,9 +18,7 @@ exports[`HlcSeries > styling > calls marker.itemStyler once per marker with its 
       "highKey": "high",
       "highlightState": "none",
       "itemType": "high",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "lowKey": "low",
       "opacity": undefined,
@@ -51,9 +49,7 @@ exports[`HlcSeries > styling > calls marker.itemStyler once per marker with its 
       "highKey": "high",
       "highlightState": "none",
       "itemType": "low",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "lowKey": "low",
       "opacity": undefined,
@@ -84,9 +80,7 @@ exports[`HlcSeries > styling > calls marker.itemStyler once per marker with its 
       "highKey": "high",
       "highlightState": "none",
       "itemType": "close",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "lowKey": "low",
       "opacity": undefined,
@@ -113,16 +107,12 @@ exports[`HlcSeries > styling > styles the bands and strokes from the series styl
     "highlightState": "none",
     "item": {
       "close": {
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "marker": {
           "fill": "#aa4520",
           "fillOpacity": 1,
-          "lineDash": [
-            0,
-          ],
+          "lineDash": [],
           "lineDashOffset": 0,
           "shape": "circle",
           "size": 6,
@@ -137,16 +127,12 @@ exports[`HlcSeries > styling > styles the bands and strokes from the series styl
       "high": {
         "fill": "#f3622d",
         "fillOpacity": 0.3,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "marker": {
           "fill": "#aa4520",
           "fillOpacity": 1,
-          "lineDash": [
-            0,
-          ],
+          "lineDash": [],
           "lineDashOffset": 0,
           "shape": "circle",
           "size": 6,
@@ -161,16 +147,12 @@ exports[`HlcSeries > styling > styles the bands and strokes from the series styl
       "low": {
         "fill": "#f3622d",
         "fillOpacity": 0.3,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "marker": {
           "fill": "#aa4520",
           "fillOpacity": 1,
-          "lineDash": [
-            0,
-          ],
+          "lineDash": [],
           "lineDashOffset": 0,
           "shape": "circle",
           "size": 6,

@@ -1,6 +1,6 @@
 import type { FontStyle, FontWeight, Formatter, TextAlign } from 'ag-charts-community';
 import { FONT_SIZE, generateUUID, isObject } from 'ag-charts-core';
-import type { AgLineDashName, Padding, PixelSize } from 'ag-charts-types';
+import type { AgAnnotationAxisVisibility, AgLineDashName, Padding, PixelSize } from 'ag-charts-types';
 
 import type {
     AnnotationOptionsColorPickerType,
@@ -69,51 +69,26 @@ export interface ChannelMiddleDatum extends StrokeFields, LineStyleFields {
 
 export interface AxisLabelDatum extends StrokeFields, LineStyleFields, FillFields, FontFields {
     enabled?: boolean;
+    visible?: AgAnnotationAxisVisibility;
     cornerRadius: number;
     textAlign: TextAlign;
     formatter?: Formatter<AxisLabelFormatterParams>;
     padding?: Padding;
 }
 
-export interface AxisShadingDatum extends FillFields {
-    enabled?: boolean;
-}
+/** The axis labels at an annotation's points, which are shown according to `visible`, not `enabled`. */
+export type SelectionAxisLabelDatum = Omit<AxisLabelDatum, 'enabled'>;
 
-/** The axis labels and shading shown while an annotation with two or more points is selected. */
 export interface SelectionAxesFields {
-    axisLabel: AxisLabelDatum;
-    axisShading: AxisShadingDatum;
+    axisLabel: SelectionAxisLabelDatum;
+    axisShading: FillFields;
 }
 
-/** The colours of an annotation that its selection axes take, unless the datum sets its own. */
-export interface SelectionColours {
-    /** The annotation's line colour, which the axis labels take. */
-    stroke?: string;
-    strokeOpacity?: number;
-    /** The annotation's fill, which the shading takes. A line has none, so it is the line colour. */
-    fill?: string;
-    fillOpacity?: number;
-}
-
-/** The line colour is the annotation's colour, and so is the shading's when it has no fill of its own. */
-export function getStrokeColours({ stroke, strokeOpacity }: StrokeFields): SelectionColours {
-    return { stroke, strokeOpacity, fill: stroke };
-}
-
-/** The shading follows the background of a channel or a measurer. */
-export function getBackgroundColours({
-    stroke,
-    strokeOpacity,
-    background,
-}: StrokeFields & { background: BackgroundDatum }): SelectionColours {
-    return { stroke, strokeOpacity, fill: background.fill, fillOpacity: background.fillOpacity };
-}
-
-/** Whether a datum carries the selection axes, which only the annotations with two or more points do. */
-export function hasSelectionAxes<T extends object>(datum: T): datum is T & SelectionAxesFields {
-    const { axisLabel, axisShading } = datum as Partial<SelectionAxesFields>;
-    return isObject(axisLabel) && isObject(axisShading);
-}
+/** When each kind of annotation shows its axis labels and shading, unless it sets otherwise. */
+export const DEFAULT_AXIS_VISIBILITY = {
+    crossLine: 'always',
+    other: 'selected',
+} as const satisfies Record<string, AgAnnotationAxisVisibility>;
 
 export interface LineTextDatum extends FontFields {
     label: string;
@@ -142,13 +117,13 @@ export interface AnnotationDatumBase {
     readOnly?: boolean;
 }
 
-export interface StartEndFields {
+export interface StartEndFields extends SelectionAxesFields {
     start: DataPoint;
     end: DataPoint;
     handle: HandleDatum;
 }
 
-export interface PointFields {
+export interface PointFields extends SelectionAxesFields {
     x?: DataPoint['x'];
     y?: DataPoint['y'];
     handle: HandleDatum;
@@ -230,9 +205,9 @@ export function createAnnotationDatumBase(): Omit<AnnotationDatumBase, 'type'> {
 }
 
 export function createStartEndFields(): StartEndFields {
-    return { start: {}, end: {}, handle: createHandleDatum() };
+    return { start: {}, end: {}, handle: createHandleDatum(), ...createSelectionAxesFields() };
 }
 
 export function createPointFields(): PointFields {
-    return { handle: createHandleDatum() };
+    return { handle: createHandleDatum(), ...createSelectionAxesFields() };
 }

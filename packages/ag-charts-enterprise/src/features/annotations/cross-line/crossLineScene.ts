@@ -1,5 +1,6 @@
 import { type BBox, type Bounds4, ChartAxisDirection, type Point, Vec2, Vec4 } from 'ag-charts-core';
 
+import { DEFAULT_AXIS_VISIBILITY } from '../annotationDatum';
 import type { AnnotationAxisContext, AnnotationContext } from '../annotationTypes';
 import { AnnotationScene } from '../scenes/annotationScene';
 import { AxisLabelScene } from '../scenes/axisLabelScene';
@@ -11,6 +12,7 @@ import { isWriteable } from '../utils/datum';
 import { getLineCap, getLineDash } from '../utils/line';
 import { updateLineText } from '../utils/lineWithText';
 import { getGroupingValue } from '../utils/scale';
+import { isShown } from '../utils/selectionAxes';
 import { convert, invertCoords } from '../utils/values';
 import { type CrossLineDatum, horizontalLineDatum } from './crossLineDatum';
 
@@ -122,7 +124,8 @@ export class CrossLineScene extends AnnotationScene<never> {
 
         const { axisLabel, seriesRect } = this;
         const { direction, position } = axisContext;
-        if (datum.axisLabel.enabled) {
+        const visible = datum.axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.crossLine;
+        if (datum.axisLabel.enabled && isShown(visible, this.isActive)) {
             axisLabel.visible = this.visible;
 
             const labelCorner = position === 'left' || position === 'top' ? Vec4.start(coords) : Vec4.end(coords);

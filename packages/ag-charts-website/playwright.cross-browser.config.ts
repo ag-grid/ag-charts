@@ -39,6 +39,10 @@ const PART_A_SPECS = [
     '**/tooltip-offset.spec.ts',
     '**/localisation.spec.ts',
     '**/icons.spec.ts',
+    // Static styling (`injectStyles: false`) under a strict CSP: `@property` registration and stylesheet
+    // loading are engine-specific. Their screenshots are compared in Chromium only.
+    '**/security.spec.ts',
+    '**/license-watermark.spec.ts',
 ];
 
 /**
@@ -52,10 +56,7 @@ const PART_A_SPECS = [
  */
 const PART_B_SPECS = ['**/cross-browser.spec.ts'];
 
-/** Routed-origin CSP spec: vanilla by construction; its screenshot cases skip themselves outside Chromium. */
-const PART_C_SPECS = ['**/security-static.spec.ts'];
-
-const CROSS_BROWSER_SPECS = [...PART_A_SPECS, ...PART_B_SPECS, ...PART_C_SPECS];
+const CROSS_BROWSER_SPECS = [...PART_A_SPECS, ...PART_B_SPECS];
 
 export default defineConfig({
     ...baseConfig,

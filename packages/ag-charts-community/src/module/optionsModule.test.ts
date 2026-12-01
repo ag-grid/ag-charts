@@ -1010,7 +1010,7 @@ describe('ChartOptions', () => {
             expect(warnings()).toEqual([]);
         });
 
-        it('resolves a theme override operator to the dash it stands for', () => {
+        it('resolves a theme override to the dash it stands for, which a user array replaces outright', () => {
             const resolve = (lineDash: unknown, seriesDash?: number[]) =>
                 optionAt(
                     prepareOptions<AgCartesianChartOptions>({
@@ -1023,7 +1023,21 @@ describe('ChartOptions', () => {
             expect(resolve({ $if: [true, [9, 9], [1, 1]] })).toEqual([9, 9]);
             // A series line is 2px wide by default.
             expect(resolve({ $if: [true, 'dash', 'dot'] })).toEqual([6, 4]);
-            expect(resolve({ $if: [true, [9, 9], [1, 1]] }, [4])).toEqual([4, 9]);
+
+            const beneath = [
+                'dash-dot',
+                [1, 2, 3, 4],
+                [9, 9],
+                { $if: [true, 'dash-dot', 'dot'] },
+                { $if: [true, [9, 9, 9], [1]] },
+            ];
+            for (const dash of beneath) {
+                for (const array of [[4, 6], [6, 4], [6], [4], []]) {
+                    expect(resolve(dash, array), `${JSON.stringify(array)} over ${JSON.stringify(dash)}`).toEqual(
+                        array
+                    );
+                }
+            }
         });
 
         it('scales a stock dash name in the legend disabled style by the legend line strokeWidth, else 2', () => {
@@ -1250,6 +1264,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1257,7 +1272,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1281,12 +1296,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1384,6 +1402,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1391,7 +1410,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1415,12 +1434,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1518,6 +1540,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1525,7 +1548,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1549,12 +1572,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1652,6 +1678,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1659,7 +1686,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1683,12 +1710,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1778,6 +1808,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1785,10 +1816,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1808,11 +1836,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1825,9 +1858,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -1916,6 +1947,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -1923,10 +1955,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1946,11 +1975,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1963,9 +1997,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2073,6 +2105,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2080,7 +2113,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2104,12 +2137,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2207,6 +2243,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2214,7 +2251,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2238,12 +2275,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2341,6 +2381,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2348,7 +2389,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2372,12 +2413,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2475,6 +2519,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2482,7 +2527,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2506,12 +2551,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2601,6 +2649,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2608,10 +2657,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2631,11 +2677,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2648,9 +2699,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2739,6 +2788,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2746,10 +2796,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2769,11 +2816,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2786,9 +2838,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2896,6 +2946,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -2903,7 +2954,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2927,12 +2978,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3030,6 +3084,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -3037,7 +3092,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3061,12 +3116,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3164,6 +3222,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -3171,7 +3230,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3195,12 +3254,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3298,6 +3360,7 @@ describe('ChartOptions', () => {
                       "opacity": 0.5,
                     },
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -3305,7 +3368,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3329,12 +3392,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3424,6 +3490,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -3431,10 +3498,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3454,11 +3518,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3471,9 +3540,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -3562,6 +3629,7 @@ describe('ChartOptions', () => {
                   "interpolation": {
                     "type": "linear",
                   },
+                  "itemPadding": 2,
                   "label": {
                     "border": {
                       "enabled": false,
@@ -3569,10 +3637,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3592,11 +3657,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3609,9 +3679,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,

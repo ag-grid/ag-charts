@@ -179,6 +179,31 @@ export const MARKER_SHAPES: Record<Exclude<AgMarkerShape, AgMarkerShapeFn>, AgMa
             [0.5, 0.5],
         ]);
     },
+    wye({ path, x, y, size }) {
+        const r = size * 0.48;
+        const half = size * 0.16;
+        const notch = (half * 2) / Math.sqrt(3);
+        // Stem down, fork up; the centre is nudged up so the three arms sit evenly in the marker box.
+        const cy = y - size * 0.06;
+        const points: Point[] = [];
+        for (let i = 0; i < 3; i++) {
+            const angle = Math.PI / 2 + (i * 2 * Math.PI) / 3;
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            points.push({ x: x + dx * r - dy * half, y: cy + dy * r + dx * half });
+            points.push({ x: x + dx * r + dy * half, y: cy + dy * r - dx * half });
+            points.push({ x: x - dx * notch, y: cy - dy * notch });
+        }
+        points.sort((a, b) => Math.atan2(a.y - cy, a.x - x) - Math.atan2(b.y - cy, b.x - x));
+        for (let i = 0; i < points.length; i++) {
+            if (i === 0) {
+                path.moveTo(points[i].x, points[i].y);
+            } else {
+                path.lineTo(points[i].x, points[i].y);
+            }
+        }
+        path.closePath();
+    },
 };
 
 /** `shape` traced at `size` on the origin. */

@@ -9,16 +9,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -41,16 +37,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -73,16 +65,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 1`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -110,16 +98,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -142,16 +126,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -174,16 +154,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -206,16 +182,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -238,16 +210,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -270,16 +238,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -302,16 +266,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -334,16 +294,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -366,16 +322,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -398,16 +350,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 2`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -437,16 +385,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -469,16 +413,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -501,16 +441,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -533,16 +469,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 4`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -572,16 +504,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -604,16 +532,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -636,16 +560,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -668,16 +588,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -700,16 +616,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -732,16 +644,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -764,16 +672,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -796,16 +700,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -828,16 +728,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 6`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -867,16 +763,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -899,16 +791,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -931,16 +819,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -963,16 +847,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 8`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1000,16 +880,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1032,16 +908,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1064,16 +936,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1096,16 +964,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1128,16 +992,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1160,16 +1020,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > sequenced > 1 9`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1197,16 +1053,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1229,16 +1081,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1261,16 +1109,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1293,16 +1137,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1325,16 +1165,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1357,16 +1193,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1389,16 +1221,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1421,16 +1249,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1453,16 +1277,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[0]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1490,16 +1310,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1522,16 +1338,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1554,16 +1366,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1586,16 +1394,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1618,16 +1422,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1650,16 +1450,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1682,16 +1478,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1714,16 +1506,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1746,16 +1534,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > legendItem[1]
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1783,16 +1567,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1815,16 +1595,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1847,16 +1623,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > miss 1`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1884,16 +1656,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1916,16 +1684,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1948,16 +1712,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -1980,16 +1740,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2012,16 +1768,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2044,16 +1796,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2076,16 +1824,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2108,16 +1852,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2140,16 +1880,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2172,16 +1908,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2204,16 +1936,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2236,16 +1964,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2268,16 +1992,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2305,16 +2025,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2337,16 +2053,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2369,16 +2081,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2401,16 +2109,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2433,16 +2137,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2465,16 +2165,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2497,16 +2193,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2529,16 +2221,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2561,16 +2249,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2593,16 +2277,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2625,16 +2305,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2657,16 +2333,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2689,16 +2361,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[0].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2726,16 +2394,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2758,16 +2422,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2790,16 +2450,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2822,16 +2478,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2854,16 +2506,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2886,16 +2534,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#f3622d",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#f3622d",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2918,16 +2562,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2950,16 +2590,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -2982,16 +2618,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3014,16 +2646,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3046,16 +2674,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3078,16 +2702,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "unhighlighted-series",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3110,16 +2730,12 @@ exports[`RadarAreaSeries > AG-15782 styler > highlights > single > series[1].dat
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "highlighted-item",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3160,9 +2776,7 @@ exports[`RadarAreaSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "marker": {
         "fill": "mediumseagreen",
         "fillOpacity": 0.2,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "heart",
         "size": 40,
@@ -3188,16 +2802,12 @@ exports[`RadarAreaSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "fill": "#fba71b",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#fba71b",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,
@@ -3220,16 +2830,12 @@ exports[`RadarAreaSeries > AG-15782 styler > init > callbacks > params 1`] = `
       "fill": "#57b757",
       "fillOpacity": 0.8,
       "highlightState": "none",
-      "lineDash": [
-        0,
-      ],
+      "lineDash": [],
       "lineDashOffset": 0,
       "marker": {
         "fill": "#57b757",
         "fillOpacity": 1,
-        "lineDash": [
-          0,
-        ],
+        "lineDash": [],
         "lineDashOffset": 0,
         "shape": "circle",
         "size": 6,

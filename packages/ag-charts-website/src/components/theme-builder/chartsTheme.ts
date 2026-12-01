@@ -86,6 +86,18 @@ export const toStackParamValue = (property: string, value: ChartsParamValue): un
         return undefined;
     }
 
+    if ('$opacity' in value) {
+        // `$opacity` replaces the alpha, which matches a mix onto transparent only for an opaque source colour.
+        const [color, opacity] = value.$opacity as [unknown, number];
+        const ref = refName(color);
+        if (ref != null && typeof opacity === 'number') {
+            return { ref, mix: opacity };
+        }
+        // eslint-disable-next-line no-console
+        console.warn(`[charts theme builder] cannot express $opacity for "${property}" as a param reference`);
+        return undefined;
+    }
+
     if ('$rem' in value) {
         // A ratio of a font size param, `fontSize` unless named. ag-stack cannot
         // round like `$rem` does, so the builder may show a fractional size.

@@ -1,7 +1,7 @@
 import type {
     AgCartesianChartOptions,
     AgChartAllThemeParams,
-    AgChartLabelFitOptions,
+    AgChartLabelCollisionPlacement,
     AgChartLabelPlacementStyleOptions,
     AgGlowOptions,
     AgHighlightOptions,
@@ -59,19 +59,24 @@ export const DIRECTION_SWAP_AXES: WithThemeParams<Record<string, CartesianAxis>>
     },
 };
 
-export const SAFE_FILL_OPERATION: any = {
-    $if: [
-        {
-            $or: [
-                { $isGradient: { $palette: 'fill' } },
-                { $isPattern: { $palette: 'fill' } },
-                { $isImage: { $value: '$1' } },
-            ],
-        },
-        { $palette: 'fillFallback' },
-        { $palette: 'fill' },
-    ],
-};
+/** `paletteOp` lets a map series read its index-shifted `$mapPalette` instead of the plain `$palette`. */
+export function safeFillOperation(paletteOp: '$palette' | '$mapPalette' = '$palette'): any {
+    return {
+        $if: [
+            {
+                $or: [
+                    { $isGradient: { [paletteOp]: 'fill' } },
+                    { $isPattern: { [paletteOp]: 'fill' } },
+                    { $isImage: { $value: '$1' } },
+                ],
+            },
+            { [paletteOp]: 'fillFallback' },
+            { [paletteOp]: 'fill' },
+        ],
+    };
+}
+
+export const SAFE_FILL_OPERATION: any = safeFillOperation();
 
 export const SAFE_FILLS_OPERATION: any = {
     $if: [
@@ -547,6 +552,12 @@ export const LABEL_BOXING_TOP_LEVEL_DEFAULTS: WithThemeParams<LabelBoxOptions> =
     cornerRadius: { $ref: 'seriesLabelBorderRadius' },
 };
 
+/** Series label text fit: wrap on spaces and hide rather than truncate what still does not fit. */
+export const SERIES_LABEL_FIT_DEFAULTS = { wrapping: 'on-space', truncate: false } as const;
+
+/** `label.placement` preference order for labels beside a marker. */
+export const MARKER_LABEL_PLACEMENTS: AgChartLabelCollisionPlacement[] = ['top', 'bottom', 'right', 'left'];
+
 /**
  * Per-placement `border.enabled` default, applying only where the placement styles no border of its
  * own — any other border property set on a placement auto-enables it, whatever the top level says.
@@ -569,67 +580,10 @@ export const LABEL_PLACEMENT_STYLE_DEFAULTS = (
     fill: { $if: [{ $isUserOption: '../fill' }, undefined, seriesLabelBackground(placement)] },
 });
 
-/**
- * Setting any one of `maxWidth`, `maxHeight`, `wrapping`, `truncate`, `minimumFontSize` or an
- * array-valued `placement`/`orientation` opts the label into overflow management, so the unset ones
- * resolve to a coherent set rather than leaving the label to overflow untouched. These are theme
- * defaults, so an explicit user value on any of them still wins.
- *
- * `wrapping` and `truncate` trigger off each other by presence rather than by value; reading either
- * by value would form a dependency cycle.
- */
-export const LABEL_OVERFLOW_DEFAULTS: WithThemeParams<AgChartLabelFitOptions> = {
-    wrapping: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './truncate', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            'on-space',
-            undefined,
-        ],
-    },
-    truncate: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './wrapping', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            true,
-            undefined,
-        ],
-    },
-};
-
-/** Counterpart to {@link LABEL_OVERFLOW_DEFAULTS}, assigned to `label.collision.alwaysShow` one level deeper. */
-export const LABEL_OVERFLOW_ALWAYS_SHOW: Operation = {
-    $if: [
-        {
-            $or: [
-                {
-                    $isUserOption: [
-                        ['../maxWidth', '../maxHeight', '../wrapping', '../truncate', '../minimumFontSize'],
-                    ],
-                },
-                { $isType: [{ $path: '../placement' }, 'array'] },
-                { $isType: [{ $path: '../orientation' }, 'array'] },
-            ],
-        },
-        false,
-        true,
-    ],
-};
-
 /** `label.collision` for bar-like series, whose labels must also avoid other series' bars. */
 export const BAR_LABEL_COLLISION_THEME = {
     threshold: 4,
-    alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW,
+    alwaysShow: false,
     collideWith: { shapes: false },
 };
 
@@ -698,19 +652,17 @@ export const STROKE_STYLE_THEME_DEFAULTS = {
     lineDashOffset: 0,
 };
 
-/**
- * A `lineDash` default whose set values (user, theme override or styler) layer over solid instead of the `defaultDash`,
- * so that no element of the default shows through a shorter array, as it would by index.
- */
-export function solidLayeredLineDashThemeDefault(defaultDash: AgLineDashName | number[] | Operation) {
-    return { $applyLineDash: [defaultDash, SIBLING_STROKE_WIDTH, 'solid'] } satisfies Operation;
-}
+/** Default distance an in-item label keeps from its item's edges, whatever option a series reads it from. */
+export const ITEM_PADDING_DEFAULT = 2;
+
+/** `itemPadding` theme default, spread by every series that draws labels inside its items. */
+export const ITEM_PADDING_THEME_DEFAULTS = { itemPadding: ITEM_PADDING_DEFAULT };
 
 /** A series stroke's `lineDash` default: the palette's pattern at the series index. */
-export const PALETTE_LINE_DASH_THEME_DEFAULT = solidLayeredLineDashThemeDefault({ $palette: 'lineDash' });
+export const PALETTE_LINE_DASH_THEME_DEFAULT = lineDashThemeDefault({ $palette: 'lineDash' });
 
 /** {@link STROKE_STYLE_THEME_DEFAULTS} resolved, for styles built outside the theme. */
-export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [0], lineDashOffset: 0 };
+export const SOLID_STROKE_STYLE = { strokeOpacity: 1, lineDash: [], lineDashOffset: 0 };
 
 /** Font size, family and weight taken from the theme params; most text theme blocks spread this. */
 export const FONT_THEME_DEFAULTS = {
@@ -1164,7 +1116,7 @@ export const SEGMENTATION_DEFAULTS: WithThemeParams<AgSeriesSegmentation> = {
                 ],
             },
             strokeOpacity: { $path: '../../../strokeOpacity' },
-            lineDash: solidLayeredLineDashThemeDefault({ $path: '../../../lineDash' }),
+            lineDash: lineDashThemeDefault({ $path: '../../../lineDash' }),
             lineDashOffset: { $path: '../../../lineDashOffset' },
         },
     },

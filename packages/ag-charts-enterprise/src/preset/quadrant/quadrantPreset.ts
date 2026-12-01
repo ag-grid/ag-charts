@@ -10,6 +10,7 @@ import {
 import type {
     AgBubbleSeriesOptions,
     AgCartesianChartOptions,
+    AgCartesianCrossLineLabelPlacement,
     AgChartLabelFormatterParams,
     AgChartLabelStylerParams,
     AgContextMenuGetItemsParams,
@@ -28,7 +29,6 @@ import type {
     AgScatterSeriesTooltipRendererParams,
     AgSeriesAreaBackgroundRegion,
     AgSeriesAreaBackgroundRegionLabel,
-    AgSeriesAreaBackgroundRegionLabelPosition,
     AgSeriesMarkerStyle,
     ContextDefault,
     DatumDefault,
@@ -40,13 +40,13 @@ const DEFAULT_LABEL_POSITION: AgQuadrantRegionLabelPosition = 'inside-outer-oute
 const DEFAULT_LABEL_SPACING = 10;
 const DEFAULT_SERIES_ID = 'quadrant';
 
-type RegionLabelPositions = Record<Region, AgSeriesAreaBackgroundRegionLabelPosition>;
+type RegionLabelPositions = Record<Region, AgCartesianCrossLineLabelPlacement>;
 
 const perRegion = (
-    topLeft: AgSeriesAreaBackgroundRegionLabelPosition,
-    topRight: AgSeriesAreaBackgroundRegionLabelPosition,
-    bottomLeft: AgSeriesAreaBackgroundRegionLabelPosition,
-    bottomRight: AgSeriesAreaBackgroundRegionLabelPosition
+    topLeft: AgCartesianCrossLineLabelPlacement,
+    topRight: AgCartesianCrossLineLabelPlacement,
+    bottomLeft: AgCartesianCrossLineLabelPlacement,
+    bottomRight: AgCartesianCrossLineLabelPlacement
 ): RegionLabelPositions => ({ topLeft, topRight, bottomLeft, bottomRight });
 
 // Arguments are in region order: topLeft, topRight, bottomLeft, bottomRight.
@@ -154,6 +154,7 @@ export function createQuadrant(
         'fillOpacity',
         'highlight',
         'id',
+        'itemPadding',
         'itemStyler',
         'lineDash',
         'lineDashOffset',

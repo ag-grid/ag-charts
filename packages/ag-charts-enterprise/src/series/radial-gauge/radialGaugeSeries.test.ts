@@ -10,14 +10,16 @@ import {
     createSceneGeometrySampler,
     deproxy,
     expectSceneTrajectory,
+    getSeriesOptions,
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
     waitForChartStability,
 } from 'ag-charts-community-test';
+import { Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { destroyChart, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
+import { destroyChart, getSeriesGroup, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { RadialGaugeSeries } from './radialGaugeSeries';
 
@@ -157,6 +159,41 @@ describe('RadialGaugeSeries', () => {
             chart = deproxy(AgCharts.createGauge(options));
             await compare();
         });
+
+        it.each([
+            [12, 12],
+            [30, 18],
+        ])('resolves the label minimumFontSize for fontSize %i to %i', async (fontSize, minimumFontSize) => {
+            const options: AgRadialGaugeOptions = { ...EXAMPLE_OPTIONS, label: { enabled: true, fontSize } };
+            prepareEnterpriseTestOptions(options);
+
+            chart = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(chart);
+            expect(getSeriesOptions<AgRadialGaugeOptions>(chart).label?.minimumFontSize).toBe(minimumFontSize);
+        });
+
+        it.each([
+            { floor: 'the default 18px floor', minimumFontSize: undefined, expected: undefined },
+            { floor: 'an 8px floor', minimumFontSize: 8, expected: { visible: true, fontSize: 16 } },
+        ])(
+            'renders a value that needs a 16px font in a small gauge with $floor',
+            async ({ minimumFontSize, expected }) => {
+                const options: AgRadialGaugeOptions = {
+                    ...EXAMPLE_OPTIONS,
+                    label: { enabled: true, minimumFontSize, formatter: () => '1,234,567 kWh' },
+                };
+                prepareEnterpriseTestOptions(options);
+                options.width = 250;
+                options.height = 250;
+
+                chart = deproxy(AgCharts.createGauge(options));
+                await waitForChartStability(chart);
+                const [value] = Selection.selectByClass(getSeriesGroup(chart, 'itemLabelGroup'), Text);
+                expect(value.visible ? { visible: value.visible, fontSize: value.fontSize } : undefined).toEqual(
+                    expected
+                );
+            }
+        );
     });
 
     describe('fills', () => {

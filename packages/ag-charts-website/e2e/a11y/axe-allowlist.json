@@ -2,35 +2,6 @@
     "//": "Accepted axe-core findings for the CI scan (e2e/a11y-axe.spec.ts). Each group lists every example explicitly: no wildcards. A (rule, example) pair covers both the load and focus passes. Remove an entry once the report lists it as stale; add one only with a reason. See scripts/a11y/axe-allowlist.ts.",
     "groups": [
         {
-            "rule": "aria-command-name",
-            "ticket": "AG-19323",
-            "reason": "Chart titles, subtitles and footnotes render as role=button with their text inside a presentational SVG, so axe finds no accessible name. AG-19323 tracks whether this is an axe false positive or needs an aria-label.",
-            "examples": [
-                "accessibility-e2e/axe-kitchen-sink",
-                "annotations/annotations-toolbar",
-                "box-plot-series/simple-box-plot",
-                "candlestick-series/simple-candlestick",
-                "chord-series/simple-chord",
-                "context-menu/context-menu",
-                "financial-charts/financial-charts-showcase",
-                "funnel-series/simple-funnel",
-                "heatmap-series/simple-heatmap",
-                "navigator/navigator",
-                "radar-line-series/simple-radar-line",
-                "range-bar-series/simple-range-bar",
-                "sankey-series/simple-sankey",
-                "sunburst-series/labels",
-                "sync/basic-sync",
-                "treemap-series/labels",
-                "waterfall-series/simple-waterfall"
-            ]
-        },
-        {
-            "rule": "label-content-name-mismatch",
-            "reason": "Fires only on the financial charts showcase; the cause has not been investigated yet.",
-            "examples": ["financial-charts/financial-charts-showcase"]
-        },
-        {
             "rule": "landmark-one-main",
             "reason": "Fires only on sync/basic-sync, which hosts two charts in a bare wrapper div with no main landmark; the cause has not been investigated further.",
             "examples": ["sync/basic-sync"]

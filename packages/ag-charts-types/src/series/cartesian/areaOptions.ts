@@ -29,6 +29,7 @@ import type { AgCartesianSeriesTooltipRendererParams } from './cartesianSeriesTo
 import type {
     AgBaseCartesianSeriesAxisOptions,
     FillOptions,
+    ItemPaddingOptions,
     LineDashOptions,
     ResolvedLineDash,
     StrokeOptions,
@@ -47,7 +48,7 @@ export interface AgAreaSeriesLabelOptions<TDatum, TParams, TContext = ContextDef
      * Placement of the label in relation to the data point. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
      *
-     * Default: `top`
+     * Default: `['top', 'bottom', 'right', 'left']`
      */
     placement?: AgChartLabelCollisionPlacement | AgChartLabelCollisionPlacement[];
     /**
@@ -60,7 +61,12 @@ export interface AgAreaSeriesTooltipRendererParams<TDatum = DatumDefault, TConte
     extends AgCartesianSeriesTooltipRendererParams<TDatum, TContext>, FillOptions, StrokeOptions {}
 
 export interface AgAreaSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
-    extends StrokeOptions, FillOptions, LineDashOptions, AgBaseCartesianThemeableOptions<TDatum, TContext> {
+    extends
+        StrokeOptions,
+        FillOptions,
+        LineDashOptions,
+        ItemPaddingOptions,
+        AgBaseCartesianThemeableOptions<TDatum, TContext> {
     /** Function used to return formatting for entire series, based on the given parameters.*/
     styler?: Styler<AgAreaSeriesStylerParams<TDatum, TContext>, AgAreaSeriesStylerResult>;
     /** Configuration for the markers used in the series. */

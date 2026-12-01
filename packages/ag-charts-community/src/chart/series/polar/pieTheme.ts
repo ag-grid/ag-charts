@@ -3,10 +3,11 @@ import {
     FILL_GRADIENT_RADIAL_REVERSED_SERIES_DEFAULTS,
     FONT_SIZE_RATIO,
     GLOW_THEME_DEFAULTS,
-    LABEL_OVERFLOW_DEFAULTS,
+    ITEM_PADDING_THEME_DEFAULTS,
     PART_WHOLE_HIGHLIGHT_STYLE,
     PLACED_LABEL_BOXING_DEFAULTS,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -20,6 +21,7 @@ import type { ExtensibleSeriesTheme } from 'ag-charts-types';
 export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
     series: {
         ...COMMON_SERIES_THEME_DEFAULTS,
+        ...ITEM_PADDING_THEME_DEFAULTS,
         title: {
             enabled: true,
             showInLegend: false,
@@ -32,7 +34,8 @@ export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
         },
         calloutLabel: {
             ...PLACED_LABEL_BOXING_DEFAULTS('outside'),
-            ...LABEL_OVERFLOW_DEFAULTS,
+            wrapping: 'on-space',
+            truncate: true,
             enabled: true,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
@@ -45,7 +48,7 @@ export const pieTheme: ExtensibleSeriesTheme<'pie'> = {
         },
         sectorLabel: {
             ...PLACED_LABEL_BOXING_DEFAULTS('inside'),
-            ...LABEL_OVERFLOW_DEFAULTS,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: true,
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             fontSize: { $ref: 'seriesLabelFontSize' },

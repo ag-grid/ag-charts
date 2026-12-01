@@ -1,7 +1,6 @@
 import type { Bounds4, BoxBounds, Point } from 'ag-charts-core';
 import { Vec2, Vec4 } from 'ag-charts-core';
 
-import { getStrokeColours } from '../annotationDatum';
 import type { AnnotationContext } from '../annotationTypes';
 import { AnnotationScene } from '../scenes/annotationScene';
 import { ArrowCapScene, type CapScene } from '../scenes/capScene';
@@ -105,12 +104,12 @@ export class LineScene extends StartEndScene<LineTypeDatum> {
         return convertPoints([datum.start, datum.end], context);
     }
 
-    protected override getSelectionColours(datum: LineTypeDatum) {
-        return getStrokeColours(datum);
-    }
-
     override updateAnchor(_datum: LineTypeDatum, coords: Bounds4, _context: AnnotationContext, _bbox?: BoxBounds) {
         applySceneNodeTopCenterAnchor(this.line, this.anchor, coords);
+    }
+
+    override getRotatedFocusBox() {
+        return this.fitRotatedFocusBox([this.line], [this.text], [this.endCap]);
     }
 
     override containsPoint(x: number, y: number) {

@@ -15,7 +15,6 @@ import {
     MAGNET_THEME,
     MEASURER_STATISTICS_THEME,
     QUICK_MEASURER_DIVIDER_THEME,
-    selectionAxes,
 } from '../../features/annotations/annotationsTheme';
 
 const stroke: WithThemeParams<StrokeOptions> = {
@@ -44,9 +43,12 @@ const font: WithThemeParams<TextOptions> = {
 
 const background = { fill: { $ref: 'annotationColor' }, fillOpacity: 0.2 } as const;
 
+// The shading of the axes matches the annotations' backgrounds, which are denser than the default.
+const axes = { axisLabel: { color: 'white' }, axisShading: { fillOpacity: background.fillOpacity } } as const;
+
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
-    ...selectionAxes(axisLabel, background.fillOpacity),
+    ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'annotationColor' },
     handle: { ...handle },
@@ -61,7 +63,7 @@ const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
 
 const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     ...stroke,
-    ...selectionAxes(axisLabel),
+    ...axes,
     background: { ...background },
     handle: { ...handle },
     text: { ...lineText },
@@ -72,7 +74,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Lines
     line: {
         ...stroke,
-        ...selectionAxes(axisLabel, background.fillOpacity),
+        ...axes,
         handle: { ...handle },
         text: { ...lineText },
     },
@@ -92,14 +94,14 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Channels
     'disjoint-channel': {
         ...stroke,
-        ...selectionAxes(axisLabel),
+        ...axes,
         background: { ...background },
         handle: { ...handle },
         text: { ...lineText },
     },
     'parallel-channel': {
         ...stroke,
-        ...selectionAxes(axisLabel),
+        ...axes,
         background: { ...background },
         handle: { ...handle },
         text: { ...lineText },
@@ -113,6 +115,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     // Texts
     callout: {
         ...stroke,
+        ...axes,
         ...font,
         color: { $ref: 'textColor' },
         handle: { ...handle },
@@ -121,6 +124,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     comment: {
         ...font,
+        ...axes,
         color: 'white',
         fontWeight: 700,
         handle: { ...handle },
@@ -128,6 +132,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     note: {
         ...font,
+        ...axes,
         color: { $ref: 'annotationTextboxTextColor' },
         fill: { $ref: 'annotationColor' },
         stroke: { $ref: 'chartBackgroundColor' },
@@ -142,21 +147,24 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     },
     text: {
         ...font,
+        ...axes,
         handle: { ...handle },
     },
 
     // Shapes
     arrow: {
         ...stroke,
-        ...selectionAxes(axisLabel, background.fillOpacity),
+        ...axes,
         handle: { ...handle },
         text: { ...lineText },
     },
     'arrow-up': {
+        ...axes,
         fill: { $palette: 'up.fill' },
         handle: { ...handle, stroke: { $ref: 'annotationColor' } },
     },
     'arrow-down': {
+        ...axes,
         fill: { $palette: 'down.fill' },
         handle: { ...handle, stroke: { $ref: 'annotationColor' } },
     },
@@ -172,7 +180,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         ...measurer,
     },
     'quick-date-price-range': {
-        ...selectionAxes(axisLabel),
+        ...axes,
         up: {
             ...stroke,
             fill: { $ref: 'annotationColor' },

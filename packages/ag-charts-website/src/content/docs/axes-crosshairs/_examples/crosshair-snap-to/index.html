@@ -1,8 +1,40 @@
 <div class="example-controls">
     <div class="controls-row">
-        <button onclick="snapToMedian()">Median</button>
-        <button onclick="snapToQuartiles()">Q1 and Q3</button>
-        <button onclick="snapToNone()">None</button>
+        <span>Snap To:</span>
+        <div class="button-group gap-right" role="group" aria-label="Snap To">
+            <input type="radio" id="snap-to-all" name="snap-to" value="all" checked onchange="snapToChange(event)" />
+            <label for="snap-to-all">Every Value</label>
+            <input
+                type="radio"
+                id="snap-to-quartiles"
+                name="snap-to"
+                value="quartiles"
+                onchange="snapToChange(event)"
+            />
+            <label for="snap-to-quartiles">Q1 and Q3</label>
+            <input type="radio" id="snap-to-median" name="snap-to" value="median" onchange="snapToChange(event)" />
+            <label for="snap-to-median">Median</label>
+        </div>
+        <span>Snap Mode:</span>
+        <div class="button-group" role="group" aria-label="Snap Mode">
+            <input
+                type="radio"
+                id="snap-mode-all"
+                name="snap-mode"
+                value="all"
+                checked
+                onchange="snapModeChange(event)"
+            />
+            <label for="snap-mode-all"><code>'all'</code></label>
+            <input
+                type="radio"
+                id="snap-mode-nearest"
+                name="snap-mode"
+                value="nearest"
+                onchange="snapModeChange(event)"
+            />
+            <label for="snap-mode-nearest"><code>'nearest'</code></label>
+        </div>
     </div>
 </div>
 <div id="myChart"></div>

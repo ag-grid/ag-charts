@@ -78,7 +78,8 @@ describe('series label fit', () => {
                 type: 'bar',
                 xKey: 'cat',
                 yKey: 'value',
-                label: { enabled: true, formatter: (p: any) => p.datum.label, ...label },
+                // Pinned inside, as the default placement falls back outside where these cases fit nothing.
+                label: { enabled: true, placement: 'inside-center', formatter: (p: any) => p.datum.label, ...label },
             },
         ],
     });
@@ -187,10 +188,10 @@ describe('series label fit', () => {
             expect(texts.some((text) => text === '' || text == null)).toBe(true);
         });
 
-        it('truncates rather than hides an oversized label when a wrapping mode opts into truncation', async () => {
-            // The wrapping mode resolves `truncate` to true, which outranks `alwaysShow: false`: every label is
-            // kept, the oversized ones ellipsised rather than dropped.
-            await renderAndSnapshot(barChart({ wrapping: 'on-space', collision: { alwaysShow: false } }));
+        it('truncates rather than hides an oversized label when truncate outranks alwaysShow false', async () => {
+            await renderAndSnapshot(
+                barChart({ wrapping: 'on-space', truncate: true, collision: { alwaysShow: false } })
+            );
             const texts = labelTexts();
             expect(texts.every((text) => typeof text === 'string' && text.length > 0)).toBe(true);
             expect(someWrapped(texts)).toBe(true);
@@ -353,6 +354,31 @@ describe('series label fit', () => {
             // Only the smallest wedge ends in an ellipsis: see the known limitation in textWrapper.test.ts,
             // where a band narrowed to nothing drops the rest of the text without marking it.
             expect(someTruncated(sectorTexts())).toBe(true);
+        });
+
+        it(`keeps no less of a ${type} sector label the wedge truncates as its item padding shrinks`, async () => {
+            const kept: number[] = [];
+            for (const itemPadding of [0, 1, 2, 3]) {
+                await render({
+                    data: sectorLabelData,
+                    legend: { enabled: false },
+                    series: [
+                        {
+                            type,
+                            angleKey: 'value',
+                            sectorLabelKey: 'label',
+                            itemPadding,
+                            ...(type === 'donut' ? { innerRadiusRatio: 0.3 } : {}),
+                            sectorLabel: { enabled: true, wrapping: 'on-space', truncate: true, fontSize: 40 },
+                        },
+                    ],
+                });
+                kept.push(String(sectorTexts().at(-1)).replaceAll(ELLIPSIS, '').replaceAll(/\s/g, '').length);
+                chart.destroy();
+            }
+            // Less padding leaves more room, and at each of these the smallest wedge holds "Another fairly l…".
+            expect(kept).toEqual(kept.toSorted((x, y) => y - x));
+            expect(Math.min(...kept)).toBeGreaterThanOrEqual('Anotherfairlyl'.length);
         });
 
         it(`bounds ${type} sector labels by an explicit maxWidth`, async () => {
@@ -609,6 +635,7 @@ describe('series label fit', () => {
                     label: {
                         enabled: true,
                         placement: 'inside',
+                        truncate: true,
                         insideStyle: { color: { ref: 'textColor' } },
                         formatter: (p: any) => p.datum.label,
                     },
@@ -785,8 +812,7 @@ describe('series label fit', () => {
     });
 
     it('truncates rather than drops an inside label a concave star marker cannot fully hold', async () => {
-        // The star's narrow raw-outline box cannot hold this label at this diameter. Inside labels
-        // ellipsise on overflow rather than hide, so the label survives truncated instead of vanishing.
+        // The star's narrow raw-outline box cannot hold this label at this diameter, so the label survives truncated.
         await renderAndSnapshot({
             data: lineData,
             legend: { enabled: false },
@@ -797,7 +823,7 @@ describe('series label fit', () => {
                     xKey: 'x',
                     yKey: 'y',
                     marker: { enabled: true, shape: 'star', size: 100 },
-                    label: { ...boxedInsideLabel, formatter: () => 'Quarterly revenue growth' },
+                    label: { ...boxedInsideLabel, truncate: true, formatter: () => 'Quarterly revenue growth' },
                 },
             ],
         });
@@ -806,9 +832,7 @@ describe('series label fit', () => {
         expect(someTruncated(texts)).toBe(true);
     });
 
-    it('ellipsises an inside label with truncate unset rather than hiding it when the marker is too small', async () => {
-        // Inside-marker labels default their overflow strategy to ellipsis, not hide, so a marker too
-        // small for the full text still renders a truncated label rather than nothing at all.
+    it('ellipsises an inside label with truncate on rather than hiding it when the marker is too small', async () => {
         await renderAndSnapshot({
             data: lineData,
             legend: { enabled: false },
@@ -819,7 +843,13 @@ describe('series label fit', () => {
                     xKey: 'x',
                     yKey: 'y',
                     marker: { enabled: true, shape: 'circle', size: 40 },
-                    label: { enabled: true, placement: 'inside', formatter: () => 'Quarterly revenue growth' },
+                    label: {
+                        enabled: true,
+                        placement: 'inside',
+                        truncate: true,
+                        collision: { alwaysShow: false },
+                        formatter: () => 'Quarterly revenue growth',
+                    },
                 },
             ],
         });
@@ -827,6 +857,49 @@ describe('series label fit', () => {
         expect(texts.every((text) => typeof text === 'string' && text.length > 0)).toBe(true);
         expect(someTruncated(texts)).toBe(true);
     });
+
+    it.each([
+        { size: 28, threshold: 0 },
+        { size: 7, threshold: -8 },
+    ])(
+        'hides an inside label rather than drawing a bare ellipsis (size $size, threshold $threshold)',
+        async ({ size, threshold }) => {
+            await render({
+                data: [{ x: 1, y: 1, name: 'Tokyo' }],
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'name',
+                        size,
+                        label: { enabled: true, placement: 'inside', collision: { threshold } },
+                    },
+                ],
+            });
+            expect(labelTexts()).toEqual(['']);
+        }
+    );
+
+    it.each([-12, -14, -16])(
+        'keeps an inside label whole as a negative threshold %i lets it spill further past its marker',
+        async (threshold) => {
+            await render({
+                data: [{ x: 1, y: 1, name: 'Dhaka' }],
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'name',
+                        size: 80,
+                        label: { enabled: true, placement: 'inside', collision: { threshold } },
+                    },
+                ],
+            });
+            expect(labelTexts()).toEqual(['Dhaka']);
+        }
+    );
 
     it('scales an inside label to a complex (heart) marker across data-driven sizes', async () => {
         // Bubble derives each marker's diameter from the size scale, so the fit is per-datum.
@@ -853,6 +926,8 @@ describe('series label fit', () => {
                     minSize: 60,
                     maxSize: 260,
                     shape: 'heart',
+                    // Without padding, so the smallest heart's inscribed rect stays tall enough to truncate into.
+                    itemPadding: 0,
                     label: { enabled: true, placement: 'inside', truncate: true, formatter: (p: any) => p.datum.label },
                 },
             ],
