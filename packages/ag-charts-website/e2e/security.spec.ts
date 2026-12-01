@@ -154,11 +154,18 @@ test.describe('security', () => {
                 await expect(page.locator('.ag-charts-toolbar__icon').first()).toBeVisible();
                 // An enterprise-only rule, so the enterprise stylesheet has applied and not only the community one.
                 await expect(page.locator('.ag-charts-zoom-buttons')).toHaveCSS('justify-content', 'center');
-                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsToolbar, EXACT);
+                // `animations: 'disabled'` as strict-csp-icons does, so the zoom buttons are not caught mid-fade.
+                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsToolbar, {
+                    ...EXACT,
+                    animations: 'disabled',
+                });
 
                 await page.locator(SELECTORS.canvasCenter).click({ button: 'right' });
                 await expect(page.locator('.ag-charts-context-menu')).toBeVisible();
-                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsContextMenu, EXACT);
+                await expectChartScreenshot(page, page, TWIN_BASELINES.iconsContextMenu, {
+                    ...EXACT,
+                    animations: 'disabled',
+                });
             });
 
             test('shows the keyboard tooltip', async ({ page }) => {
