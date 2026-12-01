@@ -2,8 +2,8 @@ import {
     ITEM_GLOW_BUCKETS,
     LABEL_BOXING_DEFAULTS,
     NEUTRAL_GLOW_THEME_DEFAULTS,
-    SAFE_RANGE2_OPERATION,
     SERIES_INTERACTION_THEME_DEFAULTS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -41,26 +41,14 @@ export const HEATMAP_SERIES_THEME: ExtensibleSeriesTheme<'heatmap'> = {
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
             fontFamily: { $ref: 'seriesLabelFontFamily' },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
-            wrapping: 'on-space',
-            truncate: true,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             textAlign: 'center',
             verticalAlign: 'middle',
         },
-        itemPadding: 3,
+        itemPadding: 2,
         tooltip: SERIES_TOOLTIP_THEME,
         colorScale: {
-            fills: {
-                $map: [
-                    { color: { $value: '$1' } },
-                    {
-                        $if: [
-                            { $eq: [{ $palette: 'type' }, 'inbuilt'] },
-                            { $palette: 'divergingColors' },
-                            SAFE_RANGE2_OPERATION,
-                        ],
-                    },
-                ],
-            },
+            fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },
             mode: 'continuous',
         },
         highlight: {

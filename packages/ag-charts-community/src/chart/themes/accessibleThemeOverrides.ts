@@ -1,4 +1,12 @@
-import { SAFE_FILL_OPERATION, getSequentialColors, mergeDefaultsShallowOperations } from 'ag-charts-core';
+import {
+    Color,
+    FILL_GRADIENT_LINEAR_KEYED_DEFAULTS,
+    FILL_IMAGE_DEFAULTS,
+    FILL_PATTERN_KEYED_DEFAULTS,
+    SAFE_FILL_OPERATION,
+    fillSolidDefaults,
+    mergeDefaultsShallowOperations,
+} from 'ag-charts-core';
 import type {
     AgChartAllThemeParams,
     AgChartTheme,
@@ -10,8 +18,6 @@ import type {
     Operation,
     WithThemeParams,
 } from 'ag-charts-types';
-
-import type { DefaultColors } from './defaultColors';
 
 const ACCESSIBLE_MARKER_SHAPES: AgMarkerShape[] = [
     'circle',
@@ -28,35 +34,39 @@ const ACCESSIBLE_MARKER_SHAPES: AgMarkerShape[] = [
 
 const ACCESSIBLE_PATTERNS: AgPatternName[] = [
     'forward-slanted-lines',
-    'vertical-lines',
+    'vertical-dashed-lines',
     'polka-dots',
     'backward-slanted-lines',
-    'horizontal-lines',
+    'horizontal-dashed-lines',
     'waves',
     'zigzag',
     'circles',
     'crosshatch',
+    'squares',
 ];
 
-// Patterns have no dash option, so dashed lines are a custom path sized to the 10px tile.
 const PATTERN_STYLES: Partial<Record<AgPatternName, Partial<AgPatternColor>>> = {
     'polka-dots': { width: 8, height: 8, strokeWidth: 0 },
     waves: { width: 14 },
-    'vertical-lines': { width: 10, height: 10, path: 'M4.5 0V5' },
-    'horizontal-lines': { width: 10, height: 10, path: 'M0 4.5H5' },
+    squares: { width: 7, height: 7, strokeWidth: 0 },
     circles: { fillOpacity: 0 },
 };
 
-const TINT_OPACITY = 0.2;
+const SOLID_FILL_OPACITY = 0.2;
+const OVERLAP_FILL_OPACITY = 0.6;
+const BACKGROUND_FILL_OPACITY = 0.45;
 
-/** The first series is a solid colour and each later one a tint of its colour overlaid with a pattern in its colour. */
-function accessiblePatternFills(colors: string[]): Array<string | AgPatternColor> {
-    return colors.map((color, index) =>
-        index === 0 ? color : patternedFill(color, ACCESSIBLE_PATTERNS[(index - 1) % ACCESSIBLE_PATTERNS.length])
+/** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
+function accessiblePatternFills(
+    fills: Record<string, string>,
+    strokes: Record<string, string>
+): Array<string | AgPatternColor> {
+    return Object.keys(fills).map((key, index) =>
+        patternedFill(strokes[key], ACCESSIBLE_PATTERNS[index % ACCESSIBLE_PATTERNS.length], fills[key])
     );
 }
 
-function patternedFill<C extends string | Operation>(color: C, pattern: AgPatternName) {
+function patternedFill<C extends string | Operation>(color: C, pattern: AgPatternName, backgroundFill: C) {
     return {
         type: 'pattern' as const,
         pattern,
@@ -65,41 +75,17 @@ function patternedFill<C extends string | Operation>(color: C, pattern: AgPatter
         stroke: color,
         strokeWidth: 1,
         strokeOpacity: 1,
-        backgroundFill: color,
-        backgroundFillOpacity: TINT_OPACITY,
+        backgroundFill,
+        backgroundFillOpacity: BACKGROUND_FILL_OPACITY,
         ...PATTERN_STYLES[pattern],
     };
 }
 
-type AccessiblePaletteColors = Record<string, string> & Record<'BLUE' | 'ORANGE' | 'GREEN' | 'GRAY', string>;
-
-/** The theme's colours, which also serve as solid fallbacks for the patterned palette fills. */
-export function accessibleDefaultColors<T extends AccessiblePaletteColors>(
-    colors: T,
-    strokes: T,
-    altDownKey: keyof T & string
-): Omit<
-    DefaultColors,
-    'hierarchyColors' | 'secondSequentialColors' | 'secondDivergingColors' | 'secondHierarchyColors'
-> {
-    const pair = (key: keyof T & string) => ({ fill: colors[key], stroke: strokes[key] });
+function accessiblePalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
     return {
-        fills: colors,
-        fillsFallback: Object.values(colors),
-        strokes,
-        sequentialColors: getSequentialColors(colors),
-        divergingColors: [colors.BLUE, colors.GRAY, colors.ORANGE],
-        up: pair('GREEN'),
-        down: pair('ORANGE'),
-        neutral: pair('GRAY'),
-        altUp: pair('BLUE'),
-        altDown: pair(altDownKey),
-        altNeutral: pair('GRAY'),
+        fills: accessiblePatternFills(fills, strokes),
+        markerShapes: ACCESSIBLE_MARKER_SHAPES,
     };
-}
-
-function accessiblePalette(colors: Record<string, string>): AgChartThemePalette {
-    return { fills: accessiblePatternFills(Object.values(colors)), markerShapes: ACCESSIBLE_MARKER_SHAPES };
 }
 
 const CONTROL_TARGET_SIZE = 24;
@@ -109,25 +95,20 @@ const MARKER_SIZE = 9;
 const SMALL_MARKER_SIZE = 8;
 
 const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
-const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: TINT_OPACITY, size: MARKER_SIZE };
+const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: MARKER_SIZE };
 
-// The first series is a solid colour, so it is drawn as a tint to match the patterned series' background.
-function patternFill(fill: Operation) {
-    const fillOpacity: Operation = { $if: [{ $isPattern: { $path: './fill' } }, 1, TINT_OPACITY] };
-    return { fill, fillOpacity };
-}
-const PATTERN_FILL = patternFill({ $palette: 'fill' });
+const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
 const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
-const MAP_PALETTE_FILL = patternFill({ $mapPalette: 'fill' });
-// A colour scale fill is solid, as it encodes the value.
-const MAP_FILL_OPACITY: Operation = { $if: [HAS_COLOR_KEY, 1, MAP_PALETTE_FILL.fillOpacity] };
-const MAP_PATTERN_FILL = { ...MAP_PALETTE_FILL, fillOpacity: MAP_FILL_OPACITY };
 
-// With markers off, the marker fill only styles the legend item, which then matches the area.
+// With markers off, the marker shape only styles the legend item, which then matches the area.
+function areaLegendMarkerShape(markersEnabled: Operation): Operation {
+    return { $if: [markersEnabled, { $palette: 'markerShape' }, 'square'] };
+}
+
 function areaLegendMarker(markersEnabled: Operation) {
     const fill: Operation = { $if: [markersEnabled, SAFE_FILL_OPERATION, { $path: '../fill' }] };
     const fillOpacity: Operation = { $if: [markersEnabled, 1, { $path: '../fillOpacity' }] };
-    return { fill, fillOpacity, size: SMALL_MARKER_SIZE };
+    return { fill, fillOpacity, shape: areaLegendMarkerShape(markersEnabled), size: SMALL_MARKER_SIZE };
 }
 const RADAR_AREA_MARKER = areaLegendMarker({ $path: './enabled' });
 const RANGE_AREA_MARKER = areaLegendMarker({
@@ -151,13 +132,29 @@ const MAP_SERIES_STROKE = { ...STROKE, stroke: MAP_SHAPE_STROKE };
 // Inside labels must meet 3:1 against the tinted series fill.
 const SERIES_LABEL_INSIDE_FILL = {
     color: { $ref: 'textColor' },
-    fill: { $ref: 'chartBackgroundColor' },
-    fillOpacity: 0.8,
-    padding: 4,
+    fill: { $ref: 'seriesLabelInsideBackgroundColor' },
+    padding: { $ref: 'seriesLabelPadding' },
 } as const;
 
-// Sankey derives node colours from this undocumented option, which accepts only solid colours.
-const SANKEY_SOLID_FILLS = { defaultPatternFills: { $palette: 'fillsFallback' } };
+// Mirrors waterfall's own `itemTheme().fill` switch, replacing only the default palette case with a pattern.
+function waterfallPatternFill(key: 'altUp' | 'altDown', index: number, pattern: AgPatternName): Operation {
+    return {
+        $applySwitch: [
+            { $path: 'type' },
+            {
+                $if: [
+                    { $eq: [{ $palette: 'type' }, 'user-indexed'] },
+                    { $path: [`/${index}`, { $palette: 'fill' }, { $palette: 'fills' }] },
+                    patternedFill({ $palette: `${key}.stroke` }, pattern, { $palette: `${key}.fill` }),
+                ],
+            },
+            ['gradient', FILL_GRADIENT_LINEAR_KEYED_DEFAULTS(key)],
+            ['image', FILL_IMAGE_DEFAULTS],
+            ['pattern', FILL_PATTERN_KEYED_DEFAULTS(key)],
+            ['solid', fillSolidDefaults(FILL_PATTERN_KEYED_DEFAULTS(key))],
+        ],
+    } satisfies Operation;
+}
 
 const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
     common: {
@@ -183,40 +180,49 @@ const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
         legend: { item: { line: { length: 48 }, marker: { size: 12 } } },
     },
     area: {
-        series: { ...STROKE, ...PATTERN_FILL, marker: { ...SOLID_MARKER, size: MARKER_SIZE } },
-        legend: { item: { showSeriesStroke: false, marker: { shape: 'square', ...STROKE } } },
+        series: {
+            ...STROKE,
+            ...OVERLAP_FILL,
+            marker: {
+                ...SOLID_MARKER,
+                size: MARKER_SIZE,
+                shape: areaLegendMarkerShape({ $path: './enabled' }),
+            },
+        },
+        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
     },
     scatter: { series: SCATTER_MARKER },
-    bubble: { series: { ...PATTERN_FILL, minSize: MARKER_SIZE } },
-    'box-plot': { series: PATTERN_FILL },
+    bubble: { series: { ...OVERLAP_FILL, minSize: MARKER_SIZE } },
     'range-area': {
-        series: { ...PATTERN_FILL, marker: RANGE_AREA_MARKER, ...STROKE },
-        legend: { item: { showSeriesStroke: false, marker: { shape: 'square', ...STROKE } } },
+        series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE },
+        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
     },
     'radar-line': { series: { marker: { ...SOLID_MARKER, size: SMALL_MARKER_SIZE } } },
     'radar-area': {
-        series: { ...PATTERN_FILL, marker: RADAR_AREA_MARKER, ...STROKE },
-        legend: { item: { showSeriesStroke: false, marker: { shape: 'square', ...STROKE } } },
+        series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE },
+        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
     },
     bar: { series: STROKE },
     'range-bar': { series: STROKE },
     waterfall: {
         series: {
             item: {
-                positive: STROKE,
-                negative: { fillOpacity: TINT_OPACITY, ...STROKE },
-                total: {
-                    ...STROKE,
-                    fill: patternedFill<Operation>({ $palette: 'neutral.fill' }, ACCESSIBLE_PATTERNS[0]),
-                },
+                positive: { ...STROKE, fill: waterfallPatternFill('altUp', 0, 'forward-slanted-lines') },
+                negative: { ...STROKE, fill: waterfallPatternFill('altDown', 1, 'backward-slanted-lines') },
+                total: { ...STROKE, fillOpacity: BACKGROUND_FILL_OPACITY },
             },
             line: { strokeWidth: 1 },
         },
     },
-    heatmap: { series: { ...STROKE, stroke: BACKGROUND_STROKE } },
+    heatmap: {
+        series: { ...STROKE, stroke: BACKGROUND_STROKE },
+        axes: {
+            category: { line: { enabled: false } },
+            'grouped-category': { line: { enabled: false } },
+        },
+    },
     nightingale: { series: NIGHTINGALE_STROKE },
-    'map-shape': { series: { ...MAP_SERIES_STROKE, ...MAP_PATTERN_FILL } },
-    'map-marker': { series: { ...MAP_PATTERN_FILL, size: MARKER_SIZE } },
+    'map-shape': { series: MAP_SERIES_STROKE },
     pie: { series: STROKE },
     donut: { series: STROKE },
     'radial-bar': { series: STROKE },
@@ -231,7 +237,7 @@ const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
         },
     },
     sunburst: { series: { ...STROKE, label: SERIES_LABEL_INSIDE_FILL, secondaryLabel: SERIES_LABEL_INSIDE_FILL } },
-    sankey: { series: { node: STROKE, link: STROKE, ...SANKEY_SOLID_FILLS } },
+    sankey: { series: { node: STROKE, link: STROKE } },
     chord: { series: { node: STROKE, link: STROKE } },
     funnel: { series: STROKE },
     'cone-funnel': { series: STROKE },
@@ -240,16 +246,31 @@ const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
     'linear-gauge': { bar: { ...STROKE, stroke: GAUGE_BAR_STROKE } },
     hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
     ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
-    candlestick: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2, fillOpacity: TINT_OPACITY } } } },
+    candlestick: {
+        series: {
+            item: {
+                up: { strokeWidth: 2 },
+                down: { strokeWidth: 2, fillOpacity: SOLID_FILL_OPACITY },
+            },
+        },
+    },
 };
 
 /** Applies the accessible palette and overrides beneath the user's own theme options. */
-export function withAccessibleTheme(options: AgChartTheme, colors: Record<string, string>): AgChartTheme {
+export function withAccessibleTheme(
+    options: AgChartTheme,
+    fills: Record<string, string>,
+    strokes: Record<string, string>
+): AgChartTheme {
     return {
         ...options,
-        palette: { ...accessiblePalette(colors), ...options.palette },
+        palette: { ...accessiblePalette(fills, strokes), ...options.palette },
         overrides: mergeDefaultsShallowOperations(options.overrides, ACCESSIBLE_THEME_OVERRIDES),
     };
+}
+
+export function mixHexColors(color: string, towards: string, ratio: number) {
+    return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
 }
 
 export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
@@ -258,69 +279,50 @@ const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 const CONTROL_BORDER_WIDTH = 2;
 const BORDER_RADIUS = 0;
 
-interface AccessibleColors {
-    accentColor: string;
-    foregroundColor: string;
-    backgroundColor?: string;
-    subtleTextMix: number;
-}
-
-export function accessibleThemeParameters({
-    accentColor,
-    foregroundColor,
-    backgroundColor,
-    subtleTextMix,
-}: AccessibleColors) {
-    const backgroundMix = 1 - subtleTextMix;
-    return {
-        accentColor,
-        axisLineColor: SEPARATOR_SECONDARY,
-        gridLineColor: SEPARATOR_TERTIARY,
-        foregroundColor,
-        ...(backgroundColor == null ? {} : { backgroundColor }),
-        fontFamily: [
-            { googleFont: 'Atkinson Hyperlegible Next' },
-            '-apple-system',
-            'system-ui',
-            '"Segoe UI"',
-            'Roboto',
-            '"Helvetica Neue"',
-            'sans-serif',
-        ],
-        titleFontSize: 20,
-        fontSize: 14,
-        borderColor: SEPARATOR_SECONDARY,
-        borderRadius: BORDER_RADIUS,
-        chromeBackgroundColor: { $foregroundBackgroundMix: 0.025 },
-        focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 75%, transparent)',
-        subtleTextColor: { $mix: [{ $ref: 'textColor' }, { $ref: 'chartBackgroundColor' }, backgroundMix] },
-        chromeSubtleTextColor: { $mix: [{ $ref: 'chromeTextColor' }, { $ref: 'backgroundColor' }, backgroundMix] },
-        inputPlaceholderTextColor: { $ref: 'subtleTextColor' },
-        inputBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
-        buttonBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
-        buttonActiveBorder: { color: { $ref: 'accentColor' }, width: CONTROL_BORDER_WIDTH },
-        buttonTextColor: { $ref: 'foregroundColor' },
-        buttonActiveBackgroundColor: { $ref: 'accentColor' },
-        buttonActiveTextColor: { $ref: 'backgroundColor' },
-        buttonDisabledBackgroundColor: { $foregroundBackgroundMix: 0.1 },
-        buttonDisabledBorder: false,
-        buttonDisabledTextColor: SEPARATOR_SECONDARY,
-        legendMarkerSize: 18,
-        scrollbarThickness: 24,
-        scrollbarTrackBorderRadius: BORDER_RADIUS,
-        scrollbarTrackBackgroundColor: { $ref: 'backgroundColor' },
-        scrollbarTrackBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
-        scrollbarThumbBorderRadius: BORDER_RADIUS,
-        scrollbarThumbBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
-        scrollbarThumbBackgroundColor: { $ref: 'subtleTextColor' },
-        scrollbarThumbHoverBackgroundColor: { $ref: 'foregroundColor' },
-        seriesLabelInsideTextColor: { $ref: 'textColor' },
-        seriesLabelInsideBackgroundColor: { $ref: 'chartBackgroundColor' },
-        seriesLabelFontSize: 16,
-        seriesLabelPadding: 4,
-        axisLabelColor: { $ref: 'subtleTextColor' },
-        axisTitleColor: { $ref: 'subtleTextColor' },
-        axisTitleFontWeight: 500,
-        navigatorHandleBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
-    } satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;
-}
+export const ACCESSIBLE_THEME_PARAMETERS = {
+    axisLineColor: SEPARATOR_SECONDARY,
+    gridLineColor: SEPARATOR_TERTIARY,
+    fontFamily: [
+        { googleFont: 'Atkinson Hyperlegible Next' },
+        '-apple-system',
+        'system-ui',
+        '"Segoe UI"',
+        'Roboto',
+        '"Helvetica Neue"',
+        'sans-serif',
+    ],
+    titleFontSize: 20,
+    fontSize: 14,
+    borderColor: SEPARATOR_SECONDARY,
+    borderRadius: BORDER_RADIUS,
+    chromeBackgroundColor: { $foregroundBackgroundMix: 0.025 },
+    focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 75%, transparent)',
+    inputPlaceholderTextColor: { $ref: 'subtleTextColor' },
+    inputBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
+    buttonBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
+    buttonActiveBorder: { color: { $ref: 'accentColor' }, width: CONTROL_BORDER_WIDTH },
+    buttonTextColor: { $ref: 'foregroundColor' },
+    buttonActiveBackgroundColor: { $ref: 'accentColor' },
+    buttonActiveTextColor: { $ref: 'backgroundColor' },
+    buttonDisabledBackgroundColor: { $ref: 'backgroundColor' },
+    buttonDisabledBorder: { color: { $foregroundBackgroundMix: 0.2 }, width: CONTROL_BORDER_WIDTH },
+    buttonDisabledTextColor: SEPARATOR_SECONDARY,
+    legendMarkerSize: 18,
+    scrollbarThickness: 24,
+    scrollbarTrackBorderRadius: BORDER_RADIUS,
+    scrollbarTrackBackgroundColor: { $ref: 'backgroundColor' },
+    scrollbarTrackBorder: { color: SEPARATOR_SECONDARY, width: 1 },
+    scrollbarThumbBorderRadius: BORDER_RADIUS,
+    scrollbarThumbBorder: { color: SEPARATOR_SECONDARY, width: 1 },
+    scrollbarThumbBackgroundColor: SEPARATOR_SECONDARY,
+    scrollbarThumbHoverBackgroundColor: SEPARATOR_SECONDARY,
+    scrollbarThumbHoverBorder: { color: SEPARATOR_SECONDARY, width: CONTROL_BORDER_WIDTH },
+    seriesLabelInsideTextColor: { $ref: 'textColor' },
+    seriesLabelInsideBackgroundColor: { $opacity: [{ $ref: 'chartBackgroundColor' }, 0.7] },
+    seriesLabelFontSize: 14,
+    seriesLabelPadding: 2,
+    axisLabelColor: { $ref: 'subtleTextColor' },
+    axisTitleColor: { $ref: 'subtleTextColor' },
+    axisTitleFontWeight: 500,
+    navigatorHandleBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
+} satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;

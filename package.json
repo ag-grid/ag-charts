@@ -1,6 +1,6 @@
 {
   "name": "ag-charts",
-  "version": "14.3.0-beta.20261122",
+  "version": "14.3.0-beta.20261201",
   "license": "MIT",
   "scripts": {
     "init": "yarn install",
@@ -36,6 +36,7 @@
     "@babel/types": "7.29.11",
     "@carbon/icons-react": "^11.89.0",
     "@cspell/dict-en-gb": "^5.0.38",
+    "@cyclonedx/cyclonedx-npm": "7.0.1",
     "@eslint/js": "^10.0.1",
     "@kazuph/mcp-fetch": "1.6.3",
     "@lavamoat/allow-scripts": "^5.1.0",

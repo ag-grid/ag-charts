@@ -9,10 +9,19 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'unselected',
     // Screen reader announcement when focusing a chart
     ariaAnnounceChart: 'chart, ${seriesCount}[number] series',
+    // Screen reader announcement when focusing a chart that has a title
+    ariaAnnounceChartWithCaption: 'chart, ${caption}, ${seriesCount}[number] series',
+    // Screen reader announcement when focusing a chart that has annotations in its keyboard list
+    ariaAnnounceChartWithAnnotations: 'chart, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
+    // Screen reader announcement when focusing a chart that has a title and annotations in its keyboard list
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'chart, ${caption}, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
     // Screen reader announcement when focusing a standalone chart (gauges, pyramid)
     ariaAnnounceStandaloneChart: 'chart, ${caption}',
     // Screen reader announcement when focusing a hierarchy chart
     ariaAnnounceHierarchyChart: 'hierarchy chart, ${caption}',
+    // Screen reader announcement when focusing a hierarchy chart that has no title
+    ariaAnnounceHierarchyChartWithoutCaption: 'hierarchy chart',
     // Screen reader announcement when focusing a gauge chart
     ariaAnnounceGaugeChart: 'gauge chart, ${caption}',
     // Screen reader announcement when focusing an item in a treemap or sunburst chart
@@ -58,6 +67,10 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaLabelAnnotationRange: '${start} to ${end}',
     // Screen reader text for an annotation that the arrow keys move, before the first move
     ariaLabelMovingAnnotation: 'Moving annotation',
+    // Screen reader announcement when undo is used while the arrow keys move an annotation, such as 'Undo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationUndo: 'Undo, ${description}',
+    // Screen reader announcement when redo is used while the arrow keys move an annotation, such as 'Redo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationRedo: 'Redo, ${description}',
     // Screen reader text for the color-code label in the picker dialog
     ariaLabelColor: 'Color',
     // Screen reader text for the color picker dialog
@@ -284,28 +297,16 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     toolbarAnnotationsQuickDatePriceRange: 'Measure',
     // Text for the range toolbar's 1 month button
     toolbarRange1Month: '1M',
-    // Aria label for the range toolbar's 1 month button
-    toolbarRange1MonthAria: '1 month',
     // Text for the range toolbar's 3 month button
     toolbarRange3Months: '3M',
-    // Aria label for the range toolbar's 3 month button
-    toolbarRange3MonthsAria: '3 months',
     // Text for the range toolbar's 6 month button
     toolbarRange6Months: '6M',
-    // Aria label for the range toolbar's 6 month button
-    toolbarRange6MonthsAria: '6 months',
     // Text for the range toolbar's year to date button
     toolbarRangeYearToDate: 'YTD',
-    // Aria label for the range toolbar's year to date month button
-    toolbarRangeYearToDateAria: 'Year to date',
     // Text for the range toolbar's 1 year button
     toolbarRange1Year: '1Y',
-    // Aria label for the range toolbar's 1 year button
-    toolbarRange1YearAria: '1 year',
     // Text for the range toolbar's full range button
     toolbarRangeAll: 'All',
-    // Aria label for the range toolbar's full range button
-    toolbarRangeAllAria: 'All',
     // Text for the range toolbar's dropdown default
     toolbarRangeSelectRange: 'Select range',
     // Aria label for the range toolbar's dropdown default

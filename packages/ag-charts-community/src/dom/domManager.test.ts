@@ -1,18 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AgDocument, EventEmitter, getDocument } from 'ag-charts-core';
+import { AgDocument, EventEmitter, Logger, enterpriseRegistry, getDocument } from 'ag-charts-core';
 
 import type { EventsHub } from '../core/eventsHub';
 import { DOMManager } from './domManager';
 import {
     applyContainerSize,
+    captureSizeCallbacks,
     clearInjectedHeadStyles,
+    flushManager,
     getManagerElement,
     getManagerSizeMonitor,
     hasDeferredProxy,
     stubScrollableOverflow,
     zeroPaddingComputedStyle,
 } from './test/domAccessors';
+
+const TEST_VERSION = '14.0.0-test';
 
 describe('DOMManager', () => {
     const doc = new AgDocument(getDocument());
@@ -50,6 +54,19 @@ describe('DOMManager', () => {
         outer.append(inner);
         shadow.append(outer);
         return { component, shadow, outer, inner, container };
+    };
+
+    const STYLE_SELECTOR = 'style[data-ag-charts]';
+    const STYLE_IDS = ['ag-charts-community', 'ag-charts-enterprise'];
+    const idSelector = (id: string) => `style[data-ag-charts="${id}"]`;
+    const chartStyleCount = (root: ParentNode) => root.querySelectorAll(STYLE_SELECTOR).length;
+    const idsIn = (root: ParentNode) => STYLE_IDS.filter((id) => root.querySelector(idSelector(id)) != null);
+    const copyCounts = (root: ParentNode) => STYLE_IDS.map((id) => root.querySelectorAll(idSelector(id)).length);
+
+    // Moving a manager that already has a container is deferred to the flush.
+    const moveTo = (dm: DOMManager, container: HTMLElement) => {
+        dm.setContainer(container);
+        dm.updateContainer();
     };
 
     const shadowWatchers = (shadow: ShadowRoot, name = '--my-color') =>
@@ -114,6 +131,11 @@ describe('DOMManager', () => {
 
             expect(container).toMatchSnapshot();
             expect(doc.head).toMatchInlineSnapshot(`<head />`);
+            const shared = shadow.querySelector(idSelector('test'));
+            expect(shared?.parentNode).toBe(shadow);
+            expect(shared?.getAttribute('nonce')).toBe('416d1177');
+            expect(shared?.innerHTML).toBe('.test { width: 100% }');
+            dm.destroy();
         });
     });
 
@@ -563,6 +585,168 @@ describe('DOMManager', () => {
         });
     });
 
+    describe('when styles are placed for a detached container', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => {
+            vi.useRealTimers();
+            vi.restoreAllMocks();
+        });
+
+        // Counts style elements inserted into the subtree, including those inside an inserted wrapper.
+        const trackInsertedStyles = (root: Node) => {
+            const observer = new MutationObserver(() => {});
+            observer.observe(root, { childList: true, subtree: true });
+            let total = 0;
+            return () => {
+                for (const record of observer.takeRecords()) {
+                    for (const node of Array.from(record.addedNodes)) {
+                        if (node instanceof Element) {
+                            total +=
+                                Number(node.matches(STYLE_SELECTOR)) + node.querySelectorAll(STYLE_SELECTOR).length;
+                        }
+                    }
+                }
+                return total;
+            };
+        };
+
+        // jsdom has no ResizeObserver, so capture the callback the size monitor registers.
+        const captureResizeCallback = () => {
+            expect(doc.isReady(), 'size monitor observes immediately').toBe(true);
+            let callback: ResizeObserverCallback | undefined;
+            const observer: ResizeObserver = { observe() {}, unobserve() {}, disconnect() {} };
+            vi.spyOn(doc, 'createResizeObserver').mockImplementation((cb) => {
+                callback = cb;
+                return observer;
+            });
+            return (target: HTMLElement) => {
+                expect(callback, 'ResizeObserver callback').toBeDefined();
+                const entry = { target, contentRect: { width: 200, height: 30 } };
+                callback!([entry as unknown as ResizeObserverEntry], observer);
+            };
+        };
+
+        const createMinimal = (container: HTMLElement) => {
+            const dm = new DOMManager(eventsHub, 'detached-styles', doc, container, undefined, undefined, 'minimal');
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            return dm;
+        };
+
+        it('inserts no style copy for a detached minimal chart, and places the styles in the head once sized', () => {
+            const fireResize = captureResizeCallback();
+            const container = doc.createElement('div');
+            const inserted = trackInsertedStyles(container);
+            const visibility = () => dm.getParent('canvas-center').style.visibility;
+
+            const dm = createMinimal(container);
+            expect(inserted()).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
+
+            // Attached but not yet sized, as in a hidden cell: unstyled, so it must stay hidden.
+            doc.body.append(container);
+            expect(chartStyleCount(doc.head)).toBe(0);
+            expect(visibility()).toBe('hidden');
+
+            fireResize(container);
+
+            expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
+            expect(visibility()).toBe('');
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
+            expect(inserted()).toBe(0);
+            expect(chartStyleCount(container)).toBe(0);
+            dm.destroy();
+            container.remove();
+        });
+
+        it('inserts no style copy when a minimal chart moves into a detached container that is then attached', () => {
+            const fireResize = captureResizeCallback();
+            const container = doc.createElement('div');
+            doc.body.append(container);
+            const dm = createMinimal(container);
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
+
+            const cell = doc.createElement('div');
+            const inserted = trackInsertedStyles(cell);
+            dm.setContainer(cell);
+            expect(inserted()).toBe(0);
+            expect(chartStyleCount(cell)).toBe(0);
+
+            doc.body.append(cell);
+            fireResize(cell);
+
+            expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
+            expect(inserted()).toBe(0);
+            expect(chartStyleCount(cell)).toBe(0);
+            expect(idsIn(doc.head)).toEqual(STYLE_IDS);
+            dm.destroy();
+            container.remove();
+            cell.remove();
+        });
+
+        it('places the styles in the shadow root when a detached minimal chart is attached into one', () => {
+            const fireResize = captureResizeCallback();
+            const container = doc.createElement('div');
+            const dm = createMinimal(container);
+
+            const component = doc.createElement('div');
+            doc.body.append(component);
+            const shadow = component.attachShadow({ mode: 'open' });
+            shadow.append(container);
+            expect(chartStyleCount(shadow)).toBe(0);
+
+            fireResize(container);
+
+            expect(dm.containerSize).toMatchObject({ width: 200, height: 30 });
+            expect(idsIn(shadow)).toEqual(STYLE_IDS);
+            expect(chartStyleCount(doc.head)).toBe(0);
+            dm.destroy();
+            component.remove();
+        });
+
+        describe('for a normal-mode chart created detached', () => {
+            const create = () => {
+                const container = doc.createElement('div');
+                const dm = new DOMManager(eventsHub, 'detached-normal', doc, container);
+                expect(idsIn(container)).toEqual(['ag-charts-community']);
+                return { container, dm };
+            };
+
+            it.each([
+                {
+                    name: 'drops the in-tree copy when moved into an attached light-DOM container',
+                    mount: () => {
+                        const target = doc.createElement('div');
+                        doc.body.append(target);
+                        return { target, root: target, host: target };
+                    },
+                    inTree: [],
+                    inHead: ['ag-charts-community'],
+                },
+                {
+                    name: 'drops the in-tree copy for one on the shadow root when moved into a container inside one',
+                    mount: () => {
+                        const { component, shadow, container } = buildShadowTree();
+                        return { target: container, root: shadow, host: component };
+                    },
+                    inTree: ['ag-charts-community'],
+                    inHead: [],
+                },
+            ])('$name', ({ mount, inTree, inHead }) => {
+                const { dm } = create();
+                const { target, root, host } = mount();
+
+                dm.setContainer(target);
+                dm.updateContainer();
+
+                expect(idsIn(root)).toEqual(inTree);
+                expect(chartStyleCount(target)).toBe(0);
+                expect(idsIn(doc.head)).toEqual(inHead);
+                dm.destroy();
+                host.remove();
+            });
+        });
+    });
+
     describe('getBoundingClientRect() caching', () => {
         it('should return the same object reference on repeated calls', () => {
             const container = doc.createElement('div');
@@ -938,12 +1122,6 @@ describe('DOMManager', () => {
             return container;
         };
 
-        // Moving a manager that already has a container is deferred to the flush.
-        const moveTo = (dm: DOMManager, container: HTMLElement) => {
-            dm.setContainer(container);
-            dm.updateContainer();
-        };
-
         it('moves the styles from the head into the shadow root when moving light DOM to shadow DOM', () => {
             const { shadow, container: shadowContainer } = buildShadowTree();
             const dm = new DOMManager(eventsHub, undefined, doc, newLightContainer());
@@ -993,10 +1171,9 @@ describe('DOMManager', () => {
             expect(shadowB.querySelector(styleSelector)).not.toBeNull();
             expect(shadowB.querySelector('style[data-ag-charts="ag-charts-community"]')).not.toBeNull();
             expect(doc.head.querySelector('style[data-ag-charts]')).toBeNull();
-            // Shadow-root styles live inside the wrapper; they are dropped and recreated rather than carried
-            // along with it into the new root.
-            expect(containerB.querySelectorAll(styleSelector)).toHaveLength(1);
-            expect(containerB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(shadowB.querySelectorAll(styleSelector)).toHaveLength(1);
+            expect(shadowB.querySelector(styleSelector)).not.toBe(staleStyle);
+            expect(containerB.querySelector('style[data-ag-charts]')).toBeNull();
         });
 
         it('applies a deferred move through setContainer() and the flush', async () => {
@@ -1110,6 +1287,177 @@ describe('DOMManager', () => {
 
             expect(lightContainer.querySelectorAll('div[data-variable-name]')).toHaveLength(0);
             expect(lightContainer.querySelector('style[data-variable-name="--my-color"]')).not.toBeNull();
+        });
+    });
+
+    describe('when several charts share a shadow root', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => {
+            vi.useRealTimers();
+            vi.restoreAllMocks();
+        });
+
+        const createChart = (container: HTMLElement, mode: 'normal' | 'minimal' = 'normal') => {
+            const dm = new DOMManager(eventsHub, undefined, doc, container, undefined, undefined, mode);
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            return dm;
+        };
+
+        const setup = (count = 3) => {
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: count }, () => outer.appendChild(doc.createElement('div')));
+            return { component, shadow, outer, charts: containers.map((c) => createChart(c)) };
+        };
+
+        it.each([
+            { name: 'normal-mode charts', mode: 'normal' as const, createDetached: false },
+            { name: 'minimal-mode charts', mode: 'minimal' as const, createDetached: false },
+            {
+                name: 'minimal-mode charts created detached and placed once sized',
+                mode: 'minimal' as const,
+                createDetached: true,
+            },
+        ])('holds one copy per stylesheet in the shadow root for $name', ({ mode, createDetached }) => {
+            const deliverSize = captureSizeCallbacks();
+            const { component, shadow, outer } = buildShadowTree();
+            const containers = Array.from({ length: 3 }, () => doc.createElement('div'));
+            if (!createDetached) outer.append(...containers);
+            const charts = containers.map((c) => createChart(c, mode));
+            if (createDetached) {
+                outer.append(...containers);
+                deliverSize({ width: 200, height: 30 });
+            }
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            expect(copyCounts(outer)).toEqual([0, 0]);
+            expect(copyCounts(doc.head)).toEqual([0, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it.each([
+            { name: 'destroyed', leave: (dm: DOMManager) => dm.destroy(), newRoot: () => undefined },
+            {
+                name: 'moved to the light DOM',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const target = doc.body.appendChild(doc.createElement('div'));
+                    return { target, root: doc.head, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to another shadow root',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    const { shadow, container } = buildShadowTree();
+                    return { target: container, root: shadow, expected: [1, 1] };
+                },
+            },
+            {
+                name: 'moved to a detached container',
+                leave: (dm: DOMManager, target: HTMLElement) => moveTo(dm, target),
+                newRoot: () => {
+                    // Each chart in a detached container holds its own copy until attached.
+                    const target = doc.createElement('div');
+                    return { target, root: target, expected: [3, 3] };
+                },
+            },
+        ])('keeps the copy until the last chart is $name', ({ leave, newRoot }) => {
+            const { component, shadow, charts } = setup();
+            const [last, ...others] = charts;
+            const destination = newRoot();
+
+            for (const dm of others) leave(dm, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            leave(last, destination?.target ?? doc.body);
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            if (destination) {
+                expect(copyCounts(destination.root)).toEqual(destination.expected);
+            }
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('keeps the same copy when a chart moves within the shadow root', () => {
+            const { component, shadow, outer, charts } = setup(1);
+            const copy = shadow.querySelector(idSelector('ag-charts-community'));
+
+            moveTo(charts[0], outer.appendChild(doc.createElement('div')));
+
+            expect(shadow.querySelector(idSelector('ag-charts-community'))).toBe(copy);
+            expect(copy?.parentNode).toBe(shadow);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('removes a stylesheet only once every chart has removed it', () => {
+            const { component, shadow, charts } = setup(2);
+
+            charts[0].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            charts[1].removeStyles('ag-charts-enterprise');
+            expect(copyCounts(shadow)).toEqual([1, 0]);
+
+            for (const dm of charts) dm.destroy();
+            component.remove();
+        });
+
+        it('removes the copy on destroy however often the chart re-added the stylesheet', () => {
+            const { component, shadow, charts } = setup(1);
+            for (let i = 0; i < 5; i++) {
+                charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+            }
+
+            charts[0].destroy();
+
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            component.remove();
+        });
+
+        it('puts the copy back when something else removed it', () => {
+            const { component, shadow, charts } = setup(1);
+            shadow.querySelector(idSelector('ag-charts-enterprise'))?.remove();
+
+            charts[0].addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            charts[0].destroy();
+            component.remove();
+        });
+
+        it('reuses a copy it did not create and leaves it in place', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 1]);
+            expect(existing.parentNode).toBe(shadow);
+            component.remove();
+        });
+
+        it('puts a copy back when a reused copy it did not create is removed', () => {
+            const { component, shadow, outer } = buildShadowTree();
+            const existing = doc.createElement('style');
+            existing.setAttribute('data-ag-charts', 'ag-charts-enterprise');
+            shadow.prepend(existing);
+            const dm = createChart(outer.appendChild(doc.createElement('div')));
+
+            existing.remove();
+            dm.addStyles('ag-charts-enterprise', '.test { width: 100% }');
+
+            expect(copyCounts(shadow)).toEqual([1, 1]);
+            dm.destroy();
+            expect(copyCounts(shadow)).toEqual([0, 0]);
+            component.remove();
         });
     });
 
@@ -1434,6 +1782,512 @@ describe('DOMManager', () => {
             expect(transferred.isConnected).toBe(true);
             expect(newOwner.contains(transferred)).toBe(true);
             expect(owned.isConnected).toBe(false);
+        });
+    });
+
+    // `injectStyles: false`: the chart never creates a `<style>`, so nothing here may depend on a CSP letting one in.
+    describe('static mode', () => {
+        const otherDocument = getDocument().implementation.createHTMLDocument('other');
+        const otherAgDocument = new AgDocument(otherDocument, getDocument().defaultView!);
+
+        const spyOnLogger = () => {
+            const logger = new Logger();
+            return { logger, warn: vi.spyOn(logger, 'warn').mockImplementation(() => {}) };
+        };
+
+        // Every document, shadow root and style container a scenario touched, to look for a `<style>` in.
+        type Scenario = (create: (agDocument: AgDocument, container: HTMLElement, mode?: 'minimal') => DOMManager) => {
+            parents: ParentNode[];
+        };
+        const attachedLater = (mode?: 'minimal'): Scenario => {
+            return (create) => {
+                const container = doc.createElement('div');
+                const dm = create(doc, container, mode);
+                dm.addStyles('late', '.late {}');
+                doc.body.append(container);
+                dm.setDeferring(false);
+                vi.runAllTimers();
+                flushManager(dm);
+                return { parents: [doc.document] };
+            };
+        };
+        const scenarios: Record<string, Scenario> = {
+            'connected light DOM': (create) => {
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const dm = create(doc, container);
+                dm.addStyles('test', '.test {}');
+                dm.setDeferring(false);
+                vi.runAllTimers();
+                return { parents: [doc.document] };
+            },
+            'detached then attached': attachedLater(),
+            'minimal mode attached before its updates settle': attachedLater('minimal'),
+            'minimal mode attached after its updates settled': (create) => {
+                const deliverSize = captureSizeCallbacks();
+                const container = doc.createElement('div');
+                const dm = create(doc, container, 'minimal');
+                flushManager(dm);
+                doc.body.append(container);
+                deliverSize({ width: 300, height: 300 });
+                return { parents: [doc.document] };
+            },
+            'shadow root': (create) => {
+                const { shadow, container } = buildShadowTree();
+                const dm = create(doc, container);
+                dm.addStyles('test', '.test {}');
+                dm.setDeferring(false);
+                vi.runAllTimers();
+                return { parents: [doc.document, shadow] };
+            },
+            // The style container itself is passed to the constructor below, and inspected with the document.
+            styleContainer: (create) => {
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                create(doc, container).addStyles('test', '.test {}');
+                return { parents: [doc.document] };
+            },
+            'second document': (create) => {
+                const container = otherDocument.createElement('div');
+                otherDocument.body.append(container);
+                const dm = create(otherAgDocument, container);
+                dm.addStyles('test', '.test {}');
+                return { parents: [doc.document, otherDocument] };
+            },
+            'moved to another parent': (create) => {
+                const container = doc.createElement('div');
+                const next = doc.createElement('div');
+                doc.body.append(container, next);
+                const dm = create(doc, container);
+                dm.setContainer(next);
+                dm.updateContainer();
+                return { parents: [doc.document] };
+            },
+            'moved to another document': (create) => {
+                const container = doc.createElement('div');
+                const next = otherDocument.createElement('div');
+                doc.body.append(container);
+                otherDocument.body.append(next);
+                const dm = create(doc, container);
+                dm.setContainer(next);
+                dm.updateContainer();
+                return { parents: [doc.document, otherDocument] };
+            },
+            destroy: (create) => {
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const dm = create(doc, container);
+                dm.destroy();
+                return { parents: [doc.document] };
+            },
+        };
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            otherDocument.head.innerHTML = '';
+            otherDocument.body.innerHTML = '';
+            clearInjectedHeadStyles(DOMManager, otherDocument.head);
+        });
+        afterEach(() => {
+            vi.useRealTimers();
+            vi.restoreAllMocks();
+            doc.body.innerHTML = '';
+        });
+
+        const styleCount = (parents: ParentNode[]) =>
+            parents.reduce((count, parent) => count + parent.querySelectorAll('style').length, 0);
+
+        describe.each(Object.entries(scenarios))('%s', (name, scenario) => {
+            it.each([
+                { injectStyles: undefined, expected: 'injects' },
+                { injectStyles: true, expected: 'injects' },
+                { injectStyles: false, expected: 'injects nothing' },
+            ])('$expected with injectStyles $injectStyles', ({ injectStyles }) => {
+                const { logger, warn } = spyOnLogger();
+                const styleContainer = name === 'styleContainer' ? doc.createElement('div') : undefined;
+                const { parents } = scenario((agDocument, container, mode) => {
+                    const dm = new DOMManager(
+                        eventsHub,
+                        'a-nonce',
+                        agDocument,
+                        container,
+                        styleContainer,
+                        undefined,
+                        mode,
+                        undefined,
+                        injectStyles === false ? { logger, version: TEST_VERSION } : undefined
+                    );
+                    dm.updateCSSVariableWatchers({ 'var(--static-color)': 'red' });
+                    return dm;
+                });
+                if (styleContainer != null) parents.push(styleContainer);
+
+                if (injectStyles === false) {
+                    expect(styleCount(parents)).toBe(0);
+                    // Neither the nonce nor the style container is an error: the grid passes the nonce whenever set.
+                    expect(warn).not.toHaveBeenCalled();
+                } else {
+                    expect(styleCount(parents)).toBeGreaterThan(0);
+                }
+            });
+        });
+
+        describe('CSS variable watchers', () => {
+            const stubRegisterProperty = (window: Window, impl: (definition: unknown) => void = () => {}) => {
+                const registerProperty = vi.fn(impl);
+                Object.defineProperty(window, 'CSS', { value: { registerProperty }, configurable: true });
+                return registerProperty;
+            };
+            afterEach(() => {
+                Reflect.deleteProperty(doc.window, 'CSS');
+            });
+
+            const newStaticManager = (container: HTMLElement, agDocument = doc) => {
+                const { logger, warn } = spyOnLogger();
+                const dm = new DOMManager(
+                    eventsHub,
+                    undefined,
+                    agDocument,
+                    container,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { logger, version: TEST_VERSION }
+                );
+                return { dm, warn };
+            };
+
+            it('registers each colour once per window, as a colour that inherits and starts transparent', () => {
+                const registerProperty = stubRegisterProperty(doc.window);
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm } = newStaticManager(container);
+                dm.updateCSSVariableWatchers({ 'var(--once-a)': 'red', 'var(--once-b)': 'blue' });
+                const other = doc.createElement('div');
+                doc.body.append(other);
+                newStaticManager(other).dm.updateCSSVariableWatchers({ 'var(--once-a)': 'red' });
+
+                expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual([
+                    { name: '--once-a', syntax: '<color>', inherits: true, initialValue: 'transparent' },
+                    { name: '--once-b', syntax: '<color>', inherits: true, initialValue: 'transparent' },
+                ]);
+                expect(container.querySelectorAll('style')).toHaveLength(0);
+                expect(dm.getParent('style-sensors').children).toHaveLength(2);
+            });
+
+            it('treats an already registered property as registered', () => {
+                const registerProperty = stubRegisterProperty(doc.window, () => {
+                    throw Object.assign(new Error('registered'), { name: 'InvalidModificationError' });
+                });
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm, warn } = newStaticManager(container);
+
+                expect(() => dm.updateCSSVariableWatchers({ 'var(--already)': 'red' })).not.toThrow();
+
+                expect(registerProperty).toHaveBeenCalledTimes(1);
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('does nothing, and does not throw, where the window has no CSS.registerProperty', () => {
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm } = newStaticManager(container);
+
+                expect(() => dm.updateCSSVariableWatchers({ 'var(--no-api)': 'red' })).not.toThrow();
+                expect(container.querySelectorAll('style')).toHaveLength(0);
+            });
+
+            it('does not register a name that is not a plain custom property name', () => {
+                const registerProperty = stubRegisterProperty(doc.window);
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm } = newStaticManager(container);
+
+                dm.updateCSSVariableWatchers({ 'var(--a, fallback)': 'red' });
+
+                expect(registerProperty).not.toHaveBeenCalled();
+            });
+
+            it('registers again on the new window when the container moves into another document', () => {
+                const first = stubRegisterProperty(doc.window);
+                // A document of its own with a window of its own, as an iframe has.
+                const frameDocument = getDocument().implementation.createHTMLDocument('frame');
+                const second = vi.fn();
+                const frameWindow = {
+                    CSS: { registerProperty: second },
+                    document: frameDocument,
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                    getComputedStyle: () => ({ ...zeroPaddingComputedStyle(), getPropertyValue: () => '1' }),
+                } as unknown as Window;
+                Object.defineProperty(frameDocument, 'defaultView', { value: frameWindow });
+                // Its own AgDocument, as the move repoints it at the new window.
+                const movingDocument = new AgDocument(getDocument());
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm } = newStaticManager(container, movingDocument);
+                dm.updateCSSVariableWatchers({ 'var(--moved)': 'red' });
+                expect(first).toHaveBeenCalledTimes(1);
+
+                const moved = frameDocument.createElement('div');
+                frameDocument.body.append(moved);
+                dm.setContainer(moved);
+                dm.updateContainer();
+
+                expect(second).toHaveBeenCalledTimes(1);
+                expect(second.mock.calls[0][0]).toMatchObject({ name: '--moved' });
+                expect(first).toHaveBeenCalledTimes(1);
+            });
+
+            it('keeps the registration when the chart is destroyed', () => {
+                const registerProperty = stubRegisterProperty(doc.window);
+                const container = doc.createElement('div');
+                doc.body.append(container);
+                const { dm } = newStaticManager(container);
+                dm.updateCSSVariableWatchers({ 'var(--kept)': 'red' });
+
+                dm.destroy();
+                const other = doc.createElement('div');
+                doc.body.append(other);
+                newStaticManager(other).dm.updateCSSVariableWatchers({ 'var(--kept)': 'red' });
+
+                expect(registerProperty).toHaveBeenCalledTimes(1);
+            });
+
+            it('still uses the colour sensor in a shadow root', () => {
+                const registerProperty = stubRegisterProperty(doc.window);
+                const { shadow, container } = buildShadowTree();
+                const { dm } = newStaticManager(container);
+
+                dm.updateCSSVariableWatchers({ 'var(--shadowed)': 'red' });
+
+                expect(registerProperty).not.toHaveBeenCalled();
+                expect(shadowWatchers(shadow, '--shadowed')).toHaveLength(1);
+            });
+        });
+
+        describe('stylesheet check', () => {
+            const COMMUNITY_FILE = 'ag-charts-community/css/ag-charts-community.css';
+            const ENTERPRISE_FILE = 'ag-charts-enterprise/css/ag-charts-enterprise.css';
+
+            // A fresh document per case, as the check runs once per root and the main document's is shared.
+            const newRoot = () => {
+                const rootDocument = getDocument().implementation.createHTMLDocument('check');
+                return { rootDocument, agDocument: new AgDocument(rootDocument, getDocument().defaultView!) };
+            };
+
+            const setup = (markers: Record<string, string>, skipCss?: boolean) => {
+                const { rootDocument, agDocument } = newRoot();
+                const hub: EventsHub = new EventEmitter();
+                const { logger, warn } = spyOnLogger();
+                const getComputedStyle = vi.spyOn(doc.window, 'getComputedStyle').mockImplementation(() => ({
+                    ...zeroPaddingComputedStyle(),
+                    getPropertyValue: (name: string) => markers[name] ?? '',
+                }));
+                const create = (connected = true, mode?: 'minimal', parent?: ParentNode) => {
+                    const container = rootDocument.createElement('div');
+                    if (connected) (parent ?? rootDocument.body).append(container);
+                    const dm = new DOMManager(
+                        hub,
+                        undefined,
+                        agDocument,
+                        container,
+                        undefined,
+                        skipCss,
+                        mode,
+                        undefined,
+                        { logger, version: TEST_VERSION }
+                    );
+                    return { dm, container };
+                };
+                const settle = () => hub.emit('update:settled', {} as never);
+                return { rootDocument, markers, warn, getComputedStyle, create, settle, hub };
+            };
+
+            afterEach(() => {
+                vi.restoreAllMocks();
+                enterpriseRegistry.styles = undefined;
+            });
+
+            it('warns once per root, only after the re-check still finds the stylesheet missing', () => {
+                const { warn, create, settle, getComputedStyle } = setup({});
+                create();
+                create();
+                expect(warn).not.toHaveBeenCalled();
+
+                settle();
+                settle();
+
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(warn).toHaveBeenCalledWith(
+                    `injectStyles is false, but the AG Charts stylesheet is not loaded. Add ${COMMUNITY_FILE} to the page.`
+                );
+                // The check and its re-check, whatever the number of charts.
+                const wrapperReads = getComputedStyle.mock.calls.filter(([el]) =>
+                    el.classList.contains('ag-charts-wrapper')
+                );
+                expect(wrapperReads).toHaveLength(2);
+            });
+
+            it('does not warn when the stylesheet arrives before the re-check', () => {
+                const { warn, create, settle, markers } = setup({});
+                create();
+                markers['--ag-charts-css-loaded'] = '1';
+
+                settle();
+
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it.each<[string, Record<string, string>]>([
+                ['the marker is present', { '--ag-charts-css-loaded': '1' }],
+                [
+                    'the stylesheet is the same version',
+                    { '--ag-charts-css-loaded': '1', '--ag-charts-css-version': `"${TEST_VERSION}"` },
+                ],
+            ])('does not warn when %s', (_name, markers) => {
+                const { warn, create, settle } = setup(markers);
+                create();
+                settle();
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('names the enterprise file for a chart with enterprise styles', () => {
+                enterpriseRegistry.styles = '.e {}';
+                // The community marker alone does not satisfy an enterprise chart.
+                const { warn, create, settle } = setup({ '--ag-charts-css-loaded': '1' });
+                create();
+                settle();
+
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(warn).toHaveBeenCalledWith(
+                    `injectStyles is false, but the AG Charts stylesheet is not loaded. Add ${ENTERPRISE_FILE} to the page.`
+                );
+            });
+
+            it('warns once when the loaded stylesheet is another version', () => {
+                const { warn, create, settle } = setup({
+                    '--ag-charts-css-loaded': '1',
+                    '--ag-charts-css-version': '"1.2.3"',
+                });
+                create();
+                create();
+                settle();
+
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(warn).toHaveBeenCalledWith(
+                    `the loaded AG Charts stylesheet is version 1.2.3, but AG Charts is version ${TEST_VERSION}. Load the stylesheet that matches this version.`
+                );
+            });
+
+            it('checks each shadow root of one document on its own, and a root once', () => {
+                const { rootDocument, warn, create, settle } = setup({});
+                const shadowRoot = () => {
+                    const host = rootDocument.createElement('div');
+                    rootDocument.body.append(host);
+                    const shadow = host.attachShadow({ mode: 'open' });
+                    const outer = rootDocument.createElement('div');
+                    shadow.append(outer);
+                    return outer;
+                };
+                const first = shadowRoot();
+                const second = shadowRoot();
+
+                create(true, undefined, first);
+                create(true, undefined, first);
+                settle();
+                expect(warn).toHaveBeenCalledTimes(1);
+
+                create(true, undefined, second);
+                settle();
+                expect(warn).toHaveBeenCalledTimes(2);
+
+                // The document itself is a third root, with its own check.
+                create();
+                settle();
+                expect(warn).toHaveBeenCalledTimes(3);
+            });
+
+            it.each([
+                { description: 'with skipCss', skipCss: true, connected: true },
+                { description: 'a container that is not connected', skipCss: false, connected: false },
+            ])('never checks $description', ({ skipCss, connected }) => {
+                const { warn, create, settle, getComputedStyle } = setup({}, skipCss);
+                create(connected);
+                settle();
+                expect(warn).not.toHaveBeenCalled();
+                expect(getComputedStyle).not.toHaveBeenCalled();
+            });
+
+            // Wherever the check first sees a connected container, a missing stylesheet ends in one warning. Some of these
+            // charts get no further update on their own (fixed-size sparklines), so the check asks for the re-check.
+            describe.each<[string, (s: ReturnType<typeof setup>) => void | Promise<void>]>([
+                [
+                    'the flush',
+                    ({ rootDocument, create }) => {
+                        const { dm, container } = create(false);
+                        rootDocument.body.append(container);
+                        dm.setDeferring(false);
+                        vi.runAllTimers();
+                    },
+                ],
+                [
+                    'the attach observer',
+                    async ({ rootDocument, create }) => {
+                        const { container } = create(false);
+                        rootDocument.body.append(container);
+                        await Promise.resolve();
+                    },
+                ],
+                [
+                    'the container size callback',
+                    ({ rootDocument, create }) => {
+                        const deliverSize = captureSizeCallbacks();
+                        const { dm, container } = create(false, 'minimal');
+                        flushManager(dm);
+                        rootDocument.body.append(container);
+                        deliverSize({ width: 300, height: 300 });
+                    },
+                ],
+                [
+                    'a move into a connected container',
+                    ({ rootDocument, create }) => {
+                        const { dm } = create(false);
+                        const next = rootDocument.createElement('div');
+                        rootDocument.body.append(next);
+                        dm.setContainer(next);
+                        dm.updateContainer();
+                    },
+                ],
+            ])('when it first sees a connected container in %s', (_name, reach) => {
+                beforeEach(() => vi.useFakeTimers());
+                afterEach(() => vi.useRealTimers());
+
+                it('requests the re-check and warns once', async () => {
+                    const context = setup({});
+                    const refresh = vi.fn();
+                    context.hub.on('chart:request-refresh', refresh);
+
+                    await reach(context);
+                    expect(context.warn).not.toHaveBeenCalled();
+                    expect(refresh).toHaveBeenCalledTimes(1);
+
+                    context.settle();
+                    context.settle();
+                    expect(context.warn).toHaveBeenCalledTimes(1);
+                    expect(context.rootDocument.querySelectorAll('style')).toHaveLength(0);
+                });
+            });
+
+            it('hands the root to another chart when the chart waiting on it is destroyed', () => {
+                const { warn, create, settle } = setup({});
+                create().dm.destroy();
+                create();
+                settle();
+                expect(warn).toHaveBeenCalledTimes(1);
+            });
         });
     });
 });

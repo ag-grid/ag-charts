@@ -10,7 +10,7 @@ import {
 } from '../../aggregateFunctions';
 import type { AggregatePropertyDefinition, GroupedData, PropertyId, Scoped } from '../../dataModel';
 import { DataModel } from '../../dataModel';
-import type { PropertyDefinition } from '../../dataModelTypes';
+import type { DataModelOptions, PropertyDefinition } from '../../dataModelTypes';
 import { DataSet } from '../../dataSet';
 import {
     accumulateGroup as actualAccumulateGroup,
@@ -156,9 +156,14 @@ export function verifyReprocessMatchesBaseline(
     expect(reprocessedNormalized).toEqual(baselineNormalized);
 }
 
-export function basicDataSet<T>(data: T[], scopes = ['test']) {
+/** A DataSet of `data` and the sources map that holds it under each of `scopes`. */
+export function dataSetSources<T>(data: T[], scopes = ['test']) {
     const dataSet = new DataSet(data, testLogger);
-    return new Map([...scopes.map((s) => [s, dataSet] as const)]);
+    return { dataSet, sources: new Map([...scopes.map((s) => [s, dataSet] as const)]) };
+}
+
+export function basicDataSet<T>(data: T[], scopes = ['test']) {
+    return dataSetSources(data, scopes).sources;
 }
 
 export function expectedKeys(expected: unknown[]) {
@@ -209,4 +214,9 @@ export function verifyDomain(
     if (expected.count !== undefined) {
         expect(data.input.count).toBe(expected.count);
     }
+}
+
+// Fixture factories
+export function createDataModel<Grouped extends boolean | undefined = undefined>(opts: DataModelOptions<any, Grouped>) {
+    return new DataModel<any, any, Grouped>(opts, testLogger);
 }

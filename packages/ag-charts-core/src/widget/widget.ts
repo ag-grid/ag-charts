@@ -29,6 +29,8 @@ abstract class WidgetBounds<TElement extends HTMLElement> {
     protected elemContainer?: HTMLDivElement;
     // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes.
     private lastBounds?: Partial<BoxBounds>;
+    // OPTIMIZATION: likewise for the rotation, which `setRotation()` writes. `undefined` until it first writes.
+    protected lastRotation?: { angle: number | undefined; originX: number; originY: number };
 
     constructor(protected readonly elem: TElement) {}
 
@@ -67,6 +69,7 @@ abstract class WidgetBounds<TElement extends HTMLElement> {
         setElementBBox(elemContainer, currentBounds);
         setElementStyles(widget.elem, { width: '100%', height: '100%' });
         widget.invalidateBounds();
+        widget.lastRotation = undefined;
         widget.elem.remove();
         widget.elemContainer = elemContainer;
         widget.elemContainer.replaceChildren(widget.elem);
@@ -94,7 +97,7 @@ export abstract class Widget<
 
     protected abstract destructor(): void;
 
-    private setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
+    protected setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
         name: A,
         value: BaseAttributeTypeMap[A] | undefined
     ) {
@@ -253,7 +256,20 @@ export abstract class Widget<
     }
 
     setAriaCurrent(ariaCurrent: BaseAttributeTypeMap['aria-current'] | undefined) {
-        setAttribute(this.elem, 'aria-current', ariaCurrent);
+        this.setAttributeIfChanged('aria-current', ariaCurrent);
+    }
+
+    /** An empty string stops the `title` being announced as the description. */
+    setAriaDescription(ariaDescription: string | undefined) {
+        if (ariaDescription == null) {
+            this.elem.removeAttribute('aria-description');
+        } else if (this.elem.getAttribute('aria-description') !== ariaDescription) {
+            this.elem.setAttribute('aria-description', ariaDescription);
+        }
+    }
+
+    setAriaPressed(ariaPressed: BaseAttributeTypeMap['aria-pressed'] | undefined) {
+        this.setAttributeIfChanged('aria-pressed', ariaPressed);
     }
 
     setAriaSelected(ariaSelected: BaseAttributeTypeMap['aria-selected'] | undefined) {
@@ -284,6 +300,7 @@ export abstract class Widget<
     /** Positions the element with a CSS `translate()` transform, in CSS pixels, replacing any existing transform. */
     setTranslate(x: number, y: number) {
         this.elem.style.transform = `translate(${x}px, ${y}px)`;
+        this.lastRotation = undefined;
     }
 
     /**
@@ -291,6 +308,16 @@ export abstract class Widget<
      * corner, or removes the rotation when `angle` is `undefined`. Replaces any transform from `setTranslate()`.
      */
     setRotation(angle: number | undefined, originX = 0, originY = 0) {
+        const { lastRotation } = this;
+        if (
+            lastRotation != null &&
+            lastRotation.angle === angle &&
+            (angle == null || (lastRotation.originX === originX && lastRotation.originY === originY))
+        ) {
+            return;
+        }
+        this.lastRotation = { angle, originX, originY };
+
         const { style } = this.elemContainer ?? this.elem;
         if (angle == null) {
             style.removeProperty('transform');

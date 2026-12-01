@@ -28,6 +28,7 @@ import {
     isNumericValue,
     mergeDefaults,
     mergeGlow,
+    restylesStroke,
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
@@ -200,6 +201,7 @@ export abstract class HierarchySeries<
     }
 
     override getChartAriaLabel(caption: string) {
+        if (caption === '') return this.ctx.localeManager.t('ariaAnnounceHierarchyChartWithoutCaption');
         return this.ctx.localeManager.t('ariaAnnounceHierarchyChart', { caption });
     }
 
@@ -704,7 +706,7 @@ export abstract class HierarchySeries<
 
     /**
      * The `shadow` a node casts without an item styler, for the params of one: unset where it casts none.
-     * It is the series' own object, or one cached copy of it without its deprecated `color`, so nothing is allocated per node.
+     * It is the series' own object, or one cached copy of it without its `_fillOpacitySet`, so nothing is allocated per node.
      */
     protected getHierarchyStylerShadow(shadow: NormalisedDropShadowOptions | undefined) {
         return this.toStylerShadow(shadow);
@@ -789,6 +791,21 @@ export abstract class HierarchySeries<
         isLeaf: boolean,
         isHighlight: boolean
     ): FillOptions & StrokeOptions;
+
+    /** The highlight options the items are restyled through. */
+    protected abstract itemHighlight(): { readonly enabled?: boolean } & HierarchyHighlightBuckets<{
+        stroke?: unknown;
+        strokeWidth?: number;
+    }>;
+
+    /** Reads every bucket, as a hovered node's branch and the rest of the chart are restyled apart. */
+    protected override restylesItemStrokes(): boolean {
+        if (this.hasItemStylers()) return true;
+        const { enabled, highlightedItem, highlightedBranch, unhighlightedItem, unhighlightedBranch } =
+            this.itemHighlight();
+        if (!enabled) return false;
+        return [highlightedItem, highlightedBranch, unhighlightedItem, unhighlightedBranch].some(restylesStroke);
+    }
 
     protected dfsFind(datumIndex: number): TNodeClass | undefined {
         const stack: TNodeClass[] = [];

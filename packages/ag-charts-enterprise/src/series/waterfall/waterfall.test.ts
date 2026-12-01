@@ -1692,7 +1692,7 @@ describe('WaterfallSeries', () => {
         });
     });
 
-    it('fills the ag-accessible total with a pattern in the neutral colour', async () => {
+    it('dims the ag-accessible total in the neutral colour and patterns positive/negative', async () => {
         chart = await createStockThemedChart(
             {
                 data: [
@@ -1712,10 +1712,22 @@ describe('WaterfallSeries', () => {
         );
 
         const { item } = getSeriesOptions<{
-            item: { total: { fill: unknown }; negative: { fillOpacity: number } };
+            item: Record<'positive' | 'negative' | 'total', { fill: unknown; fillOpacity: number }>;
         }>(chart);
-        expect(item.total.fill).toMatchObject({ type: 'pattern', pattern: 'forward-slanted-lines', fill: '#606060' });
-        expect(item.negative.fillOpacity).toBe(0.2);
+        expect(item.total.fill).toBe('#606060');
+        expect(item.total.fillOpacity).toBe(0.45);
+        expect(item.positive.fill).toMatchObject({
+            type: 'pattern',
+            pattern: 'forward-slanted-lines',
+            stroke: '#346cae',
+            backgroundFill: '#4884cb',
+        });
+        expect(item.negative.fill).toMatchObject({
+            type: 'pattern',
+            pattern: 'backward-slanted-lines',
+            stroke: '#b81724',
+            backgroundFill: '#d53a3c',
+        });
     });
 });
 

@@ -6,7 +6,7 @@ import type { InsideMarkerFit } from '../geometry/markerLabelRect';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { measureLabelText } from '../rendering/textMeasurer';
 import type { FontOptions } from '../types/text';
-import { fitLabelTextOrOverflowAutoSize, fontWithSize } from './textWrapper';
+import { fitLabelTextOrOverflowAutoSize, fontWithSize, keptCharacters, showsContent } from './textWrapper';
 
 /** Per-render measurement inputs a placed-label series caches once and reuses for every datum. */
 export interface LabelMeasureContext {
@@ -68,6 +68,10 @@ export function measurePlacedLabel(
         return { text: '', width: 0, height: 0 };
     }
     const { text, fontSize } = fitLabelTextOrOverflowAutoSize(labelText, policy, ctx.labelFitOverflow, font);
+    // A bare ellipsis reads as an artefact rather than a label, unless the label must survive.
+    if (text !== labelText && ctx.labelFitOverflow == null && !showsContent(text) && keptCharacters(labelText) > 0) {
+        return { text: '', width: 0, height: 0 };
+    }
     // The context's measurer is bound to the configured font, so a shrunken label measures on its own.
     let { width, height } =
         fontSize == null && font.lineHeight == null && !isArray(text)

@@ -38,6 +38,7 @@ import {
     Group,
     HIDDEN_MARKER_STYLE,
     HOVER_GLOW_PART_DEFAULTS,
+    ItemLabelRefitter,
     LRUCache,
     PointerEvents,
     SERIES_GLOW_OVERLAY_Z_INDEX,
@@ -61,6 +62,7 @@ import {
     mergeGlow,
     nearestSquared,
     resolveLabelAvoidance,
+    restylesStroke,
     without,
 } from 'ag-charts-core';
 import type {
@@ -153,8 +155,8 @@ const MAX_ITEM_CASTS = 16;
 const ITEM_SHADOW_INDEX = 0;
 const ITEM_GLOW_INDEX = 1;
 
-/** The `shadow` an item styler is given: the one the item would cast, with no deprecated `color`. */
-type StylerShadow = Readonly<Omit<NormalisedDropShadowOptions, 'color'>>;
+/** The `shadow` an item styler is given: the one the item would cast, with no `_fillOpacitySet`. */
+type StylerShadow = Readonly<Omit<NormalisedDropShadowOptions, '_fillOpacitySet'>>;
 
 /**
  * The overrides of a shadow that sets some of its fields: a `fill` alone is opaque, and a `fillOpacity` of its own is set.
@@ -497,6 +499,7 @@ export abstract class Series<
         this.inPlaceGlow = undefined;
         this.anySeriesGlow = undefined;
         this.redrawnPass = undefined;
+        this.itemLabelRefit.invalidate();
         this.legendItemName =
             'legendItemName' in options && typeof options.legendItemName === 'string'
                 ? options.legendItemName
@@ -511,6 +514,7 @@ export abstract class Series<
     }
 
     protected onDataChange() {
+        this.itemLabelRefit.invalidate();
         this.nodeDataRefresh = true;
         this.processedDataUpdated = true;
         this._pickNodeCache.clear();
@@ -1272,19 +1276,19 @@ export abstract class Series<
     private stylerShadows?: WeakMap<NormalisedDropShadowOptions, StylerShadow>;
 
     /**
-     * The `shadow` for an item styler's params: unset where it casts none, and with no deprecated `color` or
-     * `_fillOpacitySet`, so that a styler can return, or spread, what it was given. It is the shadow itself where it has
-     * neither, and one cached copy of it otherwise, so nothing is allocated per item.
+     * The `shadow` for an item styler's params: unset where it casts none, and with no `_fillOpacitySet`, so that a
+     * styler can return, or spread, what it was given. It is the shadow itself where it has none, and one cached copy of
+     * it otherwise, so nothing is allocated per item.
      */
     protected toStylerShadow(shadow: NormalisedDropShadowOptions | undefined): StylerShadow | undefined {
         if (!shadow?.enabled) return undefined;
-        if (!('color' in shadow) && !('_fillOpacitySet' in shadow)) return shadow;
+        if (!('_fillOpacitySet' in shadow)) return shadow;
 
         const cache = (this.stylerShadows ??= new WeakMap());
         let stylerShadow = cache.get(shadow);
         if (stylerShadow == null) {
-            const { color, _fillOpacitySet: _stripped, ...rest } = shadow;
-            stylerShadow = { ...rest, fill: rest.fill ?? color };
+            const { _fillOpacitySet: _stripped, ...rest } = shadow;
+            stylerShadow = rest;
             cache.set(shadow, stylerShadow);
         }
         return stylerShadow;
@@ -1914,6 +1918,27 @@ export abstract class Series<
             const { size } = this.getHighlightStyle(false, undefined, state) as { size?: number };
             if (size != null) return true;
         }
+        return false;
+    }
+
+    /** Whether state can draw an item with a stroke other than its resting one: a styler, selection or a highlight stroke. */
+    protected restylesItemStrokes(): boolean {
+        if (this.hasItemStylers()) return true;
+        if (!this.isHighlightEnabled()) return false;
+        for (const state of highlightStates) {
+            if (restylesStroke(this.getHighlightStyle(false, undefined, state))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether in-item labels re-fit to the stroke state draws their items with, and the insets and drawn styles a
+     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and a state restrokes items.
+     */
+    protected readonly itemLabelRefit = new ItemLabelRefitter(() => this.hasItemLabels() && this.restylesItemStrokes());
+
+    /** Whether the series draws labels inside its items that fit to their item's edges. */
+    protected hasItemLabels(): boolean {
         return false;
     }
 

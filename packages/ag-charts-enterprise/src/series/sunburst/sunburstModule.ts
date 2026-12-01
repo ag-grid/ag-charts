@@ -7,6 +7,7 @@ import {
     LABEL_BOXING_DEFAULTS,
     NEUTRAL_GLOW_THEME_DEFAULTS,
     SERIES_INTERACTION_THEME_DEFAULTS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
@@ -34,7 +35,7 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             $applyCycle: [{ $palette: 'strokes' }],
         },
         colorScale: {
-            fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'divergingColors' }] },
+            fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },
             mode: 'continuous',
         },
         tooltip: SERIES_TOOLTIP_THEME,
@@ -53,20 +54,19 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             color: { $ref: 'chartBackgroundColor' },
             truncate: true,
-            wrapping: 'never',
+            wrapping: 'on-space',
             spacing: 2,
         },
         secondaryLabel: {
             ...LABEL_BOXING_DEFAULTS,
             enabled: true,
             fontFamily: { $ref: 'seriesLabelFontFamily' },
-            fontSize: { $rem: [FONT_SIZE_RATIO.SMALLEST, 'seriesLabelFontSize'] },
+            fontSize: { $rem: [FONT_SIZE_RATIO.SMALLER, 'seriesLabelFontSize'] },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
-            minimumFontSize: { $rem: [7 / BASE_FONT_SIZE, 'seriesLabelFontSize'] },
+            minimumFontSize: { $rem: [9 / BASE_FONT_SIZE, 'seriesLabelFontSize'] },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             color: { $ref: 'chartBackgroundColor' },
-            truncate: true,
-            wrapping: 'never',
+            ...SERIES_LABEL_FIT_DEFAULTS,
         },
         innerLabels: {
             $apply: {
@@ -80,7 +80,7 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
             },
         },
         gap: 2,
-        padding: 3,
+        padding: 2,
         glow: NEUTRAL_GLOW_THEME_DEFAULTS,
         highlight: withFollowedGlowThemeDefaults(
             {

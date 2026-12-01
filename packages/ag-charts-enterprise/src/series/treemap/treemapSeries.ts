@@ -19,6 +19,8 @@ import {
     type FittedLabelStack,
     type FontOptions,
     Group,
+    type ItemLabelInsets,
+    type ItemLabelSource,
     type LabelFit,
     type LabelFitDescriptor,
     type NormalisedAutoSizedSecondaryLabelOptions,
@@ -44,17 +46,22 @@ import {
     drawnLineHeight,
     findDiscreteColorBinLabel,
     findLargestFittingFontSize,
+    fitLabelStack,
     fitLabelText,
     fontWithSize,
     formatValue,
+    insetItemRect,
     isErased,
     isGradientFill,
     isNumberEqual,
+    itemLabelInset,
+    itemLabelRoom,
     lineHeightAtSize,
     measureLabelText,
     mergeDefaults,
     mergeGlow,
     readDatumKey,
+    refitItemLabelNode,
     resolveMinimumFontSize,
     resolveTextAlign,
     toPlainText,
@@ -92,7 +99,9 @@ interface GroupTitle {
     text: string;
     fontSize: number;
     labelHeight: number;
+    /** The glyph's band; the header drawn around it adds {@link box}. */
     bandHeight: number;
+    box: Required<PaddingOptions>;
 }
 
 type TreemapLabelOptions = NormalisedAutoSizedSecondaryLabelOptions<AgTreemapSeriesLabelFormatterParams> & {
@@ -106,6 +115,8 @@ interface TreemapPlacedLabelDatum extends PointLabelDatum {
     readonly tags: readonly TextNodeTag[];
     /** The room inside the tile or group header the label is placed in. */
     readonly room: BoxBounds;
+    /** Set when a state restyles the tiles' strokes, so their labels re-fit to the stroke drawn. */
+    readonly insets?: ItemLabelInsets;
 }
 
 interface TreemapLabelCandidate extends PositionedLabelCandidate {
@@ -163,6 +174,7 @@ interface LabelLayout {
     verticalAlign: VerticalAlign;
     x: number;
     y: number;
+    itemRoom?: ItemLabelSource;
 }
 
 enum TextNodeTag {
@@ -238,24 +250,30 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const cached = node.groupTitle;
         if (cached?.width === bbox.width && cached.height === bbox.height) return cached.title;
 
-        const title = this.fitGroupTitle(labelValue, bbox, padding);
+        const box = this.styledLabel(node, this.options.group.label, TextNodeTag.Primary).box;
+        const title = this.fitGroupTitle(labelValue, bbox, padding, box);
         node.groupTitle = { width: bbox.width, height: bbox.height, title };
         return title;
     }
 
-    private fitGroupTitle(labelValue: string, bbox: BBox, padding: number): GroupTitle | undefined {
+    private fitGroupTitle(
+        labelValue: string,
+        bbox: BBox,
+        padding: number,
+        box: Required<PaddingOptions>
+    ): GroupTitle | undefined {
         const heightRatioThreshold = 3;
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
         const { fontSize, maxHeight = Infinity } = label;
         const floorFontSize = resolveMinimumFontSize(label.minimumFontSize, fontSize);
         const heightCap = bbox.height / heightRatioThreshold;
         if (floorFontSize > bbox.width / heightRatioThreshold || floorFontSize > heightCap) return;
 
-        const width = Math.min(bbox.width - 2 * padding, label.maxWidth ?? Infinity);
+        const width = Math.min(bbox.width - 2 * padding - box.left - box.right, label.maxWidth ?? Infinity);
         // One line at the floor size always fits, however small the one-third cap.
         const floorLineHeight = drawnLineHeight(fontWithSize(label, floorFontSize));
-        const height = Math.min(maxHeight, Math.max(heightCap, floorLineHeight));
-        const { policy, fitOverflow } = labelFitDescriptor(labelValue, label, width);
+        const height = Math.min(maxHeight, Math.max(heightCap - boxHeightOf(box), floorLineHeight));
+        const { policy, fitOverflow } = labelFitDescriptor(labelValue, label, width, box);
         const bounded = { ...policy, maxWidth: width, maxHeight: height };
         const fitAt = (size: number, fit: LabelFit) => {
             const font = fontWithSize(label, size);
@@ -279,13 +297,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             label
         );
         const bandHeight = Math.max(labelHeight, Math.min(Math.max(natural.height, fontSize), height));
-        return { ...fitted, bandHeight };
-    }
-
-    /** Group headers are a single line that truncates unless the user configures their fit. */
-    private groupLabelOptions(): TreemapLabelOptions {
-        const { label } = this.options.group;
-        return { ...label, wrapping: label.wrapping ?? 'never', truncate: label.truncate ?? true };
+        return { ...fitted, bandHeight, box };
     }
 
     private getNodePadding(node: TreemapNode, bbox: BBox) {
@@ -301,7 +313,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             label: { spacing },
         } = this.options.group;
         const title = this.groupTitle(node, bbox);
-        const titleHeight = title == null ? 0 : title.bandHeight + spacing;
+        const titleHeight = title == null ? 0 : title.bandHeight + boxHeightOf(title.box) + spacing;
 
         return {
             top: padding + titleHeight,
@@ -996,7 +1008,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             }
             const labelPath = this.labelPath(isLeaf, tag);
 
-            const { opacity: highlightOpacity } = this.getItemStyle(node, isLeaf, highlighted) ?? {};
+            const itemStyle = this.getItemStyle(node, isLeaf, highlighted);
 
             const params = this.labelFormatterParams(node);
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
@@ -1007,13 +1019,16 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             text.fontStyle = label.fontStyle;
             text.fontFamily = label.fontFamily;
             text.fontWeight = label.fontWeight;
-            text.fillOpacity = highlightOpacity ?? 1;
+            text.fillOpacity = itemStyle.opacity ?? 1;
             text.fill = style.color;
             text.setBoxing(style);
             text.textAlign = label.textAlign;
             text.textBaseline = label.verticalAlign;
             text.x = label.x;
             text.y = label.y;
+            if (label.itemRoom != null) {
+                refitItemLabelNode(text, label.itemRoom, itemStyle.stroke, itemStyle.strokeWidth, style);
+            }
             text.visible = true;
 
             text.zIndex = 1;
@@ -1051,19 +1066,17 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const blocks = labelPairBlocks(primary, secondary);
         const tags = pairTags(primary, secondary);
 
-        const { padding } = tile;
-        const room = {
-            x: bbox.x + padding,
-            y: bbox.y + padding,
-            width: Math.max(0, bbox.width - 2 * padding),
-            height: Math.max(0, bbox.height - 2 * padding),
-        };
+        const stroke = tile.stroke ?? cycledValue(this.options.strokes, node.path?.[0] ?? 0);
+        const room = insetItemRect(bbox, itemLabelInset(tile.padding, stroke, tile.strokeWidth));
         const alwaysShow = blocks.some(({ fit }) => fit.fitOverflow != null);
         const { threshold } = (primary == null ? tile.secondaryLabel : tile.label).collision ?? {};
-        return this.placedLabelDatum(node, lead, room, tags, alwaysShow, threshold, {
+        // A stack measures its own drawn boxes, so its room is not inset by them.
+        const datum = this.placedLabelDatum(node, lead, room, NO_PADDING, tags, alwaysShow, threshold, {
             blocks,
             spacing: tile.label.spacing,
         });
+        const insets = this.itemLabelRefit.insets(tile.padding, stroke, tile.strokeWidth);
+        return insets == null ? datum : { ...datum, insets };
     }
 
     private groupLabelDatum(node: TreemapNode): TreemapPlacedLabelDatum | undefined {
@@ -1072,12 +1085,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const title = this.groupTitle(node, bbox);
         if (title == null) return;
         const { padding } = this.options.group;
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
+        const { box } = title;
+        const boxWidth = box.left + box.right;
         const room = {
             x: bbox.x + padding,
             y: bbox.y + padding,
-            width: Math.max(0, Math.min(bbox.width - 2 * padding, label.maxWidth ?? Infinity)),
-            height: title.bandHeight,
+            width: Math.max(0, Math.min(bbox.width - 2 * padding, (label.maxWidth ?? Infinity) + boxWidth)),
+            height: title.bandHeight + boxHeightOf(box),
         };
         // The series sized the title to its band, so the engine only places it.
         const sized = {
@@ -1086,20 +1101,16 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             lineHeight: lineHeightAtSize(label, title.fontSize),
             minimumFontSize: title.fontSize,
         };
-        const fit = labelFitDescriptor(
-            title.text,
-            sized,
-            room.width,
-            this.styledLabel(node, label, TextNodeTag.Primary).box
-        );
+        const fit = labelFitDescriptor(title.text, sized, Math.max(0, room.width - boxWidth), box);
         const { alwaysShow = false, threshold } = label.collision ?? {};
-        return this.placedLabelDatum(node, fit, room, [TextNodeTag.Primary], alwaysShow, threshold);
+        return this.placedLabelDatum(node, fit, room, box, [TextNodeTag.Primary], alwaysShow, threshold);
     }
 
     private placedLabelDatum(
         node: TreemapNode,
         fit: LabelFitDescriptor,
         room: BoxBounds,
+        box: Required<PaddingOptions>,
         tags: TextNodeTag[],
         alwaysShow: boolean,
         threshold: number | undefined,
@@ -1108,9 +1119,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const isLeaf = node.children.length === 0;
         const { textAlign, verticalAlign } = isLeaf ? this.options.tile.label : this.options.group.label;
         const resolvedAlign = resolveTextAlign(textAlign, this.ctx.domManager.isRtl);
+        // The glyph hangs off an anchor inset by its drawn box, so the box stays within the room.
+        const container = {
+            width: Math.max(0, room.width - box.left - box.right),
+            height: Math.max(0, room.height - boxHeightOf(box)),
+        };
         const anchor: OrientationAnchor = {
-            x: room.x + room.width * (textAlignFactors[resolvedAlign] ?? 0.5),
-            y: room.y + room.height * (verticalAlignFactors[verticalAlign] ?? 0.5),
+            x: room.x + box.left + container.width * (textAlignFactors[resolvedAlign] ?? 0.5),
+            y: room.y + box.top + container.height * (verticalAlignFactors[verticalAlign] ?? 0.5),
             textAlign: resolvedAlign,
             textBaseline: verticalAlign,
         };
@@ -1119,8 +1135,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             box: { x: anchor.x - width / 2, y: anchor.y - height / 2, width, height },
             region: room,
             anchor,
-            // A stack measures its own drawn boxes, and a group title's band is sized to its glyph alone.
-            fitTo: { container: room, anchor, padding: NO_PADDING },
+            fitTo: { container, anchor, padding: box },
         };
         return {
             point: { x: 0, y: 0, size: 0 },
@@ -1149,14 +1164,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             if (datum.stack == null) {
                 this.writeGroupTitle(datum, placedLabel);
             } else if (placedLabel.stack != null) {
-                this.writeTileLabels(datum, placedLabel.stack);
+                this.writeTileLabels(datum, placedLabel.stack, placedLabel);
             }
         }
         this.updateLabelNodes();
     }
 
     private writeGroupTitle({ node, fit }: TreemapPlacedLabelDatum, placed: PlacedLabel<unknown>) {
-        const label = this.groupLabelOptions();
+        const label = this.options.group.label;
         const { anchor } = placed.candidate as TreemapLabelCandidate;
         node.label = this.labelLayout(
             label,
@@ -1168,11 +1183,60 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         );
     }
 
+    private writeTileLabels(datum: TreemapPlacedLabelDatum, stack: FittedLabelStack, placed: PlacedLabel<unknown>) {
+        const { node, room, tags, stack: labelStack, insets } = datum;
+        const layouts = this.tileLabelLayouts(datum, room, stack);
+        if (insets != null && labelStack != null && node.bbox != null) {
+            const { bbox } = node;
+            let refitted: { inset: number; layouts: (LabelLayout | undefined)[] } | undefined;
+            const { shrunkTo } = placed;
+            const { anchor } = placed.candidate as TreemapLabelCandidate;
+            // The stack re-fits as one to the tile held further in, never past the room a collision shrank it into.
+            const refitStack = (inset: number) => {
+                if (refitted?.inset !== inset) {
+                    const inner = insetItemRect(bbox, inset);
+                    let container: { width: number; height: number } = inner;
+                    if (shrunkTo != null) {
+                        // Pinned at its aligned edge or centre, a shrunk stack gives up only what an aligned edge takes.
+                        const delta = inset - insets.inset;
+                        const alongX = anchor.textAlign === 'center' ? 0 : delta;
+                        const alongY = anchor.textBaseline === 'middle' ? 0 : delta;
+                        container = {
+                            width: Math.max(0, Math.min(inner.width, shrunkTo.width - alongX)),
+                            height: Math.max(0, Math.min(inner.height, shrunkTo.height - alongY)),
+                        };
+                    }
+                    const fitted = fitLabelStack(labelStack, container);
+                    refitted = { inset, layouts: fitted == null ? [] : this.tileLabelLayouts(datum, inner, fitted) };
+                }
+                return refitted.layouts;
+            };
+            for (const [index, layout] of layouts.entries()) {
+                if (layout == null) continue;
+                const { text, policy } = labelStack.blocks[index].fit;
+                const itemRoom: ItemLabelSource = itemLabelRoom(insets, text, policy, 0, 0);
+                itemRoom.refit = (inset) => refitStack(inset)[index];
+                layout.itemRoom = itemRoom;
+            }
+        }
+        for (const [index, tag] of tags.entries()) {
+            if (tag === TextNodeTag.Primary) {
+                node.label = layouts[index];
+            } else {
+                node.secondaryLabel = layouts[index];
+            }
+        }
+    }
+
     /**
-     * Lays the fitted blocks out within the tile: each block aligns on its own `verticalAlign`, and a pair
-     * that shares an alignment, or overflows the tile, is kept together as one block.
+     * Lays the fitted blocks out within `room`: each block aligns on its own `verticalAlign`, and a pair
+     * that shares an alignment, or overflows the room, is kept together as one block.
      */
-    private writeTileLabels({ node, room, tags, stack: labelStack }: TreemapPlacedLabelDatum, stack: FittedLabelStack) {
+    private tileLabelLayouts(
+        { tags, stack: labelStack }: TreemapPlacedLabelDatum,
+        room: BoxBounds,
+        stack: FittedLabelStack
+    ): (LabelLayout | undefined)[] {
         const { tile } = this.options;
         const { spacing } = tile.label;
         const blocks = tags.map((tag, index) => {
@@ -1206,21 +1270,17 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         }
 
         const isRtl = this.ctx.domManager.isRtl;
-        const write = (block: (typeof blocks)[number], boxCentreY: number) => {
-            if (block == null) return;
-            const { fitted, props, font, padding, tag } = block;
-            const factor = textAlignFactors[resolveTextAlign(props.textAlign, isRtl)] ?? 0.5;
-            const x = room.x + padding.left + (room.width - padding.left - padding.right) * factor;
+        const layout = (block: (typeof blocks)[number], boxCentreY: number) => {
+            if (block == null) return undefined;
+            const { fitted, props, font, padding } = block;
+            const textAlign = resolveTextAlign(props.textAlign, isRtl);
+            const factor = textAlignFactors[textAlign] ?? 0.5;
+            const width = room.width - padding.left - padding.right;
+            const x = room.x + padding.left + width * factor;
             const y = boxCentreY + (padding.top - padding.bottom) * 0.5;
-            const layout = this.labelLayout(props, fitted.text, fitted.fontSize, x, y, 'middle', font);
-            if (tag === TextNodeTag.Primary) {
-                node.label = layout;
-            } else {
-                node.secondaryLabel = layout;
-            }
+            return this.labelLayout(props, fitted.text, fitted.fontSize, x, y, 'middle', font);
         };
-        write(first, firstY);
-        write(second, secondY);
+        return [layout(first, firstY), layout(second, secondY)];
     }
 
     private labelLayout(
@@ -1528,6 +1588,16 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     protected computeFocusBounds(node: Rect): BBox | undefined {
         return Transformable.toCanvas(this.contentGroup, node.getBBox());
+    }
+
+    /** Tiles are restyled through `tile.highlight` rather than the series' own `highlight`. */
+    protected override itemHighlight() {
+        return this.options.tile.highlight;
+    }
+
+    protected override hasItemLabels(): boolean {
+        const { label, secondaryLabel } = this.options.tile;
+        return label.enabled || secondaryLabel.enabled;
     }
 
     protected override hasItemStylers(): boolean {

@@ -1,7 +1,7 @@
 import type {
     AgCartesianChartOptions,
     AgChartAllThemeParams,
-    AgChartLabelFitOptions,
+    AgChartLabelCollisionPlacement,
     AgChartLabelPlacementStyleOptions,
     AgGlowOptions,
     AgHighlightOptions,
@@ -547,6 +547,12 @@ export const LABEL_BOXING_TOP_LEVEL_DEFAULTS: WithThemeParams<LabelBoxOptions> =
     cornerRadius: { $ref: 'seriesLabelBorderRadius' },
 };
 
+/** Series label text fit: wrap on spaces and hide rather than truncate what still does not fit. */
+export const SERIES_LABEL_FIT_DEFAULTS = { wrapping: 'on-space', truncate: false } as const;
+
+/** `label.placement` preference order for labels beside a marker. */
+export const MARKER_LABEL_PLACEMENTS: AgChartLabelCollisionPlacement[] = ['top', 'bottom', 'right', 'left'];
+
 /**
  * Per-placement `border.enabled` default, applying only where the placement styles no border of its
  * own — any other border property set on a placement auto-enables it, whatever the top level says.
@@ -569,67 +575,10 @@ export const LABEL_PLACEMENT_STYLE_DEFAULTS = (
     fill: { $if: [{ $isUserOption: '../fill' }, undefined, seriesLabelBackground(placement)] },
 });
 
-/**
- * Setting any one of `maxWidth`, `maxHeight`, `wrapping`, `truncate`, `minimumFontSize` or an
- * array-valued `placement`/`orientation` opts the label into overflow management, so the unset ones
- * resolve to a coherent set rather than leaving the label to overflow untouched. These are theme
- * defaults, so an explicit user value on any of them still wins.
- *
- * `wrapping` and `truncate` trigger off each other by presence rather than by value; reading either
- * by value would form a dependency cycle.
- */
-export const LABEL_OVERFLOW_DEFAULTS: WithThemeParams<AgChartLabelFitOptions> = {
-    wrapping: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './truncate', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            'on-space',
-            undefined,
-        ],
-    },
-    truncate: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './wrapping', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            true,
-            undefined,
-        ],
-    },
-};
-
-/** Counterpart to {@link LABEL_OVERFLOW_DEFAULTS}, assigned to `label.collision.alwaysShow` one level deeper. */
-export const LABEL_OVERFLOW_ALWAYS_SHOW: Operation = {
-    $if: [
-        {
-            $or: [
-                {
-                    $isUserOption: [
-                        ['../maxWidth', '../maxHeight', '../wrapping', '../truncate', '../minimumFontSize'],
-                    ],
-                },
-                { $isType: [{ $path: '../placement' }, 'array'] },
-                { $isType: [{ $path: '../orientation' }, 'array'] },
-            ],
-        },
-        false,
-        true,
-    ],
-};
-
 /** `label.collision` for bar-like series, whose labels must also avoid other series' bars. */
 export const BAR_LABEL_COLLISION_THEME = {
     threshold: 4,
-    alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW,
+    alwaysShow: false,
     collideWith: { shapes: false },
 };
 
@@ -698,6 +647,12 @@ export const STROKE_STYLE_THEME_DEFAULTS = {
     lineDashOffset: 0,
 };
 
+/** Default distance an in-item label keeps from its item's edges, whatever option a series reads it from. */
+export const ITEM_PADDING_DEFAULT = 2;
+
+/** `itemPadding` theme default, spread by every series that draws labels inside its items. */
+export const ITEM_PADDING_THEME_DEFAULTS = { itemPadding: ITEM_PADDING_DEFAULT };
+
 /** A series stroke's `lineDash` default: the palette's pattern at the series index. */
 export const PALETTE_LINE_DASH_THEME_DEFAULT = lineDashThemeDefault({ $palette: 'lineDash' });
 
@@ -713,8 +668,8 @@ export const FONT_THEME_DEFAULTS = {
 } as const;
 
 /**
- * A user `color` is the shadow's `fill`. The fallback opacity goes with the fallback `fill` alone.
- * `_fillOpacitySet` is true for a user `fillOpacity`, and a `fill` or `color` alone leaves it at `fallbackFillOpacitySet`.
+ * The fallback opacity goes with the fallback `fill` alone.
+ * `_fillOpacitySet` is true for a user `fillOpacity`, and a `fill` alone leaves it at `fallbackFillOpacitySet`.
  */
 function shadowFillTheme(
     fallbackFill: Operation | string,
@@ -722,18 +677,18 @@ function shadowFillTheme(
     fallbackFillOpacitySet?: Operation
 ) {
     return {
-        fill: { $isUserOption: ['./color', { $path: './color' }, fallbackFill] },
-        fillOpacity: { $isUserOption: [['./color', './fill'], 1, fallbackFillOpacity] },
+        fill: fallbackFill,
+        fillOpacity: { $isUserOption: ['./fill', 1, fallbackFillOpacity] },
         _fillOpacitySet: {
             $isUserOption: [
                 './fillOpacity',
                 true,
                 fallbackFillOpacitySet == null
                     ? undefined
-                    : { $isUserOption: [['./color', './fill'], undefined, fallbackFillOpacitySet] },
+                    : { $isUserOption: ['./fill', undefined, fallbackFillOpacitySet] },
             ],
         },
-    } as const satisfies Record<string, Operation>;
+    } as const satisfies Record<string, Operation | string>;
 }
 
 /**
@@ -1094,6 +1049,15 @@ export const SERIES_SELECTION_THEME = seriesSelectionTheme(0.5);
 
 export const MARKER_SERIES_SELECTION_THEME = seriesSelectionTheme(0.3);
 
+/** A floating legend is filled by default; one that is not floating is only once `legendBackgroundColor` is set. */
+export const LEGEND_BACKGROUND_FILL: Operation = {
+    $if: [
+        { $or: [{ $path: ['./position/floating', false] }, { $isUserParam: 'legendBackgroundColor' }] },
+        { $ref: 'legendBackgroundColor' },
+        'transparent',
+    ],
+};
+
 export const LEGEND_CONTAINER_THEME: any = {
     border: {
         enabled: { $isType: [{ $ref: 'legendBorder' }, 'boolean', { $ref: 'legendBorder' }, true] },
@@ -1107,7 +1071,11 @@ export const LEGEND_CONTAINER_THEME: any = {
     padding: {
         $if: [
             {
-                $or: [{ $eq: [{ $path: './border/enabled' }, true] }, { $isUserOption: ['./fill', true, false] }],
+                $or: [
+                    { $eq: [{ $path: './border/enabled' }, true] },
+                    { $isUserOption: ['./fill', true, false] },
+                    { $isUserParam: 'legendBackgroundColor' },
+                ],
             },
             { $ref: 'legendPadding' },
             0,

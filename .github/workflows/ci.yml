@@ -47,8 +47,6 @@ env:
     # A clean_checkout run must re-execute tasks: cached results would replay in every job that
     # restores the Nx cache, and init is the only job that cache_mode turns off.
     NX_SKIP_NX_CACHE: ${{ github.event.inputs.clean_checkout == 'true' && 'true' || 'false' }}
-    NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-    NX_BRANCH: ${{ github.ref }}
     NX_COMMAND_TYPE: ${{ github.event.inputs.nx_command }}
     BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
     AG_LIBRARY: charts
@@ -183,6 +181,12 @@ jobs:
             # verify deliberately — keeps the full six-variant sweep. Must stay in step with the e2e
             # job below.
             AG_E2E_FRAMEWORKS: ${{ github.event_name != 'pull_request' && 'vanilla,typescript,reactFunctional,reactFunctionalTs,angular,vue3' || 'vanilla' }}
+            # Nx evicts the least recently read cache entries above this size, in place of the tidy
+            # step's full reset. An env var rather than nx.json maxCacheSize, so it applies only to
+            # this job (the only one that saves the Nx cache) and not to developer machines. Nx
+            # counts output bytes, not `du`. Keep it above one run's working set plus the previous
+            # run's entries (~2.3GB in Dec 2026); see the logged size at the end of this job.
+            NX_MAX_CACHE_SIZE: 3GB
         outputs:
             nx_base: ${{ steps.setup.outputs.base }}
             test_count: ${{ steps.matrix.outputs.test_count }}
@@ -218,9 +222,9 @@ jobs:
               with:
                   cache_mode: ${{ github.event.inputs.clean_checkout == 'true' && 'off' || 'rw' }}
                   free_disk_space: false
-                  # Above a clean baseline on disk (~1.7GB restored from latest), so PR runs reuse it
-                  # instead of always resetting. It compresses to ~100MB when stored.
-                  tidy_nx_cache_pr_threshold_mb: 2560
+                  # NX_MAX_CACHE_SIZE above bounds the cache instead: the tidy step's hard-coded 1GB
+                  # limit for latest reset the whole cache on every push.
+                  tidy_nx_cache: false
                   # PRs restore from the entry latest saved; saving their own would use ~260MB of the
                   # shared 10GB quota each time the lockfile changes.
                   save_yarn_cache: ${{ github.event_name == 'push' }}
@@ -287,6 +291,7 @@ jobs:
                   # A PR that changes only the website runs the specs it can break. Pushes and manual
                   # runs always run everything, and so does any PR the script cannot classify.
                   e2e_specs_file="${RUNNER_TEMP}/e2e-specs.txt"
+                  e2e_list_file="${RUNNER_TEMP}/e2e-list.json"
                   e2e_cross_browser=true
                   e2e_list_args=()
                   e2e_assign_args=()
@@ -313,6 +318,9 @@ jobs:
                   fi
                   if [[ ${e2e_nx_count} -gt 0 && ${e2e_scoped_empty} == false ]] ; then
                     e2e_count=$(cd packages/ag-charts-website/ ; npx playwright test --list "${e2e_list_args[@]}" | grep -v '!!!SKIPPED!!!' | wc -l)
+                    # Per-file test counts for the shard plan. The text list above names the file that
+                    # calls test(), a shared helper for generated specs, so this needs the JSON list.
+                    (cd packages/ag-charts-website/ ; npx playwright test --list --reporter=json "${e2e_list_args[@]}" > "${e2e_list_file}") || true
                   else
                     e2e_count=0
                   fi
@@ -357,6 +365,7 @@ jobs:
                     --count ${e2e_count} \
                     --timings packages/ag-charts-website/e2e/${e2e_timings} \
                     --test-dir packages/ag-charts-website/e2e \
+                    --test-list "${e2e_list_file}" \
                     "${e2e_assign_args[@]}")
                   echo "e2e_matrix=${e2e_matrix}" >> $GITHUB_OUTPUT
                   echo "e2e_count=${e2e_count}" >> $GITHUB_OUTPUT
@@ -426,6 +435,11 @@ jobs:
                       packages/ag-charts-website/e2e/generated/
                       packages/ag-charts-demos/seeds/*/*/dist/
                       !packages/*/dist/**/*.map
+
+            # The size Setup's post step saves, for retuning NX_MAX_CACHE_SIZE.
+            - name: Log Nx cache size
+              if: always()
+              run: if [[ -d .nx/cache ]] ; then du -sm .nx/cache ; fi
 
     lint:
         runs-on: ubuntu-24.04
@@ -1410,13 +1424,13 @@ jobs:
                       reports/
                       packages/ag-charts-website/**/__scene_snapshots__/*
 
-    # Report-only axe-core accessibility scan of docs examples (e2e/a11y-axe.spec.ts). A job of its
-    # own so the PR carries the whole report in one artefact, rather than it landing on whichever
-    # `e2e` shard picked up the spec; the main config testIgnores the spec for that reason. The scan
-    # never fails on findings, and this job is not in the result-gating `needs` lists.
+    # axe-core accessibility scan of docs examples (e2e/a11y-axe.spec.ts). A job of its own so the PR
+    # carries the whole report in one artefact, rather than it landing on whichever `e2e` shard picked
+    # up the spec; the main config testIgnores the spec for that reason. The scan fails on a violation
+    # not in e2e/a11y/axe-allowlist.json (scan errors do not fail it), and `report` gates on this job.
     e2e_a11y:
         runs-on: ubuntu-latest
-        name: E2E Accessibility Report
+        name: E2E Accessibility Scan
         permissions:
             contents: read
             packages: read
@@ -1897,6 +1911,7 @@ jobs:
                 test,
                 e2e,
                 e2e_cross_browser,
+                e2e_a11y,
                 demos_e2e,
                 sonarqube,
                 fw_pkg_test,
@@ -2021,6 +2036,8 @@ jobs:
                     WORKFLOW_STATUS="failure"
                   elif [ "${{ needs.e2e_cross_browser.result }}" == "failure" ] ; then
                     WORKFLOW_STATUS="failure"
+                  elif [ "${{ needs.e2e_a11y.result }}" == "failure" ] ; then
+                    WORKFLOW_STATUS="failure"
                   elif [ "${{ needs.demos_e2e.result }}" == "failure" ] ; then
                     WORKFLOW_STATUS="failure"
                   elif [ "${{ needs.fw_pkg_test.result }}" == "failure" ] ; then
@@ -2114,6 +2131,7 @@ jobs:
                   SSH_PRIVATE_KEY: |
                       ${{ secrets.STAGING_SSH_KEY }}
                   SSH_HOST: ${{ secrets.STAGING_HOST }}
+                  SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
                   SSH_USER: ubuntu
                   SSH_KEY_LOCATION: ${{ github.workspace }}/staging.pem
                   WWW_ROOT_DIR: ${{ vars.WWW_ROOT_DIR }}
@@ -2296,6 +2314,7 @@ jobs:
                   TEST_RESULT: ${{ needs.test.result }}
                   E2E_RESULT: ${{ needs.e2e.result }}
                   E2E_CROSS_BROWSER_RESULT: ${{ needs.e2e_cross_browser.result }}
+                  E2E_A11Y_RESULT: ${{ needs.e2e_a11y.result }}
                   DEMOS_E2E_RESULT: ${{ needs.demos_e2e.result }}
                   FW_PKG_RESULT: ${{ needs.fw_pkg_test.result }}
                   PLAYWRIGHT_RESULT: ${{ needs.playwright_image.result }}
@@ -2319,6 +2338,7 @@ jobs:
                   [[ "$TEST_RESULT" == "failure" ]] && LINES+=("• Test")
                   [[ "$E2E_RESULT" == "failure" ]] && LINES+=("• E2E")
                   [[ "$E2E_CROSS_BROWSER_RESULT" == "failure" ]] && LINES+=("• E2E Cross-Browser")
+                  [[ "$E2E_A11Y_RESULT" == "failure" ]] && LINES+=("• E2E Accessibility")
                   [[ "$DEMOS_E2E_RESULT" == "failure" ]] && LINES+=("• Demos E2E")
                   [[ "$FW_PKG_RESULT" == "failure" ]] && LINES+=("• FW Pkg")
                   [[ "$PLAYWRIGHT_RESULT" == "failure" ]] && LINES+=("• Playwright Image")

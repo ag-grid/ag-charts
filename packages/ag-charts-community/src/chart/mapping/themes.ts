@@ -5,6 +5,8 @@ import {
     type ModuleScope,
     type OptionsDefs,
     ambientLogger,
+    and,
+    arrayLength,
     arrayOf,
     boolean,
     color,
@@ -40,6 +42,8 @@ import type {
 
 import { themeOverridesOptionsDefs } from '../factory/themeOverridesOptionsDefs';
 import { AccessibleDark } from '../themes/accessibleDark';
+import { AccessibleFinancialDark } from '../themes/accessibleFinancialDark';
+import { AccessibleFinancialLight } from '../themes/accessibleFinancialLight';
 import { AccessibleLight } from '../themes/accessibleLight';
 import { ChartTheme } from '../themes/chartTheme';
 import { DarkTheme } from '../themes/darkTheme';
@@ -108,6 +112,9 @@ export const themes: ThemeMap = {
     'ag-accessible-dark': memoizeByRegistry(
         (presetName, moduleRegistry) => new AccessibleDark({}, presetName, moduleRegistry)
     ),
+    'ag-accessible-financial-dark': memoizeByRegistry(
+        (presetName, moduleRegistry) => new AccessibleFinancialDark({}, presetName, moduleRegistry)
+    ),
 
     // lightThemes,
     'ag-default': lightTheme,
@@ -122,6 +129,9 @@ export const themes: ThemeMap = {
     ),
     'ag-accessible': memoizeByRegistry(
         (presetName, moduleRegistry) => new AccessibleLight({}, presetName, moduleRegistry)
+    ),
+    'ag-accessible-financial': memoizeByRegistry(
+        (presetName, moduleRegistry) => new AccessibleFinancialLight({}, presetName, moduleRegistry)
     ),
 };
 
@@ -353,6 +363,7 @@ const themeOptionsBaseDef: OptionsDefs<AgChartTheme> = {
         crosshairLabelTextColor: colorOrRefNoOperator,
         crosshairLabelVerticalPadding: positiveNumber,
 
+        legendBackgroundColor: colorOrRefNoOperator,
         legendBorder: or(boolean, themeParamBorder),
         legendBorderRadius: positiveNumber,
         legendItemHorizontalPadding: positiveNumber,
@@ -414,6 +425,7 @@ const themeOptionsBaseDef: OptionsDefs<AgChartTheme> = {
         strokes: arrayOf(color),
         markerShapes: arrayOf(shapeValidator),
         lineDashes: arrayOf(lineDash),
+        colorScaleFills: and(arrayLength(2), arrayOf(color)),
         up: { fill: or(color, gradientStrict), stroke: color },
         down: { fill: or(color, gradientStrict), stroke: color },
         neutral: { fill: or(color, gradientStrict), stroke: color },
@@ -434,7 +446,9 @@ const themeNameValidator = union(
     'ag-financial',
     'ag-financial-dark',
     'ag-accessible',
-    'ag-accessible-dark'
+    'ag-accessible-dark',
+    'ag-accessible-financial',
+    'ag-accessible-financial-dark'
 );
 
 function validateStructure(value: unknown, logger: Logger) {

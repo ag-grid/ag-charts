@@ -28,6 +28,7 @@ import {
     expectSceneTrajectory,
     expectWarningMessages,
     expectWarningsCalls,
+    getChartAriaLabel,
     getSeriesAt,
     getSeriesOptions,
     getSeriesRect,
@@ -43,7 +44,7 @@ import {
     tabIntoChart,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Transformable, deepClone } from 'ag-charts-core';
+import { Transformable, deepClone, toPlainText } from 'ag-charts-core';
 import type { BBox, Rect } from 'ag-charts-core';
 
 import {
@@ -858,7 +859,7 @@ describe('TreemapSeries', () => {
         });
 
         it('wraps a group label to maxWidth', async () => {
-            chart = deproxy(await createEnterpriseChart(groupOptions({ maxWidth: 100 })));
+            chart = deproxy(await createEnterpriseChart(groupOptions({ maxWidth: 100, wrapping: 'on-space' })));
             const [fruit, vegetables] = groups();
             expect(fruit.label!.text).toContain('\n');
             expect(fruit.label!.text).not.toContain('…');
@@ -932,7 +933,9 @@ describe('TreemapSeries', () => {
 
         it('sizes the group header by the lineHeight of the whole wrapped label', async () => {
             chart = deproxy(
-                await createEnterpriseChart(groupOptions({ maxWidth: 100, maxHeight: 70, lineHeight: 40 }))
+                await createEnterpriseChart(
+                    groupOptions({ maxWidth: 100, maxHeight: 70, lineHeight: 40, wrapping: 'on-space' })
+                )
             );
             const [fruit] = groups();
             expect(fruit.label!.text.split('\n')).toHaveLength(1);
@@ -949,7 +952,7 @@ describe('TreemapSeries', () => {
         });
 
         it('draws a wrapped group label at the height it was fitted to', async () => {
-            chart = deproxy(await createEnterpriseChart(groupOptions({ maxWidth: 100 })));
+            chart = deproxy(await createEnterpriseChart(groupOptions({ maxWidth: 100, wrapping: 'on-space' })));
             const [fruit] = groups();
             const text = getSeriesLabelTexts(chart).find((node) => node.visible && node.text === fruit.label!.text);
             const lineCount = fruit.label!.text.split('\n').length;
@@ -976,7 +979,7 @@ describe('TreemapSeries', () => {
             const labelY = async (verticalAlign: string) => {
                 chart = deproxy(
                     await createEnterpriseChart(
-                        groupOptions({ maxHeight: 20, verticalAlign }, groupData('Fresh\nfruit'))
+                        groupOptions({ maxHeight: 20, verticalAlign, wrapping: 'on-space' }, groupData('Fresh\nfruit'))
                     )
                 );
                 const { label, bbox, padding } = groups()[0];
@@ -992,19 +995,10 @@ describe('TreemapSeries', () => {
             chart = undefined;
         });
 
-        it('resolves the other group label fit options once one is set', async () => {
+        it('defaults group labels to one truncated line that hides on collision', async () => {
             chart = deproxy(await createEnterpriseChart(groupOptions({})));
-            const defaults = resolvedOptions(chart).group.label;
-            expect([defaults.wrapping, defaults.truncate, defaults.collision.alwaysShow]).toEqual([
-                undefined,
-                undefined,
-                true,
-            ]);
-
-            chart.destroy();
-            chart = deproxy(await createEnterpriseChart(groupOptions({ minimumFontSize: 6 })));
             expect(resolvedOptions(chart).group.label).toMatchObject({
-                wrapping: 'on-space',
+                wrapping: 'never',
                 truncate: true,
                 collision: { alwaysShow: false },
             });
@@ -1805,47 +1799,102 @@ describe('TreemapSeries', () => {
         });
     });
 
-    it('AG-8290 label boxing', async () => {
-        const options: AgChartOptions = {
-            ...GALLERY_EXAMPLES.TREEMAP_WITH_COLOR_RANGE_EXAMPLE.options,
-            series: [
-                {
-                    type: 'treemap',
-                    labelKey: 'name',
-                    secondaryLabelKey: 'change',
-                    sizeName: 'Valuation',
-                    sizeKey: 'valuation',
-                    group: {
-                        label: {
-                            fontSize: 18,
-                            spacing: 2,
-                            fill: 'pink',
-                            border: { stroke: 'black', strokeWidth: 1 },
-                        },
-                    },
-                    tile: {
-                        label: {
-                            fontSize: 24,
-                            minimumFontSize: 9,
-                            spacing: 8,
-                            fill: 'pink',
-                            border: { stroke: 'black', strokeWidth: 1 },
-                            // Lets each box's padding and border overhang its tile rather than crowd out the text.
-                            collision: { threshold: -10 },
-                        },
-                        secondaryLabel: {
-                            formatter: (params) => `£${params.value.toFixed(1)}bn`,
-                            fill: 'lime',
-                            color: 'blue',
-                            border: { stroke: 'olive', strokeWidth: 3 },
-                        },
+    const boxedLabelOptions = (): AgChartOptions => ({
+        ...GALLERY_EXAMPLES.TREEMAP_WITH_COLOR_RANGE_EXAMPLE.options,
+        series: [
+            {
+                type: 'treemap',
+                labelKey: 'name',
+                secondaryLabelKey: 'change',
+                sizeName: 'Valuation',
+                sizeKey: 'valuation',
+                group: {
+                    label: {
+                        fontSize: 18,
+                        spacing: 2,
+                        fill: 'pink',
+                        border: { stroke: 'black', strokeWidth: 1 },
                     },
                 },
-            ],
-        };
+                tile: {
+                    label: {
+                        fontSize: 24,
+                        minimumFontSize: 9,
+                        spacing: 8,
+                        fill: 'pink',
+                        border: { stroke: 'black', strokeWidth: 1 },
+                        // Lets each box's padding and border overhang its tile rather than crowd out the text.
+                        collision: { threshold: -10 },
+                    },
+                    secondaryLabel: {
+                        formatter: (params) => `£${params.value.toFixed(1)}bn`,
+                        fill: 'lime',
+                        color: 'blue',
+                        border: { stroke: 'olive', strokeWidth: 3 },
+                    },
+                },
+            },
+        ],
+    });
 
-        chart = await createEnterpriseChart(options);
+    it('AG-8290 label boxing', async () => {
+        chart = await createEnterpriseChart(boxedLabelOptions());
         await compare();
+    });
+
+    describe('boxed labels', () => {
+        // A text's bbox carries its box padding; half of each border's stroke falls outside it.
+        const drawnLabels = () =>
+            getSeriesLabelTexts(chart)
+                .filter((text) => text.visible && (text.text ?? '') !== '')
+                .map((text) => {
+                    const node = text.closestDatum() as HierarchyNode;
+                    const isGroup = node.children.length > 0;
+                    const halfStroke = text.tag === 1 ? 1.5 : 0.5;
+                    // The tile labels' collision threshold of -10 tolerates that much overlap.
+                    const tolerance = isGroup ? 0 : 10;
+                    return {
+                        text: toPlainText(text.text),
+                        node,
+                        isGroup,
+                        box: text.getBBox().clone().grow(halfStroke),
+                        tolerance,
+                    };
+                });
+        const EPSILON = 1e-6;
+
+        it('keeps each boxed group label within its group and above its tiles', async () => {
+            chart = deproxy(await createEnterpriseChart(boxedLabelOptions()));
+            const groupLabels = drawnLabels().filter(({ isGroup }) => isGroup);
+            expect(groupLabels.length).toBeGreaterThan(0);
+            const strays = groupLabels.filter(({ node, box }) => {
+                const { bbox, padding } = getTreemapNodeLayout(node);
+                return (
+                    box.x < bbox!.x - EPSILON ||
+                    box.y < bbox!.y - EPSILON ||
+                    box.x + box.width > bbox!.x + bbox!.width + EPSILON ||
+                    box.y + box.height > bbox!.y + padding!.top + EPSILON
+                );
+            });
+            expect(strays.map(({ text }) => text)).toEqual([]);
+        });
+
+        it('keeps boxed labels from overlapping one another past their collision threshold', async () => {
+            chart = deproxy(await createEnterpriseChart(boxedLabelOptions()));
+            const labels = drawnLabels();
+            const overlaps: string[] = [];
+            for (const [i, a] of labels.entries()) {
+                for (const b of labels.slice(i + 1)) {
+                    const tolerance = Math.max(a.tolerance, b.tolerance) + EPSILON;
+                    const overlapX =
+                        Math.min(a.box.x + a.box.width, b.box.x + b.box.width) - Math.max(a.box.x, b.box.x);
+                    const overlapY =
+                        Math.min(a.box.y + a.box.height, b.box.y + b.box.height) - Math.max(a.box.y, b.box.y);
+                    if (overlapX > tolerance && overlapY > tolerance) overlaps.push(`${a.text} / ${b.text}`);
+                }
+            }
+            expect(overlaps).toEqual([]);
+        });
     });
 
     describe('shadow', () => {
@@ -2383,6 +2432,27 @@ describe('TreemapSeries', () => {
                 before,
                 prepareEnterpriseTestOptions(treemapOptions(reversed(ORG_DATA)))
             );
+        });
+    });
+
+    describe('chart accessible name', () => {
+        const options: AgChartOptions = {
+            data: [{ name: 'Group A', children: [{ name: 'X', value: 5 }] }],
+            series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'value' }],
+        };
+
+        it.each([
+            ['without captions', options, 'hierarchy chart'],
+            ['with a title', { ...options, title: { text: 'Budget' } }, 'hierarchy chart, Budget'],
+            [
+                'with every caption',
+                { ...options, title: { text: 'Budget' }, subtitle: { text: 'FY26' }, footnote: { text: 'Draft' } },
+                'hierarchy chart, Budget',
+            ],
+        ])('names a treemap %s', async (_name, chartOptions, expected) => {
+            chart = await createEnterpriseChart(chartOptions);
+
+            expect(getChartAriaLabel(chart)).toBe(expected);
         });
     });
 });

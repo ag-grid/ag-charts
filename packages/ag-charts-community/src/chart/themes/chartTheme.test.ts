@@ -21,6 +21,7 @@ import { AreaSeries } from '../series/cartesian/areaSeries';
 import { BarSeries } from '../series/cartesian/barSeries';
 import { LineSeries } from '../series/cartesian/lineSeries';
 import { PieSeries } from '../series/polar/pieSeries';
+import { getResolvedAxisLabelOptions } from '../test/axisAccessors';
 import { getLegendItemNodes, getSeriesOptions } from '../test/seriesAccessors';
 import type { ChartOrProxy } from '../test/utils';
 import { deproxy, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
@@ -523,6 +524,8 @@ describe('ChartTheme', () => {
             ['ag-financial-dark', true, 'overlay', 'left'],
             ['ag-accessible', false, 'block', 'center'],
             ['ag-accessible-dark', true, 'block', 'center'],
+            ['ag-accessible-financial', false, 'overlay', 'left'],
+            ['ag-accessible-financial-dark', true, 'overlay', 'left'],
         ] as const)(
             'resolves the dark styling scope and caption defaults for %s',
             async (theme, isDark, layoutStyle, textAlign) => {
@@ -590,17 +593,19 @@ describe('ChartTheme', () => {
             expect(line.marker?.shadow).toMatchObject({ fill: 'red', fillOpacity: 1 });
         });
 
-        it('treats the deprecated shadow colour as the fill, cast as it is written', async () => {
+        it('ignores a shadow colour on the series or in a theme override, and warns that it is unknown, suggesting fill', async () => {
             const { bar, line } = await create(
-                { overrides: { line: { series: { marker: { shadow: { color: 'red' } } } } } },
-                { shadow: { enabled: true, color: '#0000ff80' } }
+                { overrides: { line: { series: { marker: { shadow: { color: 'red' } } } } } } as AgChartTheme,
+                { shadow: { enabled: true, color: '#0000ff80' } } as Partial<AgBarSeriesOptions>
             );
 
-            expect(bar.shadow).toMatchObject({ fill: '#0000ff80', fillOpacity: 1 });
-            expect(line.marker?.shadow).toMatchObject({ fill: 'red', fillOpacity: 1 });
+            expect(bar.shadow).toMatchObject({ fill: '#000', fillOpacity: 0.5 });
+            expect(line.marker?.shadow).toMatchObject({ fill: '#000', fillOpacity: 0.5 });
             expect(vi.mocked(console.warn).mock.calls.map(([message]) => String(message))).toEqual([
-                expect.stringContaining('`theme.overrides.line.series.marker.shadow.color` is deprecated'),
-                expect.stringContaining('`series[0].shadow.color` is deprecated'),
+                expect.stringContaining(
+                    'Unknown option `theme.overrides.line.series.marker.shadow.color`; Did you mean `fill`?'
+                ),
+                expect.stringContaining('Unknown option `series[0].shadow.color`; Did you mean `fill`?'),
             ]);
             vi.mocked(console.warn).mockClear();
         });
@@ -995,7 +1000,7 @@ describe('ChartTheme', () => {
             expect(axisY.options?.label?.fontFamily).toBe('Tahoma');
             expect(axisY.options?.label?.fontWeight).toBe(400);
             expect(axisY.options?.label?.padding).toBe(5);
-            expect(axisY.options?.label?.rotation).toBe(undefined);
+            expect(axisY.options?.label?.rotation).toBe(0);
 
             const axisX = chart.axes.x;
             expect(axisX.type).toBe('category');
@@ -1014,6 +1019,43 @@ describe('ChartTheme', () => {
             // Since config is provided, the `enabled` should be auto-set to `true`,
             // even though theme's default is `false`.
             expect(axisX.options.title?.enabled).toBe(true);
+        });
+    });
+
+    describe('axis label fit defaults', () => {
+        const fitData = data.map(({ label, v1 }, i) => ({
+            label,
+            group: ['Mobile', label],
+            value: i + 1,
+            date: new Date(2024, 0, i + 1),
+            v1,
+        }));
+        const wholeLabels = { rotation: 0, wrapping: 'never', truncate: false };
+        const fittedLabels = { wrapping: 'on-space', truncate: true };
+
+        it.each([
+            ['category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
+            ['grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
+            ['number', 'line', 'value', wholeLabels],
+            ['log', 'line', 'value', wholeLabels],
+            ['time', 'line', 'date', wholeLabels],
+            ['unit-time', 'bar', 'date', wholeLabels],
+        ])('resolves the %s axis label fit defaults', async (type, seriesType, xKey, expected, threshold?: number) => {
+            chart = deproxy(
+                AgCharts.create({
+                    data: fitData,
+                    axes: {
+                        x: { type, position: 'bottom', ...(type === 'unit-time' ? { unit: 'day' } : {}) },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: seriesType, xKey, yKey: 'v1' }],
+                } as AgCartesianChartOptions)
+            );
+            await waitForChartStability(chart);
+
+            const label = getResolvedAxisLabelOptions(chart, type);
+            expect(label).toMatchObject({ ...expected, collision: { alwaysShow: false } });
+            expect(label.collision.threshold).toBe(threshold);
         });
     });
 
@@ -1331,19 +1373,41 @@ describe('ChartTheme', () => {
             return series.map((_, index) => getSeriesOptions<ThemedSeriesOptions>(chart, index));
         };
 
-        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
-            'fills %s bar series solid, then patterned from the second series',
-            async (theme) => {
+        it.each([
+            ['ag-accessible', ['#4884cb', '#be6503', '#257a38']],
+            ['ag-accessible-dark', ['#56b4e9', '#e69f00', '#2fbf8f']],
+        ] as const)(
+            'fills each %s bar series with a pattern in its stroke colour over a tint of its fill',
+            async (theme, fills) => {
                 const series = await createThemedChart(theme, cartesianSeries('bar'));
-                const [solid, first, second] = series.map((s) => s.fill);
+                const patterns = ['forward-slanted-lines', 'vertical-dashed-lines', 'polka-dots'];
 
-                expect(solid).toEqual(expect.any(String));
-                expect(first).toMatchObject({
-                    type: 'pattern',
-                    pattern: 'forward-slanted-lines',
-                    backgroundFillOpacity: 0.2,
-                });
-                expect(second).toMatchObject({ type: 'pattern', pattern: 'vertical-lines' });
+                for (const [index, { fill, stroke }] of series.entries()) {
+                    expect(fill).toMatchObject({
+                        type: 'pattern',
+                        pattern: patterns[index],
+                        stroke,
+                        backgroundFill: fills[index],
+                        backgroundFillOpacity: 0.45,
+                    });
+                }
+            }
+        );
+
+        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
+            'draws each %s area series as a translucent pattern with a square legend marker',
+            async (theme) => {
+                const series = await createThemedChart(theme, cartesianSeries('area'));
+
+                for (const { fill, fillOpacity } of series) {
+                    expect(fill).toMatchObject({ type: 'pattern' });
+                    expect(fillOpacity).toBe(0.6);
+                }
+                expect(getLegendItemNodes(chart).map((node) => node.marker?.shape)).toEqual([
+                    'square',
+                    'square',
+                    'square',
+                ]);
             }
         );
 
@@ -1360,18 +1424,6 @@ describe('ChartTheme', () => {
                 }
             }
         );
-
-        it('tints area series by their own fill, not the palette entry', async () => {
-            const series = await createThemedChart(
-                'ag-accessible',
-                cartesianSeries('area', [
-                    { fill: { type: 'pattern', pattern: 'crosshatch', fill: '#ff0000' } },
-                    { fill: '#00ff00' },
-                ])
-            );
-
-            expect(series.map((s) => s.fillOpacity)).toEqual([1, 0.2, 1]);
-        });
 
         it('keeps user overrides above the built-in ones', async () => {
             const series = await createThemedChart(

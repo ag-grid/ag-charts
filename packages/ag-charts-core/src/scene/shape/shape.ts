@@ -835,6 +835,9 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         bboxOverride?: BBox,
         fillBBoxOverride?: BBox
     ) {
+        const paintedByStroke = slot === 'glow' ? this.getGlowPathPaintedByStroke() : undefined;
+        path = paintedByStroke ?? path;
+
         // A label or error bar that cuts its series' glows has no glow of its own, but still has a footprint.
         if (shadowPass.erase != null) {
             this.eraseFootprint(slot, ctx, path, shadowPass.erase, shadowPass.erasePainted);
@@ -853,7 +856,17 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
             (dilatesShadow(shadow) || shadowPass.opaque || shadowPass.tinted || this.castsOverFillAlpha(slot)) &&
             path != null
         ) {
-            this.renderSpreadMask(slot, ctx, path, spread, drawsFill, drawsStroke, hasExtras, bboxOverride);
+            this.renderSpreadMask(
+                slot,
+                ctx,
+                path,
+                spread,
+                drawsFill,
+                drawsStroke,
+                hasExtras,
+                paintedByStroke != null,
+                bboxOverride
+            );
             return;
         }
 
@@ -957,13 +970,18 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         return false;
     }
 
+    /** What the stroke paints, when it covers the item and leaves its path empty: every glow is cast from it as a fill. */
+    protected getGlowPathPaintedByStroke(): Path2D | undefined {
+        return undefined;
+    }
+
     /**
      * Draws the silhouette that casts a shape's shadow into a shadow batch's mask when it has a `spread`, or when the batch
-     * casts all its casters at one strength: what {@link castSpreadShadow} blits for the shape without the blur. That is the fill, the dilated stroke and the dilated
-     * extras, drawn solid at a single strength. Only that strength follows the paint: the fill's strongest alpha, else the
-     * stroke's, else the extras'. An opaque shape is drawn straight into the mask, where its parts can only cover each
-     * other fully. A translucent one is drawn opaque off to the side and added once at its strength, so that where its
-     * parts overlap they don't darken the shadow.
+     * casts all its casters at one strength: what {@link castSpreadShadow} blits for the shape without the blur. That is
+     * the fill, the dilated stroke and the dilated extras, drawn solid at a single strength. Only that strength follows
+     * the paint: the fill's strongest alpha, else the stroke's, else the extras'. An opaque shape is drawn straight into
+     * the mask, where its parts can only cover each other fully. A translucent one is drawn opaque off to the side and
+     * added once at its strength, so that where its parts overlap they don't darken the shadow.
      */
     private renderSpreadMask(
         slot: ShadowSlot,
@@ -973,12 +991,18 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         drawsFill: boolean,
         drawsStroke: boolean,
         hasExtras: boolean,
+        paintedByStroke: boolean,
         bboxOverride?: BBox
     ) {
         const base = this.getSpreadStrength(slot, drawsFill, drawsStroke, hasExtras, shadowPass.tinted);
         // A batch that casts at its casters' shared strength draws each silhouette solid. See `getSpreadMaskStrength`.
         const strength = shadowPass.opaque && base > 0 ? 1 : base * ctx.globalAlpha;
         if (strength <= 0 || !isFiniteNumber(strength)) return;
+
+        if (drawsStroke && paintedByStroke) {
+            drawsFill = true;
+            drawsStroke = false;
+        }
 
         if (strength >= 1) {
             ctx.save();
@@ -1138,21 +1162,16 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         return false;
     }
 
-    /** Whether a glow's `spread` grows from the outer edge of the item's stroke, as its `gap` does, rather than from its path. */
-    protected glowGrowsFromStrokeEdge(): boolean {
-        return false;
-    }
-
     /** How much further a dilation of the fill alone grows, to reach as far past the stroke's outer edge as the `gap` cut does. */
     private getGlowStrokeGrowth(slot: ShadowSlot): number {
-        if (slot !== 'glow' || !this.glowGrowsFromStrokeEdge() || !this.hasStrokeOutline()) return 0;
+        if (slot !== 'glow' || !this.hasStrokeOutline()) return 0;
         const shadow = this.getSlot(slot);
         if (shadow == null || !dilatesShadow(shadow) || this.getShadowMode(slot) !== 'fill') return 0;
         return this.__strokeWidth / 2;
     }
 
     /** Whether the item has a stroke whose outline, with its own join, miter limit and cap, a glow's `gap` is kept clear of. */
-    private hasStrokeOutline(): boolean {
+    protected hasStrokeOutline(): boolean {
         const { __stroke: stroke, __strokeWidth: strokeWidth = 0 } = this;
         return stroke != null && stroke !== 'none' && stroke !== '' && strokeWidth > 0;
     }
@@ -1175,8 +1194,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         footprint: boolean = false,
         painted: boolean = false
     ) {
-        if (!footprint) spread += this.getGlowStrokeGrowth(slot);
         const clipped = slot === 'glow' && this.clipGlowEnds(ctx, spread);
+        if (!footprint) spread += this.getGlowStrokeGrowth(slot);
         try {
             const tint = shadowPass.tinted ? this.getCastTint(slot) : '#000';
             ctx.fillStyle = tint;
@@ -1226,7 +1245,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     }
 
     /**
-     * Saves `ctx` and clips it to where this shape's glow, or its `gap` cut, may reach, dilated by `reach`. Returns true if
+     * Saves `ctx` and clips it to where this shape's glow, or its `gap` cut, may reach, `reach` past its stroke. Returns true if
      * it did, for the caller to restore. A shape's glow reaches everywhere around it unless it says otherwise.
      */
     protected clipGlowEnds(_ctx: CanvasContext, _reach: number): boolean {
@@ -1463,10 +1482,10 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         // The strength is worked out as it is for a shadow batch's mask, so that paint casting nothing there casts nothing here.
         const fillAlpha =
             mode === 'stroke' || fill == null || fill === 'none' || fillOpacity <= 0 ? 0 : this.getMaxFillAlpha(fill);
-        const drawsFill = fillAlpha > 0;
+        let drawsFill = fillAlpha > 0;
         // A transparent stroke colour casts nothing, so it must not suppress the extras' shadow below.
         const strokeAlpha = mode !== 'fill' && this.hasVisibleStroke() ? this.getStrokeAlpha(this.__stroke) : 0;
-        const drawsStroke = strokeAlpha > 0;
+        let drawsStroke = strokeAlpha > 0;
         const extrasOpacity = mode === 'fill' ? 0 : this.getSilhouetteExtrasOpacity();
         if (!drawsFill && !drawsStroke && extrasOpacity <= 0) return;
 
@@ -1488,6 +1507,13 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         strength *= ctx.globalAlpha;
         ctx.globalAlpha = globalAlpha;
         if (strength <= 0) return;
+
+        const paintedByStroke = slot === 'glow' ? this.getGlowPathPaintedByStroke() : undefined;
+        if (paintedByStroke != null) {
+            path = paintedByStroke;
+            drawsFill ||= drawsStroke;
+            drawsStroke = false;
+        }
 
         const { canvas, context: scratch } = getSpreadCanvas(ctx, width, height, maxWidth, maxHeight);
         scratch.setTransform(1, 0, 0, 1, 0, 0);

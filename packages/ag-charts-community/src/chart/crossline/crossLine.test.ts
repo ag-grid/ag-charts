@@ -2281,6 +2281,38 @@ describe('CrossLine', () => {
             expect(chart.seriesRect!.width).toBeCloseTo(settled.seriesRect.width);
         });
 
+        it('moves a label off another axis label that has a single placement', async () => {
+            // Both labels sit above the middle of the series area, so one of them has to give way.
+            const label = (placement: PlacedLabelOptions['placement']) =>
+                undocumentedLabel({ text: 'PLACED', fontSize: 20, placement });
+            chart = deproxy(
+                await createChart({
+                    padding: { top: 40 },
+                    data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: i })),
+                    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                    axes: {
+                        x: {
+                            type: 'number',
+                            position: 'bottom',
+                            crossLines: [{ type: 'line', value: 5, label: label(['top', 'bottom']) }],
+                        },
+                        y: {
+                            type: 'number',
+                            position: 'left',
+                            crossLines: [{ type: 'line', value: 10, label: label('top') }],
+                        },
+                    },
+                })
+            );
+
+            const box = (axisId: string) =>
+                getCrossLinesPlugin(chart.axes.findById(axisId)!)!.getInstances()[0].getLabelBox?.();
+            const seriesRect = chart.seriesRect!;
+            expect(box('y')!.y + box('y')!.height).toBeLessThanOrEqual(seriesRect.y);
+            expect(box('x')!.y).toBeGreaterThanOrEqual(seriesRect.y + seriesRect.height);
+            await compare();
+        });
+
         it('places an `end` label right of the series area in a left-to-right chart', async () => {
             chart = deproxy(await createChart(placementChart({ text: 'PLACED', placement: 'end' })));
 

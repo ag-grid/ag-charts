@@ -31,6 +31,7 @@ import {
 import type { AnnotationDatum, AnnotationScene } from './annotationsSuperTypes';
 import { hasFillColor, hasFontSize, hasLineColor, hasLineStyle, hasSettings, hasTextColor } from './utils/has';
 import { getLineStyle } from './utils/line';
+import { withSwitchState } from './utils/switch';
 import { isFibonacciType, isTextType } from './utils/types';
 
 type ButtonInteractionOptions = Parameters<_ModuleSupport.ToolbarButtonWidget['update']>[1];
@@ -56,6 +57,7 @@ interface EventMap {
     'pressed-settings': { sourceEvent: Event };
     'pressed-lock': { locked: boolean };
     'pressed-move': null;
+    'pointer-down': null;
     'pressed-escape': { sourceEvent: KeyboardEvent };
     'hid-overlays': null;
     'saved-color': {
@@ -84,12 +86,13 @@ interface AnnotationOptionsButtonOptions extends _ModuleSupport.ToolbarButtonOpt
     color?: string;
     strokeWidth?: number;
     isMultiColor?: boolean;
+    keyboardOnly?: boolean;
 }
 
 // Appended whenever the toolbar opens from the keyboard, whatever the `buttons` options say, since a keyboard user has
 // no other way to move an annotation.
 const KEYBOARD_ONLY_BUTTONS: AnnotationOptionsButtonOptions[] = [
-    { type: 'button', value: AnnotationOptions.Move, icon: 'move', tooltip: 'toolbarAnnotationsMove' },
+    { type: 'button', value: AnnotationOptions.Move, icon: 'move', tooltip: 'toolbarAnnotationsMove', pressed: false },
 ];
 
 class AnnotationOptionsButtonWidget extends ToolbarButtonWidget {
@@ -174,6 +177,7 @@ export class AnnotationOptionsToolbar {
             // eslint-disable-next-line aglint/widget-boundary -- Widget listeners offer no 'pointerdown' event.
             attachListener(this.toolbar.getElement(), 'pointerdown', (event: PointerEvent) => {
                 this.openOverlayAtPointerDown = event.button === 0 ? this.getOpenOverlay() : undefined;
+                this.events.emit('pointer-down', null);
             }),
             this.toolbar.addListener('keydown', ({ sourceEvent }) => {
                 if (sourceEvent.key === 'Escape') this.events.emit('pressed-escape', { sourceEvent });
@@ -221,12 +225,17 @@ export class AnnotationOptionsToolbar {
         this.toolbar.getButtonWidget(0)?.focus();
     }
 
+    /** Shows the Move button as pressed while the arrow keys move the annotation. */
+    public setMovePressed(pressed: boolean) {
+        this.updateButtonByValue(AnnotationOptions.Move, { pressed });
+    }
+
     public focusButton(value: AnnotationOptions) {
         const index = this.visibleButtons.findIndex((button) => button.value === value);
         if (index >= 0) this.toolbar.getButtonWidget(index)?.focus();
     }
 
-    /** `keyboard` appends the buttons that only a keyboard user needs, such as moving the annotation. */
+    /** `keyboard` shows the `keyboardOnly` buttons and appends Move Annotation. */
     public updateButtons(datum: AnnotationDatum, keyboard = false) {
         if (!this.enabled) return;
 
@@ -242,7 +251,9 @@ export class AnnotationOptionsToolbar {
             [AnnotationOptions.Delete]: true,
             [AnnotationOptions.Move]: false,
         };
-        this.visibleButtons = this.buttons.filter((button) => visible[button.value]);
+        this.visibleButtons = this.buttons.filter(
+            (button) => visible[button.value] && (keyboard || !button.keyboardOnly)
+        );
         if (keyboard) {
             this.visibleButtons.push(...KEYBOARD_ONLY_BUTTONS);
         }
@@ -528,7 +539,6 @@ export class AnnotationOptionsToolbar {
 
         const fontSize = item.value;
         this.events.emit('updated-font-size', { type: datum.type, fontSize });
-        this.textSizeMenu.hide();
         this.updateFontSize(fontSize);
     }
 
@@ -537,7 +547,6 @@ export class AnnotationOptionsToolbar {
 
         const type = item.value;
         this.events.emit('updated-line-style', { type: datum.type, lineStyleType: type });
-        this.lineStyleTypeMenu.hide();
         this.updateLineStyleType(item);
     }
 
@@ -548,7 +557,6 @@ export class AnnotationOptionsToolbar {
 
         const strokeWidth = item.value;
         this.events.emit('updated-line-width', { type: datum.type, strokeWidth });
-        this.lineStrokeWidthMenu.hide();
         this.updateStrokeWidth(item);
     }
 
@@ -558,7 +566,7 @@ export class AnnotationOptionsToolbar {
         for (const [index, button] of this.visibleButtons.entries()) {
             if (button == null) continue;
             if (button.type === 'switch') {
-                this.updateButtonByIndex(index, locked ? { ...button, ...button.checkedOverrides } : button);
+                this.updateButtonByIndex(index, withSwitchState(button, locked));
             } else {
                 this.toolbar.toggleButtonEnabledByIndex(index, !locked);
             }

@@ -3,7 +3,6 @@ import {
     COMMON_SERIES_THEME_DEFAULTS,
     ITEM_GLOW_BUCKETS,
     LABEL_BOXING_DEFAULTS,
-    LABEL_OVERFLOW_DEFAULTS,
     SAFE_STROKE_FILL_OPERATION,
     SERIES_GLOW_BUCKETS,
     SERIES_TOOLTIP_THEME,
@@ -44,7 +43,8 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
             maxStrokeWidth: 3,
             label: {
                 ...LABEL_BOXING_DEFAULTS,
-                ...LABEL_OVERFLOW_DEFAULTS,
+                wrapping: 'on-space',
+                truncate: true,
                 enabled: true,
                 fontSize: { $ref: 'seriesLabelFontSize' },
                 lineHeight: themeLineHeight('seriesLabelLineHeight'),

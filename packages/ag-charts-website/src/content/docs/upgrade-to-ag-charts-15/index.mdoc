@@ -56,12 +56,24 @@ This release includes the following breaking changes:
 
 {% /if %}
 
+### Axis Labels
+
+- `label.avoidCollisions` has been removed. Use `label.collision.alwaysShow` instead, which has the opposite sense: `avoidCollisions: false` becomes `collision.alwaysShow: true`.
+- `label.minSpacing` has been removed. Use `label.collision.threshold` instead. Axis `interval.minSpacing` is unchanged.
+- `label.autoRotate` and `label.autoRotateAngle` have been removed. Use a `label.rotation` list instead, for example `rotation: [0, 335]`.
+- Funnel and Cone Funnel series `stageLabel.avoidCollisions` and `stageLabel.minSpacing` have been removed. Use `stageLabel.collision.alwaysShow` and `stageLabel.collision.threshold` instead.
+
 ### Types
 
 - The `AgChartSubtitleOptions` and `AgChartFooterOptions` types have been removed. Use `AgChartCaptionOptions` instead.
 - Pie and Donut series are no longer supported by `AgPolarChartOptions`. Use `AgStandaloneChartOptions` instead.
 - `AgPieSeriesOptions` and `AgDonutSeriesOptions` are no longer part of `AgPolarSeriesOptions`. Use `AgStandaloneSeriesOptions` instead.
 
+### Options
+
+- Annotation `lineStyle` is removed. Use `lineDash` instead. States supplied with the old option will be automatically migrated to the new option.
+- `sectorSpacing` is removed from pie, donut and sunburst series. Use `gap` instead.
+- Shadow `color` is removed. Use `fill` instead.
 {% /expandingSection %}
 
 ## Behaviour Changes
@@ -86,10 +98,29 @@ This release includes the following behaviour changes:
 - The default value of `gradientLegend.gradient.preferredLength` has changed from `100` to `240`.
 - The default value of `crossAt.titlePlacement` has changed from `'crossing'` to `'edge'`.
 - The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` (for most charts with 2 or 3 series) to `'single'` for every chart. Set `tooltip.mode` or `highlight.mode` to `'shared'` to restore the previous behaviour.
+- In the dark theme, the default shadow is now opaque black instead of 50% black. Set `shadow.fillOpacity` to `0.5` to restore it.
+- When the `buttonBorder` theme parameter is `true`, range button borders now use the `borderWidth` theme parameter instead of a fixed width of `1`.
+- The default value of `crosshair.enabled` on number, log, time, unit-time and ordinal-time axes has changed from `true` to `false`. Crosshairs are still enabled by default for Candlestick, OHLC and HLC series, and in Financial Charts. Set `crosshair.enabled` to `true` on an axis to show its crosshair.
+- The default value of series `label.padding` has changed from `10` to `8` for Range Area series, and from `6` to `8` for Range Bar and Waterfall series.
+- A legend border enabled with `legend.border.enabled` now uses the `borderColor` and `borderWidth` theme parameters instead of a fixed colour and a width of `1`.
+- The `cardShadow` theme parameter no longer defaults to `popupShadow`. Set `cardShadow` explicitly to keep cards matching a custom `popupShadow`.
+
+### Colour Scales
+
+- The default `colorScale.fills` of Heatmap, Map Shape, Map Line, Map Marker, Scatter, Bubble, Sunburst and Treemap series now come from the new `palette.colorScaleFills` option. Heatmap and Map series no longer derive them from the palette.
+- A Heatmap or Map series with a custom `palette.fills`, `palette.strokes`, `palette.up`, `palette.down` or `palette.neutral` and no `colorScale.fills` now uses the colour scale of the theme, instead of one built from the custom fills. To keep a custom colour scale, set `palette.colorScaleFills` or the series `colorScale.fills`.
 
 ### OHLC Series
 
 - The default `seriesId` and legend label for OHLC series has changed from `ohlc-1` to `OhlcSeries-1`.
+
+### Axis Labels
+
+- Setting `maxWidth`, `maxHeight` or `minimumFontSize` no longer changes how `truncate` behaves. `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes.
+- Category axis labels are truncated with an ellipsis by default, once every angle in the `rotation` list has been tried.
+- With `collision.alwaysShow: true`, labels still try each angle in the `rotation` list. Previously `avoidCollisions: false` also disabled `autoRotate`.
+- `collision.threshold` applies only to labels that are not rotated. Rotated labels are packed edge to edge, whereas `minSpacing` applied at every rotation.
+- Ordinal Time axis labels collide at the same 10px gap as other axes, instead of 40px, so more labels are shown.
 
 ### Cross Lines
 
@@ -97,6 +128,29 @@ This release includes the following behaviour changes:
 - A range cross line label with an `inside` placement that is longer than its band now wraps on spaces and truncates with an ellipsis to fit the band, instead of rendering at full length past it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
 - A line cross line label, or a range cross line label placed outside its band, that is longer than the series area and its axes now wraps on spaces and truncates with an ellipsis to fit it, instead of rendering at full length. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`, or an explicit `maxWidth`.
 - The default value of a cartesian cross line label `placement` has changed from `'top'` to `['top', 'bottom']`, so a label that does not fit at the top is placed at the bottom.
+
+### Background Regions
+
+- Background region labels now default to `wrapping: 'on-space'` and `truncate: true`, so a label longer than its region wraps on spaces and truncates with an ellipsis to fit it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
+
+### Series Highlighting
+
+- The hovered item now glows by default on most series. Set `highlight.highlightedItem.glow.enabled` to `false` on a series to turn it off. Financial Charts do not glow by default.
+- The default glow has changed from `fillOpacity` `0.4`, `blur` `2` and `spread` `4` to `fillOpacity` `0.6`, `blur` `1`, `spread` `2` and `gap` `1` on most series. Heatmap, Nightingale, Sunburst, Treemap and Map Shape series glow in a neutral colour.
+- Hovering now dims the rest of the chart less. On most series, other items in the hovered series stay at full opacity, and other series dim to `0.5` or `0.3` instead of `0.2`. Set `highlight.unhighlightedItem.opacity` and `highlight.unhighlightedSeries.opacity` to restore the previous values.
+- Unselected items and series now dim to `0.5` or `0.3` instead of `0.6` and `0.2`. Set `selection.unselectedItem.opacity` and `selection.unselectedSeries.opacity` to restore the previous values.
+- A selected item now stays at full opacity while another item is hovered.
+- Sunburst and Treemap series now dim other items with `unhighlightedBranch.opacity` instead of `fillOpacity` and `strokeOpacity`.
+- Cone Funnel series no longer draw an outline around the hovered stage. Set `highlight.highlightedItem.stroke` and `strokeWidth` to restore it.
+- Map Shape series no longer bring the hovered shape to the front. Set `highlight.bringToFront` to `true` to restore it.
+
+### Series Labels
+
+- Series labels now avoid cross line labels and background region labels by default. Set `label.collision.collideWith.crossLineLabels` or `label.collision.collideWith.regionLabels` to `true` to let them overlap.
+
+### Annotations
+
+- Pressing Escape in the annotation settings dialogue now discards the changes made in it, instead of keeping them. Press Enter to apply the changes and close the dialogue.
 
 {% /expandingSection %}
 

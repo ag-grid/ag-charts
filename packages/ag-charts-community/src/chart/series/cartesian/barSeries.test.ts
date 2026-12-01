@@ -48,6 +48,7 @@ import {
 } from '../../test/data';
 import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
+import { HARD_GLOW } from '../../test/glowRender';
 import { testLegendItemName } from '../../test/legendItemName';
 import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
@@ -63,6 +64,7 @@ import {
     chartPixelAt,
     clickAction,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     createSceneGeometrySampler,
     deproxy,
@@ -81,6 +83,7 @@ import {
     getSwapChainText,
     hoverAction,
     mixinReversedAxesCases,
+    pixelMatches,
     prepareTestOptions,
     pressKey,
     repeat,
@@ -2158,15 +2161,13 @@ describe('BarSeries', () => {
             expect(counts[0]).toBe(stackedData.length);
         });
 
-        // A string placement, not a one-item list: an array-valued `placement` opts into overflow management, which
-        // turns `alwaysShow` off and would defeat the default under test.
-        it('keeps that label under the default alwaysShow', async () => {
+        it('keeps that label when alwaysShow is true', async () => {
             const counts = await visibleLabelCounts({
                 data: stackedData,
                 legend: { enabled: false },
                 series: [
                     stackedSeries('bottom', { placement: ['beside-before-center'], spacing: 5 }),
-                    stackedSeries('middle', { placement: 'outside-end' }),
+                    stackedSeries('middle', { placement: 'outside-end', collision: { alwaysShow: true } }),
                     stackedSeries('top', { placement: ['inside-center'] }),
                 ],
             } as AgChartOptions);
@@ -2351,18 +2352,19 @@ describe('BarSeries', () => {
         });
 
         // Aggregated stack segments get nested boxes, so the label overhanging its short segment crosses its sibling's top.
+        // The columns are narrower than their labels, which would otherwise give way to their neighbours' labels.
         it('keeps an aggregated stacked label inside the segment that crosses its sibling bar', async () => {
             const rows = HIGH_VOLUME_COUNT;
             const label = {
                 placement: ['inside-center', 'outside-end'] as AgBarSeriesLabelPlacement[],
-                collision: { threshold: -3, collideWith: { labels: false } },
+                collision: { threshold: -3, collideWith: { labels: true } },
             };
             chart = await createChart({
                 data: Array.from({ length: rows }, (_, i) => ({ x: i, low: 50 + (i % 7) * 10, high: 2 + (i % 5) })),
                 axes: { x: { type: 'number', position: 'bottom' }, y: { type: 'number', position: 'left' } },
                 series: [
-                    { type: 'bar', xKey: 'x', yKey: 'low', stacked: true, label },
-                    { type: 'bar', xKey: 'x', yKey: 'high', stacked: true, label },
+                    { type: 'bar', xKey: 'x', yKey: 'low', stacked: true, itemPadding: 0, label },
+                    { type: 'bar', xKey: 'x', yKey: 'high', stacked: true, itemPadding: 0, label },
                 ],
             });
 
@@ -2400,17 +2402,17 @@ describe('BarSeries', () => {
             expect(shorter.y).toBeGreaterThanOrEqual(taller.y + taller.height);
         });
 
-        // The taller bar covers every slot of the shorter one's label, so no trade can place both.
+        // The later bar is painted over the earlier one, so the earlier bar does not block a label on it.
         it.each([
-            ['shorter bar first', [16, 17], '16'],
-            ['taller bar first', [17, 16], '17'],
-        ])('keeps the first-placed label of two overlapping bars (%s)', async (_, values, kept) => {
+            ['shorter bar first', [16, 17]],
+            ['taller bar first', [17, 16]],
+        ])('places the labels of both overlapping bars (%s)', async (_, values) => {
             chart = await createChart({
                 data: [{ x: 'a', y: 64 }, ...values.map((y) => ({ x: 'b', y }))],
                 series: [{ type: 'bar', xKey: 'x', yKey: 'y', label: { placement: ['outside-end', 'inside-end'] } }],
             });
 
-            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', kept]);
+            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', ...values.map(String)]);
         });
     });
 
@@ -3191,6 +3193,44 @@ describe('BarSeries', () => {
             };
 
             chart = await createChart(options);
+            await compare(PATTERN_SNAPSHOT_DEFAULTS);
+        });
+
+        it('should paint curved pattern shapes solid out to the outer edge of a wide stroke', async () => {
+            const patterns = ['circles', 'polka-dots', 'hearts'] as const;
+            const options: AgCartesianChartOptions = {
+                data: [{ x: 'A', p0: 40, p1: 40, p2: 40 }],
+                series: patterns.map((pattern, index) => ({
+                    type: 'bar',
+                    xKey: 'x',
+                    yKey: `p${index}`,
+                    fill: {
+                        type: 'pattern',
+                        pattern,
+                        width: 20,
+                        height: 20,
+                        scale: 5,
+                        fill: 'green',
+                        stroke: 'red',
+                        strokeWidth: 20,
+                    },
+                    strokeWidth: 0,
+                })),
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+            };
+
+            chart = await createChart(options);
+            const internal = deproxy(chart);
+            const { pixelRatio } = internal.ctx.scene.canvas;
+            const [bar] = getSeriesContextNodeData<{ x: number; y: number; width: number }>(internal).nodeData;
+            expect(bar.width).toBeGreaterThan(100);
+            // One 100px tile is anchored at the bar's corner; this point is inside its circle's stroke but outside its fill.
+            const x = internal.seriesRect!.x + bar.x + 50;
+            const y = internal.seriesRect!.y + bar.y + 25;
+            expect(chartPixelAt(chart, x * pixelRatio, y * pixelRatio)).toEqual([255, 0, 0, 255]);
             await compare(PATTERN_SNAPSHOT_DEFAULTS);
         });
 
@@ -5003,7 +5043,7 @@ describe('BarSeries', () => {
                         direction,
                         xKey: 'cat',
                         yKey: 'value',
-                        label: { enabled: true, placement, fill: '#eeeeee', padding },
+                        label: { enabled: true, placement, fill: '#eeeeee', padding, collision: { alwaysShow: true } },
                     },
                 ],
             };
@@ -5062,6 +5102,7 @@ describe('BarSeries', () => {
                             fill: '#eeeeee',
                             padding,
                             orientation: 'vertical',
+                            collision: { alwaysShow: true },
                             ...fit,
                         },
                     },
@@ -5466,7 +5507,7 @@ describe('BarSeries dense bars on a time axis', () => {
 
     it('renders with no gap columns between neighbouring bars', async () => {
         const BAR_COLOUR = [37, 99, 235, 255];
-        const isBar = (pixel: number[]) => pixel.every((value, index) => value === BAR_COLOUR[index]);
+        const isBar = (pixel: number[]) => pixelMatches(pixel, BAR_COLOUR);
         const HALF_HOUR = 30 * 60 * 1000;
         const options: AgCartesianChartOptions = {
             data: Array.from({ length: 336 }, (_, index) => ({
@@ -5488,5 +5529,93 @@ describe('BarSeries dense bars on a time axis', () => {
         const barSpan = row.slice(row.findIndex(isBar), row.findLastIndex(isBar) + 1);
         expect(barSpan.length).toBeGreaterThan(seriesRect!.width);
         expect(barSpan.filter((pixel) => !isBar(pixel))).toHaveLength(0);
+    });
+});
+
+describe('BarSeries stacked stroke wider than the visible segment', () => {
+    const ctx = setupMockCanvas();
+
+    let chart: AgChartInstance | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    const STROKE = [255, 0, 0, 255];
+    const GLOW = [0, 255, 0, 255];
+
+    const thinTopSegments = (top: object): AgCartesianChartOptions => ({
+        data: [
+            { q: 'Q1', a: 42, b: 3 },
+            { q: 'Q2', a: 35, b: 4 },
+        ],
+        series: [
+            { type: 'bar', xKey: 'q', yKey: 'a', stacked: true, fill: 'blue', strokeWidth: 0 },
+            { type: 'bar', xKey: 'q', yKey: 'b', stacked: true, fill: 'green', stroke: 'red', ...top },
+        ],
+        axes: { x: { type: 'category' }, y: { type: 'number', max: 90 } },
+        animation: { enabled: false },
+    });
+
+    it.each([
+        { name: 'wider than the segment', strokeWidth: 30 },
+        { name: 'wider than the bar', strokeWidth: 1000 },
+    ])('fills only the visible rounded segment with a stroke $name', async ({ strokeWidth }) => {
+        chart = await createChart(thinTopSegments({ strokeWidth, cornerRadius: 10 }));
+
+        const { seriesRect } = deproxy(chart);
+        const { nodeData } = getBarSeriesContextNodeData(chart, 1);
+        expect(nodeData).toHaveLength(2);
+        for (const { clipBBox } of nodeData) {
+            const { x, y, width, height } = clipBBox!;
+            const left = seriesRect!.x + x;
+            const top = seriesRect!.y + y;
+            expect(pixelMatches(chartPixelAt(chart, left + width / 2, top + height / 2), STROKE)).toBe(true);
+            expect(pixelMatches(chartPixelAt(chart, left + width / 2, top + height + 3), STROKE)).toBe(false);
+            expect(pixelMatches(chartPixelAt(chart, left + 1, top + 1), STROKE)).toBe(false);
+        }
+    });
+
+    it('casts the glow of a segment drawn by its stroke alone from its rounded visible area', async () => {
+        const options = (cornerRadius: number) =>
+            thinTopSegments({ strokeWidth: 30, cornerRadius, glow: { ...HARD_GLOW, fill: '#00ff00', spread: 8 } });
+        chart = await createChart(options(10));
+        const roundedGlow = countChartPixels(chart, GLOW);
+
+        await chart.update(prepareTestOptions(options(0)));
+        await waitForChartStability(chart);
+        const squareGlow = countChartPixels(chart, GLOW);
+
+        expect(roundedGlow).toBeGreaterThan(0);
+        expect(roundedGlow).toBeLessThan(squareGlow);
+    });
+
+    it('draws only the visible part of each segment when its stroke is wider than the segment or the bar', async () => {
+        const groups = [30, 100, 120].map((strokeWidth) =>
+            [
+                { yKey: 'hardware', fill: 'steelblue' },
+                { yKey: 'services', fill: 'orange', stroke: 'red', strokeWidth },
+                { yKey: 'software', fill: 'seagreen' },
+            ].map((series) => ({
+                type: 'bar' as const,
+                xKey: 'quarter',
+                stacked: true,
+                stackGroup: `${strokeWidth}`,
+                ...series,
+            }))
+        );
+        chart = await createChart({
+            data: [
+                { quarter: 'Q2', hardware: 35, software: 31, services: 9 },
+                { quarter: 'Q3', hardware: 29, software: 33, services: 2 },
+            ],
+            series: groups.flat(),
+            legend: { enabled: false },
+            axes: { x: { type: 'category' }, y: { type: 'number', max: 90 } },
+            animation: { enabled: false },
+        });
+
+        await compareImageSnapshot(chart, ctx);
     });
 });

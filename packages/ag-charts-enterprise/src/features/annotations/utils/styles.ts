@@ -49,6 +49,51 @@ export function setLineTextPosition(
     }
 }
 
+/** The fields `setColor` writes for a colour picker type, mirroring its branches. */
+function colorFields(datum: AnnotationDatum, colorPickerType: AnnotationOptionsColorPickerType) {
+    const fields: Array<[object, string[]]> = [];
+    switch (colorPickerType) {
+        case `fill-color`:
+            if (hasFillField(datum)) fields.push([datum, ['fill', 'fillOpacity']]);
+            if (hasBackground(datum)) fields.push([datum.background, ['fill', 'fillOpacity']]);
+            break;
+
+        case `line-color`:
+            if (isCrossLineType(datum)) {
+                fields.push([datum.axisLabel, ['fill', 'fillOpacity', 'stroke', 'strokeOpacity']]);
+            }
+            if (hasIconColor(datum)) {
+                fields.push([datum, ['fill', 'fillOpacity']]);
+            } else if (hasStroke(datum)) {
+                const colorKeys = isFibonacciType(datum) ? ['isMultiColor', 'rangeStroke'] : ['stroke'];
+                fields.push([datum, ['strokeOpacity', ...colorKeys]]);
+            }
+            break;
+
+        case `text-color`:
+            if (isTextType(datum)) fields.push([datum, ['color']]);
+            if (hasLineText(datum)) fields.push([datum.text, ['color']]);
+            break;
+    }
+    return fields;
+}
+
+/** Takes what `setColor` would overwrite, and returns a function that puts it back. */
+export function captureColor(datum: AnnotationDatum, colorPickerType: AnnotationOptionsColorPickerType) {
+    const saved = colorFields(datum, colorPickerType).flatMap(([target, keys]) =>
+        keys.map((key) => ({ target: target as Record<string, unknown>, key, value: (target as any)[key] }))
+    );
+    return () => {
+        for (const { target, key, value } of saved) {
+            if (value === undefined) {
+                delete target[key];
+            } else {
+                target[key] = value;
+            }
+        }
+    };
+}
+
 export function setColor(
     datum: AnnotationDatum,
     colorPickerType: AnnotationOptionsColorPickerType,

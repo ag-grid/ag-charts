@@ -4,6 +4,7 @@ import type {
     AgAxisCrossLineListeners,
     AgAxisDiscreteTimeIntervalOptions,
     AgAxisGridStyle,
+    AgAxisLabelCollisionOptions,
     AgBandHighlightOptions,
     AgBaseAxisLabelOptions,
     AgBaseAxisLabelStyleOptions,
@@ -15,6 +16,7 @@ import type {
     AgBaseCrosshairLabel,
     AgCartesianAxisCaptionOptions,
     AgCartesianAxisLabelOptions,
+    AgCartesianCrossLineLabelPlacement,
     AgCartesianTimeAxisLabelOptions,
     AgCategoryAxisOptions,
     AgCommonCrossLineOptions,
@@ -89,7 +91,51 @@ import {
     typeUnion,
     undocumentedDefs,
     union,
+    unionOrArray,
 } from './validation';
+
+const rangeLabelPlacements: Record<AgCartesianCrossLineLabelPlacement, AgCartesianCrossLineLabelPlacement> = {
+    top: 'top',
+    bottom: 'bottom',
+    left: 'left',
+    right: 'right',
+    start: 'start',
+    end: 'end',
+    'top-left': 'top-left',
+    'top-right': 'top-right',
+    'top-start': 'top-start',
+    'top-end': 'top-end',
+    'bottom-left': 'bottom-left',
+    'bottom-right': 'bottom-right',
+    'bottom-start': 'bottom-start',
+    'bottom-end': 'bottom-end',
+    'left-top': 'left-top',
+    'left-bottom': 'left-bottom',
+    'right-top': 'right-top',
+    'right-bottom': 'right-bottom',
+    'start-top': 'start-top',
+    'start-bottom': 'start-bottom',
+    'end-top': 'end-top',
+    'end-bottom': 'end-bottom',
+    inside: 'inside',
+    'inside-top': 'inside-top',
+    'inside-bottom': 'inside-bottom',
+    'inside-left': 'inside-left',
+    'inside-right': 'inside-right',
+    'inside-start': 'inside-start',
+    'inside-end': 'inside-end',
+    'inside-top-left': 'inside-top-left',
+    'inside-top-right': 'inside-top-right',
+    'inside-top-start': 'inside-top-start',
+    'inside-top-end': 'inside-top-end',
+    'inside-bottom-left': 'inside-bottom-left',
+    'inside-bottom-right': 'inside-bottom-right',
+    'inside-bottom-start': 'inside-bottom-start',
+    'inside-bottom-end': 'inside-bottom-end',
+};
+
+/** Every range label placement, as a single value or an ordered list of fallbacks. */
+export const rangeLabelPlacementDef = unionOrArray(rangeLabelPlacements);
 
 export const commonCrossLineLabelOptionsDefs: OptionsDefs<AgBaseCrossLineLabelOptions> = {
     enabled: boolean,
@@ -187,13 +233,18 @@ export type WithoutCrossLineOptions<T extends { listeners?: object }> = Omit<T, 
         ? unknown
         : { listeners?: CrossLineFreeListeners<T['listeners']> });
 
+const axisLabelCollisionOptionsDefs: OptionsDefs<AgAxisLabelCollisionOptions> = {
+    threshold: number,
+    alwaysShow: boolean,
+};
+
+export const axisLabelRotationList = or(number, and(arrayLength(1), arrayOf(number)));
+
 export const commonAxisLabelOptionsDefs: OptionsDefs<AgBaseAxisLabelOptions> = {
     enabled: boolean,
-    rotation: number,
     textAlign,
     verticalAlign,
-    avoidCollisions: boolean,
-    minSpacing: positiveNumber,
+    collision: axisLabelCollisionOptionsDefs,
     spacing: positiveNumber,
     formatter: callbackOf(textOrSegments),
     itemStyler: callbackDefs<AgBaseAxisLabelStyleOptions>({
@@ -208,8 +259,7 @@ export const commonAxisLabelOptionsDefs: OptionsDefs<AgBaseAxisLabelOptions> = {
 type AxisLabelFitKeys = 'maxWidth' | 'maxHeight' | 'minimumFontSize';
 
 const cartesianAxisLabelBaseDefs: OptionsDefs<Omit<AgBaseCartesianAxisLabelOptions, AxisLabelFitKeys>> = {
-    autoRotate: boolean,
-    autoRotateAngle: number,
+    rotation: axisLabelRotationList,
     wrapping: textWrap,
     truncate: boolean,
     ...commonAxisLabelOptionsDefs,
@@ -486,10 +536,10 @@ export const groupedCategoryAxisOptionsDefs: OptionsDefs<WithoutCrossLineOptions
         {
             label: {
                 enabled: boolean,
-                avoidCollisions: boolean,
+                collision: axisLabelCollisionOptionsDefs,
                 wrapping: union('never', 'always', 'hyphenate', 'on-space'),
                 truncate: boolean,
-                rotation: number,
+                rotation: axisLabelRotationList,
                 spacing: number,
                 ...axisLabelFitDefs,
                 ...fontOptionsDef,

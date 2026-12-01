@@ -5,7 +5,9 @@ import {
     type CanvasOrigin,
     type CanvasPoint,
     type ClientPoint,
+    type ElementID,
     type ElementSize,
+    type Logger,
     type PerWindowEntry,
     SizeMonitor,
     StateTracker,
@@ -15,6 +17,7 @@ import {
     createId,
     createPerWindowRegistry,
     createStyleElement,
+    enterpriseRegistry,
     entries,
     getAttribute,
     hasNoModifiers,
@@ -22,6 +25,7 @@ import {
     isDocumentFragment,
     isNode,
     isObject,
+    joinElementIds,
     kebabCase,
     setAttribute,
     strictObjectKeys,
@@ -50,6 +54,10 @@ const BUTTON_STATE_BORDER_KEYS = new Set(['buttonHoverBorder', 'buttonActiveBord
 
 const MINIMAL_DOM_ELEMENT_ROLES = new Set(['styles', 'canvas-container', 'canvas', 'tooltip-container']);
 const CSS_VARIABLE_NAME = /^--[\w-]+$/;
+const CSS_LOADED_MARKER = '--ag-charts-css-loaded';
+const ENTERPRISE_CSS_LOADED_MARKER = '--ag-charts-enterprise-css-loaded';
+const CSS_VERSION_MARKER = '--ag-charts-css-version';
+const STYLE_ID_ATTRIBUTE = 'data-ag-charts';
 const CONTAINER_MODIFIERS = {
     safeHorizontal: 'ag-charts-wrapper--safe-horizontal',
     safeVertical: 'ag-charts-wrapper--safe-vertical',
@@ -84,6 +92,37 @@ function setupObserver(agDocument: AgDocument, element: HTMLElement, cb: (inters
     observer?.observe(element);
     return observer;
 }
+
+// Static mode registers a watched colour once per window, however many charts or moves ask for it.
+const registeredColorProperties = new WeakMap<Window, Set<string>>();
+
+/** Registers `property` as a typed `<color>` on `window` in place of an `@property` `<style>`; no-op without the API. */
+function registerColorProperty(window: Window, property: string, logger: Logger) {
+    const css = (window as { CSS?: { registerProperty?: (definition: PropertyDefinition) => void } }).CSS;
+    if (typeof css?.registerProperty !== 'function') return;
+
+    let registered = registeredColorProperties.get(window);
+    if (registered == null) {
+        registered = new Set();
+        registeredColorProperties.set(window, registered);
+    }
+    if (registered.has(property)) return;
+    registered.add(property);
+
+    try {
+        css.registerProperty({ name: property, syntax: '<color>', inherits: true, initialValue: 'transparent' });
+    } catch (e) {
+        // Already registered by the page or another chart: the registration that stands is as good as ours.
+        if ((e as { name?: string } | null)?.name !== 'InvalidModificationError') {
+            logger.warnOnce(`unable to register the CSS property ${property}.`, e);
+        }
+    }
+}
+
+type StylesheetCheck = { phase: 'pending'; owner: DOMManager } | { phase: 'settled' };
+const staleStylesheetWarnings = new WeakSet<Node>();
+// Per root (`Document` or `ShadowRoot`) and marker, so a page of charts is checked and warned about once.
+const stylesheetChecks = new WeakMap<Node, Map<string, StylesheetCheck>>();
 
 type LiveDOMElement = {
     element: HTMLElement;
@@ -166,6 +205,12 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     // Head styles are shared per document: a chart in an iframe must not stop a chart in the main document
     // from getting its own copy.
     private static readonly headStyles = new WeakMap<HTMLHeadElement, Set<string>>();
+    // Charts in one shadow root share a copy per id, removed when its last owner releases it. Owners are a
+    // set, not a count, because `addStyles` re-asserts the same id on every update.
+    private static readonly shadowStyles = new WeakMap<
+        DocumentFragment,
+        Map<string, { element: HTMLElement; created: boolean; owners: Set<DOMManager> }>
+    >();
 
     readonly anchorName = `--${createId(this)}`;
 
@@ -175,6 +220,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private pendingContainer?: HTMLElement = undefined;
     private container?: HTMLElement = undefined;
     private shadowDocumentRoot?: HTMLElement = undefined;
+    private shadowStylesRoot?: DocumentFragment = undefined;
     // OPTIMIZATION: mirrors the registered CSS-variable watchers so `updateCSSVariableWatchers` skips a DOM scan.
     // Each maps to its remover, run when the shadow root changes, as a watcher suits only the root it was made for.
     private readonly cssVariableWatchers = new Map<string, () => void>();
@@ -183,7 +229,13 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private lastThemeParameterCount = 0;
     private initiallyConnected?: boolean = undefined;
     private hasDeferredCSSVariables = false;
+    private pendingStylesheetCheck?: { checks: Map<string, StylesheetCheck>; marker: string } = undefined;
     containerSize?: ElementSize = undefined;
+
+    /** Whether the chart injects `<style>` elements; fixed for the life of the manager. */
+    get injectStyles(): boolean {
+        return this.staticStyles == null;
+    }
 
     private readonly observer?: IntersectionObserver;
     private attachObserver?: MutationObserver;
@@ -223,7 +275,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         private readonly styleContainer?: HTMLElement,
         private readonly skipCss?: boolean,
         readonly mode: 'normal' | 'minimal' = 'normal',
-        readonly cssVariables?: Record<string, string>
+        readonly cssVariables?: Record<string, string>,
+        /** Set for `injectStyles: false`: no `<style>` is ever created, and `styleNonce` and `styleContainer` are ignored. */
+        private readonly staticStyles?: { logger: Logger; version: string }
     ) {
         super();
 
@@ -333,6 +387,8 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         }
         this.pendingContainer = undefined;
         this.removeCSSVariableWatchers();
+        this.releaseStylesheetChecks();
+        this.releaseShadowStyles();
 
         for (const el of Object.values(this.rootElements)) {
             for (const c of el.children.values()) {
@@ -421,7 +477,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.attachIntersectionObserver?.observe(container);
     }
 
-    private updateStylesLocation() {
+    private updateStylesLocation(refreshSize = true) {
         // Check if we transitioned from disconnected to connected
         if (this.initiallyConnected === true || this.container?.isConnected === false) return;
 
@@ -433,18 +489,19 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             this.updateShadowDocumentRoot(this.container);
         }
         this.initiallyConnected = true;
+        this.checkStylesheet();
         // Remove styles from our DOM tree before re-adding to correct location
-        for (const id of this.rootElements['styles'].children.keys()) {
-            this.removeChild('styles', id);
-        }
+        this.removeInTreeStyles();
         // Re-add styles to correct location (shadow DOM vs head)
         for (const [id, styles] of this.styles) {
             this.addStyles(id, styles);
         }
 
-        // A container observed while detached had no laid-out size, so re-measure on attachment.
         if (this.container != null) {
-            this.sizeMonitor.refresh(this.container);
+            // A container observed while detached had no laid-out size, so re-measure on attachment.
+            if (refreshSize) {
+                this.sizeMonitor.refresh(this.container);
+            }
 
             // A detached container has no computed style, and a watcher only reports changes made after it
             // is in place, so everything resolved while detached is re-resolved once here.
@@ -455,6 +512,12 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             ) {
                 this.eventsHub.emit('chart:request-refresh', null);
             }
+        }
+    }
+
+    private removeInTreeStyles() {
+        for (const id of this.rootElements['styles'].children.keys()) {
+            this.removeChild('styles', id);
         }
     }
 
@@ -511,19 +574,19 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             this.sizeMonitor.unobserve(this.container);
         }
 
-        // Shadow-DOM containers hold their own styles; drop them before relocating, both to avoid
-        // conflicts and to avoid a style recalculation. Styles in the head are shared, so stay.
-        if (this.shadowDocumentRoot != null) {
-            for (const id of this.rootElements['styles'].children.keys()) {
-                this.removeChild('styles', id);
-            }
-        }
-
         this.container = pendingContainer;
         this.pendingContainer = undefined;
         this.agDocument.setContainer(pendingContainer);
         this.updateShadowDocumentRoot(pendingContainer);
+        // A move within the same shadow root keeps the shared copy rather than removing and re-inserting it.
+        if (this.getShadowRoot() !== this.shadowStylesRoot) {
+            this.releaseShadowStyles();
+        }
+        this.registerWatchedColorProperties();
         this.initiallyConnected = pendingContainer.isConnected;
+        if (this.initiallyConnected) {
+            this.removeInTreeStyles();
+        }
         this.observeAttachTransition(pendingContainer);
 
         // Re-assert the page styles: a no-op unless the move left the shadow root, or the container
@@ -533,9 +596,15 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         }
 
         pendingContainer.appendChild(this.element);
+        if (this.initiallyConnected) {
+            this.checkStylesheet();
+        }
         this.sizeMonitor.observe(
             pendingContainer,
             (size) => {
+                // Places the styles on attach if no attach observer got there first, always the case in minimal mode.
+                // This callback delivers the size, so no re-read is needed.
+                this.updateStylesLocation(false);
                 this.containerSize = size;
                 this.updateContainerSize();
                 this.invalidateRectCaches();
@@ -649,6 +718,10 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
     updateCanvasLabel(ariaLabel: string) {
         setAttribute(this.rootElements['canvas-proxy'].element, 'aria-label', ariaLabel);
+    }
+
+    updateCanvasDescription(describedBy: readonly ElementID[]) {
+        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-describedby', joinElementIds(describedBy));
     }
 
     private readonly onFocusIn = ({ target }: FocusEvent) => {
@@ -852,9 +925,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     }
 
     addStyles(id: string, styles: string) {
-        const dataAttribute = 'data-ag-charts';
-
         this.styles.set(id, styles);
+
+        if (this.staticStyles != null) return;
 
         if (this.container == null) return;
 
@@ -863,10 +936,10 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.skipCss) return;
 
         const checkId = (el: Element) => {
-            return el.getAttribute(dataAttribute) === id;
+            return el.getAttribute(STYLE_ID_ATTRIBUTE) === id;
         };
 
-        const addStyleElement = (el: HTMLElement) => {
+        const addStyleElement = (el: ParentNode & Node) => {
             const metaElements = new Set(['TITLE', 'META']);
             let skippingMetaElements = true;
             let insertAfterEl: HTMLElement | undefined;
@@ -878,9 +951,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
                 skippingMetaElements = false;
 
-                if (checkId(child)) return;
+                if (checkId(child)) return child;
 
-                if (child.hasAttribute(dataAttribute)) {
+                if (child.hasAttribute(STYLE_ID_ATTRIBUTE)) {
                     insertAfterEl = child;
                 }
             }
@@ -899,6 +972,8 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             // User supplied root element, don't use heuristics.
             styleElement = addStyleElement(this.styleContainer);
         } else if (this.initiallyConnected === false) {
+            // Minimal mode places its styles once attached, from the container size callback.
+            if (this.mode === 'minimal') return;
             // Add to our DOM tree as we don't know if this is a shadow DOM case or not, or even necessarily
             // which Document we might be attached to.
             styleElement = this.addChild('styles', id);
@@ -915,19 +990,67 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
                 headStyles.add(id);
             }
         } else {
-            // Add to our DOM tree to avoid contaminating outside of the shadow DOM.
-            styleElement = this.addChild('styles', id);
+            styleElement = this.acquireShadowStyles(id, addStyleElement);
         }
 
         // Avoid setting innerHTML on elements we've already configured to avoid style recalculations
         if (styleElement == null || checkId(styleElement)) return;
 
-        styleElement.setAttribute(dataAttribute, id);
+        styleElement.setAttribute(STYLE_ID_ATTRIBUTE, id);
         styleElement.innerHTML = styles;
     }
 
     removeStyles(id: string) {
         this.removeChild('styles', id);
+        this.releaseShadowStyles(id);
+    }
+
+    /** Claims the shared copy of `id` in the chart's shadow root. */
+    private acquireShadowStyles(id: string, addStyleElement: (root: DocumentFragment) => HTMLElement) {
+        const root = this.getShadowRoot();
+        if (!isDocumentFragment(root)) return;
+        if (this.shadowStylesRoot !== root) {
+            this.releaseShadowStyles();
+            this.shadowStylesRoot = root;
+        }
+
+        let rootStyles = DOMManager.shadowStyles.get(root);
+        if (rootStyles == null) {
+            rootStyles = new Map();
+            DOMManager.shadowStyles.set(root, rootStyles);
+        }
+
+        let entry = rootStyles.get(id);
+        if (entry?.element.parentNode !== root) {
+            const element = addStyleElement(root);
+            // A copy already in the root that this did not create is reused, but never removed.
+            const created = !element.hasAttribute(STYLE_ID_ATTRIBUTE);
+            entry = { element, created, owners: entry?.owners ?? new Set() };
+            rootStyles.set(id, entry);
+        }
+        entry.owners.add(this);
+        return entry.element;
+    }
+
+    /** Releases this chart's claim on `id`, or on every id when omitted, removing copies left with no owner. */
+    private releaseShadowStyles(id?: string) {
+        const root = this.shadowStylesRoot;
+        if (root == null) return;
+        if (id == null) {
+            this.shadowStylesRoot = undefined;
+        }
+
+        const rootStyles = DOMManager.shadowStyles.get(root);
+        if (rootStyles == null) return;
+        for (const styleId of id == null ? this.styles.keys() : [id]) {
+            const entry = rootStyles.get(styleId);
+            if (entry?.owners.delete(this) !== true || entry.owners.size > 0) continue;
+            if (entry.created) entry.element.remove();
+            rootStyles.delete(styleId);
+        }
+        if (rootStyles.size === 0) {
+            DOMManager.shadowStyles.delete(root);
+        }
     }
 
     updateCursor(callerId: string, style?: string) {
@@ -1156,10 +1279,16 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
                 continue;
             }
 
-            const styleElement = createStyleElement(this.styleNonce);
-            styleElement.dataset.variableName = property;
-            styleElement.textContent = `@property ${property} { syntax: '<color>'; inherits: true; initial-value: transparent; }`;
-            this.element.prepend(styleElement);
+            // Static mode registers the property on the window instead, as an `@property` rule would need a `<style>`.
+            let styleElement: HTMLStyleElement | undefined;
+            if (this.staticStyles == null) {
+                styleElement = createStyleElement(this.styleNonce);
+                styleElement.dataset.variableName = property;
+                styleElement.textContent = `@property ${property} { syntax: '<color>'; inherits: true; initial-value: transparent; }`;
+                this.element.prepend(styleElement);
+            } else {
+                registerColorProperty(this.agDocument.window, property, this.staticStyles.logger);
+            }
 
             const sensorElement = createElement('div');
             sensorElement.style.setProperty('transition', `${property} 1ms`, 'important');
@@ -1172,8 +1301,94 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             this.cssVariableWatchers.set(property, () => {
                 sensorElement.removeEventListener('transitionend', handleTransitionEnd);
                 sensorElement.remove();
-                styleElement.remove();
+                // A registration made in static mode stays for the life of the window.
+                styleElement?.remove();
             });
+        }
+    }
+
+    /** A container moved into another document needs the watched colours registered on that document's window. */
+    private registerWatchedColorProperties() {
+        if (this.staticStyles == null || this.shadowDocumentRoot != null) return;
+
+        for (const property of this.cssVariableWatchers.keys()) {
+            if (CSS_VARIABLE_NAME.test(property)) {
+                registerColorProperty(this.agDocument.window, property, this.staticStyles.logger);
+            }
+        }
+    }
+
+    /** Static mode: warns once per root if the page's stylesheet is missing; never injects it. Re-checks on `update:settled`. */
+    private checkStylesheet() {
+        const { staticStyles, container } = this;
+        if (staticStyles == null || this.skipCss || container?.isConnected !== true) return;
+
+        const marker = enterpriseRegistry.styles == null ? CSS_LOADED_MARKER : ENTERPRISE_CSS_LOADED_MARKER;
+        const root = container.getRootNode();
+        let checks = stylesheetChecks.get(root);
+        if (checks == null) {
+            checks = new Map();
+            stylesheetChecks.set(root, checks);
+        }
+        if (checks.has(marker)) return;
+
+        if (this.readStylesheetMarkers(root, marker, staticStyles)) {
+            checks.set(marker, { phase: 'settled' });
+            return;
+        }
+
+        checks.set(marker, { phase: 'pending', owner: this });
+        this.pendingStylesheetCheck = { checks, marker };
+        const stopWaiting = this.eventsHub.on('update:settled', () => {
+            stopWaiting();
+            this.pendingStylesheetCheck = undefined;
+            if (this.destroyed || checks.get(marker)?.phase !== 'pending') return;
+
+            checks.set(marker, { phase: 'settled' });
+            if (container.isConnected && !this.readStylesheetMarkers(root, marker, staticStyles)) {
+                const file =
+                    marker === CSS_LOADED_MARKER
+                        ? 'ag-charts-community/css/ag-charts-community.css'
+                        : 'ag-charts-enterprise/css/ag-charts-enterprise.css';
+                staticStyles.logger.warn(
+                    `injectStyles is false, but the AG Charts stylesheet is not loaded. Add ${file} to the page.`
+                );
+            }
+        });
+        this.cleanup.register(stopWaiting);
+        // A chart attached after its updates settled gets no further update, so ask for the one that re-checks.
+        this.eventsHub.emit('chart:request-refresh', null);
+    }
+
+    /** One `getComputedStyle` read: whether the marker is set, and the version warning when the stylesheet is stale. */
+    private readStylesheetMarkers(
+        root: Node,
+        marker: string,
+        { logger, version }: { logger: Logger; version: string }
+    ): boolean {
+        const computed = this.agDocument.getComputedStyle(this.element);
+        if (computed.getPropertyValue(marker).trim() === '') return false;
+
+        const cssVersion = computed
+            .getPropertyValue(CSS_VERSION_MARKER)
+            .trim()
+            .replace(/^(["'])(.*)\1$/, '$2');
+        if (cssVersion !== '' && cssVersion !== version && !staleStylesheetWarnings.has(root)) {
+            staleStylesheetWarnings.add(root);
+            logger.warn(
+                `the loaded AG Charts stylesheet is version ${cssVersion}, but AG Charts is version ${version}. Load the stylesheet that matches this version.`
+            );
+        }
+        return true;
+    }
+
+    /** A chart destroyed before its re-check hands the root back, so that another chart can check it. */
+    private releaseStylesheetChecks() {
+        const { checks, marker } = this.pendingStylesheetCheck ?? {};
+        this.pendingStylesheetCheck = undefined;
+        const check = checks?.get(marker!);
+        if (check?.phase === 'pending' && check.owner === this) {
+            checks!.delete(marker!);
         }
     }
 

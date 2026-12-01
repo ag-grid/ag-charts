@@ -41,6 +41,7 @@ const commonSparklineOmit = [
     'showInMiniChart',
     'grouped',
     'stacked',
+    'gap',
     'stackGroup',
     'tooltip',
     'listeners',
@@ -74,6 +75,7 @@ const commonSparklineOptionsDef: OptionsDefs<
     locale: defined,
     data: defined,
     styleNonce: string,
+    injectStyles: boolean,
 
     axis: typeUnion<AgSparklineAxisOptions & { type: NonNullable<AgSparklineAxisOptions['type']> }>(
         {

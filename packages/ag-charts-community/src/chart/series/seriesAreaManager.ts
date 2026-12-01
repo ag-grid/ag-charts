@@ -24,6 +24,7 @@ import {
     clamp,
     createId,
     debouncedAnimationFrame,
+    mapKeyboardEventToAction,
     strictObjectKeys,
 } from 'ag-charts-core';
 import type {
@@ -53,7 +54,6 @@ import type {
 import type { ChartRegistry } from '../../module/moduleContext';
 import type { ContextMenuRegionContexts } from '../interaction/contextMenuTypes';
 import { InteractionState } from '../interaction/interactionManager';
-import { mapKeyboardEventToAction } from '../interaction/keyBindings';
 import { TooltipManager } from '../interaction/tooltipManager';
 import { getPickedFocusBBox, makeKeyboardAgCoordinates, makeKeyboardPointerEvent } from '../keyboardUtil';
 import type { ChartOverlays } from '../overlay/chartOverlays';

@@ -281,6 +281,7 @@ export type SeriesGroupName =
     | 'connectorNodeGroup'
     | 'dataNodeGroup'
     | 'itemGroup'
+    | 'itemLabelGroup'
     | 'areaGroup'
     | 'rectGroup'
     | 'markerGroup';
