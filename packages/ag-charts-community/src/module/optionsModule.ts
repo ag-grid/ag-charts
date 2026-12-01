@@ -733,7 +733,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         const optionsGraph = createOptionsGraphMemoised(activeTheme, options, presetOptions, this.moduleRegistry);
         const resolvedOptions = optionsGraph.resolve(this.logger, this.cssColors) as any;
-        this.deferredCssColors = this.cssColors?.deferredExpressions();
         const themeParameters = optionsGraph.resolveParams();
         const annotationThemes = optionsGraph.resolveAnnotationThemes();
         optionsGraph.clearSafe();
@@ -770,6 +769,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.validateContributedOptions(processedOptions, secondPassParams);
         this.processMiniChartSeriesOptions(processedOptions, activeTheme);
+        this.deferredCssColors = this.cssColors?.deferredExpressions();
 
         if (!processedOptions.loadGoogleFonts) {
             googleFonts.clear();
