@@ -1,0 +1,460 @@
+---
+targets: ['*']
+name: test-style
+description: 'Style guide on how to write good tests'
+---
+
+# DAMP-not-DRY
+
+Use DAMP-not-DRY when writing tests. Try to decouple reproduction steps (i.e. "what are we testing?") from computational
+logic (i.e. "how are we testing it?"); this helps the reader to quickly understand the purpose of a test by reasoning at
+an abstract level.
+
+Keep `expect` calls in test cases as much as possible. Exceptions: initialisation, utility/helpers.
+
+Bad Example:
+```
+function checkChartState(expectation: unknown) {
+  const result = chart.foobar(); // imagine this is many lines long.
+  expect(result).toBe(expectation); // BAD! Should be in test()
+}
+
+// BAD (usually). for-loop is DRY-not-DAMP. OKAY is some use cases (see Repetition).
+for (const t of someList) {
+  test(t.name, async () => {
+    // OKAY for individual tests that need custom initialisation.
+    // BAD for initialising multiple tests the same way.
+    chart = await createChart();
+    expect(chart).toBeDefined();
+
+    // BAD! Too much logic in the repro-steps.
+    const centerX = t.offsetX + (chart.width / 2);
+    const centerY = t.offsetY + (chart.height / 2);
+    await clickAction(centerX, centerY)(chart);
+    await waitForChartStability(chart);
+
+    // BAD! Test failures will reference a line number shallower in the stack-call, which is more difficult to debug.
+    checkChartState(t.expectation);
+});
+```
+
+Good Example:
+```
+function popChartState() {
+  expect(chart).toHaveProperty('foobar'); // OKAY for verifying helper's assumptions
+                                          // to perform the required logic here.
+  return chart.foobar(); // imagine this is many lines long.
+}
+
+// Author MAY choose to inline utility functions within the '*.test.ts' file.
+// This especially GOOD when the tests have very peculiar reproduction steps or
+// OKAY when only one '*.test.ts' file requires this utility.
+// However, it's BAD if the utility function is very commonly copied and/or reused.
+async function clickCenter(offsetX: number, offsetY: number) {
+    const centerX = offsetX + (chart.width / 2);
+    const centerY = offsetY + (chart.height / 2);
+    await clickAction(centerX, centerY)(chart);
+    await waitForChartStability(chart);
+}
+
+describe('my collection', () => {
+  beforeEach(async () => {
+    chart = await createChart();
+    expect(chart).toBeDefined(); // OKAY for initialisation
+  });
+
+  test('my first test', async () => {
+    await clickCenter(10, 10)(chart);
+    expect(popChartState()).toBe(something);
+  });
+
+  test('my other test', async () => {
+    await clickCenter(20, 20)(chart);
+    expect(popChartState()).toBe(somethingElse);
+  });
+});
+```
+
+# Black Box Testing
+
+Avoid white-box testing (reflection / introspecting). AG Charts internals generally do not have formal invariants and
+therefore assumptions of internals should be avoided. Favour black-box testing of the public AG Charts API instead
+(i.e. good tests use the public API like a real end-user). Exceptions are allowed for general-purpose utilities that
+implement formal mathematical operations, core utilities or standards (e.g. an internal `lerp` function, a custom string
+`join()` utility, or an ISO-8601 date parser).
+
+Introspection is permitted (within reason) to help with black-box assertions, but introspection itself should not be
+asserted.
+
+Bad Example:
+```
+test('my example', async () => {
+  chart = await createChart();
+
+  // BAD! Test checks internal invariants of the chart object
+  expect((chart as any).ctx.someInternalThing.x).toBe(10);
+});
+```
+
+Acceptable Example:
+```
+test('my example', async () => {
+  chart = await createChart();
+
+  // OKAY, in this case the internals are used only to assist with web-browser emulation/automation.
+  await clickAtX((chart as any).ctx.someInternalThing.x);
+  expect(chart.getState()).toBe(something);
+});
+```
+
+Introspecting the internals through public APIs is also permitted. It all depends on how the value is
+retrieved. Anything delivered through the public API (callback argument, event, getter, ...) may be asserted. Generated
+values or undocument APIs are also permitted, but discouraged when an alternative documented public API exists.
+
+Acceptable Example:
+```
+test('should generate default ID', async () => {
+  chart = await createChart(); // init 1 bar series with a click listener mock in variable `clickMock`.
+  await clickSomething();
+  expect(clickMock).toHaveBeenCalledWith(expect.objectContaining({ seriesId: 'BarSeries-1' }));
+});
+```
+
+Bad Example:
+``
+  // BAD! Same value, but reached by introspection rather than delivered by the API.
+  expect((deproxy(chart) as any).series[0].id).toBe('BarSeries-1');
+``
+
+# Repetition
+
+## Loops and Fixtures
+
+Both `for`/`test.each` and `beforeEach`/`afterEach` are permitted to reduce repetition. The pattern used broadly depends
+on what the test is doing.
+
+Good Example (such as in lower-level unit tests):
+```
+// We have a function `add()`, and we want to step multiple input/output permutations on that function.
+test.each([
+    [2, 3, 5]
+    [5.5, 5.5, 11],
+    [-3, 10, 7],
+    // ...
+)('%p + %p = %p', (operand1, operand2, result) => {
+  // GOOD! Very obvious inputs & output
+  expect(add(operand1, operand2)).toBe(result);
+}
+```
+
+Acceptable Example (such as in higher-level e2e tests):
+```
+describe('name of grouping', () => {
+  beforeEach(() => {
+    // all application test initialisation like `createChart` or `openPage`
+    // ...
+  });
+  test.each([
+    [1, '2020'],
+    [2, '2021'],
+    [3, '2022'],
+    // ...
+  ])('setting %p retrieves %p', (inputValue, expectedValue) => {
+    // GOOD! Simply and easy-to-follow input/output structure.
+    chart.setSomething(inputValue);
+    expect(chart.retrieveSomething()).toBe(expectedValue);
+  })
+});
+```
+
+Bad Example:
+```
+test.each([
+  ['test-name1', 2, ['ArrowLeft'], 'A'],
+  ['test-name2', 2, ['ArrowLeft', 'ArrowRight'], 'B'],
+  ['test-name3', 1, ['ArrowUp'], 'C'],
+])('%p', (testname, tabPressCount, extrakeys, expected) => {
+  // BAD! Conditions like these are a big red flag: One should seriously question whether "test-name3" belongs in this
+  // test-suite grouping if it needs this special case; a separate and distinct test() fixture for "test-name3" is
+  // probably best.
+  let myOptions: AgChartOptions;
+  if (testname === 'test-name3') {
+    myOptions = makeSpecialOptions();
+  } else {
+    myOptions = makeDefaultOptions();
+  }
+  createMyChart(myOptions);
+
+  // BAD! Whenever possible, avoid logic inside the test(). Favour very step-by-step instructions.
+  for (let i = 0; i < tabPressCount; i++) {
+    // OKAY. Not forbidden, but suspicious. Is the test trying to initialise focus? Or are we specifically testing the
+    // Tab key? If it's the former, then using a utility function like `tabIntoSeriesArea()` or `tabIntoLegend()` might
+    // make more sense.
+    pressKey('Tab');
+  }
+
+  // BAD in most cases, but OKAY in some cases. E.g. writing DAMP `pressKey('ArrowLeft');pressKey('ArrowRight');` is
+  // usually sufficiently readable, but a utility like `pressKeys(extrakeys)` with an internal for-lopp may also be
+  // sensible.
+  for (const k of extrakeys) {
+    pressKey(k);
+  }
+
+  expect(getSomething().toBe(expected);
+}
+```
+
+Good Example:
+```
+import { tabIntoSeriesArea, tabIntoLegend } from 'util.ts'
+
+// GOOD! The special-case "test-name3" is unrelated and kept on its own.
+test('test-name3', async () => {
+  await createMyChart(makeSpecialOptions());
+  await tabIntoSeriesArea();
+  await pressKey('ArrowLeft');
+  await pressKey('ArrowRight');
+  expect(getSomething()).toBe('B');
+});
+
+describe('name of test grouping', async () => {
+  beforeEach(async () => {
+    await createMyChart(makeDefaultOptions());
+    await tabIntoLegend();
+  });
+  test('test-name1', async () => {
+    await pressKey('ArrowLeft');
+    expect(getSomething()).toBe('A');
+  });
+  test('test-name2', async () => {
+    await pressKey('ArrowLeft');
+    await pressKey('ArrowRight');
+    expect(getSomething()).toBe('B');
+  });
+});
+```
+
+Acceptable Example:
+```
+describe('name of test grouping', async () => {
+  beforeEach(async () => {
+    await createMyChart(makeDefaultOptions());
+    await tabIntoLegend();
+  });
+
+  // Using for/test.each is especially GOOD if the reproduction steps never change, only the inputs & outputs.
+  test.each([
+    [[inputA1, inputA2, outputA1, outputA2],
+    [[inputB1, inputB2, outputB1, outputB2],
+  ])('input %p output %p', (inputStart, inputEnd, expectedIntermediateOutput, expectedFinalOutput) => {
+    // GOOD! Very clear input-and-output; Very clear action-and-effect.
+    startMouseDrag(inputStart);
+    expect(getSomething()).toBe(expectedIntermediateOutput);
+
+    // OKAY! Multiple steps are permitted.
+    endMouseDrag(inputEnd);
+    expect(getSomething()).toBe(expectedFinalOutput);
+  });
+});
+```
+
+## Repetitive Steps
+
+Repeated steps can use either a repeat-utility or copy/paste the steps verbartim:
+
+Good Example:
+```
+// The `repeat` utility will a function N times in a loop
+import { repeat } from 'util.ts'
+
+test('name of test', () => {
+  // GOOD! It's immedately obvious to human readers that doTheThing() is run seven times.
+  repeat(7, () => doTheThing());
+  expect(actual).toBe(expected);
+})
+```
+
+Acceptable Example:
+```
+test('name of test', () => {
+  // OKAY! It's very obvious to the human readers that doTheThing() is run twice.
+  // GOOD for a small number of repetitions.
+  doTheThing();
+  doTheThing();
+  expect(actual).toBe(expected);
+})
+```
+
+Bad Example:
+```
+test('name of test', () => {
+  // BAD! Far too repetitive, and it's not immediately obvious to human readers that doTheThing() is run ten times.
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  doTheThing();
+  expect(actual).toBe(expected);
+})
+```
+
+## Nested Assertions
+
+In some cases, nesting test assertions MAY be desirable.
+
+Acceptable Example:
+```
+test('test name', () => {
+  doTest(); // okay if `doTest` is fairly small, not too complicated, or not too significant.
+  expect(popEvents()).toEqual(expectedEvents);
+  expect(getChartState()).toEqual(expectedChartState);
+  expect(takeScreenshot()).toMatchImageSnapshot();
+  expect(exportSvg()).toMatchXML(expectedSvgExport);
+}
+```
+
+Good Example:
+```
+describe('test name', () => {
+  beforeEach(() => {
+    doTest(); // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
+  });
+  test('events', () => {
+    expect(popEvents()).toEqual(expectedEvents);
+  });
+  test('state', () => {
+    expect(getChartState()).toEqual(expectedChartState);
+  });
+  test('screenshot', () => {
+    expect(takeScreenshot()).toMatchImageSnapshot();
+  });
+  test('svg', () => {
+    expect(exportSvg()).toMatchXML(expectedSvgExport);
+  });
+}
+```
+
+The intent here to speed up testing by raise failures in parallel rather than in sequence. E.g. if all four assertions
+are broken, the developer/agent needs to fix test, re-run test, see a new failure (i.e. the next failure), and
+repeat... we can be counterproductive.
+
+This is particularly useful on tests when the large and complex objects where lots of things can go wrong. For example,
+objects returned `AgCharts.create` can have various parts worth testing: an API state, an event queue, a canvas/bitmap,
+a scene representation, a DOM sub-tree, and so on... Although these various parts are related to another, they often
+operate independently and can fall out sync with one another. In other words, it is easy to accidentally commit a change
+that breaks something like canvas-rendering without breaking the API state or event dispatching. Therefore testing these
+large expensive parts in parallel is valuable.
+
+The important thing is not to overdo this.
+
+Bad Example (overdone):
+```
+describe('my simple test', () => {
+  let x: number;
+  let y: number;
+  beforeEach(() => {
+    [x, y] = doSomethingWithCoordinates();
+  });
+  // BAD! The `[x, y]` object can simply be matched with `[20, 100]`
+  test('x', () => { expect(x).toBe(20); });
+  test('y', () => { expect(y).toBe(100); });
+}
+
+describe('my more complex text', () => {
+  let myStringBuilder: StringBuilder;
+  beforeBeach(() => {
+    myStringBuilder = new StringBuilder();
+    myStringBuilder.setDelimiter(' ');
+    myStringBuilder.append('I am adding');
+    myStringBuilder.append(3);
+    myStringBuilder.append('string components.');
+  });
+  // BAD! Unless the StringBuilder getters are highly sophiscated, the assertion nesting is probably overdone.
+  test('delimiter', () => {
+    expect(myStringBuilder.getDelimer()).toBe(' ');
+  });
+  test('capacity', () => {
+    expect(myStringBuilder.getCapacity()).toLargerOrEqual(3);
+  });
+  test('components', () => {
+    expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
+  });
+  test('render, () => {
+    expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
+  });
+});
+```
+
+Good Example (not overdone):
+```
+test('my simple test', () => {
+  // GOOD! Simple one liner test.
+  expect(doSomethingWithCoordinates()).toEqual([20, 100]);
+});
+
+test('my more complex text', () => {
+  // GOOD, assuming that running this unit test is relatively fast & cheap.
+  const myStringBuilder = new StringBuilder();
+  myStringBuilder.setDelimiter(' ');
+  myStringBuilder.append('I am adding');
+  myStringBuilder.append(3);
+  myStringBuilder.append('string components.');
+
+  // GOOD if the test object supports this (but not strictly required).
+  // Multiple failing assertions would all be reported in one run.
+  expect(myStringBuilder).toMatch({
+    delimiter: ' ',
+    capacity: matchLargerOrEqual(3),
+    component: ['I am adding', 3, 'string components.'],
+    render: 'I am adding 3 string components.',
+  });
+
+  // Also GOOD alternative, particularly for function that compute a value rather than simply retrieve a value
+  // (e.g. like `buildRender()`)
+  expect(myStringBuilder.getDelimer()).toBe(' ');
+  expect(myStringBuilder.getCapacity()).toLargerOrEqual(3);
+  expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
+  expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
+});
+
+```
+
+# Typing
+
+Using TypeScript assertion like `as` or `noNull!` is permitted (within reason), but using the `Caster` utility is
+preferrable when applicable. Where practical, assumptions about typing should be verified.
+
+Acceptable Example:
+```
+function getNodePoint(datumIndex: number) => {
+  const series = (chart as any).series[0]; // `as any` permitted, but not ideal.
+  const node = series.getNodeData()[datumIndex]!; // `!` permitted, but not ideal.
+  return node.point;
+}
+```
+
+Good Example:
+```
+function getNodePoint(datumIndex: number) => {
+  // GOOD! All assumptions regarding the typing of `chart` are explicitly declared:
+  const series: BarSeries = new Caster(chart)
+    .cast(Chart)
+    .accessProperty('series')
+    .cast(Array)
+    .accessArrayElement(0)
+    .cast(BarSeries)
+    .value;
+
+  // GOOD! The `node!` assumption is verified immediately after usage. Using `!` during initialision is ideal here,
+  // because it means that `!` is no longer necessary for each follow-up `node` usage.
+  const node = series.getNodeData()[datumIndex]!;
+  expect(node).toBeDefined();
+
+  return node.point; // no need to write `node!.point`
+}
+```
