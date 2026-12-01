@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_SR_LATN_RS: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'neizabrano',
     ariaAnnounceChart: 'grafikon, ${seriesCount}[number] serija',
     ariaAnnounceChartWithCaption: 'grafikon, ${caption}, ${seriesCount}[number] serija',
+    ariaAnnounceChartWithAnnotations: 'grafikon, ${seriesCount}[number] serija, ${annotationCount}[number] anotacija',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'grafikon, ${caption}, ${seriesCount}[number] serija, ${annotationCount}[number] anotacija',
     ariaAnnounceStandaloneChart: 'grafikon, ${caption}',
     ariaAnnounceHierarchyChart: 'hijerarhijski grafikon, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'hijerarhijski grafikon',
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_SR_LATN_RS: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotacija ${type}',
     ariaLabelAnnotationRange: '${start} do ${end}',
     ariaLabelMovingAnnotation: 'Pomeranje anotacije',
+    ariaAnnounceAnnotationUndo: 'Poništi, ${description}',
+    ariaAnnounceAnnotationRedo: 'Ponovi, ${description}',
     ariaLabelColor: 'Boja',
     ariaLabelColorPicker: 'Birač boja',
     ariaLabelColorPickerAlpha: 'Providnost',

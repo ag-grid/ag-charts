@@ -47,8 +47,6 @@ env:
     # A clean_checkout run must re-execute tasks: cached results would replay in every job that
     # restores the Nx cache, and init is the only job that cache_mode turns off.
     NX_SKIP_NX_CACHE: ${{ github.event.inputs.clean_checkout == 'true' && 'true' || 'false' }}
-    NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-    NX_BRANCH: ${{ github.ref }}
     NX_COMMAND_TYPE: ${{ github.event.inputs.nx_command }}
     BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
     AG_LIBRARY: charts
@@ -2117,6 +2115,7 @@ jobs:
                   SSH_PRIVATE_KEY: |
                       ${{ secrets.STAGING_SSH_KEY }}
                   SSH_HOST: ${{ secrets.STAGING_HOST }}
+                  SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
                   SSH_USER: ubuntu
                   SSH_KEY_LOCATION: ${{ github.workspace }}/staging.pem
                   WWW_ROOT_DIR: ${{ vars.WWW_ROOT_DIR }}

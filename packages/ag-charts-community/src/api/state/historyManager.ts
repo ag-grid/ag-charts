@@ -84,10 +84,11 @@ export class HistoryManager {
         this.debugEvent(`History record: [${label}]`);
     }
 
+    /** Returns whether there was an action to undo. */
     undo() {
         this.beforeStep();
         const undoAction = this.history[this.historyIndex];
-        if (undoAction == null) return;
+        if (undoAction == null) return false;
 
         for (const mementoOriginatorKey of undoAction.mementos.keys()) {
             const previousMemento = this.findMemento(mementoOriginatorKey, this.historyIndex - 1);
@@ -100,12 +101,14 @@ export class HistoryManager {
         this.historyIndex -= 1;
 
         this.debugEvent(`History undo: [${undoAction.label}]`);
+        return true;
     }
 
+    /** Returns whether there was an action to redo. */
     redo() {
         this.beforeStep();
         const redoAction = this.history[this.historyIndex + 1];
-        if (redoAction == null) return;
+        if (redoAction == null) return false;
 
         for (const [mementoOriginatorKey, memento] of redoAction.mementos.entries()) {
             this.restoreMemento(mementoOriginatorKey, memento);
@@ -114,6 +117,7 @@ export class HistoryManager {
         this.historyIndex += 1;
 
         this.debugEvent(`History redo: [${redoAction.label}]`);
+        return true;
     }
 
     /** Restores the originators to the current history entry, without changing the history. */

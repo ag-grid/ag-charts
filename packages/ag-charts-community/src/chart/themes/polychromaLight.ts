@@ -38,7 +38,7 @@ export class PolychromaLight extends ChartTheme {
             fillsFallback: Object.values(POLYCHROMA_LIGHT_FILLS),
             strokes: POLYCHROMA_LIGHT_STROKES,
             sequentialColors: getSequentialColors(POLYCHROMA_LIGHT_FILLS),
-            divergingColors: [POLYCHROMA_LIGHT_FILLS.BLUE, POLYCHROMA_LIGHT_FILLS.RED],
+            colorScaleFills: [POLYCHROMA_LIGHT_FILLS.BLUE, POLYCHROMA_LIGHT_FILLS.RED],
             hierarchyColors: [],
             secondSequentialColors: [
                 POLYCHROMA_LIGHT_FILLS.BLUE,

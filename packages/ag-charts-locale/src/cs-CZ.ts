@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_CS_CZ: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'nevybráno',
     ariaAnnounceChart: 'graf, ${seriesCount}[number] sérií',
     ariaAnnounceChartWithCaption: 'graf, ${caption}, ${seriesCount}[number] sérií',
+    ariaAnnounceChartWithAnnotations: 'graf, ${seriesCount}[number] sérií, ${annotationCount}[number] anotací',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'graf, ${caption}, ${seriesCount}[number] sérií, ${annotationCount}[number] anotací',
     ariaAnnounceFlowProportionLink: 'odkaz ${index} z ${count}, od ${from} do ${to}, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'uzel ${index} z ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_CS_CZ: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotace ${type}',
     ariaLabelAnnotationRange: '${start} až ${end}',
     ariaLabelMovingAnnotation: 'Přesouvání anotace',
+    ariaAnnounceAnnotationUndo: 'Zpět, ${description}',
+    ariaAnnounceAnnotationRedo: 'Znovu, ${description}',
     ariaLabelAnnotationsToolbar: '"Anotace"',
     ariaLabelColor: 'Barva',
     ariaLabelColorPicker: 'Výběr barev',

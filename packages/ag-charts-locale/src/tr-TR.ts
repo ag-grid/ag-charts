@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_TR_TR: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'seçili değil',
     ariaAnnounceChart: 'grafik, ${seriesCount}[number] seri',
     ariaAnnounceChartWithCaption: 'grafik, ${caption}, ${seriesCount}[number] seri',
+    ariaAnnounceChartWithAnnotations: 'grafik, ${seriesCount}[number] seri, ${annotationCount}[number] ek açıklama',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'grafik, ${caption}, ${seriesCount}[number] seri, ${annotationCount}[number] ek açıklama',
     ariaAnnounceFlowProportionLink: 'bağlantı ${index} / ${count}, ${from} - ${to}, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'düğüm ${index} / ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_TR_TR: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} ek açıklaması',
     ariaLabelAnnotationRange: '${start} ile ${end} arası',
     ariaLabelMovingAnnotation: 'Ek açıklama taşınıyor',
+    ariaAnnounceAnnotationUndo: 'Geri al, ${description}',
+    ariaAnnounceAnnotationRedo: 'Yinele, ${description}',
     ariaLabelAnnotationsToolbar: 'Ek Açıklamalar',
     ariaLabelColor: 'Renk',
     ariaLabelColorPicker: 'Renk seçici',

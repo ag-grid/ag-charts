@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_MS_MY: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'tidak dipilih',
     ariaAnnounceChart: 'carta, ${seriesCount}[number] siri',
     ariaAnnounceChartWithCaption: 'carta, ${caption}, ${seriesCount}[number] siri',
+    ariaAnnounceChartWithAnnotations: 'carta, ${seriesCount}[number] siri, ${annotationCount}[number] anotasi',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'carta, ${caption}, ${seriesCount}[number] siri, ${annotationCount}[number] anotasi',
     ariaAnnounceStandaloneChart: 'carta, ${caption}',
     ariaAnnounceHierarchyChart: 'carta hierarki, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'carta hierarki',
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_MS_MY: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotasi ${type}',
     ariaLabelAnnotationRange: '${start} hingga ${end}',
     ariaLabelMovingAnnotation: 'Mengalihkan anotasi',
+    ariaAnnounceAnnotationUndo: 'Buat asal, ${description}',
+    ariaAnnounceAnnotationRedo: 'Buat semula, ${description}',
     ariaLabelColor: 'Warna',
     ariaLabelColorPicker: 'Pemilih warna',
     ariaLabelColorPickerAlpha: 'Ketelusan',

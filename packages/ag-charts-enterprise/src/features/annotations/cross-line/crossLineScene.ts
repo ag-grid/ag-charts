@@ -125,7 +125,7 @@ export class CrossLineScene extends AnnotationScene<never> {
         const { axisLabel, seriesRect } = this;
         const { direction, position } = axisContext;
         const visible = datum.axisLabel.visible ?? DEFAULT_AXIS_VISIBILITY.crossLine;
-        if (datum.axisLabel.enabled && isShown(visible, this.selected)) {
+        if (datum.axisLabel.enabled && isShown(visible, this.isActive)) {
             axisLabel.visible = this.visible;
 
             const labelCorner = position === 'left' || position === 'top' ? Vec4.start(coords) : Vec4.end(coords);

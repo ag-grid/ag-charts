@@ -11,6 +11,7 @@ import type {
     DomainWithMetadata,
     DynamicContext,
     FillStrokeMorph,
+    ItemLabelInsets,
     LabelFit,
     Normalised,
     NormalisedBaseFunnelSeriesOwnOptions,
@@ -586,6 +587,20 @@ export abstract class BaseFunnelSeries<
         insideCrossRegion?: BoxBounds;
     };
 
+    /** How a stage holds its inside labels in, for a state's stroke to re-fit them; `undefined` where a series has none. */
+    protected labelItemInsets(_datumIndex: number): ItemLabelInsets | undefined {
+        return undefined;
+    }
+
+    /** The `inset` of {@link labelItemInsets} alone. */
+    protected labelItemInset(_datumIndex: number): number {
+        return 0;
+    }
+
+    drawnItemStroke(datum: FunnelNodeLabelDatum, isHighlight: boolean) {
+        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    }
+
     /** The placement-style overrides for a resolved placement; `undefined` where a series has none. */
     protected labelPlacementStyle(
         _placement: FunnelLabelPlacement | undefined
@@ -667,6 +682,7 @@ export abstract class BaseFunnelSeries<
         };
 
         const measured = measureLabelText(text, label);
+        const itemInset = this.labelItemInset(datumIndex);
         const candidates = labelContext.placements.flatMap((placement, index) =>
             buildBarLabelCandidates<AgFunnelSeriesLabelFormatterParams, FunnelLabelPlacement>({
                 ...labelContext.axes[index],
@@ -682,6 +698,7 @@ export abstract class BaseFunnelSeries<
                 hideable: !label.collision.alwaysShow,
                 plotRegion: labelContext.plotRegion,
                 fitted: labelContext.labelFit != null,
+                itemPadding: itemInset,
                 text,
             })
         );
@@ -726,6 +743,8 @@ export abstract class BaseFunnelSeries<
     }
 
     protected override updateNodes(seriesHighlighted: boolean, nodeRefresh: boolean) {
+        // Only new node data changes which stages exist; a highlight change redraws just the stages it restyles.
+        if (nodeRefresh) this.itemLabelRefit.drawnLayer(false)?.clear();
         super.updateNodes(seriesHighlighted, nodeRefresh);
 
         const { connectorSelection } = this;
@@ -862,7 +881,6 @@ export abstract class BaseFunnelSeries<
                     alwaysShow,
                     avoid,
                     threshold,
-                    true,
                     fitFor(labelDatum.text),
                     labelDatum,
                     labelDatum.datumIndex
@@ -878,7 +896,12 @@ export abstract class BaseFunnelSeries<
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<FunnelNodeLabelDatum>[]) {
-        applyBarLabelOrientation(placed);
+        applyBarLabelOrientation<FunnelNodeLabelDatum>(
+            placed,
+            this.itemLabelRefit.enabled
+                ? ({ styleDatum }) => styleDatum && this.labelItemInsets(styleDatum.datumIndex)
+                : undefined
+        );
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (labelDatum) => labelDatum);
         this.refreshPlacedLabelNodes();
     }

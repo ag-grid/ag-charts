@@ -933,11 +933,11 @@ describe('MapShapeSeries', () => {
     });
 
     it.each([
-        ['tints the palette fill', SIMPLIFIED_EXAMPLE, 0.2],
-        ['keeps a colour scale fill solid', HEATMAP_EXAMPLE, 1],
-    ])('ag-accessible %s', async (_name, options, fillOpacity) => {
+        ['a palette fill', SIMPLIFIED_EXAMPLE],
+        ['a colour scale fill', HEATMAP_EXAMPLE],
+    ])('ag-accessible draws %s at full opacity', async (_name, options) => {
         chart = deproxy(await createStockThemedChart(options, 'ag-accessible'));
 
-        expect(getSeriesOptions<{ fillOpacity: number }>(chart).fillOpacity).toBe(fillOpacity);
+        expect(getSeriesOptions<{ fillOpacity: number }>(chart).fillOpacity).toBe(1);
     });
 });

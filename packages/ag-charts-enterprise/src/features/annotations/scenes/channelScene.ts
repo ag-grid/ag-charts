@@ -120,6 +120,10 @@ export abstract class ChannelScene<Datum extends ChannelTypeDatum> extends Linea
         }
     }
 
+    override getRotatedFocusBox() {
+        return this.fitRotatedFocusBox([this.topLine, this.bottomLine], [this.text]);
+    }
+
     protected abstract getBottom(
         datum: Datum,
         context: AnnotationContext

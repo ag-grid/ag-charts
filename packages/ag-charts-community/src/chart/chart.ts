@@ -32,6 +32,7 @@ import {
     enterpriseRegistry,
     getPath,
     getWindow,
+    isDefined,
     isFiniteNumber,
     isInputPending,
     isObject,
@@ -409,6 +410,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 this.update(ChartUpdateType.PERFORM_LAYOUT);
             }),
             ctx.eventsHub.on('chart:request-update', (e) => this.update(e.type, e.opts)),
+            ctx.eventsHub.on('annotations:announced-count-change', () => this.updateAriaLabels()),
             ctx.scene.on('scene-changed', () => this.update(ChartUpdateType.SCENE_RENDER))
         );
         ctx.scene.setDirection(ctx.domManager.isRtl);
@@ -418,8 +420,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 getLoadingSpinner(
                     ctx.agDocument,
                     this.overlays.loading.getText(ctx.localeManager),
-                    ctx.animationManager.defaultDuration,
-                    ctx.domManager.styleNonce
+                    ctx.animationManager.defaultDuration
                 ),
             validation: () =>
                 getValidationOverlay({
@@ -635,27 +636,25 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         return this.sharedCategoryGroup.get(this.series, hoveredSeries, hoveredDatumIndex).get(series);
     }
 
-    getCaptionText(): string {
-        return [this.title, this.subtitle, this.footnote]
-            .filter((caption) => caption.enabled)
-            .map((caption) => toPlainText(caption.text))
-            .filter((text) => text !== '')
-            .join('. ');
+    getTitleText(): string {
+        return this.title.enabled ? toPlainText(this.title.text) : '';
     }
 
     private getAriaLabel(): string {
         const ariaLabel = this.ctx.chartState.getValue('options')?.ariaLabel;
         if (ariaLabel != null && ariaLabel !== '') return ariaLabel;
 
-        const caption = this.getCaptionText();
+        const caption = this.getTitleText();
         return this.series[0]?.getChartAriaLabel(caption, this.series) ?? this.getDefaultAriaLabel(caption);
     }
 
     private getDefaultAriaLabel(caption: string): string {
-        return (
-            this.chartType.getDefaultAriaLabel?.() ??
-            seriesCountChartAriaLabel(this.ctx.localeManager, caption, this.series.length)
-        );
+        const chartTypeLabel = this.chartType.getDefaultAriaLabel?.();
+        if (chartTypeLabel != null) return chartTypeLabel;
+
+        const { localeManager, annotationManager } = this.ctx;
+        const annotationCount = annotationManager?.getAnnouncedCount() ?? 0;
+        return seriesCountChartAriaLabel(localeManager, caption, this.series.length, annotationCount);
     }
 
     private refreshSeriesUserVisibility(
@@ -1102,7 +1101,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     }
 
     private updateAriaLabels() {
-        this.ctx.domManager.updateCanvasLabel(this.getAriaLabel());
+        const { domManager } = this.ctx;
+        domManager.updateCanvasLabel(this.getAriaLabel());
+        // The subtitle and footnote supplement the name rather than form part of it, so they describe the chart.
+        domManager.updateCanvasDescription([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined));
     }
 
     private checkUpdateShortcut(checkUpdateType: ChartUpdateType) {

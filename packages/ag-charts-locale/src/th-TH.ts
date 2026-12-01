@@ -15,6 +15,10 @@ export const AG_CHARTS_LOCALE_TH_TH: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'ยกเลิกการเลือกแล้ว',
     ariaAnnounceChart: 'แผนภูมิ ${seriesCount}[number] ชุดข้อมูล',
     ariaAnnounceChartWithCaption: 'แผนภูมิ ${caption} ${seriesCount}[number] ชุดข้อมูล',
+    ariaAnnounceChartWithAnnotations:
+        'แผนภูมิ ${seriesCount}[number] ชุดข้อมูล คำอธิบายประกอบ ${annotationCount}[number] รายการ',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'แผนภูมิ ${caption} ${seriesCount}[number] ชุดข้อมูล คำอธิบายประกอบ ${annotationCount}[number] รายการ',
     ariaAnnounceStandaloneChart: 'แผนภูมิ ${caption}',
     ariaAnnounceHierarchyChart: 'แผนภูมิลำดับชั้น ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'แผนภูมิลำดับชั้น',
@@ -43,6 +47,8 @@ export const AG_CHARTS_LOCALE_TH_TH: Record<string, string> = {
     ariaLabelAnnotation: '${description}, คำอธิบายประกอบ ${type}',
     ariaLabelAnnotationRange: '${start} ถึง ${end}',
     ariaLabelMovingAnnotation: 'กำลังย้ายคำอธิบายประกอบ',
+    ariaAnnounceAnnotationUndo: 'เลิกทำ, ${description}',
+    ariaAnnounceAnnotationRedo: 'ทำซ้ำ, ${description}',
     ariaLabelColor: 'สี',
     ariaLabelColorPicker: 'ตัวเลือกสี',
     ariaLabelColorPickerAlpha: 'ความโปร่งใส',

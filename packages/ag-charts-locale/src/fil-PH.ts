@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_FIL_PH: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'hindi napili',
     ariaAnnounceChart: 'tsart, ${seriesCount}[number] serye',
     ariaAnnounceChartWithCaption: 'tsart, ${caption}, ${seriesCount}[number] serye',
+    ariaAnnounceChartWithAnnotations: 'tsart, ${seriesCount}[number] serye, ${annotationCount}[number] anotasyon',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'tsart, ${caption}, ${seriesCount}[number] serye, ${annotationCount}[number] anotasyon',
     ariaAnnounceStandaloneChart: 'tsart, ${caption}',
     ariaAnnounceHierarchyChart: 'tsart ng hierarchy, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'tsart ng hierarchy',
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_FIL_PH: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} na anotasyon',
     ariaLabelAnnotationRange: '${start} hanggang ${end}',
     ariaLabelMovingAnnotation: 'Inililipat ang anotasyon',
+    ariaAnnounceAnnotationUndo: 'I-undo, ${description}',
+    ariaAnnounceAnnotationRedo: 'I-redo, ${description}',
     ariaLabelColor: 'Kulay',
     ariaLabelColorPicker: 'Tagapili ng Kulay',
     ariaLabelColorPickerAlpha: 'Kalinawan',

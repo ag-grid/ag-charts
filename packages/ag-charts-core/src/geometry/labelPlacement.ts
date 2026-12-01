@@ -32,6 +32,7 @@ import type { FontOptions } from '../types/text';
 import { LineSplitter } from '../types/text';
 import { type BoxBounds, boxCollides, boxContains, isFiniteBox } from './boxBounds';
 import { type FitRegion, InsetMaskFitRegion } from './fitRegion';
+import { drawnStrokeWidth, itemContentInset } from './itemPadding';
 import { type FittedLabelStack, type LabelStack, fitLabelStack } from './labelStack';
 import {
     type InsideMarkerFit,
@@ -269,6 +270,10 @@ export interface PointLabelDatum {
     readonly markerRestyled?: boolean;
     /** Shape of the marker drawn at {@link point}, whose outline labels avoid; collides as a circle when unset. */
     readonly markerShape?: AgMarkerShape;
+    /** Width of the resting stroke centred on the marker's outline, which labels outside the marker clear. */
+    readonly markerStrokeWidth?: number;
+    /** Width of the stroke a marker `itemStyler` drew, overriding {@link markerStrokeWidth}. */
+    readonly styledMarkerStrokeWidth?: number;
     /** Box spanned by marks drawn over the point (error bars), which a directional label sits beyond. */
     readonly overlayBounds?: BoxBounds;
     readonly label: MeasuredLabel;
@@ -293,6 +298,8 @@ export interface PointLabelDatum {
      * `inside` is the sole placement, where the text is instead fitted to the marker up front.
      */
     readonly insideSize?: Readonly<{ width: number; height: number }>;
+    /** The `itemPadding` an {@link insideSize} candidate keeps from the edge of the marker it is drawn as. */
+    readonly insidePadding?: number;
     readonly placement: LabelPlacement | undefined;
     /**
      * Ordered fallback placements, tried in turn until one fits; the label is dropped if none do.
@@ -365,20 +372,12 @@ export interface PointLabelDatum {
      * bar-family labels, whose rect-relative candidates the compass-vector engine can't express.
      */
     readonly positionedCandidates?: readonly PositionedLabelCandidate[];
-    /** The label's own bar rect; obstacles intersecting it don't collide, except other datums' shapes. */
+    /** The label's own bar rect; what is drawn under the label there doesn't collide, except other datums' shapes. */
     readonly ownBox?: BoxBounds;
     /** The label's datum: its own shape is the `shape` obstacle with this `entityIndex` and its series' `sourceId`. */
     readonly entityIndex?: number;
     /** The stack the label's bar belongs to: `shape` obstacles with the same `stackId` count as its own. */
     readonly stackId?: number;
-    /**
-     * Keep `category: 'label'` obstacles that overlap this label's own box as real obstacles rather
-     * than excluding them with the own-box gate. Range-bar sets this because both its labels share the
-     * one bar rect, so a sibling label sitting inside that rect must still be avoided (letting the
-     * placement cascade advance one label outside). Its own bar and marker stay excluded. Unset
-     * preserves the default exclude-all-categories behaviour for stacked/grouped bars.
-     */
-    readonly ownBoxLabelsCollide?: boolean;
     /** Labels fitted as one box on the positioned path; {@link fit} must describe the first block. */
     readonly stack?: LabelStack;
 }
@@ -540,6 +539,8 @@ export interface PlacedLabel<PLD = PointLabelDatum> extends MeasuredLabel, Reado
     readonly candidate?: PositionedLabelCandidate;
     /** How the datum's {@link PointLabelDatum.stack} was fitted to the chosen candidate. */
     readonly stack?: FittedLabelStack;
+    /** The glyph budget a collision shrank the label into, in its candidate's container axes; unset when not shrunk. */
+    readonly shrunkTo?: { readonly width: number; readonly height: number };
 }
 
 /**
@@ -646,13 +647,14 @@ export function applyStyledMarker(
         markerSize?: number;
         markerShape?: AgMarkerShape;
         markerRestyled?: boolean;
+        styledMarkerStrokeWidth?: number;
         anchor?: Point;
     },
-    style: { size?: number; shape?: AgMarkerShape } | undefined,
+    style: { size?: number; shape?: AgMarkerShape; stroke?: unknown; strokeWidth?: number } | undefined,
     seriesShape: AgMarkerShape | undefined,
     itemStyled: boolean
 ): boolean {
-    const { markerSize: previousSize, markerShape: previousShape } = datum;
+    const { markerSize: previousSize, markerShape: previousShape, styledMarkerStrokeWidth: previousStroke } = datum;
     // An itemStyler's size supersedes the gap baked from the configured size; any other style's only when it
     // resizes the marker. Assigned even when undefined, so a size from an earlier update cannot linger.
     const size = style?.size;
@@ -662,7 +664,23 @@ export function applyStyledMarker(
     datum.anchor = markerShapeAnchor(datum.markerShape);
     datum.markerRestyled =
         datum.markerShape !== seriesShape || (datum.markerSize != null && datum.markerSize !== datum.point.size);
-    return datum.markerSize !== previousSize || datum.markerShape !== previousShape;
+    datum.styledMarkerStrokeWidth =
+        itemStyled && style != null ? drawnStrokeWidth(style.stroke, style.strokeWidth) : undefined;
+    return (
+        datum.markerSize !== previousSize ||
+        datum.markerShape !== previousShape ||
+        datum.styledMarkerStrokeWidth !== previousStroke
+    );
+}
+
+/** How far a drawn marker's stroke reaches past its outline. */
+function markerStrokeOutset(d: PointLabelDatum): number {
+    return markerSizeOf(d) > 0 ? (d.styledMarkerStrokeWidth ?? d.markerStrokeWidth ?? 0) / 2 : 0;
+}
+
+/** How far an {@link PointLabelDatum.insideSize} candidate is held in from the edge of the marker drawn. */
+function insideInsetOf(d: PointLabelDatum): number {
+    return d.insidePadding == null ? 0 : itemContentInset(d.insidePadding, markerStrokeOutset(d));
 }
 
 /** A styled shape the label may trace: none for a marker that is not drawn or a name with no built-in shape. */
@@ -677,8 +695,9 @@ function tracedShape(shape: AgMarkerShape | undefined, size: number): AgMarkerSh
  * configured size, so nothing has to overwrite that baked value and no stale gap can outlive a styler.
  */
 function labelGapOf(d: PointLabelDatum): number {
-    if (d.markerSize == null) return d.gap ?? d.point.size / 2;
-    return d.markerSize > 0 ? d.markerSize / 2 : DEFAULT_MARKERLESS_LABEL_GAP;
+    const outset = markerStrokeOutset(d);
+    if (d.markerSize == null) return (d.gap ?? d.point.size / 2) + outset;
+    return d.markerSize > 0 ? d.markerSize / 2 + outset : DEFAULT_MARKERLESS_LABEL_GAP;
 }
 
 // Rotation angle (degrees) each orientation renders at, relative to a horizontal baseline:
@@ -858,9 +877,6 @@ let solvePaintOrder: ReadonlyMap<string, number> | undefined;
 let candidatePaintRank: number | undefined;
 // The pixel ratio the solve's markers render at, which a custom marker shape is traced at.
 let solvePixelRatio = 1;
-// When true, `category: 'label'` obstacles overlapping `candidateOwnBox` are not excluded by the
-// own-box gate (range-bar's two labels share one bar rect and must still avoid each other).
-let candidateOwnBoxLabelsCollide = false;
 // The candidate datum's label group: placed labels in the same group are never obstacles to it.
 let candidateLabelGroup: string | undefined;
 // The candidate datum gives way only to outranking obstacles.
@@ -1144,10 +1160,10 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     if (isForeignShape(o, category)) {
         if (foreignShapeHidden(o)) return true;
     } else if (
-        // Excludes all but overlays; `ownBoxLabelsCollide` keeps range-bar's sibling labels.
+        // The own box excuses what is drawn under the label, never another label or an overlay.
         candidateOwnBox != null &&
+        category !== 'label' &&
         !isOverlayCategory(category) &&
-        !(candidateOwnBoxLabelsCollide && category === 'label') &&
         boxCollides(o.box, candidateOwnBox.x, candidateOwnBox.y, candidateOwnBox.width, candidateOwnBox.height)
     ) {
         return true;
@@ -1500,9 +1516,10 @@ function insertMarkerObstacles(data: Map<string, SeriesLabels>) {
     let circleCount = 0;
     for (const [seriesId, { datums }] of data) {
         for (const d of datums) {
-            const size = markerSizeOf(d);
-            if (size <= 0) continue;
+            if (markerSizeOf(d) <= 0) continue;
             markerCentreOf(d);
+            // The obstacle covers the drawn stroke too.
+            const size = markerSizeOf(d) + 2 * markerStrokeOutset(d);
             if (markerCentre.outline == null) {
                 insertCircleObstacle(circleCount++, size, seriesId);
             } else {
@@ -2366,6 +2383,13 @@ function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit 
     return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), restyledPolicy);
 }
 
+/** {@link insideFitPolicy} as a fresh object, for a caller that keeps it past the next placement. */
+export function placedInsideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
+    const { insideMarker } = fit;
+    if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
+    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d));
+}
+
 /** No text to place; a restyled marker's label is re-fitted from its source, not its series-bound measurement. */
 function isUnlabelled(d: PointLabelDatum): boolean {
     if (d.label.text !== '') return false;
@@ -2501,7 +2525,7 @@ function insideMarkerCandidateContainer(
     const height = (upright ? insideSize.height : insideSize.width) * markerSize;
     // Only a negative threshold reaches the budget, matching how the candidate's containment region is
     // deflated: a positive one is clearance from obstacles, not room taken off the marker.
-    const inset = 2 * containmentThreshold(threshold);
+    const inset = 2 * (containmentThreshold(threshold) + insideInsetOf(d));
     candidateContainer.width = Math.max(0, width - boxWidthOf(pad) - inset);
     candidateContainer.height = Math.max(0, height - boxHeightOf(pad) - inset);
     return candidateContainer;
@@ -2944,7 +2968,8 @@ function anchorPinY(anchor: OrientationAnchor): number {
 /**
  * {@link shrinkCompassCandidate} for the positioned-candidate path, where the box hangs off `fitTo.anchor`
  * rather than off a placement vector. Skips a rotated candidate: its anchor pins the glyph box, whose axes
- * a rotation does not share with the footprint the obstacles were measured against.
+ * a rotation does not share with the footprint the obstacles were measured against. A stack re-fits as one
+ * to the reduced room, so its blocks shrink together and an optional one drops before the label is hidden.
  */
 function shrinkPositionedCandidate(
     d: PointLabelDatum,
@@ -2956,15 +2981,17 @@ function shrinkPositionedCandidate(
 ): boolean {
     const fit = d.fit;
     const fitTo = c.fitTo;
-    if (fit == null || fitTo == null || d.stack != null || (c.rotation ?? 0) % 360 !== 0) return false;
-    const lineHeight = drawnLineHeight(fitTo.font ?? fit.font);
+    if (fit == null || fitTo == null || (c.rotation ?? 0) % 360 !== 0) return false;
+    const { stack } = d;
+    // A stack steps down its font sizes as the room shrinks, so any retreat changes its fit.
+    const floorY = stack == null ? drawnLineHeight(fitTo.font ?? fit.font) : 0;
     if (
         !measureShrinkReduction(
             anchorPinX(fitTo.anchor),
             anchorPinY(fitTo.anchor),
             inflate,
             0,
-            lineHeight,
+            floorY,
             Infinity,
             Infinity,
             region,
@@ -2974,8 +3001,14 @@ function shrinkPositionedCandidate(
     ) {
         return false;
     }
-    const styledFont = fitTo.font;
     const { width, height } = shrinkReduction;
+    if (stack != null) {
+        if (!fitShrunkStack(stack, fitTo, fit.font, width, height)) return false;
+        resizeCandidateBox(c, candidateLabel.width, candidateLabel.height);
+        slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
+        return shrunkCandidateIsClear(region, inflate);
+    }
+    const styledFont = fitTo.font;
     // Truncated at the floor size, never above it: a label only gives up text once it can shrink no further.
     const font = styledFont ?? fit.font;
     const floor =
@@ -3119,6 +3152,9 @@ interface CandidateChoice {
     candidate: PositionedLabelCandidate | undefined;
     fontSize: number | undefined;
     stack: FittedLabelStack | undefined;
+    /** The glyph budget a shrink fitted the candidate into; `NaN` when it was not shrunk. */
+    shrunkWidth: number;
+    shrunkHeight: number;
     ordinal: number;
 }
 
@@ -3153,13 +3189,18 @@ const bestChoice: CandidateChoice = {
     candidate: undefined,
     fontSize: undefined,
     stack: undefined,
+    shrunkWidth: Number.NaN,
+    shrunkHeight: Number.NaN,
     ordinal: 0,
 };
 
 // Stack fitted to the candidate being tested, read back by `recordBestChoice`.
 let candidateStack: FittedLabelStack | undefined;
 
-/** Records the candidate currently in {@link candidateBox} as the cascade's best, if it outranks the incumbent. */
+/**
+ * Records the candidate currently in {@link candidateBox} as the cascade's best, if it outranks the incumbent;
+ * `true` when it did.
+ */
 function recordBestChoice(
     tier: number,
     score: number,
@@ -3171,9 +3212,9 @@ function recordBestChoice(
     offsetY: number,
     placement: LabelPlacement | undefined,
     candidate: PositionedLabelCandidate | undefined
-) {
+): boolean {
     if (tier > bestChoice.tier || (tier === bestChoice.tier && score >= bestChoice.score && !deferredOutranks(score))) {
-        return;
+        return false;
     }
     bestChoice.tier = tier;
     bestChoice.ordinal = recordOrdinal;
@@ -3190,6 +3231,9 @@ function recordBestChoice(
     bestChoice.candidate = candidate;
     bestChoice.fontSize = candidateFontSize;
     bestChoice.stack = candidateStack;
+    bestChoice.shrunkWidth = Number.NaN;
+    bestChoice.shrunkHeight = Number.NaN;
+    return true;
 }
 
 /** A deferred shrink tying the incumbent still wins when the cascade would have reached it first. */
@@ -3216,6 +3260,9 @@ function placeBestChoice(index: number, d: PointLabelDatum): PlacedLabel | undef
         candidate: bestChoice.candidate,
         fontSize: bestChoice.fontSize,
         stack: bestChoice.stack,
+        shrunkTo: Number.isNaN(bestChoice.shrunkWidth)
+            ? undefined
+            : { width: bestChoice.shrunkWidth, height: bestChoice.shrunkHeight },
     };
 }
 
@@ -3439,7 +3486,7 @@ function recordShrunkChoice(
     placement: LabelPlacement | undefined,
     candidate: PositionedLabelCandidate | undefined
 ) {
-    recordBestChoice(
+    const recorded = recordBestChoice(
         TIER_FIT,
         candidateLabel.dropped + candidateLabel.shrink,
         candidateLabel.text,
@@ -3451,6 +3498,9 @@ function recordShrunkChoice(
         placement,
         candidate
     );
+    if (!recorded) return;
+    bestChoice.shrunkWidth = shrunkContainer.width;
+    bestChoice.shrunkHeight = shrunkContainer.height;
 }
 
 /**
@@ -3539,11 +3589,10 @@ function placeAvoidingLabel(
     markerCentreOf(d);
     candidateOwnMarkerCx = markerCentre.cx;
     candidateOwnMarkerCy = markerCentre.cy;
-    candidateOwnMarkerR = markerSizeOf(d) / 2;
+    candidateOwnMarkerR = markerSizeOf(d) / 2 + markerStrokeOutset(d);
     // Bar labels carry their own bar rect here so an inside label excludes its own shape; marker series
     // leave it unset (their own marker is handled by the own-marker circle gate above).
     candidateOwnBox = d.ownBox;
-    candidateOwnBoxLabelsCollide = d.ownBoxLabelsCollide ?? false;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
     candidateStackId = d.stackId;
@@ -3611,7 +3660,6 @@ function placeFromPositionedCandidates(
     candidateOwnMarkerR = -1;
     candidateContainSlack = -containmentThreshold(threshold);
     candidateOwnBox = d.ownBox;
-    candidateOwnBoxLabelsCollide = d.ownBoxLabelsCollide ?? false;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
     candidateStackId = d.stackId;
@@ -3688,7 +3736,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             placedDY = placedFitPoint.y - c.fitTo.anchor.y;
         } else if (d.stack != null && fit != null && c.fitTo != null) {
             // A stack steps through its own sizes, so a trial size has nothing to add.
-            if (trial || !fitStackToCandidate(d.stack, c.fitTo, threshold)) continue;
+            if (trial || !fitStackToCandidate(d.stack, c.fitTo, spillContainer(c.fitTo.container, threshold))) continue;
             ({ text, dropped, shrink } = fittedLabel);
             overflowing = candidateStack!.overflows;
             writeCandidateLabel(c.fitTo.padding, fit.font);
@@ -4045,9 +4093,32 @@ function leadCharacter(text: string): string | undefined {
     return graphemeSegments(text.trimStart())[0];
 }
 
+/** Fits a stack into {@link candidateStack} and {@link candidateLabel}, within the room the obstacles leave. */
+function fitShrunkStack(
+    stack: LabelStack,
+    fitTo: CandidateFitTarget,
+    font: FontOptions,
+    width: number,
+    height: number
+): boolean {
+    const container = spillContainer(fitTo.container, candidateThreshold);
+    if (container == null) return false;
+    // As for a single label, only the reduced axis is bound to what the stack occupies now.
+    shrunkContainer.width = reduceAxis(container.width, candidateLabel.glyphWidth, width);
+    shrunkContainer.height = reduceAxis(container.height, candidateLabel.glyphHeight, height);
+    // An overrunning stack is no answer to its obstacles.
+    if (!fitStackToCandidate(stack, fitTo, shrunkContainer) || candidateStack!.overflows) return false;
+    writeCandidateLabel(fitTo.padding, font);
+    return true;
+}
+
 /** Fits a stack into {@link candidateStack}. */
-function fitStackToCandidate(stack: LabelStack, fitTo: CandidateFitTarget, threshold: number): boolean {
-    const fitted = fitLabelStack(stack, spillContainer(fitTo.container, threshold), fitTo.shape, fitTo.shapeAlign);
+function fitStackToCandidate(
+    stack: LabelStack,
+    fitTo: CandidateFitTarget,
+    container: { width: number; height: number } | undefined
+): boolean {
+    const fitted = fitLabelStack(stack, container, fitTo.shape, fitTo.shapeAlign);
     if (fitted == null) return false;
     const first = fitted.blocks.find((block) => block != null);
     candidateStack = fitted;
@@ -4168,8 +4239,9 @@ function insideRegionFor(
     const insideSize = placement === 'inside' ? insideSizeOf(d) : undefined;
     if (insideSize == null) return undefined;
     const markerSize = markerSizeOf(d);
-    const rw = insideSize.width * markerSize;
-    const rh = insideSize.height * markerSize;
+    const inset = 2 * insideInsetOf(d);
+    const rw = Math.max(0, insideSize.width * markerSize - inset);
+    const rh = Math.max(0, insideSize.height * markerSize - inset);
     insideRegionBox.x = x + boxWidth / 2 - rw / 2;
     insideRegionBox.y = y + boxHeight / 2 - rh / 2;
     insideRegionBox.width = rw;

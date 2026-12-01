@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_ET_EE: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'valimata',
     ariaAnnounceChart: 'diagramm, ${seriesCount}[number] sarja',
     ariaAnnounceChartWithCaption: 'diagramm, ${caption}, ${seriesCount}[number] sarja',
+    ariaAnnounceChartWithAnnotations: 'diagramm, ${seriesCount}[number] sarja, ${annotationCount}[number] märkust',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'diagramm, ${caption}, ${seriesCount}[number] sarja, ${annotationCount}[number] märkust',
     ariaAnnounceStandaloneChart: 'diagramm, ${caption}',
     ariaAnnounceHierarchyChart: 'hierarhiadiagramm, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'hierarhiadiagramm',
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_ET_EE: Record<string, string> = {
     ariaLabelAnnotation: '${description}, märkus ${type}',
     ariaLabelAnnotationRange: '${start} kuni ${end}',
     ariaLabelMovingAnnotation: 'Märkuse liigutamine',
+    ariaAnnounceAnnotationUndo: 'Võta tagasi, ${description}',
+    ariaAnnounceAnnotationRedo: 'Tee uuesti, ${description}',
     ariaLabelColor: 'Värv',
     ariaLabelColorPicker: 'Värvivalija',
     ariaLabelColorPickerAlpha: 'Läbipaistvus',

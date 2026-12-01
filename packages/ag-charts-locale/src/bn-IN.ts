@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_BN_IN: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'অনির্বাচিত',
     ariaAnnounceChart: 'চার্ট, ${seriesCount}[number]টি সিরিজ',
     ariaAnnounceChartWithCaption: 'চার্ট, ${caption}, ${seriesCount}[number]টি সিরিজ',
+    ariaAnnounceChartWithAnnotations: 'চার্ট, ${seriesCount}[number]টি সিরিজ, ${annotationCount}[number]টি মন্তব্য',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'চার্ট, ${caption}, ${seriesCount}[number]টি সিরিজ, ${annotationCount}[number]টি মন্তব্য',
     ariaAnnounceStandaloneChart: 'চার্ট, ${caption}',
     ariaAnnounceHierarchyChart: 'হায়ারার্কি চার্ট, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'হায়ারার্কি চার্ট',
@@ -45,6 +48,8 @@ export const AG_CHARTS_LOCALE_BN_IN: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} মন্তব্য',
     ariaLabelAnnotationRange: '${start} থেকে ${end}',
     ariaLabelMovingAnnotation: 'মন্তব্য সরানো হচ্ছে',
+    ariaAnnounceAnnotationUndo: 'পূর্বাবস্থা, ${description}',
+    ariaAnnounceAnnotationRedo: 'পুনরায় করুন, ${description}',
     ariaLabelColor: 'রঙ',
     ariaLabelColorPicker: 'রঙ নির্বাচক',
     ariaLabelColorPickerAlpha: 'স্বচ্ছতা',

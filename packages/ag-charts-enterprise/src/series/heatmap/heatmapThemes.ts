@@ -2,7 +2,6 @@ import {
     ITEM_GLOW_BUCKETS,
     LABEL_BOXING_DEFAULTS,
     NEUTRAL_GLOW_THEME_DEFAULTS,
-    SAFE_RANGE2_OPERATION,
     SERIES_INTERACTION_THEME_DEFAULTS,
     SERIES_SELECTION_THEME,
     SERIES_TOOLTIP_THEME,
@@ -49,18 +48,7 @@ export const HEATMAP_SERIES_THEME: ExtensibleSeriesTheme<'heatmap'> = {
         itemPadding: 3,
         tooltip: SERIES_TOOLTIP_THEME,
         colorScale: {
-            fills: {
-                $map: [
-                    { color: { $value: '$1' } },
-                    {
-                        $if: [
-                            { $eq: [{ $palette: 'type' }, 'inbuilt'] },
-                            { $palette: 'divergingColors' },
-                            SAFE_RANGE2_OPERATION,
-                        ],
-                    },
-                ],
-            },
+            fills: { $map: [{ color: { $value: '$1' } }, { $palette: 'colorScaleFills' }] },
             mode: 'continuous',
         },
         highlight: {

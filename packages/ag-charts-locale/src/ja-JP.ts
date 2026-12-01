@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_JA_JP: Record<string, string> = {
     ariaAnnounceUnselectedItem: '未選択',
     ariaAnnounceChart: 'チャート, ${seriesCount}[number]シリーズ',
     ariaAnnounceChartWithCaption: 'チャート, ${caption}, ${seriesCount}[number]シリーズ',
+    ariaAnnounceChartWithAnnotations: 'チャート, ${seriesCount}[number]シリーズ, ${annotationCount}[number]件の注釈',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'チャート, ${caption}, ${seriesCount}[number]シリーズ, ${annotationCount}[number]件の注釈',
     ariaAnnounceFlowProportionLink: 'リンク ${index} / ${count}、${from} から ${to} へ、${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'ノード ${index} / ${count}、${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_JA_JP: Record<string, string> = {
     ariaLabelAnnotation: '${description}、${type}の注釈',
     ariaLabelAnnotationRange: '${start} から ${end}',
     ariaLabelMovingAnnotation: '注釈を移動中',
+    ariaAnnounceAnnotationUndo: '元に戻す、${description}',
+    ariaAnnounceAnnotationRedo: 'やり直し、${description}',
     ariaLabelAnnotationsToolbar: 'アノテーション',
     ariaLabelColor: '色',
     ariaLabelColorPicker: 'カラーピッカー',

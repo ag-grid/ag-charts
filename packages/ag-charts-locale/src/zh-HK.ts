@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_ZH_HK: Record<string, string> = {
     ariaAnnounceUnselectedItem: '未選擇',
     ariaAnnounceChart: '圖表，${seriesCount}[number] 系列',
     ariaAnnounceChartWithCaption: '圖表，${caption}，${seriesCount}[number] 系列',
+    ariaAnnounceChartWithAnnotations: '圖表，${seriesCount}[number] 系列，${annotationCount}[number] 個註釋',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        '圖表，${caption}，${seriesCount}[number] 系列，${annotationCount}[number] 個註釋',
     ariaAnnounceFlowProportionLink: '連結 ${index} 的 ${count}，從 ${from} 到 ${to}，${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: '節點 ${index} 在 ${count} 中, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_ZH_HK: Record<string, string> = {
     ariaLabelAnnotation: '${description}，${type}註釋',
     ariaLabelAnnotationRange: '${start} 至 ${end}',
     ariaLabelMovingAnnotation: '正在移動註釋',
+    ariaAnnounceAnnotationUndo: '復原，${description}',
+    ariaAnnounceAnnotationRedo: '重做，${description}',
     ariaLabelAnnotationsToolbar: '註釋',
     ariaLabelColor: '顏色',
     ariaLabelColorPicker: '顏色選擇器',

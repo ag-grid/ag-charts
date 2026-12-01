@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_FA_IR: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'انتخاب‌نشده',
     ariaAnnounceChart: 'چارت، ${seriesCount}[number] مجموعه',
     ariaAnnounceChartWithCaption: 'چارت، ${caption}، ${seriesCount}[number] مجموعه',
+    ariaAnnounceChartWithAnnotations: 'چارت، ${seriesCount}[number] مجموعه، ${annotationCount}[number] حاشیه‌نویسی',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'چارت، ${caption}، ${seriesCount}[number] مجموعه، ${annotationCount}[number] حاشیه‌نویسی',
     ariaAnnounceFlowProportionLink: 'لینک ${index} از ${count}، از ${from} به ${to}، ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'گره ${index} از ${count}، ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_FA_IR: Record<string, string> = {
     ariaLabelAnnotation: '${description}، حاشیه‌نویسی ${type}',
     ariaLabelAnnotationRange: '${start} تا ${end}',
     ariaLabelMovingAnnotation: 'در حال جابه‌جایی حاشیه‌نویسی',
+    ariaAnnounceAnnotationUndo: 'واگرد، ${description}',
+    ariaAnnounceAnnotationRedo: 'ازنو، ${description}',
     ariaLabelAnnotationsToolbar: 'یادداشت‌ها',
     ariaLabelColor: 'رنگ',
     ariaLabelColorPicker: 'انتخاب‌گر رنگ',

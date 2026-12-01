@@ -15,6 +15,9 @@ export const AG_CHARTS_LOCALE_HI_IN: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'अचयनित',
     ariaAnnounceChart: 'चार्ट, ${seriesCount}[number] शृंखलाएँ',
     ariaAnnounceChartWithCaption: 'चार्ट, ${caption}, ${seriesCount}[number] शृंखलाएँ',
+    ariaAnnounceChartWithAnnotations: 'चार्ट, ${seriesCount}[number] शृंखलाएँ, ${annotationCount}[number] एनोटेशन',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'चार्ट, ${caption}, ${seriesCount}[number] शृंखलाएँ, ${annotationCount}[number] एनोटेशन',
     ariaAnnounceStandaloneChart: 'चार्ट, ${caption}',
     ariaAnnounceHierarchyChart: 'पदानुक्रम चार्ट, ${caption}',
     ariaAnnounceHierarchyChartWithoutCaption: 'पदानुक्रम चार्ट',
@@ -43,6 +46,8 @@ export const AG_CHARTS_LOCALE_HI_IN: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} एनोटेशन',
     ariaLabelAnnotationRange: '${start} से ${end}',
     ariaLabelMovingAnnotation: 'एनोटेशन खिसकाया जा रहा है',
+    ariaAnnounceAnnotationUndo: 'पूर्ववत करें, ${description}',
+    ariaAnnounceAnnotationRedo: 'फिर से करें, ${description}',
     ariaLabelColor: 'रंग',
     ariaLabelColorPicker: 'रंग चयनकर्ता',
     ariaLabelColorPickerAlpha: 'पारदर्शिता',

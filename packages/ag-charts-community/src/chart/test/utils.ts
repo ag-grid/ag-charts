@@ -370,6 +370,10 @@ export function chartPixelAt(chartOrProxy: ChartOrProxy<any>, x: number, y: numb
     return [...context.getImageData(Math.round(x), Math.round(y), 1, 1).data];
 }
 
+export function pixelMatches(pixel: ArrayLike<number>, colour: ArrayLike<number>): boolean {
+    return pixel[0] === colour[0] && pixel[1] === colour[1] && pixel[2] === colour[2] && pixel[3] === colour[3];
+}
+
 /** How many device pixels of the chart's canvas are exactly `colour` (RGBA). */
 export function countChartPixels(chartOrProxy: ChartOrProxy<any>, colour: ArrayLike<number>): number {
     const { canvas } = deproxy(chartOrProxy).ctx.scene;
@@ -1445,6 +1449,25 @@ export function getSwapChainText() {
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
     return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
+}
+
+/**
+ * The chart's accessible description: the text of the elements its canvas proxy is described by, joined by spaces.
+ * Ids are looked up inside the chart, because `setupMockCanvas` resets the id counter and a chart left over from an
+ * earlier test can hold the same id.
+ */
+export function getChartAriaDescription(chart: ChartOrProxy) {
+    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const describedBy = canvasProxy.getAttribute('aria-describedby');
+    if (describedBy == null) return undefined;
+    return describedBy
+        .split(' ')
+        .map((id) => {
+            const element = canvasProxy.querySelector(`[id="${id}"]`);
+            expect(element, `aria-describedby references a missing element #${id}`).not.toBeNull();
+            return element!.textContent;
+        })
+        .join(' ');
 }
 
 // The series-area widget handles keyboard navigation.

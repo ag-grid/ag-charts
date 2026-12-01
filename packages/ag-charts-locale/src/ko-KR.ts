@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_KO_KR: Record<string, string> = {
     ariaAnnounceUnselectedItem: '선택 안 됨',
     ariaAnnounceChart: '차트, ${seriesCount}[number] 시리즈',
     ariaAnnounceChartWithCaption: '차트, ${caption}, ${seriesCount}[number] 시리즈',
+    ariaAnnounceChartWithAnnotations: '차트, ${seriesCount}[number] 시리즈, 주석 ${annotationCount}[number]개',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        '차트, ${caption}, ${seriesCount}[number] 시리즈, 주석 ${annotationCount}[number]개',
     ariaAnnounceFlowProportionLink: '링크 ${index} / ${count}, ${from}에서 ${to}로, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: '노드 ${index} / ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_KO_KR: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} 주석',
     ariaLabelAnnotationRange: '${start}에서 ${end}까지',
     ariaLabelMovingAnnotation: '주석 이동 중',
+    ariaAnnounceAnnotationUndo: '실행 취소, ${description}',
+    ariaAnnounceAnnotationRedo: '다시 실행, ${description}',
     ariaLabelAnnotationsToolbar: '주석',
     ariaLabelColor: '색상',
     ariaLabelColorPicker: '색상 선택기',

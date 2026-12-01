@@ -3,6 +3,8 @@ import type {
     CallbackParamRules,
     DomainWithMetadata,
     DynamicContext,
+    GapSpan,
+    ItemLabelSource,
     LabelFit,
     Mutable,
     NormalisedBarSeriesOptions,
@@ -13,6 +15,7 @@ import type {
     Point,
     PointLabelDatum,
     PositionedCandidateResolver,
+    QuadtreeNearest,
     RequireOptional,
     Scale,
     Segment,
@@ -46,8 +49,12 @@ import {
     buildBarLabelData,
     buildBarPositionedLabelDatum,
     fontWithSize,
+    insetGapSpan,
+    insideAnchorSpacing,
     isContinuous,
     isFiniteNumber,
+    itemContentInset,
+    itemStrokeDepth,
     maxValue,
     measureLabelText,
     mergeDefaults,
@@ -69,6 +76,7 @@ import type {
     PaddingOptions,
 } from 'ag-charts-types';
 
+import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import { fromToMotion } from '../../../motion/fromToMotion';
 import type { ChartAxis } from '../../chartAxis';
@@ -112,7 +120,7 @@ import type { LegendSymbolOptions } from '../../legend/legendSymbol';
 import { type TooltipContent, isTooltipValueMissing } from '../../tooltip/tooltip';
 import { AggregationManager } from '../aggregationManager';
 import { type BucketLookupFeature, SplitBucketLookupManager } from '../bucketLookupFeature';
-import { type PickFocusInputs, SeriesNodePickMode } from '../pickTypes';
+import { type PickFocusInputs, type SeriesNodePickMatch, SeriesNodePickMode } from '../pickTypes';
 import type { SeriesNodeStyleContext } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { toHighlightString, toSelectionString } from '../seriesProperties';
@@ -128,6 +136,7 @@ import {
     aggregateBarDataFromDataModel,
     aggregateBarDataFromDataModelPartial,
 } from './barAggregation';
+import { barGapEdges } from './barGap';
 import {
     checkCrisp,
     collapsedStartingBarPosition,
@@ -143,6 +152,7 @@ import {
 } from './cartesianSeries';
 import type { CartesianSeriesNodeDatum } from './cartesianSeriesTypes';
 import { calculateDataDiff } from './diffUtil';
+import { type GapPickDatum, addGapPickBoxesToQuadtree, pickGapStrip } from './quadtreeUtil';
 import { calculateSegments } from './util';
 
 interface BarNodeLabelDatum {
@@ -151,6 +161,8 @@ interface BarNodeLabelDatum {
     fittedText?: NormalisedTextOrSegments;
     /** Reduced font size the text was fitted at; `undefined` when it renders at the configured size. */
     fittedFontSize?: number;
+    /** The room an inside label was fitted into, for a state drawing another stroke to re-fit it. */
+    itemRoom?: ItemLabelSource;
     // Mutable so the placement engine can retarget the label to a chosen candidate's anchor.
     x: number;
     y: number;
@@ -223,7 +235,10 @@ interface BarSeriesNodeDatumContext {
     readonly boxPadding: Required<PaddingOptions>;
     /** Per-side extent of the label's drawn box (padding + border stroke) folded into the collision footprint. */
     readonly labelBoxExtent: Required<PaddingOptions>;
+    readonly itemPadding: number;
     readonly crisp: boolean;
+    /** Half of `gap` when the series is stacked, else 0; every gap computation is behind a `> 0` check on this. */
+    readonly halfGap: number;
     readonly isStacked: boolean;
     readonly filteredValueExceedUnfiltered: boolean;
     readonly animationEnabled: boolean;
@@ -283,6 +298,14 @@ interface PreparedBarNodeDatumState {
     precomputedIsUpward?: boolean;
 }
 
+/** How many skews each side of the last one `createStackTotalLookup` tries before it reads the datum-to-group index. */
+const GROUP_SKEW_PROBES = 8;
+/** The largest group `createStackTotalLookup` searches for a datum; a larger one is left to the datum-to-group index. */
+const GROUP_SEARCH_LIMIT = 4;
+
+/** Scratch for `insetGapSpan`; always written before it is read. */
+const gapSpan: GapSpan = { start: 0, length: 0 };
+
 interface NodeDatumParams {
     nodeDatumScratch: PreparedBarNodeDatumState;
     datumIndex: number;
@@ -296,7 +319,7 @@ interface NodeDatumParams {
     opacity: number;
 }
 
-interface BarNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDatum, Readonly<Point> {
+interface BarNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDatum, GapPickDatum, Readonly<Point> {
     readonly xValue: string | number;
     readonly yValue: string | number;
     readonly cumulativeValue: number;
@@ -314,6 +337,8 @@ interface BarNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDat
     readonly label?: BarNodeLabelDatum;
     style?: Required<NormalisedBarSeriesStyle> & AgItemShadowStyle;
 }
+
+const drawnBarBounds = (datum: BarNodeDatum) => datum.clipBBox;
 
 interface BarSeriesNodeDataContext extends AbstractBarSeriesNodeDataContext<BarNodeDatum> {
     phantomNodeData: BarNodeDatum[];
@@ -358,6 +383,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     private readonly aggregationManager = new AggregationManager<BarSeriesDataAggregationFilter>();
 
     private nodeDatumContext: BarSeriesNodeDatumContext | undefined = undefined;
+    private datumGroupIndexCache: { source: GroupedData<any>; index: Int32Array } | undefined;
 
     override get pickModeAxis() {
         return this.options.sparklineMode ? 'main' : undefined;
@@ -403,7 +429,27 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         this.phantomHighlightGroup.opacity = 0.2;
     }
 
+    private usesGap(): boolean {
+        return this.nodeDatumContext != null && this.nodeDatumContext.halfGap > 0;
+    }
+
+    protected override initQuadTree(quadtree: QuadtreeNearest<BarNodeDatum>) {
+        if (this.usesGap()) {
+            const nodeData = this.contextNodeData?.nodeData ?? [];
+            addGapPickBoxesToQuadtree(quadtree, nodeData, this.nodeDatumContext!.barAlongX, drawnBarBounds);
+        } else {
+            super.initQuadTree(quadtree);
+        }
+    }
+
+    protected override pickNodesExactShape(point: Point): SeriesNodePickMatch[] {
+        const picks = super.pickNodesExactShape(point);
+        if (picks.length !== 0 || !this.usesGap()) return picks;
+        return pickGapStrip(this, point, drawnBarBounds);
+    }
+
     override async processData(dataController: DataController) {
+        this.datumGroupIndexCache = undefined;
         if (!this.data) return;
 
         const { xKey, yKey, yFilterKey, normalizedTo } = this.options;
@@ -798,6 +844,10 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             bboxBottom: yScale.convert(0n),
             boxPadding,
             labelBoxExtent: expandPlacementLabelBoxExtent(label),
+            itemPadding: itemContentInset(
+                this.options.itemPadding,
+                itemStrokeDepth(this.options.stroke, this.options.strokeWidth, false)
+            ),
             crisp:
                 dataAggregationFilter == null &&
                 (this.options.crisp ??
@@ -809,6 +859,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                             this.smallestDataInterval,
                             this.largestDataInterval
                         ))),
+            halfGap: isStacked ? (this.options.gap ?? 0) / 2 : 0,
             isStacked,
             filteredValueExceedUnfiltered,
             animationEnabled: !this.ctx.animationManager.isSkipped(),
@@ -983,6 +1034,9 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             bottomRightCornerRadius: false,
             bottomLeftCornerRadius: false,
             clipBBox: undefined,
+            pickStart: 0,
+            pickLength: 0,
+            pickBBox: undefined,
             crisp: ctx.crisp,
             label: undefined,
             missing: false,
@@ -1086,10 +1140,35 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const bboxHeight = ctx.yScale.convert(nodeYRange);
 
         const xOffset = params.width * 0.5 * (1 - (crossScale ?? 1));
-        const rectX = ctx.barAlongX ? Math.min(y, bottomY) : params.x + xOffset;
-        const rectY = ctx.barAlongX ? params.x + xOffset : Math.min(y, bottomY);
-        const rectWidth = ctx.barAlongX ? Math.abs(bottomY - y) : params.width * (crossScale ?? 1);
-        const rectHeight = ctx.barAlongX ? params.width * (crossScale ?? 1) : Math.abs(bottomY - y);
+        let rectX = ctx.barAlongX ? Math.min(y, bottomY) : params.x + xOffset;
+        let rectY = ctx.barAlongX ? params.x + xOffset : Math.min(y, bottomY);
+        let rectWidth = ctx.barAlongX ? Math.abs(bottomY - y) : params.width * (crossScale ?? 1);
+        let rectHeight = ctx.barAlongX ? params.width * (crossScale ?? 1) : Math.abs(bottomY - y);
+
+        if (ctx.halfGap > 0) {
+            gapSpan.start = ctx.barAlongX ? rectX : rectY;
+            gapSpan.length = ctx.barAlongX ? rectWidth : rectHeight;
+            mutableNode.pickStart = gapSpan.start;
+            mutableNode.pickLength = gapSpan.length;
+
+            const edges = barGapEdges(
+                params.yStart,
+                params.yEnd,
+                params.yRange,
+                currY,
+                phantom || yFilterGeometryValue == null
+            );
+            if (edges !== 0) {
+                insetGapSpan(gapSpan, ctx.halfGap, edges, bottomY <= y);
+                if (ctx.barAlongX) {
+                    rectX = gapSpan.start;
+                    rectWidth = gapSpan.length;
+                } else {
+                    rectY = gapSpan.start;
+                    rectHeight = gapSpan.length;
+                }
+            }
+        }
 
         const barRectX = ctx.barAlongX ? Math.min(ctx.bboxBottom, bboxHeight) : params.x + xOffset;
         const barRectY = ctx.barAlongX ? params.x + xOffset : Math.min(ctx.bboxBottom, bboxHeight);
@@ -1168,6 +1247,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                 plotRegion: ctx.plotRegion,
                 fitted: ctx.labelFit != null,
                 text: nodeLabelText,
+                itemPadding: ctx.itemPadding,
             });
             if (candidates.length === 0) {
                 // Every placement points into a stacked neighbour, so there is nowhere left to put a
@@ -1223,7 +1303,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                           isUpward,
                           !ctx.barAlongX,
                           spacing,
-                          ctx.labelBoxExtent
+                          ctx.labelBoxExtent,
+                          ctx.itemPadding
                       )
                     : undefined;
             // The first orientation is baked into `rotation`; an array resolves against the bar region
@@ -1242,7 +1323,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                 isUpward,
                 isVertical: !ctx.barAlongX,
                 placement,
-                spacing,
+                spacing: insideAnchorSpacing(placement ?? 'inside-center', spacing, ctx.itemPadding),
                 boxPadding: ctx.boxPadding,
                 rect,
                 rotation,
@@ -1300,6 +1381,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
         for (let p = 0; p < 2; p += 1) {
             const positive = p === 0;
+            // One lookup per pass: each walks the data once.
+            const stackTotal = ctx.halfGap > 0 ? this.createStackTotalLookup(ctx) : undefined;
             const indices = positive
                 ? ctx.dataAggregationFilter!.positiveIndices
                 : ctx.dataAggregationFilter!.negativeIndices;
@@ -1365,7 +1448,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                     nodeDatumParamsScratch.featherRatio =
                         (positive ? 1 : -1) * sign * (1 - toNumber(yEndMin) / toNumber(yEndMax));
                 }
-                nodeDatumParamsScratch.yRange = nodeDatumParamsScratch.yEnd;
+                nodeDatumParamsScratch.yRange = stackTotal?.(yMaxIndex, positive) ?? nodeDatumParamsScratch.yEnd;
 
                 this.upsertNodeDatum(ctx, nodeDatumParamsScratch);
             }
@@ -1981,6 +2064,14 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         opts.datumSelection.each(updateDatumNode);
     }
 
+    drawnItemStroke(
+        datum: BarNodeDatum,
+        isHighlight: boolean,
+        activeHighlight: HighlightNodeDatum | undefined
+    ): NormalisedBarSeriesStyle | undefined {
+        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    }
+
     getLabelObstacles() {
         const nodeData = this.contextNodeData?.nodeData;
         const obstacles = barLabelObstaclesFor(
@@ -2029,7 +2120,6 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                         alwaysShow,
                         avoid,
                         threshold,
-                        false,
                         fitFor(nodeLabel.text),
                         // `datum`/`datumIndex` are written at node-data time, so a candidate resolved
                         // from here shows the styler this datum's values.
@@ -2079,7 +2169,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<BarNodeDatum>[]) {
-        applyBarLabelOrientation(placed);
+        const { itemPadding, stroke, strokeWidth } = this.options;
+        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }
@@ -2306,6 +2397,63 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         return this.options.label.enabled;
     }
 
+    /**
+     * The stack total, on the given side of the axis, of the group a datum belongs to; `undefined` when the datum has
+     * no group or no series lies beyond this one. Make one per walk along the data: it remembers its group skew.
+     */
+    private createStackTotalLookup(
+        ctx: BarSeriesNodeDatumContext
+    ): ((datumIndex: number, positive: boolean) => AgNumericValue | undefined) | undefined {
+        if (!ctx.stackedTowardEnd) return undefined;
+        const processedData = this.processedData as GroupedData<any> | undefined;
+        const { dataModel } = this;
+        if (processedData?.type !== 'grouped' || dataModel == null) return undefined;
+
+        const { groups } = processedData;
+        const columnIndex = processedData.columnScopes.findIndex((s) => s.has(this.id));
+        const rangeIndex = dataModel.resolveProcessedDataIndexById(
+            this,
+            ctx.filteredValueExceedUnfiltered ? 'yFilterValue-range' : 'yValue-range'
+        );
+        // Duplicate keys shift a datum's group by a few places. Each try reads at most GROUP_SEARCH_LIMIT entries, so
+        // a lookup doesn't grow with group size.
+        const hasDatum = (groupIndex: number, datumIndex: number) => {
+            const indices = groups[groupIndex]?.datumIndices[columnIndex];
+            if (indices == null || indices.length > GROUP_SEARCH_LIMIT) return false;
+            const relative = datumIndex - groupIndex;
+            for (let i = 0; i < indices.length; i++) {
+                if (indices[i] === relative) return true;
+            }
+            return false;
+        };
+
+        let skew = 0;
+        return (datumIndex, positive) => {
+            let groupIndex = -1;
+            // Offsets 0, +1, -1, +2, ... from the last skew: duplicate keys can shift it either way.
+            for (let step = 0; step <= 2 * GROUP_SKEW_PROBES && groupIndex < 0; step++) {
+                const candidate = datumIndex - skew - ((step & 1) === 1 ? (step + 1) >> 1 : -(step >> 1));
+                if (candidate <= datumIndex && hasDatum(candidate, datumIndex)) groupIndex = candidate;
+            }
+            if (groupIndex < 0) groupIndex = this.datumGroupIndex(processedData, columnIndex)[datumIndex] ?? -1;
+            if (groupIndex >= 0) skew = datumIndex - groupIndex;
+            return groups[groupIndex]?.aggregation[rangeIndex][positive ? 1 : 0];
+        };
+    }
+
+    private datumGroupIndex(processedData: GroupedData<any>, columnIndex: number): Int32Array {
+        const cache = this.datumGroupIndexCache;
+        if (cache?.source === processedData) return cache.index;
+
+        const index = new Int32Array(processedData.input.count).fill(-1);
+        const { groups } = processedData;
+        for (let g = 0; g < groups.length; g++) {
+            for (const relative of groups[g].datumIndices[columnIndex] ?? []) index[g + relative] = g;
+        }
+        this.datumGroupIndexCache = { source: processedData, index };
+        return index;
+    }
+
     protected computeFocusBounds({ datumIndex }: PickFocusInputs): BBox | undefined {
         const ctx = this.nodeDatumContext;
         if (ctx == null || this.processedData?.invalidData?.get(this.id)?.[datumIndex] === true) return undefined;
@@ -2319,7 +2467,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         // Stacking implies grouped data, so isStacked alone separates the grouped and simple paths.
         const baseline = zeroLike(yRawValue);
         const yStart = ctx.isStacked ? (ctx.yStartValues?.[datumIndex] ?? baseline) : baseline;
-        const yEnd = ctx.isStacked ? ctx.yEndValues?.[datumIndex] : yRawValue;
+        const yEnd: AgNumericValue | undefined = ctx.isStacked ? ctx.yEndValues?.[datumIndex] : yRawValue;
         if (yEnd == null || !isContinuous(yEnd)) return undefined;
 
         const yFilterValue = ctx.yFilterValues == null ? undefined : Number(ctx.yFilterValues[datumIndex]);
@@ -2328,9 +2476,11 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const x = this.computeXPosition(ctx, datumIndex);
         if (!Number.isFinite(x)) return undefined;
 
-        // Cross-filtering draws the filtered value as a narrowed bar inset within the band.
+        // Cross-filtering draws the filtered value as a narrowed bar inset within the band. As in updateNodeDatum, the
+        // overlay is sized by the stack-space filter delta (the raw value differs in a normalised stack).
         const crossScale = yFilterValue != null && yFilterValue > yRawValue ? 0.6 : 1;
-        const currY = yFilterValue == null ? yEnd : Number(yStart) + yFilterValue;
+        const yFilterStackValue = this.resolveFilterStackValue(ctx, datumIndex, yFilterValue);
+        const currY = yFilterStackValue == null ? yEnd : Number(yStart) + yFilterStackValue;
 
         const y = ctx.yScale.convert(currY);
         const bottomY = ctx.yScale.convert(yStart);
@@ -2339,8 +2489,16 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const barWidth = this.computeBarWidth(ctx, datumIndex);
         const crossStart = x + barWidth * 0.5 * (1 - crossScale);
         const crossWidth = barWidth * crossScale;
-        const alongStart = Math.min(y, bottomY);
-        const alongLength = Math.abs(bottomY - y);
+        gapSpan.start = Math.min(y, bottomY);
+        gapSpan.length = Math.abs(bottomY - y);
+
+        if (ctx.halfGap > 0) {
+            const isPositive = yRawValue >= 0 && !Object.is(yRawValue, -0);
+            const yRange = this.createStackTotalLookup(ctx)?.(datumIndex, isPositive) ?? yEnd;
+            const edges = barGapEdges(yStart, yEnd, yRange, currY, yFilterStackValue == null);
+            insetGapSpan(gapSpan, ctx.halfGap, edges, bottomY <= y);
+        }
+        const { start: alongStart, length: alongLength } = gapSpan;
 
         const datumBox = ctx.barAlongX
             ? { x: alongStart, y: crossStart, width: alongLength, height: crossWidth }

@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_ES_ES: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'no seleccionado',
     ariaAnnounceChart: 'gráfico, ${seriesCount}[number] series',
     ariaAnnounceChartWithCaption: 'gráfico, ${caption}, ${seriesCount}[number] series',
+    ariaAnnounceChartWithAnnotations: 'gráfico, ${seriesCount}[number] series, ${annotationCount}[number] anotaciones',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'gráfico, ${caption}, ${seriesCount}[number] series, ${annotationCount}[number] anotaciones',
     ariaAnnounceFlowProportionLink: 'enlace ${index} de ${count}, de ${from} a ${to}, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'nodo ${index} de ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_ES_ES: Record<string, string> = {
     ariaLabelAnnotation: '${description}, anotación ${type}',
     ariaLabelAnnotationRange: '${start} a ${end}',
     ariaLabelMovingAnnotation: 'Moviendo anotación',
+    ariaAnnounceAnnotationUndo: 'Deshacer, ${description}',
+    ariaAnnounceAnnotationRedo: 'Rehacer, ${description}',
     ariaLabelAnnotationsToolbar: 'Anotaciones',
     ariaLabelColor: 'Color',
     ariaLabelColorPicker: 'Selector de color',

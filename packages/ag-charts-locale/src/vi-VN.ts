@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_VI_VN: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'chưa chọn',
     ariaAnnounceChart: 'biểu đồ, ${seriesCount}[number] chuỗi',
     ariaAnnounceChartWithCaption: 'biểu đồ, ${caption}, ${seriesCount}[number] chuỗi',
+    ariaAnnounceChartWithAnnotations: 'biểu đồ, ${seriesCount}[number] chuỗi, ${annotationCount}[number] chú thích',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'biểu đồ, ${caption}, ${seriesCount}[number] chuỗi, ${annotationCount}[number] chú thích',
     ariaAnnounceFlowProportionLink: 'liên kết ${index} của ${count}, từ ${from} đến ${to}, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'nút ${index} của ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_VI_VN: Record<string, string> = {
     ariaLabelAnnotation: '${description}, chú thích ${type}',
     ariaLabelAnnotationRange: '${start} đến ${end}',
     ariaLabelMovingAnnotation: 'Đang di chuyển chú thích',
+    ariaAnnounceAnnotationUndo: 'Hoàn tác, ${description}',
+    ariaAnnounceAnnotationRedo: 'Làm lại, ${description}',
     ariaLabelAnnotationsToolbar: 'Chú thích',
     ariaLabelColor: 'Màu sắc',
     ariaLabelColorPicker: 'Trình chọn màu',

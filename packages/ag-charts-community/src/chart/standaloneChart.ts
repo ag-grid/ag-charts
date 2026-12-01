@@ -65,7 +65,7 @@ export class StandaloneChartType implements ChartTypeInstance {
     getDefaultAriaLabel(): string {
         const { series, ctx } = this.host;
         if (series.length === 0) return '';
-        const caption = this.host.getCaptionText();
+        const caption = this.host.getTitleText();
         if (caption === '') return seriesCountChartAriaLabel(ctx.localeManager, caption, series.length);
         return ctx.localeManager.t('ariaAnnounceStandaloneChart', { caption });
     }

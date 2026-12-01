@@ -9,13 +9,18 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'unselected',
     // Screen reader announcement when focusing a chart
     ariaAnnounceChart: 'chart, ${seriesCount}[number] series',
-    // Screen reader announcement when focusing a chart that has a title, subtitle or footnote
+    // Screen reader announcement when focusing a chart that has a title
     ariaAnnounceChartWithCaption: 'chart, ${caption}, ${seriesCount}[number] series',
+    // Screen reader announcement when focusing a chart that has annotations in its keyboard list
+    ariaAnnounceChartWithAnnotations: 'chart, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
+    // Screen reader announcement when focusing a chart that has a title and annotations in its keyboard list
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'chart, ${caption}, ${seriesCount}[number] series, ${annotationCount}[number] annotations',
     // Screen reader announcement when focusing a standalone chart (gauges, pyramid)
     ariaAnnounceStandaloneChart: 'chart, ${caption}',
     // Screen reader announcement when focusing a hierarchy chart
     ariaAnnounceHierarchyChart: 'hierarchy chart, ${caption}',
-    // Screen reader announcement when focusing a hierarchy chart that has no title, subtitle or footnote
+    // Screen reader announcement when focusing a hierarchy chart that has no title
     ariaAnnounceHierarchyChartWithoutCaption: 'hierarchy chart',
     // Screen reader announcement when focusing a gauge chart
     ariaAnnounceGaugeChart: 'gauge chart, ${caption}',
@@ -62,6 +67,10 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaLabelAnnotationRange: '${start} to ${end}',
     // Screen reader text for an annotation that the arrow keys move, before the first move
     ariaLabelMovingAnnotation: 'Moving annotation',
+    // Screen reader announcement when undo is used while the arrow keys move an annotation, such as 'Undo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationUndo: 'Undo, ${description}',
+    // Screen reader announcement when redo is used while the arrow keys move an annotation, such as 'Redo, 20.2, Horizontal Line annotation'
+    ariaAnnounceAnnotationRedo: 'Redo, ${description}',
     // Screen reader text for the color-code label in the picker dialog
     ariaLabelColor: 'Color',
     // Screen reader text for the color picker dialog

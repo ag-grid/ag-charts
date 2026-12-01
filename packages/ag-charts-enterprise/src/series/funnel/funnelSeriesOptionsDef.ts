@@ -18,11 +18,13 @@ import {
     fillOptionsDef,
     glowHighlightOptionsDef,
     glowOptionsDefs,
+    itemPaddingOptionsDef,
     itemStylerCastDefs,
     labelAutoFontSizeOptionsDefs,
     labelCollisionFitOptionsDefs,
     labelPlacementStyleDefs,
     lineDashOptionsDef,
+    number,
     numberFormatValidator,
     positiveNumber,
     ratio,
@@ -51,6 +53,7 @@ export const funnelPlacementDef = unionOrArray(
 );
 
 export const funnelSeriesThemeableOptionsDef: OptionsDefs<AgFunnelSeriesThemeableOptions> = {
+    ...itemPaddingOptionsDef,
     direction: union('horizontal', 'vertical'),
     fills: arrayOf(colorUnion),
     strokes: arrayOf(colorOrRef),
@@ -73,6 +76,7 @@ export const funnelSeriesThemeableOptionsDef: OptionsDefs<AgFunnelSeriesThemeabl
         placement: union('before', 'after'),
         format: numberFormatValidator,
         ...commonAxisLabelOptionsDefs,
+        rotation: number,
     },
     label: {
         ...seriesLabelOptionsDefs,

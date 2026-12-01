@@ -13,6 +13,9 @@ export const AG_CHARTS_LOCALE_EL_GR: Record<string, string> = {
     ariaAnnounceUnselectedItem: 'μη επιλεγμένο',
     ariaAnnounceChart: 'διάγραμμα, ${seriesCount}[number] σειρές',
     ariaAnnounceChartWithCaption: 'διάγραμμα, ${caption}, ${seriesCount}[number] σειρές',
+    ariaAnnounceChartWithAnnotations: 'διάγραμμα, ${seriesCount}[number] σειρές, ${annotationCount}[number] σχόλια',
+    ariaAnnounceChartWithCaptionAndAnnotations:
+        'διάγραμμα, ${caption}, ${seriesCount}[number] σειρές, ${annotationCount}[number] σχόλια',
     ariaAnnounceFlowProportionLink: 'σύνδεσμος ${index} από ${count}, από ${from} προς ${to}, ${sizeName} ${size}',
     ariaAnnounceFlowProportionNode: 'κόμβος ${index} από ${count}, ${description}',
     // Screen reader announcement when focusing a leaf node in an Organization chart
@@ -44,6 +47,8 @@ export const AG_CHARTS_LOCALE_EL_GR: Record<string, string> = {
     ariaLabelAnnotation: '${description}, σχολιασμός ${type}',
     ariaLabelAnnotationRange: '${start} έως ${end}',
     ariaLabelMovingAnnotation: 'Ο σχολιασμός μετακινείται',
+    ariaAnnounceAnnotationUndo: 'Αναίρεση, ${description}',
+    ariaAnnounceAnnotationRedo: 'Επανάληψη, ${description}',
     ariaLabelAnnotationsToolbar: 'Σχόλια',
     ariaLabelColor: 'Χρώμα',
     ariaLabelColorPicker: 'Επιλογή χρώματος',
