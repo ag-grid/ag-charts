@@ -27,7 +27,7 @@ import {
     tickLabelSpacing,
     toDegrees,
 } from 'ag-charts-core';
-import type { PaddingOptions, VerticalAlign } from 'ag-charts-types';
+import type { PaddingOptions, TextWrap, VerticalAlign } from 'ag-charts-types';
 
 import { expandLabelBoxExtent } from '../label';
 import { getVerticalAlignShift } from './axisLabelUtil';
@@ -127,7 +127,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     };
     const { alongBounds, labelAnchorOffset = 0 } = options;
     // Labels running along the axis shift inward from the chart's edge while that keeps them clear of their
-    // neighbours; others are fitted again to the space between their anchor and that edge.
+    // neighbours; others are fitted to the space between their anchor and that edge, turned ones on a single line.
     const keepWithinChart = (ticks: TickDatum[], rotationIndex: number) => {
         if (alongBounds == null) return ticks;
         const [start, end] = alongBounds;
@@ -144,11 +144,15 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
                 textBaseline,
                 textAlign
             );
-        const fitTo = (tick: TickDatum, alongOf: (extent: [number, number], tick: TickDatum) => number | undefined) => {
+        const fitTo = (
+            tick: TickDatum,
+            alongOf: (extent: [number, number], tick: TickDatum) => number | undefined,
+            wrapping?: TextWrap
+        ) => {
             for (let attempt = 0; attempt < 3; attempt++) {
                 const along = alongOf(extentOf(tick), tick);
                 if (along == null) break;
-                tick = fitTickAtRotation(options, tick, rotations[rotationOf(rotationIndex)], along);
+                tick = fitTickAtRotation(options, tick, rotations[rotationOf(rotationIndex)], along, { wrapping });
             }
             return tick;
         };
@@ -163,7 +167,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         };
         return ticks.map((tick, i) => {
             if (tick.isPrimary || tick.tickLabel == null || tick.tickLabel === '') return tick;
-            if (!slides) return fitTo(tick, toEdge);
+            if (!slides) return fitTo(tick, toEdge, 'never');
             const fitted = fitTo(tick, toChart);
             const [min, max] = extentOf(fitted);
             const labelShift = Math.max(0, start - min) - Math.max(0, max - end);
@@ -214,7 +218,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             const maxWidth = maxWidths.get(tick) ?? Infinity;
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
                 const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
-                tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, undefined, maxWidth);
+                tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth });
                 if (keptChars(tick.tickLabel) < minChars) return;
             }
             cleared.push(tick);

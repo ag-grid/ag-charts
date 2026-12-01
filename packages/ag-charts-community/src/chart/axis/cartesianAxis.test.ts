@@ -2108,6 +2108,26 @@ describe('CartesianAxis', () => {
             expect(texts).toEqual(months.filter((_, i) => i % 2 === 0));
         });
 
+        it('truncates rotated labels at the edge of the chart on a single line', async () => {
+            const dates = Array.from(
+                { length: 12 },
+                (_, i) => `Mon ${String(i + 1).padStart(2, '0')} 2004 00:00:00 GMT`
+            );
+            chart = await createChart({
+                data: dates.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts).toHaveLength(dates.length);
+            expect(texts[0].endsWith('…')).toBe(true);
+            for (const text of texts) expect(text).not.toContain('\n');
+        });
+
         it('still turns to a later rotation when labels are always shown', async () => {
             const departments = Array.from({ length: 12 }, (_, i) => `Department ${i + 1}`);
             chart = await createChart({
