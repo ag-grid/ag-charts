@@ -29,6 +29,8 @@ export interface AnnotationsDOMProxyItem {
     readonly expanded: boolean;
     /** Signalled with `aria-current`, as without the Annotation Options Toolbar nothing else tells a selection apart. */
     readonly selected: boolean;
+    /** Listed for screen readers, but disabled, as the keyboard cannot act on it any more than a pointer can. */
+    readonly readOnly: boolean;
 }
 
 export interface AnnotationsDOMProxyListener {
@@ -111,9 +113,12 @@ export class AnnotationsDOMProxy {
             const { bounds, angle } = getButtonBounds(item, seriesRect);
             button.setBounds(bounds);
             setRotation(button, angle, bounds);
-            button.setAriaHasPopup(this.hasPopup ? 'dialog' : undefined);
-            button.setAriaExpanded(this.hasPopup ? item.expanded : undefined);
+            const hasPopup = this.hasPopup && !item.readOnly;
+            button.setAriaHasPopup(hasPopup ? 'dialog' : undefined);
+            button.setAriaExpanded(hasPopup ? item.expanded : undefined);
             button.setAriaCurrent(item.selected ? true : undefined);
+            // `aria-disabled` rather than `disabled`, which would take the annotation out of the focus order.
+            button.setEnabled(!item.readOnly);
 
             if (item.id === this.movingId) {
                 mover.setBounds(bounds);

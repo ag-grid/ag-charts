@@ -150,14 +150,17 @@ describe('Annotations keyboard navigation', () => {
             expect(items().map((item) => item.tabIndex)).toEqual([-1, 0]);
         });
 
-        it('excludes annotations outside the domain and read-only annotations', async () => {
+        it('excludes annotations outside the domain, but not read-only annotations', async () => {
             await prepareChart([
                 { type: 'horizontal-line', value: 50 },
                 { type: 'horizontal-line', value: 1000 },
                 { type: 'horizontal-line', value: 20, readOnly: true },
             ]);
 
-            expect(items().map((item) => item.textContent)).toEqual(['50, Horizontal Line annotation']);
+            expect(items().map((item) => item.textContent)).toEqual([
+                '50, Horizontal Line annotation',
+                '20, Horizontal Line annotation',
+            ]);
         });
 
         it('has no tab stop without annotations', async () => {
@@ -271,10 +274,7 @@ describe('Annotations keyboard navigation', () => {
 
             await chart.setState({
                 ...chart.getState(),
-                annotations: [
-                    { type: 'horizontal-line', value: 30, readOnly: true },
-                    { type: 'horizontal-line', value: 60 },
-                ],
+                annotations: [{ type: 'horizontal-line', value: 60 }],
             });
             await waitForChartStability(chart);
 
