@@ -3,16 +3,25 @@ import { type BoxBounds, boxCollides } from './boxBounds';
 
 const DEFAULT_TICK_LABEL_SPACING = 10;
 
-/** Gap kept between cartesian tick labels drawn turned by `rotation` radians: without a threshold, rotated labels pack edge to edge. */
-export function tickLabelSpacing(threshold: number | undefined, rotation: number): number {
-    return threshold ?? (Math.cos(rotation) < 1 - 1e-9 ? 0 : DEFAULT_TICK_LABEL_SPACING);
+function isRotated(rotation: number) {
+    return Math.cos(rotation) < 1 - 1e-9;
 }
 
-/** A box grows on every side by a positive `spacing`, and shrinks on every side by a negative one. */
-function labelBoxCollides(other: BoxBounds, box: BoxBounds, spacing: number): boolean {
+/** Gap kept along the text between cartesian tick labels drawn turned by `rotation` radians. */
+export function tickLabelSpacing(threshold: number | undefined, rotation: number): number {
+    return threshold ?? (isRotated(rotation) ? 0 : DEFAULT_TICK_LABEL_SPACING);
+}
+
+/** Gap kept across the text: rotated labels stack line to line, as lines of text do. */
+export function tickLabelSpacingAcross(spacing: number, rotation: number): number {
+    return isRotated(rotation) ? Math.min(0, spacing) : spacing;
+}
+
+/** A box grows by a positive spacing, along its width and across its height, and shrinks on every side by a negative one. */
+function labelBoxCollides(other: BoxBounds, box: BoxBounds, spacing: number, across: number): boolean {
     if (spacing < 0) return shrunkBoxCollides(other, box, -spacing);
     const { x, y, width, height } = box;
-    return boxCollides(other, x - spacing, y - spacing, width + 2 * spacing, height + 2 * spacing);
+    return boxCollides(other, x - spacing, y - across, width + 2 * spacing, height + 2 * across);
 }
 
 /** As series labels apply a negative threshold: a box shrunk away entirely collides with nothing. */
@@ -22,13 +31,18 @@ function shrunkBoxCollides(other: BoxBounds, { x, y, width, height }: BoxBounds,
     return shrunkWidth > 0 && shrunkHeight > 0 && boxCollides(other, x + inset, y + inset, shrunkWidth, shrunkHeight);
 }
 
-/** Boxes colliding with an earlier one at `spacing`, counted up to `limit`. */
-export function countAxisLabelOverlaps(boxes: readonly BoxBounds[], spacing: number = 0, limit = Infinity): number {
+/** Boxes colliding with an earlier one at `spacing` along the text and `across` it, counted up to `limit`. */
+export function countAxisLabelOverlaps(
+    boxes: readonly BoxBounds[],
+    spacing: number = 0,
+    limit = Infinity,
+    across = spacing
+): number {
     const result: BoxBounds[] = [];
     let count = 0;
 
     for (const box of boxes) {
-        if (result.some((l) => labelBoxCollides(l, box, spacing))) {
+        if (result.some((l) => labelBoxCollides(l, box, spacing, across))) {
             count++;
             if (count >= limit) break;
         }

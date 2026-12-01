@@ -25,11 +25,13 @@ import {
     rotatePoint,
     thinTickLabels,
     tickLabelSpacing,
+    tickLabelSpacingAcross,
     toDegrees,
+    toPlainText,
 } from 'ag-charts-core';
 import type { PaddingOptions, TextWrap, VerticalAlign } from 'ag-charts-types';
 
-import { expandLabelBoxExtent } from '../label';
+import { expandLabelBoxExtent, labelHasBox } from '../label';
 import { getVerticalAlignShift } from './axisLabelUtil';
 import type { TickInterval } from './axisTick';
 import { NiceMode, type TickDatum } from './axisUtil';
@@ -113,6 +115,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const rotationFits = Array.from({ length: rotations.length + 1 }, () => new WeakMap<TickData, RotationFit>());
     const labelPadding = expandLabelBoxExtent(label);
     const spacingAt = (rotation: number) => tickLabelSpacing(label.collision.threshold, configuredRotation + rotation);
+    const acrossAt = (rotation: number) => tickLabelSpacingAcross(spacingAt(rotation), configuredRotation + rotation);
     const computedBaseline = getTextBaseline(parallel, configuredRotation, sideFlag, parallelFlipFlag);
     const labelFrame = (fitIndex: number) => {
         const rotation = autoRotations[rotationOf(fitIndex)];
@@ -177,6 +180,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             return { ...fitted, labelShift };
         });
     };
+    // Rotated labels stack line to line, so unboxed ones may overlap by the leading above and below their glyphs.
+    const glyphInset = labelHasBox(label) ? undefined : (tick: TickDatum) => outerLeading(tick, label.fontSize);
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated
@@ -191,7 +196,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             labelPadding,
             textBaseline,
             textAlign,
-            bandOffsets
+            bandOffsets,
+            Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined
         );
     };
     // A label clears a colliding neighbour once its text is shorter than their distance apart, seen along the text.
@@ -206,7 +212,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const boxes = labelBoxes(ticks, lastRotationIndex);
         const maxWidths = new Map<TickDatum, number>();
         for (let i = 1; i < labelled.length; i++) {
-            if (countAxisLabelOverlaps([boxes[i - 1], boxes[i]], spacing, 1) === 0) continue;
+            if (countAxisLabelOverlaps([boxes[i - 1], boxes[i]], spacing, 1, acrossAt(rotation)) === 0) continue;
             const maxWidth = maxWidthApart(labelled[i - 1], labelled[i]);
             if (Number.isNaN(maxWidth) || maxWidth <= 0) return;
             for (const tick of [labelled[i - 1], labelled[i]]) {
@@ -252,12 +258,15 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         }
         return fit;
     };
-    const countLabelOverlaps = (ticks: TickDatum[], rotationIndex: number, limit: number, spacing?: number) =>
-        countAxisLabelOverlaps(
+    const countLabelOverlaps = (ticks: TickDatum[], rotationIndex: number, limit: number, spacing?: number) => {
+        const { rotation } = labelFrame(rotationIndex);
+        return countAxisLabelOverlaps(
             labelBoxes(ticks, rotationIndex),
-            spacing ?? spacingAt(labelFrame(rotationIndex).rotation),
-            limit
+            spacing ?? spacingAt(rotation),
+            limit,
+            spacing ?? acrossAt(rotation)
         );
+    };
     const countOverlaps = (candidate: TickData, rotationIndex: number, limit: number) => {
         const { tickData } = fitAt(candidate, rotationIndex);
         const { rotation, labelRotation } = labelFrame(rotationIndex);
@@ -732,7 +741,8 @@ function createLabelData(
     labelPadding: Required<PaddingOptions>,
     textBaseline: VerticalAlign,
     textAlign: ResolvedTextAlign,
-    bandOffsets?: number[]
+    bandOffsets?: number[],
+    glyphInset?: (tick: TickDatum) => number
 ) {
     const labelData: BoxBounds[] = [];
     const xPadding = labelPadding.left + labelPadding.right;
@@ -742,19 +752,29 @@ function createLabelData(
         const { tickLabel, textMetrics, translation, labelShift = 0 } = tickData[i];
         if (tickLabel == null || tickLabel === '') continue;
 
+        const inset = glyphInset?.(tickData[i]) ?? 0;
         const cross = labelOffset + (bandOffsets?.[i] ?? 0);
         const along = translation + anchorOffset + labelShift;
         // The boxes are compared in each label's own frame: its anchor where the axis draws it, turned by `rotation`.
         const { x, y } = isVertical ? rotatePoint(cross, along, -rotation) : rotatePoint(along, -cross, -rotation);
         const width = textMetrics.width + xPadding;
-        const height = textMetrics.height + yPadding;
-        const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - labelPadding.top;
+        const height = textMetrics.height + yPadding - 2 * inset;
+        const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - labelPadding.top + inset;
         const left = x - textAlignShift(textMetrics.width, textAlign) - labelPadding.left;
 
         labelData.push({ x: left, y: top, width, height });
     }
 
     return labelData;
+}
+
+/** Half the leading of a label's lines: the space their line box leaves above and below the glyphs. */
+function outerLeading({ tickLabel, textMetrics, fontSize, labelStyle }: TickDatum, labelFontSize: number) {
+    const text = toPlainText(tickLabel);
+    let lines = 1;
+    for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) lines++;
+    const size = fontSize ?? labelStyle?.fontSize ?? labelFontSize;
+    return Math.max(0, (textMetrics.height / lines - size) / 2);
 }
 
 /** How far along the axis a label's padded box reaches, as drawn turned by `rotation` from the horizontal. */

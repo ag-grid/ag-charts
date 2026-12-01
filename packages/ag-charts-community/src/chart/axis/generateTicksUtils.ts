@@ -366,11 +366,9 @@ export function isLabelFitEnabled(label: { maxWidth?: number; maxHeight?: number
 /** Truncating a label to fewer characters than this leaves it unreadable. */
 export const MIN_TRUNCATED_CHARS = 3;
 
-/** The characters a label keeps on its truncated last line, or in all when whole, ignoring the ellipsis and whitespace. */
+/** The characters a label keeps, ignoring the ellipsis and whitespace. */
 export function keptChars(text: NormalisedTextOrSegments | undefined) {
-    let plain = toPlainText(text);
-    if (text != null && isLabelTruncated(text)) plain = plain.slice(plain.lastIndexOf('\n') + 1);
-    return plain.replaceAll(EllipsisChar, '').replaceAll(/\s/g, '').length;
+    return toPlainText(text).replaceAll(EllipsisChar, '').replaceAll(/\s/g, '').length;
 }
 
 /** Whether wrapping gave up on a label: plain text comes back empty, rich text with no segments. */
