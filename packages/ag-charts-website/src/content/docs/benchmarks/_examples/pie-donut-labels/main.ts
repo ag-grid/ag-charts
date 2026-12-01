@@ -10,7 +10,7 @@ import {
 } from 'ag-charts-enterprise';
 
 import { type BenchmarkConfig, initBenchmark } from './benchmarkHarness';
-import { ChartRef, performInitialLoad } from './benchmarkUtils';
+import { ChartRef, isReleaseBelow, performInitialLoad } from './benchmarkUtils';
 import { getSectorData } from './data';
 
 (window as any).agChartsDebug = 'scene:stats:verbose';
@@ -18,6 +18,11 @@ import { getSectorData } from './data';
 const SECTOR_COUNTS = [50, 500];
 const FIRST_SEED = 1337;
 const UPDATE_DATASETS = 16;
+
+// The first release that fits every sector label to its wedge, so with fewer sectors an older one draws fewer labels.
+const MIN_VERSION = '15.0.0';
+// No wedge holds a label at this count in either release, so every label variant stays comparable.
+const LIKE_FOR_LIKE_SECTORS = 500;
 
 const options: AgStandaloneChartOptions = {
     container: document.getElementById('myChart'),
@@ -53,11 +58,11 @@ const LABEL_ITEM_STYLER: SectorLabel = {
 };
 
 const LABEL_VARIANTS = [
-    { name: 'Off', sectorLabel: LABEL_OFF },
-    { name: 'No fit options', sectorLabel: LABEL_NO_FIT },
-    { name: 'Wrap + truncate', sectorLabel: LABEL_TRUNCATE },
-    { name: 'Rich text', sectorLabel: LABEL_RICH_TEXT },
-    { name: 'Item styler', sectorLabel: LABEL_ITEM_STYLER },
+    { name: 'Off', sectorLabel: LABEL_OFF, likeForLike: true },
+    { name: 'No fit options', sectorLabel: LABEL_NO_FIT, likeForLike: false },
+    { name: 'Wrap + truncate', sectorLabel: LABEL_TRUNCATE, likeForLike: true },
+    { name: 'Rich text', sectorLabel: LABEL_RICH_TEXT, likeForLike: false },
+    { name: 'Item styler', sectorLabel: LABEL_ITEM_STYLER, likeForLike: false },
 ];
 
 type SectorData = ReturnType<typeof getSectorData>;
@@ -129,14 +134,18 @@ function create(opts: AgStandaloneChartOptions) {
 /** inScope */
 function getBenchmarkConfig(): BenchmarkConfig {
     buildFixtures();
+    const fitted = !isReleaseBelow(VERSION, MIN_VERSION);
+    const isAvailable = (count: number, likeForLike: boolean) =>
+        fitted || likeForLike || count === LIKE_FOR_LIKE_SECTORS;
     const testCases: BenchmarkConfig['testCases'] = [];
     for (const type of ['pie', 'donut'] as const) {
         testCases.push({
             id: `${type}-initial-load`,
             label: `${type} initial load`,
             variants: SECTOR_COUNTS.flatMap((count) =>
-                LABEL_VARIANTS.map(({ name, sectorLabel }) => ({
+                LABEL_VARIANTS.map(({ name, sectorLabel, likeForLike }) => ({
                     params: { Sectors: String(count), Labels: name },
+                    available: isAvailable(count, likeForLike),
                     run: () => performInitialLoad(seriesOptions(type, count, sectorLabel), chartRef, create),
                 }))
             ),
@@ -147,8 +156,9 @@ function getBenchmarkConfig(): BenchmarkConfig {
             setup: resetPreparedChart,
             teardown: resetPreparedChart,
             variants: SECTOR_COUNTS.flatMap((count) =>
-                LABEL_VARIANTS.map(({ name, sectorLabel }) => ({
+                LABEL_VARIANTS.map(({ name, sectorLabel, likeForLike }) => ({
                     params: { Sectors: String(count), Labels: name },
+                    available: isAvailable(count, likeForLike),
                     run: () => performDataUpdate(type, count, sectorLabel, name),
                 }))
             ),
@@ -156,6 +166,9 @@ function getBenchmarkConfig(): BenchmarkConfig {
     }
 
     return {
+        warnings: fitted
+            ? undefined
+            : [`Skipped the fitted label variants below ${LIKE_FOR_LIKE_SECTORS} sectors (requires >= ${MIN_VERSION})`],
         testCases,
         config: {
             updatesPerTest: 10,
