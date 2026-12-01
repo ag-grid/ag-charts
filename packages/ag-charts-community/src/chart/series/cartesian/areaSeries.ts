@@ -1079,7 +1079,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             existingNodeData != null && this.canIncrementallyUpdateNodes(dataAggregationFilter != null);
 
         const markerSize = marker.enabled ? marker.size : 0;
-        const labelContext = this.resolveLabelContext(marker.shape, markerSize);
+        const labelContext = this.resolveLabelContext(marker, markerSize, this.options.itemPadding);
 
         this.nodeDatumContext = {
             // Axes (from template method parameters)
@@ -1119,8 +1119,10 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             labelStyled: labelContext.labelStyled,
             labelInsideOffset: labelContext.labelInsideOffset,
             labelInsideSize: labelContext.labelInsideSize,
+            labelInsidePadding: labelContext.labelInsidePadding,
             labelAnchor: labelContext.labelAnchor,
             labelMarkerShape: labelContext.labelMarkerShape,
+            labelMarkerStrokeWidth: labelContext.labelMarkerStrokeWidth,
             labelRegion: labelContext.labelRegion,
             normalizedTo,
             canIncrementallyUpdate,
@@ -1274,9 +1276,11 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 fit: placedLabelFit(labelText, this.options.label, ctx),
                 anchor: ctx.labelAnchor,
                 markerShape: ctx.labelMarkerShape,
+                markerStrokeWidth: ctx.labelMarkerStrokeWidth,
                 markerDatum,
                 insideOffset: ctx.labelInsideOffset,
                 insideSize: ctx.labelInsideSize,
+                insidePadding: ctx.labelInsidePadding,
                 region: ctx.labelRegion,
                 placement: 'top',
                 // Markerless points still nudge their label clear of the area with a small fixed gap.
@@ -1683,6 +1687,14 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
     protected override writeLabelPoint(datum: LabelSelectionDatum, x: number, y: number): LabelSelectionDatum {
         return { ...datum, x, y };
+    }
+
+    protected override get labelItemPadding() {
+        return this.options.itemPadding;
+    }
+
+    protected override restingMarkerStyles() {
+        return this.contextNodeData?.styles;
     }
 
     protected override readLabelPoint(datum: LabelSelectionDatum): Point {

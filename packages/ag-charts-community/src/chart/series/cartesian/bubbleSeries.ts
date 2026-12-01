@@ -7,6 +7,8 @@ import type {
     DomainWithMetadata,
     DynamicContext,
     InsideMarkerFit,
+    ItemLabelInsets,
+    ItemLabelSource,
     LabelFit,
     LabelFitDescriptor,
     LabelPlacement,
@@ -38,15 +40,21 @@ import {
     clamp,
     configureColorScale,
     dateToNumber,
+    drawnStrokeWidth,
     extent,
     findDiscreteColorBinLabel,
     formatValue,
     insideMarkerPolicy,
+    itemContentInset,
+    itemLabelClearance,
+    itemStrokeDepth,
     lineHeightAtSize,
     markerLabelRect,
     markerShapeAnalysis,
     measurePlacedLabel,
+    placedInsideMarkerLabelRoom,
     placedLabelFit,
+    refitItemLabelNode,
     rescaleVisibleRange,
     resolveLabelAvoidance,
     resolveLabelFit,
@@ -76,6 +84,7 @@ import {
     type StrokeOptions,
 } from 'ag-charts-types';
 
+import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import type { ChartAxis } from '../../chartAxis';
 import type { DataController } from '../../data/dataController';
@@ -241,11 +250,13 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     markerSize?: number;
     /** Marker shape, styled when a `marker.itemStyler` resolves one; labels avoid its outline. */
     markerShape?: AgMarkerShape;
+    markerStrokeWidth?: number;
     markerRestyled?: boolean;
     readonly placement: LabelPlacement;
     readonly anchor: Point;
     readonly insideOffset: Point | undefined;
     readonly insideSize: { width: number; height: number } | undefined;
+    readonly insidePadding: number | undefined;
     /** Series-area rect a label must fit within; a label overflowing it fails collision containment. */
     readonly region?: BoxBounds;
     readonly count: number;
@@ -254,6 +265,9 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     // WARNING: internal cross-filtering state, unrelated to the public data-selection API. Do not use.
     readonly crossFilterSelected: boolean | undefined;
     style?: NormalisedSeriesMarkerStyle;
+    /** The room an inside label was fitted into, and the marker datum whose drawn stroke re-fits it. */
+    itemRoom?: ItemLabelSource;
+    itemDatum?: BubbleScatterNodeDatum;
 }
 
 interface BubbleSeriesNodeDataContext extends CartesianSeriesNodeDataContext<
@@ -307,8 +321,10 @@ interface BubbleSeriesNodeDatumContext extends CartesianMarkerLikeContext<Bubble
     readonly labelPlacement: LabelPlacement;
     readonly labelAnchor: Point;
     readonly labelMarkerShape: AgMarkerShape | undefined;
+    readonly labelMarkerStrokeWidth: number;
     readonly labelInsideOffset: Point | undefined;
     readonly labelInsideSize: { width: number; height: number } | undefined;
+    readonly labelInsidePadding: number | undefined;
     readonly labelTextDomain: any[];
     readonly labelPadding: { left: number; right: number; top: number; bottom: number };
     readonly labelTextMeasurer: { measureLines: (text: string) => { width: number; height: number } };
@@ -512,6 +528,8 @@ export abstract class BubbleScatterSeries<
                 this.colorScaleValid = true;
             }
         }
+        // A valid colour scale restyles markers, so whether labels re-fit follows the data.
+        this.itemLabelRefit.invalidate();
 
         this.dataAggregation = this.aggregateData(dataModel, processedData);
 
@@ -703,6 +721,7 @@ export abstract class BubbleScatterSeries<
             colorName,
             label,
             legendItemName,
+            itemPadding,
         } = this.options;
 
         const placements = toArray(label.placement);
@@ -710,7 +729,9 @@ export abstract class BubbleScatterSeries<
         const insideOnly = placements.length > 0 && placements.every((placement) => placement === 'inside');
         const insideRect = placements.includes('inside') ? markerLabelRect(marker.shape) : undefined;
         const avoid = resolveLabelAvoidance(label.collision);
-        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow, insideOnly);
+        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
+        const labelPadding = expandPlacementLabelBoxExtent(label);
+        const markerInset = itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true));
 
         const xScale = xAxis.scale;
         const yScale = yAxis.scale;
@@ -769,18 +790,25 @@ export abstract class BubbleScatterSeries<
             labelPlacement: placements[0],
             labelAnchor: Marker.anchor(marker.shape),
             labelMarkerShape: marker.shape,
+            labelMarkerStrokeWidth: drawnStrokeWidth(marker.stroke, marker.strokeWidth),
             labelInsideOffset: insideRect ? { x: insideRect.cx, y: insideRect.cy } : undefined,
             // Truncation container applies only when `inside` is the sole placement; a mixed list
             // measures full text so directional fallbacks aren't constrained to the marker.
             labelInsideSize:
                 !insideOnly && insideRect ? { width: insideRect.width, height: insideRect.height } : undefined,
+            labelInsidePadding: !insideOnly && insideRect ? itemPadding : undefined,
             labelTextDomain: [],
-            labelPadding: expandPlacementLabelBoxExtent(label),
+            labelPadding,
             labelTextMeasurer: cachedTextMeasurer(label),
             labelFit,
             labelInsideMarkerFit:
                 insideOnly && labelFit != null
-                    ? { base: labelFit, threshold: label.collision.threshold ?? 0, masked: true }
+                    ? {
+                          base: labelFit,
+                          threshold: label.collision.threshold ?? 0,
+                          masked: true,
+                          clearance: itemLabelClearance(markerInset, labelPadding),
+                      }
                     : undefined,
             // Keeps the label on a marker too small to hold even an ellipsis.
             labelFitOverflow: insideOnly && label.collision.alwaysShow ? labelFit : undefined,
@@ -1067,8 +1095,10 @@ export abstract class BubbleScatterSeries<
             fit: undefined,
             anchor: ctx.labelAnchor,
             markerShape: ctx.labelMarkerShape,
+            markerStrokeWidth: ctx.labelMarkerStrokeWidth,
             insideOffset: ctx.labelInsideOffset,
             insideSize: ctx.labelInsideSize,
+            insidePadding: ctx.labelInsidePadding,
             region: ctx.plotRegion,
             placement: ctx.labelPlacement,
             count: 1,
@@ -1106,10 +1136,12 @@ export abstract class BubbleScatterSeries<
         // Back to the series marker: a styler stamps its own on afterwards, and a removed one must not linger.
         mutableNode.anchor = ctx.labelAnchor;
         mutableNode.markerShape = ctx.labelMarkerShape;
+        mutableNode.markerStrokeWidth = ctx.labelMarkerStrokeWidth;
         mutableNode.markerSize = undefined;
         mutableNode.markerRestyled = undefined;
         mutableNode.insideOffset = ctx.labelInsideOffset;
         mutableNode.insideSize = ctx.labelInsideSize;
+        mutableNode.insidePadding = ctx.labelInsidePadding;
         mutableNode.region = ctx.plotRegion;
         mutableNode.placement = ctx.labelPlacement;
 
@@ -1377,9 +1409,15 @@ export abstract class BubbleScatterSeries<
 
     // Maps a placed label inline rather than through `getHighlightLabelData`, since a bubble's label
     // anchor is its `point` (carrying the marker size) rather than a plain `(x, y)`.
-    private placedLabelDatum(placed: PlacedLabel<BubbleScatterNodeDatum>): BubbleScatterNodeDatum {
+    private placedLabelDatum(
+        placed: PlacedLabel<BubbleScatterNodeDatum>,
+        insets?: ItemLabelInsets
+    ): BubbleScatterNodeDatum {
+        const itemRoom = placedInsideMarkerLabelRoom(insets, placed);
         return {
             ...placed.datum,
+            itemRoom,
+            itemDatum: itemRoom == null ? undefined : placed.datum,
             placement: placed.placement ?? placed.datum.placement,
             // A re-fitted label is fitted to the candidate the engine chose, so the node renders that
             // text at that size rather than the up-front measurement the cascade started from.
@@ -1397,8 +1435,9 @@ export abstract class BubbleScatterSeries<
 
     public override updatePlacedLabelData(labelData: PlacedLabel<BubbleScatterNodeDatum>[]) {
         this.placedLabelData = labelData;
+        const insets = this.labelItemInsets();
         this.labelSelection.update(
-            labelData.map((v) => this.placedLabelDatum(v)),
+            labelData.map((v) => this.placedLabelDatum(v, insets)),
             (text) => {
                 text.pointerEvents = PointerEvents.None;
             }
@@ -1412,12 +1451,13 @@ export abstract class BubbleScatterSeries<
         const highlightItem =
             this.isSeriesHighlighted(highlightedDatum) && highlightedDatum?.datum ? highlightedDatum : undefined;
 
+        const insets = highlightItem == null ? undefined : this.labelItemInsets();
         const highlightLabelData =
             highlightItem == null
                 ? []
                 : this.placedLabelData
                       .filter((label) => label.datum.datumIndex === highlightItem.datumIndex)
-                      .map((label) => this.placedLabelDatum(label));
+                      .map((label) => this.placedLabelDatum(label, insets));
 
         this.highlightLabelSelection =
             this.updateLabelSelection({
@@ -1483,8 +1523,29 @@ export abstract class BubbleScatterSeries<
             text.lineHeight = lineHeightAtSize(style, datum.label.fontSize);
             text.textBaseline = 'top';
             text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
+            const drawn =
+                datum.itemRoom == null ? undefined : this.drawnItemStroke(datum, isHighlight, activeHighlight);
+            if (datum.itemRoom != null && drawn != null) {
+                refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
+            }
             text.setBoxing(style);
         });
+    }
+
+    /** The insets labels inside markers keep at rest, when a state can draw the markers with another stroke. */
+    private labelItemInsets(): ItemLabelInsets | undefined {
+        const { marker } = this;
+        return this.itemLabelRefit.insets(this.options.itemPadding, marker.stroke, marker.strokeWidth, true);
+    }
+
+    /** The style the marker under `datum`'s label is drawn with, as `updateDatumNodes` resolves it. */
+    drawnItemStroke(
+        datum: BubbleScatterNodeDatum,
+        isHighlight: boolean,
+        activeHighlight: HighlightNodeDatum | undefined
+    ): NormalisedSeriesMarkerStyle | undefined {
+        const resting = this.contextNodeData?.styles;
+        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum.itemDatum, resting);
     }
 
     protected override updateLabelSelection(opts: {

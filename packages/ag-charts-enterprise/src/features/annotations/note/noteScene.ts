@@ -37,6 +37,10 @@ export class NoteScene extends TextualPointScene<NoteDatum> {
     );
 
     private active = false;
+    // Whether the pointer shows the text, by hovering the note or selecting it. Each pointer toggle replaces it.
+    private pointerShowsText = false;
+    // Whether the note draws over other annotations, which the pointer hovering it or its selection earns.
+    private raised = false;
 
     constructor() {
         super();
@@ -204,25 +208,43 @@ export class NoteScene extends TextualPointScene<NoteDatum> {
     override toggleHovered(hovered: boolean, active: boolean, readOnly: boolean | undefined) {
         super.toggleHovered(hovered, active, readOnly);
 
-        const visible = hovered || (active && !readOnly);
-
-        this.label.visible = visible;
-        this.shape.visible = visible;
-
-        this.zIndex = visible ? ZIndexMap.CHART_ANNOTATION_FOCUSED : ZIndexMap.CHART_ANNOTATION;
+        this.pointerShowsText = hovered || (active && !readOnly);
+        this.raised = this.pointerShowsText;
+        this.updateTextVisibility();
     }
 
     override toggleActive(active: boolean) {
         super.toggleActive(active);
 
-        this.label.visible = active;
-        this.shape.visible = active;
-
+        this.pointerShowsText = active;
         this.active = active;
+        this.updateTextVisibility();
+    }
+
+    /** A keyboard user sees the text on focus, as a pointer user does on hover. */
+    override toggleFocused(focused: boolean) {
+        // While focused, this reapplies the text's visibility on every update, as `updateLabel()` hides it for a
+        // hidden datum.
+        if (!focused && !this.focused) return;
+
+        super.toggleFocused(focused);
+        this.updateTextVisibility();
+    }
+
+    private updateTextVisibility() {
+        const visible = this.pointerShowsText || this.focused;
+        this.label.visible = visible;
+        this.shape.visible = visible;
+        this.zIndex = this.raised || this.focused ? ZIndexMap.CHART_ANNOTATION_FOCUSED : ZIndexMap.CHART_ANNOTATION;
+    }
+
+    // The pointer reaches the text only where it shows the text, not where the keyboard focus does.
+    protected override isTextPointerTarget() {
+        return this.pointerShowsText && super.isTextPointerTarget();
     }
 
     override containsPoint(x: number, y: number) {
-        if (this.shape.visible && this.shape.containsPoint(x, y)) return true;
+        if (this.pointerShowsText && this.shape.containsPoint(x, y)) return true;
         if (this.iconBackground.containsPoint(x, y)) return true;
 
         return super.containsPoint(x, y);

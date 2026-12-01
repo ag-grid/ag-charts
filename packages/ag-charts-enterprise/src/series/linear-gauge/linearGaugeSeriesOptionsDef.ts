@@ -56,6 +56,7 @@ export const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
             'triangle',
             'triangle-down',
             'hourglass',
+            'wye',
             'line'
         ),
         callback

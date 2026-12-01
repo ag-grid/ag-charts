@@ -202,7 +202,7 @@ describe('InsetMaskFitRegion', () => {
         top: -0.5,
         rowHeight: 1 / 3,
     };
-    const region = () => new InsetMaskFitRegion().set(mask, 30, 0, 0, 0);
+    const region = () => new InsetMaskFitRegion().set(mask, 30, 0, 0, 0, 0);
 
     test('scales the unit mask onto the drawn shape', () => {
         expect(region().extentAbove).toBe(15);
@@ -220,10 +220,28 @@ describe('InsetMaskFitRegion', () => {
         expect(regionWidthAt(region(), -12, -8)).toBe(6);
     });
 
+    test('measures a band at its middle when a negative vertical inset is deeper than half the band', () => {
+        const spilling = new InsetMaskFitRegion().set(mask, 30, 0, 0, 0, -12);
+        expect(regionWidthAt(spilling, -1, 1)).toBe(6);
+    });
+
+    test('nets a negative inset over an inset mask before measuring the band', () => {
+        const relaxed = insetFitRegion(new InsetMaskFitRegion().set(mask, 30, 0, 0, 0, 4), 0, -6);
+        const direct = new InsetMaskFitRegion().set(mask, 30, 0, 0, 0, -2);
+        for (const [top, bottom] of [
+            [-1, 1],
+            [-12, -8],
+            [4, 11],
+        ]) {
+            expect(relaxed.spanAt(top, bottom)).toEqual(direct.spanAt(top, bottom));
+        }
+    });
+
     test('offers nothing where the shape has no row', () => {
         const empty = new InsetMaskFitRegion().set(
             { rows: [undefined, [-0.5, 0.5]], top: -0.5, rowHeight: 0.5 },
             30,
+            0,
             0,
             0,
             0
@@ -231,9 +249,9 @@ describe('InsetMaskFitRegion', () => {
         expect(regionWidthAt(empty, -15, -10)).toBe(0);
     });
 
-    test('insets exactly as insetFitRegion does', () => {
-        const composed = insetFitRegion(new InsetMaskFitRegion().set(mask, 30, 2, -3, 0), 1.5, 1.5);
-        const reused = new InsetMaskFitRegion().set(mask, 30, 2, -3, 1.5);
+    test('insets each axis exactly as insetFitRegion does', () => {
+        const composed = insetFitRegion(new InsetMaskFitRegion().set(mask, 30, 2, -3, 0, 0), 1.5, 2.5);
+        const reused = new InsetMaskFitRegion().set(mask, 30, 2, -3, 1.5, 2.5);
         expect([reused.extentAbove, reused.extentBelow]).toEqual([composed.extentAbove, composed.extentBelow]);
         for (const [top, bottom] of [
             [-12, -8],

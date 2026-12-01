@@ -3,12 +3,12 @@ import {
     FILL_GRADIENT_LINEAR_DEFAULTS,
     GLOW_THEME_DEFAULTS,
     ITEM_GLOW_BUCKETS,
+    ITEM_PADDING_THEME_DEFAULTS,
     LABEL_BOXING_DEFAULTS,
     LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-    LABEL_OVERFLOW_ALWAYS_SHOW,
-    LABEL_OVERFLOW_DEFAULTS,
     LABEL_PLACEMENT_STYLE_DEFAULTS,
     SELECTION_LINE_DASH_STATES,
+    SERIES_LABEL_FIT_DEFAULTS,
     SERIES_TOOLTIP_THEME,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
@@ -23,6 +23,7 @@ import type { ExtensibleSeriesTheme } from 'ag-charts-types';
 export const PYRAMID_SERIES_THEME: ExtensibleSeriesTheme<'pyramid'> = {
     series: {
         ...COMMON_SERIES_THEME_DEFAULTS,
+        ...ITEM_PADDING_THEME_DEFAULTS,
         direction: 'vertical',
         fillOpacity: 1,
         strokeWidth: { $isUserOption: ['./strokes/0', 2, 0] },
@@ -37,7 +38,7 @@ export const PYRAMID_SERIES_THEME: ExtensibleSeriesTheme<'pyramid'> = {
         },
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-            ...LABEL_OVERFLOW_DEFAULTS,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: true,
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
@@ -46,13 +47,13 @@ export const PYRAMID_SERIES_THEME: ExtensibleSeriesTheme<'pyramid'> = {
             spacing: 8,
             collision: {
                 threshold: 4,
-                alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW,
+                alwaysShow: false,
                 // A value label must avoid the neighbouring stages; its own stage is excluded separately.
                 collideWith: { shapes: false },
             },
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside'),
-            placement: 'inside-center',
+            placement: ['inside-center', 'outside-after'],
         },
         stageLabel: {
             ...LABEL_BOXING_DEFAULTS,

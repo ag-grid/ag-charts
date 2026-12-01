@@ -21,6 +21,7 @@ import type {
 import type {
     AgColorScale,
     FillOptions,
+    ItemPaddingOptions,
     LineDashOptions,
     ResolvedLineDash,
     StrokeOptions,
@@ -100,7 +101,7 @@ export interface AgMapMarkerSeriesLabel<TDatum, TContext = ContextDefault>
      * Placement of the label in relation to the marker. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
      *
-     * Default: `bottom`
+     * Default: `['top', 'bottom', 'right', 'left']`
      */
     placement?: AgChartLabelCollisionPlacement | AgChartLabelCollisionPlacement[];
     /**
@@ -112,6 +113,7 @@ export interface AgMapMarkerSeriesLabel<TDatum, TContext = ContextDefault>
 export interface AgMapMarkerSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
     extends
         AgMapMarkerSeriesStyle,
+        ItemPaddingOptions,
         Omit<AgBaseSeriesThemeableOptions<TDatum, TContext>, 'highlightStyle' | 'highlight'> {
     /**
      * Determines the smallest size a marker can be in pixels when `sizeKey` is present. Defaults to `size` when not set.

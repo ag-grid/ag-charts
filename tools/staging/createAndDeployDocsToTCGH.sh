@@ -6,6 +6,7 @@ set -euo pipefail
 : "${SSH_USER:?SSH_USER is required}"
 : "${SSH_HOST:?SSH_HOST is required}"
 : "${WWW_ROOT_DIR:?WWW_ROOT_DIR is required}"
+: "${SSH_KNOWN_HOSTS:?SSH_KNOWN_HOSTS is required: the staging host key as a verified known_hosts line}"
 
 ZIP_PREFIX=$(date +%Y%m%d)
 
@@ -29,18 +30,24 @@ echo "Creating $FILENAME"
     fi
 )
 
-REMOTE_SCRIPT=/tmp/updateChartsStagingRemote.sh
+# per-run temp files rather than fixed /tmp paths, matching the release deploy scripts
+KNOWN_HOSTS_FILE="$(mktemp)"
+REMOTE_SCRIPT="$(mktemp)"
+trap 'rm -f "$KNOWN_HOSTS_FILE" "$REMOTE_SCRIPT"' EXIT
+
 sed -e "s#@WWW_ROOT_DIR@#${WWW_ROOT_DIR}#g" -e "s#@FILENAME@#${FILENAME}#g" \
     ./tools/staging/updateChartsStagingRemote.sh > "$REMOTE_SCRIPT"
 
-SCP_OPTS=(-i "$SSH_KEY_LOCATION" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
-SSH_OPTS=(-i "$SSH_KEY_LOCATION" -o StrictHostKeyChecking=no)
+# Only connect to a host presenting the key supplied by the workflow, so an impersonating
+# server can't receive the bundle or report a deploy that never happened
+printf '%s\n' "$SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
+SSH_OPTS=(-i "$SSH_KEY_LOCATION" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS_FILE")
 
 echo "Uploading $FILENAME"
-scp "${SCP_OPTS[@]}" "$FILENAME" "${SSH_USER}@${SSH_HOST}:${WWW_ROOT_DIR}/"
+scp "${SSH_OPTS[@]}" "$FILENAME" "${SSH_USER}@${SSH_HOST}:${WWW_ROOT_DIR}/"
 
 echo "Uploading remote update script"
-scp "${SCP_OPTS[@]}" "$REMOTE_SCRIPT" "${SSH_USER}@${SSH_HOST}:${WWW_ROOT_DIR}/"
+scp "${SSH_OPTS[@]}" "$REMOTE_SCRIPT" "${SSH_USER}@${SSH_HOST}:${WWW_ROOT_DIR}/updateChartsStagingRemote.sh"
 
 echo "Updating Charts Staging with $FILENAME"
 ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" \

@@ -38,6 +38,7 @@ import {
     Group,
     HIDDEN_MARKER_STYLE,
     HOVER_GLOW_PART_DEFAULTS,
+    ItemLabelRefitter,
     LRUCache,
     PointerEvents,
     SERIES_GLOW_OVERLAY_Z_INDEX,
@@ -61,6 +62,7 @@ import {
     mergeGlow,
     nearestSquared,
     resolveLabelAvoidance,
+    restylesStroke,
     without,
 } from 'ag-charts-core';
 import type {
@@ -497,6 +499,7 @@ export abstract class Series<
         this.inPlaceGlow = undefined;
         this.anySeriesGlow = undefined;
         this.redrawnPass = undefined;
+        this.itemLabelRefit.invalidate();
         this.legendItemName =
             'legendItemName' in options && typeof options.legendItemName === 'string'
                 ? options.legendItemName
@@ -511,6 +514,7 @@ export abstract class Series<
     }
 
     protected onDataChange() {
+        this.itemLabelRefit.invalidate();
         this.nodeDataRefresh = true;
         this.processedDataUpdated = true;
         this._pickNodeCache.clear();
@@ -1914,6 +1918,27 @@ export abstract class Series<
             const { size } = this.getHighlightStyle(false, undefined, state) as { size?: number };
             if (size != null) return true;
         }
+        return false;
+    }
+
+    /** Whether state can draw an item with a stroke other than its resting one: a styler, selection or a highlight stroke. */
+    protected restylesItemStrokes(): boolean {
+        if (this.hasItemStylers()) return true;
+        if (!this.isHighlightEnabled()) return false;
+        for (const state of highlightStates) {
+            if (restylesStroke(this.getHighlightStyle(false, undefined, state))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether in-item labels re-fit to the stroke state draws their items with, and the insets and drawn styles a
+     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and a state restrokes items.
+     */
+    protected readonly itemLabelRefit = new ItemLabelRefitter(() => this.hasItemLabels() && this.restylesItemStrokes());
+
+    /** Whether the series draws labels inside its items that fit to their item's edges. */
+    protected hasItemLabels(): boolean {
         return false;
     }
 

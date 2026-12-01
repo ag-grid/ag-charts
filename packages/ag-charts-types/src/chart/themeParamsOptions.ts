@@ -778,7 +778,7 @@ export interface AgChartThemeParams extends AgBaseChartThemeParams {
      */
     legendBackgroundColor?: AgCssColorOrRef;
     /**
-     * Border around the legend and the gradient legend. `true` for the default border, `false` to disable it. An options-enabled border takes its colour and width from this param, falling back to `borderColor` and `borderWidth`.
+     * Border around the legend and the gradient legend. `true` for the default border, `false` to disable, or an object to customise it.
      *
      * @group Legend
      */
