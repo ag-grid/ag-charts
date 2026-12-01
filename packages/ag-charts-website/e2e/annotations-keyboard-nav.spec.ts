@@ -98,6 +98,14 @@ function angleOnPage(from: { x: number; y: number }, to: { x: number; y: number 
     return Math.atan2(to.y - from.y, to.x - from.x);
 }
 
+/** The mouse cursor over the chart once the pointer has moved to a point of the page and the chart has updated. */
+async function hoverAndReadCursor(page: Page, { x, y }: { x: number; y: number }) {
+    await page.mouse.move(x, y);
+    const wrapper = page.locator('.ag-charts-wrapper');
+    await waitForChartUpdate(wrapper);
+    return wrapper.evaluate((el) => getComputedStyle(el).cursor);
+}
+
 function chartArea(page: Page): Locator {
     return page.locator(SELECTORS.canvasCenter);
 }
@@ -696,6 +704,30 @@ test.describe('annotations keyboard focus visuals', () => {
         await expect(annotationItems(page).nth(1)).toBeFocused();
         await expect.poll(() => countChangedPixels(page, text, before)).toBeGreaterThan(100);
         await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-note.png');
+    });
+
+    test('the pointer passes through the text that keyboard focus shows on a Note', async ({ page }) => {
+        await setAnnotations(page, [NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        const emptyCursor = await hoverAndReadCursor(page, await toPagePoint(page, { x: 50, y: 95 }));
+        await tabToAnnotations(page);
+        await expect(annotationItems(page).first()).toBeFocused();
+
+        // The text is left-aligned in its box above the icon, clear of it.
+        const cursor = await hoverAndReadCursor(page, { x: icon.x - 72, y: icon.y - 47 });
+
+        expect(cursor).toBe(emptyCursor);
+        await expect(annotationItems(page).first()).toBeFocused();
+    });
+
+    test('the pointer still reaches the text that hovering a Note shows', async ({ page }) => {
+        await setAnnotations(page, [NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        await hoverAndReadCursor(page, { x: icon.x, y: icon.y - 8 });
+
+        const cursor = await hoverAndReadCursor(page, { x: icon.x - 72, y: icon.y - 47 });
+
+        expect(cursor).toBe('pointer');
     });
 
     test('a focused annotation shows its axis shading', async ({ page }) => {

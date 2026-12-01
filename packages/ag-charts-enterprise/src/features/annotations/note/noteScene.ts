@@ -238,8 +238,12 @@ export class NoteScene extends TextualPointScene<NoteDatum> {
         this.zIndex = this.raised || this.focused ? ZIndexMap.CHART_ANNOTATION_FOCUSED : ZIndexMap.CHART_ANNOTATION;
     }
 
+    // The pointer reaches the text only where it shows the text, not where the keyboard focus does.
+    protected override isTextPointerTarget() {
+        return this.pointerShowsText && super.isTextPointerTarget();
+    }
+
     override containsPoint(x: number, y: number) {
-        // The pointer reaches the text only where it shows the text, not where the keyboard focus does.
         if (this.pointerShowsText && this.shape.containsPoint(x, y)) return true;
         if (this.iconBackground.containsPoint(x, y)) return true;
 
