@@ -1536,10 +1536,18 @@ export abstract class Axis<
         >();
         if (this.tickLabelGroup.visible) {
             const { a11yTempText, tickLabelGroup } = this;
+            const layoutBoxes = this.getLayoutLabelBoxes();
             for (const node of this.tickLabelGroupSelection.nodes()) {
                 const { datum } = node;
                 if (datum == null || !node.visible || !datum.visible) continue;
                 if (this.tickLabelGroupSelection.isGarbage(node)) continue;
+                const text = datum.textUntruncated ?? toPlainText(datum.text);
+                // OPTIMIZATION: layout measured most labels already; measuring again costs more than the lookup.
+                const layoutBox = isQuarterTurn(datum.rotation) ? layoutBoxes?.get(datum) : undefined;
+                if (layoutBox != null) {
+                    labels.set(datum.tickId, { text, bbox: Transformable.toCanvas(tickLabelGroup, layoutBox) });
+                    continue;
+                }
                 // Measured from the datum, not the node, which may still be animating towards it.
                 a11yTempText.setProperties(datum);
                 a11yTempText.textAlign = datum.textAlign ?? 'center';
@@ -1547,7 +1555,7 @@ export abstract class Axis<
                 const bbox = a11yTempText.getBBox();
                 if (bbox == null) continue;
                 labels.set(datum.tickId, {
-                    text: datum.textUntruncated ?? toPlainText(datum.text),
+                    text,
                     bbox: Transformable.toCanvas(tickLabelGroup, bbox),
                     rotated: isQuarterTurn(datum.rotation)
                         ? undefined
@@ -1624,6 +1632,11 @@ export abstract class Axis<
             });
         }
         return result;
+    }
+
+    /** Drawn label boxes that layout measured exactly as the accessibility proxies would, by label datum. */
+    protected getLayoutLabelBoxes(): Map<LabelNodeDatum, BBox> | undefined {
+        return undefined;
     }
 
     /** A label's un-rotated box and its rotation, both in canvas space. */

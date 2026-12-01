@@ -55,6 +55,11 @@ export interface TextBoxingProperties {
     };
 }
 
+function drawsBoxing(props: TextBoxingProperties) {
+    const stroke = props.border?.enabled ? props.border?.stroke : undefined;
+    return props.fill != null || stroke != null;
+}
+
 export class Text<D = unknown> extends Shape<D> {
     static override readonly className = 'Text';
 
@@ -844,14 +849,18 @@ export class Text<D = unknown> extends Shape<D> {
         this.textBaseline = props.textBaseline;
     }
 
+    /** Whether `setBoxing(props)` draws a box, which grows the text's measured bounds by its padding. */
+    static drawsBoxing(props: TextBoxingProperties) {
+        return drawsBoxing(props);
+    }
+
     setBoxing(props: TextBoxingProperties) {
-        const stroke = props.border?.enabled ? props.border?.stroke : undefined;
-        if (props.fill != null || stroke != null) {
+        if (drawsBoxing(props)) {
             this.boxing ??= new Rect({ scene: this.scene });
             this.boxing.fill = props.fill;
             this.boxing.fillOpacity = props.fillOpacity ?? 1;
             this.boxing.cornerRadius = props.cornerRadius ?? 0;
-            this.boxing.stroke = stroke;
+            this.boxing.stroke = props.border?.enabled ? props.border?.stroke : undefined;
             this.boxing.strokeWidth = props.border?.strokeWidth ?? 0;
             this.boxing.strokeOpacity = props.border?.strokeOpacity ?? 1;
             this.boxPadding = props.padding ?? 0;

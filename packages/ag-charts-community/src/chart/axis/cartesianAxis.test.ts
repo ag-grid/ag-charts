@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Transformable, axisLabelsOverlap, getDocument, rotatePoint, toRadians } from 'ag-charts-core';
+import {
+    Text,
+    Transformable,
+    TransformableText,
+    axisLabelsOverlap,
+    getDocument,
+    rotatePoint,
+    toRadians,
+} from 'ag-charts-core';
 import type {
     AgBaseChartThemeOptions,
     AgCartesianAxisCrossAt,
@@ -508,6 +516,72 @@ const invalidValueScenarios: Scenario[] = [
                 },
             ],
         }),
+    },
+];
+
+const A11Y_CATEGORIES = ['Industrial Fasteners', 'Precision Bearings', 'Hydraulic Couplings', 'Pneumatic Actuators'];
+const A11Y_DATA = A11Y_CATEGORIES.map((product, index) => ({ product, revenue: 100 + index * 50 }));
+
+const a11yColumn = (x: object, y: object = {}): AgCartesianChartOptions => ({
+    data: A11Y_DATA,
+    series: [{ type: 'bar', xKey: 'product', yKey: 'revenue' }],
+    axes: { x: { type: 'category', position: 'bottom', ...x }, y: { type: 'number', position: 'left', ...y } },
+});
+
+const A11Y_CASES: { name: string; options: AgCartesianChartOptions; position: string; remeasures: boolean }[] = [
+    { name: 'plain labels', options: a11yColumn({}), position: 'bottom', remeasures: false },
+    { name: 'number axis labels', options: a11yColumn({}), position: 'left', remeasures: false },
+    {
+        name: 'quarter-turn labels',
+        options: a11yColumn({ label: { rotation: -90 } }),
+        position: 'bottom',
+        remeasures: false,
+    },
+    { name: 'slanted labels', options: a11yColumn({ label: { rotation: 45 } }), position: 'bottom', remeasures: true },
+    {
+        name: 'boxed labels',
+        options: a11yColumn({ label: { fill: 'yellow', padding: 6, border: { enabled: true, stroke: 'red' } } }),
+        position: 'bottom',
+        remeasures: true,
+    },
+    {
+        name: 'labels beside an axis title',
+        options: a11yColumn({ title: { text: 'Product', fontSize: 30 } }),
+        position: 'bottom',
+        remeasures: false,
+    },
+    {
+        name: 'aligned labels',
+        options: a11yColumn({ label: { textAlign: 'right' } }),
+        position: 'bottom',
+        remeasures: false,
+    },
+    {
+        name: 'truncated labels',
+        options: {
+            width: 300,
+            data: A11Y_DATA,
+            series: [{ type: 'bar', direction: 'horizontal', xKey: 'product', yKey: 'revenue' }],
+            axes: {
+                x: { type: 'category', position: 'left', label: { truncate: true, maxWidth: 60 } },
+                y: { type: 'number', position: 'bottom' },
+            },
+        },
+        position: 'left',
+        remeasures: false,
+    },
+    {
+        name: 'grouped categories',
+        options: {
+            data: A11Y_DATA.map((datum, index) => ({
+                ...datum,
+                group: [index < 2 ? 'Parts' : 'Fluid Power', datum.product],
+            })),
+            series: [{ type: 'bar', xKey: 'group', yKey: 'revenue' }],
+            axes: { x: { type: 'grouped-category', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+        },
+        position: 'bottom',
+        remeasures: true,
     },
 ];
 
@@ -5023,6 +5097,31 @@ describe('CartesianAxis', () => {
                 await expectMatchesFresh({ axes, data, padding: roomOnLeft });
                 expect(lastLabel()).not.toEqual(before);
             });
+        });
+    });
+
+    describe('accessibility tick data', () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it.each(A11Y_CASES)('reuses layout label boxes without moving the tick bounds: $name', async (testCase) => {
+            chart = await createChart(testCase.options);
+            const axisContext = findAxis(chart, testCase.position).createAxisContext();
+
+            const setProperties = vi.spyOn(TransformableText.prototype, 'setProperties');
+            const tickData = axisContext.getA11YTickData();
+            const labelMeasurements = setProperties.mock.calls.filter(
+                ([props]) => typeof props === 'object' && props != null && 'tickId' in props
+            );
+            expect(labelMeasurements.length > 0).toBe(testCase.remeasures);
+
+            // Every label then measures as boxed, which layout's boxes cannot stand in for.
+            vi.spyOn(Text, 'drawsBoxing').mockReturnValue(true);
+            const remeasured = axisContext.getA11YTickData();
+
+            expect(tickData.length).toBeGreaterThan(0);
+            expect(tickData).toEqual(remeasured);
         });
     });
 });

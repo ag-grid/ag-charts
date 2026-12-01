@@ -20,6 +20,7 @@ import {
     Rect,
     Selection,
     StateMachine,
+    Text,
     Transformable,
     TransformableText,
     TranslatableGroup,
@@ -98,6 +99,8 @@ interface GeneratedTicks {
     gridLines: AxisLineDatum[];
     gridFills: AxisFillDatum[];
     labels: LabelNodeDatum[];
+    /** Each label's box as layout measured it, at the same index as `labels`. */
+    labelBoxes: (BBox | undefined)[];
     spacing: number;
     state: CartesianLayoutState;
 }
@@ -389,7 +392,7 @@ export abstract class CartesianAxis<
             this.options.gridLine.enabled === false &&
             !this.isPickComputationEnabled()
         ) {
-            const { bbox, spacing } = this.measureAxisLayout(domain, [], [], scrollbar, scrollbarThickness);
+            const { bbox, spacing, labelBoxes } = this.measureAxisLayout(domain, [], [], scrollbar, scrollbarThickness);
             // Performance optimization: if ticks have no effect, don't generate them
             this.setPickTickData([]);
             const layout: GeneratedTicks = {
@@ -398,6 +401,7 @@ export abstract class CartesianAxis<
                 gridLines: [],
                 gridFills: [],
                 labels: [],
+                labelBoxes,
                 spacing,
                 state: this.captureLayoutState(),
             };
@@ -546,9 +550,15 @@ export abstract class CartesianAxis<
         const gridLines = this.calculateGridLines(ticks, p1, p2);
         const gridFills = this.calculateGridFills(ticks, p1, p2);
         const tickLines = this.calculateTickLines(ticks, direction, scrollbarThickness);
-        const { bbox, spacing } = this.measureAxisLayout(tickDomain, ticks, labels, scrollbar, scrollbarThickness);
+        const { bbox, spacing, labelBoxes } = this.measureAxisLayout(
+            tickDomain,
+            ticks,
+            labels,
+            scrollbar,
+            scrollbarThickness
+        );
         const state = this.captureLayoutState();
-        const layout: GeneratedTicks = { ticks, gridLines, gridFills, tickLines, labels, spacing, state };
+        const layout: GeneratedTicks = { ticks, gridLines, gridFills, tickLines, labels, labelBoxes, spacing, state };
 
         return { ticks: rawTicks, rawTickCount, tickDomain, niceDomain, fractionDigits, timeInterval, bbox, layout };
     }
@@ -936,14 +946,24 @@ export abstract class CartesianAxis<
         return boxes;
     }
 
-    private measureTickLabels(labels: readonly LabelNodeDatum[], boxes: BBox[], offsetX = 0, offsetY = 0) {
+    private measureTickLabels(
+        labels: readonly LabelNodeDatum[],
+        boxes: BBox[],
+        offsetX = 0,
+        offsetY = 0,
+        labelBoxes?: (BBox | undefined)[]
+    ) {
         const { tempText } = this;
         for (const datum of labels) {
-            if (!datum.visible) continue;
+            if (!datum.visible) {
+                labelBoxes?.push(undefined);
+                continue;
+            }
 
             tempText.setProperties(datum);
 
             const box = tempText.getBBox();
+            labelBoxes?.push(box);
             if (box != null) {
                 boxes.push(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY));
             }
@@ -962,6 +982,7 @@ export abstract class CartesianAxis<
         const label = this.options.label;
         const title = this.options.title;
         const boxes: BBox[] = [];
+        const labelBoxes: (BBox | undefined)[] = [];
 
         boxes.push(this.lineNodeBBox());
 
@@ -972,7 +993,7 @@ export abstract class CartesianAxis<
         }
 
         if (label.enabled) {
-            this.measureTickLabels(labels, boxes);
+            this.measureTickLabels(labels, boxes, 0, 0, labelBoxes);
         }
 
         if (primaryLabel?.enabled && position === 'bottom') {
@@ -1022,7 +1043,7 @@ export abstract class CartesianAxis<
         }
 
         const bbox = BBox.merge(boxes);
-        return { bbox, spacing };
+        return { bbox, spacing, labelBoxes };
     }
 
     isTitleAtEdge() {
@@ -1394,6 +1415,21 @@ export abstract class CartesianAxis<
             line.strokeWidth = datum.strokeWidth;
             line.lineDash = datum.lineDash;
         });
+    }
+
+    protected override getLayoutLabelBoxes() {
+        const { tickLayout } = this;
+        if (tickLayout == null) return undefined;
+        const { labels, labelBoxes } = tickLayout;
+        const result = new Map<LabelNodeDatum, BBox>();
+        for (let i = 0; i < labels.length; i++) {
+            const datum = labels[i];
+            const box = labelBoxes[i];
+            // Layout measures unboxed glyphs at the label's own alignment; the proxies add boxing and default to centred.
+            if (box == null || datum.textAlign == null || Text.drawsBoxing(datum)) continue;
+            result.set(datum, box);
+        }
+        return result;
     }
 
     protected override getA11YTitleBounds(): BBox | undefined {
