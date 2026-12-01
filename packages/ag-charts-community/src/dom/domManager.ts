@@ -57,6 +57,7 @@ const CSS_VARIABLE_NAME = /^--[\w-]+$/;
 const CSS_LOADED_MARKER = '--ag-charts-css-loaded';
 const ENTERPRISE_CSS_LOADED_MARKER = '--ag-charts-enterprise-css-loaded';
 const CSS_VERSION_MARKER = '--ag-charts-css-version';
+const STYLE_ID_ATTRIBUTE = 'data-ag-charts';
 const CONTAINER_MODIFIERS = {
     safeHorizontal: 'ag-charts-wrapper--safe-horizontal',
     safeVertical: 'ag-charts-wrapper--safe-vertical',
@@ -204,6 +205,12 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     // Head styles are shared per document: a chart in an iframe must not stop a chart in the main document
     // from getting its own copy.
     private static readonly headStyles = new WeakMap<HTMLHeadElement, Set<string>>();
+    // Charts in one shadow root share a copy per id, removed when its last owner releases it. Owners are a
+    // set, not a count, because `addStyles` re-asserts the same id on every update.
+    private static readonly shadowStyles = new WeakMap<
+        DocumentFragment,
+        Map<string, { element: HTMLElement; created: boolean; owners: Set<DOMManager> }>
+    >();
 
     readonly anchorName = `--${createId(this)}`;
 
@@ -213,6 +220,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private pendingContainer?: HTMLElement = undefined;
     private container?: HTMLElement = undefined;
     private shadowDocumentRoot?: HTMLElement = undefined;
+    private shadowStylesRoot?: DocumentFragment = undefined;
     // OPTIMIZATION: mirrors the registered CSS-variable watchers so `updateCSSVariableWatchers` skips a DOM scan.
     // Each maps to its remover, run when the shadow root changes, as a watcher suits only the root it was made for.
     private readonly cssVariableWatchers = new Map<string, () => void>();
@@ -380,6 +388,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.pendingContainer = undefined;
         this.removeCSSVariableWatchers();
         this.releaseStylesheetChecks();
+        this.releaseShadowStyles();
 
         for (const el of Object.values(this.rootElements)) {
             for (const c of el.children.values()) {
@@ -565,19 +574,17 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             this.sizeMonitor.unobserve(this.container);
         }
 
-        // Shadow-DOM containers hold their own styles; drop them before relocating, both to avoid
-        // conflicts and to avoid a style recalculation. Styles in the head are shared, so stay.
-        if (this.shadowDocumentRoot != null) {
-            this.removeInTreeStyles();
-        }
-
         this.container = pendingContainer;
         this.pendingContainer = undefined;
         this.agDocument.setContainer(pendingContainer);
         this.updateShadowDocumentRoot(pendingContainer);
+        // A move within the same shadow root keeps the shared copy rather than removing and re-inserting it.
+        if (this.getShadowRoot() !== this.shadowStylesRoot) {
+            this.releaseShadowStyles();
+        }
         this.registerWatchedColorProperties();
         this.initiallyConnected = pendingContainer.isConnected;
-        if (this.initiallyConnected && this.shadowDocumentRoot == null) {
+        if (this.initiallyConnected) {
             this.removeInTreeStyles();
         }
         this.observeAttachTransition(pendingContainer);
@@ -918,8 +925,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     }
 
     addStyles(id: string, styles: string) {
-        const dataAttribute = 'data-ag-charts';
-
         this.styles.set(id, styles);
 
         if (this.staticStyles != null) return;
@@ -931,10 +936,10 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.skipCss) return;
 
         const checkId = (el: Element) => {
-            return el.getAttribute(dataAttribute) === id;
+            return el.getAttribute(STYLE_ID_ATTRIBUTE) === id;
         };
 
-        const addStyleElement = (el: HTMLElement) => {
+        const addStyleElement = (el: ParentNode & Node) => {
             const metaElements = new Set(['TITLE', 'META']);
             let skippingMetaElements = true;
             let insertAfterEl: HTMLElement | undefined;
@@ -946,9 +951,9 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
                 skippingMetaElements = false;
 
-                if (checkId(child)) return;
+                if (checkId(child)) return child;
 
-                if (child.hasAttribute(dataAttribute)) {
+                if (child.hasAttribute(STYLE_ID_ATTRIBUTE)) {
                     insertAfterEl = child;
                 }
             }
@@ -985,19 +990,67 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
                 headStyles.add(id);
             }
         } else {
-            // Add to our DOM tree to avoid contaminating outside of the shadow DOM.
-            styleElement = this.addChild('styles', id);
+            styleElement = this.acquireShadowStyles(id, addStyleElement);
         }
 
         // Avoid setting innerHTML on elements we've already configured to avoid style recalculations
         if (styleElement == null || checkId(styleElement)) return;
 
-        styleElement.setAttribute(dataAttribute, id);
+        styleElement.setAttribute(STYLE_ID_ATTRIBUTE, id);
         styleElement.innerHTML = styles;
     }
 
     removeStyles(id: string) {
         this.removeChild('styles', id);
+        this.releaseShadowStyles(id);
+    }
+
+    /** Claims the shared copy of `id` in the chart's shadow root. */
+    private acquireShadowStyles(id: string, addStyleElement: (root: DocumentFragment) => HTMLElement) {
+        const root = this.getShadowRoot();
+        if (!isDocumentFragment(root)) return;
+        if (this.shadowStylesRoot !== root) {
+            this.releaseShadowStyles();
+            this.shadowStylesRoot = root;
+        }
+
+        let rootStyles = DOMManager.shadowStyles.get(root);
+        if (rootStyles == null) {
+            rootStyles = new Map();
+            DOMManager.shadowStyles.set(root, rootStyles);
+        }
+
+        let entry = rootStyles.get(id);
+        if (entry?.element.parentNode !== root) {
+            const element = addStyleElement(root);
+            // A copy already in the root that this did not create is reused, but never removed.
+            const created = !element.hasAttribute(STYLE_ID_ATTRIBUTE);
+            entry = { element, created, owners: entry?.owners ?? new Set() };
+            rootStyles.set(id, entry);
+        }
+        entry.owners.add(this);
+        return entry.element;
+    }
+
+    /** Releases this chart's claim on `id`, or on every id when omitted, removing copies left with no owner. */
+    private releaseShadowStyles(id?: string) {
+        const root = this.shadowStylesRoot;
+        if (root == null) return;
+        if (id == null) {
+            this.shadowStylesRoot = undefined;
+        }
+
+        const rootStyles = DOMManager.shadowStyles.get(root);
+        if (rootStyles == null) return;
+        for (const styleId of id == null ? this.styles.keys() : [id]) {
+            const entry = rootStyles.get(styleId);
+            if (entry?.owners.delete(this) !== true || entry.owners.size > 0) continue;
+            if (entry.created) entry.element.remove();
+            rootStyles.delete(styleId);
+        }
+        if (rootStyles.size === 0) {
+            DOMManager.shadowStyles.delete(root);
+        }
     }
 
     updateCursor(callerId: string, style?: string) {
