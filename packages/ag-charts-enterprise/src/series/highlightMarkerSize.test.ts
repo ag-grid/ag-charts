@@ -70,6 +70,7 @@ interface BuildOptions {
     highlight?: Partial<Record<Bucket, { size: number }>>;
     enabled?: boolean;
     itemStyler?: () => object;
+    shadow?: object;
 }
 
 const SERIES: SeriesCase[] = [
@@ -127,13 +128,17 @@ const SERIES: SeriesCase[] = [
 
 const hasMarkerToggle = (testCase: SeriesCase) => testCase.markerUnderSeries;
 
-const buildSeries = (testCase: SeriesCase, { highlight, enabled = true, itemStyler }: BuildOptions, extra: object) =>
+const buildSeries = (
+    testCase: SeriesCase,
+    { highlight, enabled = true, itemStyler, shadow }: BuildOptions,
+    extra: object
+) =>
     ({
         ...testCase.series,
         ...extra,
         ...(testCase.markerUnderSeries
-            ? { marker: { enabled, size: CONFIGURED, ...(itemStyler && { itemStyler }) } }
-            : { size: CONFIGURED, ...(itemStyler && { itemStyler }) }),
+            ? { marker: { enabled, size: CONFIGURED, ...(itemStyler && { itemStyler }), ...(shadow && { shadow }) } }
+            : { size: CONFIGURED, ...(itemStyler && { itemStyler }), ...(shadow && { shadow }) }),
         ...(highlight && { highlight }),
     }) as AnySeriesOptions;
 
@@ -352,6 +357,176 @@ describe('highlight marker size (enterprise series)', () => {
 
             allAt(drawn.highlighted, SIZES.highlightedItem);
             allAt(drawn.others, CONFIGURED);
+        });
+    });
+
+    describe('in-place copy of the hovered item under a smaller highlight size', () => {
+        const SMALLER = 2;
+        const SHADOW = { enabled: true };
+        const smaller = { highlight: { highlightedItem: { size: SMALLER } }, shadow: SHADOW };
+
+        const hoveredIndex = () => getSeriesNodeData<HighlightNodeDatum>(chart)[0].datumIndex;
+        const inPlace = () => {
+            const own = markersOf(getSeriesAt(chart, 0).contentGroup);
+            return {
+                hovered: own.filter((marker) => marker.datum?.datumIndex === hoveredIndex()),
+                rest: own.filter((marker) => marker.datum?.datumIndex !== hoveredIndex()),
+            };
+        };
+        const isHidden = (marker: Marker) => marker.fillOpacity === 0 && marker.strokeOpacity === 0;
+        const nodeDatumOtherThan = (datumIndex: number) =>
+            getSeriesNodeData<HighlightNodeDatum>(chart).find((datum) => datum.datumIndex !== datumIndex)!;
+
+        describe.each(SERIES)('$name', (testCase) => {
+            it('hides every in-place marker of the hovered item that is larger than the highlight size', async () => {
+                await create(testCase, smaller);
+                await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
+
+                const { hovered, rest } = inPlace();
+                expect(hovered).toHaveLength(testCase.copies);
+                for (const marker of hovered) {
+                    expect(marker.size).toBeGreaterThan(SMALLER);
+                    const { fillOpacity, strokeOpacity, visible, drawingMode, fillShadow } = marker;
+                    expect({ fillOpacity, strokeOpacity, visible, drawingMode, fillShadow }).toEqual({
+                        fillOpacity: 0,
+                        strokeOpacity: 0,
+                        visible: true,
+                        drawingMode: 'overlay',
+                        fillShadow: undefined,
+                    });
+                }
+                expect(rest.length).toBeGreaterThan(0);
+                for (const marker of rest) {
+                    expect(marker.fillOpacity).toBeGreaterThan(0);
+                    expect(marker.strokeOpacity).toBeGreaterThan(0);
+                    expect(marker.fillShadow).toBeDefined();
+                }
+            });
+
+            it.each([
+                ['equal to', 0],
+                ['larger than', 10],
+            ])('keeps the in-place markers when the highlight size is %s theirs', async (_name, extra) => {
+                await create(testCase);
+                const size = Math.max(...inPlace().hovered.map((marker) => marker.size));
+                chart.destroy();
+                await create(testCase, { highlight: { highlightedItem: { size: size + extra } } });
+                await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
+
+                const { hovered } = inPlace();
+                expect(hovered).toHaveLength(testCase.copies);
+                expect(hovered.some(isHidden)).toBe(false);
+            });
+
+            it('restores the in-place markers when the highlight ends', async () => {
+                await create(testCase, smaller);
+                await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
+                expect(inPlace().hovered.every(isHidden)).toBe(true);
+
+                await raiseHighlight();
+
+                const { hovered } = inPlace();
+                expect(hovered).toHaveLength(testCase.copies);
+                for (const marker of hovered) {
+                    expect(marker.fillOpacity).toBeGreaterThan(0);
+                    expect(marker.strokeOpacity).toBeGreaterThan(0);
+                    expect(marker.fillShadow).toBeDefined();
+                }
+            });
+
+            it('restores the first hovered item and hides the second when the hover moves', async () => {
+                await create(testCase, smaller);
+                const first = getSeriesNodeData<HighlightNodeDatum>(chart)[0];
+                const second = nodeDatumOtherThan(first.datumIndex);
+                await raiseHighlight(first);
+                await raiseHighlight(second);
+
+                const own = markersOf(getSeriesAt(chart, 0).contentGroup);
+                const of = (datumIndex: number) => own.filter((marker) => marker.datum?.datumIndex === datumIndex);
+                expect(of(first.datumIndex)).toHaveLength(testCase.copies);
+                expect(of(first.datumIndex).some(isHidden)).toBe(false);
+                expect(of(second.datumIndex)).toHaveLength(testCase.copies);
+                expect(of(second.datumIndex).every(isHidden)).toBe(true);
+            });
+        });
+    });
+
+    describe('map-marker with a multi-point geometry', () => {
+        it('hides only the hovered point of the geometry', async () => {
+            chart = await createEnterpriseChart({
+                animation: { enabled: false },
+                legend: { enabled: false },
+                topology: {
+                    type: 'FeatureCollection',
+                    features: [
+                        {
+                            type: 'Feature',
+                            properties: { name: 'A' },
+                            geometry: {
+                                type: 'MultiPoint',
+                                coordinates: [
+                                    [-3, 52],
+                                    [0, 54],
+                                    [1, 51],
+                                ],
+                            },
+                        },
+                    ],
+                },
+                data: [{ name: 'A' }],
+                series: [
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        size: CONFIGURED,
+                        highlight: { highlightedItem: { size: 2 } },
+                    },
+                ],
+            } as AgChartOptions);
+            const [hovered] = getSeriesNodeData<HighlightNodeDatum>(chart);
+            await raiseHighlight(hovered);
+
+            const own = markersOf(getSeriesAt(chart, 0).contentGroup);
+            expect(own).toHaveLength(3);
+            const hidden = own.filter((marker) => marker.fillOpacity === 0);
+            expect(hidden).toHaveLength(1);
+            expect(hidden[0].datum === hovered).toBe(true);
+        });
+    });
+
+    describe('radar-line in-place copy drawn over the line', () => {
+        it('leaves the line visible inside the ring of the hidden marker', async () => {
+            const MARKER = 40;
+            chart = await createEnterpriseChart({
+                data: POLAR_DATA,
+                animation: { enabled: false },
+                legend: { enabled: false },
+                series: [
+                    {
+                        type: 'radar-line',
+                        angleKey: 'quarter',
+                        radiusKey: 'value',
+                        stroke: 'blue',
+                        strokeWidth: 4,
+                        marker: { size: MARKER, fill: 'red', stroke: 'red' },
+                        highlight: { highlightedItem: { size: 6 } },
+                    },
+                ],
+            } as AgChartOptions);
+            await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
+
+            const [from, to] = [0, 1].map((index) =>
+                Transformable.toCanvas(
+                    markersOf(getSeriesAt(chart, 0).contentGroup).find((marker) => marker.datum?.datumIndex === index)!
+                ).computeCenter()
+            );
+            const length = Math.hypot(to.x - from.x, to.y - from.y);
+            const distance = MARKER / 2 - 4;
+            const x = Math.round(from.x + ((to.x - from.x) * distance) / length);
+            const y = Math.round(from.y + ((to.y - from.y) * distance) / length);
+            const [red, , blue] = deproxy(chart).ctx.scene.canvas.context.getImageData(x, y, 1, 1).data;
+
+            expect(blue - red).toBeGreaterThan(100);
         });
     });
 });
