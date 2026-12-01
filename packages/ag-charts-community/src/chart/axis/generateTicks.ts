@@ -173,7 +173,18 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             return { ...fitted, labelShift };
         });
     };
+    // `clearNeighbours` and `countOverlaps` both measure the ticks fitted at the last rotation.
+    const labelBoxCache = rotationFits.map(() => new WeakMap<TickDatum[], readonly BoxBounds[]>());
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
+        const cache = labelBoxCache[rotationIndex];
+        let boxes = cache.get(ticks);
+        if (boxes == null) {
+            boxes = measureLabelBoxes(ticks, rotationIndex);
+            cache.set(ticks, boxes);
+        }
+        return boxes;
+    };
+    const measureLabelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
         const { rotation, labelRotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated
         // labels of differing size flush by differing amounts, along their own text direction.
