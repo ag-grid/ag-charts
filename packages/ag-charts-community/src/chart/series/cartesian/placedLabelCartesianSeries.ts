@@ -203,7 +203,7 @@ export abstract class PlacedLabelCartesianSeries<
             offset: labelInsideOffset,
             size: labelInsideSize,
         } = resolveInsidePlacement(toArray(label.placement), shape);
-        const insideFit = insideOnly ? resolveLabelFit(label, false, true) : undefined;
+        const insideFit = insideOnly ? resolveLabelFit(label, !collision.alwaysShow) : undefined;
         const labelPadding = expandPlacementLabelBoxExtent(label);
         const markerInset = itemContentInset(itemPadding, markerStrokeWidth / 2);
         const insideMarkerFit: InsideMarkerFit | undefined = insideFit

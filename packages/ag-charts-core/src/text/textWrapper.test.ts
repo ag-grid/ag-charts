@@ -1241,6 +1241,30 @@ describe('wrapTextSegments — block-leading image', () => {
         expect(markers[1].blockRowSpan).toBe(1);
     });
 
+    it.each([
+        { strategy: 'hide', urls: ['lead'], text: 'Shop' },
+        { strategy: 'keep', urls: ['lead', 'trail'], text: '' },
+    ] as const)('fits a $strategy trailing block image that wrapping would hoist below maxHeight', (c) => {
+        // The column (110 - 40 - 4 = 66px) wraps the trailing image under 'Shop', where it opens a 40px row of its
+        // own: 40 + 40 = 80px, over the 70px room. A 'keep' image outranks the text, so the text goes instead.
+        const segments: ContentSegment[] = [
+            image('lead', { width: 40, height: 40, block: true }),
+            text('Shop'),
+            image('trail', { width: 40, height: 40, block: true, overflowStrategy: c.strategy }),
+        ];
+        const result = wrapTextSegments(segments, {
+            font: baseFont,
+            maxWidth: 110,
+            maxHeight: 70,
+            textWrap: 'on-space',
+            overflow: 'ellipsis',
+        });
+
+        expect(imageUrls(result)).toEqual(c.urls.map((url) => `https://example.com/${url}.png`));
+        expect(textOf(result)).toBe(c.text);
+        expect(measureTextSegments(result, baseFont).height).toBeLessThanOrEqual(70);
+    });
+
     it('stacks a leading inline group above subsequent block rows', () => {
         // First segment is non-block text ending with \n → leading inline group; the block image
         // that follows opens a new row beneath it.
@@ -2125,6 +2149,18 @@ describe('a preserved block in a shape', () => {
         // 'AA BB CC' fits the 100px row of a one-line block but lands in the 60px row of a two-line one.
         const fit: LabelFit = { region: rowsRegion([60, 100, 30], 30), wrapping: 'on-space' };
         expect(fitLabelText('AA BB CC DD EE', fit, font)).toBe('AA BB\nCC\nDD\nEE');
+    });
+
+    it('keeps its text when a hoisted keep block image overflows the shape', () => {
+        // The trailing image wraps under 'Shop' into a 40px row of its own: 80px, over the 60px shape.
+        const segments: ContentSegment[] = [
+            image('lead', { width: 40, height: 40, block: true }),
+            text('Shop'),
+            image('trail', { width: 40, height: 40, block: true, overflowStrategy: 'keep' }),
+        ];
+        const fit: LabelFit = { region: rowsRegion([110, 110, 110], 30), maxWidth: 110, wrapping: 'on-space' };
+        const fitted = fitLabelTextToRegion(segments, fit, baseFont);
+        expect(textOf(fitted.text as MeasuredSegment[])).toContain('Shop');
     });
 });
 

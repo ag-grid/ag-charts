@@ -159,7 +159,7 @@ export interface AgChartAutoSizedBaseLabelOptions<
      * Whether to truncate the label with an ellipsis when it does not fit within its bounds. When `false`, a
      * label that does not fit is hidden.
      *
-     * Default: `true`
+     * Default: `true` for the sunburst and treemap `label` and the radial gauge `secondaryLabel`; `false` otherwise
      */
     truncate?: boolean;
 

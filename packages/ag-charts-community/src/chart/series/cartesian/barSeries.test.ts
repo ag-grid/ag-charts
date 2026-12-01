@@ -2161,15 +2161,13 @@ describe('BarSeries', () => {
             expect(counts[0]).toBe(stackedData.length);
         });
 
-        // A string placement, not a one-item list: an array-valued `placement` opts into overflow management, which
-        // turns `alwaysShow` off and would defeat the default under test.
-        it('keeps that label under the default alwaysShow', async () => {
+        it('keeps that label when alwaysShow is true', async () => {
             const counts = await visibleLabelCounts({
                 data: stackedData,
                 legend: { enabled: false },
                 series: [
                     stackedSeries('bottom', { placement: ['beside-before-center'], spacing: 5 }),
-                    stackedSeries('middle', { placement: 'outside-end' }),
+                    stackedSeries('middle', { placement: 'outside-end', collision: { alwaysShow: true } }),
                     stackedSeries('top', { placement: ['inside-center'] }),
                 ],
             } as AgChartOptions);
@@ -2404,17 +2402,17 @@ describe('BarSeries', () => {
             expect(shorter.y).toBeGreaterThanOrEqual(taller.y + taller.height);
         });
 
-        // The taller bar covers every slot of the shorter one's label, so no trade can place both.
+        // The later bar is painted over the earlier one, so the earlier bar does not block a label on it.
         it.each([
-            ['shorter bar first', [16, 17], '16'],
-            ['taller bar first', [17, 16], '17'],
-        ])('keeps the first-placed label of two overlapping bars (%s)', async (_, values, kept) => {
+            ['shorter bar first', [16, 17]],
+            ['taller bar first', [17, 16]],
+        ])('places the labels of both overlapping bars (%s)', async (_, values) => {
             chart = await createChart({
                 data: [{ x: 'a', y: 64 }, ...values.map((y) => ({ x: 'b', y }))],
                 series: [{ type: 'bar', xKey: 'x', yKey: 'y', label: { placement: ['outside-end', 'inside-end'] } }],
             });
 
-            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', kept]);
+            expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['64', ...values.map(String)]);
         });
     });
 
@@ -5045,7 +5043,7 @@ describe('BarSeries', () => {
                         direction,
                         xKey: 'cat',
                         yKey: 'value',
-                        label: { enabled: true, placement, fill: '#eeeeee', padding },
+                        label: { enabled: true, placement, fill: '#eeeeee', padding, collision: { alwaysShow: true } },
                     },
                 ],
             };
@@ -5104,6 +5102,7 @@ describe('BarSeries', () => {
                             fill: '#eeeeee',
                             padding,
                             orientation: 'vertical',
+                            collision: { alwaysShow: true },
                             ...fit,
                         },
                     },

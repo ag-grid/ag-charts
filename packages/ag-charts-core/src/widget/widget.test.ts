@@ -222,6 +222,38 @@ describe('Widget', () => {
         });
     });
 
+    describe('setRotation', () => {
+        it('skips the style writes when the rotation has not changed', () => {
+            const widget = makeWidget();
+            widget.setRotation(0.5, 10, 2);
+            const style = widget.getElement().style;
+            const transform = vi.spyOn(style, 'transform', 'set');
+
+            widget.setRotation(0.5, 10, 2);
+
+            expect(transform).not.toHaveBeenCalled();
+        });
+
+        it('writes a rotation that has changed', () => {
+            const widget = makeWidget();
+            widget.setRotation(0.5, 10, 2);
+
+            widget.setRotation(0.25, 10, 2);
+
+            expect(widget.getElement().style.transform).toBe('rotate(0.25rad)');
+        });
+
+        it('writes the same rotation again after setTranslate replaced it', () => {
+            const widget = makeWidget();
+            widget.setRotation(0.5, 10, 2);
+            widget.setTranslate(3, 4);
+
+            widget.setRotation(0.5, 10, 2);
+
+            expect(widget.getElement().style.transform).toBe('rotate(0.5rad)');
+        });
+    });
+
     describe('setBounds', () => {
         it('skips the style writes when the bounds have not changed', () => {
             const widget = makeWidget();
