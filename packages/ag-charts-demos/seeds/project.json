@@ -78,7 +78,7 @@
       "cache": true,
       "options": {
         "cwd": "{projectRoot}",
-        "command": "for seed in */angular; do [ -d \"$seed\" ] || continue; echo \"== $seed\" && (cd \"$seed\" && NG_CLI_ANALYTICS=false ng build) || exit 1; done"
+        "command": "for seed in */angular; do [ -d \"$seed\" ] || continue; echo \"== $seed\" && (cd \"$seed\" && NG_CLI_ANALYTICS=false NG_FORCE_AUTOCOMPLETE=false ng build) || exit 1; done"
       }
     },
     "typecheck-angular": {
