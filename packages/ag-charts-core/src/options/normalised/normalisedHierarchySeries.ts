@@ -21,6 +21,7 @@ import type {
     CssColor,
     Styler,
     TextAlign,
+    TextWrap,
     VerticalAlign,
 } from 'ag-charts-types';
 
@@ -81,6 +82,8 @@ export type NormalisedTreemapTileHighlightOptions = Normalised<
 >;
 
 export type NormalisedTreemapGroupLabelOptions = NormalisedSeriesLabelOptions<AgTreemapSeriesLabelFormatterParams> & {
+    wrapping: TextWrap;
+    truncate: boolean;
     spacing: number;
     textAlign: TextAlign;
     verticalAlign: VerticalAlign;

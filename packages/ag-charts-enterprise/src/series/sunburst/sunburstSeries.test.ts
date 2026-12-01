@@ -281,10 +281,11 @@ describe('SunburstSeries', () => {
 
         it('keeps the wider line of a wrapped label when narrowing to its sector would drop more', async () => {
             const wrapping = { wrapping: 'on-space' } as const;
+            const secondaryLabel = { ...wrapping, fontSize: 8, minimumFontSize: 7, truncate: true };
             chart = await createEnterpriseChart({
                 ...GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options,
                 theme: {
-                    overrides: { sunburst: { series: { padding: 3, label: wrapping, secondaryLabel: wrapping } } },
+                    overrides: { sunburst: { series: { padding: 3, label: wrapping, secondaryLabel } } },
                 },
             });
             const texts = getSeriesSelectionNodes<Group>(chart, 'labelSelection').flatMap((group) =>

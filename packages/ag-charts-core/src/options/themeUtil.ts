@@ -1,7 +1,7 @@
 import type {
     AgCartesianChartOptions,
     AgChartAllThemeParams,
-    AgChartLabelFitOptions,
+    AgChartLabelCollisionPlacement,
     AgChartLabelPlacementStyleOptions,
     AgGlowOptions,
     AgHighlightOptions,
@@ -547,6 +547,12 @@ export const LABEL_BOXING_TOP_LEVEL_DEFAULTS: WithThemeParams<LabelBoxOptions> =
     cornerRadius: { $ref: 'seriesLabelBorderRadius' },
 };
 
+/** Series label text fit: wrap on spaces and hide rather than truncate what still does not fit. */
+export const SERIES_LABEL_FIT_DEFAULTS = { wrapping: 'on-space', truncate: false } as const;
+
+/** `label.placement` preference order for labels beside a marker. */
+export const MARKER_LABEL_PLACEMENTS: AgChartLabelCollisionPlacement[] = ['top', 'bottom', 'right', 'left'];
+
 /**
  * Per-placement `border.enabled` default, applying only where the placement styles no border of its
  * own — any other border property set on a placement auto-enables it, whatever the top level says.
@@ -569,67 +575,10 @@ export const LABEL_PLACEMENT_STYLE_DEFAULTS = (
     fill: { $if: [{ $isUserOption: '../fill' }, undefined, seriesLabelBackground(placement)] },
 });
 
-/**
- * Setting any one of `maxWidth`, `maxHeight`, `wrapping`, `truncate`, `minimumFontSize` or an
- * array-valued `placement`/`orientation` opts the label into overflow management, so the unset ones
- * resolve to a coherent set rather than leaving the label to overflow untouched. These are theme
- * defaults, so an explicit user value on any of them still wins.
- *
- * `wrapping` and `truncate` trigger off each other by presence rather than by value; reading either
- * by value would form a dependency cycle.
- */
-export const LABEL_OVERFLOW_DEFAULTS: WithThemeParams<AgChartLabelFitOptions> = {
-    wrapping: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './truncate', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            'on-space',
-            undefined,
-        ],
-    },
-    truncate: {
-        $if: [
-            {
-                $or: [
-                    { $isUserOption: [['./maxWidth', './maxHeight', './wrapping', './minimumFontSize']] },
-                    { $isType: [{ $path: './placement' }, 'array'] },
-                    { $isType: [{ $path: './orientation' }, 'array'] },
-                ],
-            },
-            true,
-            undefined,
-        ],
-    },
-};
-
-/** Counterpart to {@link LABEL_OVERFLOW_DEFAULTS}, assigned to `label.collision.alwaysShow` one level deeper. */
-export const LABEL_OVERFLOW_ALWAYS_SHOW: Operation = {
-    $if: [
-        {
-            $or: [
-                {
-                    $isUserOption: [
-                        ['../maxWidth', '../maxHeight', '../wrapping', '../truncate', '../minimumFontSize'],
-                    ],
-                },
-                { $isType: [{ $path: '../placement' }, 'array'] },
-                { $isType: [{ $path: '../orientation' }, 'array'] },
-            ],
-        },
-        false,
-        true,
-    ],
-};
-
 /** `label.collision` for bar-like series, whose labels must also avoid other series' bars. */
 export const BAR_LABEL_COLLISION_THEME = {
     threshold: 4,
-    alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW,
+    alwaysShow: false,
     collideWith: { shapes: false },
 };
 

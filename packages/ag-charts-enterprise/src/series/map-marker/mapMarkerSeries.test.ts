@@ -108,6 +108,15 @@ describe('MapMarkerSeries', () => {
             chart = await createEnterpriseChart(options);
             await compare();
         });
+
+        it('should render labels by default once labelKey is set', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [{ type: 'map-shape-background' }, { type: 'map-marker', idKey: 'name', labelKey: 'name' }],
+            });
+            expect(getPlacedLabelData(chart, 1).length).toBeGreaterThan(0);
+            await compare();
+        });
     });
 
     describe('Series Highlighting', () => {
@@ -1215,6 +1224,28 @@ describe('MapMarkerSeries', () => {
 
             expect(drawnTexts()).toHaveLength(ukData.length);
             expect(drawnTexts()).toEqual(expect.arrayContaining(ukData.map(({ name }) => name)));
+        });
+
+        it('hides an untruncated inside label on a marker too small to hold it when alwaysShow is off', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        labelKey: 'name',
+                        size: 2,
+                        label: {
+                            enabled: true,
+                            placement: 'inside',
+                            truncate: false,
+                            collision: { alwaysShow: false },
+                        },
+                    },
+                ],
+            });
+            expect(getPlacedLabelData(chart, 1)).toEqual([]);
         });
     });
 });
