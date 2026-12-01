@@ -2150,6 +2150,18 @@ describe('a preserved block in a shape', () => {
         const fit: LabelFit = { region: rowsRegion([60, 100, 30], 30), wrapping: 'on-space' };
         expect(fitLabelText('AA BB CC DD EE', fit, font)).toBe('AA BB\nCC\nDD\nEE');
     });
+
+    it('keeps its text when a hoisted keep block image overflows the shape', () => {
+        // The trailing image wraps under 'Shop' into a 40px row of its own: 80px, over the 60px shape.
+        const segments: ContentSegment[] = [
+            image('lead', { width: 40, height: 40, block: true }),
+            text('Shop'),
+            image('trail', { width: 40, height: 40, block: true, overflowStrategy: 'keep' }),
+        ];
+        const fit: LabelFit = { region: rowsRegion([110, 110, 110], 30), maxWidth: 110, wrapping: 'on-space' };
+        const fitted = fitLabelTextToRegion(segments, fit, baseFont);
+        expect(textOf(fitted.text as MeasuredSegment[])).toContain('Shop');
+    });
 });
 
 describe('wrapping fits each line as drawn, not by the sum of its characters', () => {

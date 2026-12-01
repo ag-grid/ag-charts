@@ -2346,7 +2346,7 @@ function wrapBlockGroup(
 /**
  * A block image the column wraps to a line start opens a row of its own below the strip, which the column's own
  * height does not count, so content drops right-to-left until the whole row fits `maxHeight`: 'hide' block images,
- * then trailing text while a 'keep' block image remains, then 'keep' block images.
+ * then trailing text while a 'keep' block image remains and the text is not preserved, then 'keep' block images.
  */
 function refitWithoutHoistedOverflow(
     blockImages: ImageSegment[],
@@ -2358,7 +2358,9 @@ function refitWithoutHoistedOverflow(
     const working = segments.slice();
     const dropped =
         dropLastMatching(working, isBlockImageWithStrategy('hide')) ||
-        (working.some(isBlockImageWithStrategy('keep')) && dropLastMatching(working, isText)) ||
+        (!preservesText(options) &&
+            working.some(isBlockImageWithStrategy('keep')) &&
+            dropLastMatching(working, isText)) ||
         dropLastMatching(working, isBlockImageWithStrategy('keep'));
     if (!dropped) return undefined;
     // Block images left leading the column once the text before them drops join the strip.
