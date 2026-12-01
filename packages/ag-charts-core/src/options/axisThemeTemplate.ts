@@ -93,7 +93,21 @@ export const commonAxisThemeTemplate = {
         fontWeight: { $ref: 'axisLabelFontWeight' },
         spacing: 11,
         color: { $ref: 'axisLabelColor' },
-        collision: { alwaysShow: false },
+        collision: {
+            alwaysShow: false,
+            threshold: {
+                $if: [
+                    {
+                        $or: [
+                            { $eq: [{ $path: '../../position' }, 'left'] },
+                            { $eq: [{ $path: '../../position' }, 'right'] },
+                        ],
+                    },
+                    0,
+                    undefined,
+                ],
+            },
+        },
         cornerRadius: 4,
         border: {
             enabled: false,

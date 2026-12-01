@@ -39,11 +39,14 @@ describe('axisLabelsOverlap', () => {
     it.each([
         ['along the text', box(25)],
         ['across the text', { ...box(0), y: 15 }],
-    ])('grows only the later box by the spacing, %s', (_, other) => {
-        expect(axisLabelsOverlap([box(0), other], 5)).toBe(false);
-        expect(axisLabelsOverlap([box(0), other], 6)).toBe(false);
-        expect(axisLabelsOverlap([other, box(0)], 5)).toBe(false);
-        expect(axisLabelsOverlap([other, box(0)], 6)).toBe(true);
+    ])('keeps boxes the spacing apart whichever side the later one is on, %s', (_, other) => {
+        for (const boxes of [
+            [box(0), other],
+            [other, box(0)],
+        ]) {
+            expect(axisLabelsOverlap(boxes, 5)).toBe(false);
+            expect(axisLabelsOverlap(boxes, 6)).toBe(true);
+        }
     });
 
     it.each([
@@ -59,6 +62,14 @@ describe('axisLabelsOverlap', () => {
             expect(axisLabelsOverlap(boxes, -9)).toBe(true);
             expect(axisLabelsOverlap(boxes, -10)).toBe(false);
         }
+    });
+
+    it.each([
+        ['along the text', box(19)],
+        ['across the text', { ...box(0), y: 9 }],
+    ])('lets boxes packed edge to edge touch by up to a pixel, %s', (_, other) => {
+        expect(axisLabelsOverlap([box(0), other])).toBe(false);
+        expect(axisLabelsOverlap([box(0), { ...other, x: other.x - 0.5, y: other.y - 0.5 }])).toBe(true);
     });
 
     it('lets a box a negative spacing shrinks away overlap anything', () => {

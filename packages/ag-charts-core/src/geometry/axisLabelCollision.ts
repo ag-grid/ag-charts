@@ -8,10 +8,15 @@ export function tickLabelSpacing(threshold: number | undefined, rotation: number
     return Math.cos(rotation) < 1 - 1e-9 ? 0 : (threshold ?? DEFAULT_TICK_LABEL_SPACING);
 }
 
-/** A box grows its width and height by a positive `spacing`, and shrinks on every side by a negative one. */
+/** Labels packed edge to edge may touch: their boxes overlapping by up to this much are clear. */
+const EDGE_TO_EDGE_CONTACT = 1;
+
+/** A box grows on every side by a positive `spacing`, and shrinks on every side by a negative one. */
 function labelBoxCollides(other: BoxBounds, box: BoxBounds, spacing: number): boolean {
     if (spacing < 0) return shrunkBoxCollides(other, box, -spacing);
-    return boxCollides(other, box.x, box.y, box.width + spacing, box.height + spacing);
+    if (spacing === 0) return shrunkBoxCollides(other, box, EDGE_TO_EDGE_CONTACT);
+    const { x, y, width, height } = box;
+    return boxCollides(other, x - spacing, y - spacing, width + 2 * spacing, height + 2 * spacing);
 }
 
 /** As series labels apply a negative threshold: a box shrunk away entirely collides with nothing. */

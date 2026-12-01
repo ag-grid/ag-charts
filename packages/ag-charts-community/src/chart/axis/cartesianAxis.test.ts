@@ -2080,6 +2080,34 @@ describe('CartesianAxis', () => {
             }
         });
 
+        it('keeps rotated labels whole when they clear their neighbours along the text', async () => {
+            const months = [
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December',
+            ].map((month) => `${month} 2025`);
+            chart = await createChart({
+                data: months.map((category, i) => ({ category, value: 20 + ((i * 7) % 25) })),
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { rotation: 335 } },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom').map((text) => text.replaceAll('\n', ' '));
+            expect(texts).toEqual(months);
+        });
+
         it('still turns to a later rotation when labels are always shown', async () => {
             const departments = Array.from({ length: 12 }, (_, i) => `Department ${i + 1}`);
             chart = await createChart({

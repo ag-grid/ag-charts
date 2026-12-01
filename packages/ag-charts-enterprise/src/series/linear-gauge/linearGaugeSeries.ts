@@ -603,6 +603,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             niceMode: [NiceMode.Off, NiceMode.Off],
             labelOffset: 0,
             axisRotation,
+            isVertical: !horizontal,
             sideFlag,
         });
 

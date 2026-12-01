@@ -174,17 +174,16 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         });
     };
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
-        const { rotation, labelRotation, textAlign, textBaseline } = labelFrame(rotationIndex);
+        const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated
-        // labels of differing size flush by differing amounts, along their own text direction.
-        // The flush is measured off the label nodes, so it needs the rendered rotation - not
-        // `labelRotation`, whose `defaultRotation` is only the frame `createLabelData` compares in.
+        // labels of differing size flush by differing amounts.
         const bandOffsets = labelBandOffsets?.(ticks, configuredRotation + rotation, textAlign, computedBaseline);
         return createLabelData(
             ticks,
             labelOffset,
             labelAnchorOffset,
-            labelRotation,
+            configuredRotation + rotation,
+            options.isVertical === true,
             labelPadding,
             textBaseline,
             textAlign,
@@ -724,7 +723,8 @@ function createLabelData(
     tickData: TickDatum[],
     labelOffset: number,
     anchorOffset: number,
-    labelRotation: number,
+    rotation: number,
+    isVertical: boolean,
     labelPadding: Required<PaddingOptions>,
     textBaseline: VerticalAlign,
     textAlign: ResolvedTextAlign,
@@ -738,12 +738,12 @@ function createLabelData(
         const { tickLabel, textMetrics, translation, labelShift = 0 } = tickData[i];
         if (tickLabel == null || tickLabel === '') continue;
 
-        const crossOffset = labelOffset + (bandOffsets?.[i] ?? 0);
-        const { x, y } = rotatePoint(crossOffset, translation + anchorOffset + labelShift, labelRotation);
+        const cross = labelOffset + (bandOffsets?.[i] ?? 0);
+        const along = translation + anchorOffset + labelShift;
+        // The boxes are compared in each label's own frame: its anchor where the axis draws it, turned by `rotation`.
+        const { x, y } = isVertical ? rotatePoint(cross, along, -rotation) : rotatePoint(along, -cross, -rotation);
         const width = textMetrics.width + xPadding;
         const height = textMetrics.height + yPadding;
-        // The boxes are compared in the label's own frame, where the anchor sits on the baseline:
-        // a taller label hangs further above a bottom baseline than a shorter one does.
         const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - labelPadding.top;
         const left = x - textAlignShift(textMetrics.width, textAlign) - labelPadding.left;
 
