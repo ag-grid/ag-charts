@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Transformable } from 'ag-charts-core';
-import type { AgChartOptions } from 'ag-charts-types';
+import type { AgChartOptions, AgDropShadowOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
@@ -14,7 +14,7 @@ import {
     getSeriesAt,
     getSeriesNodeData,
 } from '../test/seriesAccessors';
-import { XY_DATA, shapesOf } from '../test/shadowFixtures';
+import { HIGHLIGHT_SHADOW, SERIES_SHADOW, XY_DATA, shapesOf } from '../test/shadowFixtures';
 import {
     MIN_UNHIGHLIGHT_DELAY,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
@@ -418,6 +418,23 @@ describe('highlight marker size', () => {
         const withHidden = (states: ReturnType<typeof drawnStates>, index: number) =>
             states.map((state, i) => (i === index ? HIDDEN : state));
         const activeDatumIndex = () => getActiveHighlight(chart)?.datumIndex;
+        const copies = () => {
+            const { highlightGroup, highlightNodeGroup } = getSeriesAt(chart, 0);
+            return highlightGroup.visible
+                ? shapesOf(highlightNodeGroup, Marker).filter((marker) => marker.visible)
+                : [];
+        };
+        /** Which copies of the item at `index` cast a shadow. */
+        const casters = (index: number) => [
+            ...(inPlace()[index].fillShadow == null ? [] : ['in-place']),
+            ...copies()
+                .filter((marker) => marker.datum?.datumIndex === index && marker.fillShadow != null)
+                .map(() => 'highlight'),
+        ];
+        const castFields = (shadow: AgDropShadowOptions | undefined) => {
+            const { fill, xOffset, yOffset, blur } = shadow ?? {};
+            return { fill, xOffset, yOffset, blur };
+        };
 
         describe.each(SERIES)('$name', ({ series, hoverDrawingMode }) => {
             it('hides the hovered item, drawn over the series with no shadow, and leaves the others', async () => {
@@ -548,6 +565,67 @@ describe('highlight marker size', () => {
                 expect([previous, next]).toEqual([0, 2]);
                 expect(new Set(styled)).toEqual(new Set(restylesHovered ? [previous, next] : []));
             });
+
+            it.each([
+                ['the series shadow', {}, SERIES_SHADOW],
+                ['the highlightedItem shadow merged over it', { shadow: HIGHLIGHT_SHADOW }, HIGHLIGHT_SHADOW],
+            ])('casts %s from the highlight copy of a hidden item', async (_name, bucket, expected) => {
+                const highlight = { highlightedItem: { ...SMALLER.highlightedItem, ...bucket } };
+                await create([series('y', highlight, undefined, { shadow: SERIES_SHADOW })]);
+
+                await hoverDatum(0, 1);
+
+                expect(drawnStates()[1]).toEqual(HIDDEN);
+                expect(casters(1)).toEqual(['highlight']);
+                expect(castFields(copies()[0].fillShadow)).toEqual(castFields(expected));
+            });
+
+            it.each([
+                ['smaller', SMALLER, undefined, 'highlight'],
+                ['equal', { highlightedItem: { size: BASE_SIZE } }, undefined, 'in-place'],
+                ['larger', { highlightedItem: { size: SIZES.highlightedItem } }, undefined, 'in-place'],
+                ['smaller than an itemStyler size', SMALLER, () => ({ size: SIZES.highlightedItem }), 'highlight'],
+                [
+                    'larger than an unhighlightedItem size',
+                    { ...SMALLER, unhighlightedItem: { size: 4 } },
+                    undefined,
+                    'in-place',
+                ],
+            ])(
+                'casts the hovered item shadow from one copy under a %s highlight size',
+                async (_name, highlight, styler, caster) => {
+                    await create([series('y', highlight, styler, { shadow: SERIES_SHADOW })]);
+
+                    await hoverDatum(0, 1);
+                    expect(casters(1)).toEqual([caster]);
+
+                    await hoverDatum(0, 2);
+                    expect(casters(1)).toEqual(['in-place']);
+                    expect(casters(2)).toEqual([caster]);
+
+                    await chart.publicApi!.updateDelta({ data: DATA.map((datum) => ({ ...datum, y: datum.y + 1 })) });
+                    await waitForChartStability(chart);
+                    expect(activeDatumIndex()).toBe(2);
+                    expect(casters(2)).toEqual([caster]);
+
+                    await endHover();
+                    expect(inPlace().map((marker) => marker.fillShadow != null)).toEqual([true, true, true]);
+                    expect(copies()).toEqual([]);
+                }
+            );
+        });
+
+        it('casts the shadow of each data-sized bubble from one copy', async () => {
+            await create([BUBBLE_SIZED({ highlightedItem: { size: 16 } }, { shadow: SERIES_SHADOW })]);
+            const restingSizes = inPlace().map((marker) => marker.size);
+            expect(Math.min(...restingSizes)).toBeLessThan(16);
+            expect(Math.max(...restingSizes)).toBeGreaterThan(16);
+
+            for (const [index, size] of restingSizes.entries()) {
+                await hoverDatum(0, index);
+                expect(activeDatumIndex()).toBe(index);
+                expect(casters(index)).toEqual([size > 16 ? 'highlight' : 'in-place']);
+            }
         });
 
         describe('content-layer repaints of a scatter series of many items', () => {
@@ -559,6 +637,7 @@ describe('highlight marker size', () => {
             it.each([
                 ['none without a highlight size', {}, {}, false],
                 ['none under a larger highlight size', LARGER, {}, false],
+                ['none under a larger highlight size with a shadow', LARGER, { shadow: SERIES_SHADOW }, false],
                 ['none under a larger highlight size while aggregated', LARGER, { maxRenderedItems: COUNT / 2 }, false],
                 ['some under a smaller highlight size', SMALLER, {}, true],
             ])('%s', async (_name, highlight, extra, repaints) => {
@@ -628,6 +707,40 @@ describe('highlight marker size', () => {
                     data: [
                         { x: 1, y: 20 },
                         { x: 2, y: 45 },
+                        { x: 3, y: 30 },
+                    ],
+                    axes: { x: { type: 'number', min: 0, max: 4 }, y: { type: 'number', min: 0, max: 60 } },
+                }
+            );
+
+            await hoverDatum(0, 0);
+
+            await compareImageSnapshot(chart, ctx);
+        });
+
+        it.each([
+            ['a shadow', { shadow: SERIES_SHADOW }],
+            ['a spread shadow', { shadow: { ...SERIES_SHADOW, spread: 8 } }],
+            ['a shadow at its own fillOpacity', { fillOpacity: 0.4, shadow: { ...SERIES_SHADOW, fillOpacity: 0.9 } }],
+        ])('casts %s from the smaller marker of the hovered scatter item', async (_name, marker) => {
+            await create(
+                [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        size: 100,
+                        fill: '#ff0000',
+                        tooltip: { enabled: false },
+                        label: { enabled: false },
+                        highlight: { highlightedItem: { size: 60, fill: '#0000ff' } },
+                        ...marker,
+                    },
+                ],
+                {
+                    data: [
+                        { x: 1, y: 20 },
+                        { x: 1.6, y: 30 },
                         { x: 3, y: 30 },
                     ],
                     axes: { x: { type: 'number', min: 0, max: 4 }, y: { type: 'number', min: 0, max: 60 } },

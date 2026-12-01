@@ -1439,9 +1439,10 @@ export abstract class Series<
 
     /**
      * The `shadow` to cast in the shadow slot of one copy of an item. The in-place copies of the hovered item and of
-     * `Item`-state items cast `highlightedItem.shadow`; the highlight layer's copy casts none. An `itemShadow`, which is
-     * what an item styler returned, is merged over that, field by field. The hovered item's in-place copy is styled in the
-     * `OtherItem` state, so its `itemShadow` is the `Item` state's: see {@link isHoveredInPlace}.
+     * `Item`-state items cast `highlightedItem.shadow`; the highlight layer's copy casts none of its own, see
+     * {@link moveShadowToHighlightCopy}. An `itemShadow`, which is what an item styler returned, is merged over that, field
+     * by field. The hovered item's in-place copy is styled in the `OtherItem` state, so its `itemShadow` is the `Item`
+     * state's: see {@link isHoveredInPlace}.
      */
     protected resolveItemShadow(
         shadow: NormalisedDropShadowOptions | undefined,
@@ -1474,16 +1475,45 @@ export abstract class Series<
 
     /**
      * The hovered item and the highlight `size` of its highlight-layer copy, for this series' in-place pass to hide that
-     * item's copy where it is drawn larger, as it would otherwise show around the smaller copy. Read once per pass.
+     * item's copy where it is drawn larger, as it would otherwise show around the smaller copy, and for the highlight pass
+     * to cast the shadow of a hidden copy instead. Read once per pass.
      */
     protected getInPlaceHide(isHighlight: boolean): InPlaceHide | undefined {
-        if (isHighlight) return;
+        if (isHighlight) this.highlightCopies?.clear();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
         if (highlightedDatum?.series !== this || !this.isHighlightEnabled()) return;
         const size = this.getHighlightedItemSize();
         if (size == null) return;
         const datumIndex = this.getRedrawnIndex(highlightedDatum);
         return datumIndex == null ? undefined : { datumIndex, size };
+    }
+
+    /** The highlight-layer copies of the last highlight pass, by the point that each shares with its in-place copy. */
+    private highlightCopies?: Map<object, Marker>;
+
+    /** The shadows that hidden in-place copies of the hovered item cast from their highlight-layer copies, by point. */
+    private hiddenInPlaceShadows?: WeakMap<object, NormalisedDropShadowOptions>;
+
+    /**
+     * Gives the shadow of the hidden in-place copy at `point` to its highlight-layer copy, which may have been styled first,
+     * and keeps it for later highlight passes; `undefined` takes it back.
+     */
+    protected moveShadowToHighlightCopy(point: object, shadow: NormalisedDropShadowOptions | undefined) {
+        if (shadow == null) {
+            if (this.hiddenInPlaceShadows?.delete(point) !== true) return;
+        } else {
+            this.hiddenInPlaceShadows ??= new WeakMap();
+            this.hiddenInPlaceShadows.set(point, shadow);
+        }
+        const copy = this.highlightCopies?.get(point);
+        if (copy != null) copy.fillShadow = shadow;
+    }
+
+    /** The shadow the highlight-layer copy at `point` casts for its hidden in-place copy, if any. */
+    protected getHighlightCopyShadow(point: object, copy: Marker): NormalisedDropShadowOptions | undefined {
+        this.highlightCopies ??= new Map();
+        this.highlightCopies.set(point, copy);
+        return this.hiddenInPlaceShadows?.get(point);
     }
 
     private resolveCascadedShadow(
@@ -2505,7 +2535,7 @@ export abstract class Series<
             shadow?: NormalisedDropShadowOptions;
             /** The marker's `glow` option, which its highlight state's `glow` is merged over. */
             glow?: DeepPartial<AgGlowOptions>;
-            /** Whether this is the highlight layer's copy, which casts the hovered item's `glow` and no `shadow`. */
+            /** Whether this is the highlight layer's copy, which casts the hovered item's `glow`, and no `shadow` of its own. */
             isHighlight?: boolean;
             /** The datum that the marker is, to tell whether the highlight layer redraws it. */
             datumIndex?: DatumIndex;
@@ -2539,16 +2569,23 @@ export abstract class Series<
             (hideWithSize0 || (this.visible && size > 0 && point && !Number.isNaN(point.x) && !Number.isNaN(point.y)));
 
         const { inPlaceHide } = opts;
-        // Hidden by opacity rather than `visible`, so that exact picking still hits the hovered item there.
-        const hidden =
+        const hoveredInPlace =
             inPlaceHide != null &&
+            !opts.isHighlight &&
             opts.datumIndex === inPlaceHide.datumIndex &&
-            size > inPlaceHide.size &&
             this.isHoveredInPlace(opts.datumIndex, opts.highlightState);
+        // Hidden by opacity rather than `visible`, so that exact picking still hits the hovered item there.
+        const hidden = hoveredInPlace && size > inPlaceHide.size;
 
         markerNode.setStyleProperties(style, fillBBox);
         const supported = isSupportedMarkerShape(shape);
-        markerNode.fillShadow = shadow?.enabled && supported && !hidden ? shadow : undefined;
+        const castShadow = shadow?.enabled && supported ? shadow : undefined;
+        if (hoveredInPlace && point != null) this.moveShadowToHighlightCopy(point, hidden ? castShadow : undefined);
+        if (inPlaceHide != null && opts.isHighlight && point != null) {
+            markerNode.fillShadow = this.getHighlightCopyShadow(point, markerNode);
+        } else {
+            markerNode.fillShadow = hidden ? undefined : castShadow;
+        }
         markerNode.fillGlow = glow?.enabled && supported && !hidden ? glow : undefined;
         markerNode.setVisibilityAndPosition(!!visible, shape!, size, applyPosition ? point : undefined);
         // The floor covers the highlight states; `style` covers this datum's own stroke, including an

@@ -1080,7 +1080,8 @@ export class MapMarkerSeries
 
             marker.setStyleProperties(style, fillBBox);
             // Keyed on the node datum: the points of a multi-point geometry share a datum, and only this one is redrawn.
-            const hidden = inPlaceHide != null && markerDatum === highlightedDatum && style.size > inPlaceHide.size;
+            const hoveredInPlace = inPlaceHide != null && !isHighlight && markerDatum === highlightedDatum;
+            const hidden = hoveredInPlace && style.size > inPlaceHide.size;
             if (hidden) {
                 marker.fillOpacity = 0;
                 marker.strokeOpacity = 0;
@@ -1105,7 +1106,13 @@ export class MapMarkerSeries
                 style.glow
             );
             const supported = isSupportedMarkerShape(style.shape);
-            marker.fillShadow = shadow?.enabled && supported && !hidden ? shadow : undefined;
+            const castShadow = shadow?.enabled && supported ? shadow : undefined;
+            if (hoveredInPlace) this.moveShadowToHighlightCopy(point, hidden ? castShadow : undefined);
+            if (inPlaceHide != null && isHighlight) {
+                marker.fillShadow = this.getHighlightCopyShadow(point, marker);
+            } else {
+                marker.fillShadow = hidden ? undefined : castShadow;
+            }
             marker.fillGlow = glow?.enabled && supported && !hidden ? glow : undefined;
 
             marker.x = point.x;

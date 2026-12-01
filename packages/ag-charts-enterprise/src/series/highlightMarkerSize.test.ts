@@ -5,6 +5,7 @@ import { _ModuleSupport } from 'ag-charts-community';
 import {
     MIN_UNHIGHLIGHT_DELAY,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+    compareImageSnapshot,
     deproxy,
     focusIndicatorContainsCanvasPoint,
     getSeriesAt,
@@ -147,7 +148,7 @@ const highlightOf = (sizes: Bucket[]): BuildOptions['highlight'] =>
 
 describe('highlight marker size (enterprise series)', () => {
     setupMockConsole();
-    setupMockCanvas();
+    const canvas = setupMockCanvas();
 
     let chart: AgChartInstance;
 
@@ -374,6 +375,8 @@ describe('highlight marker size (enterprise series)', () => {
             };
         };
         const isHidden = (marker: Marker) => marker.fillOpacity === 0 && marker.strokeOpacity === 0;
+        const castingCopies = () =>
+            markersOf(getSeriesAt(chart, 0).highlightGroup).filter((marker) => marker.fillShadow != null);
         const nodeDatumOtherThan = (datumIndex: number) =>
             getSeriesNodeData<HighlightNodeDatum>(chart).find((datum) => datum.datumIndex !== datumIndex)!;
 
@@ -401,6 +404,7 @@ describe('highlight marker size (enterprise series)', () => {
                     expect(marker.strokeOpacity).toBeGreaterThan(0);
                     expect(marker.fillShadow).toBeDefined();
                 }
+                expect(castingCopies()).toHaveLength(testCase.copies);
             });
 
             it.each([
@@ -410,12 +414,14 @@ describe('highlight marker size (enterprise series)', () => {
                 await create(testCase);
                 const size = Math.max(...inPlace().hovered.map((marker) => marker.size));
                 chart.destroy();
-                await create(testCase, { highlight: { highlightedItem: { size: size + extra } } });
+                await create(testCase, { highlight: { highlightedItem: { size: size + extra } }, shadow: SHADOW });
                 await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
 
                 const { hovered } = inPlace();
                 expect(hovered).toHaveLength(testCase.copies);
                 expect(hovered.some(isHidden)).toBe(false);
+                expect(hovered.every((marker) => marker.fillShadow != null)).toBe(true);
+                expect(castingCopies()).toEqual([]);
             });
 
             it('restores the in-place markers when the highlight ends', async () => {
@@ -447,7 +453,85 @@ describe('highlight marker size (enterprise series)', () => {
                 expect(of(first.datumIndex).some(isHidden)).toBe(false);
                 expect(of(second.datumIndex)).toHaveLength(testCase.copies);
                 expect(of(second.datumIndex).every(isHidden)).toBe(true);
+                expect(of(first.datumIndex).every((marker) => marker.fillShadow != null)).toBe(true);
+                expect(castingCopies().map((marker) => marker.datum?.datumIndex)).toEqual(
+                    Array(testCase.copies).fill(second.datumIndex)
+                );
             });
+        });
+    });
+
+    describe('range-area markers drawn larger and smaller than the highlight size', () => {
+        it('casts the shadow of each from the one copy drawn', async () => {
+            const testCase = SERIES.find(({ name }) => name === 'range-area')!;
+            chart = await createEnterpriseChart({
+                data: RANGE_DATA,
+                animation: { enabled: false },
+                legend: { enabled: false },
+                series: [
+                    {
+                        ...testCase.series,
+                        marker: { enabled: true, shadow: { enabled: true } },
+                        item: { low: { marker: { size: 20 } }, high: { marker: { size: 4 } } },
+                        highlight: { highlightedItem: { size: 10 } },
+                    },
+                ],
+            } as AgChartOptions);
+            const [hovered] = getSeriesNodeData<HighlightNodeDatum>(chart);
+            await raiseHighlight(hovered);
+
+            type ItemMarker = Marker & { datum?: { itemType?: string } };
+            const castsOf = (group: Group) =>
+                Object.fromEntries(
+                    (markersOf(group) as ItemMarker[])
+                        .filter((marker) => marker.datum?.datumIndex === hovered.datumIndex)
+                        .map((marker) => [marker.datum?.itemType, marker.fillShadow != null])
+                );
+            expect(castsOf(getSeriesAt(chart, 0).contentGroup)).toEqual({ low: false, high: true });
+            expect(castsOf(getSeriesAt(chart, 0).highlightGroup)).toEqual({ low: true, high: false });
+        });
+    });
+
+    describe('radar-line under a cutout highlight', () => {
+        it('casts the shadow of the hidden marker from its highlight copy', async () => {
+            chart = await createEnterpriseChart({
+                data: POLAR_DATA,
+                animation: { enabled: false },
+                legend: { enabled: false },
+                highlight: { drawingMode: 'cutout' },
+                series: [
+                    {
+                        type: 'radar-line',
+                        angleKey: 'quarter',
+                        radiusKey: 'value',
+                        marker: {
+                            size: 40,
+                            fill: 'red',
+                            shadow: { enabled: true, fill: '#112233', xOffset: 6, yOffset: 6, blur: 4 },
+                        },
+                        highlight: { highlightedItem: { size: 16, fill: 'blue' }, unhighlightedItem: { opacity: 0.5 } },
+                    },
+                ],
+            } as AgChartOptions);
+            const [hovered] = getSeriesNodeData<HighlightNodeDatum>(chart);
+            await raiseHighlight(hovered);
+
+            const own = markersOf(getSeriesAt(chart, 0).contentGroup);
+            const drawn = (marker: Marker) => ({
+                hovered: marker.datum?.datumIndex === hovered.datumIndex,
+                drawingMode: marker.drawingMode,
+                casts: marker.fillShadow != null,
+            });
+            expect(new Set(own.map((marker) => JSON.stringify(drawn(marker))))).toEqual(
+                new Set([
+                    JSON.stringify({ hovered: true, drawingMode: 'overlay', casts: false }),
+                    JSON.stringify({ hovered: false, drawingMode: 'cutout', casts: true }),
+                ])
+            );
+            const copies = markersOf(getSeriesAt(chart, 0).highlightGroup);
+            expect(copies.map(drawn)).toEqual([{ hovered: true, drawingMode: 'cutout', casts: true }]);
+
+            await compareImageSnapshot(chart, canvas);
         });
     });
 
