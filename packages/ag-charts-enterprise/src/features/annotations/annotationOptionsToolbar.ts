@@ -30,6 +30,7 @@ import {
 } from './annotationsMenuOptions';
 import type { AnnotationDatum, AnnotationScene } from './annotationsSuperTypes';
 import { hasFillColor, hasFontSize, hasLineColor, hasLineStyle, hasSettings, hasTextColor } from './utils/has';
+import { type HistoryStep, getHistoryStep } from './utils/historyStep';
 import { getLineStyle } from './utils/line';
 import { withSwitchState } from './utils/switch';
 import { isFibonacciType, isTextType } from './utils/types';
@@ -59,6 +60,7 @@ interface EventMap {
     'pressed-move': null;
     'pointer-down': null;
     'pressed-escape': { sourceEvent: KeyboardEvent };
+    'pressed-history-step': { step: HistoryStep; sourceEvent: KeyboardEvent };
     'hid-overlays': null;
     'saved-color': {
         type: HasColorAnnotationType;
@@ -181,6 +183,8 @@ export class AnnotationOptionsToolbar {
             }),
             this.toolbar.addListener('keydown', ({ sourceEvent }) => {
                 if (sourceEvent.key === 'Escape') this.events.emit('pressed-escape', { sourceEvent });
+                const step = getHistoryStep(sourceEvent);
+                if (step != null) this.events.emit('pressed-history-step', { step, sourceEvent });
             }),
             () => {
                 this.colorPicker.destroy();

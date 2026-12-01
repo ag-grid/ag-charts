@@ -3,6 +3,7 @@ import { toPlainText } from 'ag-charts-core';
 import { type AnnotationAxisContext, type AnnotationContext, AnnotationType } from '../annotationTypes';
 import { getAnnotationLabel } from '../annotationsMenuOptions';
 import type { AnnotationDatum } from '../annotationsSuperTypes';
+import type { HistoryStep } from './historyStep';
 import { getGroupingValue } from './scale';
 import type { PointType } from './scale';
 import { isChannelType, isCrossLineType, isFibonacciType, isLineType, isMeasurerType, isTextType } from './types';
@@ -61,4 +62,11 @@ export function describeAnnotation(datum: AnnotationDatum, context: AnnotationCo
         .replaceAll(/\s*\n\s*/g, ' ');
     const description = text === '' ? position : `${text}, ${position}`;
     return localeManager.t('ariaLabelAnnotation', { description, type });
+}
+
+/** What a screen reader announces once the keyboard undoes or redoes a step while on an annotation. */
+export function describeHistoryStep(datum: AnnotationDatum, context: AnnotationContext, step: HistoryStep) {
+    const description = describeAnnotation(datum, context);
+    const key = step === 'undo' ? 'ariaAnnounceAnnotationUndo' : 'ariaAnnounceAnnotationRedo';
+    return context.localeManager.t(key, { description });
 }

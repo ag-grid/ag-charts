@@ -9,8 +9,9 @@ import {
     type KeyboardWidgetEvent,
     ListWidget,
     createElementId,
-    mapKeyboardEventToAction,
 } from 'ag-charts-core';
+
+import { type HistoryStep, getHistoryStep } from './utils/historyStep';
 
 const ROOT_ID = 'annotations';
 
@@ -34,7 +35,8 @@ export interface AnnotationsDOMProxyListener {
     onMoveKeyDown(sourceEvent: KeyboardEvent): void;
     onMoveEnd(): void;
     onMoveBlur(): void;
-    onMoveHistoryStep(step: 'undo' | 'redo'): void;
+    onMoveHistoryStep(step: HistoryStep): void;
+    onHistoryStep(id: string, step: HistoryStep): void;
 }
 
 /** The root owns the other widgets, so destroying it destroys them all. */
@@ -78,6 +80,8 @@ export class AnnotationsDOMProxy {
     private readonly buttons = new Map<string, ButtonWidget>();
     private hasPopup = true;
     private movingId?: string;
+    /** The list item that an undo or redo announcement names until it loses the focus, and the item's own name. */
+    private announced?: { id: string; label: string };
 
     constructor(
         private readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>,
@@ -103,7 +107,11 @@ export class AnnotationsDOMProxy {
         for (const item of items) {
             const button = this.buttons.get(item.id);
             if (button == null) continue;
-            button.setTextContent(item.label);
+            if (item.id === this.announced?.id) {
+                this.announced.label = item.label;
+            } else {
+                button.setTextContent(item.label);
+            }
             const bounds = getButtonBounds(item.bbox, seriesRect);
             button.setBounds(bounds);
             button.setAriaHasPopup(this.hasPopup ? 'dialog' : undefined);
@@ -168,6 +176,27 @@ export class AnnotationsDOMProxy {
         this.dom?.mover.setTextContent(text);
     }
 
+    /**
+     * Focuses an annotation's list item, naming it `text` until the focus leaves it, as the mover announces a step: a
+     * screen reader reads out the new name of the focused element.
+     */
+    announce(id: string, text: string) {
+        const button = this.buttons.get(id);
+        if (button == null) return;
+
+        const { announced } = this;
+        if (announced != null && announced.id !== id) this.restoreLabel(announced.id);
+        this.announced = { id, label: announced?.id === id ? announced.label : button.getTextContent() };
+        button.setTextContent(text);
+        button.focus();
+    }
+
+    private restoreLabel(id: string) {
+        if (this.announced?.id !== id) return;
+        this.buttons.get(id)?.setTextContent(this.announced.label);
+        this.announced = undefined;
+    }
+
     private getDOM() {
         if (this.dom != null) return this.dom;
 
@@ -194,6 +223,7 @@ export class AnnotationsDOMProxy {
         const ids = new Set(items.map((item) => item.id));
         for (const [id, button] of buttons) {
             if (!ids.has(id)) {
+                if (this.announced?.id === id) this.announced = undefined;
                 button.destroy();
                 buttons.delete(id);
             }
@@ -241,7 +271,16 @@ export class AnnotationsDOMProxy {
         button.addClass('ag-charts-proxy-elem', 'ag-charts-annotations__item');
         button.setTextContent(label);
         button.addListener('focus', () => this.listener.onFocus(id));
-        button.addListener('blur', () => this.listener.onBlur());
+        button.addListener('blur', () => {
+            this.restoreLabel(id);
+            this.listener.onBlur();
+        });
+        button.addListener('keydown', ({ sourceEvent }) => {
+            const step = getHistoryStep(sourceEvent);
+            if (step == null) return;
+            sourceEvent.preventDefault();
+            this.listener.onHistoryStep(id, step);
+        });
         button.addListener('click', (event) => this.listener.onActivate(id, event.sourceEvent));
         list.addChild(button);
         return button;
@@ -254,9 +293,9 @@ export class AnnotationsDOMProxy {
     }
 
     private readonly onMoveKeyDown = ({ sourceEvent }: KeyboardWidgetEvent<'keydown'>) => {
-        const action = mapKeyboardEventToAction(sourceEvent)?.name;
-        if (action === 'undo' || action === 'redo') {
-            this.listener.onMoveHistoryStep(action);
+        const step = getHistoryStep(sourceEvent);
+        if (step != null) {
+            this.listener.onMoveHistoryStep(step);
             sourceEvent.preventDefault();
             return;
         }

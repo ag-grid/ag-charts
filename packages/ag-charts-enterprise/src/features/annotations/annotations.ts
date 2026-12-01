@@ -60,8 +60,9 @@ import { TextualPointScene } from './scenes/textualPointScene';
 import { AnnotationSettingsDialog, type LinearSettingsDialogOptions } from './settings-dialog/settingsDialog';
 import { calculateAxisLabelPadding } from './utils/axis';
 import { applyAnnotationOptions, isWriteable, resetAnnotationDatum, serialiseAnnotation } from './utils/datum';
-import { describeAnnotation, describeAnnotationAxis } from './utils/describe';
+import { describeAnnotation, describeAnnotationAxis, describeHistoryStep } from './utils/describe';
 import { hasLineText, hasSettings } from './utils/has';
+import type { HistoryStep } from './utils/historyStep';
 import { getKeyboardCreateOffsets } from './utils/keyboardCreate';
 import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet';
 import { getMagnetPoints } from './utils/magnetSeries';
@@ -152,6 +153,7 @@ export class Annotations extends AbstractModuleInstance {
         onMoveEnd: () => this.endMove(),
         onMoveBlur: () => this.onMoveBlur(),
         onMoveHistoryStep: (step) => this.onMoveHistoryStep(step),
+        onHistoryStep: (id, step) => this.stepHistoryFromKeyboard(id, step),
     });
 
     /** The id of the annotation that the arrow keys move after the Move Annotation button is pressed, if any. */
@@ -663,6 +665,9 @@ export class Annotations extends AbstractModuleInstance {
             optionsToolbar.events.on('pressed-move', () => this.startMove()),
             optionsToolbar.events.on('pointer-down', () => this.stopMove()),
             optionsToolbar.events.on('pressed-escape', ({ sourceEvent }) => this.onOptionsEscape(sourceEvent)),
+            optionsToolbar.events.on('pressed-history-step', ({ step, sourceEvent }) =>
+                this.onOptionsHistoryStep(step, sourceEvent)
+            ),
             optionsToolbar.events.on('pressed-settings', ({ sourceEvent }) => {
                 this.state.transition('toolbarPressSettings', {
                     sourceEvent,
@@ -1647,9 +1652,9 @@ export class Annotations extends AbstractModuleInstance {
         }
     }
 
-    private onMoveHistoryStep(step: 'undo' | 'redo') {
+    private onMoveHistoryStep(step: HistoryStep) {
         const id = this.movingId;
-        const { historyManager, localeManager } = this.ctx;
+        const { historyManager } = this.ctx;
         const stepped = step === 'undo' ? historyManager.undo() : historyManager.redo();
         if (!stepped || id == null) return;
 
@@ -1665,9 +1670,45 @@ export class Annotations extends AbstractModuleInstance {
         const context = this.getAnnotationContext();
         if (context == null) return;
 
-        const description = describeAnnotation(datum, context);
-        const key = step === 'undo' ? 'ariaAnnounceAnnotationUndo' : 'ariaAnnounceAnnotationRedo';
-        this.domProxy.announceMove(localeManager.t(key, { description }));
+        this.domProxy.announceMove(describeHistoryStep(datum, context, step));
+    }
+
+    /**
+     * Undoes or redoes from an annotation's list item or toolbar, which are outside the series area that binds the
+     * keys, and announces it on the list item. A restore that changes the number of annotations gives them all new ids,
+     * so the focus then stays at the same position in the list.
+     */
+    private stepHistoryFromKeyboard(id: string, step: HistoryStep) {
+        const { historyManager } = this.ctx;
+        const index = this.findIndexById(id);
+        const stepped = step === 'undo' ? historyManager.undo() : historyManager.redo();
+        if (!stepped) return false;
+
+        const { annotationData } = this;
+        const datum =
+            annotationData.find((d) => d.id === id) ?? annotationData.at(Math.min(index, annotationData.length - 1));
+        // With no annotation left, `reconcileKeyboardFocus()` moves the focus on from the removed list item.
+        if (datum != null) {
+            this.keyboardFocusId = datum.id;
+            this.postUpdateFns.push(() => {
+                const context = this.getAnnotationContext();
+                if (context != null) this.domProxy.announce(datum.id, describeHistoryStep(datum, context, step));
+            });
+        }
+        this.update();
+        return true;
+    }
+
+    /** The toolbar may offer other options after an undo or redo, or none for a removed annotation, so it closes. */
+    private onOptionsHistoryStep(step: HistoryStep, sourceEvent: KeyboardEvent) {
+        const active = this.state.getActive();
+        const datum = active == null ? undefined : this.annotationData.at(active);
+        if (datum == null || !this.domProxy.isListed(datum.id)) return;
+
+        sourceEvent.preventDefault();
+        if (!this.stepHistoryFromKeyboard(datum.id, step)) return;
+        this.cancel();
+        this.reset();
     }
 
     /** Leaving the annotation while it moves, such as with Tab, keeps the move and deselects the annotation. */

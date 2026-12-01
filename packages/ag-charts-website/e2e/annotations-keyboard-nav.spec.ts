@@ -2,7 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 
 import { getChartState, setChartState } from './agE2E';
 import { expect, test } from './fixture';
-import { gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
+import { expectChartScreenshot } from './scene-capture';
+import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
 
 // The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
 const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
@@ -90,6 +91,27 @@ async function moveTwice(page: Page, { endSecond }: { endSecond: boolean }) {
     const [second] = await getHorizontalLineValues(page);
     expect(second).toBeGreaterThan(first);
     return { first, second };
+}
+
+/** Moves the first annotation up in one move, leaving the focus on its list item. Returns the value after the move. */
+async function moveOnce(page: Page) {
+    await startMove(page);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(annotationItems(page).first()).toBeFocused();
+    const [value] = await getHorizontalLineValues(page);
+    expect(value).toBeGreaterThan(30);
+    return value;
+}
+
+/** Deletes the second annotation with the Delete button of its toolbar, opened from the keyboard. */
+async function deleteSecondAnnotation(page: Page) {
+    await annotationItems(page).nth(1).focus();
+    await page.keyboard.press('Enter');
+    await deleteButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(annotationItems(page)).toHaveCount(1);
 }
 
 /** Starts the Move Annotation flow on the first annotation, leaving the focus on the annotation's mover. */
@@ -320,6 +342,133 @@ test.describe('annotations keyboard navigation', () => {
         await page.keyboard.press('ControlOrMeta+z');
 
         expect((await getHorizontalLineValues(page))[0]).toBe(values.first);
+    });
+
+    test('undo and redo on an annotation in the list step the history and announce the annotation', async ({
+        page,
+    }) => {
+        const values = await moveTwice(page, { endSecond: true });
+        await page.keyboard.press('Escape');
+        await expect(annotationItems(page).first()).toBeFocused();
+
+        await page.keyboard.press('ControlOrMeta+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([values.first, 60]);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Undo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([values.second, 60]);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Redo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+    });
+
+    test('an annotation in the list drops the undo announcement from its name once the focus leaves it', async ({
+        page,
+    }) => {
+        await moveTwice(page, { endSecond: true });
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(annotationItems(page).first()).toHaveAccessibleName(/^Undo, /);
+
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowUp');
+
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(/^3\d\.\d+, Horizontal Line annotation$/);
+    });
+
+    test('undo in the Annotation Options Toolbar closes it and announces the annotation in the list', async ({
+        page,
+    }) => {
+        const values = await moveTwice(page, { endSecond: true });
+        await expect(moveButton(page)).toBeFocused();
+
+        await page.keyboard.press('ControlOrMeta+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([values.first, 60]);
+        await expect(optionsToolbar(page)).toHaveCount(0);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAttribute('aria-expanded', 'false');
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Undo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+        await expectChartScreenshot(
+            page,
+            page.locator(SELECTORS.canvasCenter),
+            'annotations-keyboard-nav-undo-in-toolbar.png'
+        );
+    });
+
+    test('redo in the Annotation Options Toolbar closes it and announces the annotation in the list', async ({
+        page,
+    }) => {
+        const values = await moveTwice(page, { endSecond: true });
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(annotationItems(page).first()).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(optionsToolbar(page).getByRole('button').first()).toBeFocused();
+
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([values.second, 60]);
+        await expect(optionsToolbar(page)).toHaveCount(0);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Redo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+    });
+
+    test('undo in the list that restores a deleted annotation keeps the focus at the same position', async ({
+        page,
+    }) => {
+        const moved = await moveOnce(page);
+        await deleteSecondAnnotation(page);
+        await annotationItems(page).first().focus();
+
+        await page.keyboard.press('ControlOrMeta+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([moved, 60]);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Undo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+    });
+
+    test('redo in the list that removes the focused annotation moves the focus to the one before it', async ({
+        page,
+    }) => {
+        const moved = await moveOnce(page);
+        await deleteSecondAnnotation(page);
+        await annotationItems(page).first().focus();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(annotationItems(page)).toHaveCount(2);
+        await page.keyboard.press('ArrowDown');
+        await expect(annotationItems(page).nth(1)).toBeFocused();
+
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([moved]);
+        await expect(annotationItems(page).first()).toBeFocused();
+        await expect(annotationItems(page).first()).toHaveAccessibleName(
+            /^Redo, 3\d\.\d+, Horizontal Line annotation$/
+        );
+    });
+
+    test('undo in the list that removes every annotation moves the focus to the series area', async ({ page }) => {
+        // `setState()` leaves nothing in the history, so undoing the first move restores the example's own annotations,
+        // which are none.
+        await moveOnce(page);
+
+        await page.keyboard.press('ControlOrMeta+z');
+
+        await expect.poll(() => getHorizontalLineValues(page)).toEqual([]);
+        await expect(page.locator(SWAPCHAIN)).toBeFocused();
     });
 
     test('Escape in a toolbar opened by a pointer deselects the annotation and focuses it in the list', async ({
