@@ -68,6 +68,8 @@ const barData = [
     { x: 'Q2', y: 85, low: 20, high: 95 },
     { x: 'Q3', y: 40, low: 15, high: 55 },
 ];
+// Markers sit on the series-area edges, so their labels may spill past it.
+const overflowing = { collision: { collideWith: { seriesArea: true } } };
 const markerData = [
     { x: 1, y: 20, size: 30, name: 'North' },
     { x: 2, y: 45, size: 50, name: 'South' },
@@ -653,7 +655,7 @@ describe('itemPadding', () => {
                             labelKey: 'name',
                             size: 30,
                             itemPadding: padding,
-                            label: { placement: 'top' },
+                            label: { ...overflowing, placement: 'top' },
                         },
                         markerData
                     ),
@@ -667,7 +669,7 @@ describe('itemPadding', () => {
                             xKey: 'x',
                             yKey: 'y',
                             itemPadding: padding,
-                            label: { enabled: true, placement: 'top' },
+                            label: { ...overflowing, enabled: true, placement: 'top' },
                         },
                         markerData
                     ),
@@ -1274,7 +1276,7 @@ describe('itemPadding', () => {
         });
 
         const marker = { size: 30, stroke: 'black' };
-        const top = { xKey: 'x', yKey: 'y', label: { placement: 'top' as const } };
+        const top = { xKey: 'x', yKey: 'y', label: { ...overflowing, placement: 'top' as const } };
         const MARKED = [
             {
                 name: 'scatter',

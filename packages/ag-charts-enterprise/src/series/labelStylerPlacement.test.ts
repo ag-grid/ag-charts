@@ -134,7 +134,13 @@ describe('label itemStyler participates in placement', () => {
                     xKey: 'x',
                     yLowKey: 'low',
                     yHighKey: 'high',
-                    label: { enabled: true, placement: 'outside', ...label },
+                    // The end points sit on the series-area edges.
+                    label: {
+                        enabled: true,
+                        placement: 'outside',
+                        collision: { collideWith: { seriesArea: true } },
+                        ...label,
+                    },
                 },
             ],
         });

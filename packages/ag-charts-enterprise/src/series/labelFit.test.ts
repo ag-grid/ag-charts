@@ -417,7 +417,13 @@ describe('series label fit', () => {
                             xKey: 'cat',
                             yLowKey: 'low',
                             yHighKey: 'high',
-                            label: { enabled: true, fontSize: FONT_SIZE, formatter: () => 'Alpha Bravo' },
+                            // The end points sit on the series-area edges.
+                            label: {
+                                enabled: true,
+                                fontSize: FONT_SIZE,
+                                formatter: () => 'Alpha Bravo',
+                                collision: { collideWith: { seriesArea: true } },
+                            },
                         },
                     ],
                 });

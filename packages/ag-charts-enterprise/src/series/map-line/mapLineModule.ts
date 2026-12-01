@@ -51,7 +51,7 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
                 fontFamily: { $ref: 'seriesLabelFontFamily' },
                 fontWeight: { $ref: 'seriesLabelFontWeight' },
                 color: { $ref: 'textColor' },
-                collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                collision: { alwaysShow: false },
             },
             tooltip: SERIES_TOOLTIP_THEME,
             highlight: withLineDashThemeDefaults(applyMapPalette(multiSeriesHighlightStyle(0.2, 0.6)), [
