@@ -11,7 +11,13 @@ import {
     spyOnAnimationFrames,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import {
+    type BoxBounds,
+    type ButtonWidget,
+    ChartAxisDirection,
+    GestureDeferredRefresh,
+    Transformable,
+} from 'ag-charts-core';
 import { setupMockConsole } from 'ag-charts-test';
 import type { AgChartInstance } from 'ag-charts-types';
 
@@ -596,5 +602,38 @@ describe('AxisInteraction keyboard focus when ticks change', () => {
 
         expect(document.activeElement).toBe(outside);
         outside.remove();
+    });
+});
+
+describe('AxisInteraction tick buttons on resize', () => {
+    setupMockCanvas();
+    setupMockConsole();
+    let chart: AgChartInstance;
+
+    afterEach(() => {
+        chart?.destroy();
+        vi.restoreAllMocks();
+    });
+
+    test('a resize requests one tick refresh when several modules request axis interaction', async () => {
+        const options = (width: number): AgCartesianChartOptions =>
+            prepareEnterpriseTestOptions({
+                width,
+                data: DATA,
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'number', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+                scrollbar: { enabled: true },
+                zoom: { enabled: true },
+                contextMenu: { enabled: true },
+            });
+        chart = await createEnterpriseChart(options(600));
+        await waitForChartStability(chart);
+        const requests = vi.spyOn(GestureDeferredRefresh.prototype, 'request');
+
+        await chart.update(options(550));
+        await waitForChartStability(chart);
+
+        expect(requests).toHaveBeenCalledTimes(1);
+        expect(getTickButtons(chart, 'x').length).toBeGreaterThan(1);
     });
 });

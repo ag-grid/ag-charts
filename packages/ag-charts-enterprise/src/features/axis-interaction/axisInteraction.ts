@@ -161,6 +161,18 @@ export class AxisInteraction extends AbstractModuleInstance {
     private onUpdate(event: AxisInteractionUpdateEvent) {
         const { enabled, enableDoubleClick, enableDragging, enableScrolling, enableContextMenu, source } = event;
 
+        // Requesters re-send unchanged flags on every `layout:complete`, which `onLayoutComplete` already refreshes for.
+        if (
+            this.enabled.has(source) &&
+            this.enabled.get(source) === enabled &&
+            this.enableDoubleClick.get(source) === enableDoubleClick &&
+            this.enableDragging.get(source) === enableDragging &&
+            this.enableScrolling.get(source) === enableScrolling &&
+            this.enableContextMenu.get(source) === enableContextMenu
+        ) {
+            return;
+        }
+
         this.enabled.set(source, enabled);
         this.enableDoubleClick.set(source, enableDoubleClick);
         this.enableDragging.set(source, enableDragging);
