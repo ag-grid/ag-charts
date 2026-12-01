@@ -1,6 +1,7 @@
 {
   "name": "ag-charts-website",
   "version": "1.0.0",
+  "author": "AG Grid <info@ag-grid.com>",
   "license": "MIT",
   "private": true,
   "dependencies": {
