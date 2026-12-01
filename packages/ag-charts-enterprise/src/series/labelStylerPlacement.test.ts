@@ -19,6 +19,7 @@ import type {
     AgTreemapSeriesOptions,
 } from 'ag-charts-types';
 
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 
 /**
@@ -134,13 +135,7 @@ describe('label itemStyler participates in placement', () => {
                     xKey: 'x',
                     yLowKey: 'low',
                     yHighKey: 'high',
-                    // The end points sit on the series-area edges.
-                    label: {
-                        enabled: true,
-                        placement: 'outside',
-                        collision: { collideWith: { seriesArea: true } },
-                        ...label,
-                    },
+                    label: { enabled: true, placement: 'outside', collision: overflowSeriesArea, ...label },
                 },
             ],
         });

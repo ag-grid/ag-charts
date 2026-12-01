@@ -41,6 +41,7 @@ import {
 import { type Text, Transformable } from 'ag-charts-core';
 
 import { getEnterpriseSelectionNodes, getPlacedLabelData } from '../test/enterpriseSeriesAccessors';
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 import { ukRoadData } from './map-test/ukRoadData';
 import ukRoadTopology from './map-test/ukRoadTopology.json';
@@ -1017,12 +1018,7 @@ describe('label collision avoidance', () => {
                         yLowKey: 'low',
                         yHighKey: 'high',
                         invertedStyle: { enabled: true },
-                        // The end points sit on the series-area edges.
-                        label: {
-                            enabled: true,
-                            placement: 'outside',
-                            collision: { collideWith: { seriesArea: true } },
-                        },
+                        label: { enabled: true, placement: 'outside', collision: overflowSeriesArea },
                     },
                 ],
             });
@@ -1095,8 +1091,7 @@ describe('label collision avoidance', () => {
 
         // These pin what renders, not just the resolved placement, so a label drawn in the wrong spot still fails.
         describe('rendered placement fallback', () => {
-            // Bands narrow enough that the two end labels cannot both sit inside at the theme's spacing. The end
-            // points sit on the series-area edges, so their labels may spill past it.
+            // Bands narrow enough that the two end labels cannot both sit inside at the theme's spacing.
             const cascadeBands = (
                 placement: AgRangeAreaSeriesLabelPlacement | AgRangeAreaSeriesLabelPlacement[]
             ): AgChartOptions => ({
@@ -1117,7 +1112,7 @@ describe('label collision avoidance', () => {
                         label: {
                             enabled: true,
                             placement,
-                            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                            collision: { alwaysShow: false, ...overflowSeriesArea },
                         },
                     },
                 ],
