@@ -1,3 +1,6 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { evalPageFunction } from './agE2E';
 import { expect, test } from './fixture';
 import { setupIntrinsicAssertions, toPageUrl } from './util';
 
@@ -54,7 +57,70 @@ AgCharts.create({
 const BUNDLES: Record<string, string> = {
     '/ag-charts-community.js': toPageUrl('dev/ag-charts-community/dist/umd/ag-charts-community.js'),
     '/ag-charts-enterprise.js': toPageUrl('dev/ag-charts-enterprise/dist/umd/ag-charts-enterprise.js'),
+    '/ag-charts-enterprise.css': toPageUrl('dev/ag-charts-enterprise/dist/css/ag-charts-enterprise.css'),
 };
+
+// A static chart under `style-src 'self'`: styled by the linked stylesheet, so the policy allows no injected style.
+const STATIC_REPRO_SCRIPT = `
+const violations = [];
+document.addEventListener('securitypolicyviolation', (e) => violations.push(e.violatedDirective + ' ' + e.blockedURI));
+window.agE2E = { popCspViolations: () => violations.splice(0) };
+
+// Sized through CSSOM, as a \`style\` attribute is itself a \`style-src\` violation.
+const container = document.getElementById('myChart');
+container.style.width = '600px';
+container.style.height = '400px';
+
+agCharts.AgCharts.create({
+    container,
+    injectStyles: false,
+    data: [
+        { month: 'Jan', value: 10 },
+        { month: 'Feb', value: 15 },
+    ],
+    series: [{ type: 'bar', xKey: 'month', yKey: 'value' }],
+});
+`;
+
+function staticReproPage() {
+    return `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta http-equiv="Content-Security-Policy" content="style-src 'self'" />
+        <title>Static licence watermark repro</title>
+        <link rel="stylesheet" href="/ag-charts-enterprise.css" />
+    </head>
+    <body>
+        <div id="myChart"></div>
+        <script src="/ag-charts-community.js"></script>
+        <script src="/ag-charts-enterprise.js"></script>
+        <script>${STATIC_REPRO_SCRIPT}</script>
+    </body>
+</html>`;
+}
+
+async function routeRepro(page: Page, html: string) {
+    await page.route(`${REPRO_ORIGIN}/**`, async (route) => {
+        const pathname = new URL(route.request().url()).pathname;
+        const bundle = BUNDLES[pathname];
+        if (bundle == null) {
+            return route.fulfill({ contentType: 'text/html', body: html });
+        }
+        const response = await page.request.get(bundle);
+        const contentType = pathname.endsWith('.css') ? 'text/css' : 'text/javascript';
+        return route.fulfill({ contentType, body: await response.body() });
+    });
+    await page.goto(`${REPRO_ORIGIN}/`);
+}
+
+async function watermarkStyle(watermark: Locator) {
+    return watermark.evaluate((el) => {
+        const own = getComputedStyle(el);
+        const logo = getComputedStyle(el, '::before');
+        return { position: own.position, fontFamily: own.fontFamily, logo: logo.backgroundImage };
+    });
+}
 
 function reproPage() {
     return `<!doctype html>
@@ -75,28 +141,35 @@ test.describe('licence watermark', () => {
 
     // A chart created in a second document must not stop a later chart in the main document from being watermarked.
     test('watermarks a main-document chart after a community-only chart was created in an iframe', async ({ page }) => {
-        await page.route(`${REPRO_ORIGIN}/**`, async (route) => {
-            const bundle = BUNDLES[new URL(route.request().url()).pathname];
-            if (bundle == null) {
-                return route.fulfill({ contentType: 'text/html', body: reproPage() });
-            }
-            const response = await page.request.get(bundle);
-            return route.fulfill({ contentType: 'text/javascript', body: await response.body() });
-        });
-        await page.goto(`${REPRO_ORIGIN}/`);
+        await routeRepro(page, reproPage());
 
         const watermark = page.locator('#myChart .ag-watermark');
         await expect(watermark).toBeVisible();
         await expect(watermark).toContainText('Invalid License');
 
         // The banner is only a watermark once the enterprise stylesheet reaches the main document.
-        const style = await watermark.evaluate((el) => {
-            const own = getComputedStyle(el);
-            const logo = getComputedStyle(el, '::before');
-            return { position: own.position, fontFamily: own.fontFamily, logo: logo.backgroundImage };
-        });
+        const style = await watermarkStyle(watermark);
         expect(style.position).toBe('absolute');
         expect(style.fontFamily).toContain('Impact');
         expect(style.logo).toContain('data:image/svg+xml');
+    });
+
+    test('styles the watermark of a static chart from the linked stylesheet under style-src self', async ({ page }) => {
+        await routeRepro(page, staticReproPage());
+
+        const watermark = page.locator('#myChart .ag-watermark');
+        await expect(watermark).toBeVisible();
+        const style = await watermarkStyle(watermark);
+        expect(style.position).toBe('absolute');
+        expect(style.fontFamily).toContain('Impact');
+        expect(style.logo).toContain('data:image/svg+xml');
+        // The fade-out keyframes come only from the stylesheet, and the animation is listed during its delay.
+        const animations = await watermark.evaluate((el) =>
+            el.getAnimations().map((a) => (a as CSSAnimation).animationName)
+        );
+        expect(animations).toContain('ag-watermark-fadeout');
+
+        expect(await evalPageFunction(page, 'popCspViolations')).toEqual([]);
+        await expect(page.locator('style[data-ag-charts]')).toHaveCount(0);
     });
 });

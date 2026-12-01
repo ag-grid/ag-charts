@@ -1,0 +1,6 @@
+/* Relative to this file, as the site's base path differs between environments. */
+@import url('../../../../dev/ag-charts-community/dist/css/ag-charts-community.css');
+
+body {
+    --my-brand-colour: #2b7cd3;
+}
