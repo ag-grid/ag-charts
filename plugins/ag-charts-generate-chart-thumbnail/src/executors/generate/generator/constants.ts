@@ -27,4 +27,6 @@ export const BACKGROUND_COLORS: Record<AgChartThemeName, string> = {
     'ag-financial-dark': '#141D2C',
     'ag-accessible': '#ffffff',
     'ag-accessible-dark': '#000000',
+    'ag-accessible-financial': '#ffffff',
+    'ag-accessible-financial-dark': '#000000',
 };
