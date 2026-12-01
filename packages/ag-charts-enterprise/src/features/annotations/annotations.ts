@@ -1484,7 +1484,6 @@ export class Annotations extends AbstractModuleInstance {
         const domainBBox = getDomainBBox(context);
         const active = this.state.getActive();
         const items: AnnotationsDOMProxyItem[] = [];
-        let announcedCount = 0;
         this.annotations.each((node, datum, index) => {
             if (!node.visible || isEphemeralType(datum)) return;
 
@@ -1493,11 +1492,6 @@ export class Annotations extends AbstractModuleInstance {
             const bbox = node.getFocusBBox();
             if (bbox.intersection(domainBBox) == null) return;
 
-            // The chart's accessible name counts read-only annotations, but a pointer cannot select one, so the
-            // keyboard does not list it.
-            announcedCount++;
-            if (datum.readOnly === true) return;
-
             items.push({
                 id: datum.id,
                 label: describeAnnotation(datum, context),
@@ -1505,12 +1499,13 @@ export class Annotations extends AbstractModuleInstance {
                 rotatedBox: node.getRotatedFocusBox(),
                 expanded: index === active,
                 selected: index === active,
+                readOnly: datum.readOnly === true,
             });
         });
 
         domProxy.setHasPopup(optionsToolbar.isEnabled());
         domProxy.update(items, seriesRect);
-        ctx.annotationManager?.setAnnouncedCount(announcedCount);
+        ctx.annotationManager?.setAnnouncedCount(items.length);
     }
 
     /** Keeps the keyboard on a listed annotation's control, and on one that can still move for the mover. */
