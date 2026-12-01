@@ -19,6 +19,7 @@ import type {
     AgTreemapSeriesOptions,
 } from 'ag-charts-types';
 
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 
 /**
@@ -134,7 +135,7 @@ describe('label itemStyler participates in placement', () => {
                     xKey: 'x',
                     yLowKey: 'low',
                     yHighKey: 'high',
-                    label: { enabled: true, placement: 'outside', ...label },
+                    label: { enabled: true, placement: 'outside', collision: overflowSeriesArea, ...label },
                 },
             ],
         });

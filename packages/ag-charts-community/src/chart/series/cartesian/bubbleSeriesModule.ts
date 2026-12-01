@@ -94,7 +94,7 @@ const themeTemplate: ExtensibleSeriesTheme<'bubble'> = {
             fontWeight: { $ref: 'seriesLabelFontWeight' },
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside'),
-            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+            collision: { alwaysShow: false },
             placement: MARKER_LABEL_PLACEMENTS,
         },
         tooltip: NEAREST_NODE_TOOLTIP_THEME,

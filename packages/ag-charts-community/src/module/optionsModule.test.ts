@@ -1816,9 +1816,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1958,9 +1955,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2663,9 +2657,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2805,9 +2796,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3510,9 +3498,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3652,9 +3637,6 @@ describe('ChartOptions', () => {
                     },
                     "collision": {
                       "alwaysShow": false,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
                     },
                     "cornerRadius": 4,
                     "enabled": false,

@@ -228,7 +228,8 @@ describe('label collision avoidance', () => {
 
     // A user placement must override the theme default placement list.
     describe('placement defaults', () => {
-        const sparseData = Array.from({ length: 5 }, (_, i) => ({ x: i, y: 50 }));
+        // Clear of the x-axis ends, so no label leaves the series area sideways.
+        const sparseData = Array.from({ length: 5 }, (_, i) => ({ x: i + 1, y: 50 }));
 
         const placedLabels = () => getPlacedLabelData(chart);
 
@@ -236,7 +237,7 @@ describe('label collision avoidance', () => {
             const options: any = {
                 data: sparseData,
                 legend: { enabled: false },
-                axes: cartesianAxes,
+                axes: { ...cartesianAxes, x: { ...cartesianAxes.x, min: 0, max: sparseData.length + 1 } },
                 series: [
                     {
                         type,
@@ -711,8 +712,7 @@ describe('label collision avoidance', () => {
     });
 
     describe('series-area overflow (marker series)', () => {
-        // Marker series labels may spill into the chart's outer padding band by default; with
-        // `collideWith.seriesArea: false` the overflow counts as a collision and hides it.
+        // A label spilling past the series area counts as a collision unless `collideWith.seriesArea` is true.
         const topEdgeData = [{ x: 5, y: 10, size: 4, label: 'Edge' }];
         const edgeAxes = {
             x: { position: 'bottom', type: 'number', min: 0, max: 10 },
@@ -797,14 +797,13 @@ describe('label collision avoidance', () => {
         });
 
         for (const type of ['scatter', 'bubble', 'line', 'area'] as const) {
-            it(`${type}: keeps a label overflowing the series area by default`, async () => {
-                const placed = await render(type);
-                expect(placed.length).toBe(1);
-            });
-
-            it(`${type}: drops a label overflowing the series area when collideWith.seriesArea is false`, async () => {
-                const placed = await render(type, { seriesArea: false });
-                expect(placed.length).toBe(0);
+            it.each([
+                { seriesArea: undefined, expected: 0 },
+                { seriesArea: false, expected: 0 },
+                { seriesArea: true, expected: 1 },
+            ])(`${type}: places $expected label overflowing the series area with seriesArea $seriesArea`, async (c) => {
+                const placed = await render(type, { seriesArea: c.seriesArea });
+                expect(placed.length).toBe(c.expected);
             });
 
             it(`${type}: keeps the label when seriesArea padding grows the region to contain it`, async () => {

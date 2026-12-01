@@ -66,7 +66,7 @@ export const MapMarkerSeriesModule: SeriesModuleDefinition<AgMapMarkerSeriesOpti
                 fontFamily: { $ref: 'seriesLabelFontFamily' },
                 fontWeight: { $ref: 'seriesLabelFontWeight' },
                 color: { $ref: 'textColor' },
-                collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                collision: { alwaysShow: false },
             },
             tooltip: SERIES_TOOLTIP_THEME,
             highlight: applyMapPalette(

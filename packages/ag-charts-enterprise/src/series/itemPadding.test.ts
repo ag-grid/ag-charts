@@ -19,6 +19,7 @@ import {
 import { type BBox, type Node, RotatableText, Shape, Text, Transformable, TransformableText } from 'ag-charts-core';
 
 import { getSeriesGroup, getSeriesInstance } from '../test/enterpriseSeriesAccessors';
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart } from '../test/utils';
 import { HeatmapCellBatch } from './heatmap/heatmapCellBatch';
 import { HeatmapSeries } from './heatmap/heatmapSeries';
@@ -653,7 +654,7 @@ describe('itemPadding', () => {
                             labelKey: 'name',
                             size: 30,
                             itemPadding: padding,
-                            label: { placement: 'top' },
+                            label: { collision: overflowSeriesArea, placement: 'top' },
                         },
                         markerData
                     ),
@@ -667,7 +668,7 @@ describe('itemPadding', () => {
                             xKey: 'x',
                             yKey: 'y',
                             itemPadding: padding,
-                            label: { enabled: true, placement: 'top' },
+                            label: { collision: overflowSeriesArea, enabled: true, placement: 'top' },
                         },
                         markerData
                     ),
@@ -1274,7 +1275,7 @@ describe('itemPadding', () => {
         });
 
         const marker = { size: 30, stroke: 'black' };
-        const top = { xKey: 'x', yKey: 'y', label: { placement: 'top' as const } };
+        const top = { xKey: 'x', yKey: 'y', label: { collision: overflowSeriesArea, placement: 'top' as const } };
         const MARKED = [
             {
                 name: 'scatter',

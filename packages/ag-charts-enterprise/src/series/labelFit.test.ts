@@ -43,6 +43,7 @@ import {
     getSeriesInstance,
 } from '../test/enterpriseSeriesAccessors';
 import { getHierarchyRootNode } from '../test/seriesAccessors';
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 import { HeatmapCellBatch } from './heatmap/heatmapCellBatch';
 import { HeatmapSeries } from './heatmap/heatmapSeries';
@@ -417,7 +418,12 @@ describe('series label fit', () => {
                             xKey: 'cat',
                             yLowKey: 'low',
                             yHighKey: 'high',
-                            label: { enabled: true, fontSize: FONT_SIZE, formatter: () => 'Alpha Bravo' },
+                            label: {
+                                enabled: true,
+                                fontSize: FONT_SIZE,
+                                formatter: () => 'Alpha Bravo',
+                                collision: overflowSeriesArea,
+                            },
                         },
                     ],
                 });

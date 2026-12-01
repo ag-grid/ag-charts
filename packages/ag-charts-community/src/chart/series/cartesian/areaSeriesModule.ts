@@ -77,7 +77,7 @@ const themeTemplate: ExtensibleSeriesTheme<'area'> = {
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
             fontFamily: { $ref: 'seriesLabelFontFamily' },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
-            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+            collision: { alwaysShow: false },
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside'),
             placement: MARKER_LABEL_PLACEMENTS,
