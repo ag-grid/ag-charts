@@ -12,6 +12,8 @@ import {
     mapKeyboardEventToAction,
 } from 'ag-charts-core';
 
+import { type RotatedBox, clipRotatedBox } from './utils/focus';
+
 const ROOT_ID = 'annotations';
 
 // Thin annotations, such as a horizontal line, would otherwise get a focus indicator too small to see.
@@ -22,6 +24,8 @@ export interface AnnotationsDOMProxyItem {
     readonly label: string;
     /** The annotation's bounds on the canvas. */
     readonly bbox: BBox;
+    /** A box along a diagonal annotation on the canvas, which fits it better than `bbox`. */
+    readonly rotatedBox?: RotatedBox;
     readonly expanded: boolean;
     /** Signalled with `aria-current`, as without the Annotation Options Toolbar nothing else tells a selection apart. */
     readonly selected: boolean;
@@ -104,14 +108,16 @@ export class AnnotationsDOMProxy {
             const button = this.buttons.get(item.id);
             if (button == null) continue;
             button.setTextContent(item.label);
-            const bounds = getButtonBounds(item.bbox, seriesRect);
+            const { bounds, angle } = getButtonBounds(item, seriesRect);
             button.setBounds(bounds);
+            setRotation(button, angle, bounds);
             button.setAriaHasPopup(this.hasPopup ? 'dialog' : undefined);
             button.setAriaExpanded(this.hasPopup ? item.expanded : undefined);
             button.setAriaCurrent(item.selected ? true : undefined);
 
             if (item.id === this.movingId) {
                 mover.setBounds(bounds);
+                setRotation(mover, angle, bounds);
             }
         }
     }
@@ -285,14 +291,28 @@ export class AnnotationsDOMProxy {
     };
 }
 
-function getButtonBounds(bbox: BBox, seriesRect: BBox) {
+function getButtonBounds({ bbox, rotatedBox }: AnnotationsDOMProxyItem, seriesRect: BBox) {
+    if (rotatedBox != null) {
+        const { x, y, width, height, angle } = clipRotatedBox(rotatedBox, seriesRect);
+        return { bounds: getMinFocusBox(x, y, x + width, y + height, seriesRect), angle };
+    }
+
     const x1 = Math.max(bbox.x, seriesRect.x);
     const y1 = Math.max(bbox.y, seriesRect.y);
     const x2 = Math.min(bbox.x + bbox.width, seriesRect.x + seriesRect.width);
     const y2 = Math.min(bbox.y + bbox.height, seriesRect.y + seriesRect.height);
+    return { bounds: getMinFocusBox(x1, y1, x2, y2, seriesRect), angle: undefined };
+}
+
+/** Grows the box to the minimum focus size about its centre, relative to the series area. */
+function getMinFocusBox(x1: number, y1: number, x2: number, y2: number, seriesRect: BBox) {
     const width = Math.max(x2 - x1, MIN_FOCUS_SIZE);
     const height = Math.max(y2 - y1, MIN_FOCUS_SIZE);
     const x = (x1 + x2 - width) / 2 - seriesRect.x;
     const y = (y1 + y2 - height) / 2 - seriesRect.y;
     return new BBox(x, y, width, height);
+}
+
+function setRotation(widget: ButtonWidget, angle: number | undefined, { width, height }: BBox) {
+    widget.setRotation(angle, width / 2, height / 2);
 }

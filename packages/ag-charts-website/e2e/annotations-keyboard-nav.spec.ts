@@ -2,7 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 
 import { getChartState, setChartState } from './agE2E';
 import { expect, test } from './fixture';
-import { gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
+import { expectChartScreenshot } from './scene-capture';
+import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
 
 // The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
 const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
@@ -50,6 +51,55 @@ async function updateChart(page: Page, options: object) {
 async function clickSeriesArea(page: Page, fromTop: number) {
     const seriesArea = await page.locator('.ag-charts-series-area').boundingBox();
     await page.mouse.click(seriesArea!.x + seriesArea!.width / 2, seriesArea!.y + seriesArea!.height * fromTop);
+}
+
+/** Where a data point of the fixture is on the page, as both axes span 0 to 100. */
+async function toPagePoint(page: Page, { x, y }: { x: number; y: number }) {
+    const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+    return {
+        x: seriesArea.x + (seriesArea.width * x) / 100,
+        y: seriesArea.y + seriesArea.height * (1 - y / 100),
+    };
+}
+
+type PageRect = { x: number; y: number; width: number; height: number };
+
+/** The chart canvas's pixels under a rectangle of the page. */
+async function canvasPixels(page: Page, rect: PageRect): Promise<number[]> {
+    await waitForChartUpdate(page.locator('.ag-charts-wrapper'));
+    return page.evaluate(({ x, y, width, height }) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#myChart canvas')!;
+        const bounds = canvas.getBoundingClientRect();
+        const scale = canvas.width / bounds.width;
+        const image = canvas
+            .getContext('2d')!
+            .getImageData((x - bounds.x) * scale, (y - bounds.y) * scale, width * scale, height * scale);
+        return Array.from(image.data);
+    }, rect);
+}
+
+/** How many of the canvas's pixel channels under `rect` differ from `before`. */
+async function countChangedPixels(page: Page, rect: PageRect, before: number[]): Promise<number> {
+    const after = await canvasPixels(page, rect);
+    return after.filter((value, i) => value !== before[i]).length;
+}
+
+/** The size of an annotation's focus box, and its clockwise rotation in radians. */
+async function readFocusBox(item: Locator) {
+    return item.evaluate((el) => {
+        // The list item that wraps the button carries its bounds and rotation.
+        const { a, b } = new DOMMatrix(getComputedStyle(el.parentElement!).transform);
+        return { angle: Math.atan2(b, a), width: el.offsetWidth, height: el.offsetHeight };
+    });
+}
+
+/** The clockwise angle in radians of the line between two points of the page. */
+function angleOnPage(from: { x: number; y: number }, to: { x: number; y: number }) {
+    return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+function chartArea(page: Page): Locator {
+    return page.locator(SELECTORS.canvasCenter);
 }
 
 async function openOptionsFromKeyboard(page: Page) {
@@ -555,5 +605,84 @@ test.describe('annotations keyboard navigation', () => {
                 await expect(item).toHaveCount(0);
             }
         });
+    });
+});
+
+test.describe('annotations keyboard focus visuals', () => {
+    setupIntrinsicAssertions(test);
+
+    const { url } = toExamplePageUrl('annotations-e2e', 'keyboard-create', 'vanilla');
+
+    // A comment draws nothing more when focused, so moving the focus from it to another annotation shows only what
+    // that annotation draws on focus.
+    const COMMENT = { type: 'comment', text: 'Start here', x: 5, y: 95 };
+    const LINE = { type: 'line', start: { x: 10, y: 20 }, end: { x: 90, y: 60 } };
+    const CHANNEL = { type: 'parallel-channel', start: { x: 10, y: 40 }, end: { x: 80, y: 70 }, height: 15 };
+    const NOTE = { type: 'note', text: 'Note text', x: 50, y: 70 };
+
+    test.beforeEach(async ({ page }) => {
+        await gotoExample(page, url);
+    });
+
+    test('a focused diagonal line has a focus box along it', async ({ page }) => {
+        await setAnnotations(page, [LINE]);
+        const start = await toPagePoint(page, LINE.start);
+        const end = await toPagePoint(page, LINE.end);
+
+        await tabToAnnotations(page);
+
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+        const focusBox = await readFocusBox(item);
+        expect(focusBox.angle).toBeCloseTo(angleOnPage(start, end), 2);
+        expect(focusBox.width).toBeCloseTo(Math.hypot(end.x - start.x, end.y - start.y), -1);
+        expect(focusBox.height).toBeLessThan(10);
+        // The box rotates about its centre, so its bounds on the page stay centred on the line.
+        const bounds = (await item.boundingBox())!;
+        expect(bounds.x + bounds.width / 2).toBeCloseTo((start.x + end.x) / 2, 0);
+        expect(bounds.y + bounds.height / 2).toBeCloseTo((start.y + end.y) / 2, 0);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-line.png');
+    });
+
+    test('a focused parallel channel has a focus box along it', async ({ page }) => {
+        await setAnnotations(page, [CHANNEL]);
+        const start = await toPagePoint(page, CHANNEL.start);
+        const end = await toPagePoint(page, CHANNEL.end);
+
+        await tabToAnnotations(page);
+
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+        expect((await readFocusBox(item)).angle).toBeCloseTo(angleOnPage(start, end), 2);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-channel.png');
+    });
+
+    test('a focused Note shows its text', async ({ page }) => {
+        await setAnnotations(page, [COMMENT, NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        // The text shows above the icon.
+        const text = { x: icon.x - 50, y: icon.y - 70, width: 100, height: 40 };
+        await tabToAnnotations(page);
+        const before = await canvasPixels(page, text);
+
+        await page.keyboard.press('ArrowDown');
+
+        await expect(annotationItems(page).nth(1)).toBeFocused();
+        await expect.poll(() => countChangedPixels(page, text, before)).toBeGreaterThan(100);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-note.png');
+    });
+
+    test('a focused annotation shows its axis shading', async ({ page }) => {
+        await setAnnotations(page, [COMMENT, LINE]);
+        const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+        // The y axis is left of the series area, clear of the series' first marker on its edge.
+        const yAxis = { x: 0, y: seriesArea.y, width: seriesArea.x - 12, height: seriesArea.height };
+        await tabToAnnotations(page);
+        const before = await canvasPixels(page, yAxis);
+
+        await page.keyboard.press('ArrowDown');
+
+        await expect(annotationItems(page).nth(1)).toBeFocused();
+        await expect.poll(() => countChangedPixels(page, yAxis, before)).toBeGreaterThan(100);
     });
 });

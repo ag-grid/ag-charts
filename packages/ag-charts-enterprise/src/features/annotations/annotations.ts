@@ -1090,7 +1090,7 @@ export class Annotations extends AbstractModuleInstance {
     }
 
     private updateAnnotations() {
-        const { annotationData, annotations, seriesRect, ctx } = this;
+        const { annotationData, annotations, seriesRect, keyboardFocusId, ctx } = this;
         const annotationManager = ctx.annotationManager;
 
         const context = this.getAnnotationContext();
@@ -1113,6 +1113,7 @@ export class Annotations extends AbstractModuleInstance {
                 }
 
                 node.setAxisLabelVisible(true);
+                node.toggleFocused(datum.id === keyboardFocusId);
                 updateAnnotation(node, datum, context);
             });
 
@@ -1482,6 +1483,7 @@ export class Annotations extends AbstractModuleInstance {
                 id: datum.id,
                 label: describeAnnotation(datum, context),
                 bbox,
+                rotatedBox: node.getRotatedFocusBox(),
                 expanded: index === active,
                 selected: index === active,
             });
@@ -1520,9 +1522,10 @@ export class Annotations extends AbstractModuleInstance {
         return this.annotationData.findIndex((datum) => datum.id === id);
     }
 
-    /** Pans an annotation that the keyboard focuses into view, as keyboard navigation of the series does. */
+    /** Shows the focus on an annotation, and pans it into view as keyboard navigation of the series does. */
     private onKeyboardFocus(id: string) {
         this.keyboardFocusId = id;
+        this.update();
         const context = this.getAnnotationContext();
         const node = this.annotations.at(this.findIndexById(id));
         if (context == null || node == null) return;
@@ -1541,8 +1544,10 @@ export class Annotations extends AbstractModuleInstance {
     private onKeyboardBlur() {
         // Chrome also blurs a removed or hidden item, so let `reconcileKeyboardFocus()` move the focus on first.
         queueMicrotask(() => {
+            if (this.keyboardFocusId == null) return;
             if (this.domProxy.containsFocus() || this.optionsToolbar.containsFocus()) return;
             this.keyboardFocusId = undefined;
+            this.update();
         });
     }
 

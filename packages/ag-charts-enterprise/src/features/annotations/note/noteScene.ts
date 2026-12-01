@@ -37,6 +37,9 @@ export class NoteScene extends TextualPointScene<NoteDatum> {
     );
 
     private active = false;
+    private hovered = false;
+    // Whether the note draws over other annotations, which the pointer hovering it or its selection earns.
+    private raised = false;
 
     constructor() {
         super();
@@ -204,21 +207,31 @@ export class NoteScene extends TextualPointScene<NoteDatum> {
     override toggleHovered(hovered: boolean, active: boolean, readOnly: boolean | undefined) {
         super.toggleHovered(hovered, active, readOnly);
 
-        const visible = hovered || (active && !readOnly);
-
-        this.label.visible = visible;
-        this.shape.visible = visible;
-
-        this.zIndex = visible ? ZIndexMap.CHART_ANNOTATION_FOCUSED : ZIndexMap.CHART_ANNOTATION;
+        this.hovered = hovered;
+        this.raised = hovered || (active && !readOnly);
+        this.updateTextVisibility();
     }
 
     override toggleActive(active: boolean) {
         super.toggleActive(active);
 
-        this.label.visible = active;
-        this.shape.visible = active;
-
         this.active = active;
+        this.updateTextVisibility();
+    }
+
+    /** A keyboard user sees the text on focus, as a pointer user does on hover. */
+    override toggleFocused(focused: boolean) {
+        if (this.focused === focused) return;
+
+        super.toggleFocused(focused);
+        this.updateTextVisibility();
+    }
+
+    private updateTextVisibility() {
+        const visible = this.active || this.hovered || this.focused;
+        this.label.visible = visible;
+        this.shape.visible = visible;
+        this.zIndex = this.raised || this.focused ? ZIndexMap.CHART_ANNOTATION_FOCUSED : ZIndexMap.CHART_ANNOTATION;
     }
 
     override containsPoint(x: number, y: number) {
