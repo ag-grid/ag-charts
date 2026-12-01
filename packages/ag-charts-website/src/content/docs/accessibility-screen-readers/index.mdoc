@@ -14,19 +14,20 @@ Our accessibility testing has focused on these screen readers.
 
 ## What Is Announced
 
-AG Charts generates announcements for screen readers via a standards-based accessibility implementation based on the currently focused chart element.
+AG Charts generates announcements for screen readers via a standards-based accessibility implementation based on the currently focused chart element. Screen readers follow keyboard focus, so a user moves through the chart with the keys described in [Keyboard Navigation](./accessibility-keyboard-navigation/).
 
 - The chart is announced with a name built from its title and number of series, such as "chart, Fuel Expenditure by Quarter, 3 series".
+- The subtitle and footnote are announced as the chart's description.
 - Each data item, legend item and control has its own name, such as "Diesel, Legend item 2 of 3".
 - Instructions are announced where they are needed, such as "Press Space or Enter to toggle visibility" on a legend item.
-
-Screen readers follow keyboard focus, so a user moves through the chart with the keys described in [Keyboard Navigation](./accessibility-keyboard-navigation/). The focus outline shows for keyboard focus but not for mouse clicks.
-
-All announcement text can be translated or replaced. See [Localisation](./localisation/).
+- The focus outline shows for keyboard focus but not for mouse clicks.
+- All announcement text can be translated or replaced. See [Localisation](./localisation/).
 
 ## Customising ARIA Labels
 
-Set `ariaLabel` to replace the name the chart generates for itself.
+### Chart Name
+
+Set `ariaLabel` to replace the name the chart builds from its title.
 
 ```js format="snippet"
 {
@@ -34,7 +35,12 @@ Set `ariaLabel` to replace the name the chart generates for itself.
 }
 ```
 
-Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`. Set `ariaLabel` on a button that shows only an icon.
+- Screen readers announce this name when focus enters the chart, in place of the name built from the title.
+- The subtitle and footnote are still announced as the chart's description.
+
+### Toolbar Buttons
+
+Set `ariaLabel` on a toolbar button that shows only an icon.
 
 ```js format="snippet"
 {
@@ -49,17 +55,20 @@ Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`. 
 }
 ```
 
+- Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`.
+- The zoom buttons in this snippet show only an icon, so `ariaLabel` gives them a name.
+
 {% note %}
 Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any button that has none of these.
 {% /note %}
 
 ## Announcing Updates
 
-The chart announces loading and no-data messages. It does not announce data updates, since several charts on one page would interrupt each other.
+The chart announces loading and no-data messages. It does not announce data updates, since several charts on one page would interrupt each other. When your application changes the chart, including streaming data into it, announce the change from your application.
 
 {% chartExampleRunner title="Announcing Updates" name="live-announcements" type="generated" /%}
 
-To announce a change, write a message to an `aria-live` region in your application from a chart event, such as `seriesVisibilityChange`, `selectionChange` or `zoom`.
+Write a message to an `aria-live` region from a chart event, such as `seriesVisibilityChange`, `selectionChange` or `zoom`.
 
 ```js format="snippet"
 {
@@ -79,8 +88,6 @@ In this example:
 - Click a legend item, or focus it and press {% kbd "↵ Enter" /%}, to hide or show a series.
 - The `seriesVisibilityChange` listener writes a message such as "Diesel series hidden" to the 'Status' element, which has `aria-live="polite"`.
 - A screen reader announces the message without moving focus.
-
-When your application streams data into a chart, announce the changes it makes in the same way.
 
 ## Large Datasets
 

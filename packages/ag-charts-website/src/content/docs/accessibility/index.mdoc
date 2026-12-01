@@ -37,8 +37,20 @@ The chart does not follow the user's reduced-motion setting. To respect it, disa
 }
 ```
 
-## Conformance Report
+- `animation.enabled` is `false` when the user has asked for reduced motion, so the chart does not animate.
 
-The AG Charts Accessibility Conformance Report (VPAT) reports how the charts meet WCAG, Section 508 and EN 301 549.
+## Web Conformance Guidelines
 
-See [VPAT](./accessibility-vpat/).
+Even if you are not mandated to conform to any particular accessibility standard, it can be helpful to understand the guidelines outlined, as they are generally good practices worth incorporating into your web-based applications.
+
+Currently the most commonly encountered conformance guidelines are:
+
+- {% link href="https://www.ada.gov/" isExternal=true %}ADA{% /link %} - US Department of Justice.
+- {% link href="https://www.section508.gov/" isExternal=true %}Section 508{% /link %} - US federal agencies.
+- {% link href="https://www.w3.org/WAI/standards-guidelines/wcag/" isExternal=true %}WCAG 2.0{% /link %} - Globally accepted standard.
+
+WCAG 2.0 has 3 levels of conformance; A, AA and AAA (in order of conformance).
+
+As meeting WCAG 2.0 level AA guidelines also meets the ADA and Section 508 standards, it is likely that most organisations will want to target this standard.
+
+The AG Charts Accessibility Conformance Report (VPAT) reports how the charts meet WCAG, Section 508 and EN 301 549. See [VPAT](./accessibility-vpat/).

@@ -82,12 +82,11 @@ In this example:
 - The zoom buttons are always shown, so the chart can be zoomed and panned without a pinch or drag.
 - The navigator handles are larger, so they are easier to grab.
 - Use the "Default Theme" button to compare. The zoom buttons only appear when the mouse is over the chart.
-
-To always show the zoom buttons in any theme, set `zoom.buttons.visible` to `'always'`.
+- To always show the zoom buttons in any theme, set `zoom.buttons.visible` to `'always'`.
 
 ## Customising the Accessible Themes
 
-Use an accessible theme as the `baseTheme` of a custom theme to keep its patterns, contrast and control sizes while changing other options.
+Use an accessible theme as the `baseTheme` of a custom theme to change other options.
 
 ```js format="snippet"
 {
@@ -102,4 +101,6 @@ Use an accessible theme as the `baseTheme` of a custom theme to keep its pattern
 }
 ```
 
-Overrides apply on top of the accessible theme. Options that the theme sets, such as series fills, replace its accessible values when overridden. See [Themes](./themes/) for more on custom themes.
+- `baseTheme` keeps the accessible theme's patterns, contrast and control sizes.
+- `overrides` apply on top of the accessible theme. Overriding an option the theme sets, such as a series fill, replaces its accessible value.
+- See [Themes](./themes/) for more on custom themes.

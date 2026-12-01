@@ -7,8 +7,6 @@ AG Charts fully supports keyboard navigation as an element of accessibility, all
 
 ## Moving Around the Chart
 
-{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
-
 {% kbd "⇥ Tab" /%} moves focus between chart components, in this order:
 
 - Title, Subtitle
@@ -35,6 +33,22 @@ When [zoom](./zoom/) is enabled:
 - {% kbd "+" /%} and {% kbd "-" /%} zoom in and out.
 - {% kbd "PgUp" /%}{% kbd "PgDown" /%} pan the chart backward or forward by one page, and focus the first data item in view.
 
+Data items are traversed in the order they are declared, which may not match the visual display. Sort your data in display order so focus moves through the chart as it appears.
+
+{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
+
+This example logs a message to the console when a bar is clicked.
+
+```js format="snippet"
+{
+    listeners: {
+        seriesNodeClick: (e) => {
+            console.log(e.type, e.seriesId, e.datum[e.xKey], e.datum[e.yKey]);
+        },
+    },
+}
+```
+
 In this example:
 
 - Focusing on the top input box and pressing TAB will move focus into the chart.
@@ -44,8 +58,6 @@ In this example:
 - Pressing ESC when a bar is focused hides its tooltip while focus stays on the bar. Moving to another bar shows its tooltip again.
 - Pressing TAB after all the chart components will move focus to the element below the chart.
 - SHIFT+TAB will move focus into, around and out of the chart in reverse order.
-
-Data items are traversed in the order they are declared, which may not match the visual display. Sort your data in display order so focus moves through the chart as it appears.
 
 ## Toolbars and Menus
 
@@ -67,8 +79,6 @@ Data items are traversed in the order they are declared, which may not match the
 
 ## Org Chart
 
-{% chartExampleRunner title="Org Chart Keyboard Navigation" name="keyboard-org-chart" type="generated" /%}
-
 In an [Org Chart](./org-chart/), the arrow keys follow the hierarchy:
 
 - {% kbd "↓" /%} moves to a node's first child, expanding the node if it is collapsed.
@@ -77,17 +87,35 @@ In an [Org Chart](./org-chart/), the arrow keys follow the hierarchy:
 - {% kbd "Alt" /%}+{% kbd "↓" /%} expands the focused node and {% kbd "Alt" /%}+{% kbd "↑" /%} collapses it.
 - {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} expands or collapses the focused node when `node.clickToExpand` is `true`.
 
+[Treemap](./treemap-series/) and [Sunburst](./sunburst-series/) series use the same arrow keys to move between parents, children and siblings.
+
+{% chartExampleRunner title="Org Chart Keyboard Navigation" name="keyboard-org-chart" type="generated" /%}
+
+No configuration is needed to navigate an Org Chart with the keyboard.
+
+```js format="snippet"
+{
+    series: [
+        {
+            type: 'organization',
+            idKey: 'id',
+            parentIdKey: 'parentId',
+            node: {
+                title: { key: 'name' },
+                subtitle: { key: 'job' },
+            },
+        },
+    ],
+}
+```
+
 In this example:
 
 - Focus the input box above the chart and press TAB to move focus to 'Ashley Rivers'.
 - Press DOWN to move to 'Julia Howe', then RIGHT to move between her siblings.
 - Press ALT+UP to collapse a node, and ALT+DOWN to expand it again.
 
-[Treemap](./treemap-series/) and [Sunburst](./sunburst-series/) series use the same arrow keys to move between parents, children and siblings.
-
 ## Annotations
-
-{% chartExampleRunner title="Annotations Keyboard Navigation" name="keyboard-annotations" type="generated" /%}
 
 Drawings and annotations can be created without a pointer:
 
@@ -111,6 +139,18 @@ At any time:
 
 On Mac, use {% kbd "⌘ Cmd"/%} in place of {% kbd "^ Ctrl"/%}.
 
+{% chartExampleRunner title="Annotations Keyboard Navigation" name="keyboard-annotations" type="generated" /%}
+
+Enable [annotations](./annotations/) to show the annotations toolbar.
+
+```js format="snippet"
+{
+    annotations: {
+        enabled: true,
+    },
+}
+```
+
 In this example:
 
 - Focus the input box above the chart and press TAB to move to the annotations toolbar.
@@ -130,8 +170,7 @@ Focus moves between series in the order they are declared. Use the `focusIndex` 
 }
 ```
 
-In this snippet, the line series is focused first, even though the bar series is declared first.
-
+- The line series is focused first, even though the bar series is declared first.
 - Series with a lower `focusIndex` are focused first. Only the relative order matters, so values do not need to be consecutive.
 - Series without a `focusIndex` are focused after those with one, in the order they are declared.
 - Series with the same `focusIndex` are focused in the order they are declared.
