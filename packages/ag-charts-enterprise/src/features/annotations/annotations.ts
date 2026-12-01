@@ -163,6 +163,7 @@ export class Annotations extends AbstractModuleInstance {
 
     private xAxis?: AnnotationAxis;
     private yAxis?: AnnotationAxis;
+    private layoutVersion = 0;
 
     private postUpdateFns: Array<() => void> = [];
     private isRestoringMemento = false;
@@ -894,6 +895,7 @@ export class Annotations extends AbstractModuleInstance {
 
         const seriesRect = event.series.paddedRect;
         this.seriesRect = seriesRect;
+        this.layoutVersion++;
 
         // clip annotations to series padded rect
         this.container.setClipRect(seriesRect);
@@ -1185,6 +1187,7 @@ export class Annotations extends AbstractModuleInstance {
                 axisLabel: { fill: styles.axisLabel?.fill ?? colour },
             });
         }
+        datum.axisLabel.visible = 'always';
         return Object.assign(datum, { value, locked: true, readOnly: true });
     }
 
@@ -1197,6 +1200,7 @@ export class Annotations extends AbstractModuleInstance {
             logger: ctx.logger,
             localeManager: ctx.localeManager,
             seriesRect,
+            layoutVersion: this.layoutVersion,
             isRtl: ctx.domManager.isRtl,
             getVolume: this.getDatumRangeVolume,
             magnet: this.magnetOffset,

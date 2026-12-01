@@ -37,9 +37,12 @@ export function resetAnnotationDatum<Datum extends { id: string }>(datum: Datum,
     return applyAnnotationOptions(datum, options);
 }
 
-export function serialiseAnnotation<T extends { id: string }>(datum: T): Omit<T, 'id'> {
+// Distributes over a union of datums, which `Omit` would collapse to the keys they share.
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
+
+export function serialiseAnnotation<T extends { id: string }>(datum: T): WithoutId<T> {
     const { id: _id, ...options } = datum;
-    return deepClone(options);
+    return deepClone(options) as WithoutId<T>;
 }
 
 export function isWriteable(datum: { locked?: boolean; readOnly?: boolean }) {
