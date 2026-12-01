@@ -20,6 +20,7 @@ Sparkline
 sparklines
 
 # Accessibility
+VPAT
 WCAG
 Voiceover
 

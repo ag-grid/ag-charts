@@ -57,7 +57,7 @@ test.describe('cross-browser', () => {
      * exercises the generic-keyword path this case exists for.
      */
     test('AG-18059 offscreen-layer font face is stable per engine', async ({ page }) => {
-        const { url } = toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla');
+        const { url } = toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla');
         await gotoExample(page, url);
 
         await expectChartScreenshot(page, page.locator(SELECTORS.canvasCenter), 'offscreen-font-face.png');
@@ -117,7 +117,7 @@ test.describe('cross-browser', () => {
      * disagree on the `:focus-visible` heuristic rather than on anything AG Charts controls.
      */
     test('AG-18059 focus-visible drives the focus indicator opacity', async ({ page }) => {
-        const { url } = toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla');
+        const { url } = toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla');
         await gotoExample(page, url);
 
         const indicator = page.locator(SELECTORS.focusIndicator).first();

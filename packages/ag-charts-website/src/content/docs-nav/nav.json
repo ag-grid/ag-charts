@@ -268,11 +268,6 @@
                     "children": [
                         {
                             "type": "item",
-                            "title": "Accessibility",
-                            "path": "accessibility"
-                        },
-                        {
-                            "type": "item",
                             "title": "Localisation",
                             "path": "localisation"
                         },
@@ -350,6 +345,37 @@
                             "title": "Zoom",
                             "path": "zoom",
                             "isEnterprise": true
+                        }
+                    ]
+                },
+                {
+                    "type": "group",
+                    "title": "Accessibility",
+                    "children": [
+                        {
+                            "type": "item",
+                            "title": "Overview",
+                            "path": "accessibility"
+                        },
+                        {
+                            "type": "item",
+                            "title": "Keyboard Navigation",
+                            "path": "accessibility-keyboard-navigation"
+                        },
+                        {
+                            "type": "item",
+                            "title": "Accessible Themes",
+                            "path": "accessibility-themes"
+                        },
+                        {
+                            "type": "item",
+                            "title": "Screen Readers",
+                            "path": "accessibility-screen-readers"
+                        },
+                        {
+                            "type": "item",
+                            "title": "VPAT",
+                            "path": "accessibility-vpat"
                         }
                     ]
                 },

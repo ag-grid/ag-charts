@@ -19,7 +19,7 @@ import {
 test.describe('keyboard-nav', () => {
     setupIntrinsicAssertions(test);
 
-    for (const { framework, url } of toExamplePageUrls('accessibility', 'keyboard-navigation')) {
+    for (const { framework, url } of toExamplePageUrls('accessibility-keyboard-navigation', 'keyboard-navigation')) {
         test.describe(`for ${framework}`, () => {
             test('basic keyboard navigation', async ({ page }) => {
                 await gotoExample(page, url);
@@ -74,7 +74,10 @@ test.describe('keyboard-nav', () => {
     test("CRT-1155 Tab from a datum to that same series' legend item clears item dimming", async ({ page }) => {
         // Unlike 'basic keyboard navigation' above, this stays within the first series so the
         // datum-level -> series-level transition happens on one and the same series.
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
 
         await page.locator('input').first().click();
 
@@ -97,7 +100,10 @@ test.describe('keyboard-nav', () => {
     });
 
     test('Home/End keys', async ({ page }) => {
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
 
         await page.locator('input').first().click();
         await page.keyboard.press('Tab');
@@ -141,7 +147,10 @@ test.describe('keyboard-nav', () => {
     });
 
     test('AG-13051 kbm hover combo', async ({ page }) => {
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
 
         await page.locator('input').first().click();
 
@@ -260,7 +269,10 @@ test.describe('keyboard-nav', () => {
     });
 
     test('AG-13086 series node click / numpad enter', async ({ page }) => {
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
 
         let lastMessage = '';
         page.on('console', (msg) => {
@@ -647,7 +659,10 @@ test.describe('keyboard-nav', () => {
     });
 
     test('AG-13891 pagination buttons aria-disabled', async ({ page }) => {
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
 
         await expect(page.getByText('Previous Legend Page')).toHaveAttribute('aria-disabled', 'true');
         await expect(page.getByText('Next Legend Page')).toHaveAttribute('aria-disabled', 'false');
