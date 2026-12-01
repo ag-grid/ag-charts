@@ -360,6 +360,12 @@ describe('themes.ts', () => {
             expect(themes[name]?.().palette.markerShapes).toEqual(['circle']);
         });
 
+        it.each(cycledMarkerThemes)('%s cycles wye in place of heart', (name) => {
+            const markerShapes = themes[name]?.().palette.markerShapes;
+            expect(markerShapes).toContain('wye');
+            expect(markerShapes).not.toContain('heart');
+        });
+
         it.each(Object.keys(themes) as AgChartThemeName[])('%s defaults palette.lineDashes to solid', (name) => {
             expect(themes[name]?.().palette.lineDashes).toEqual(['solid']);
         });

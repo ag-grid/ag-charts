@@ -21,6 +21,7 @@ export type AgMarkerShape =
     | 'triangle'
     | 'triangle-down'
     | 'hourglass'
+    | 'wye'
     | AgMarkerShapeFn;
 
 /**

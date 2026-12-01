@@ -54,6 +54,7 @@ export const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
             'triangle',
             'triangle-down',
             'hourglass',
+            'wye',
             'line'
         ),
         callback
