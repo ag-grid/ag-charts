@@ -206,24 +206,27 @@ export class ChartCaption implements CaptionLike {
             this.proxyText.addListener('blur', () => this.handleTooltipHide(moduleCtx));
         }
 
+        const textContent = toPlainText(this.text);
         if (this.needsTabStop(moduleCtx)) {
             // Fully interactive (like a regular button).
             this.proxyText.setCursor('pointer');
             this.proxyText.setAriaRole('button');
+            this.proxyText.setAriaLabel(textContent);
             this.proxyText.setTabIndex(0);
         } else if (this.contextMenuOpts.enabled) {
             // Partially interactive (can focused on with the screenreader's Browse-mode)
             this.proxyText.setCursor(undefined);
             this.proxyText.setAriaRole('button');
+            this.proxyText.setAriaLabel(textContent);
             this.proxyText.setTabIndex(-1);
         } else {
             // Non-interactive
             this.proxyText.setCursor(undefined);
             this.proxyText.setAriaRole('presentation');
+            this.proxyText.setAriaLabel(undefined);
             this.proxyText.setTabIndex(undefined);
         }
 
-        const textContent = toPlainText(this.text);
         if (textContent !== this.lastProxyTextContent) {
             this.proxyText.textContent = textContent;
             this.lastProxyTextContent = textContent;
