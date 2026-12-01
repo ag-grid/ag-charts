@@ -2145,6 +2145,33 @@ describe('CartesianAxis', () => {
             for (const text of texts) expect(text).not.toContain('\n');
         });
 
+        it('thins wrapped labels rather than narrowing them onto more lines to clear their neighbours', async () => {
+            const data = Array.from({ length: 36 }, (_, i) => ({
+                key: `${2022 + Math.floor(i / 12)}|${new Date(Date.UTC(2022, i)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}`,
+                revenue: 12000 + ((i * 370) % 1900),
+            }));
+            chart = await createChart({
+                data,
+                axes: {
+                    x: {
+                        type: 'category',
+                        position: 'bottom',
+                        label: {
+                            maxWidth: 60,
+                            formatter: ({ value }: { value: string }) => value.replace('|', ' > '),
+                        },
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'key', yKey: 'revenue' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts.length).toBeGreaterThan(1);
+            expect(texts.filter((text) => text.includes('…') || !/^\d{4} >\n\w+$/.test(text))).toEqual([]);
+            await compare('category-axis-wrapped-labels-thinned-not-narrowed');
+        });
+
         it('still turns to a later rotation when labels are always shown', async () => {
             const departments = Array.from({ length: 12 }, (_, i) => `Department ${i + 1}`);
             chart = await createChart({

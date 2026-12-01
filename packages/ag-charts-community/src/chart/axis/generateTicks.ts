@@ -200,6 +200,21 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined
         );
     };
+    // Turned labels truncated to clear their neighbours go on one line where that shows every label; where labels are
+    // thinned anyway, wrapped ones are kept whole rather than narrowed onto more lines.
+    let firstCandidate: TickData | undefined;
+    const truncatableTicks = (candidate: TickData, ticks: TickDatum[]) => {
+        if (Math.cos(configuredRotation + labelFrame(lastRotationIndex).rotation) >= 1 - 1e-9) return ticks;
+        const labelled = (tick: TickDatum) => !tick.isPrimary && tick.tickLabel != null;
+        if (candidate === firstCandidate) {
+            return ticks.map((tick) =>
+                labelled(tick)
+                    ? fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { wrapping: 'never' })
+                    : tick
+            );
+        }
+        return ticks.some((tick) => labelled(tick) && toPlainText(tick.tickLabel).includes('\n')) ? undefined : ticks;
+    };
     // A label clears a colliding neighbour once its text is shorter than their distance apart, seen along the text.
     const clearNeighbours = (ticks: TickDatum[]) => {
         const { rotation } = labelFrame(lastRotationIndex);
@@ -238,7 +253,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             let tickData = candidate;
             if (rotationIndex > lastRotationIndex) {
                 tickData = fitAt(candidate, lastRotationIndex).tickData;
-                const cleared = clearNeighbours(tickData.ticks);
+                const truncatable = truncatableTicks(candidate, tickData.ticks);
+                const cleared = truncatable == null ? undefined : clearNeighbours(truncatable);
                 if (cleared == null) {
                     // Labels truncated past readability are thinned instead.
                     fit = { tickData, droppedChars: Infinity, overlaps: true, overlapCount: Infinity };
@@ -339,6 +355,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
                 // A step the scale rejected leaves automatic ticks, which the search can still thin.
                 const pinned = fixedInterval && !next.intervalIgnored;
                 if (pinned && ContinuousScale.is(options.scale)) domainLimit ??= tickData.niceDomain;
+                firstCandidate ??= tickData;
                 return { candidate: tickData, pinned };
             }
         },

@@ -1150,7 +1150,7 @@ describe('Scrolled category axis with long rotated labels', () => {
     const dateLabel = (date: Date) =>
         `${WEEKDAYS[date.getUTCDay()]} ${MONTHS[date.getUTCMonth()]} 01 ${date.getUTCFullYear()} 00:00:00 GMT+0000 (Coordinated Universal Time)`;
 
-    it('truncates the first label at the chart edge on a single line', async () => {
+    it('shows every label on a single line, truncating rather than thinning wrapped labels', async () => {
         const data = Array.from({ length: 81 }, (_, i) => ({
             date: dateLabel(new Date(Date.UTC(2004, 3 + i, 1))),
             modern: 300_000 + ((i * 37_123) % 220_000),
@@ -1169,8 +1169,11 @@ describe('Scrolled category axis with long rotated labels', () => {
 
         const texts = getAxisLabelTexts(proxy, 'bottom');
         expect(texts.length).toBeGreaterThan(1);
+        expect(texts.map((text) => text.slice(0, 7))).toEqual(
+            data.slice(0, texts.length).map((d) => d.date.slice(0, 7))
+        );
+        expect(texts.filter((text) => text.includes('\n'))).toEqual([]);
         expect(texts[0].endsWith('…')).toBe(true);
-        expect(texts[0]).not.toContain('\n');
         await compareImageSnapshot(proxy, ctx, {
             ...IMAGE_SNAPSHOT_DEFAULTS,
             customSnapshotIdentifier: 'scrolled-category-axis-long-rotated-labels',
