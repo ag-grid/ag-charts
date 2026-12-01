@@ -158,6 +158,8 @@ export class Annotations extends AbstractModuleInstance {
     private movingId?: string;
     /** The annotation whose list item, keyboard-opened toolbar or mover the keyboard is on, if any. */
     private keyboardFocusId?: string;
+    /** The annotation that the keyboard created, which starts moving once drawn, or once its text is entered. */
+    private keyboardCreatedId?: string;
 
     private xAxis?: AnnotationAxis;
     private yAxis?: AnnotationAxis;
@@ -477,6 +479,7 @@ export class Annotations extends AbstractModuleInstance {
 
             hideTextInput: () => {
                 this.textInput.hide();
+                this.keyboardCreatedId = undefined;
             },
 
             updateTextInputColor: (color: string) => {
@@ -494,9 +497,17 @@ export class Annotations extends AbstractModuleInstance {
 
             showAnnotationOptions: (active: number) => {
                 const node = this.annotations.at(active) as AnnotationSceneUnion;
-                if (node == null || isEphemeralType(this.annotationData.at(active))) return;
+                const datum = this.annotationData.at(active);
+                if (node == null || datum == null || isEphemeralType(datum)) return;
 
-                this.optionsToolbar.updateButtons(this.annotationData.at(active)!);
+                // A text annotation starts moving once its text is entered instead.
+                if (datum.id === this.keyboardCreatedId && !isTextType(datum)) {
+                    this.keyboardCreatedId = undefined;
+                    this.startMoveOnceListed(datum.id);
+                    return;
+                }
+
+                this.optionsToolbar.updateButtons(datum);
                 this.optionsToolbar.show();
                 this.optionsToolbar.setAnchorScene(node);
             },
@@ -1364,7 +1375,9 @@ export class Annotations extends AbstractModuleInstance {
         const label = getAnnotationLabel(type);
         if (label != null) seriesWidget.swapChain.update(this.ctx.localeManager.t(label));
 
+        const created = this.annotationData.length;
         this.state.transition('create', { points });
+        this.keyboardCreatedId = this.annotationData.length > created ? this.annotationData.at(-1)?.id : undefined;
         this.update();
     }
 
@@ -1387,7 +1400,13 @@ export class Annotations extends AbstractModuleInstance {
         const textInputValue = this.textInput.getValue();
         const bbox = this.textInput.getBBox();
 
+        const createdId = this.keyboardCreatedId;
         state.transition('textInput', { key, shiftKey, textInputValue, bbox, context });
+
+        // Entering the text keeps the annotation, while Escape or empty text deletes it, leaving nothing to move.
+        if (createdId != null && !this.textInput.isVisible() && this.findIndexById(createdId) >= 0) {
+            this.startMoveOnceListed(createdId);
+        }
     }
 
     private onKeyDown(event: KeyboardWidgetEvent<'keydown'>) {
@@ -1596,6 +1615,25 @@ export class Annotations extends AbstractModuleInstance {
         this.cancel();
         this.reset();
         this.domProxy.focus(datum.id);
+    }
+
+    /**
+     * Selects a just-created annotation as the keyboard does and starts moving it, once the next update lists it. A
+     * move ends on the toolbar's Move button, so without the toolbar the annotation is left as a pointer creates it.
+     */
+    private startMoveOnceListed(id: string) {
+        if (!this.optionsToolbar.isEnabled()) return;
+
+        this.postUpdateFns.push(() => {
+            const index = this.findIndexById(id);
+            if (index < 0) return;
+
+            const wasActive = this.state.getActive() === index;
+            this.state.transition('selectWithKeyboard', index);
+            if (wasActive) this.showOptionsToolbar(index);
+            this.startMove();
+        });
+        this.update();
     }
 
     private startMove() {
