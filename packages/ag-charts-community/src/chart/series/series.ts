@@ -207,6 +207,9 @@ const HOVER_GLOW = { glow: { enabled: true } };
 /** What `resolveInPlaceCopy` returns, in place of a `HighlightState`, for the in-place copy of the hovered item. */
 const HOVERED_IN_PLACE = -1;
 
+/** The hovered item, and the highlight `size` its highlight-layer copy is drawn at. */
+export type InPlaceHide = { datumIndex: DatumIndex; size: number };
+
 export type SeriesNodeDataContext<S = SeriesNodeDatum, L = S> = {
     itemId: string;
     nodeData: S[];
@@ -1093,7 +1096,8 @@ export abstract class Series<
         const previousHighlightState = this.getHighlightState(previousHighlightedDatum);
 
         // Exact picks include the highlight layer's copy when it is drawn at a highlight `size`.
-        if (this.hasHighlightedItemSize()) {
+        const hasHighlightedItemSize = this.hasHighlightedItemSize();
+        if (hasHighlightedItemSize) {
             this._pickNodeCache.clear();
         }
 
@@ -1105,9 +1109,9 @@ export abstract class Series<
 
         // The in-place copies that cast the bucket or drop their glow change with the hovered item, or its shared category.
         const hasItemShadow = this.getItemShadowBucket() != null;
-        const hoveredCastSwapped =
-            (this.hasGlowIn(HighlightState.OtherItem) || hasItemShadow) &&
+        const hoveredItemChanged =
             this.getRedrawnDatumIndex(previousHighlightedDatum) !== this.getRedrawnDatumIndex(currentHighlightedDatum);
+        const hoveredCastSwapped = (this.hasGlowIn(HighlightState.OtherItem) || hasItemShadow) && hoveredItemChanged;
         const sharedMatchChanged =
             this.getSharedCategoryMatch(currentHighlightedDatum) !==
             this.getSharedCategoryMatch(previousHighlightedDatum);
@@ -1127,6 +1131,8 @@ export abstract class Series<
         // A bucket shadow is cast by more than the hovered item, so it redraws them all.
         const redrawsHoveredOnly =
             hoveredCastSwapped && !sharedCastSwapped && !hasItemShadow && this.redrawsHighlightedItemsOnly();
+        // The hovered item's in-place copy is hidden under a smaller highlight-layer copy: see `getInPlaceHide`.
+        const swapsHiddenInPlace = hasHighlightedItemSize && hoveredItemChanged && this.redrawsHighlightedItemsOnly();
 
         const { highlight } = this.options;
 
@@ -1142,7 +1148,7 @@ export abstract class Series<
 
         if (this.hasChangesOnHighlight) {
             this.highlightRedraw = true;
-        } else if (redrawsHoveredOnly && this.highlightRedraw !== true) {
+        } else if ((redrawsHoveredOnly || swapsHiddenInPlace) && this.highlightRedraw !== true) {
             const indices = this.highlightRedraw instanceof Set ? this.highlightRedraw : new Set<DatumIndex>();
             this.addHighlightedIndices(indices, previousHighlightedDatum);
             this.addHighlightedIndices(indices, currentHighlightedDatum);
@@ -1464,6 +1470,20 @@ export abstract class Series<
             this.getRedrawnIndex(highlightedDatum) === datumIndex &&
             this.resolveInPlaceCopy(highlightedDatum, datumIndex, highlightState, legendItemValues) === HOVERED_IN_PLACE
         );
+    }
+
+    /**
+     * The hovered item and the highlight `size` of its highlight-layer copy, for this series' in-place pass to hide that
+     * item's copy where it is drawn larger, as it would otherwise show around the smaller copy. Read once per pass.
+     */
+    protected getInPlaceHide(isHighlight: boolean): InPlaceHide | undefined {
+        if (isHighlight) return;
+        const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
+        if (highlightedDatum?.series !== this || !this.isHighlightEnabled()) return;
+        const { size } = this.getHighlightStyle(true, undefined, HighlightState.Item) as { size?: number };
+        if (size == null) return;
+        const datumIndex = this.getRedrawnIndex(highlightedDatum);
+        return datumIndex == null ? undefined : { datumIndex, size };
     }
 
     private resolveCascadedShadow(
@@ -2487,8 +2507,10 @@ export abstract class Series<
             datumIndex?: DatumIndex;
             /** The marker's highlight state when the caller has already resolved it. */
             highlightState?: HighlightState;
+            /** From `getInPlaceHide`: hides the hovered item's in-place copy where it is drawn larger. */
+            inPlaceHide?: InPlaceHide;
         }
-    ) {
+    ): boolean {
         const { shape, size = 0, strokeWidth = 0 } = style;
         const { applyPosition = true, crossFilterSelected = true, hideWithSize0, pickInflation = 0 } = opts;
         const { shadow: itemShadow, glow: itemGlow } = style as AgItemShadowStyle;
@@ -2512,17 +2534,28 @@ export abstract class Series<
             this.visible &&
             (hideWithSize0 || (this.visible && size > 0 && point && !Number.isNaN(point.x) && !Number.isNaN(point.y)));
 
+        const { inPlaceHide } = opts;
+        // Hidden by opacity rather than `visible`, so that exact picking still hits the hovered item there.
+        const hidden =
+            inPlaceHide != null &&
+            opts.datumIndex === inPlaceHide.datumIndex &&
+            size > inPlaceHide.size &&
+            this.isHoveredInPlace(opts.datumIndex, opts.highlightState);
+
         markerNode.setStyleProperties(style, fillBBox);
         const supported = isSupportedMarkerShape(shape);
-        markerNode.fillShadow = shadow?.enabled && supported ? shadow : undefined;
-        markerNode.fillGlow = glow?.enabled && supported ? glow : undefined;
+        markerNode.fillShadow = shadow?.enabled && supported && !hidden ? shadow : undefined;
+        markerNode.fillGlow = glow?.enabled && supported && !hidden ? glow : undefined;
         markerNode.setVisibilityAndPosition(!!visible, shape!, size, applyPosition ? point : undefined);
         // The floor covers the highlight states; `style` covers this datum's own stroke, including an
         // `itemStyler`'s. The guard is exact, as `markerStrokePickInflation` never exceeds `sw / 2`.
         markerNode.pickInflation =
             strokeWidth > pickInflation * 2 ? Math.max(pickInflation, markerStrokePickInflation(style)) : pickInflation;
 
-        if (!crossFilterSelected) {
+        if (hidden) {
+            markerNode.fillOpacity = 0;
+            markerNode.strokeOpacity = 0;
+        } else if (!crossFilterSelected) {
             markerNode.fillOpacity *= CROSS_FILTER_MARKER_FILL_OPACITY_FACTOR;
             markerNode.strokeOpacity *= CROSS_FILTER_MARKER_STROKE_OPACITY_FACTOR;
         }
@@ -2537,6 +2570,8 @@ export abstract class Series<
             const bb = markerNode.getBBox();
             this.applyFocusSize(bb, style, point);
         }
+
+        return hidden;
     }
 
     public applyFocusSize(markerBBox: BBox, style: NormalisedSeriesMarkerStyle, point: SizedPoint | undefined) {

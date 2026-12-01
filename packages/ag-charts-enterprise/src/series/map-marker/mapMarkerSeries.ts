@@ -1065,6 +1065,7 @@ export class MapMarkerSeries
         let labelMarkersChanged = false;
         const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
         drawnStyles?.clear();
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         markerSelection.each((marker, markerDatum) => {
             const { datum, point, label } = markerDatum;
@@ -1078,6 +1079,12 @@ export class MapMarkerSeries
             marker.size = style.size;
 
             marker.setStyleProperties(style, fillBBox);
+            // Keyed on the node datum: the points of a multi-point geometry share a datum, and only this one is redrawn.
+            const hidden = inPlaceHide != null && markerDatum === highlightedDatum && style.size > inPlaceHide.size;
+            if (hidden) {
+                marker.fillOpacity = 0;
+                marker.strokeOpacity = 0;
+            }
             const castState = this.getItemCastState(activeHighlight, isHighlight, markerDatum.datumIndex);
             const shadow = this.resolveItemShadow(
                 this.options.shadow,
@@ -1098,8 +1105,8 @@ export class MapMarkerSeries
                 style.glow
             );
             const supported = isSupportedMarkerShape(style.shape);
-            marker.fillShadow = shadow?.enabled && supported ? shadow : undefined;
-            marker.fillGlow = glow?.enabled && supported ? glow : undefined;
+            marker.fillShadow = shadow?.enabled && supported && !hidden ? shadow : undefined;
+            marker.fillGlow = glow?.enabled && supported && !hidden ? glow : undefined;
 
             marker.x = point.x;
             marker.y = point.y;
