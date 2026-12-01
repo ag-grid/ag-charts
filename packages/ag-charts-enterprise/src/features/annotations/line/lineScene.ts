@@ -113,6 +113,10 @@ export class LineScene extends StartEndScene<LineTypeDatum> {
         applySceneNodeTopCenterAnchor(this.line, this.anchor, coords);
     }
 
+    override getRotatedFocusBox() {
+        return this.fitRotatedFocusBox([this.line], [this.text], [this.endCap]);
+    }
+
     override containsPoint(x: number, y: number) {
         const { line, text } = this;
         return super.containsPoint(x, y) || line.isPointInPath(x, y) || Boolean(text?.containsPoint(x, y));

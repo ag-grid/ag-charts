@@ -37,6 +37,8 @@ const THEMES: Record<AgChartThemeName, boolean> = {
     'ag-financial-dark': false,
     'ag-accessible': true,
     'ag-accessible-dark': true,
+    'ag-accessible-financial': false,
+    'ag-accessible-financial-dark': false,
 };
 
 export default async function (options: ExecutorOptions, ctx: ExecutorContext) {
