@@ -1480,7 +1480,7 @@ export abstract class Series<
         if (isHighlight) return;
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
         if (highlightedDatum?.series !== this || !this.isHighlightEnabled()) return;
-        const { size } = this.getHighlightStyle(true, undefined, HighlightState.Item) as { size?: number };
+        const size = this.getHighlightedItemSize();
         if (size == null) return;
         const datumIndex = this.getRedrawnIndex(highlightedDatum);
         return datumIndex == null ? undefined : { datumIndex, size };
@@ -1921,8 +1921,12 @@ export abstract class Series<
 
     /** Whether the highlighted item is drawn at a highlight `size`, which only marker-based series accept. */
     private hasHighlightedItemSize(): boolean {
+        return this.getHighlightedItemSize() != null;
+    }
+
+    private getHighlightedItemSize(): number | undefined {
         const { size } = this.getHighlightStyle(true, undefined, HighlightState.Item) as { size?: number };
-        return size != null;
+        return size;
     }
 
     /**
