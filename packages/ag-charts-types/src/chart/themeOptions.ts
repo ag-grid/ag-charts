@@ -66,7 +66,9 @@ export type AgChartThemeName =
     | 'ag-financial'
     | 'ag-financial-dark'
     | 'ag-accessible'
-    | 'ag-accessible-dark';
+    | 'ag-accessible-dark'
+    | 'ag-accessible-financial'
+    | 'ag-accessible-financial-dark';
 
 export interface AgPaletteColors {
     /** The fill colour for the palette. A colour string, or a gradient object. */

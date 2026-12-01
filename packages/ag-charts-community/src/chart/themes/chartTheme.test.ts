@@ -524,6 +524,8 @@ describe('ChartTheme', () => {
             ['ag-financial-dark', true, 'overlay', 'left'],
             ['ag-accessible', false, 'block', 'center'],
             ['ag-accessible-dark', true, 'block', 'center'],
+            ['ag-accessible-financial', false, 'overlay', 'left'],
+            ['ag-accessible-financial-dark', true, 'overlay', 'left'],
         ] as const)(
             'resolves the dark styling scope and caption defaults for %s',
             async (theme, isDark, layoutStyle, textAlign) => {

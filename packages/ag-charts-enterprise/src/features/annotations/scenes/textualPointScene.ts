@@ -71,13 +71,18 @@ export abstract class TextualPointScene<Datum extends TextualPointDatum> extends
 
     override containsPoint(x: number, y: number) {
         const { label } = this;
-        return super.containsPoint(x, y) || (label.visible && label.containsPoint(x, y));
+        return super.containsPoint(x, y) || (this.isTextPointerTarget() && label.containsPoint(x, y));
     }
 
     override getNodeAtCoords(x: number, y: number): string | undefined {
-        if (this.label.visible && this.label.containsPoint(x, y)) return 'text';
+        if (this.isTextPointerTarget() && this.label.containsPoint(x, y)) return 'text';
 
         return super.getNodeAtCoords(x, y);
+    }
+
+    /** Whether the pointer can hover and click the text. */
+    protected isTextPointerTarget() {
+        return this.label.visible;
     }
 
     public getTextInputLayout(datum: TextualPointDatum, context: AnnotationContext): TextInputLayout {
