@@ -858,6 +858,49 @@ describe('series label fit', () => {
         expect(someTruncated(texts)).toBe(true);
     });
 
+    it.each([
+        { size: 28, threshold: 0 },
+        { size: 7, threshold: -8 },
+    ])(
+        'hides an inside label rather than drawing a bare ellipsis (size $size, threshold $threshold)',
+        async ({ size, threshold }) => {
+            await render({
+                data: [{ x: 1, y: 1, name: 'Tokyo' }],
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'name',
+                        size,
+                        label: { enabled: true, placement: 'inside', collision: { threshold } },
+                    },
+                ],
+            });
+            expect(labelTexts()).toEqual(['']);
+        }
+    );
+
+    it.each([-12, -14, -16])(
+        'keeps an inside label whole as a negative threshold %i lets it spill further past its marker',
+        async (threshold) => {
+            await render({
+                data: [{ x: 1, y: 1, name: 'Dhaka' }],
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'name',
+                        size: 80,
+                        label: { enabled: true, placement: 'inside', collision: { threshold } },
+                    },
+                ],
+            });
+            expect(labelTexts()).toEqual(['Dhaka']);
+        }
+    );
+
     it('scales an inside label to a complex (heart) marker across data-driven sizes', async () => {
         // Bubble derives each marker's diameter from the size scale, so the fit is per-datum.
         const heartData = [

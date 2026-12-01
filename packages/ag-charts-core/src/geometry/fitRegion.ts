@@ -285,6 +285,9 @@ function maskSpanAt(
     top: number,
     bottom: number
 ): readonly [number, number] {
+    // A negative inset deeper than half the band inverts it: the label may spill that far, so only the
+    // row under its middle bounds it.
+    if (top > bottom) top = bottom = (top + bottom) / 2;
     const rows = mask.rows;
     const rowTop = mask.top * scale;
     const rowHeight = mask.rowHeight * scale;
