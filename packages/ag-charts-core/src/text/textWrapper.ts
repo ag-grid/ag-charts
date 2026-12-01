@@ -2319,9 +2319,14 @@ function wrapBlockGroup(
 
     // Row height is max(stripHeight, textColumnHeight); strip images are already filtered to maxHeight.
     const innerOptions = { ...options, maxWidth: innerMaxWidth, maxHeight: Math.max(0, maxHeight) };
-    let innerResult = wrapBlockTextColumn(segments, innerOptions, allKeep, lines);
-    if (Number.isFinite(maxHeight) && segments.some(isBlockImage)) {
-        innerResult = dropHoistedBlockImages(strip, segments, innerResult, innerOptions, allKeep, lines);
+    const innerResult = wrapBlockTextColumn(segments, innerOptions, allKeep, lines);
+    if (
+        Number.isFinite(maxHeight) &&
+        segments.some(isBlockImage) &&
+        measureTextSegments([...strip, ...innerResult], options.font).height > maxHeight
+    ) {
+        const refit = refitWithoutHoistedOverflow(blockImages, segments, options, run, lines);
+        if (refit) return refit;
     }
 
     // A sub-character `innerMaxWidth` can emit an orphan wider than the column, pushing the strip past the tile edge.
@@ -2340,26 +2345,27 @@ function wrapBlockGroup(
 
 /**
  * A block image the column wraps to a line start opens a row of its own below the strip, which the column's own
- * height does not count, so block images drop right-to-left ('hide' first) until the whole row fits `maxHeight`.
+ * height does not count, so content drops right-to-left until the whole row fits `maxHeight`: 'hide' block images,
+ * then trailing text while a 'keep' block image remains, then 'keep' block images.
  */
-function dropHoistedBlockImages(
-    strip: MeasuredImageSegment[],
+function refitWithoutHoistedOverflow(
+    blockImages: ImageSegment[],
     segments: NormalisedContentSegment[],
-    column: MeasuredSegment[],
-    innerOptions: WrapOptions,
-    allKeep: boolean,
+    options: WrapOptions,
+    run: TextRun,
     lines: FitLines
-): MeasuredSegment[] {
-    const maxHeight = innerOptions.maxHeight ?? Infinity;
+): MeasuredSegment[] | undefined {
     const working = segments.slice();
-    const overflows = () => measureTextSegments([...strip, ...column], innerOptions.font).height > maxHeight;
-    const drop = () =>
+    const dropped =
         dropLastMatching(working, isBlockImageWithStrategy('hide')) ||
+        (working.some(isBlockImageWithStrategy('keep')) && dropLastMatching(working, isText)) ||
         dropLastMatching(working, isBlockImageWithStrategy('keep'));
-    while (overflows() && drop()) {
-        column = wrapBlockTextColumn(working, innerOptions, allKeep, lines);
-    }
-    return column;
+    if (!dropped) return undefined;
+    // Block images left leading the column once the text before them drops join the strip.
+    let joining = 0;
+    while (joining < working.length && isBlockImage(working[joining])) joining++;
+    const strip = [...blockImages, ...(working.splice(0, joining) as ImageSegment[])];
+    return wrapBlockGroup(strip, working, options, run, lines);
 }
 
 const isBlockImage = (s: NormalisedContentSegment): boolean => s.type === 'image' && s.block === true;

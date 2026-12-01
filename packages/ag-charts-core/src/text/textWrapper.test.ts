@@ -1241,13 +1241,16 @@ describe('wrapTextSegments — block-leading image', () => {
         expect(markers[1].blockRowSpan).toBe(1);
     });
 
-    it('drops a trailing block image that wrapping would hoist into a row below maxHeight', () => {
+    it.each([
+        { strategy: 'hide', urls: ['lead'], text: 'Shop' },
+        { strategy: 'keep', urls: ['lead', 'trail'], text: '' },
+    ] as const)('fits a $strategy trailing block image that wrapping would hoist below maxHeight', (c) => {
         // The column (110 - 40 - 4 = 66px) wraps the trailing image under 'Shop', where it opens a 40px row of its
-        // own: 40 + 40 = 80px, over the 70px room.
+        // own: 40 + 40 = 80px, over the 70px room. A 'keep' image outranks the text, so the text goes instead.
         const segments: ContentSegment[] = [
             image('lead', { width: 40, height: 40, block: true }),
             text('Shop'),
-            image('trail', { width: 40, height: 40, block: true }),
+            image('trail', { width: 40, height: 40, block: true, overflowStrategy: c.strategy }),
         ];
         const result = wrapTextSegments(segments, {
             font: baseFont,
@@ -1257,8 +1260,8 @@ describe('wrapTextSegments — block-leading image', () => {
             overflow: 'ellipsis',
         });
 
-        expect(imageUrls(result)).toEqual(['https://example.com/lead.png']);
-        expect(textOf(result)).toBe('Shop');
+        expect(imageUrls(result)).toEqual(c.urls.map((url) => `https://example.com/${url}.png`));
+        expect(textOf(result)).toBe(c.text);
         expect(measureTextSegments(result, baseFont).height).toBeLessThanOrEqual(70);
     });
 

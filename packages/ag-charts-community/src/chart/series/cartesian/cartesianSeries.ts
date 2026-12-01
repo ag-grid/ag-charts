@@ -856,8 +856,12 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         }
     }
 
-    /** Paint position of each datum's node by `datumIndex`: nodes are painted in creation order, not datum order. */
-    protected datumPaintOrder(): Map<number, number> {
+    /**
+     * Paint position of each datum's node by `datumIndex`: nodes are painted in creation order, not datum order.
+     * Only the series' own placed labels read it, so it is skipped without them.
+     */
+    protected datumPaintOrder(): Map<number, number> | undefined {
+        if (!this.usesPlacedLabels || !this.isLabelEnabled()) return undefined;
         const order = new Map<number, number>();
         const selection = this.datumSelection;
         for (const node of selection.nodes()) {

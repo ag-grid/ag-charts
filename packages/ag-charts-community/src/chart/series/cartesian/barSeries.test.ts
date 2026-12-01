@@ -4989,13 +4989,16 @@ describe('BarSeries', () => {
     });
 
     describe('getLabelObstacles', () => {
-        it('contributes a shape rect obstacle per bar', async () => {
+        it.each([
+            { labels: 'off', enabled: false, paintOrder: undefined },
+            { labels: 'placed', enabled: true, paintOrder: expect.any(Number) },
+        ])('contributes a shape rect obstacle per bar with labels $labels', async ({ enabled, paintOrder }) => {
             const options: AgChartOptions = {
                 data: [
                     { x: 'A', y: 3 },
                     { x: 'B', y: 5 },
                 ],
-                series: [{ id: 'bars', type: 'bar', xKey: 'x', yKey: 'y' }],
+                series: [{ id: 'bars', type: 'bar', xKey: 'x', yKey: 'y', label: { enabled } }],
             };
             chart = await createChart(options);
 
@@ -5010,7 +5013,7 @@ describe('BarSeries', () => {
                     category: 'shape',
                     sourceId: 'bars',
                     entityIndex: datumIndex,
-                    paintOrder: expect.any(Number),
+                    paintOrder,
                 }))
             );
         });
