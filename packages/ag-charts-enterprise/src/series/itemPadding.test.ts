@@ -12,6 +12,7 @@ import {
     compareImageSnapshot,
     expectWarningsCalls,
     getSeriesOptions,
+    getSeriesSelectionNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -1201,6 +1202,51 @@ describe('itemPadding', () => {
         it.each(statesOf(RESIZED))('places $name labels as at rest when $state restyles their markers', (c) =>
             expectLabelsAtRest(c)
         );
+
+        it.each([
+            { name: 'scatter', sizeKey: 'size' },
+            { name: 'bubble', sizeKey: 'minSize' },
+        ])('draws $name markers at the selection size its series styler gives them', async ({ name, sizeKey }) => {
+            const options = markerCase(name, squareMarker)(seriesStyledSize(sizeKey).selection);
+            const instance = await render(options);
+            const resting = drawnLayout();
+
+            await actAtLabel(drawnLabels(chart!)[0], clickAction);
+            await instance.updateDelta({ data: [...options.data!] });
+            await waitForChartStability(chart!);
+
+            expect(drawnLayout()).toEqual(resting);
+            const sizes = getSeriesSelectionNodes<Shape & { size: number }>(chart!, 'datumSelection').map(
+                (m) => m.size
+            );
+            expect(sizes.length).toBeGreaterThan(0);
+            expect(Math.min(...sizes)).toBeGreaterThanOrEqual(90);
+        });
+
+        it('places line labels against the series marker once a stroke styler is removed from many points', async () => {
+            // Past the animatable row count the series reuses its label datums; rows without `y` draw nothing.
+            const data = Array.from({ length: 1200 }, (_, i) => (i < 3 ? { x: i + 1, y: 30 } : { x: 4 }));
+            const lineWith = (style: object) =>
+                cartesian(
+                    {
+                        type: 'line',
+                        xKey: 'x',
+                        yKey: 'y',
+                        marker: { size: 30, shape: 'square', stroke: 'black', strokeWidth: 2, ...style },
+                        label: { enabled: true, placement: 'top', formatter: () => 'A' },
+                    },
+                    data
+                );
+            const plain = lineWith({});
+            await render(plain);
+            const unstyled = drawnLayout();
+            const styled = await render(lineWith({ itemStyler: () => ({ strokeWidth: 3 * depth }) }));
+            expect(drawnLayout()).not.toEqual(unstyled);
+
+            await styled.updateDelta({ series: plain.series });
+            await waitForChartStability(chart!);
+            expect(drawnLayout()).toEqual(unstyled);
+        });
 
         it('keeps an end-anchored label past an inner whisker when a state stroke stays shallower than it', async () => {
             const options = cartesian(

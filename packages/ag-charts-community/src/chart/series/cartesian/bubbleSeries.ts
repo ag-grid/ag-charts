@@ -258,6 +258,7 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     markerShape?: AgMarkerShape;
     markerStrokeWidth?: number;
     markerRestyled?: boolean;
+    styledMarkerStrokeWidth?: number;
     readonly placement: LabelPlacement;
     readonly anchor: Point;
     readonly insideOffset: Point | undefined;
@@ -268,6 +269,8 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     readonly count: number;
     readonly dilation: number;
     readonly area: number;
+    /** `point.size` as at rest, which places the label when a state's series styler resizes the marker. */
+    readonly restingSize: number;
     // WARNING: internal cross-filtering state, unrelated to the public data-selection API. Do not use.
     readonly crossFilterSelected: boolean | undefined;
     style?: NormalisedSeriesMarkerStyle;
@@ -308,6 +311,7 @@ interface BubbleSeriesNodeDatumContext extends CartesianMarkerLikeContext<Bubble
 
     // Additional scale (size is BubbleSeries-specific)
     readonly sizeScale: ContinuousScale<AgNumericValue>;
+    readonly restingSizeScale: ContinuousScale<AgNumericValue>;
     readonly sizeMode: AgMarkerSizeMode;
 
     // Property lookups (BubbleSeries-specific)
@@ -373,11 +377,26 @@ interface PreparedBubbleNodeDatumState {
 
     // Marker sizing
     markerSize: number;
+    restingMarkerSize: number;
 
     // Aggregation values
     count: number;
     dilation: number;
     area: number;
+}
+
+function scaledMarkerSize(
+    scale: ContinuousScale<AgNumericValue>,
+    sizeValue: AgNumericValue | undefined,
+    sizeMode: AgMarkerSizeMode
+) {
+    const [min, max] = scale.range;
+    return sizeValue == null ? min : applySizeMode(scale.convertClamped(sizeValue), min, max, sizeMode);
+}
+
+/** `minSize` is authoritative: raises the upper bound to it when a smaller `maxSize` would invert the range. */
+function sizeRangeOf({ size, maxSize }: { size: number; maxSize: number }): [number, number] {
+    return [size, Math.max(size, maxSize)];
 }
 
 function ascending([v0, v1]: [number, number]): [number, number] {
@@ -456,6 +475,7 @@ export abstract class BubbleScatterSeries<
     private nodeDatumContext: BubbleSeriesNodeDatumContext | undefined = undefined;
 
     private readonly sizeScale = new LinearScale();
+    private readonly restingSizeScale = new LinearScale();
     readonly colorScale = new ColorScale();
     private colorScaleValid = false;
 
@@ -531,6 +551,7 @@ export abstract class BubbleScatterSeries<
             : undefined;
         this.sizeScale.domain =
             mutableMarkerDomain ?? (sizeKeyIdx == null ? undefined : processedData.domain.values[sizeKeyIdx]) ?? [];
+        this.restingSizeScale.domain = this.sizeScale.domain;
 
         this.colorScaleValid = false;
         if (colorKey != null && colorScaleOptions != null) {
@@ -730,7 +751,7 @@ export abstract class BubbleScatterSeries<
         xAxis: ChartAxis,
         yAxis: ChartAxis
     ): BubbleSeriesNodeDatumContext | undefined {
-        const { dataModel, processedData, sizeScale, visible, marker } = this;
+        const { dataModel, processedData, sizeScale, restingSizeScale, visible, marker } = this;
         if (!dataModel || !processedData) return undefined;
 
         const rawData = processedData.dataSources.get(this.id)?.data;
@@ -794,6 +815,7 @@ export abstract class BubbleScatterSeries<
             xScale,
             yScale,
             sizeScale,
+            restingSizeScale,
             sizeMode: this.options.sizeMode ?? 'diameter',
 
             // Computed positioning
@@ -874,6 +896,7 @@ export abstract class BubbleScatterSeries<
         if (dataCount > 0 && this.missingDataCount() >= dataCount) return;
 
         this.sizeScale.range = this.getSizeRange();
+        this.restingSizeScale.range = this.restingSizeRange();
 
         // Pre-allocate scratch object for datum state
         const scratch: PreparedBubbleNodeDatumState = this.createScratchNodeDatum();
@@ -1002,15 +1025,18 @@ export abstract class BubbleScatterSeries<
 
         const crossFilterSelected = ctx.crossFilterSelectedDataValues?.[datumIndex];
 
-        const sizeRange = ctx.sizeScale.range;
-        const markerSize =
-            sizeValue == null
-                ? sizeRange[0]
-                : applySizeMode(ctx.sizeScale.convertClamped(sizeValue), sizeRange[0], sizeRange[1], ctx.sizeMode);
+        const markerSize = scaledMarkerSize(ctx.sizeScale, sizeValue, ctx.sizeMode);
+        const [min, max] = ctx.sizeScale.range;
+        const [restingMin, restingMax] = ctx.restingSizeScale.range;
+        const restingMarkerSize =
+            restingMin === min && restingMax === max
+                ? markerSize
+                : scaledMarkerSize(ctx.restingSizeScale, sizeValue, ctx.sizeMode);
 
         // Compute label (skip expensive formatting if labels disabled)
         if (ctx.labelsEnabled) {
-            const markerPixelSize = ctx.labelPlacement === 'inside' ? Math.sqrt(scratch.dilation) * markerSize : 0;
+            const markerPixelSize =
+                ctx.labelPlacement === 'inside' ? Math.sqrt(scratch.dilation) * restingMarkerSize : 0;
             this.computeLabel(ctx, scratch, datum, datumIndex, markerPixelSize);
         } else {
             scratch.nodeLabel = { text: '', width: 0, height: 0 };
@@ -1028,6 +1054,7 @@ export abstract class BubbleScatterSeries<
         scratch.y = y;
         scratch.crossFilterSelected = crossFilterSelected;
         scratch.markerSize = markerSize;
+        scratch.restingMarkerSize = restingMarkerSize;
 
         return scratch;
     }
@@ -1094,6 +1121,7 @@ export abstract class BubbleScatterSeries<
             nodeLabel: { text: '', width: 0, height: 0 },
             nodeLabelFit: undefined,
             markerSize: 0,
+            restingMarkerSize: 0,
             count: 1,
             dilation: 1,
             area: 0,
@@ -1134,6 +1162,7 @@ export abstract class BubbleScatterSeries<
             count: 1,
             dilation: 1,
             area: 0,
+            restingSize: 0,
             crossFilterSelected: undefined,
         };
     }
@@ -1149,7 +1178,7 @@ export abstract class BubbleScatterSeries<
         datumIndex: number
     ): void {
         const mutableNode = node as Mutable<BubbleScatterNodeDatum>;
-        const { x, y, markerSize, dilation } = scratch;
+        const { x, y, markerSize, restingMarkerSize, dilation } = scratch;
 
         mutableNode.datum = scratch.datum;
         mutableNode.datumIndex = datumIndex;
@@ -1169,6 +1198,7 @@ export abstract class BubbleScatterSeries<
         mutableNode.markerStrokeWidth = ctx.labelMarkerStrokeWidth;
         mutableNode.markerSize = undefined;
         mutableNode.markerRestyled = undefined;
+        mutableNode.styledMarkerStrokeWidth = undefined;
         mutableNode.insideOffset = ctx.labelInsideOffset;
         mutableNode.insideSize = ctx.labelInsideSize;
         mutableNode.insidePadding = ctx.labelInsidePadding;
@@ -1179,6 +1209,7 @@ export abstract class BubbleScatterSeries<
         mutablePoint.x = x;
         mutablePoint.y = y;
         mutablePoint.size = Math.sqrt(dilation) * markerSize;
+        mutableNode.restingSize = Math.sqrt(dilation) * restingMarkerSize;
 
         const mutableMidPoint = mutableNode.midPoint as Mutable<Point>;
         mutableMidPoint.x = x;
@@ -1257,7 +1288,7 @@ export abstract class BubbleScatterSeries<
             datum,
             ctx.params,
             { isHighlight: ctx.isHighlight, highlightState, selectionState, resolveMarkerSubPath: [] },
-            { ...stylerStyle, size: datum.point.size }
+            { ...stylerStyle, size: series.markerSizeOf(datum) }
         );
         const selectionStyle: NormalisedSeriesMarkerStyle | undefined = series.isSelectionEnabled()
             ? series.getSelectionStyle(datum.datumIndex, selectionState)
@@ -1270,10 +1301,11 @@ export abstract class BubbleScatterSeries<
         return { style, stateSized: (selectionStyle?.size ?? highlightStyle.size) != null };
     };
 
-    private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (_series, _ctx, datum, _h, _s, template) => {
+    private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (series, _ctx, datum, _h, _s, template) => {
         const style = template.style;
         // Reuse the cached object directly when size matches (e.g. ScatterSeries with fixed size).
-        return template.stateSized || style.size === datum.point.size ? style : { ...style, size: datum.point.size };
+        const size = series.markerSizeOf(datum);
+        return template.stateSized || style.size === size ? style : { ...style, size };
     };
 
     private static readonly computePerDatumStylerStyle: BubbleStylerCompute = (series, _ctx, highlightState) => {
@@ -1294,7 +1326,7 @@ export abstract class BubbleScatterSeries<
             datum,
             ctx.params,
             { isHighlight: ctx.isHighlight, highlightState, selectionState, resolveMarkerSubPath: [] },
-            { ...stylerStyle, size: datum.point.size }
+            { ...stylerStyle, size: series.markerSizeOf(datum) }
         );
     };
 
@@ -1991,11 +2023,18 @@ export abstract class BubbleScatterSeries<
         stylerResult: AgBubbleSeriesStylerResult | AgScatterSeriesStylerResult
     ): number | undefined;
 
-    /** The range data-driven sizes span, from the resting style, as they set the markers' geometry. */
     public getSizeRange(): [number, number] {
-        // `minSize` is authoritative: raise the upper bound to it when a smaller `maxSize` would invert the range.
-        const { size, maxSize } = this.resolvedAtRest((state) => this.getStyle(state), undefined);
-        return [size, Math.max(size, maxSize)];
+        return sizeRangeOf(this.getStyle(undefined));
+    }
+
+    /** The range data-driven sizes span at rest, which places labels while a state's series styler resizes markers. */
+    private restingSizeRange(): [number, number] {
+        return sizeRangeOf(this.resolvedAtRest((state) => this.getStyle(state), undefined));
+    }
+
+    /** The marker diameter `datum` is styled at: as at rest while its resting style resolves. */
+    protected markerSizeOf(datum: BubbleScatterNodeDatum): number {
+        return this.isResolvingAtRest() ? datum.restingSize : datum.point.size;
     }
 
     public getFormattedMarkerStyle(datum: BubbleScatterNodeDatum) {

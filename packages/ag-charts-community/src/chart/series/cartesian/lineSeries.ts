@@ -665,6 +665,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
                 existingNode.markerStrokeWidth = ctx.labelMarkerStrokeWidth;
                 existingNode.markerSize = undefined;
                 existingNode.markerRestyled = undefined;
+                existingNode.styledMarkerStrokeWidth = undefined;
                 existingNode.crossFilterSelected = scratch.crossFilterSelected;
             } else {
                 ctx.nodes.push({

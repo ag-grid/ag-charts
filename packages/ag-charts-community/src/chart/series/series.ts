@@ -2034,6 +2034,11 @@ export abstract class Series<
         }
     }
 
+    /** Whether styles now resolve for the resting state rather than the current one. */
+    protected isResolvingAtRest(): boolean {
+        return this.resolvingAtRest;
+    }
+
     /** Whether nothing is highlighted, selected or being selected, so the current state is the resting one. */
     private isDrawnAtRest(): boolean {
         if (this.ctx.highlightManager?.getActiveHighlight() != null) return false;
