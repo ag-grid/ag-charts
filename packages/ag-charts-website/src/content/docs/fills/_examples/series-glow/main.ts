@@ -18,6 +18,9 @@ ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModul
 
 type SeriesOptions = AgBarSeriesOptions | AgPieSeriesOptions;
 
+const colours = ['#f5b700', '#c84164', '#3a8f5c'];
+const sliderDefaults = { blur: 1, spread: 2, gap: 1 };
+
 function barSeries(glow?: AgGlowOptions): AgBarSeriesOptions[] {
     return [
         { type: 'bar', xKey: 'source', yKey: 'q1', yName: 'Q1', glow },
@@ -47,15 +50,29 @@ function setSeriesType(event: Event) {
 
 function setGlow(event: Event) {
     const { name, value } = event.target as HTMLInputElement;
-    const key = name as 'blur' | 'spread' | 'gap';
+    const key = name as keyof typeof sliderDefaults;
     (options.series as SeriesOptions[]).forEach((series) => {
-        const glow = { ...series.glow };
-        if (value === 'default') {
-            delete glow[key];
-        } else {
-            glow[key] = Number(value);
-        }
-        series.glow = glow;
+        series.glow = { ...series.glow, [key]: Number(value) };
     });
     chart.update(options);
+    document.getElementById(`${key}-value`)!.textContent = value;
+}
+
+function changeColour() {
+    (options.series as SeriesOptions[]).forEach((series) => {
+        const fill = colours[(colours.indexOf(series.glow?.fill ?? '') + 1) % colours.length];
+        series.glow = { ...series.glow, fill };
+    });
+    chart.update(options);
+}
+
+function resetGlow() {
+    (options.series as SeriesOptions[]).forEach((series) => {
+        series.glow = {};
+    });
+    chart.update(options);
+    for (const [key, value] of Object.entries(sliderDefaults)) {
+        (document.getElementById(`${key}-input`) as HTMLInputElement).value = String(value);
+        document.getElementById(`${key}-value`)!.textContent = String(value);
+    }
 }

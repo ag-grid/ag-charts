@@ -7,35 +7,46 @@
             <input type="radio" id="series-pie" name="series" value="pie" onchange="setSeriesType(event)" />
             <label for="series-pie">Pie</label>
         </div>
+        <button class="gap-right" onclick="changeColour()">Change Colour</button>
+        <button onclick="resetGlow()">Reset</button>
     </div>
     <div class="controls-row">
-        Blur:
-        <div class="button-group gap-right" role="group" aria-label="Blur">
-            <input type="radio" id="blur-default" name="blur" value="default" checked onchange="setGlow(event)" />
-            <label for="blur-default">Default</label>
-            <input type="radio" id="blur-4" name="blur" value="4" onchange="setGlow(event)" />
-            <label for="blur-4">4</label>
-            <input type="radio" id="blur-10" name="blur" value="10" onchange="setGlow(event)" />
-            <label for="blur-10">10</label>
-        </div>
-        Spread:
-        <div class="button-group gap-right" role="group" aria-label="Spread">
-            <input type="radio" id="spread-default" name="spread" value="default" checked onchange="setGlow(event)" />
-            <label for="spread-default">Default</label>
-            <input type="radio" id="spread-5" name="spread" value="5" onchange="setGlow(event)" />
-            <label for="spread-5">5</label>
-            <input type="radio" id="spread-10" name="spread" value="10" onchange="setGlow(event)" />
-            <label for="spread-10">10</label>
-        </div>
-        Gap:
-        <div class="button-group gap-right" role="group" aria-label="Gap">
-            <input type="radio" id="gap-default" name="gap" value="default" checked onchange="setGlow(event)" />
-            <label for="gap-default">Default</label>
-            <input type="radio" id="gap-3" name="gap" value="3" onchange="setGlow(event)" />
-            <label for="gap-3">3</label>
-            <input type="radio" id="gap-6" name="gap" value="6" onchange="setGlow(event)" />
-            <label for="gap-6">6</label>
-        </div>
+        <label for="blur-input">blur:</label>
+        <input
+            type="range"
+            id="blur-input"
+            name="blur"
+            min="0"
+            max="10"
+            value="1"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="blur-value" class="slider-value gap-right">1</span>
+        <label for="spread-input">spread:</label>
+        <input
+            type="range"
+            id="spread-input"
+            name="spread"
+            min="0"
+            max="10"
+            value="2"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="spread-value" class="slider-value gap-right">2</span>
+        <label for="gap-input">gap:</label>
+        <input
+            type="range"
+            id="gap-input"
+            name="gap"
+            min="0"
+            max="10"
+            value="1"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="gap-value" class="slider-value gap-right">1</span>
     </div>
 </div>
 <div id="myChart"></div>

@@ -286,13 +286,14 @@ Set `shadow.enabled` to `true` to cast a shadow.
 
 In this example:
 
-- Use the "Offset" buttons to move the shadow with `xOffset` and `yOffset`.
-- Use the "Blur" buttons to soften the edge of the shadow with `blur`.
-- Use the "Spread" buttons to grow the shadow beyond the item with `spread`.
+- Use the `xOffset` and `yOffset` sliders to move the shadow.
+- Use the `blur` slider to soften the edge of the shadow.
+- Use the `spread` slider to grow the shadow beyond the item.
+- Click "Change Colour" to set the colour of the shadow with `fill`.
 - Select "Pie" to see the same shadow on a pie series.
-- "Default" removes the option, so the theme default is used.
+- Click "Reset" to return to the default shadow.
 
-Use `fill` and `fillOpacity` to change the colour of the shadow. See the [Shadow API reference](#reference-AgDropShadowOptions) for all the available options.
+Use `fillOpacity` to change the opacity of the shadow. See the [Shadow API reference](#reference-AgDropShadowOptions) for all the available options.
 
 ### Glows
 
@@ -313,34 +314,16 @@ Setting `glow` turns it on, so `glow: {}` gives each item a glow in its own colo
 
 In this example:
 
-- Use the "Blur" buttons to soften the edge of the glow with `blur`.
-- Use the "Spread" buttons to set how far the glow extends with `spread`.
-- Use the "Gap" buttons to set the space between the item and its glow with `gap`.
+- Use the `blur` slider to soften the edge of the glow.
+- Use the `spread` slider to set how far the glow extends.
+- Use the `gap` slider to set the space between the item and its glow.
+- Click "Change Colour" to set the colour of the glow with `fill`.
 - Select "Pie" to compare a series whose items sit against each other. Each grouped bar has space around it for its glow, while the pie sectors cover each other's glow, so it shows only around the outer edge.
-- "Default" removes the option, so the theme default is used.
+- Click "Reset" to return to the default glow.
 
-Use `fill` and `fillOpacity` to change the colour of the glow. See the [Glow API reference](#reference-AgGlowOptions) for all the available options.
+Use `fillOpacity` to change the opacity of the glow. See the [Glow API reference](#reference-AgGlowOptions) for all the available options.
 
 The hovered item glows by default. See [Series Highlighting](./series-highlighting/) to change this.
-
-### Marker Shadows and Glows
-
-[Series Markers](./markers) support the same `shadow` and `glow` options, set in the `marker` property of the `series` options.
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            marker: {
-                shadow: {
-                    enabled: true,
-                },
-            },
-        },
-    ],
-}
-```
 
 ## API Reference
 

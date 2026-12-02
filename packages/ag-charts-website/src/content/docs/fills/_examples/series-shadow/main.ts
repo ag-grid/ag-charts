@@ -18,6 +18,9 @@ ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModul
 
 type SeriesOptions = AgBarSeriesOptions | AgPieSeriesOptions;
 
+const colours = ['#2b5c95', '#c84164', '#3a8f5c'];
+const sliderDefaults = { xOffset: 3, yOffset: 3, blur: 5, spread: 0 };
+
 function barSeries(shadow?: AgDropShadowOptions): AgBarSeriesOptions[] {
     return [
         { type: 'bar', xKey: 'source', yKey: 'q1', yName: 'Q1', shadow },
@@ -47,17 +50,29 @@ function setSeriesType(event: Event) {
 
 function setShadow(event: Event) {
     const { name, value } = event.target as HTMLInputElement;
-    const keys = name === 'offset' ? (['xOffset', 'yOffset'] as const) : [name as 'blur' | 'spread'];
+    const key = name as keyof typeof sliderDefaults;
     (options.series as SeriesOptions[]).forEach((series) => {
-        const shadow = { ...series.shadow };
-        for (const key of keys) {
-            if (value === 'default') {
-                delete shadow[key];
-            } else {
-                shadow[key] = Number(value);
-            }
-        }
-        series.shadow = shadow;
+        series.shadow = { ...series.shadow, [key]: Number(value) };
     });
     chart.update(options);
+    document.getElementById(`${key}-value`)!.textContent = value;
+}
+
+function changeColour() {
+    (options.series as SeriesOptions[]).forEach((series) => {
+        const fill = colours[(colours.indexOf(series.shadow?.fill ?? '') + 1) % colours.length];
+        series.shadow = { ...series.shadow, fill };
+    });
+    chart.update(options);
+}
+
+function resetShadow() {
+    (options.series as SeriesOptions[]).forEach((series) => {
+        series.shadow = { enabled: true };
+    });
+    chart.update(options);
+    for (const [key, value] of Object.entries(sliderDefaults)) {
+        (document.getElementById(`${key}-input`) as HTMLInputElement).value = String(value);
+        document.getElementById(`${key}-value`)!.textContent = String(value);
+    }
 }
