@@ -7,6 +7,7 @@ import { getGalleryPages } from '@components/gallery/utils/pageData';
 import { GalleryExampleCarousel } from '@components/gallery/components/GalleryExampleCarousel';
 import { GalleryIntro } from '@components/gallery/components/GalleryIntro';
 import { GallerySeriesLink } from '@components/gallery/components/GallerySeriesLink';
+import { GalleryExampleThemeDropdown } from '@components/gallery/components/GalleryExampleThemeDropdown';
 import { GALLERY_GET_STARTED_COPY } from '@components/gallery/galleryCopy';
 import { resolveGallerySeo } from '@components/gallery/utils/gallerySeo';
 import { relatedExamplesHeading } from '@components/gallery/utils/relatedExamples';
@@ -36,6 +37,9 @@ const relatedHeading = relatedExamplesHeading({ seriesTitle: page.seriesTitle, r
                     <Icon client:only="react" name="enterprise" />
                 </span>
             )}
+            <div class="themeDropdown">
+                <GalleryExampleThemeDropdown client:only="react" />
+            </div>
         </div>
 
         <div class="seriesDocsLink text-secondary">
@@ -91,8 +95,12 @@ const relatedHeading = relatedExamplesHeading({ seriesTitle: page.seriesTitle, r
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 0 $spacing-size-2;
+        gap: $spacing-size-2;
         padding-bottom: $spacing-size-2;
+    }
+
+    .themeDropdown {
+        margin-left: auto;
     }
 
     // Sits directly under the title, styled to match the intro below it.
