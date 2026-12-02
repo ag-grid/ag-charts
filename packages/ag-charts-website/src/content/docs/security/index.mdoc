@@ -23,7 +23,14 @@ The chart sets element styles, such as tooltip positions, through the CSSOM, whi
 - Use a nonce with the `styleNonce` option.
 - Set `injectStyles` to `false` and load the AG Charts stylesheet. This works with `style-src 'self'`.
 
-### Using a Nonce
+{% note %}
+Without `'unsafe-inline'`, the policy blocks `style="…"` attributes, even with a nonce. Renderers must not return HTML with `style` attributes.
+{% if isFramework("react") %}
+When server rendering, style the chart's container with a CSS class rather than the `style` prop.
+{% /if %}
+{% /note %}
+
+#### Using a Nonce
 
 Set the `styleNonce` chart option to a random value that changes with each page load.
 
@@ -45,9 +52,9 @@ const myTheme = { overrides: { common: { styleNonce: '416d1177' } } };
 const options = { theme: myTheme /* ...other options */ };
 ```
 
-### Using the AG Charts Stylesheet
+#### Using the AG Charts Stylesheet
 
-Set `injectStyles` to `false` and load the AG Charts stylesheet. The chart then adds no `<style>` elements, so it works with `style-src 'self'`.
+Set the `injectStyles` chart option to `false` and load the AG Charts stylesheet. The chart adds no `<style>` elements and therefore works with `style-src 'self'`.
 
 ```js format="snippet"
 {
@@ -55,28 +62,35 @@ Set `injectStyles` to `false` and load the AG Charts stylesheet. The chart then 
 }
 ```
 
-A single chart that adds styles raises a violation, so set `injectStyles: false` for every chart on the page, for example in a [theme override](./themes/#overrides).
-
 Link the stylesheet in your HTML, or import it in your application:
 
 ```html
+<!-- AG Charts Community -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-community@{% chartsVersionPatch() %}/dist/css/ag-charts-community.css" />
+
+<!-- AG Charts Enterprise, includes the Community styles -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-enterprise@{% chartsVersionPatch() %}/dist/css/ag-charts-enterprise.css" />
 ```
 
 ```js
+// AG Charts Community
 import 'ag-charts-community/css/ag-charts-community.css';
+// AG Charts Enterprise, includes the Community styles
+import 'ag-charts-enterprise/css/ag-charts-enterprise.css';
 ```
 
-For AG Charts Enterprise, load `ag-charts-enterprise.css` instead, which includes the Community styles. Also:
+When doing this ensure that you:
 
+- Set `injectStyles: false` for every chart on the page, as a single chart that adds styles raises a violation. A [theme override](./themes/#overrides) does this for all charts.
 - Use the stylesheet from the same AG Charts version as the chart.
 - Load it before your own stylesheets, so that your overrides take precedence.
 - Load it into each shadow root or iframe that contains a chart.
+
+Note that:
+
 - Dev servers and `style-loader` add imported CSS as a `<style>` element, which the policy blocks. Use extracted CSS or a `<link>` instead.
-
-With `injectStyles: false`, `loadGoogleFonts` has no effect and `injectStyles` can't be changed after the chart is created. Colours given as `var(--x)` are registered with `CSS.registerProperty`, and stay registered after the chart is destroyed.
-
-Without `'unsafe-inline'`, the policy also blocks `style="…"` attributes, even with a nonce. Renderers must not return HTML with `style` attributes. When server rendering with React, style the chart's container with a CSS class rather than the `style` prop.
+- `injectStyles` can't be changed after the chart is created.
+- When `injectStyles: false`, [`loadGoogleFonts`](./text/#google-fonts) has no effect.
 
 ### img-src
 
