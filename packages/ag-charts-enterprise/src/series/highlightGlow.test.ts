@@ -1465,6 +1465,13 @@ describe('highlight glow (enterprise series)', () => {
         const blurs = (shapes: Shape[]) => shapes.map((shape) => shape.fillShadow?.blur);
         const nodeBlurs = () => blurs(flowLayers().nodes.filter((shape) => shape instanceof NODE_KIND));
         const labelOpacities = () => getSeriesSelectionNodes<Shape>(chart, 'labelSelection').map((l) => l.opacity);
+        const labelOpacitiesByText = () =>
+            Object.fromEntries(
+                getSeriesSelectionNodes<Shape & { text: string }>(chart, 'labelSelection').map((l) => [
+                    l.text,
+                    l.opacity,
+                ])
+            );
 
         /** A chart with a legend, which the pointer hovers a node of through the legend. */
         const createLegendChart = async () => {
@@ -1514,12 +1521,12 @@ describe('highlight glow (enterprise series)', () => {
                 expect(nodeBlurs()).toEqual([11, 11, 11, 11]);
             });
 
-            it('dims the labels of the other nodes, and leaves the label of its node alone', async () => {
+            it('dims the labels of unconnected nodes, and leaves those of its node and the nodes linked to it alone', async () => {
                 await createLegendChart();
                 raiseHighlight(FLOW_NODE(chart));
                 await waitForChartStability(chart);
                 const hoveredNode = labelOpacities();
-                expect(hoveredNode).toEqual([1, OPACITY, OPACITY, OPACITY]);
+                expect(labelOpacitiesByText()).toEqual({ A: 1, B: OPACITY, C: 1, D: 1 });
                 raiseHighlight();
                 await waitForChartStability(chart);
                 expect(labelOpacities()).toEqual([1, 1, 1, 1]);
