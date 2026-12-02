@@ -197,14 +197,14 @@ describe('palette.lineDashes', () => {
             [8, 4],
             [8, 4],
         ]);
-        expect(seriesDash(0)).toEqual([0]);
-        expect(getSeriesOptions<ResolvedOptions>(chart!, 1).marker?.lineDash).toEqual([0]);
+        expect(seriesDash(0)).toEqual([]);
+        expect(getSeriesOptions<ResolvedOptions>(chart!, 1).marker?.lineDash).toEqual([]);
 
         expect(
             getSeriesOptions<ResolvedOptions>(chart!, 4).segmentation?.segments.map((segment) => segment.lineDash)
-        ).toEqual([[2], [0], [8, 4]]);
+        ).toEqual([[2], [], [8, 4]]);
 
-        // A styler's array layers over solid, not over the palette's pattern.
+        // A styler's array replaces the palette's pattern.
         expect([0, 1, 2, 3].map(drawnDashes)).toEqual([new Set(), new Set(['8,4']), new Set(['2']), new Set()]);
         await compareImageSnapshot(chart!, ctx);
     });

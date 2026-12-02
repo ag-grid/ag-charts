@@ -309,7 +309,7 @@ describe('SankeySeries', () => {
 
         const fitCases = Object.entries(placementOptions).flatMap(
             ([placement, { label }]): [string, AgSankeySeriesLabelOptions<unknown>][] => [
-                [placement, label],
+                [placement, { ...label, wrapping: 'never' }],
                 [`${placement} wrapped`, { ...label, wrapping: 'on-space', maxHeight: 40 }],
             ]
         );
@@ -346,7 +346,7 @@ describe('SankeySeries', () => {
 
         it.each(fitCases)('keeps %s labels, ellipsis included, clear of other nodes', async (_, label) => {
             const { truncatedBesideNode, wrappedBesideNode } = await renderAndCheckClearance(longLabels, label);
-            expect(label.wrapping == null ? truncatedBesideNode : wrappedBesideNode).toBe(true);
+            expect(label.wrapping === 'never' ? truncatedBesideNode : wrappedBesideNode).toBe(true);
         });
 
         it('keeps wrapped centred labels clear of the nodes above and below them', async () => {
@@ -1006,8 +1006,8 @@ describe('SankeySeries', () => {
 
         it.each([
             ['a colour mixed with patterns', MIXED_PALETTE_THEME],
-            ['ag-accessible', 'ag-accessible'],
-            ['ag-accessible-dark', 'ag-accessible-dark'],
+            ['ag-opal', 'ag-opal'],
+            ['ag-opal-dark', 'ag-opal-dark'],
         ] as const)('should colour every node and link from the palette of %s', async (_name, theme) => {
             // `createEnterpriseChart` replaces a named theme with the test theme, so use the stock-theme helper, which
             // needs the font pinned: the default stack resolves per platform.

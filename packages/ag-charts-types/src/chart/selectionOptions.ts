@@ -66,7 +66,7 @@ export interface AgSelectionOptions<
     /**
      * Styling options for selected items.
      *
-     * Default: `{ strokeWidth: 2, opacity: 1 }`. `{ strokeWidth: 2 }` for gauges
+     * Default: `{ strokeWidth: 2, opacity: 1 }`, with `stroke` a darker shade of the item's fill for nightingale, and for map-shape without a `colorKey`. `{ strokeWidth: 2 }` for gauges
      */
     selectedItem?: ItemSelectionStyleOptions;
     /**

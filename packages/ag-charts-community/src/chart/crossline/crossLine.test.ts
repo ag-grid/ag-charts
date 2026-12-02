@@ -24,6 +24,7 @@ import type {
     AgCartesianCrossLineLabelOptions,
     AgCartesianCrossLineLabelPlacement,
     AgCartesianCrossLineOptions,
+    AgCartesianRangeCrossLineOptions,
     AgCrossLineClickEvent,
     AgCrossLineClickParams,
     AgCrossLineListeners,
@@ -3121,6 +3122,24 @@ describe('CrossLine theme overrides', () => {
         expect(crossLineInstancesOf(chart, 'y')[0].fill).not.toBe('red');
     });
 
+    it('pads range cross lines through the options of their type', () => {
+        const { processedOptions } = prepareProcessedOptions(typedChart(LINE_AND_RANGE, { range: { padding: 6 } }));
+        const crossLines = (processedOptions as AgCartesianChartOptions).axes!.y!.crossLines!;
+
+        expect(crossLines.map((c) => (c.type === 'range' ? c.padding : 'padding' in c))).toEqual([false, 6]);
+    });
+
+    it('rejects padding on line cross lines and in the shared options', async () => {
+        const crossLines: AgCartesianCrossLineOptions[] = [{ type: 'line', value: 2, padding: 4 } as never];
+        chart = deproxy(await createChart(typedChart(crossLines, { padding: 4, line: { padding: 4 } })));
+
+        expectWarningMessages([
+            'AG Charts - Unknown option `theme.overrides.common.axes.number.crossLines.line.padding`, ignoring.',
+            'AG Charts - Unknown option `theme.overrides.common.axes.number.crossLines.padding`, ignoring.',
+            'AG Charts - Unknown option `axes.y.crossLines[0][type=line].padding`, ignoring.',
+        ]);
+    });
+
     it.each([
         ['the shared options', { label: { maxWidth: 40 } }, 'common'],
         ['the shared options of the series type', { label: { maxWidth: 40 } }, 'line'],
@@ -3471,7 +3490,7 @@ describe('CrossLine label fitting', () => {
         const rangeWith = (
             label: AgCartesianCrossLineLabelOptions,
             range: [number, number] = [4, 5]
-        ): AgCartesianCrossLineOptions => ({
+        ): AgCartesianRangeCrossLineOptions => ({
             type: 'range',
             range,
             label: { text: LONG_TEXT, ...label },
@@ -3551,6 +3570,54 @@ describe('CrossLine label fitting', () => {
             const { band, label } = bandAndLabel('x');
             expect(label.x).toBeGreaterThanOrEqual(band.x + 10 - 0.5);
             expect(label.x + label.width).toBeLessThanOrEqual(band.x + band.width);
+        });
+
+        describe('padding', () => {
+            /** Gaps from the band's left edge and the series area's top edge to an `inside-top-left` label. */
+            async function insideTopLeftGaps(crossLine: Partial<AgCartesianRangeCrossLineOptions>, spacing: number) {
+                const options = { ...rangeWith({ placement: 'inside-top-left', spacing }), ...crossLine };
+                chart = deproxy(await createChart(fitChart(options, 'x')));
+                const { band, label } = bandAndLabel('x');
+                return { x: label.x - band.x, y: label.y - band.y };
+            }
+
+            it('holds an inside label `padding` clear of every edge of the band', async () => {
+                const padding = 10;
+                chart = deproxy(await createChart(fitChart({ ...rangeWith({ placement: 'inside' }), padding }, 'x')));
+
+                const { band, label, text } = bandAndLabel('x');
+                expect(text).not.toBe(LONG_TEXT);
+                expect(label.x).toBeGreaterThanOrEqual(band.x + padding - 0.5);
+                expect(label.x + label.width).toBeLessThanOrEqual(band.x + band.width - padding + 0.5);
+            });
+
+            it.each([
+                ['the larger padding', 12, 4, 12],
+                ['the larger spacing', 4, 12, 12],
+                ['a negative spacing over padding', 12, -6, -6],
+            ])('keeps %s from the edges an inside label is anchored to', async (_, padding, spacing, gap) => {
+                const gaps = await insideTopLeftGaps({ padding }, spacing);
+
+                expect(gaps.x).toBeCloseTo(gap, 0);
+                expect(gaps.y).toBeCloseTo(gap, 0);
+            });
+
+            it('holds an inside label clear of a range line, but not of an edge without one', async () => {
+                const gaps = await insideTopLeftGaps({ padding: 0, strokeWidth: 10 }, 0);
+
+                expect(gaps.x).toBeCloseTo(5, 0);
+                expect(gaps.y).toBeCloseTo(0, 0);
+            });
+
+            it('does not move a label placed outside the band', async () => {
+                const options = (padding: number) => fitChart({ ...rangeWith({ placement: 'top' }), padding }, 'x');
+                chart = deproxy(await createChart(options(0)));
+                const before = bandAndLabel('x').label;
+
+                await chart.publicApi!.update(options(40));
+
+                expect(bandAndLabel('x').label).toEqual(before);
+            });
         });
 
         it('lets an explicit maxWidth replace the band bound, even when wider', async () => {
@@ -3752,6 +3819,35 @@ describe('CrossLine label fitting', () => {
                 oblique([8, 9], { maxWidth: 150, maxHeight: 40 }),
             ];
             const yCrossLines = [oblique([8.5, 9.8], { rotation: -20, maxWidth: 300 })];
+            chart = deproxy(
+                await createChart(
+                    fitChart(xCrossLines[0], 'x', { x: { crossLines: xCrossLines }, y: { crossLines: yCrossLines } })
+                )
+            );
+
+            await compareImageSnapshot(chart, ctx, IMAGE_SNAPSHOT_DEFAULTS);
+        });
+
+        it('renders inside labels held `padding` clear of their bands', async () => {
+            const padded = (
+                range: [number, number],
+                padding: number,
+                label: AgCartesianCrossLineLabelOptions = {}
+            ): AgCartesianRangeCrossLineOptions => ({
+                ...rangeWith({ placement: 'inside', ...label }, range),
+                padding,
+            });
+            const cornered = { placement: 'inside-top-left', spacing: 0 } as const;
+            const xCrossLines = [
+                padded([0.5, 2], 0),
+                rangeWith({ placement: 'inside' }, [2.5, 4]),
+                padded([4.5, 6], 12),
+                { ...padded([6.5, 8], 0, cornered), strokeWidth: 8 },
+                { ...padded([8.5, 10], -3, cornered), strokeWidth: 8 },
+            ];
+            const yCrossLines = [
+                padded([1, 2.5], 6, { placement: 'inside-bottom-right', spacing: 12, fill: 'lightyellow' }),
+            ];
             chart = deproxy(
                 await createChart(
                     fitChart(xCrossLines[0], 'x', { x: { crossLines: xCrossLines }, y: { crossLines: yCrossLines } })

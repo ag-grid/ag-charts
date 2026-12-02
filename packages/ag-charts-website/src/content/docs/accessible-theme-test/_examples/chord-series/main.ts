@@ -13,7 +13,7 @@ import {
 ModuleRegistry.registerModules([AnimationModule, ChordSeriesModule, CrosshairModule, LegendModule, ContextMenuModule]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Global Migrations between Continents',
     },

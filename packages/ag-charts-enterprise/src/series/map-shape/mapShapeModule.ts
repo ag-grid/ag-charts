@@ -51,9 +51,8 @@ export const MapShapeSeriesModule: SeriesModuleDefinition<AgMapShapeSeriesOption
             padding: ITEM_PADDING_DEFAULT,
             label: {
                 ...LABEL_BOXING_DEFAULTS,
-                // The shape always bounds the label, so the shared opt-in triggers do not apply: wrapping is
-                // always on and overflow hides unless `truncate` is asked for.
                 wrapping: 'on-space',
+                truncate: true,
                 enabled: true,
                 color: { $ref: 'chartBackgroundColor' },
                 fontFamily: { $ref: 'seriesLabelFontFamily' },
@@ -72,7 +71,20 @@ export const MapShapeSeriesModule: SeriesModuleDefinition<AgMapShapeSeriesOption
                     SERIES_GLOW_BUCKETS
                 )
             ),
-            selection: SERIES_SELECTION_THEME,
+            selection: {
+                ...SERIES_SELECTION_THEME,
+                selectedItem: {
+                    ...SERIES_SELECTION_THEME.selectedItem,
+                    // The resting stroke is the chart background; a colour scale's fills have no palette shade to take.
+                    stroke: {
+                        $if: [
+                            { $or: [{ $isUserOption: '../../stroke' }, { $path: '../../colorKey' }] },
+                            { $path: '../../stroke' },
+                            { $mapPalette: 'stroke' },
+                        ],
+                    },
+                },
+            },
         },
         tooltip: {
             range: 'exact',

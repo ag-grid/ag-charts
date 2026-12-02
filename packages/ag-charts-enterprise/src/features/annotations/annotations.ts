@@ -158,9 +158,12 @@ export class Annotations extends AbstractModuleInstance {
     private movingId?: string;
     /** The annotation whose list item, keyboard-opened toolbar or mover the keyboard is on, if any. */
     private keyboardFocusId?: string;
+    /** The annotation that the keyboard created, which starts moving once drawn, or once its text is entered. */
+    private keyboardCreatedId?: string;
 
     private xAxis?: AnnotationAxis;
     private yAxis?: AnnotationAxis;
+    private layoutVersion = 0;
 
     private postUpdateFns: Array<() => void> = [];
     private isRestoringMemento = false;
@@ -195,7 +198,7 @@ export class Annotations extends AbstractModuleInstance {
                 this.applyMagnetOptions({ ...DEFAULT_MAGNET, ...magnet });
                 this.toolbar.applyOptions({ ...toolbar, enabled: toolbar?.enabled ?? enabled });
                 this.optionsToolbar.applyOptions({ ...optionsToolbar, enabled: optionsToolbar?.enabled ?? enabled });
-                this.axesButtons = { enabled: axesButtons?.enabled ?? enabled, axes: axesButtons?.axes ?? 'y' };
+                this.axesButtons = { enabled: axesButtons?.enabled ?? false, axes: axesButtons?.axes ?? 'y' };
                 this.axesButtonsSnapInterval = axesButtons?.snap ? axesButtons.snapInterval : undefined;
             }),
             () => {
@@ -477,6 +480,7 @@ export class Annotations extends AbstractModuleInstance {
 
             hideTextInput: () => {
                 this.textInput.hide();
+                this.keyboardCreatedId = undefined;
             },
 
             updateTextInputColor: (color: string) => {
@@ -494,9 +498,17 @@ export class Annotations extends AbstractModuleInstance {
 
             showAnnotationOptions: (active: number) => {
                 const node = this.annotations.at(active) as AnnotationSceneUnion;
-                if (node == null || isEphemeralType(this.annotationData.at(active))) return;
+                const datum = this.annotationData.at(active);
+                if (node == null || datum == null || isEphemeralType(datum)) return;
 
-                this.optionsToolbar.updateButtons(this.annotationData.at(active)!);
+                // A text annotation starts moving once its text is entered instead.
+                if (datum.id === this.keyboardCreatedId && !isTextType(datum)) {
+                    this.keyboardCreatedId = undefined;
+                    this.startMoveOnceListed(datum.id);
+                    return;
+                }
+
+                this.optionsToolbar.updateButtons(datum);
                 this.optionsToolbar.show();
                 this.optionsToolbar.setAnchorScene(node);
             },
@@ -883,6 +895,7 @@ export class Annotations extends AbstractModuleInstance {
 
         const seriesRect = event.series.paddedRect;
         this.seriesRect = seriesRect;
+        this.layoutVersion++;
 
         // clip annotations to series padded rect
         this.container.setClipRect(seriesRect);
@@ -1090,7 +1103,7 @@ export class Annotations extends AbstractModuleInstance {
     }
 
     private updateAnnotations() {
-        const { annotationData, annotations, seriesRect, ctx } = this;
+        const { annotationData, annotations, seriesRect, keyboardFocusId, ctx } = this;
         const annotationManager = ctx.annotationManager;
 
         const context = this.getAnnotationContext();
@@ -1113,6 +1126,7 @@ export class Annotations extends AbstractModuleInstance {
                 }
 
                 node.setAxisLabelVisible(true);
+                node.toggleFocused(datum.id === keyboardFocusId);
                 updateAnnotation(node, datum, context);
             });
 
@@ -1173,6 +1187,7 @@ export class Annotations extends AbstractModuleInstance {
                 axisLabel: { fill: styles.axisLabel?.fill ?? colour },
             });
         }
+        datum.axisLabel.visible = 'always';
         return Object.assign(datum, { value, locked: true, readOnly: true });
     }
 
@@ -1185,6 +1200,7 @@ export class Annotations extends AbstractModuleInstance {
             logger: ctx.logger,
             localeManager: ctx.localeManager,
             seriesRect,
+            layoutVersion: this.layoutVersion,
             isRtl: ctx.domManager.isRtl,
             getVolume: this.getDatumRangeVolume,
             magnet: this.magnetOffset,
@@ -1363,7 +1379,9 @@ export class Annotations extends AbstractModuleInstance {
         const label = getAnnotationLabel(type);
         if (label != null) seriesWidget.swapChain.update(this.ctx.localeManager.t(label));
 
+        const created = this.annotationData.length;
         this.state.transition('create', { points });
+        this.keyboardCreatedId = this.annotationData.length > created ? this.annotationData.at(-1)?.id : undefined;
         this.update();
     }
 
@@ -1386,7 +1404,13 @@ export class Annotations extends AbstractModuleInstance {
         const textInputValue = this.textInput.getValue();
         const bbox = this.textInput.getBBox();
 
+        const createdId = this.keyboardCreatedId;
         state.transition('textInput', { key, shiftKey, textInputValue, bbox, context });
+
+        // Entering the text keeps the annotation, while Escape or empty text deletes it, leaving nothing to move.
+        if (createdId != null && !this.textInput.isVisible() && this.findIndexById(createdId) >= 0) {
+            this.startMoveOnceListed(createdId);
+        }
     }
 
     private onKeyDown(event: KeyboardWidgetEvent<'keydown'>) {
@@ -1464,7 +1488,6 @@ export class Annotations extends AbstractModuleInstance {
         const domainBBox = getDomainBBox(context);
         const active = this.state.getActive();
         const items: AnnotationsDOMProxyItem[] = [];
-        let announcedCount = 0;
         this.annotations.each((node, datum, index) => {
             if (!node.visible || isEphemeralType(datum)) return;
 
@@ -1473,23 +1496,20 @@ export class Annotations extends AbstractModuleInstance {
             const bbox = node.getFocusBBox();
             if (bbox.intersection(domainBBox) == null) return;
 
-            // The chart's accessible name counts read-only annotations, but a pointer cannot select one, so the
-            // keyboard does not list it.
-            announcedCount++;
-            if (datum.readOnly === true) return;
-
             items.push({
                 id: datum.id,
                 label: describeAnnotation(datum, context),
                 bbox,
+                rotatedBox: node.getRotatedFocusBox(),
                 expanded: index === active,
                 selected: index === active,
+                readOnly: datum.readOnly === true,
             });
         });
 
         domProxy.setHasPopup(optionsToolbar.isEnabled());
         domProxy.update(items, seriesRect);
-        ctx.annotationManager?.setAnnouncedCount(announcedCount);
+        ctx.annotationManager?.setAnnouncedCount(items.length);
     }
 
     /** Keeps the keyboard on a listed annotation's control, and on one that can still move for the mover. */
@@ -1520,9 +1540,10 @@ export class Annotations extends AbstractModuleInstance {
         return this.annotationData.findIndex((datum) => datum.id === id);
     }
 
-    /** Pans an annotation that the keyboard focuses into view, as keyboard navigation of the series does. */
+    /** Shows the focus on an annotation, and pans it into view as keyboard navigation of the series does. */
     private onKeyboardFocus(id: string) {
         this.keyboardFocusId = id;
+        this.update();
         const context = this.getAnnotationContext();
         const node = this.annotations.at(this.findIndexById(id));
         if (context == null || node == null) return;
@@ -1541,8 +1562,10 @@ export class Annotations extends AbstractModuleInstance {
     private onKeyboardBlur() {
         // Chrome also blurs a removed or hidden item, so let `reconcileKeyboardFocus()` move the focus on first.
         queueMicrotask(() => {
+            if (this.keyboardFocusId == null) return;
             if (this.domProxy.containsFocus() || this.optionsToolbar.containsFocus()) return;
             this.keyboardFocusId = undefined;
+            this.update();
         });
     }
 
@@ -1591,6 +1614,25 @@ export class Annotations extends AbstractModuleInstance {
         this.cancel();
         this.reset();
         this.domProxy.focus(datum.id);
+    }
+
+    /**
+     * Selects a just-created annotation as the keyboard does and starts moving it, once the next update lists it. A
+     * move ends on the toolbar's Move button, so without the toolbar the annotation is left as a pointer creates it.
+     */
+    private startMoveOnceListed(id: string) {
+        if (!this.optionsToolbar.isEnabled()) return;
+
+        this.postUpdateFns.push(() => {
+            const index = this.findIndexById(id);
+            if (index < 0) return;
+
+            const wasActive = this.state.getActive() === index;
+            this.state.transition('selectWithKeyboard', index);
+            if (wasActive) this.showOptionsToolbar(index);
+            this.startMove();
+        });
+        this.update();
     }
 
     private startMove() {

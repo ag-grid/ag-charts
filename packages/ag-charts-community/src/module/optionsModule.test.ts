@@ -48,13 +48,14 @@ import { createProvisionalRuntime } from '../chart/validation/chartValidations';
 import { VERSION } from '../version';
 import { CategoryAxisModule } from './axis-modules/categoryAxisModule';
 import { NumberAxisModule } from './axis-modules/numberAxisModule';
+import { CssColorResolver } from './cssColorResolver';
 import { resolveSeriesThemeDefaultsMemoised } from './optionsGraph';
 import { ChartOptions } from './optionsModule';
 import { __clearStructuralCacheForTests } from './optionsStructuralCache';
 import {
-    fakeComputedStyle,
     functionAt,
     invalidOption,
+    mockCssColors,
     omitSeriesData,
     optionAt,
     partialModule,
@@ -1009,7 +1010,7 @@ describe('ChartOptions', () => {
             expect(warnings()).toEqual([]);
         });
 
-        it('resolves a theme override operator to the dash it stands for', () => {
+        it('resolves a theme override to the dash it stands for, which a user array replaces outright', () => {
             const resolve = (lineDash: unknown, seriesDash?: number[]) =>
                 optionAt(
                     prepareOptions<AgCartesianChartOptions>({
@@ -1022,7 +1023,21 @@ describe('ChartOptions', () => {
             expect(resolve({ $if: [true, [9, 9], [1, 1]] })).toEqual([9, 9]);
             // A series line is 2px wide by default.
             expect(resolve({ $if: [true, 'dash', 'dot'] })).toEqual([6, 4]);
-            expect(resolve({ $if: [true, [9, 9], [1, 1]] }, [4])).toEqual([4, 9]);
+
+            const beneath = [
+                'dash-dot',
+                [1, 2, 3, 4],
+                [9, 9],
+                { $if: [true, 'dash-dot', 'dot'] },
+                { $if: [true, [9, 9, 9], [1]] },
+            ];
+            for (const dash of beneath) {
+                for (const array of [[4, 6], [6, 4], [6], [4], []]) {
+                    expect(resolve(dash, array), `${JSON.stringify(array)} over ${JSON.stringify(dash)}`).toEqual(
+                        array
+                    );
+                }
+            }
         });
 
         it('scales a stock dash name in the legend disabled style by the legend line strokeWidth, else 2', () => {
@@ -1257,7 +1272,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1281,12 +1296,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1392,7 +1410,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1416,12 +1434,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1527,7 +1548,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1551,12 +1572,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1662,7 +1686,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -1686,12 +1710,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -1789,10 +1816,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1812,11 +1836,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1829,9 +1858,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -1928,10 +1955,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1951,11 +1975,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -1968,9 +1997,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2086,7 +2113,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2110,12 +2137,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2221,7 +2251,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2245,12 +2275,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2356,7 +2389,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2380,12 +2413,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2491,7 +2527,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2515,12 +2551,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -2618,10 +2657,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2641,11 +2677,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2658,9 +2699,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2757,10 +2796,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2780,11 +2816,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -2797,9 +2838,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -2915,7 +2954,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -2939,12 +2978,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3050,7 +3092,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3074,12 +3116,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3185,7 +3230,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3209,12 +3254,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3320,7 +3368,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
+                      "alwaysShow": false,
                       "collideWith": {
                         "shapes": false,
                       },
@@ -3344,12 +3392,15 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "inside-center",
+                    "placement": [
+                      "inside-center",
+                      "outside-end",
+                    ],
                     "spacing": 8,
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "nodeClickRange": "exact",
                   "segmentation": {
@@ -3447,10 +3498,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3470,11 +3518,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3487,9 +3540,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -3586,10 +3637,7 @@ describe('ChartOptions', () => {
                       "strokeWidth": 1,
                     },
                     "collision": {
-                      "alwaysShow": true,
-                      "collideWith": {
-                        "seriesArea": true,
-                      },
+                      "alwaysShow": false,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3609,11 +3657,16 @@ describe('ChartOptions', () => {
                       "color": "#181d1f",
                     },
                     "padding": 8,
-                    "placement": "top",
+                    "placement": [
+                      "top",
+                      "bottom",
+                      "right",
+                      "left",
+                    ],
+                    "truncate": false,
+                    "wrapping": "on-space",
                   },
-                  "lineDash": [
-                    0,
-                  ],
+                  "lineDash": [],
                   "lineDashOffset": 0,
                   "marker": {
                     "enabled": true,
@@ -3626,9 +3679,7 @@ describe('ChartOptions', () => {
                       "gap": 1,
                       "spread": 2,
                     },
-                    "lineDash": [
-                      0,
-                    ],
+                    "lineDash": [],
                     "lineDashOffset": 0,
                     "shadow": {
                       "blur": 5,
@@ -4291,7 +4342,9 @@ describe('ChartOptions', () => {
             expect(numberAxis?.title?.text).toBe(theme.config.line.axes.time.title.text);
 
             expect(numberAxis?.label?.enabled).toBe(false);
-            expect(numberAxis?.label?.collision).toEqual(theme.config.line.axes.time.label.collision);
+            expect(numberAxis?.label?.collision?.alwaysShow).toBe(
+                theme.config.line.axes.time.label.collision.alwaysShow
+            );
             expect(numberAxis?.label?.rotation).toEqual(theme.config.line.axes.time.label.rotation);
 
             expect(preparedOptions.axes!.y?.title?.enabled).toBe(true);
@@ -5588,419 +5641,192 @@ describe('ChartOptions', () => {
     });
 
     describe('mini-chart series theme defaults', () => {
-        it('substitutes css variables while resolving the series defaults', () => {
+        it('resolves css colours while resolving the series defaults', () => {
             const theme = new ChartTheme({ params: { foregroundColor: 'var(--fg)' } });
+            mockCssColors({ 'var(--fg)': '#123456' });
 
-            const defaults = resolveSeriesThemeDefaultsMemoised(theme, 'line', ModuleRegistry.resolveModuleScope(), {
-                'var(--fg)': '#123456',
-            });
+            const defaults = resolveSeriesThemeDefaultsMemoised(
+                theme,
+                'line',
+                ModuleRegistry.resolveModuleScope(),
+                new CssColorResolver(document.body)
+            );
 
             expect(defaults.type).toBe('line');
             expect(JSON.stringify(defaults)).not.toContain('var(--fg)');
         });
     });
 
-    const mockComputedStyle = (container: HTMLElement, values: Record<string, string>) => {
-        vi.spyOn(container.ownerDocument.defaultView!, 'getComputedStyle').mockReturnValue(fakeComputedStyle(values));
-    };
-
-    describe('invalid `ontoColor` var fallback (AG-17816 AC4)', () => {
-        it('drops the invalid ontoColor, leaving ref + mix (transparency)', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, { '--bad': 'not-a-color' });
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = { foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor: 'var(--bad)' } };
-            chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(node).toEqual({ foregroundColor: { ref: 'accentColor', mix: 0.5 } });
-            expect((console.warn as Mock).mock.calls.some(([m]) => String(m).includes('is not a valid color'))).toBe(
-                true
-            );
-        });
-
-        it('resolves a nested var() fallback in ontoColor', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, { '--fallback': '#00ff00' });
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = {
-                foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor: 'var(--onto, var(--fallback))' },
-            };
-            const cssVariables = chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(cssVariables).toEqual({ 'var(--onto, var(--fallback))': '#00ff00' });
-            expect(node.foregroundColor).toEqual({
-                ref: 'accentColor',
-                mix: 0.5,
-                ontoColor: 'var(--onto, var(--fallback))',
-            });
-        });
-
-        it('deletes only the offending key for a direct-value invalid var', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, { '--bad': 'not-a-color' });
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = { foregroundColor: 'var(--bad)', backgroundColor: 'red' };
-            chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(node).toEqual({ backgroundColor: 'red' });
-        });
-
-        it('resolves an invalid ontoColor var on a theme param to the ref + mix blend, not undefined', () => {
-            const container = document.createElement('div');
-            // Attached: a detached container defers an unset variable rather than reporting it.
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, {});
-
-            const chartOptions = new ChartOptions<AgChartOptions>(
-                {
-                    container,
-                    theme: {
-                        params: {
-                            accentColor: '#ff0000',
-                            foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor: 'var(--bad)' },
-                        },
-                    },
-                    data: [{ x: 'a', y: 1 }],
-                    series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
-                    axes: { x: { type: 'category' }, y: { type: 'number' } },
-                },
-                {} as AgChartOptions,
-                {},
-                {},
-                {}
-            );
-
-            expect(chartOptions.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
-            expect((console.warn as Mock).mock.calls.some(([m]) => String(m).includes('is not a valid color'))).toBe(
-                true
-            );
-        });
-    });
-
-    describe('incomplete var() values', () => {
-        const value = 'var(--x, rgb(1,2,3) junk{} .testMarker{})';
-
-        it.each([
-            ['a title text', { title: { text: value } }, 'title.text'],
-            ['a series yName', { series: [{ type: 'bar', xKey: 'x', yKey: 'y', yName: value }] }, 'series[0].yName'],
-            [
-                'an annotation text',
-                { initialState: { annotations: [{ type: 'text', x: 'a', y: 1, text: value }] } },
-                'initialState.annotations[0].text',
-            ],
-        ])('does not collect %s as a CSS variable', (_name, options, path) => {
-            const container = document.createElement('div');
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, {});
-
-            const chartOptions = new ChartOptions<AgChartOptions>(
-                {
-                    container,
-                    data: [{ x: 'a', y: 1 }],
-                    series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
-                    ...options,
-                } as AgChartOptions,
-                {} as AgChartOptions,
-                {},
-                {},
-                {}
-            );
-
-            expect(chartOptions.processedCSSVariables).not.toHaveProperty([value]);
-            expect(optionAt(chartOptions.processedOptions, path)).toBe(value);
-        });
-    });
-
-    describe('complete var() values outside colour options (AG-19346)', () => {
-        const value = 'var(--brand)';
-        const createChartOptions = (container: HTMLElement, options: object) =>
+    describe('CSS colour expressions', () => {
+        const createChartOptions = (container: HTMLElement, options: object, optionMetadata: object = {}) =>
             new ChartOptions<AgChartOptions>(
                 {
                     container,
                     data: [{ x: 'a', y: 1 }],
                     series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                    axes: { x: { type: 'category' }, y: { type: 'number' } },
                     ...options,
                 } as AgChartOptions,
-                {} as AgChartOptions,
-                {},
-                {},
-                {}
-            );
-
-        it.each([
-            ['a title text', { title: { text: value } }, 'title.text'],
-            ['a series yName', { series: [{ type: 'bar', xKey: 'x', yKey: 'y', yName: value }] }, 'series[0].yName'],
-            [
-                'an annotation text',
-                { initialState: { annotations: [{ type: 'text', x: 'a', y: 1, text: value }] } },
-                'initialState.annotations[0].text',
-            ],
-        ])('leaves %s literal whether or not the variable is set', (_name, options, path) => {
-            const container = document.createElement('div');
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-
-            for (const styles of [{ '--brand': '#00ff00' }, {}] as Record<string, string>[]) {
-                mockComputedStyle(container, styles);
-                const chartOptions = createChartOptions(container, options);
-
-                expect(chartOptions.processedCSSVariables).not.toHaveProperty([value]);
-                expect(optionAt(chartOptions.processedOptions, path)).toBe(value);
-            }
-            expect((console.warn as Mock).mock.calls.some(([m]) => String(m).includes('is not a valid color'))).toBe(
-                false
-            );
-        });
-
-        it('substitutes a variable shared with a colour option only in the colour option', () => {
-            const container = document.createElement('div');
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, { '--brand': '#00ff00' });
-
-            const chartOptions = createChartOptions(container, {
-                title: { text: value },
-                // jsdom's style declaration rejects a `var()` as a colour, so this goes through `ontoColor`.
-                theme: {
-                    params: {
-                        accentColor: '#ff0000',
-                        foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor: value },
-                    },
-                },
-            });
-
-            expect(chartOptions.processedCSSVariables).toEqual({ [value]: '#00ff00' });
-            expect(chartOptions.themeParameters.foregroundColor).toBe('#808000');
-            expect(optionAt(chartOptions.processedOptions, 'title.text')).toBe(value);
-        });
-
-        it('collects variables in colour lists, but not in other lists', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, { '--a': '#ff0000', '--b': '#0000ff', '--c': '#00ff00' });
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = {
-                fills: ['var(--a)', { type: 'gradient', colorStops: [{ color: 'var(--b)' }] }],
-                sequentialColors: [['var(--c)']],
-                keys: ['var(--d)'],
-            };
-
-            expect(chartOptions.processCSSVariablesPartial(node, container)).toEqual({
-                'var(--a)': '#ff0000',
-                'var(--b)': '#0000ff',
-                'var(--c)': '#00ff00',
-            });
-        });
-    });
-
-    describe('var() on a detached container', () => {
-        // jsdom's style declaration rejects a `var()` as a colour, so these go through `ontoColor`, whose own
-        // validator admits one.
-        const createTheme = () => ({
-            params: {
-                accentColor: '#ff0000',
-                foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor: 'var(--onto)' },
-            },
-        });
-        const createOptions = (container: HTMLElement, theme: object, optionMetadata: object = {}) =>
-            new ChartOptions<AgChartOptions>(
-                {
-                    container,
-                    theme,
-                    data: [{ x: 'a', y: 1 }],
-                    series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
-                    axes: { x: { type: 'category' }, y: { type: 'number' } },
-                },
                 {} as AgChartOptions,
                 {},
                 {},
                 optionMetadata
             );
+        const attachedContainer = () => {
+            const container = document.createElement('div');
+            document.body.append(container);
+            onTestFinished(() => container.remove());
+            return container;
+        };
+        // jsdom's style declaration rejects a `var()` as a colour, so these go through `ontoColor`, whose own
+        // validator admits one.
+        const createTheme = (ontoColor = 'var(--onto)') => ({
+            params: { accentColor: '#ff0000', foregroundColor: { ref: 'accentColor', mix: 0.5, ontoColor } },
+        });
         const warnedInvalidColour = () =>
             (console.warn as Mock).mock.calls.some(([m]) => String(m).includes('is not a valid color'));
 
-        it('defers a theme param var() with no value instead of warning, and leaves the caller theme intact', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
+        it.each([
+            ['a title text', (text: string) => ({ title: { text } }), 'title.text'],
+            [
+                'a series yName',
+                (yName: string) => ({ series: [{ type: 'bar', xKey: 'x', yKey: 'y', yName }] }),
+                'series[0].yName',
+            ],
+            [
+                'an annotation text',
+                (text: string) => ({ initialState: { annotations: [{ type: 'text', x: 'a', y: 1, text }] } }),
+                'initialState.annotations[0].text',
+            ],
+        ])('leaves %s literal, whether or not it is a complete var()', (_name, optionsFor, path) => {
+            const container = attachedContainer();
+            const probe = mockCssColors({ 'var(--brand)': '#00ff00' });
+
+            for (const value of ['var(--brand)', 'var(--x, rgb(1,2,3) junk{} .testMarker{})']) {
+                const chartOptions = createChartOptions(container, optionsFor(value));
+
+                expect(optionAt(chartOptions.processedOptions, path)).toBe(value);
+                expect(chartOptions.cssColors?.size).toBe(0);
+            }
+            expect(probe).not.toHaveBeenCalled();
+            expect(warnedInvalidColour()).toBe(false);
+        });
+
+        it('resolves an expression shared with a text option only in the colour option', () => {
+            const container = attachedContainer();
+            mockCssColors({ 'var(--brand)': '#00ff00' });
+
+            const chartOptions = createChartOptions(container, {
+                title: { text: 'var(--brand)' },
+                theme: createTheme('var(--brand)'),
+            });
+
+            expect(chartOptions.cssColors?.watched()).toEqual(['var(--brand)']);
+            expect(chartOptions.themeParameters.foregroundColor).toBe('#808000');
+            expect(optionAt(chartOptions.processedOptions, 'title.text')).toBe('var(--brand)');
+        });
+
+        it('falls back to the ref + mix blend and warns when an attached expression has no colour', () => {
+            const container = attachedContainer();
+            mockCssColors({});
             const theme = createTheme();
 
-            const chartOptions = createOptions(container, theme);
+            const chartOptions = createChartOptions(container, { theme });
 
-            expect(warnedInvalidColour()).toBe(false);
-            expect(chartOptions.deferredCSSVariables).toEqual(['var(--onto)']);
-            expect(chartOptions.processedCSSVariables).toEqual({});
+            expect(warnedInvalidColour()).toBe(true);
+            expect(chartOptions.deferredCssColors).toEqual([]);
+            expect(chartOptions.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
             expect(theme).toEqual(createTheme());
-            expect(chartOptions.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
         });
 
-        it('resolves the deferred theme param from the same theme once the container is attached', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
-            const theme = createTheme();
-            createOptions(container, theme);
+        it('keeps the resolver while the container stays, and replaces it on a move or a refresh', () => {
+            const container = attachedContainer();
+            const other = attachedContainer();
+            const probe = mockCssColors({ 'var(--onto)': '#00ff00' });
+            const base = createChartOptions(container, { theme: createTheme() });
+            const update = (delta: object, refreshCSSVariables = false) =>
+                new ChartOptions<AgChartOptions>(
+                    base,
+                    {} as AgChartOptions,
+                    {},
+                    {},
+                    {},
+                    delta,
+                    false,
+                    refreshCSSVariables
+                );
 
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, { '--onto': '#00ff00' });
-            const attached = createOptions(container, theme);
+            const restyled = update({ title: { text: 'Title' } });
+            expect(restyled.revalidated).toBe(true);
+            expect(restyled.cssColors).toBe(base.cssColors);
+            expect(probe).toHaveBeenCalledTimes(1);
 
-            expect(warnedInvalidColour()).toBe(false);
-            expect(attached.deferredCSSVariables).toEqual([]);
-            expect(attached.processedCSSVariables).toEqual({ 'var(--onto)': '#00ff00' });
-            expect(attached.themeParameters.foregroundColor).not.toBe('rgba(255, 0, 0, 0.5)');
+            const moved = update({ container: other });
+            expect(moved.revalidated).toBe(true);
+            expect(moved.cssColors).not.toBe(base.cssColors);
+            expect(moved.themeParameters.foregroundColor).toBe('#808000');
+            expect(probe).toHaveBeenLastCalledWith(other, 'var(--onto)');
+
+            expect(update({}, true).cssColors).not.toBe(base.cssColors);
+            expect(probe).toHaveBeenCalledTimes(3);
         });
 
-        it('still warns about a theme param var() that has no value once the container is attached', () => {
-            const container = document.createElement('div');
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, {});
+        describe('on a detached container', () => {
+            it('defers the expression instead of warning, then resolves it once attached', () => {
+                const container = document.createElement('div');
+                mockCssColors({ 'var(--onto)': '#00ff00' });
+                const theme = createTheme();
 
-            const chartOptions = createOptions(container, createTheme());
+                const detached = createChartOptions(container, { theme });
 
-            expect(warnedInvalidColour()).toBe(true);
-            expect(chartOptions.deferredCSSVariables).toEqual([]);
-            expect(chartOptions.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
-        });
+                expect(warnedInvalidColour()).toBe(false);
+                expect(detached.deferredCssColors).toEqual(['var(--onto)']);
+                expect(detached.cssColors?.watched()).toEqual([]);
+                expect(detached.themeParameters.foregroundColor).toBe('rgba(255, 0, 0, 0.5)');
 
-        it('warns about a value that is set but is not a colour even while detached', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, { '--onto': 'not-a-color' });
+                document.body.append(container);
+                onTestFinished(() => container.remove());
+                const attached = createChartOptions(container, { theme });
 
-            const chartOptions = createOptions(container, createTheme());
+                expect(attached.deferredCssColors).toEqual([]);
+                expect(attached.cssColors?.watched()).toEqual(['var(--onto)']);
+                expect(attached.themeParameters.foregroundColor).toBe('#808000');
+            });
 
-            expect(warnedInvalidColour()).toBe(true);
-            expect(chartOptions.deferredCSSVariables).toEqual([]);
-        });
+            it('keeps the resolver, and reports nothing deferred, on a fast-path pass', () => {
+                const container = document.createElement('div');
+                mockCssColors({});
+                const base = createChartOptions(container, { theme: createTheme() });
 
-        it('reports no deferred variables on a fast-path pass, which does not process CSS variables', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
-            const base = createOptions(container, createTheme());
-            expect(base.deferredCSSVariables).toEqual(['var(--onto)']);
+                const updated = new ChartOptions<AgChartOptions>(
+                    base,
+                    {} as AgChartOptions,
+                    {},
+                    {},
+                    {},
+                    {
+                        data: [{ x: 'b', y: 2 }],
+                    }
+                );
 
-            const updated = new ChartOptions<AgChartOptions>(
-                base,
-                {} as AgChartOptions,
-                {},
-                {},
-                {},
-                {
-                    data: [{ x: 'b', y: 2 }],
-                }
-            );
+                expect(updated.revalidated).toBe(false);
+                expect(updated.cssColors).toBe(base.cssColors);
+                expect(updated.deferredCssColors).toBeUndefined();
+            });
 
-            expect(updated.revalidated).toBe(false);
-            expect(updated.deferredCSSVariables).toBeUndefined();
-        });
+            it('reports nothing deferred when served from the structural cache', () => {
+                __clearStructuralCacheForTests();
+                onTestFinished(__clearStructuralCacheForTests);
+                const container = document.createElement('div');
+                mockCssColors({});
+                const create = () => createChartOptions(container, { theme: createTheme() }, { domMode: 'minimal' });
 
-        it('leaves a series option var() out without warning while detached', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
+                expect(create().deferredCssColors).toEqual(['var(--onto)']);
 
-            const node: any = { fill: 'var(--my-color)' };
-            chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(node).toEqual({});
-            expect(warnedInvalidColour()).toBe(false);
-        });
-
-        it('records a series option var() that a styler result leaves out while detached, once', () => {
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            expect(chartOptions.takePartialDeferredCSSVariables()).toBeUndefined();
-
-            chartOptions.processCSSVariablesPartial({ fill: 'var(--my-color)' }, container);
-            chartOptions.processCSSVariablesPartial({ fill: 'var(--my-color)', stroke: 'var(--my-stroke)' }, container);
-
-            expect(chartOptions.takePartialDeferredCSSVariables()).toEqual(['var(--my-color)', 'var(--my-stroke)']);
-            expect(chartOptions.takePartialDeferredCSSVariables()).toBeUndefined();
-        });
-
-        it('records nothing from a styler result once the container is attached, and warns as before', () => {
-            const container = document.createElement('div');
-            document.body.append(container);
-            onTestFinished(() => container.remove());
-            mockComputedStyle(container, {});
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = { fill: 'var(--my-color)' };
-            chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(node).toEqual({});
-            expect(warnedInvalidColour()).toBe(true);
-            expect(chartOptions.takePartialDeferredCSSVariables()).toBeUndefined();
-        });
-
-        it('does not report a deferred theme param var() as resolved when served from the structural cache', () => {
-            __clearStructuralCacheForTests();
-            onTestFinished(__clearStructuralCacheForTests);
-            const container = document.createElement('div');
-            mockComputedStyle(container, {});
-            const create = () => createOptions(container, createTheme(), { domMode: 'minimal' });
-
-            expect(create().deferredCSSVariables).toEqual(['var(--onto)']);
-
-            // The cached pass does not walk the theme params, so it must leave the pending state as it was.
-            const cached = create();
-            expect(cached.deferredCSSVariables).toBeUndefined();
-            expect(warnedInvalidColour()).toBe(false);
-        });
-    });
-
-    describe('CSS-variable validation warning routing', () => {
-        it('routes the invalid-colour warning through the instance logger', () => {
-            const container = document.createElement('div');
-            vi.spyOn(container.ownerDocument.defaultView!, 'getComputedStyle').mockReturnValue(
-                fakeComputedStyle({ '--bad': 'not-a-color' })
-            );
-            const logger = new Logger();
-            const instanceWarnOnce = vi.spyOn(logger, 'warnOnce');
-            const unrelatedWarnOnce = vi.spyOn(ambientLogger, 'warnOnce').mockImplementation(() => {});
-            const chartOptions = new ChartOptions(
-                {},
-                {} as AgChartOptions,
-                {},
-                {},
-                {},
-                undefined,
-                false,
-                false,
-                undefined,
-                runtimeFor(logger)
-            );
-
-            chartOptions.processCSSVariablesPartial({ foregroundColor: 'var(--bad)' }, container);
-
-            const isInvalidColour = ([m]: unknown[]) => String(m).includes('is not a valid color');
-            expect(instanceWarnOnce.mock.calls.some(isInvalidColour)).toBe(true);
-            expect(unrelatedWarnOnce.mock.calls.some(isInvalidColour)).toBe(false);
-        });
-
-        it('still warns and drops a var() that resolves to an unsupported lch() format (AG-17839)', () => {
-            const container = document.createElement('div');
-            vi.spyOn(container.ownerDocument.defaultView!, 'getComputedStyle').mockReturnValue(
-                fakeComputedStyle({ '--x': 'lch(50% 70 40)' })
-            );
-            const chartOptions = new ChartOptions({}, {} as AgChartOptions, {}, {}, {});
-
-            const node: any = { fill: 'var(--x)' };
-            chartOptions.processCSSVariablesPartial(node, container);
-
-            expect(node).toEqual({});
-            expect(
-                (console.warn as Mock).mock.calls.some(([m]) =>
-                    String(m).includes('CSS property [var(--x)] is not a valid color, ignoring.')
-                )
-            ).toBe(true);
+                // The cached pass does not resolve the graph, so it must leave the pending state as it was.
+                expect(create().deferredCssColors).toBeUndefined();
+                expect(warnedInvalidColour()).toBe(false);
+            });
         });
     });
 

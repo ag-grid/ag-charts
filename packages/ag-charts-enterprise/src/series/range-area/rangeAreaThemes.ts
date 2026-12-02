@@ -7,8 +7,6 @@ import {
     FILL_PATTERN_DEFAULTS,
     GLOW_THEME_DEFAULTS,
     LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-    LABEL_OVERFLOW_ALWAYS_SHOW,
-    LABEL_OVERFLOW_DEFAULTS,
     LABEL_PLACEMENT_STYLE_DEFAULTS,
     MARKER_SERIES_HIGHLIGHT_STYLE,
     MARKER_SERIES_SELECTION_THEME,
@@ -17,6 +15,7 @@ import {
     PALETTE_LINE_DASH_THEME_DEFAULT,
     SEGMENTATION_DEFAULTS,
     SERIES_GLOW_BUCKETS,
+    SERIES_LABEL_FIT_DEFAULTS,
     SHADOW_THEME_DEFAULTS,
     STROKE_STYLE_THEME_DEFAULTS,
     fillSolidDefaults,
@@ -25,7 +24,6 @@ import {
     inheritedShadowFillTheme,
     interpolationThemeTemplate,
     lineDashThemeDefault,
-    solidLayeredLineDashThemeDefault,
     themeLineHeight,
     withGlowThemeDefaults,
 } from 'ag-charts-core';
@@ -33,7 +31,7 @@ import {
 type RangeAreaItemOptions = NonNullablePath<AgChartThemeOverrides, 'range-area', 'series', 'item'>;
 
 const RANGE_AREA_ITEM: WithThemeParams<RangeAreaItemOptions[keyof RangeAreaItemOptions]> = {
-    lineDash: solidLayeredLineDashThemeDefault({ $path: '/series/$index/lineDash' }),
+    lineDash: lineDashThemeDefault({ $path: '/series/$index/lineDash' }),
     lineDashOffset: {
         $path: '/series/$index/lineDashOffset',
     },
@@ -162,15 +160,15 @@ export const RANGE_AREA_SERIES_THEME: WithThemeParams<AgChartThemeOverrides['ran
         },
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
-            ...LABEL_OVERFLOW_DEFAULTS,
+            ...SERIES_LABEL_FIT_DEFAULTS,
             enabled: false,
-            placement: 'outside',
+            placement: ['outside', 'inside'],
             fontSize: { $ref: 'seriesLabelFontSize' },
             lineHeight: themeLineHeight('seriesLabelLineHeight'),
             fontFamily: { $ref: 'seriesLabelFontFamily' },
             fontWeight: { $ref: 'seriesLabelFontWeight' },
-            spacing: 10,
-            collision: { alwaysShow: LABEL_OVERFLOW_ALWAYS_SHOW, collideWith: { seriesArea: true } },
+            spacing: 8,
+            collision: { alwaysShow: false },
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside', 'textColor'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside'),
         },

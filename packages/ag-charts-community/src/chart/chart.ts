@@ -378,7 +378,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             logger: options.logger,
             moduleRegistry: options.moduleRegistry,
             updateMutex: this.updateMutex,
-            cssVariables: options.processedCSSVariables,
+            cssColorExpressions: options.cssColors?.watched(),
         }));
         this.data = DataSet.empty(ctx.logger);
 

@@ -126,7 +126,7 @@ export interface AgSeriesLabelCollideWithOptions {
     /**
      * Whether labels may extend outside the series area.
      *
-     * Default: `true` on line, area, range-area, scatter, bubble, map-line and map-marker series; `false` otherwise.
+     * Default: `false`
      */
     seriesArea?: boolean;
     /**

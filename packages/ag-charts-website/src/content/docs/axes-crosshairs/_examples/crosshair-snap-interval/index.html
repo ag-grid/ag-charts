@@ -1,1 +1,23 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <span>X Axis:</span>
+        <div class="button-group gap-right" role="group" aria-label="X Axis">
+            <input type="radio" id="x-none" name="x-snap" value="none" onchange="xSnapChange(event)" />
+            <label for="x-none">No Snap</label>
+            <input type="radio" id="x-data" name="x-snap" value="data" onchange="xSnapChange(event)" />
+            <label for="x-data">Data Points</label>
+            <input type="radio" id="x-interval" name="x-snap" value="interval" checked onchange="xSnapChange(event)" />
+            <label for="x-interval">15 Minutes</label>
+        </div>
+        <span>Y Axis:</span>
+        <div class="button-group" role="group" aria-label="Y Axis">
+            <input type="radio" id="y-none" name="y-snap" value="none" onchange="ySnapChange(event)" />
+            <label for="y-none">No Snap</label>
+            <input type="radio" id="y-data" name="y-snap" value="data" onchange="ySnapChange(event)" />
+            <label for="y-data">Data Points</label>
+            <input type="radio" id="y-interval" name="y-snap" value="interval" checked onchange="ySnapChange(event)" />
+            <label for="y-interval"><code>0.25</code></label>
+        </div>
+    </div>
+</div>
 <div id="myChart"></div>

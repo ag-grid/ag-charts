@@ -257,7 +257,10 @@ test.describe('legend', () => {
                 text-shadow: 1px 1px rgb(0, 0, 0);
             }
         `;
-        await gotoExample(page, toExamplePageUrl('accessibility', 'keyboard-navigation', 'vanilla').url);
+        await gotoExample(
+            page,
+            toExamplePageUrl('accessibility-keyboard-navigation', 'keyboard-navigation', 'vanilla').url
+        );
         await page.addStyleTag({ content: hostButtonCss });
 
         const style = await page

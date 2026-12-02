@@ -12,6 +12,8 @@ import {
     mapKeyboardEventToAction,
 } from 'ag-charts-core';
 
+import { type RotatedBox, clipRotatedBox } from './utils/focus';
+
 const ROOT_ID = 'annotations';
 
 // Thin annotations, such as a horizontal line, would otherwise get a focus indicator too small to see.
@@ -22,9 +24,13 @@ export interface AnnotationsDOMProxyItem {
     readonly label: string;
     /** The annotation's bounds on the canvas. */
     readonly bbox: BBox;
+    /** A box along a diagonal annotation on the canvas, which fits it better than `bbox`. */
+    readonly rotatedBox?: RotatedBox;
     readonly expanded: boolean;
     /** Signalled with `aria-current`, as without the Annotation Options Toolbar nothing else tells a selection apart. */
     readonly selected: boolean;
+    /** Listed for screen readers, but disabled, as the keyboard cannot act on it any more than a pointer can. */
+    readonly readOnly: boolean;
 }
 
 export interface AnnotationsDOMProxyListener {
@@ -104,14 +110,19 @@ export class AnnotationsDOMProxy {
             const button = this.buttons.get(item.id);
             if (button == null) continue;
             button.setTextContent(item.label);
-            const bounds = getButtonBounds(item.bbox, seriesRect);
+            const { bounds, angle } = getButtonBounds(item, seriesRect);
             button.setBounds(bounds);
-            button.setAriaHasPopup(this.hasPopup ? 'dialog' : undefined);
-            button.setAriaExpanded(this.hasPopup ? item.expanded : undefined);
+            setRotation(button, angle, bounds);
+            const hasPopup = this.hasPopup && !item.readOnly;
+            button.setAriaHasPopup(hasPopup ? 'dialog' : undefined);
+            button.setAriaExpanded(hasPopup ? item.expanded : undefined);
             button.setAriaCurrent(item.selected ? true : undefined);
+            // `aria-disabled` rather than `disabled`, which would take the annotation out of the focus order.
+            button.setEnabled(!item.readOnly);
 
             if (item.id === this.movingId) {
                 mover.setBounds(bounds);
+                setRotation(mover, angle, bounds);
             }
         }
     }
@@ -161,6 +172,8 @@ export class AnnotationsDOMProxy {
     /** Hides the mover without moving the focus, which the caller must move on. */
     stopMove() {
         this.movingId = undefined;
+        // The next move may be of an annotation at another angle, which the mover would show until it updates.
+        this.dom?.mover.setRotation(undefined);
         this.dom?.mover.setHidden(true);
     }
 
@@ -285,14 +298,37 @@ export class AnnotationsDOMProxy {
     };
 }
 
-function getButtonBounds(bbox: BBox, seriesRect: BBox) {
+function getButtonBounds({ bbox, rotatedBox }: AnnotationsDOMProxyItem, seriesRect: BBox) {
+    const clipped = rotatedBox == null ? undefined : clipRotatedBox(growToMinFocusSize(rotatedBox), seriesRect);
+    // A box too short to see once clipped, such as a channel zoomed in until it is wider than the series area,
+    // falls back to the axis-aligned box.
+    if (clipped != null && clipped.width >= MIN_FOCUS_SIZE) {
+        const { x, y, width, height, angle } = clipped;
+        return { bounds: new BBox(x - seriesRect.x, y - seriesRect.y, width, height), angle };
+    }
+
     const x1 = Math.max(bbox.x, seriesRect.x);
     const y1 = Math.max(bbox.y, seriesRect.y);
     const x2 = Math.min(bbox.x + bbox.width, seriesRect.x + seriesRect.width);
     const y2 = Math.min(bbox.y + bbox.height, seriesRect.y + seriesRect.height);
+    return { bounds: getMinFocusBox(x1, y1, x2, y2, seriesRect), angle: undefined };
+}
+
+/** Grows the box to the minimum focus size about its centre, relative to the series area. */
+function getMinFocusBox(x1: number, y1: number, x2: number, y2: number, seriesRect: BBox) {
     const width = Math.max(x2 - x1, MIN_FOCUS_SIZE);
     const height = Math.max(y2 - y1, MIN_FOCUS_SIZE);
     const x = (x1 + x2 - width) / 2 - seriesRect.x;
     const y = (y1 + y2 - height) / 2 - seriesRect.y;
     return new BBox(x, y, width, height);
+}
+
+/** Thickens a rotated box about its centre to the minimum size, before it is clipped, so it stays clipped. */
+function growToMinFocusSize(box: RotatedBox): RotatedBox {
+    if (box.height >= MIN_FOCUS_SIZE) return box;
+    return { ...box, y: box.y - (MIN_FOCUS_SIZE - box.height) / 2, height: MIN_FOCUS_SIZE };
+}
+
+function setRotation(widget: ButtonWidget, angle: number | undefined, { width, height }: BBox) {
+    widget.setRotation(angle, width / 2, height / 2);
 }

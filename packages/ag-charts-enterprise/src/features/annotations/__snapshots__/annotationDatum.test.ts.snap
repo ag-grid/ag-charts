@@ -3,6 +3,19 @@
 exports[`Annotation datum lifecycle > serialised state > serialises a callout annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "color": "#464646",
     "end": {
       "x": {
@@ -39,6 +52,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises a callout an
 exports[`Annotation datum lifecycle > serialised state > serialises a comment annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "color": "white",
     "fill": "#464646",
     "fontFamily": "Verdana, sans-serif",
@@ -66,13 +92,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a date-price
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {
       "fill": "#464646",
@@ -132,13 +160,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a date-range
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {
       "fill": "#464646",
@@ -198,13 +228,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a disjoint-c
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {
       "fill": "#464646",
@@ -253,13 +285,14 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
       "fillOpacity": 0.075,
     },
     "bands": 10,
@@ -325,13 +358,14 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
       "fillOpacity": 0.075,
     },
     "bands": 10,
@@ -409,6 +443,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a horizontal
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "always",
     },
     "handle": {
       "fill": "#ffffff",
@@ -438,13 +473,14 @@ exports[`Annotation datum lifecycle > serialised state > serialises a line annot
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
       "fillOpacity": 0.075,
     },
     "end": {
@@ -485,13 +521,26 @@ exports[`Annotation datum lifecycle > serialised state > serialises a line annot
 exports[`Annotation datum lifecycle > serialised state > serialises a note annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "background": {
       "fill": "#fafafa",
       "stroke": "#ddd",
       "strokeWidth": 1,
     },
     "color": "#000",
-    "fill": "#5090dc",
+    "fill": "#464646",
     "fontFamily": "Verdana, sans-serif",
     "fontSize": 14,
     "handle": {
@@ -519,13 +568,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a parallel-c
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {
       "fill": "#464646",
@@ -580,13 +631,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a price-rang
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {
       "fill": "#464646",
@@ -646,13 +699,15 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
+      "fillOpacity": 0.075,
     },
     "background": {},
     "down": {
@@ -710,7 +765,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
     },
     "type": "quick-date-price-range",
     "up": {
-      "fill": "#5090dc",
+      "fill": "#464646",
       "fillOpacity": 0.2,
       "handle": {
         "fill": "#ffffff",
@@ -718,13 +773,13 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
         "strokeWidth": 2,
       },
       "statistics": {
-        "color": "#fff",
+        "color": "white",
         "divider": {
           "stroke": "#fff",
           "strokeOpacity": 0.5,
           "strokeWidth": 1,
         },
-        "fill": "#5090dc",
+        "fill": "#464646",
         "fontFamily": "Verdana, sans-serif",
         "fontSize": 12,
         "stroke": "#ddd",
@@ -741,6 +796,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
 exports[`Annotation datum lifecycle > serialised state > serialises a text annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "color": "#464646",
     "fontFamily": "Verdana, sans-serif",
     "fontSize": 14,
@@ -771,6 +839,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a vertical-l
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "always",
     },
     "handle": {
       "fill": "#ffffff",
@@ -803,13 +872,14 @@ exports[`Annotation datum lifecycle > serialised state > serialises an arrow ann
     "axisLabel": {
       "color": "white",
       "cornerRadius": 2,
-      "enabled": true,
+      "fill": "#464646",
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "selected",
     },
     "axisShading": {
-      "enabled": true,
+      "fill": "#464646",
       "fillOpacity": 0.075,
     },
     "end": {
@@ -850,6 +920,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises an arrow ann
 exports[`Annotation datum lifecycle > serialised state > serialises an arrow-down annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "fill": "#ef5452",
     "handle": {
       "fill": "#ffffff",
@@ -870,6 +953,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises an arrow-dow
 exports[`Annotation datum lifecycle > serialised state > serialises an arrow-up annotation created from minimal options 1`] = `
 [
   {
+    "axisLabel": {
+      "color": "white",
+      "cornerRadius": 2,
+      "fill": "#464646",
+      "fontFamily": "Verdana, sans-serif",
+      "fontSize": 12,
+      "textAlign": "center",
+      "visible": "selected",
+    },
+    "axisShading": {
+      "fill": "#464646",
+      "fillOpacity": 0.075,
+    },
     "fill": "#459d55",
     "handle": {
       "fill": "#ffffff",
@@ -898,6 +994,7 @@ exports[`Annotation datum lifecycle > toolbar drawing > serialises a horizontal 
       "fontFamily": "Verdana, sans-serif",
       "fontSize": 12,
       "textAlign": "center",
+      "visible": "always",
     },
     "handle": {
       "fill": "#ffffff",

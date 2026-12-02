@@ -22,6 +22,7 @@ import {
     TransformableText,
     Vec4,
     anchorRoom,
+    anchoredEdgeGap,
     bandRangeExpansion,
     cachedTextMeasurer,
     clampArray,
@@ -31,8 +32,12 @@ import {
     fontWithSize,
     freeTurnedRoom,
     hasRealChars,
+    insideAnchorInsets,
+    insideAnchorRoom,
     isInsideRangeAnchor,
     isValidScaleValue,
+    itemContentInset,
+    itemStrokeDepth,
     resolveLabelAvoidance,
     resolveLabelFit,
     resolvePadding,
@@ -87,6 +92,12 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
 
     get keepsLabel(): boolean {
         return this.opts.label?.collision?.alwaysShow ?? true;
+    }
+
+    /** How far an inside label is held in from every edge of the region, clear of its stroke. */
+    private get labelInset(): number {
+        const { padding, stroke, strokeWidth = 1 } = this.opts;
+        return itemContentInset(padding, itemStrokeDepth(stroke, strokeWidth, false));
     }
 
     update(index: number) {
@@ -190,15 +201,23 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         this.labelNode.visible = !hidden;
     }
 
-    /** An inside placement must fit the visible region; any other, the chart. */
+    /** An inside placement must fit the visible region, less its padding; any other, the chart. */
     private labelRegion(anchor: RangeLabelAnchor, seriesRect: BBox, container: BoxBounds): BoxBounds {
         const bounds = this.labelBounds!;
-        const box = isInsideRangeAnchor(anchor)
-            ? Transformable.toCanvas(
-                  this.labelGroup,
-                  new BBox(bounds.x1, bounds.y1, Vec4.width(bounds), Vec4.height(bounds))
-              )
-            : container;
+        let box = container;
+        if (isInsideRangeAnchor(anchor)) {
+            const { labelInset: inset } = this;
+            const spacing = this.opts.label?.spacing ?? 0;
+            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, inset, inset).map((gap) =>
+                Math.max(gap, 0)
+            );
+            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, inset, inset).map((gap) =>
+                Math.max(gap, 0)
+            );
+            const width = Math.max(0, Vec4.width(bounds) - left - right);
+            const height = Math.max(0, Vec4.height(bounds) - top - bottom);
+            box = Transformable.toCanvas(this.labelGroup, new BBox(bounds.x1 + left, bounds.y1 + top, width, height));
+        }
         return { x: box.x - seriesRect.x, y: box.y - seriesRect.y, width: box.width, height: box.height };
     }
 
@@ -314,6 +333,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         const boxed = this.labelNode.hasBoxing();
         const sideH = anchor.rangeH !== 0 && anchor.labelH === -anchor.rangeH;
         const sideV = anchor.rangeV !== 0 && anchor.labelV === -anchor.rangeV;
+        const inset = isInsideRangeAnchor(anchor) ? this.labelInset : undefined;
         // A boxed label is drawn with its box on the anchor, so its room is measured from there.
         const axisRoom = (
             rangeDir: AnchorDirection,
@@ -321,7 +341,12 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             start: number,
             size: number,
             diff: number
-        ) => anchorRoom(rangeDir, labelDir, spacing, start, size, boxed ? 0 : diff);
+        ) => {
+            const shift = boxed ? 0 : diff;
+            return inset == null
+                ? anchorRoom(rangeDir, labelDir, spacing, start, size, shift)
+                : insideAnchorRoom(rangeDir, spacing, start, size, shift, inset, inset);
+        };
         const xRoomOf = (room: Bounds4) =>
             axisRoom(anchor.rangeH, anchor.labelH, room.x1, Vec4.width(room), xPaddingDiff);
         const yRoomOf = (room: Bounds4) =>
@@ -342,7 +367,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
     }
 
     /** Shared by fitting and positioning, so the room is measured from where the label is drawn. */
-    private labelAnchorOffsets({ padding, spacing = 0 }: NonNullable<NormalisedSeriesAreaBackgroundRegion['label']>) {
+    private labelAnchorOffsets({ padding, spacing }: NonNullable<NormalisedSeriesAreaBackgroundRegion['label']>) {
         return {
             spacing,
             xPaddingDiff: (padding.right ?? 0) - (padding.left ?? 0),
@@ -359,6 +384,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
 
         const { rotation, xOffset = 0, yOffset = 0 } = label;
         const { spacing, xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets(label);
+        const gap = isInsideRangeAnchor(anchor) ? anchoredEdgeGap(this.labelInset, spacing) : spacing;
 
         const bbox = labelNode.computeBBoxWithoutTransforms();
         if (bbox == null) return;
@@ -376,8 +402,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         const anchorX = bounds.x1 + (Vec4.width(bounds) * (anchor.rangeH + 1)) / 2;
         const anchorY = bounds.y1 + (Vec4.height(bounds) * (anchor.rangeV + 1)) / 2;
 
-        const x = anchorX - (halfWidth + spacing) * anchor.labelH - shiftX / 2 + xOffset;
-        const y = anchorY - (halfHeight + spacing) * anchor.labelV - shiftY / 2 + yOffset;
+        const x = anchorX - (halfWidth + gap) * anchor.labelH - shiftX / 2 + xOffset;
+        const y = anchorY - (halfHeight + gap) * anchor.labelV - shiftY / 2 + yOffset;
 
         labelNode.rotation = radians;
         labelNode.x = x;

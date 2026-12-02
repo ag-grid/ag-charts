@@ -1,0 +1,18 @@
+/* Relative to this file, as the site's base path differs between environments. */
+@import url('../../../../dev/ag-charts-enterprise/dist/css/ag-charts-enterprise.css');
+
+body {
+    --my-brand-colour: #2b7cd3;
+}
+
+/* Sized here, as a `style` attribute is itself a `style-src` violation. */
+#myChart,
+.shadow-chart {
+    height: 200px;
+}
+
+.cell {
+    display: inline-block;
+    width: 200px;
+    height: 30px;
+}

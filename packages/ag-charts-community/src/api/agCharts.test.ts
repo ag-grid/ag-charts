@@ -29,7 +29,7 @@ import {
 import { captureSizeCallbacks, getManagerSizeMonitor } from '../dom/test/domAccessors';
 import { CategoryAxisModule } from '../module/axis-modules/categoryAxisModule';
 import { NumberAxisModule } from '../module/axis-modules/numberAxisModule';
-import { fakeComputedStyle, invalidOption } from '../module/test/moduleAccessors';
+import { invalidOption, mockCssColors } from '../module/test/moduleAccessors';
 
 describe('AgCharts', () => {
     setupMockConsole({ includeAllLevels: true });
@@ -1133,26 +1133,44 @@ describe('AgCharts', () => {
         });
     });
 
-    it('adds no CSS variable watcher for an incomplete var() value in a title', async () => {
-        chart = await createChart({
-            title: { text: 'var(--x, rgb(1,2,3) junk{} .testMarker{})' },
-            data: [{ x: 'a', y: 1 }],
-            series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
-        } as AgChartOptions);
-
-        expect(document.querySelectorAll('[data-variable-name]')).toHaveLength(0);
-    });
-
-    it('adds no CSS variable watcher for a complete var() value in a title', async () => {
-        vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue(fakeComputedStyle({ '--brand': '#00ff00' }));
+    it('adds no CSS colour watcher for a var() value in a title', async () => {
+        const probe = mockCssColors({ 'var(--brand)': '#00ff00' });
         chart = await createChart({
             title: { text: 'var(--brand)' },
+            subtitle: { text: 'var(--x, rgb(1,2,3) junk{} .testMarker{})' },
             data: [{ x: 'a', y: 1 }],
             series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
         } as AgChartOptions);
 
-        expect(document.querySelectorAll('[data-variable-name]')).toHaveLength(0);
-        expect(deproxy(chart).chartOptions.processedCSSVariables).toEqual({});
+        expect(document.querySelectorAll('[data-css-color]')).toHaveLength(0);
+        expect(probe).not.toHaveBeenCalled();
+    });
+
+    it('re-resolves a var() in a styler result after a CSS variable change', async () => {
+        const colors: Record<string, string> = { 'var(--brand)': 'rgb(1, 2, 3)' };
+        mockCssColors(colors);
+        chart = await createChart({
+            data: [{ x: 'a', y: 1 }],
+            series: [{ type: 'bar', xKey: 'x', yKey: 'y', itemStyler: () => ({}) }],
+        } as AgChartOptions);
+        const { eventsHub, optionsGraphService } = deproxy(chart).ctx;
+        const styled = (fill = 'var(--brand)') => optionsGraphService.resolvePartial(['series', '0'], { fill });
+        const watched = () =>
+            Array.from(document.querySelectorAll<HTMLElement>('[data-css-color]'), (sensor) => sensor.dataset.cssColor);
+        const lateWarning = ['AG Charts - CSS property [var(--late)] is not a valid color, ignoring.'];
+
+        expect(styled()).toMatchObject({ fill: 'rgb(1, 2, 3)' });
+        expect(styled('var(--late)')).not.toMatchObject({ fill: expect.stringContaining('var(') });
+        expect(new Set(watched())).toEqual(new Set(['var(--brand)', 'var(--late)']));
+        expectWarningsCalls().toEqual([lateWarning]);
+
+        colors['var(--brand)'] = 'rgb(3, 2, 1)';
+        colors['var(--late)'] = 'rgb(9, 8, 7)';
+        eventsHub.emit('chart:request-refresh', null);
+        await waitForChartStability(chart);
+
+        expect(styled()).toMatchObject({ fill: 'rgb(3, 2, 1)' });
+        expect(styled('var(--late)')).toMatchObject({ fill: 'rgb(9, 8, 7)' });
     });
 
     describe('CSS variables left out of a styler result on a detached container', () => {
@@ -1165,7 +1183,8 @@ describe('AgCharts', () => {
                 width: 300,
                 height: 200,
                 data: [{ x: 'a', y: 1 }],
-                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                // The options graph is only kept for partial resolution when the options have a styler.
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y', itemStyler: () => ({}) }],
             } as AgChartOptions);
             await chart.waitForUpdate();
 

@@ -1464,11 +1464,20 @@ describe('highlight glow (enterprise series)', () => {
 
         const blurs = (shapes: Shape[]) => shapes.map((shape) => shape.fillShadow?.blur);
         const nodeBlurs = () => blurs(flowLayers().nodes.filter((shape) => shape instanceof NODE_KIND));
-        const labelOpacities = () => getSeriesSelectionNodes<Shape>(chart, 'labelSelection').map((l) => l.opacity);
+        /** Every label dims to `OPACITY` unless `strong` gives its opacity, keyed by the text of the label. */
+        const expectLabelOpacities = (strong: Record<string, number>) =>
+            expect(
+                Object.fromEntries(
+                    getSeriesSelectionNodes<Shape & { text: string }>(chart, 'labelSelection').map((l) => [
+                        l.text,
+                        l.opacity,
+                    ])
+                )
+            ).toEqual({ A: OPACITY, B: OPACITY, C: OPACITY, D: OPACITY, ...strong });
 
         /** A chart with a legend, which the pointer hovers a node of through the legend. */
-        const createLegendChart = async () => {
-            await createFlowChart(type, series, true);
+        const createLegendChart = async (options: object = series) => {
+            await createFlowChart(type, options, true);
             expect(getFlowNodeData(chart)).toHaveLength(4);
         };
 
@@ -1514,18 +1523,30 @@ describe('highlight glow (enterprise series)', () => {
                 expect(nodeBlurs()).toEqual([11, 11, 11, 11]);
             });
 
-            it('dims the labels of the other nodes, and leaves the label of its node alone', async () => {
-                await createLegendChart();
+            it('dims labels of unconnected nodes only', async () => {
+                const HIGHLIGHTED = 0.5;
+                await createLegendChart({
+                    ...series,
+                    highlight: {
+                        ...series.highlight,
+                        highlightedItem: { ...series.highlight.highlightedItem, opacity: HIGHLIGHTED },
+                    },
+                });
                 raiseHighlight(FLOW_NODE(chart));
                 await waitForChartStability(chart);
-                const hoveredNode = labelOpacities();
-                expect(hoveredNode).toEqual([1, OPACITY, OPACITY, OPACITY]);
+                expectLabelOpacities({ A: HIGHLIGHTED, C: 1, D: 1 });
+
+                const { fromNode, toNode } = FLOW_LINK(chart);
+                raiseHighlight(FLOW_LINK(chart));
+                await waitForChartStability(chart);
+                expectLabelOpacities({ [fromNode.id]: HIGHLIGHTED, [toNode.id]: HIGHLIGHTED });
+
                 raiseHighlight();
                 await waitForChartStability(chart);
-                expect(labelOpacities()).toEqual([1, 1, 1, 1]);
+                expectLabelOpacities({ A: 1, B: 1, C: 1, D: 1 });
 
                 await hoverLegendItem(chart, 0);
-                expect(labelOpacities()).toEqual(hoveredNode);
+                expectLabelOpacities({ A: HIGHLIGHTED, C: 1, D: 1 });
             });
         });
 

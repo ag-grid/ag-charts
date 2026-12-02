@@ -1,0 +1,18 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <div class="button-group" role="group" aria-label="Theme">
+            <input
+                type="radio"
+                id="theme-accessible"
+                name="theme"
+                value="ag-opal"
+                checked
+                onchange="themeChange(event)"
+            />
+            <label for="theme-accessible">Accessible Theme</label>
+            <input type="radio" id="theme-default" name="theme" value="ag-default" onchange="themeChange(event)" />
+            <label for="theme-default">Default Theme</label>
+        </div>
+    </div>
+</div>
+<div id="myChart"></div>

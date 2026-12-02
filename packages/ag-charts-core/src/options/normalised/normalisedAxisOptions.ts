@@ -22,6 +22,7 @@ import type {
     AgCartesianAxisCaptionOptions,
     AgCartesianAxisLabelOptions,
     AgCartesianCrossLineLabelPlacement,
+    AgCartesianRangeCrossLinePaddingOptions,
     AgCartesianTimeAxisLabelOptions,
     AgCategoryAxisOptions,
     AgCrosshairLabel,
@@ -413,6 +414,8 @@ export type NormalisedAxisCrossLineLabelOptions = Normalised<
         rotation?: number;
         /** Cartesian cross lines only. */
         collision?: NormalisedChartLabelCollisionOptions;
+        /** Cartesian cross lines only. */
+        reserveSpace?: boolean;
         /** Radius cross lines only. */
         positionAngle?: number;
     };
@@ -437,5 +440,5 @@ export type NormalisedAxisCrossLineOptions =
     | Normalised<
           AgRangeCrossLineOptions<AxisValue, AgBaseCrossLineLabelOptions, ContextDefault>,
           CrossLineRequiredKeys,
-          CrossLineLabelMorph & NormalisedLineDash
+          CrossLineLabelMorph & NormalisedLineDash & AgCartesianRangeCrossLinePaddingOptions
       >;

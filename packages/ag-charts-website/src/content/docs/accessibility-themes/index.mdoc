@@ -1,0 +1,108 @@
+---
+title: 'Accessible Themes'
+description: 'Use the accessible themes in a $framework chart so series can be told apart without colour, text has higher contrast and controls are easier to use.'
+---
+
+The default themes distinguish series by colour alone, and some palette colours have low contrast against the chart background. The accessible themes give each series a pattern fill and a marker shape, which also appear in the legend.
+
+## Using the Accessible Themes
+
+{% chartExampleRunner title="Accessible Theme" name="accessible-theme" type="generated" /%}
+
+Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background.
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    loadGoogleFonts: true,
+}
+```
+
+In this example:
+
+- The first series is a solid colour and every other series has its own pattern, so the series can be told apart without their colours.
+- The legend shows the same patterns as the series.
+- Use the "Default Theme" button to compare the same chart without the accessible theme.
+
+<!-- cspell:ignore Hyperlegible -->
+
+{% note %}
+The accessible themes use the Atkinson Hyperlegible Next font from Google Fonts. To avoid licensing and privacy implications, the chart only loads Google Fonts when `loadGoogleFonts` is `true`. Otherwise the theme falls back to the system font. See [Google Fonts](./text/#google-fonts) for other ways to load the font.
+{% /note %}
+
+## What the Themes Change
+
+The accessible themes change more than the series fills:
+
+- A pattern fill or marker shape for every series, also shown in the legend.
+- Higher-contrast text, including subtitles and footnotes.
+- A stronger focus outline, so the focused item is easier to see.
+- Zoom buttons that are always shown, so zooming and panning don't need a pinch or drag.
+- Larger navigator handles, scrollbars and legend page buttons, so they are easier to grab.
+
+## Marker Shapes
+
+{% chartExampleRunner title="Marker Shapes" name="accessible-theme-markers" type="generated" /%}
+
+Series with markers use a different marker shape for each series.
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    series: [
+        { type: 'line', xKey: 'quarter', yKey: 'petrol', yName: 'Petrol', marker: { enabled: true } },
+        { type: 'line', xKey: 'quarter', yKey: 'diesel', yName: 'Diesel', marker: { enabled: true } },
+    ],
+}
+```
+
+In this example:
+
+- The 'Petrol' series uses circle markers and the 'Diesel' series uses square markers.
+- The legend shows each series' marker shape.
+
+## Zoom and Navigator Controls
+
+{% chartExampleRunner title="Zoom and Navigator Controls" name="accessible-theme-controls" type="generated" /%}
+
+The accessible themes show the zoom buttons at all times and enlarge the navigator handles.
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    zoom: {
+        enabled: true,
+    },
+    navigator: {
+        enabled: true,
+    },
+}
+```
+
+In this example:
+
+- The zoom buttons are always shown, so the chart can be zoomed and panned without a pinch or drag.
+- The navigator handles are larger, so they are easier to grab.
+- Use the "Default Theme" button to compare. The zoom buttons only appear when the mouse is over the chart.
+- To always show the zoom buttons in any theme, set `zoom.buttons.visible` to `'always'`.
+
+## Customising the Accessible Themes
+
+Use an accessible theme as the `baseTheme` of a custom theme to change other options.
+
+```js format="snippet"
+{
+    theme: {
+        baseTheme: 'ag-opal',
+        overrides: {
+            common: {
+                title: { fontSize: 24 },
+            },
+        },
+    },
+}
+```
+
+- `baseTheme` keeps the accessible theme's patterns, contrast and control sizes.
+- `overrides` apply on top of the accessible theme. Overriding an option the theme sets, such as a series fill, replaces its accessible value.
+- See [Themes](./themes/) for more on custom themes.

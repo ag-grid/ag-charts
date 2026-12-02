@@ -45,7 +45,7 @@ import {
     getSeriesInstance,
     getSeriesLabelTexts,
 } from '../../test/enterpriseSeriesAccessors';
-import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
+import { createEnterpriseChart, createStockThemedChart, prepareEnterpriseTestOptions } from '../../test/utils';
 import { ukData } from '../map-test/ukData';
 import ukTopology from '../map-test/ukTopology.json';
 import type { MapMarkerNodeDatum } from './mapMarkerSeries';
@@ -106,6 +106,15 @@ describe('MapMarkerSeries', () => {
         it('should render a simple chart', async () => {
             const options: AgChartOptions = { ...SIMPLIFIED_EXAMPLE };
             chart = await createEnterpriseChart(options);
+            await compare();
+        });
+
+        it('should render labels by default once labelKey is set', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [{ type: 'map-shape-background' }, { type: 'map-marker', idKey: 'name', labelKey: 'name' }],
+            });
+            expect(getPlacedLabelData(chart, 1).length).toBeGreaterThan(0);
             await compare();
         });
     });
@@ -582,6 +591,56 @@ describe('MapMarkerSeries', () => {
             const { ctx: chartCtx, id } = deproxy(chart);
             chartCtx.highlightManager.updateHighlight(id, missingNode);
             await compare();
+        });
+    });
+
+    describe('AG-19544 accessible theme', () => {
+        // createEnterpriseChart/createChart swap in a plain test palette for any string `theme`, which would make
+        // these assertions pass even with no pattern-safe fill at all; the stock theme is what actually exercises it.
+        type ResolvedMarkerStyle = {
+            fill: string;
+            fillOpacity: number;
+            size: number;
+            stroke: string;
+            strokeWidth: number;
+        };
+
+        it("matches scatter's solid marker styling", async () => {
+            const scatterChart = await createStockThemedChart(
+                { data: [{ x: 1, y: 2 }], series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }] },
+                'ag-opal'
+            );
+            const scatterStyle = getSeriesOptions<ResolvedMarkerStyle>(scatterChart, 0);
+            destroyChart(scatterChart);
+
+            chart = deproxy(await createStockThemedChart(SIMPLIFIED_EXAMPLE, 'ag-opal'));
+            const { fill, fillOpacity, size, stroke, strokeWidth } = getSeriesOptions<ResolvedMarkerStyle>(chart, 1);
+
+            expect(fill).toBe(scatterStyle.fill);
+            expect(stroke).toBe(scatterStyle.stroke);
+            expect(fillOpacity).toBe(scatterStyle.fillOpacity);
+            expect(size).toBe(scatterStyle.size);
+            expect(strokeWidth).toBe(scatterStyle.strokeWidth);
+        });
+
+        it('keeps a solid, full-opacity series fill for a colour scale', async () => {
+            chart = deproxy(
+                await createStockThemedChart(
+                    {
+                        data: ukData,
+                        topology: ukTopology,
+                        series: [
+                            { type: 'map-shape-background' },
+                            { type: 'map-marker', idKey: 'name', colorKey: 'population' },
+                        ],
+                    },
+                    'ag-opal'
+                )
+            );
+            const { fill, fillOpacity } = getSeriesOptions<ResolvedMarkerStyle>(chart, 1);
+
+            expect(fill).toMatch(/^#[0-9a-f]{6}$/);
+            expect(fillOpacity).toBe(1);
         });
     });
 
@@ -1215,6 +1274,28 @@ describe('MapMarkerSeries', () => {
 
             expect(drawnTexts()).toHaveLength(ukData.length);
             expect(drawnTexts()).toEqual(expect.arrayContaining(ukData.map(({ name }) => name)));
+        });
+
+        it('hides an untruncated inside label on a marker too small to hold it when alwaysShow is off', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        labelKey: 'name',
+                        size: 2,
+                        label: {
+                            enabled: true,
+                            placement: 'inside',
+                            truncate: false,
+                            collision: { alwaysShow: false },
+                        },
+                    },
+                ],
+            });
+            expect(getPlacedLabelData(chart, 1)).toEqual([]);
         });
     });
 });

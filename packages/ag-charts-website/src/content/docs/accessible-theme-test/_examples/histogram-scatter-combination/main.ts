@@ -13,7 +13,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([HistogramSeriesModule, LegendModule, NumberAxisModule, ScatterSeriesModule]);
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Vehicle Fuel Efficiency',
     },

@@ -1,0 +1,14 @@
+<meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self' localhost 'nonce-123123'; style-src 'self' 'nonce-123123'; img-src 'self' data:"
+/>
+<!-- Registered before any page resource loads, so a violation during the first parse is recorded too. -->
+<script nonce="123123">
+    (function () {
+        const violations = [];
+        document.addEventListener('securitypolicyviolation', (e) => {
+            violations.push(e.violatedDirective + ' ' + e.blockedURI);
+        });
+        window.agE2E = Object.assign(window.agE2E || {}, { popCspViolations: () => violations.splice(0) });
+    })();
+</script>

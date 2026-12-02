@@ -21,6 +21,7 @@ export type AgMarkerShape =
     | 'triangle'
     | 'triangle-down'
     | 'hourglass'
+    | 'wye'
     | AgMarkerShapeFn;
 
 /**
@@ -30,7 +31,7 @@ export type AgMarkerShape =
  * at a `strokeWidth` of 1 and `[2, 3]` at 2. An array of lengths is in pixels and is not scaled by the `strokeWidth`,
  * although legend and tooltip markers, which are drawn at most 2 pixels wide, scale any dash to match.
  *
- * - `'solid'`: `[0]`
+ * - `'solid'`: `[]`
  * - `'dot'`: `[1, 1.5]`
  * - `'dash'`: `[3, 2]`
  * - `'dash-dot'`: `[3, 1.5, 1, 1.5]`

@@ -381,6 +381,18 @@ function ascending([v0, v1]: [number, number]): [number, number] {
     return v0 <= v1 ? [v0, v1] : [v1, v0];
 }
 
+/** `zIndex` compares arrays by identity, so an unchanged aggregated marker is written only when its order moved. */
+function setAggregatedZIndex(node: Marker, aggregated: boolean, count: number, index: number) {
+    if (!aggregated) {
+        node.zIndex = 0;
+        return;
+    }
+    const { zIndex } = node;
+    if (!Array.isArray(zIndex) || zIndex[0] !== -count || zIndex[1] !== index) {
+        node.zIndex = [-count, index];
+    }
+}
+
 /**
  * A single-valued data domain has no extent to rescale into — every datum collapses onto one
  * aggregation ratio, so the whole axis counts as visible rather than a zero-width NaN window.
@@ -729,7 +741,7 @@ export abstract class BubbleScatterSeries<
         const insideOnly = placements.length > 0 && placements.every((placement) => placement === 'inside');
         const insideRect = placements.includes('inside') ? markerLabelRect(marker.shape) : undefined;
         const avoid = resolveLabelAvoidance(label.collision);
-        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow, insideOnly);
+        const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelPadding = expandPlacementLabelBoxExtent(label);
         const markerInset = itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true));
 
@@ -1355,6 +1367,7 @@ export abstract class BubbleScatterSeries<
             highlightSizes[state] = highlightStyle.size;
         }
         const { shadow, glow } = this.marker;
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         datumSelection.each((node, datum, index) => {
             const {
@@ -1385,7 +1398,7 @@ export abstract class BubbleScatterSeries<
                 style.fillOpacity = clamp(fillOpacity / dilation, (fillOpacity / 0.1) * opacityScale, 1);
             }
 
-            this.applyMarkerStyle(style, node, datum.point, fillBBox, {
+            const hidden = this.applyMarkerStyle(style, node, datum.point, fillBBox, {
                 crossFilterSelected: datum.crossFilterSelected,
                 hideWithSize0: false,
                 pickInflation,
@@ -1394,12 +1407,15 @@ export abstract class BubbleScatterSeries<
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState: state,
+                inPlaceHide,
             });
-            const nextDrawingMode = constantDrawingMode ?? this.resolveMarkerDrawingModeForState(drawingMode, style);
+            const nextDrawingMode = hidden
+                ? 'overlay'
+                : (constantDrawingMode ?? this.resolveMarkerDrawingModeForState(drawingMode, style));
             if (node.__drawingMode !== nextDrawingMode) {
                 node.drawingMode = nextDrawingMode;
             }
-            node.zIndex = aggregated ? [-count, index] : 0;
+            setAggregatedZIndex(node, aggregated, count, index);
         });
 
         if (!isHighlight) {

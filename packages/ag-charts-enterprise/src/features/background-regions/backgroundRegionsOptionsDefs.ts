@@ -4,7 +4,6 @@ import {
     borderOptionsDef,
     collisionOptionsDef,
     defined,
-    deprecated,
     fillOptionsDef,
     fontOptionsDef,
     labelAutoFontSizeOptionsDefs,
@@ -15,8 +14,6 @@ import {
     rangeLabelPlacementDef,
     string,
     strokeOptionsDef,
-    undocumentedDefs,
-    union,
 } from 'ag-charts-core';
 import type {
     AgSeriesAreaBackgroundRegion,
@@ -37,48 +34,21 @@ const backgroundRegionLabelDef: OptionsDefs<AgSeriesAreaBackgroundRegionLabel> =
     cornerRadius: positiveNumber,
     enabled: boolean,
     padding: padding,
-    position: deprecated(
-        union(
-            'top',
-            'left',
-            'right',
-            'bottom',
-            'left-top',
-            'right-top',
-            'left-bottom',
-            'right-bottom',
-            'inside',
-            'inside-left',
-            'inside-right',
-            'inside-top',
-            'inside-bottom',
-            'inside-top-left',
-            'inside-bottom-left',
-            'inside-top-right',
-            'inside-bottom-right',
-            'top-left',
-            'top-right',
-            'bottom-left',
-            'bottom-right'
-        ),
-        'Use `placement` instead.'
-    ),
     placement: rangeLabelPlacementDef,
     collision: collisionOptionsDef,
     rotation: number,
     text: string,
     xOffset: number,
     yOffset: number,
+    spacing: number,
     ...labelFitOptionsDefs,
     ...labelAutoFontSizeOptionsDefs,
-    ...undocumentedDefs({
-        spacing: number,
-    }),
 };
 
 export const backgroundRegionOptionsDef: OptionsDefs<AgSeriesAreaBackgroundRegion> = {
     ...fillOptionsDef,
     ...strokeOptionsDef,
+    padding: number,
     xRange: backgroundRegionRangeDef,
     yRange: backgroundRegionRangeDef,
     label: backgroundRegionLabelDef,

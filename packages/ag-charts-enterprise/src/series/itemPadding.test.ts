@@ -19,6 +19,7 @@ import {
 import { type BBox, type Node, RotatableText, Shape, Text, Transformable, TransformableText } from 'ag-charts-core';
 
 import { getSeriesGroup, getSeriesInstance } from '../test/enterpriseSeriesAccessors';
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart } from '../test/utils';
 import { HeatmapCellBatch } from './heatmap/heatmapCellBatch';
 import { HeatmapSeries } from './heatmap/heatmapSeries';
@@ -38,8 +39,6 @@ interface ItemPaddingCase {
     readonly paddingOption?: PaddingOption;
     /** Reads the padding the series resolved, defaulted or set; `itemPadding` unless given. */
     readonly resolvedPadding?: (options: Record<string, any>) => unknown;
-    /** The padding the series defaults to, 2 unless it kept an older default of its own. */
-    readonly defaultPadding?: number;
     /** The item shapes, for a series that does not draw each item as its own shape node. */
     readonly items?: (chart: ChartOrProxy) => Item[];
 }
@@ -53,7 +52,7 @@ interface Item {
 // Most labels draw a box, so the distance is measured to what is drawn rather than to the glyphs.
 const BOXED = { fill: '#ffffffcc', padding: 2 };
 // The labels are long enough to fill their items, so the fit is what keeps them clear of the edges.
-const UNBOXED_FITTED = { wrapping: 'on-space', minimumFontSize: 6 } as const;
+const UNBOXED_FITTED = { wrapping: 'on-space', truncate: true, minimumFontSize: 6 } as const;
 const FITTED = { ...BOXED, ...UNBOXED_FITTED };
 const LONG_TEXT = 'Revenue grew strongly across every region this quarter';
 
@@ -213,7 +212,6 @@ const CASES: ItemPaddingCase[] = [
     },
     {
         name: 'heatmap',
-        defaultPadding: 3,
         options: (padding) =>
             cartesian(
                 {
@@ -253,14 +251,12 @@ const CASES: ItemPaddingCase[] = [
         name: 'sunburst',
         paddingOption: (padding) => ({ padding }),
         resolvedPadding: (o) => o.padding,
-        defaultPadding: 3,
         options: (padding) => sunburstChart(hierarchy, padding),
     },
     {
         name: 'treemap',
         paddingOption: (padding) => ({ tile: { ...TREEMAP_TILE, padding } }),
         resolvedPadding: (o) => o.tile.padding,
-        defaultPadding: 3,
         options: (padding) => ({
             data: hierarchy,
             width: 400,
@@ -521,10 +517,10 @@ describe('itemPadding', () => {
     describe.each(CASES)('$name', (c) => {
         const itemsOf = (target: ChartOrProxy) => (c.items ?? shapeItems)(target);
 
-        it(`defaults to ${c.defaultPadding ?? 2}`, async () => {
+        it('defaults to 2', async () => {
             await render(c.options());
             const resolvedPadding = c.resolvedPadding ?? ((o) => o.itemPadding);
-            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(c.defaultPadding ?? 2);
+            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(2);
         });
 
         it.each([0, 2, 6])('keeps every label inside its item at least %ipx from its edge', async (padding) => {
@@ -658,7 +654,7 @@ describe('itemPadding', () => {
                             labelKey: 'name',
                             size: 30,
                             itemPadding: padding,
-                            label: { placement: 'top' },
+                            label: { collision: overflowSeriesArea, placement: 'top' },
                         },
                         markerData
                     ),
@@ -672,7 +668,7 @@ describe('itemPadding', () => {
                             xKey: 'x',
                             yKey: 'y',
                             itemPadding: padding,
-                            label: { enabled: true, placement: 'top' },
+                            label: { collision: overflowSeriesArea, enabled: true, placement: 'top' },
                         },
                         markerData
                     ),
@@ -1279,7 +1275,7 @@ describe('itemPadding', () => {
         });
 
         const marker = { size: 30, stroke: 'black' };
-        const top = { xKey: 'x', yKey: 'y', label: { placement: 'top' as const } };
+        const top = { xKey: 'x', yKey: 'y', label: { collision: overflowSeriesArea, placement: 'top' as const } };
         const MARKED = [
             {
                 name: 'scatter',

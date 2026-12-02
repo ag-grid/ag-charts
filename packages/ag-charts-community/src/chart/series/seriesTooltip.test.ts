@@ -19,7 +19,7 @@ describe('formatSeriesTooltip', () => {
         it.each<[label: string, symbol: object, expected: Dashes, base?: object]>([
             ['a marker at its own width', { marker: { lineDash: 'dash', strokeWidth: 3 } }, { marker: [9, 6] }],
             ['a marker with no width', { marker: { lineDash: 'dash' } }, { marker: [3, 2] }],
-            ['a marker set to solid', { marker: { lineDash: 'solid', strokeWidth: 3 } }, { marker: [0] }],
+            ['a marker set to solid', { marker: { lineDash: 'solid', strokeWidth: 3 } }, { marker: [] }],
             ['a line at its own width', { line: { lineDash: 'dot', strokeWidth: 2 } }, { line: [2, 3] }],
             ['a line with no width', { line: { lineDash: 'dash' } }, { line: [3, 2] }],
             [

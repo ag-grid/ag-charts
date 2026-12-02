@@ -27,6 +27,7 @@ import type {
     AgCrossLineThemeOptions,
     AgLineCrossLineOptions,
     AgRangeCrossLineOptions,
+    AgRangeCrossLineThemeOptions,
 } from './crossLineOptions';
 import type {
     AgBaseCrosshairLabel,
@@ -617,8 +618,18 @@ export interface AgCartesianSeriesAreaOptions extends AgSeriesAreaOptions {
 
 export interface AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions> {
     /** Theme configuration for Cross Lines. */
-    crossLines?: AgCrossLineThemeOptions<CrossLineLabelType>;
+    crossLines?: AgCartesianCrossLineThemeOptions<CrossLineLabelType>;
 }
+
+export interface AgCartesianCrossLineThemeOptions<
+    LabelType = AgBaseCrossLineLabelOptions,
+> extends AgCrossLineThemeOptions<LabelType> {
+    /** Theme options for `range` Cross Lines only, taking precedence over the options for every Cross Line. */
+    range?: AgCartesianRangeCrossLineThemeOptions<LabelType>;
+}
+
+export interface AgCartesianRangeCrossLineThemeOptions<LabelType = AgBaseCrossLineLabelOptions>
+    extends AgRangeCrossLineThemeOptions<LabelType>, AgCartesianRangeCrossLinePaddingOptions {}
 
 export interface AgCartesianAxesTheme<TContext = ContextDefault> {
     /** This extends the common axis configuration with options specific to number axes. */
@@ -764,10 +775,20 @@ export interface AgCartesianLineCrossLineOptions<
 > extends AgLineCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext> {}
 
 /** A Cartesian axis Cross Line rendered as a shaded band spanning `range`. The label supports `placement` and `rotation`. */
-export interface AgCartesianRangeCrossLineOptions<
-    TValue = AxisValue,
-    TContext = ContextDefault,
-> extends AgRangeCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext> {}
+export interface AgCartesianRangeCrossLineOptions<TValue = AxisValue, TContext = ContextDefault>
+    extends
+        AgRangeCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext>,
+        AgCartesianRangeCrossLinePaddingOptions {}
+
+export interface AgCartesianRangeCrossLinePaddingOptions {
+    /**
+     * Minimum distance between a label inside the Cross Line and every edge of its range.
+     * A negative value moves the label into the stroke, but never past the edge.
+     *
+     * Default: `2`
+     */
+    padding?: PixelSize;
+}
 
 export type AgCartesianCrossLineOptions<TValue = AxisValue, TContext = ContextDefault> =
     AgCartesianLineCrossLineOptions<TValue, TContext> | AgCartesianRangeCrossLineOptions<TValue, TContext>;
@@ -784,6 +805,12 @@ export interface AgCartesianCrossLineLabelOptions
     rotation?: Degree;
     /** Configuration for how the Cross Line label behaves when it collides with other chart elements. */
     collision?: AgChartLabelCollisionOptions;
+    /**
+     * Set to `true` to keep the space the label reserves outside the series area while the Cross Line is zoomed or panned out of view, so the series area does not move as it leaves and returns.
+     *
+     * Default: `false`
+     */
+    reserveSpace?: boolean;
 }
 
 export interface AgSeriesAreaBackgroundRegion extends FillOptions, StrokeOptions {
@@ -791,6 +818,13 @@ export interface AgSeriesAreaBackgroundRegion extends FillOptions, StrokeOptions
     xRange?: AgSeriesAreaBackgroundRegionRange;
     /** The bounds of the region on a y-axis. Omit to span the full height of the series area. */
     yRange?: AgSeriesAreaBackgroundRegionRange;
+    /**
+     * Minimum distance between a label inside the region and every edge of the region.
+     * A negative value moves the label into the stroke, but never past the edge.
+     *
+     * Default: `2`
+     */
+    padding?: PixelSize;
     /** Configuration for the label displayed with the region. */
     label?: AgSeriesAreaBackgroundRegionLabel;
 }
@@ -809,12 +843,6 @@ export interface AgSeriesAreaBackgroundRegionLabel
     /** The font family to use for the label. A single family name, or an array of names used as fallbacks. */
     fontFamily?: FontFamilyFull;
     /**
-     * The position of the Background Region label.
-     *
-     * @deprecated Use `placement` instead.
-     */
-    position?: AgSeriesAreaBackgroundRegionLabelPosition;
-    /**
      * Where to place the label. An array is tried in order, and the first placement that fits is used.
      *
      * Default: `['top', 'bottom']`
@@ -826,6 +854,12 @@ export interface AgSeriesAreaBackgroundRegionLabel
     rotation?: Degree;
     /** The text to show in the label. */
     text?: string;
+    /**
+     * Distance in pixels between the label and the region edge it is placed against. Negative values move the label towards, or past, the edge.
+     *
+     * Default: `0` when the label has a `fill` or an enabled `border`; `5` otherwise.
+     */
+    spacing?: PixelSize;
     /** The horizontal offset in pixels for the label.
      *
      * Default: `0`
@@ -837,33 +871,3 @@ export interface AgSeriesAreaBackgroundRegionLabel
      */
     yOffset?: PixelSize;
 }
-
-/** The position of a background region's label.
- *
- * For a position outside the region, the first token is the side of the region the label sits on and
- * the second is its alignment along that side — the same twelve names, with the same meaning, as
- * `legend.placement`. An `inside` corner label is flush to both named edges, so token order carries no
- * information there.
- */
-export type AgSeriesAreaBackgroundRegionLabelPosition =
-    | 'top'
-    | 'left'
-    | 'right'
-    | 'bottom'
-    | 'left-top'
-    | 'right-top'
-    | 'left-bottom'
-    | 'right-bottom'
-    | 'inside'
-    | 'inside-left'
-    | 'inside-right'
-    | 'inside-top'
-    | 'inside-bottom'
-    | 'inside-top-left'
-    | 'inside-bottom-left'
-    | 'inside-top-right'
-    | 'inside-bottom-right'
-    | 'top-left'
-    | 'top-right'
-    | 'bottom-left'
-    | 'bottom-right';

@@ -14,7 +14,7 @@ import type { AgBaseCrossLineOptions } from 'ag-charts-types';
 import { communityModule } from '../../module/moduleIdentity';
 import { VERSION } from '../../version';
 import { CartesianCrossLine } from './cartesianCrossLine';
-import { cartesianCrossLineLabelOptionsDefs } from './crossLineOptionsDefs';
+import { cartesianCrossLineLabelOptionsDefs, cartesianRangeCrossLineOptions } from './crossLineOptionsDefs';
 import { CrossLinesDOMProxyModule } from './crossLinesDOMProxyModule';
 import { CrossLinesPlugin } from './crossLinesPlugin';
 import type { CrossLinesRegistry } from './crossLinesRegistry';
@@ -32,19 +32,22 @@ export const CrossLinesModule: AxisPluginModuleDefinition<AgBaseCrossLineOptions
             ['category', 'grouped-category'],
             defined,
             cartesianCrossLineLabelOptionsDefs,
-            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS
+            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS,
+            cartesianRangeCrossLineOptions
         ),
         /* #__PURE__ */ crossLinesContribution(
             ['number', 'inset-number', 'log'],
             numericValue,
             cartesianCrossLineLabelOptionsDefs,
-            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS
+            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS,
+            cartesianRangeCrossLineOptions
         ),
         /* #__PURE__ */ crossLinesContribution(
             ['time', 'unit-time', 'ordinal-time'],
             /* #__PURE__ */ or(numericValue, date),
             cartesianCrossLineLabelOptionsDefs,
-            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS
+            CARTESIAN_CROSS_LINE_LABEL_DEFAULTS,
+            cartesianRangeCrossLineOptions
         ),
         ...crossLineListenerContributions,
     ],

@@ -42,7 +42,7 @@ import type {
 import { without } from '../data/object';
 import type { OptionsContribution } from '../modules/optionsContribution';
 import type { CARTESIAN_AXIS_TYPE, POLAR_AXIS_TYPE } from '../types/themeConstants';
-import { type CrossLineLabelDefaults, crossLinesThemeTemplate } from './axisThemeTemplate';
+import { type CrossLineLabelDefaults, type RangeCrossLineDefaults, crossLinesThemeTemplate } from './axisThemeTemplate';
 import { numberFormatValidator, textOrSegments, timeInterval, timeIntervalUnit } from './chartDefaults';
 import {
     borderOptionsDef,
@@ -173,7 +173,8 @@ export const crossLineStyleOptionsDefs: OptionsDefs<Omit<AgRangeCrossLineThemeOp
 // Discriminated on `type` so each variant's value is checked with the supplied per-axis `value` validator.
 export function crossLineOptionsDefs(
     value: Validator,
-    labelDefs: OptionsDefs<AgBaseCrossLineLabelOptions>
+    labelDefs: OptionsDefs<AgBaseCrossLineLabelOptions>,
+    rangeDefs?: OptionsDefs<RangeCrossLineDefaults>
 ): OptionsDefs<AgBaseCrossLineOptions<AxisValue, AgBaseCrossLineLabelOptions, unknown>> {
     // `id` and `listeners` are per-cross-line rather than stylistic, so they are not themeable.
     const commonStyle = {
@@ -189,6 +190,7 @@ export function crossLineOptionsDefs(
                 range: required(and(arrayOf(value), arrayLength(2, 2))),
                 fill: colorOrRef,
                 fillOpacity: ratio,
+                ...rangeDefs,
                 ...commonStyle,
             },
         },
@@ -196,8 +198,12 @@ export function crossLineOptionsDefs(
     );
 }
 
-export function crossLinesArrayOptionsDefs(value: Validator, labelDefs: OptionsDefs<AgBaseCrossLineLabelOptions>) {
-    return arrayOfDefs(crossLineOptionsDefs(value, labelDefs), 'a cross-line options array');
+export function crossLinesArrayOptionsDefs(
+    value: Validator,
+    labelDefs: OptionsDefs<AgBaseCrossLineLabelOptions>,
+    rangeDefs?: OptionsDefs<RangeCrossLineDefaults>
+) {
+    return arrayOfDefs(crossLineOptionsDefs(value, labelDefs, rangeDefs), 'a cross-line options array');
 }
 
 export type CrossLinesAxisType = `${CARTESIAN_AXIS_TYPE}` | `${POLAR_AXIS_TYPE}`;
@@ -207,14 +213,15 @@ export function crossLinesContribution(
     axisTypes: CrossLinesAxisType[],
     value: Validator,
     labelDefs: OptionsDefs<AgBaseCrossLineLabelOptions>,
-    labelDefaults?: CrossLineLabelDefaults
+    labelDefaults?: CrossLineLabelDefaults,
+    range?: { defs: OptionsDefs<RangeCrossLineDefaults>; defaults: RangeCrossLineDefaults }
 ): OptionsContribution {
     return {
         path: 'axes[].crossLines',
         axisTypes,
-        options: crossLinesArrayOptionsDefs(value, labelDefs),
-        themeOptions: crossLineThemeOptionsDefs(labelDefs),
-        themeTemplate: crossLinesThemeTemplate(labelDefaults),
+        options: crossLinesArrayOptionsDefs(value, labelDefs, range?.defs),
+        themeOptions: crossLineThemeOptionsDefs(labelDefs, range?.defs),
+        themeTemplate: crossLinesThemeTemplate(labelDefaults, range?.defaults),
     };
 }
 
@@ -611,9 +618,12 @@ export const unitTimeAxisOptionsDefs: OptionsDefs<WithoutCrossLineOptions<AgUnit
 };
 
 /** Theme overrides for cross-lines, styled by kind. */
-export function crossLineThemeOptionsDefs(label: OptionsDefs<any>): OptionsDefs<any> {
-    const range = { ...crossLineStyleOptionsDefs, label };
-    return { ...range, line: { ...crossLineCommonStyleOptionsDefs, label }, range };
+export function crossLineThemeOptionsDefs(
+    label: OptionsDefs<any>,
+    rangeDefs?: OptionsDefs<RangeCrossLineDefaults>
+): OptionsDefs<any> {
+    const shared = { ...crossLineStyleOptionsDefs, label };
+    return { ...shared, line: { ...crossLineCommonStyleOptionsDefs, label }, range: { ...shared, ...rangeDefs } };
 }
 
 export const cartesianAxisThemePositions = ['top', 'right', 'bottom', 'left'] as const;

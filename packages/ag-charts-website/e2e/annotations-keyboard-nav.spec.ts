@@ -2,7 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 
 import { getChartState, setChartState } from './agE2E';
 import { expect, test } from './fixture';
-import { gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
+import { expectChartScreenshot } from './scene-capture';
+import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForChartUpdate } from './util';
 
 // The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
 const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
@@ -11,6 +12,13 @@ const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
 const LINE_ANNOTATIONS = [
     { type: 'horizontal-line', value: 30 },
     { type: 'horizontal-line', value: 60 },
+];
+
+// A pointer cannot select the middle line, but the keyboard lists it.
+const READ_ONLY_BETWEEN_LINES = [
+    { type: 'horizontal-line', value: 30 },
+    { type: 'horizontal-line', value: 60, readOnly: true },
+    { type: 'horizontal-line', value: 90 },
 ];
 
 function annotationItems(page: Page): Locator {
@@ -52,6 +60,63 @@ async function clickSeriesArea(page: Page, fromTop: number) {
     await page.mouse.click(seriesArea!.x + seriesArea!.width / 2, seriesArea!.y + seriesArea!.height * fromTop);
 }
 
+/** Where a data point of the fixture is on the page, as both axes span 0 to 100. */
+async function toPagePoint(page: Page, { x, y }: { x: number; y: number }) {
+    const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+    return {
+        x: seriesArea.x + (seriesArea.width * x) / 100,
+        y: seriesArea.y + seriesArea.height * (1 - y / 100),
+    };
+}
+
+type PageRect = { x: number; y: number; width: number; height: number };
+
+/** The chart canvas's pixels under a rectangle of the page. */
+async function canvasPixels(page: Page, rect: PageRect): Promise<number[]> {
+    await waitForChartUpdate(page.locator('.ag-charts-wrapper'));
+    return page.evaluate(({ x, y, width, height }) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#myChart canvas')!;
+        const bounds = canvas.getBoundingClientRect();
+        const scale = canvas.width / bounds.width;
+        const image = canvas
+            .getContext('2d')!
+            .getImageData((x - bounds.x) * scale, (y - bounds.y) * scale, width * scale, height * scale);
+        return Array.from(image.data);
+    }, rect);
+}
+
+/** How many of the canvas's pixel channels under `rect` differ from `before`. */
+async function countChangedPixels(page: Page, rect: PageRect, before: number[]): Promise<number> {
+    const after = await canvasPixels(page, rect);
+    return after.filter((value, i) => value !== before[i]).length;
+}
+
+/** The size of an annotation's focus box, and its clockwise rotation in radians. */
+async function readFocusBox(item: Locator) {
+    return item.evaluate((el) => {
+        // The list item that wraps the button carries its bounds and rotation.
+        const { a, b } = new DOMMatrix(getComputedStyle(el.parentElement!).transform);
+        return { angle: Math.atan2(b, a), width: el.offsetWidth, height: el.offsetHeight };
+    });
+}
+
+/** The clockwise angle in radians of the line between two points of the page. */
+function angleOnPage(from: { x: number; y: number }, to: { x: number; y: number }) {
+    return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+/** The mouse cursor over the chart once the pointer has moved to a point of the page and the chart has updated. */
+async function hoverAndReadCursor(page: Page, { x, y }: { x: number; y: number }) {
+    await page.mouse.move(x, y);
+    const wrapper = page.locator('.ag-charts-wrapper');
+    await waitForChartUpdate(wrapper);
+    return wrapper.evaluate((el) => getComputedStyle(el).cursor);
+}
+
+function chartArea(page: Page): Locator {
+    return page.locator(SELECTORS.canvasCenter);
+}
+
 async function openOptionsFromKeyboard(page: Page) {
     await tabToAnnotations(page);
     await page.keyboard.press('Enter');
@@ -90,6 +155,13 @@ async function moveTwice(page: Page, { endSecond }: { endSecond: boolean }) {
     const [second] = await getHorizontalLineValues(page);
     expect(second).toBeGreaterThan(first);
     return { first, second };
+}
+
+/** Moves the focus to the read-only line of `READ_ONLY_BETWEEN_LINES` with the arrow keys. */
+async function focusReadOnlyLine(page: Page) {
+    await tabToAnnotations(page);
+    await page.keyboard.press('ArrowDown');
+    await expect(annotationItems(page).nth(1)).toBeFocused();
 }
 
 /** Starts the Move Annotation flow on the first annotation, leaving the focus on the annotation's mover. */
@@ -555,5 +627,235 @@ test.describe('annotations keyboard navigation', () => {
                 await expect(item).toHaveCount(0);
             }
         });
+    });
+
+    test.describe('with a read-only annotation', () => {
+        test.beforeEach(async ({ page }) => {
+            await setAnnotations(page, READ_ONLY_BETWEEN_LINES);
+        });
+
+        test('the arrow keys reach it as a disabled item, named by its description, and pass on', async ({ page }) => {
+            await focusReadOnlyLine(page);
+
+            const item = annotationItems(page).nth(1);
+            await expect(item).toHaveAccessibleName('60, Horizontal Line annotation');
+            await expect(item).toHaveAccessibleDescription('');
+            await expect(item).toHaveAttribute('aria-disabled', 'true');
+            await expect(item).not.toHaveAttribute('aria-haspopup');
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'false');
+            await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-read-only-line.png');
+
+            await page.keyboard.press('ArrowDown');
+
+            await expect(annotationItems(page).nth(2)).toBeFocused();
+            expect(await getHorizontalLineValues(page)).toEqual([30, 60, 90]);
+        });
+
+        test("the chart's annotation count matches the list, which includes it", async ({ page }) => {
+            await expect(annotationItems(page)).toHaveCount(3);
+            await expect(page.locator('.ag-charts-canvas-proxy')).toHaveAttribute(
+                'aria-label',
+                'chart, 1 series, 3 annotations'
+            );
+        });
+
+        for (const key of ['Enter', 'Space']) {
+            test(`${key} does not open the Annotation Options Toolbar`, async ({ page }) => {
+                await focusReadOnlyLine(page);
+
+                await page.keyboard.press(key);
+
+                await expect(optionsToolbar(page)).toHaveCount(0);
+                await expect(annotationItems(page).nth(1)).toBeFocused();
+                await expect(annotationItems(page).nth(1)).not.toHaveAttribute('aria-current');
+            });
+        }
+
+        for (const key of ['Delete', 'Backspace']) {
+            test(`${key} does not delete it`, async ({ page }) => {
+                await focusReadOnlyLine(page);
+
+                await page.keyboard.press(key);
+
+                await expect(annotationItems(page)).toHaveCount(3);
+                await expect(annotationItems(page).nth(1)).toBeFocused();
+                expect(await getHorizontalLineValues(page)).toEqual([30, 60, 90]);
+            });
+        }
+
+        test('an update that makes the annotation read-only moves the focus from its toolbar to it', async ({
+            page,
+        }) => {
+            await openOptionsFromKeyboard(page);
+
+            await setAnnotations(page, [{ ...READ_ONLY_BETWEEN_LINES[0], readOnly: true }]);
+
+            await expect(optionsToolbar(page)).toHaveCount(0);
+            await expect(annotationItems(page).first()).toBeFocused();
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test('an update that makes a moving annotation read-only ends the move and focuses it', async ({ page }) => {
+            await startMove(page);
+
+            await setAnnotations(page, [{ ...READ_ONLY_BETWEEN_LINES[0], readOnly: true }]);
+
+            await expect(optionsToolbar(page)).toHaveCount(0);
+            await expect(annotationItems(page).first()).toBeFocused();
+            await expect(annotationItems(page).first()).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test('focusing it outside the viewport pans to it', async ({ page }) => {
+            await updateChart(page, { zoom: { enabled: true } });
+            const state = await getChartState(page);
+            await setChartState(page, {
+                ...state,
+                zoom: { ratioX: { start: 0, end: 0.2 } },
+                annotations: [
+                    {
+                        type: 'parallel-channel',
+                        start: { x: 50, y: 30 },
+                        end: { x: 80, y: 60 },
+                        height: 10,
+                        readOnly: true,
+                    },
+                ] as typeof state.annotations,
+            });
+
+            await tabToAnnotations(page);
+
+            await expect(annotationItems(page).first()).toBeFocused();
+            // The channel spans 0.5 to 0.8 of the x axis, so the viewport pans to show its start.
+            await expect.poll(async () => (await getChartState(page)).zoom?.ratioX?.start).toBeCloseTo(0.5, 1);
+        });
+    });
+});
+
+test.describe('annotations keyboard focus visuals', () => {
+    setupIntrinsicAssertions(test);
+
+    const { url } = toExamplePageUrl('annotations-e2e', 'keyboard-create', 'vanilla');
+
+    // A comment draws nothing more when focused, so moving the focus from it to another annotation shows only what
+    // that annotation draws on focus.
+    const COMMENT = { type: 'comment', text: 'Start here', x: 5, y: 95 };
+    const LINE = { type: 'line', start: { x: 10, y: 20 }, end: { x: 90, y: 60 } };
+    const CHANNEL = { type: 'parallel-channel', start: { x: 10, y: 40 }, end: { x: 80, y: 70 }, height: 15 };
+    const NOTE = { type: 'note', text: 'Note text', x: 50, y: 70 };
+
+    test.beforeEach(async ({ page }) => {
+        await gotoExample(page, url);
+    });
+
+    test('a focused diagonal line has a focus box along it', async ({ page }) => {
+        await setAnnotations(page, [LINE]);
+        const start = await toPagePoint(page, LINE.start);
+        const end = await toPagePoint(page, LINE.end);
+
+        await tabToAnnotations(page);
+
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+        const focusBox = await readFocusBox(item);
+        expect(focusBox.angle).toBeCloseTo(angleOnPage(start, end), 2);
+        expect(focusBox.width).toBeCloseTo(Math.hypot(end.x - start.x, end.y - start.y), -1);
+        expect(focusBox.height).toBeLessThan(10);
+        // The box rotates about its centre, so its bounds on the page stay centred on the line.
+        const bounds = (await item.boundingBox())!;
+        expect(bounds.x + bounds.width / 2).toBeCloseTo((start.x + end.x) / 2, 0);
+        expect(bounds.y + bounds.height / 2).toBeCloseTo((start.y + end.y) / 2, 0);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-line.png');
+    });
+
+    test('a focused parallel channel has a focus box along it', async ({ page }) => {
+        await setAnnotations(page, [CHANNEL]);
+        const start = await toPagePoint(page, CHANNEL.start);
+        const end = await toPagePoint(page, CHANNEL.end);
+
+        await tabToAnnotations(page);
+
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+        expect((await readFocusBox(item)).angle).toBeCloseTo(angleOnPage(start, end), 2);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-channel.png');
+    });
+
+    test('a focused channel zoomed in until it is wider than the chart keeps its focus box in the series area', async ({
+        page,
+    }) => {
+        await updateChart(page, { zoom: { enabled: true } });
+        await setAnnotations(page, [CHANNEL]);
+        await tabToAnnotations(page);
+        const item = annotationItems(page).first();
+        await expect(item).toBeFocused();
+
+        // Only the channel's top line crosses this view; the line midway between its lines runs below it.
+        const state = await getChartState(page);
+        await setChartState(page, {
+            ...state,
+            zoom: { ratioX: { start: 0.4, end: 0.6 }, ratioY: { start: 0.56, end: 0.76 } },
+        });
+
+        await expect(item).toBeFocused();
+        const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+        const focusBox = (await item.boundingBox())!;
+        expect(focusBox.x).toBeGreaterThanOrEqual(seriesArea.x - 1);
+        expect(focusBox.y).toBeGreaterThanOrEqual(seriesArea.y - 1);
+        expect(focusBox.x + focusBox.width).toBeLessThanOrEqual(seriesArea.x + seriesArea.width + 1);
+        expect(focusBox.y + focusBox.height).toBeLessThanOrEqual(seriesArea.y + seriesArea.height + 1);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-zoomed-channel.png');
+    });
+
+    test('a focused Note shows its text', async ({ page }) => {
+        await setAnnotations(page, [COMMENT, NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        // The text shows above the icon.
+        const text = { x: icon.x - 50, y: icon.y - 70, width: 100, height: 40 };
+        await tabToAnnotations(page);
+        const before = await canvasPixels(page, text);
+
+        await page.keyboard.press('ArrowDown');
+
+        await expect(annotationItems(page).nth(1)).toBeFocused();
+        await expect.poll(() => countChangedPixels(page, text, before)).toBeGreaterThan(100);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-focused-note.png');
+    });
+
+    test('the pointer passes through the text that keyboard focus shows on a Note', async ({ page }) => {
+        await setAnnotations(page, [NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        const emptyCursor = await hoverAndReadCursor(page, await toPagePoint(page, { x: 50, y: 95 }));
+        await tabToAnnotations(page);
+        await expect(annotationItems(page).first()).toBeFocused();
+
+        // The text is left-aligned in its box above the icon, clear of it.
+        const cursor = await hoverAndReadCursor(page, { x: icon.x - 72, y: icon.y - 47 });
+
+        expect(cursor).toBe(emptyCursor);
+        await expect(annotationItems(page).first()).toBeFocused();
+    });
+
+    test('the pointer still reaches the text that hovering a Note shows', async ({ page }) => {
+        await setAnnotations(page, [NOTE]);
+        const icon = await toPagePoint(page, NOTE);
+        await hoverAndReadCursor(page, { x: icon.x, y: icon.y - 8 });
+
+        const cursor = await hoverAndReadCursor(page, { x: icon.x - 72, y: icon.y - 47 });
+
+        expect(cursor).toBe('pointer');
+    });
+
+    test('a focused annotation shows its axis shading', async ({ page }) => {
+        await setAnnotations(page, [COMMENT, LINE]);
+        const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;
+        // The y axis is left of the series area, clear of the series' first marker on its edge.
+        const yAxis = { x: 0, y: seriesArea.y, width: seriesArea.x - 12, height: seriesArea.height };
+        await tabToAnnotations(page);
+        const before = await canvasPixels(page, yAxis);
+
+        await page.keyboard.press('ArrowDown');
+
+        await expect(annotationItems(page).nth(1)).toBeFocused();
+        await expect.poll(() => countChangedPixels(page, yAxis, before)).toBeGreaterThan(100);
     });
 });

@@ -104,7 +104,12 @@ describe('params with an inherited value', () => {
         // of them. A theme that replaced a derived param with a literal would
         // leave a control hidden that it alone needs shown.
         // The builder never seeds from the accessible themes, which fix several derived params as literals.
-        const literalParamThemes: AgChartThemeName[] = ['ag-accessible', 'ag-accessible-dark'];
+        const literalParamThemes: AgChartThemeName[] = [
+            'ag-opal',
+            'ag-opal-dark',
+            'ag-opal-financial',
+            'ag-opal-financial-dark',
+        ];
         const names = (Object.keys(_Theme.themes) as AgChartThemeName[]).filter(
             (name) => !literalParamThemes.includes(name)
         );

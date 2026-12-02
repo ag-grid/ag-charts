@@ -1,0 +1,39 @@
+import { AgChartOptions, AgCharts, ModuleRegistry, OrganizationSeriesModule } from 'ag-charts-enterprise';
+
+import { getData } from './data';
+
+ModuleRegistry.registerModules([OrganizationSeriesModule]);
+
+const options: AgChartOptions = {
+    container: document.getElementById('myChart'),
+    title: {
+        text: 'Company Organisation',
+    },
+    data: getData(),
+    initialState: {
+        collapsed: ['Mr. Jeffrey Brown', 'Nathan Jones', 'Justin Contreras', 'Lawrence Martinez', 'Eric Jensen'],
+    },
+    series: [
+        {
+            type: 'organization',
+            idKey: 'id',
+            parentIdKey: 'parentId',
+            node: {
+                image: {
+                    key: 'avatar',
+                    height: 50,
+                    width: 50,
+                    position: 'left',
+                },
+                title: {
+                    key: 'name',
+                },
+                subtitle: {
+                    key: 'job',
+                },
+            },
+        },
+    ],
+};
+
+AgCharts.create(options);

@@ -182,6 +182,17 @@ export const EXAMPLE_OPTIONS: Record<string, Record<string, ExampleOverrides>> =
     },
     'security-e2e': {
         '*': { frameworks: ['vanilla'] },
+        // These add charts beside the first one rather than redraw it.
+        'static-csp-shadow-sparklines': {
+            frameworks: ['vanilla'],
+            skipCanvasUpdateCheck: ['Create In Shadow Root', 'Create Detached Sparklines'],
+        },
+        // Warns of its missing stylesheet by design, and its control adds a blocked style rather than redrawing.
+        'static-csp-no-stylesheet': {
+            frameworks: ['vanilla'],
+            ignoreConsoleWarnings: true,
+            skipCanvasUpdateCheck: ['Add Inline Style'],
+        },
     },
     'org-chart-e2e': {
         // Only this example is vanilla-pinned; `e2e-org-chart-collapse` is swept across frameworks.

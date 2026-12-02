@@ -23,11 +23,14 @@ import {
     union,
 } from 'ag-charts-core';
 import type {
+    AgAnnotationAxes,
     AgAnnotationAxisLabel,
-    AgAnnotationAxisShading,
+    AgAnnotationAxisLabelStyles,
+    AgAnnotationAxisLabelVisibility,
     AgAnnotationHandleStyles,
     AgAnnotationOptionsToolbarButton,
     AgAnnotationOptionsToolbarSwitch,
+    AgAnnotationSelectionAxisLabel,
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
     AgAnnotationsToolbarButton,
@@ -38,6 +41,7 @@ import type {
     AgChannelAnnotationTextStyles,
     AgCommentAnnotationStyles,
     AgCrossLineAnnotationStyles,
+    AgCrossLineAxisLabel,
     AgDisjointChannelAnnotationStyles,
     AgFibonacciAnnotationStyles,
     AgLastPriceLineOptions,
@@ -64,11 +68,45 @@ const annotationHandleStylesDefs: OptionsDefs<AgAnnotationHandleStyles> = {
     ...lineDashOptionsDef,
 };
 
+const annotationAxisLabelStylesDef: OptionsDefs<AgAnnotationAxisLabelStyles> = {
+    cornerRadius: positiveNumber,
+    padding: padding,
+    ...fontOptionsDef,
+    ...fillOptionsDef,
+    ...strokeOptionsDef,
+    ...lineDashOptionsDef,
+};
+
+export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
+    enabled: boolean,
+    ...annotationAxisLabelStylesDef,
+};
+
+const annotationAxisLabelVisibilityDef: OptionsDefs<AgAnnotationAxisLabelVisibility> = {
+    visible: union('always', 'never', 'selected'),
+};
+
+export const annotationCrossLineAxisLabelDef: OptionsDefs<AgCrossLineAxisLabel> = {
+    ...annotationAxisLabelOptionsDef,
+    ...annotationAxisLabelVisibilityDef,
+};
+
+export const annotationSelectionAxisLabelDef: OptionsDefs<AgAnnotationSelectionAxisLabel> = {
+    ...annotationAxisLabelVisibilityDef,
+    ...annotationAxisLabelStylesDef,
+};
+
+const annotationAxesDefs: OptionsDefs<AgAnnotationAxes> = {
+    axisLabel: annotationSelectionAxisLabelDef,
+    axisShading: fillOptionsDef,
+};
+
 export const annotationTextStylesDef: OptionsDefs<AgTextAnnotationStyles> = {
     visible: boolean,
     locked: boolean,
     readOnly: boolean,
     handle: annotationHandleStylesDefs,
+    ...annotationAxesDefs,
     ...fontOptionsDef,
 };
 
@@ -82,27 +120,6 @@ export const annotationChannelTextDefs: OptionsDefs<AgChannelAnnotationTextStyle
     position: union('top', 'inside', 'bottom'),
     alignment: union('left', 'center', 'right'),
     ...fontOptionsDef,
-};
-
-export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
-    enabled: boolean,
-    cornerRadius: positiveNumber,
-    padding: padding,
-    ...fontOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
-};
-
-export const annotationAxisShadingOptionsDef: OptionsDefs<AgAnnotationAxisShading> = {
-    enabled: boolean,
-    ...fillOptionsDef,
-};
-
-/** The axis labels and shading shown while an annotation with two or more points is selected. */
-const selectionAxesDefs = {
-    axisLabel: annotationAxisLabelOptionsDef,
-    axisShading: annotationAxisShadingOptionsDef,
 };
 
 const annotationChannelMiddleDefs: OptionsDefs<AgChannelAnnotationMiddle> = {
@@ -134,7 +151,7 @@ export const annotationLineStyleDefs: OptionsDefs<AgLineAnnotationStyles> = {
     extendEnd: boolean,
     handle: annotationHandleStylesDefs,
     text: annotationLineTextDefs,
-    ...selectionAxesDefs,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -151,7 +168,7 @@ export const annotationCrossLineStyleDefs: OptionsDefs<AgCrossLineAnnotationStyl
     visible: boolean,
     locked: boolean,
     readOnly: boolean,
-    axisLabel: annotationAxisLabelOptionsDef,
+    axisLabel: annotationCrossLineAxisLabelDef,
     handle: annotationHandleStylesDefs,
     text: annotationLineTextDefs,
     ...annotationLineOptionsDef,
@@ -167,7 +184,7 @@ export const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> 
     handle: annotationHandleStylesDefs,
     text: annotationChannelTextDefs,
     background: fillOptionsDef,
-    ...selectionAxesDefs,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -218,6 +235,7 @@ export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {
     locked: boolean,
     readOnly: boolean,
     handle: annotationHandleStylesDefs,
+    ...annotationAxesDefs,
     ...fillOptionsDef,
 };
 
@@ -231,7 +249,7 @@ export const annotationMeasurerStylesDefs: OptionsDefs<AgMeasurerAnnotationStyle
     text: annotationLineTextDefs,
     background: fillOptionsDef,
     statistics: annotationMeasurerStatisticsOptionsDefs,
-    ...selectionAxesDefs,
+    ...annotationAxesDefs,
     ...annotationLineOptionsDef,
     ...strokeOptionsDef,
 };
@@ -240,11 +258,12 @@ export const annotationQuickMeasurerStylesDefs: OptionsDefs<AgQuickMeasurerAnnot
     visible: boolean,
     up: annotationQuickMeasurerDirectionStylesDefs,
     down: annotationQuickMeasurerDirectionStylesDefs,
-    ...selectionAxesDefs,
+    ...annotationAxesDefs,
 };
 
 export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
     enabled: boolean,
+    axisLabel: annotationAxisLabelVisibilityDef,
     axesButtons: {
         enabled: boolean,
         axes: union('x', 'y', 'xy'),

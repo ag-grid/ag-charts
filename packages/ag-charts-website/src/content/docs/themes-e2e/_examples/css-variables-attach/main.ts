@@ -12,7 +12,14 @@ import {
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, NumberAxisModule]);
 
 type Scenario =
-    'series-fallback' | 'series-no-fallback' | 'theme-fallback' | 'theme-no-fallback' | 'series-unresolvable';
+    | 'series-fallback'
+    | 'series-no-fallback'
+    | 'theme-fallback'
+    | 'theme-no-fallback'
+    | 'series-unresolvable'
+    | 'series-color-mix'
+    | 'series-own-variable'
+    | 'series-own-variable-invalid';
 
 const data = [
     { month: 'Jan', revenue: 120 },
@@ -51,6 +58,9 @@ function createDetached(scenario: Scenario) {
         'theme-fallback': undefined,
         'theme-no-fallback': undefined,
         'series-unresolvable': 'var(--attach-undefined)',
+        'series-color-mix': 'color-mix(in srgb, var(--attach-color) 20%, white)',
+        'series-own-variable': 'var(--ag-charts-accent-color)',
+        'series-own-variable-invalid': 'var(--ag-charts-accent-color) red',
     };
     const backgrounds: Partial<Record<Scenario, string>> = {
         'theme-fallback': 'var(--attach-background, purple)',
@@ -82,6 +92,10 @@ function changeCSSVariable() {
     document.body.style.setProperty('--attach-background', '#ffff00');
 }
 
+function defineCSSVariable() {
+    document.body.style.setProperty('--attach-undefined', '#ff0000');
+}
+
 // What the caller still holds after the chart has been created and attached.
 function themeParams() {
     return JSON.stringify(theme?.params ?? null);
@@ -91,4 +105,5 @@ function themeParams() {
 (window as any).updateDetached = updateDetached;
 (window as any).attachTo = attachTo;
 (window as any).changeCSSVariable = changeCSSVariable;
+(window as any).defineCSSVariable = defineCSSVariable;
 (window as any).themeParams = themeParams;

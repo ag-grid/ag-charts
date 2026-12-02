@@ -169,6 +169,8 @@ const ignoreMessageRegexes = [
     /^\[astro].*/,
     // AG Charts license error message
     /^\*.*/,
+    // Firefox's own warnings about the page (Quirks Mode, layout forced before load), not anything it logged.
+    /^\[JavaScript Warning: /,
 ];
 export function createConsoleLogs() {
     const consoleLogs: string[] = [];

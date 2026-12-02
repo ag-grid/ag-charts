@@ -41,14 +41,16 @@ import type {
 } from 'ag-charts-types';
 
 import { themeOverridesOptionsDefs } from '../factory/themeOverridesOptionsDefs';
-import { AccessibleDark } from '../themes/accessibleDark';
-import { AccessibleLight } from '../themes/accessibleLight';
 import { ChartTheme } from '../themes/chartTheme';
 import { DarkTheme } from '../themes/darkTheme';
 import { FinancialDark } from '../themes/financialDark';
 import { FinancialLight } from '../themes/financialLight';
 import { MaterialDark } from '../themes/materialDark';
 import { MaterialLight } from '../themes/materialLight';
+import { OpalDark } from '../themes/opalDark';
+import { OpalFinancialDark } from '../themes/opalFinancialDark';
+import { OpalFinancialLight } from '../themes/opalFinancialLight';
+import { OpalLight } from '../themes/opalLight';
 import { PolychromaDark } from '../themes/polychromaDark';
 import { PolychromaLight } from '../themes/polychromaLight';
 import { SheetsDark } from '../themes/sheetsDark';
@@ -107,8 +109,9 @@ export const themes: ThemeMap = {
     'ag-financial-dark': memoizeByRegistry(
         (presetName, moduleRegistry) => new FinancialDark({}, presetName, moduleRegistry)
     ),
-    'ag-accessible-dark': memoizeByRegistry(
-        (presetName, moduleRegistry) => new AccessibleDark({}, presetName, moduleRegistry)
+    'ag-opal-dark': memoizeByRegistry((presetName, moduleRegistry) => new OpalDark({}, presetName, moduleRegistry)),
+    'ag-opal-financial-dark': memoizeByRegistry(
+        (presetName, moduleRegistry) => new OpalFinancialDark({}, presetName, moduleRegistry)
     ),
 
     // lightThemes,
@@ -122,8 +125,9 @@ export const themes: ThemeMap = {
     'ag-financial': memoizeByRegistry(
         (presetName, moduleRegistry) => new FinancialLight({}, presetName, moduleRegistry)
     ),
-    'ag-accessible': memoizeByRegistry(
-        (presetName, moduleRegistry) => new AccessibleLight({}, presetName, moduleRegistry)
+    'ag-opal': memoizeByRegistry((presetName, moduleRegistry) => new OpalLight({}, presetName, moduleRegistry)),
+    'ag-opal-financial': memoizeByRegistry(
+        (presetName, moduleRegistry) => new OpalFinancialLight({}, presetName, moduleRegistry)
     ),
 };
 
@@ -437,8 +441,10 @@ const themeNameValidator = union(
     'ag-material-dark',
     'ag-financial',
     'ag-financial-dark',
-    'ag-accessible',
-    'ag-accessible-dark'
+    'ag-opal',
+    'ag-opal-dark',
+    'ag-opal-financial',
+    'ag-opal-financial-dark'
 );
 
 function validateStructure(value: unknown, logger: Logger) {

@@ -41,6 +41,7 @@ import {
 import { type Text, Transformable } from 'ag-charts-core';
 
 import { getEnterpriseSelectionNodes, getPlacedLabelData } from '../test/enterpriseSeriesAccessors';
+import { overflowSeriesArea } from '../test/seriesHelpers';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 import { ukRoadData } from './map-test/ukRoadData';
 import ukRoadTopology from './map-test/ukRoadTopology.json';
@@ -168,11 +169,11 @@ describe('label collision avoidance', () => {
 
         // The northernmost marker sits on the series area's top edge, so its `top` label spills into the padding.
         it.each([
-            [undefined, 1],
+            [undefined, 0],
             [true, 1],
             [false, 0],
         ])(
-            'keeps a label overflowing the series area unless seriesArea is false (%s)',
+            'keeps a label overflowing the series area only when seriesArea is true (%s)',
             async (seriesArea, expected) => {
                 chart = await createEnterpriseChart({
                     topology: ukTopology,
@@ -239,11 +240,11 @@ describe('label collision avoidance', () => {
 
         // The outer routes bound the map extent, so their centred labels straddle the series area's edges.
         it.each([
-            [undefined, 3],
+            [undefined, 1],
             [true, 3],
             [false, 1],
         ])(
-            'keeps route labels overflowing the series area unless seriesArea is false (%s)',
+            'keeps route labels overflowing the series area only when seriesArea is true (%s)',
             async (seriesArea, expected) => {
                 const route = (name: string, lat: number) => ({
                     type: 'Feature' as const,
@@ -981,11 +982,11 @@ describe('label collision avoidance', () => {
 
         // The high value sits on the axis maximum, so its outside label overflows into the top padding.
         it.each([
-            [undefined, 2],
+            [undefined, 1],
             [true, 2],
             [false, 1],
         ])(
-            'keeps an outside label overflowing the series area unless seriesArea is false (%s)',
+            'keeps an outside label overflowing the series area only when seriesArea is true (%s)',
             async (seriesArea, expected) => {
                 const labels = await placedLabels({
                     ...narrowBand({
@@ -1017,7 +1018,7 @@ describe('label collision avoidance', () => {
                         yLowKey: 'low',
                         yHighKey: 'high',
                         invertedStyle: { enabled: true },
-                        label: { enabled: true, placement: 'outside' },
+                        label: { enabled: true, placement: 'outside', collision: overflowSeriesArea },
                     },
                 ],
             });
@@ -1108,7 +1109,11 @@ describe('label collision avoidance', () => {
                         xKey: 'x',
                         yLowKey: 'low',
                         yHighKey: 'high',
-                        label: { enabled: true, placement, collision: { alwaysShow: false } },
+                        label: {
+                            enabled: true,
+                            placement,
+                            collision: { alwaysShow: false, ...overflowSeriesArea },
+                        },
                     },
                 ],
             });
@@ -1696,7 +1701,12 @@ describe('label collision avoidance', () => {
                                     xKey: 'x',
                                     selection: { enabled: true },
                                     marker: marker(s),
-                                    label: { enabled: true, placement, formatter: ({ datum }: any) => datum.name },
+                                    label: {
+                                        enabled: true,
+                                        placement,
+                                        formatter: ({ datum }: any) => datum.name,
+                                        collision: { alwaysShow: true },
+                                    },
                                 } as NonNullable<AgCartesianChartOptions['series']>[number],
                             ],
                         };
@@ -1932,10 +1942,11 @@ describe('label collision avoidance', () => {
             });
 
             it('styles an inside placement differently from an outside one', async () => {
+                const visibleFills = () => labelNodes().flatMap((node) => (node.visible ? [node.fill] : []));
                 await render(options({ placement: 'inside-center' }));
-                const inside = labelNodes().map((node) => node.fill);
+                const inside = visibleFills();
                 await render(options({ placement: 'outside-start' }));
-                const outside = labelNodes().map((node) => node.fill);
+                const outside = visibleFills();
 
                 expect(new Set(inside).size).toBe(1);
                 expect(new Set(outside).size).toBe(1);
@@ -2344,7 +2355,7 @@ describe('label collision avoidance', () => {
         });
 
         it('shrinks the label running past its column rather than the one within its own column', async () => {
-            await render(options({ placement: 'center' }));
+            await render(options({ placement: 'center', wrapping: 'never' }));
             const texts = drawnLabels().map((node) => node.text);
             expect(texts).toContain('Alpha source with a…');
             expect(texts).not.toContain('An interior node with a very long label');

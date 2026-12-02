@@ -498,33 +498,13 @@ export abstract class FlowProportionSeries<
         });
         this.updateNodeNodes({ datumSelection: this.nodeSelection, isHighlight: false });
 
-        let focusLinkSelection: TLinkDatum[];
-        let focusNodeSelection: TNodeDatum[];
-        let highlightLinkSelection: TLinkDatum[];
-        let highlightNodeSelection: TNodeDatum[];
+        const { links: focusLinkSelection, nodes: focusNodeSelection } = this.getFocus(highlightedDatum);
+        let highlightLinkSelection: TLinkDatum[] = [];
+        let highlightNodeSelection: TNodeDatum[] = [];
         if (highlightedDatum?.type === FlowProportionDatumType.Node) {
-            focusLinkSelection = nodeData.filter((node): node is TLinkDatum => {
-                return (
-                    node.type === FlowProportionDatumType.Link &&
-                    (node.toNode === highlightedDatum || node.fromNode === highlightedDatum)
-                );
-            });
-            focusNodeSelection = focusLinkSelection.map((link) => {
-                return link.fromNode === highlightedDatum ? link.toNode : link.fromNode;
-            });
-            focusNodeSelection.push(highlightedDatum);
-            highlightLinkSelection = [];
             highlightNodeSelection = [highlightedDatum];
         } else if (highlightedDatum?.type === FlowProportionDatumType.Link) {
-            focusLinkSelection = [highlightedDatum];
-            focusNodeSelection = [highlightedDatum.fromNode, highlightedDatum.toNode];
             highlightLinkSelection = [highlightedDatum];
-            highlightNodeSelection = [];
-        } else {
-            focusLinkSelection = [];
-            focusNodeSelection = [];
-            highlightLinkSelection = [];
-            highlightNodeSelection = [];
         }
 
         this.focusLinkSelection = this.updateLinkSelection({
@@ -636,6 +616,49 @@ export abstract class FlowProportionSeries<
         }
 
         return false;
+    }
+
+    /** The links and nodes `update` redraws above the dimmed layer for a highlight, shared with the node labels. */
+    private focusPass?: {
+        highlightedDatum: TDatum<TNodeDatum, TLinkDatum> | undefined;
+        nodeData: unknown;
+        links: TLinkDatum[];
+        nodes: TNodeDatum[];
+        nodeSet: Set<TNodeDatum>;
+    };
+
+    private getFocus(highlightedDatum: TDatum<TNodeDatum, TLinkDatum> | undefined) {
+        const nodeData = this.contextNodeData?.nodeData;
+        const pass = this.focusPass;
+        if (pass != null && pass.highlightedDatum === highlightedDatum && pass.nodeData === nodeData) return pass;
+
+        let links: TLinkDatum[] = [];
+        let nodes: TNodeDatum[] = [];
+        if (highlightedDatum?.type === FlowProportionDatumType.Node) {
+            links = (nodeData ?? []).filter((node): node is TLinkDatum => {
+                return (
+                    node.type === FlowProportionDatumType.Link &&
+                    (node.toNode === highlightedDatum || node.fromNode === highlightedDatum)
+                );
+            });
+            nodes = links.map((link) => (link.fromNode === highlightedDatum ? link.toNode : link.fromNode));
+            nodes.push(highlightedDatum);
+        } else if (highlightedDatum?.type === FlowProportionDatumType.Link) {
+            links = [highlightedDatum];
+            nodes = [highlightedDatum.fromNode, highlightedDatum.toNode];
+        }
+        this.focusPass = { highlightedDatum, nodeData, links, nodes, nodeSet: new Set(nodes) };
+        return this.focusPass;
+    }
+
+    /** A label of a node drawn above the dimmed layer is not dimmed, unless it is highlighted and styled as such. */
+    protected getLabelOpacity(
+        datum: TNodeDatum,
+        activeHighlight: TDatum<TNodeDatum, TLinkDatum> | undefined,
+        isHighlight: boolean,
+        opacity = 1
+    ) {
+        return !isHighlight && this.getFocus(activeHighlight).nodeSet.has(datum) ? 1 : opacity;
     }
 
     protected abstract updateLabelSelection(opts: {

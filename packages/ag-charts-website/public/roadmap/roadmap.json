@@ -1,197 +1,187 @@
 {
-    "lastUpdated": "2026-09-28",
-    "introTitle": "What we're building next",
-    "introText": "Our Q3 2026 focus expands AG Charts with new timeline and quadrant chart types, smarter series label collision avoidance for dense data, broader event callbacks, and more flexible multi-chart synchronisation — adding more chart types, deeper integration, and a more polished experience.",
+    "lastUpdated": "2026-12-09",
+    "introTitle": "Our 2027 roadmap",
+    "introText": "In 2027 we're focused on deeper data exploration, richer maps and financial charts, more flexible exports, and extended selection. Planned items reflect current intent, and timing may shift as priorities evolve.",
     "items": [
         {
-            "id": "AG-15432",
-            "title": "Server-Side Rendering",
+            "id": "AG-19513",
+            "title": "Legend Customisation",
             "q": 1,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Expands AG Charts into reporting, exports, and backend workflows where charts must be generated outside the browser.",
-            "desc": "Render charts on the server and in non-DOM environments, producing output without a live browser.",
-            "link": "./server-side-rendering/"
-        },
-        {
-            "id": "AG-6533",
-            "title": "Chart Navigation Improvements",
-            "q": 1,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports data-heavy applications with more intuitive and stable navigation.",
-            "desc": "Smoother chart exploration with a scrollbar, range buttons, and refined real-time update interactions.",
-            "link": "./scrollbar/"
-        },
-        {
-            "id": "AG-16502",
-            "title": "Richer Bar Chart Customisation",
-            "q": 1,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports more advanced and in-demand bar visualisation use cases.",
-            "desc": "Overlay bar series to compare values against targets, set fixed-width bars, and skip null values.",
-            "link": "./bars/#actual-vs-target-bars"
-        },
-        {
-            "id": "AG-16501",
-            "title": "Focus State API",
-            "q": 1,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Improves responsiveness within interactive applications and eases integration into larger apps.",
-            "desc": "A programmatic API to consume and control tooltip and highlight focus state.",
-            "link": "./api-state/#active"
-        },
-        {
-            "id": "AG-10086",
-            "title": "Server-Side Data Loading",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports larger datasets and more flexible data architectures.",
-            "desc": "Asynchronous, developer-controlled data loading that fetches only the data in view as users zoom and pan.",
-            "link": "./async-data/"
-        },
-        {
-            "id": "AG-16570",
-            "title": "Data Point Selection",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Enables richer application interactions and deeper integration in enterprise applications.",
-            "desc": "Select individual data points and respond to selection within the host application.",
-            "link": "./selection/"
-        },
-        {
-            "id": "AG-16571",
-            "title": "Improved Theming",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Delivers consistent cross-product UX and intergration with enterprise design systems.",
-            "desc": "Expanded theming controls and CSS variables.",
-            "link": "./themes/"
-        },
-        {
-            "id": "AG-16573",
-            "title": "Organisation Chart",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Expands AG Charts into HR, reporting, and hierarchical data use cases.",
-            "desc": "A new organisation chart series for visualising hierarchical data.",
-            "link": "./org-chart/"
-        },
-        {
-            "id": "AG-15433",
-            "title": "Colour Scale",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports more expressive and data-driven reporting experiences.",
-            "desc": "A unified colour scale for mapping values to colours across heatmap, treemap, and other series.",
-            "link": "./colour-scale/"
-        },
-        {
-            "id": "AG-16572",
-            "title": "Icons and Images in Labels",
-            "q": 2,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports more expressive and branded reporting experiences.",
-            "desc": "Embed icons and images within chart labels.",
-            "link": "./text/#displaying-images-and-text"
-        },
-        {
-            "id": "AG-16578",
-            "title": "Series Label Collision Avoidance",
-            "q": 3,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Maintains label legibility in high-volume, data-dense charts.",
-            "desc": "Automatically detect and resolve overlapping series labels for cleaner presentation of dense data.",
-            "link": "./series-labels/#collision-avoidance"
-        },
-        {
-            "id": "AG-16574",
-            "title": "Additional Event Callbacks",
-            "q": 3,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Enables host applications to respond to a wider range of chart interactions and user actions.",
-            "desc": "Broader event coverage with additional callbacks across chart interactions.",
-            "link": "./events/"
-        },
-        {
-            "id": "AG-16576",
-            "title": "Quadrant Chart",
-            "q": 3,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Expands AG Charts into analytical and data-comparison use cases.",
-            "desc": "A new quadrant chart for comparing items across two dimensions.",
-            "link": "./quadrant-chart/"
-        },
-        {
-            "id": "AG-17827",
-            "title": "Validation Feedback",
-            "q": 3,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Helps developers configure charts correctly from the outset, including when working with AI coding assistants.",
-            "desc": "Stronger dev-time validation of chart options, with clearer errors and control of warning levels.",
-            "link": "./dev-validation/"
-        },
-        {
-            "id": "AG-17826",
-            "title": "Accessibility Improvements",
-            "q": 4,
-            "year": 2026,
-            "status": "in-progress",
-            "why": "Supports compliance and inclusive design for enterprise and public-sector applications.",
-            "desc": "Improved keyboard navigation and screen reader support, with greater control over accessibility behaviour.",
-            "link": null
-        },
-        {
-            "id": "AG-17983",
-            "title": "Additional Financial Series Types",
-            "q": 4,
-            "year": 2026,
-            "status": "in-progress",
-            "why": "Delivers the most in-demand series types for financial and trading applications.",
-            "desc": "Additional financial and trading chart series types.",
-            "link": null
-        },
-        {
-            "id": "AG-16581",
-            "title": "New Annotation Tools",
-            "q": 4,
-            "year": 2026,
+            "year": 2027,
             "status": "planned",
-            "why": "Enables more precise and expressive annotation for end users in trading and analytical applications.",
-            "desc": "New annotation types with precise placement, axis labels, and magnet snapping.",
+            "why": "Lets developers match legends to their application's design without building a custom legend outside the chart.",
+            "desc": "More control over legend layout, item content and styling.",
+            "link": null
+        },
+        {
+            "id": "AG-19514",
+            "title": "SVG Export",
+            "q": 1,
+            "year": 2027,
+            "status": "planned",
+            "why": "Produces sharp, scalable output for print, reports and design tools, where raster images lose quality.",
+            "desc": "Export charts as SVG, alongside the existing PNG and JPEG formats.",
             "link": null
         },
         {
             "id": "AG-16582",
             "title": "Financial Chart Customisation",
-            "q": 4,
-            "year": 2026,
+            "q": 1,
+            "year": 2027,
             "status": "planned",
             "why": "Gives developers greater control to build bespoke financial and trading applications.",
             "desc": "Custom user series, configurable axis types, and status bar control for the financial chart.",
             "link": null
         },
         {
-            "id": "AG-17948",
-            "title": "AI Coding Skill",
+            "id": "AG-19512",
+            "title": "Drill Down",
+            "q": 1,
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets users explore hierarchical data in a single chart instead of building a separate chart for each level.",
+            "desc": "Click a bar, sector or segment to drill into the data beneath it, then step back up through each level.",
+            "link": null
+        },
+        {
+            "id": "AG-19515",
+            "title": "Export Customisation",
+            "q": 2,
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets exported charts suit reports and presentations while the on-screen chart stays as users expect.",
+            "desc": "Control what appears in exported images, such as hiding the legend, navigator or titles, without changing the chart on screen.",
+            "link": null
+        },
+        {
+            "id": "AG-19516",
+            "title": "Map Zoom and Mini Preview",
+            "q": 2,
+            "year": 2027,
+            "status": "planned",
+            "why": "Helps users keep their bearings when exploring detailed or large maps.",
+            "desc": "Smoother zooming and panning on map charts, with a mini preview showing which part of the map is in view.",
+            "link": null
+        },
+        {
+            "id": "AG-19517",
+            "title": "Marimekko Charts",
+            "q": 2,
+            "year": 2027,
+            "status": "planned",
+            "why": "Supports variable-width bar charts, where width and height together show two measures.",
+            "desc": "Set each bar's width from a value in the data, so width can carry a second measure.",
+            "link": null
+        },
+        {
+            "id": "AG-19518",
+            "title": "Derived Series Values",
+            "q": 2,
+            "year": 2027,
+            "status": "planned",
+            "why": "Reduces the data preparation needed before charting.",
+            "desc": "Define series values as calculations on existing data fields, such as differences or ratios, without pre-processing the data.",
+            "link": null
+        },
+        {
+            "id": "AG-19519",
+            "title": "Totals and Percentages",
+            "q": 2,
+            "year": 2027,
+            "status": "planned",
+            "why": "Covers a common analytical need without custom data processing or formatter code.",
+            "desc": "Built-in totals for stacked series and pie and donut charts, with the option to show values as percentages of the total in labels and tooltips.",
+            "link": null
+        },
+        {
+            "id": "AG-19520",
+            "title": "Map Shape Files",
             "q": 3,
-            "year": 2026,
-            "status": "shipped",
-            "why": "Supports developers using AI coding assistants, keeping generated code aligned with the latest AG Charts APIs.",
-            "desc": "A lightweight, installable skill that gives AI coding assistants up-to-date guidance for building with AG Charts.",
-            "link": "./skills/"
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets developers chart data from GIS tools and custom layouts without converting it first.",
+            "desc": "Load map geometry from shapefiles as well as GeoJSON, including non-geographic maps such as floor plans or seating layouts.",
+            "link": null
+        },
+        {
+            "id": "AG-16583",
+            "title": "Technical Indicators",
+            "q": 3,
+            "year": 2027,
+            "status": "planned",
+            "why": "Delivers one of the most requested capabilities for financial and trading applications.",
+            "desc": "Built-in technical indicators for the financial chart, such as moving averages, Bollinger Bands and RSI.",
+            "link": null
+        },
+        {
+            "id": "AG-19521",
+            "title": "Map Tiles",
+            "q": 3,
+            "year": 2027,
+            "status": "planned",
+            "why": "Gives geographic data real-world context, such as streets and terrain, at every zoom level.",
+            "desc": "Show tiled map imagery behind map series, loading more detail as users zoom in.",
+            "link": null
+        },
+        {
+            "id": "AG-19522",
+            "title": "Chart in Tooltip",
+            "q": 3,
+            "year": 2027,
+            "status": "planned",
+            "why": "Gives users more context on hover without leaving the chart.",
+            "desc": "Render a chart inside a tooltip, such as a breakdown of the hovered item.",
+            "link": null
+        },
+        {
+            "id": "AG-19523",
+            "title": "Map Bitmap Images",
+            "q": 4,
+            "year": 2027,
+            "status": "planned",
+            "why": "Supports maps that exist only as images, alongside vector geometry.",
+            "desc": "Use raster images, such as scanned or historical maps, as the source for map charts.",
+            "link": null
+        },
+        {
+            "id": "AG-19524",
+            "title": "Map Projections",
+            "q": 4,
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets developers display geography accurately for their region and purpose.",
+            "desc": "Choose how map geometry is projected, such as Mercator or equal-area projections.",
+            "link": null
+        },
+        {
+            "id": "AG-19525",
+            "title": "Series Animation Improvements",
+            "q": 4,
+            "year": 2027,
+            "status": "planned",
+            "why": "Helps users follow what changed as the chart updates.",
+            "desc": "Smoother, more consistent animations across series types when data is added, removed or updated, series are toggled, or axes change.",
+            "link": null
+        },
+        {
+            "id": "AG-17760",
+            "title": "Range Selection",
+            "q": 4,
+            "year": 2027,
+            "status": "planned",
+            "why": "Makes it quick to select and analyse a span of data, such as a period of time.",
+            "desc": "Select a continuous range of data, such as shift-clicking two categories to select everything between them.",
+            "link": null
+        },
+        {
+            "id": "AG-17758, AG-17759",
+            "title": "Selection by Category or Series",
+            "q": 4,
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets users select related data in one click, for richer interactions with the host application.",
+            "desc": "Select every data point in a category by clicking its axis band, or in a series by clicking its legend item.",
+            "link": null
         }
     ]
 }
