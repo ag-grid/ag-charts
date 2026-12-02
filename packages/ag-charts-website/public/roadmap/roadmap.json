@@ -4,26 +4,6 @@
     "introText": "In 2027 we're focused on deeper data exploration, richer maps and financial charts, more flexible exports, and extended selection. Planned items reflect current intent, and timing may shift as priorities evolve.",
     "items": [
         {
-            "id": "AG-16582",
-            "title": "Financial Chart Customisation",
-            "q": 1,
-            "year": 2027,
-            "status": "planned",
-            "why": "Gives developers greater control to build bespoke financial and trading applications.",
-            "desc": "Custom user series, configurable axis types, and status bar control for the financial chart.",
-            "link": null
-        },
-        {
-            "id": "AG-19512",
-            "title": "Drilldown",
-            "q": 1,
-            "year": 2027,
-            "status": "planned",
-            "why": "Lets users explore hierarchical data in a single chart instead of building a separate chart for each level.",
-            "desc": "Click a bar, sector or segment to drill into the data beneath it, then step back up through each level.",
-            "link": null
-        },
-        {
             "id": "AG-19513",
             "title": "Legend Customisation",
             "q": 1,
@@ -41,6 +21,26 @@
             "status": "planned",
             "why": "Produces sharp, scalable output for print, reports and design tools, where raster images lose quality.",
             "desc": "Export charts as SVG, alongside the existing PNG and JPEG formats.",
+            "link": null
+        },
+        {
+            "id": "AG-16582",
+            "title": "Financial Chart Customisation",
+            "q": 1,
+            "year": 2027,
+            "status": "planned",
+            "why": "Gives developers greater control to build bespoke financial and trading applications.",
+            "desc": "Custom user series, configurable axis types, and status bar control for the financial chart.",
+            "link": null
+        },
+        {
+            "id": "AG-19512",
+            "title": "Drilldown",
+            "q": 1,
+            "year": 2027,
+            "status": "planned",
+            "why": "Lets users explore hierarchical data in a single chart instead of building a separate chart for each level.",
+            "desc": "Click a bar, sector or segment to drill into the data beneath it, then step back up through each level.",
             "link": null
         },
         {
