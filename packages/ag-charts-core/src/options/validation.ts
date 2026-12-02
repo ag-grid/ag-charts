@@ -36,7 +36,7 @@ const schemaKeyCache = new WeakMap<object, string[]>();
 
 const similarOptionsMap = [
     ['placement', 'position'],
-    ['padding', 'spacing', 'gap'],
+    ['padding', 'spacing', 'gap', 'itemPadding'],
     ['color', 'fill', 'stroke'],
     ['whisker', 'wick'],
     ['src', 'url'],

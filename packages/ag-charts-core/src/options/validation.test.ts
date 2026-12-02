@@ -1091,4 +1091,16 @@ describe('Validation utils', () => {
             expect(String(error)).toMatch(/; expecting [^.]+, ignoring\.$/);
         });
     });
+
+    describe('unknown option suggestions', () => {
+        const suggestionFor = (key: string, defs: OptionsDefs<any>) => String(validate({ [key]: 1 }, defs).invalid[0]);
+
+        test.each([
+            { key: 'itemPadding', defs: { padding: number, fill: string }, expected: '`padding`' },
+            { key: 'padding', defs: { itemPadding: number, fill: string }, expected: '`itemPadding`' },
+            { key: 'padding', defs: { itemPadding: number, spacing: number }, expected: '`itemPadding` or `spacing`' },
+        ])('suggests $expected for an unknown $key', ({ key, defs, expected }) => {
+            expect(suggestionFor(key, defs)).toBe(`Unknown option \`${key}\`; Did you mean ${expected}? Ignoring.`);
+        });
+    });
 });
