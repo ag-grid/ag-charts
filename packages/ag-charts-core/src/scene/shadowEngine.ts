@@ -254,6 +254,8 @@ interface ScratchPool {
     cutCanvas: SpreadCanvas | undefined;
     /** The canvas that a glow part is blurred onto when none is kept for it. */
     partCanvas: SpreadCanvas | undefined;
+    /** The canvas that the footprints of a layer of self-cut keys are drawn on once, to cut the glow of each, see {@link cutsSameLayer}. */
+    layerCutCanvas: SpreadCanvas | undefined;
     /** The pixels of the canvases that the scene's caches hold. */
     cachedArea: number;
     /** The pixels of the canvases that the scene's kept glow parts hold, see {@link GlowPart}. */
@@ -278,7 +280,7 @@ interface CanvasUse {
     runHeight: number;
 }
 
-type PoolCanvas = 'scratch' | 'gapCanvas' | 'cutCanvas' | 'partCanvas';
+type PoolCanvas = 'scratch' | 'gapCanvas' | 'cutCanvas' | 'partCanvas' | 'layerCutCanvas';
 
 /** The scratch canvases of scenes, so that the groups of one chart share one. Groups outside a scene share another. */
 const pools = new WeakMap<object, ScratchPool>();
@@ -294,11 +296,18 @@ function getPool(scene: object | undefined): ScratchPool {
             gapCanvas: undefined,
             cutCanvas: undefined,
             partCanvas: undefined,
+            layerCutCanvas: undefined,
             cachedArea: 0,
             partArea: 0,
             partTargets: [],
             frame: 0,
-            uses: { scratch: newUse(), gapCanvas: newUse(), cutCanvas: newUse(), partCanvas: newUse() },
+            uses: {
+                scratch: newUse(),
+                gapCanvas: newUse(),
+                cutCanvas: newUse(),
+                partCanvas: newUse(),
+                layerCutCanvas: newUse(),
+            },
         };
         pools.set(key, pool);
     }
@@ -306,8 +315,14 @@ function getPool(scene: object | undefined): ScratchPool {
 }
 
 function freeScratch(pool: ScratchPool) {
-    const { scratch, gapCanvas, cutCanvas, partCanvas } = pool;
-    pool.uses = { scratch: newUse(), gapCanvas: newUse(), cutCanvas: newUse(), partCanvas: newUse() };
+    const { scratch, gapCanvas, cutCanvas, partCanvas, layerCutCanvas } = pool;
+    pool.uses = {
+        scratch: newUse(),
+        gapCanvas: newUse(),
+        cutCanvas: newUse(),
+        partCanvas: newUse(),
+        layerCutCanvas: newUse(),
+    };
     pool.partTargets = [];
     if (gapCanvas != null) {
         disposeCanvas(gapCanvas.canvas);
@@ -320,6 +335,10 @@ function freeScratch(pool: ScratchPool) {
     if (partCanvas != null) {
         disposeCanvas(partCanvas.canvas);
         pool.partCanvas = undefined;
+    }
+    if (layerCutCanvas != null) {
+        disposeCanvas(layerCutCanvas.canvas);
+        pool.layerCutCanvas = undefined;
     }
     if (scratch == null) return;
 
@@ -340,6 +359,10 @@ function acquireOwnCutCanvas(scene: object | undefined, width: number, height: n
 
 function acquirePartCanvas(scene: object | undefined, width: number, height: number): SpreadCanvas | undefined {
     return acquireGrowingCanvas(getPool(scene), 'partCanvas', width, height);
+}
+
+function acquireLayerCutCanvas(scene: object | undefined, width: number, height: number): SpreadCanvas | undefined {
+    return acquireGrowingCanvas(getPool(scene), 'layerCutCanvas', width, height);
 }
 
 function newUse(): CanvasUse {
@@ -410,7 +433,7 @@ function resizeFor(
 
 function acquireGrowingCanvas(
     pool: ScratchPool,
-    field: 'gapCanvas' | 'cutCanvas' | 'partCanvas',
+    field: Exclude<PoolCanvas, 'scratch'>,
     width: number,
     height: number
 ): SpreadCanvas | undefined {
@@ -1547,6 +1570,31 @@ function castOverlay(
     // The keys whose glow was cut by the footprint of their own casters before it merged: the cut after the merge doesn't erase
     // that footprint again, but the footprints in `cuts`, the hovered node's among them, still cut these glows.
     const selfCut = new Set<ShadowKey>();
+    // The footprints of the layer of `layer`, drawn once for the self-cut keys of a layer that holds more than one.
+    let layer: ShadowKey | undefined;
+    let layerMask: SpreadCanvas | undefined;
+    let layerDrew = true;
+    const layerFootprints = (source: ShadowKey): SpreadCanvas | undefined => {
+        if (layer != null && cutsSameLayer(layer, source)) return layerMask;
+
+        let shared = false;
+        for (let i = 0; i < plans.length && !shared; i++)
+            shared = sourceOf(plans[i].key) !== source && cutsSameLayer(source, plans[i].key);
+        if (!shared) return;
+
+        layerMask = acquireLayerCutCanvas(scene, width, height);
+        if (layerMask == null) return;
+
+        layer = source;
+        const { context } = layerMask;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, width, height);
+        layerDrew = true;
+        for (const plan of plans) {
+            if (cutsSameLayer(source, plan.key)) layerDrew = eraseKey(plan.key, context, 'source-over') && layerDrew;
+        }
+        return layerMask;
+    };
     let directKey: ShadowKey | undefined;
     for (let first = 0; first < plans.length;) {
         // The parts that a key was split into by strength cast one glow, so they share a canvas, and one cut.
@@ -1631,10 +1679,15 @@ function castOverlay(
         if (cutsSelf) {
             for (const plan of group) selfCut.add(plan.key);
         }
+        // A layer of several self-cut keys draws its footprints once, and stamps them on each, rather than once for each.
+        const mask = cutsSelf ? layerFootprints(source) : undefined;
         rendered =
             cutOut(own, reach, scratch, (ctx, op) => {
                 let drew = true;
-                if (cutsSelf) {
+                if (mask != null) {
+                    stampMask(mask, ctx, op, reach);
+                    drew = layerDrew;
+                } else if (cutsSelf) {
                     for (const plan of plans) {
                         if (cutsSameLayer(source, plan.key)) drew = eraseKey(plan.key, ctx, op) && drew;
                     }
@@ -1777,6 +1830,20 @@ function cutOut(
         context.restore();
     }
     return rendered;
+}
+
+/** Draws the part `rect` of `mask` on `ctx` with `op`, in the device pixels that both share. */
+function stampMask(mask: SpreadCanvas, ctx: Ctx, op: GlobalCompositeOperation, rect: Extent) {
+    const { x, y, width, height } = rect;
+    ctx.save();
+    try {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = op;
+        ctx.drawImage(mask.canvas, x, y, width, height, x, y, width, height);
+    } finally {
+        ctx.restore();
+    }
 }
 
 /** Clips `dest` to what the path that the key's casters were drawn into clips. */
