@@ -41,6 +41,12 @@ const glowing = (...names: string[]) => ({
     itemStyler: ({ datum }: { datum?: { name?: string } }) => (names.includes(datum?.name ?? '') ? { glow: GLOW } : {}),
 });
 
+/** An itemStyler that takes the glow off the node `name` alone. */
+const withoutGlowOn = (name: string) => ({
+    itemStyler: ({ datum }: { datum?: { name?: string } }) =>
+        datum?.name === name ? { glow: { enabled: false } } : {},
+});
+
 describe('shadow and glow render (hierarchy series)', () => {
     const charts = useGlowCharts(createEnterpriseChart);
     const { create, chart, snapshot, render } = charts;
@@ -375,6 +381,38 @@ describe('shadow and glow render (hierarchy series)', () => {
         });
     });
 
+    // Groups at rest are cut by the footprints of their own layer before they merge, whatever glow their itemStyler gives each.
+    describe('the glows of treemap groups styled apart', () => {
+        type Styler = (params: { datum?: { name?: string } }) => object;
+        /** An itemStyler that gives the group `name` a red glow, and `rest` styles the others. */
+        const redOn =
+            (name: string, rest: Styler = () => ({})): Styler =>
+            ({ datum }) =>
+                datum?.name === name ? { glow: RED } : rest({ datum });
+
+        /** The pixel 3px inside the group `inside`, on the edge it shares with the group beside it, with the series glow on. */
+        const pixel = async (inside: string, itemStyler: Styler) => {
+            await create([glowSeries(treemapGroup, { glow: GLOW, itemStyler })], treemapGroup.data, RENDER_OPTIONS);
+            return chartPixelAt(chart(), ...insideEdgeOf(inside));
+        };
+
+        it.each([
+            ['A', 'B'],
+            ['B', 'A'],
+        ])('does not cover the fill of %s with the glow of %s', async (inside, other) => {
+            expect(await pixel(inside, redOn(other))).toEqual(await pixel(inside, () => ({})));
+        });
+
+        // The control: the red glow reaches the pixel, and shows there once the group under it does not glow.
+        it.each([
+            ['A', 'B'],
+            ['B', 'A'],
+        ])('reaches %s with the glow of %s', async (inside, other) => {
+            const { itemStyler: without } = withoutGlowOn(inside);
+            expect(await pixel(inside, redOn(other, without))).toEqual([255, 0, 0, 255]);
+        });
+    });
+
     // Hovering A1 casts the glows of its siblings A2 and A3 in the hovered layer, with that of A1.
     describe('the glows of the siblings of a hovered tile or sector', () => {
         const SIBLINGS = [
@@ -394,12 +432,6 @@ describe('shadow and glow render (hierarchy series)', () => {
                 ],
             },
         ];
-        /** An itemStyler that takes the glow off the node `name` alone. */
-        const withoutGlowOn = (name: string) => ({
-            itemStyler: ({ datum }: { datum?: { name?: string } }) =>
-                datum?.name === name ? { glow: { enabled: false } } : {},
-        });
-
         /** The pixel that `pixelOf` gives with A1 hovered, the series `placement` set and the glow of the hovered A1. */
         const pixel = async (
             testCase: typeof treemap,
@@ -577,12 +609,6 @@ describe('shadow and glow render (hierarchy series)', () => {
 
     // A series glow casts without a highlight glow of its own: its highlight is off, or the hovered node is of another part.
     describe('the series glow with no highlight glow to cast it', () => {
-        /** An itemStyler that takes the glow off the node `name` alone. */
-        const withoutGlowOn = (name: string) => ({
-            itemStyler: ({ datum }: { datum?: { name?: string } }) =>
-                datum?.name === name ? { glow: { enabled: false } } : {},
-        });
-
         /** The chart with `hover` hovered and the series glow, and `without` the glow of that node, as it is drawn. */
         const hoveredImage = async (testCase: typeof treemap, hover: string, highlight?: object, without?: string) => {
             const placement = without == null ? { glow: GLOW } : { glow: GLOW, ...withoutGlowOn(without) };

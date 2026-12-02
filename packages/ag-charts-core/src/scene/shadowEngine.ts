@@ -1635,7 +1635,9 @@ function castOverlay(
             cutOut(own, reach, scratch, (ctx, op) => {
                 let drew = true;
                 if (cutsSelf) {
-                    for (const plan of group) drew = eraseKey(plan.key, ctx, op) && drew;
+                    for (const plan of plans) {
+                        if (cutsSameLayer(source, plan.key)) drew = eraseKey(plan.key, ctx, op) && drew;
+                    }
                 }
                 if (hasGap) {
                     for (const plan of group) {
@@ -1717,6 +1719,21 @@ function castOverlay(
 /** The key that a part split off by strength came from, or the key itself. */
 function sourceOf(key: ShadowKey): ShadowKey {
     return key.split?.from ?? key;
+}
+
+/**
+ * Whether the footprints of `key` cut the glow of the self-cut key `source` before it merges: those of every self-cut key of its
+ * series' layer, at its `zIndex`, whatever their glow options, so that siblings styled apart still cut each other's glows.
+ */
+function cutsSameLayer(source: ShadowKey, key: ShadowKey): boolean {
+    const other = sourceOf(key);
+    if (other === source) return true;
+    return (
+        other.shadow.selfCut === true &&
+        other.owner === source.owner &&
+        other.hovered === source.hovered &&
+        compareZIndex(other.casters[0].__zIndex, source.casters[0].__zIndex) === 0
+    );
 }
 
 /** The part of the merged canvas, at the layer's resolution, that the glow of a key can reach, or undefined if none of it. */
