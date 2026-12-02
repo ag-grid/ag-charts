@@ -1037,7 +1037,7 @@ export class SankeySeries extends FlowProportionSeries<
             label.lineHeight = lineHeightAtSize(style, fittedFontSize);
             label.textAlign = textAlign;
             label.textBaseline = 'middle';
-            const opacity = this.isLabelFocused(nodeDatum, activeHighlightDatum) ? 1 : (highlightStyle.opacity ?? 1);
+            const opacity = this.getLabelOpacity(nodeDatum, activeHighlightDatum, highlightStyle.opacity);
             label.opacity = opacity;
             label.fillOpacity = opacity;
             label.setBoxing(style);

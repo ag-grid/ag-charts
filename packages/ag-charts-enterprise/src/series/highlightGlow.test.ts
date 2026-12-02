@@ -1521,18 +1521,28 @@ describe('highlight glow (enterprise series)', () => {
                 expect(nodeBlurs()).toEqual([11, 11, 11, 11]);
             });
 
-            it('dims the labels of unconnected nodes, and leaves those of its node and the nodes linked to it alone', async () => {
+            it('dims labels of unconnected nodes only', async () => {
                 await createLegendChart();
                 raiseHighlight(FLOW_NODE(chart));
                 await waitForChartStability(chart);
-                const hoveredNode = labelOpacities();
-                expect(labelOpacitiesByText()).toEqual({ A: 1, B: OPACITY, C: 1, D: 1 });
+                const hoveredNode = labelOpacitiesByText();
+                expect(hoveredNode).toEqual({ A: 1, B: OPACITY, C: 1, D: 1 });
+
+                const { fromNode, toNode } = FLOW_LINK(chart);
+                raiseHighlight(FLOW_LINK(chart));
+                await waitForChartStability(chart);
+                expect(labelOpacitiesByText()).toEqual(
+                    Object.fromEntries(
+                        ['A', 'B', 'C', 'D'].map((id) => [id, id === fromNode.id || id === toNode.id ? 1 : OPACITY])
+                    )
+                );
+
                 raiseHighlight();
                 await waitForChartStability(chart);
                 expect(labelOpacities()).toEqual([1, 1, 1, 1]);
 
                 await hoverLegendItem(chart, 0);
-                expect(labelOpacities()).toEqual(hoveredNode);
+                expect(labelOpacitiesByText()).toEqual(hoveredNode);
             });
         });
 
