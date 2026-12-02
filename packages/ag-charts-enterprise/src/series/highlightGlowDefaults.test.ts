@@ -232,7 +232,12 @@ const SHEET: SheetRow[] = [
         glow: ['glow'],
         glowNumbers: COMMON,
     })),
-    { series: 'cone-funnel', options: { stageKey: 'category', valueKey: 'value' }, dimItem: 1 },
+    {
+        series: 'cone-funnel',
+        options: { stageKey: 'category', valueKey: 'value' },
+        dimItem: 1,
+        highlightedItemStroke: { stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 },
+    },
     ...['pie', 'donut'].map((series): SheetRow => ({
         series,
         options: { angleKey: 'value' },
@@ -1048,20 +1053,17 @@ describe('hover breaking changes', () => {
             ],
         });
 
-        it('draws no outline or glow on a hovered item', async () => {
+        it('draws the outline it did, and no glow, on a hovered item', async () => {
+            await create(options({ highlightedItem: { stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 } }));
+            const unhovered = canvasImage(chart!);
+            await hoverDatum(chart!, 0, 1);
+            const outlined = canvasImage(chart!);
+            expect(differingBytes(outlined, unhovered)).toBeGreaterThan(0);
+
             await create(options());
-            const unhovered = canvasImage(chart!);
             await hoverDatum(chart!, 0, 1);
 
-            expectSamePixels(canvasImage(chart!), unhovered);
-        });
-
-        it('still draws a hover style that is set', async () => {
-            await create(options({ highlightedItem: { stroke: '#000000', strokeWidth: 4 } }));
-            const unhovered = canvasImage(chart!);
-            await hoverDatum(chart!, 0, 1);
-
-            expect(differingBytes(canvasImage(chart!), unhovered)).toBeGreaterThan(0);
+            expectSamePixels(canvasImage(chart!), outlined);
         });
     });
 
