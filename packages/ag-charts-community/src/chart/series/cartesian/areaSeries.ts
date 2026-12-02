@@ -1646,11 +1646,12 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         // AG-8173 — hoisted out of the per-datum loop; see `maxMarkerStrokePickInflation`.
         const pickInflation = maxMarkerStrokePickInflation(contextNodeData.styles);
         const { shadow, glow } = this.options.marker;
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         datumSelection.each((node, datum) => {
             const state = this.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
             const style = datum.style ?? contextNodeData.styles[state];
-            this.applyMarkerStyle(style, node, datum.point, fillBBox, {
+            const hidden = this.applyMarkerStyle(style, node, datum.point, fillBBox, {
                 crossFilterSelected: datum.crossFilterSelected,
                 hideWithSize0: hideMarkerWithSize0(hideWithSize0, selectedOnly, datum),
                 pickInflation,
@@ -1659,8 +1660,11 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState: state,
+                inPlaceHide,
             });
-            const nextDrawingMode = constantDrawingMode ?? this.resolveMarkerDrawingModeForState(drawingMode, style);
+            const nextDrawingMode = hidden
+                ? 'overlay'
+                : (constantDrawingMode ?? this.resolveMarkerDrawingModeForState(drawingMode, style));
             if (node.__drawingMode !== nextDrawingMode) {
                 node.drawingMode = nextDrawingMode;
             }

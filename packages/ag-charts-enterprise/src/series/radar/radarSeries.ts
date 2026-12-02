@@ -395,8 +395,9 @@ export abstract class RadarSeries<
 
         const drawingMode = this.getChartHighlightDrawingMode();
 
-        this.updateMarkers(this.itemSelection, false, 'overlay');
+        // The highlight copy is drawn first, as the in-place copy compares its size with it.
         this.updateMarkers(this.highlightSelection, true, drawingMode);
+        this.updateMarkers(this.itemSelection, false, 'overlay');
         this.updateLabels();
 
         if (resize) {
@@ -557,13 +558,14 @@ export abstract class RadarSeries<
         // AG-8173 — hoisted out of the per-datum loop; see `maxMarkerStrokePickInflation`.
         const pickInflation = maxMarkerStrokePickInflation(contextNodeData.styles);
         const { shadow, glow } = this.options.marker;
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         selection.each((node, datum) => {
             // datum.style is populated from resolved (ref-free) marker styles by the style passes.
             const highlightState = this.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
             const style =
                 (datum.style as NormalisedSeriesMarkerStyle | undefined) ?? contextNodeData.styles[highlightState];
-            this.applyMarkerStyle(style, node, datum.point, fillBBox, {
+            const hidden = this.applyMarkerStyle(style, node, datum.point, fillBBox, {
                 hideWithSize0,
                 pickInflation,
                 shadow,
@@ -571,9 +573,10 @@ export abstract class RadarSeries<
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState,
+                inPlaceHide,
             });
 
-            node.drawingMode = drawingMode;
+            node.drawingMode = hidden ? 'overlay' : drawingMode;
         });
     }
 
