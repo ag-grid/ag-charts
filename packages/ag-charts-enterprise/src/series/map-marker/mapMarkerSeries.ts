@@ -798,9 +798,7 @@ export class MapMarkerSeries
 
         const nodeData = this.contextNodeData?.nodeData ?? [];
 
-        this.markerSelection = this.updateMarkerSelection({ markerData: nodeData, markerSelection });
-        this.updateMarkerNodes({ markerSelection, isHighlight: false, highlightedDatum, drawingMode: 'overlay' });
-
+        // The highlight copy is drawn first, as the in-place copy compares its size with it.
         this.highlightMarkerSelection = this.updateMarkerSelection({
             markerData: highlightedDatum == null ? [] : [highlightedDatum],
             markerSelection: highlightMarkerSelection,
@@ -811,6 +809,9 @@ export class MapMarkerSeries
             highlightedDatum,
             drawingMode,
         });
+
+        this.markerSelection = this.updateMarkerSelection({ markerData: nodeData, markerSelection });
+        this.updateMarkerNodes({ markerSelection, isHighlight: false, highlightedDatum, drawingMode: 'overlay' });
 
         this.updateLabelNodes({ labelSelection: this.labelSelection, isHighlight: false });
         this.updateHighlightLabelSelection(highlightedDatum);
@@ -1081,7 +1082,7 @@ export class MapMarkerSeries
             marker.setStyleProperties(style, fillBBox);
             // Keyed on the node datum: the points of a multi-point geometry share a datum, and only this one is redrawn.
             const hoveredInPlace = inPlaceHide != null && !isHighlight && markerDatum === highlightedDatum;
-            const hidden = hoveredInPlace && style.size > inPlaceHide.size;
+            const hidden = hoveredInPlace && this.isDrawnSmallerInHighlight(point, style.size);
             if (hidden) {
                 marker.fillOpacity = 0;
                 marker.strokeOpacity = 0;

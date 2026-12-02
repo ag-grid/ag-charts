@@ -56,8 +56,10 @@ interface SeriesCase {
     name: string;
     /** The drawing mode of the in-place copies of the hovered series' other items, under the test theme. */
     hoverDrawingMode: 'cutout' | 'overlay';
-    series: (yKey: 'y' | 'w', highlight: object, styler?: () => { size: number }, marker?: MarkerOverrides) => object;
+    series: (yKey: 'y' | 'w', highlight: object, styler?: Styler, marker?: MarkerOverrides) => object;
 }
+
+type Styler = (params: { highlightState?: string }) => { size?: number };
 
 const SERIES: SeriesCase[] = [
     {
@@ -173,7 +175,7 @@ describe('highlight marker size', () => {
         });
 
     describe.each(SERIES)('$name', ({ series }) => {
-        const twoSeries = (highlight: object, styler?: () => { size: number }) =>
+        const twoSeries = (highlight: object, styler?: Styler) =>
             create([series('y', highlight, styler), series('w', highlight, styler)]);
 
         it.each(BUCKETS)('draws markers in the %s state at that size', async (bucket) => {
@@ -466,6 +468,29 @@ describe('highlight marker size', () => {
                 expect(drawnStates()).toEqual(atRest);
             });
 
+            it.each([
+                ['smaller, with no highlight size', {}, SMALLER.highlightedItem.size, true],
+                ['smaller, over a larger highlight size', { highlightedItem: { size: 20 } }, 8, true],
+                ['equal, over a smaller highlight size', SMALLER, BASE_SIZE, false],
+                ['larger, over a smaller highlight size', SMALLER, 20, false],
+                ['larger, with no highlight size', {}, 20, false],
+            ])(
+                'compares the hovered item with its highlight copy drawn by an itemStyler %s',
+                async (_name, highlight, copySize, hides) => {
+                    const styler: Styler = ({ highlightState }) =>
+                        highlightState === 'highlighted-item' ? { size: copySize } : {};
+                    await create([series('y', highlight, styler, { shadow: SERIES_SHADOW })]);
+                    const atRest = drawnStates();
+
+                    await hoverDatum(0, 1);
+
+                    expect(copies().map((marker) => marker.size)).toEqual([copySize]);
+                    expect(inPlace()[1].size).toBe(BASE_SIZE);
+                    expect(drawnStates()).toEqual(hides ? withHidden(atRest, 1) : atRest);
+                    expect(casters(1)).toEqual([hides ? 'highlight' : 'in-place']);
+                }
+            );
+
             it('restores the item when the hover moves on, and when it ends', async () => {
                 await create([series('y', SMALLER)]);
                 const atRest = drawnStates();
@@ -584,7 +609,7 @@ describe('highlight marker size', () => {
                 ['smaller', SMALLER, undefined, 'highlight'],
                 ['equal', { highlightedItem: { size: BASE_SIZE } }, undefined, 'in-place'],
                 ['larger', { highlightedItem: { size: SIZES.highlightedItem } }, undefined, 'in-place'],
-                ['smaller than an itemStyler size', SMALLER, () => ({ size: SIZES.highlightedItem }), 'highlight'],
+                ['smaller but itemStyler-overridden', SMALLER, () => ({ size: SIZES.highlightedItem }), 'in-place'],
                 [
                     'larger than an unhighlightedItem size',
                     { ...SMALLER, unhighlightedItem: { size: 4 } },

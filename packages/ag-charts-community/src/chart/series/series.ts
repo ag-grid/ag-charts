@@ -207,8 +207,8 @@ const HOVER_GLOW = { glow: { enabled: true } };
 /** What `resolveInPlaceCopy` returns, in place of a `HighlightState`, for the in-place copy of the hovered item. */
 const HOVERED_IN_PLACE = -1;
 
-/** The hovered item, and the highlight `size` its highlight-layer copy is drawn at. */
-export type InPlaceHide = { datumIndex: DatumIndex; size: number };
+/** The hovered item, whose in-place copy is hidden where its highlight-layer copy is drawn smaller. */
+export type InPlaceHide = { datumIndex: DatumIndex };
 
 export type SeriesNodeDataContext<S = SeriesNodeDatum, L = S> = {
     itemId: string;
@@ -1472,15 +1472,23 @@ export abstract class Series<
         );
     }
 
-    /** The hovered item and its highlight `size`, read once per pass; the highlight pass also forgets its last copies. */
+    /**
+     * The hovered item, read once per pass, where a highlight `size` or an item styler can size its highlight-layer copy.
+     * A styler already redraws every in-place copy on a highlight change. The highlight pass also forgets its last copies.
+     */
     protected getInPlaceHide(isHighlight: boolean): InPlaceHide | undefined {
         if (isHighlight) this.highlightCopies?.clear();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
         if (highlightedDatum?.series !== this || !this.isHighlightEnabled()) return;
-        const size = this.getHighlightedItemSize();
-        if (size == null) return;
+        if (!this.hasHighlightedItemSize() && !this.hasItemStylers()) return;
         const datumIndex = this.getRedrawnIndex(highlightedDatum);
-        return datumIndex == null ? undefined : { datumIndex, size };
+        return datumIndex == null ? undefined : { datumIndex };
+    }
+
+    /** Whether the highlight pass, which runs first, drew the copy at `point` smaller than its in-place copy's `size`. */
+    protected isDrawnSmallerInHighlight(point: object, size: number): boolean {
+        const copy = this.highlightCopies?.get(point);
+        return copy != null && size > copy.size;
     }
 
     /** The highlight-layer copies of the last highlight pass, by the point that each shares with its in-place copy. */
@@ -1946,12 +1954,8 @@ export abstract class Series<
 
     /** Whether the highlighted item is drawn at a highlight `size`, which only marker-based series accept. */
     private hasHighlightedItemSize(): boolean {
-        return this.getHighlightedItemSize() != null;
-    }
-
-    private getHighlightedItemSize(): number | undefined {
         const { size } = this.getHighlightStyle(true, undefined, HighlightState.Item) as { size?: number };
-        return size;
+        return size != null;
     }
 
     /**
@@ -2536,7 +2540,7 @@ export abstract class Series<
             datumIndex?: DatumIndex;
             /** The marker's highlight state when the caller has already resolved it. */
             highlightState?: HighlightState;
-            /** From `getInPlaceHide`: hides the hovered item's in-place copy where it is drawn larger. */
+            /** From `getInPlaceHide`: hides the hovered item's in-place copy where it is drawn larger than its highlight copy. */
             inPlaceHide?: InPlaceHide;
         }
     ): boolean {
@@ -2570,7 +2574,7 @@ export abstract class Series<
             opts.datumIndex === inPlaceHide.datumIndex &&
             this.isHoveredInPlace(opts.datumIndex, opts.highlightState);
         // Hidden by opacity rather than `visible`, so that exact picking still hits the hovered item there.
-        const hidden = hoveredInPlace && size > inPlaceHide.size;
+        const hidden = hoveredInPlace && point != null && this.isDrawnSmallerInHighlight(point, size);
 
         markerNode.setStyleProperties(style, fillBBox);
         const supported = isSupportedMarkerShape(shape);

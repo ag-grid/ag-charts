@@ -70,7 +70,7 @@ interface SeriesCase {
 interface BuildOptions {
     highlight?: Partial<Record<Bucket, { size: number }>>;
     enabled?: boolean;
-    itemStyler?: () => object;
+    itemStyler?: (params: { highlightState?: string }) => object;
     shadow?: object;
 }
 
@@ -363,6 +363,8 @@ describe('highlight marker size (enterprise series)', () => {
 
     describe('in-place copy of the hovered item under a smaller highlight size', () => {
         const SMALLER = 2;
+        // Larger than every in-place marker, map-marker's `maxSize` included.
+        const LARGER = 50;
         const SHADOW = { enabled: true };
         const smaller = { highlight: { highlightedItem: { size: SMALLER } }, shadow: SHADOW };
 
@@ -423,6 +425,30 @@ describe('highlight marker size (enterprise series)', () => {
                 expect(hovered.every((marker) => marker.fillShadow != null)).toBe(true);
                 expect(castingCopies()).toEqual([]);
             });
+
+            it.each([
+                ['smaller, with no highlight size', undefined, SMALLER, true],
+                ['smaller, over a larger highlight size', { highlightedItem: { size: LARGER } }, SMALLER, true],
+                ['larger, over a smaller highlight size', { highlightedItem: { size: SMALLER } }, LARGER, false],
+                ['larger, with no highlight size', undefined, LARGER, false],
+            ])(
+                'compares each in-place marker with its highlight copy drawn by an itemStyler %s',
+                async (_name, highlight, copySize, hides) => {
+                    const itemStyler = ({ highlightState }: { highlightState?: string }) =>
+                        highlightState === 'highlighted-item' ? { size: copySize } : {};
+                    await create(testCase, { highlight, itemStyler, shadow: SHADOW });
+                    await raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
+
+                    const { hovered } = inPlace();
+                    const all = (value: boolean) => Array(testCase.copies).fill(value);
+                    expect(sizes(markersOf(getSeriesAt(chart, 0).highlightGroup))).toEqual(
+                        Array(testCase.copies).fill(copySize)
+                    );
+                    expect(hovered.map(isHidden)).toEqual(all(hides));
+                    expect(hovered.map((marker) => marker.fillShadow == null)).toEqual(all(hides));
+                    expect(castingCopies()).toHaveLength(hides ? testCase.copies : 0);
+                }
+            );
 
             it('restores the in-place markers when the highlight ends', async () => {
                 await create(testCase, smaller);

@@ -395,8 +395,9 @@ export abstract class RadarSeries<
 
         const drawingMode = this.getChartHighlightDrawingMode();
 
-        this.updateMarkers(this.itemSelection, false, 'overlay');
+        // The highlight copy is drawn first, as the in-place copy compares its size with it.
         this.updateMarkers(this.highlightSelection, true, drawingMode);
+        this.updateMarkers(this.itemSelection, false, 'overlay');
         this.updateLabels();
 
         if (resize) {
