@@ -10,6 +10,7 @@ import {
     parentLevelAxisThemeTemplate,
     timeAxisOptionsDefs,
     titleAxisThemeTemplate,
+    verticalAxisLabelCollisionThemeTemplate,
 } from 'ag-charts-core';
 import type { AgTimeAxisOptions } from 'ag-charts-types';
 
@@ -41,6 +42,7 @@ export const TimeAxisModule: AxisModuleDefinition<
         titleAxisThemeTemplate,
         parentLevelAxisThemeTemplate,
         cartesianAxisLabelFitThemeTemplate,
+        verticalAxisLabelCollisionThemeTemplate,
         commonAxisThemeTemplate
     ),
 

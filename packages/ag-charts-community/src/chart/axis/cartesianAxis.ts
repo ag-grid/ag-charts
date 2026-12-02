@@ -51,7 +51,7 @@ import { resetMotion } from '../../motion/resetMotion';
 import { Caption } from '../caption';
 import type { ChartLayout } from '../chartAxis';
 import type { AnimationManager } from '../interaction/animationManager';
-import { expandLabelBoxExtent } from '../label';
+import { expandLabelBoxExtent, labelHasBox } from '../label';
 import { AxisLabelSource } from '../layout/axisLabelSource';
 import type { ScrollbarLayout } from '../layout/layoutManager';
 import { Axis, AxisGroupZIndexMap, type AxisPickDatum, type LabelNodeDatum } from './axis';
@@ -449,6 +449,17 @@ export abstract class CartesianAxis<
                           ...this.getLabelStyles({ value, formattedValue }, undefined, label),
                       })
                     : undefined,
+            labelBoxed:
+                label.itemStyler == null
+                    ? undefined
+                    : ({ tick, tickLabel, fitSource }) =>
+                          labelHasBox(
+                              this.getLabelStyles(
+                                  { value: tick, formattedValue: fitSource ?? tickLabel },
+                                  undefined,
+                                  label
+                              )
+                          ),
             inRange: (translation: number) => this.inRange(translation, 0.001),
             labelBaseline: this.resolveLabelBaseline(label.verticalAlign),
             labelTextAlign,

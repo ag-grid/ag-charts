@@ -10,6 +10,7 @@ import {
     deproxy,
     extractImageData,
     getAxisLabelNodes,
+    getAxisLabelTexts,
     getAxisLayoutState,
     getAxisTickLayouts,
     getSeriesRect,
@@ -1181,5 +1182,49 @@ describe('Scrollbar beside a y axis across a container resize', () => {
             const fresh = await createAutoSized(width);
             expect(layoutOf(chart), `at width ${width}`).toEqual(layoutOf(fresh));
         }
+    });
+});
+
+describe('Scrolled category axis with long rotated labels', () => {
+    setupMockConsole();
+    const ctx = setupMockCanvas();
+
+    let proxy: ChartOrProxy<any> | undefined;
+    afterEach(() => proxy?.destroy());
+
+    const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    // As a `Date` category prints, in a fixed time zone so the snapshot does not depend on the machine's.
+    const dateLabel = (date: Date) =>
+        `${WEEKDAYS[date.getUTCDay()]} ${MONTHS[date.getUTCMonth()]} 01 ${date.getUTCFullYear()} 00:00:00 GMT+0000 (Coordinated Universal Time)`;
+
+    it('shows every label on a single line, truncating rather than thinning wrapped labels', async () => {
+        const data = Array.from({ length: 81 }, (_, i) => ({
+            date: dateLabel(new Date(Date.UTC(2004, 3 + i, 1))),
+            modern: 300_000 + ((i * 37_123) % 220_000),
+            britain: 60_000 + ((i * 17_321) % 190_000),
+        }));
+        proxy = await createEnterpriseChart({
+            title: { text: 'Museum Visitors' },
+            data,
+            series: [
+                { type: 'bar', xKey: 'date', yKey: 'modern', yName: 'Tate Modern', width: 12 },
+                { type: 'bar', xKey: 'date', yKey: 'britain', yName: 'Tate Britain', width: 12 },
+            ],
+            axes: { x: { type: 'category' }, y: { type: 'number' } },
+            scrollbar: { enabled: true },
+        });
+
+        const texts = getAxisLabelTexts(proxy, 'bottom');
+        expect(texts.length).toBeGreaterThan(1);
+        expect(texts.map((text) => text.slice(0, 7))).toEqual(
+            data.slice(0, texts.length).map((d) => d.date.slice(0, 7))
+        );
+        expect(texts.filter((text) => text.includes('\n'))).toEqual([]);
+        expect(texts[0].endsWith('…')).toBe(true);
+        await compareImageSnapshot(proxy, ctx, {
+            ...IMAGE_SNAPSHOT_DEFAULTS,
+            customSnapshotIdentifier: 'scrolled-category-axis-long-rotated-labels',
+        });
     });
 });
