@@ -90,6 +90,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     alongBounds?: [number, number];
     /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
     labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
+    /** Whether one label draws a background box with its `itemStyler` overrides; set only with a styler. */
+    labelBoxed?: (tick: TickDatum) => boolean;
     isVertical?: boolean;
     inRange?: (value: number) => boolean;
     /**

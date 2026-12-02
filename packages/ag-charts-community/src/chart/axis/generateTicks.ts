@@ -19,6 +19,7 @@ import {
     findRangeExtent,
     getTickTimeInterval,
     intervalMilliseconds,
+    isArray,
     lowestGranularityForInterval,
     normalizeAngle360,
     normalizeAngle360FromDegrees,
@@ -186,8 +187,21 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             return { ...fitted, labelShift };
         });
     };
-    // Rotated labels stack line to line, so unboxed ones may overlap by the leading above and below their glyphs.
-    const glyphInset = labelHasBox(label) ? undefined : (tick: TickDatum) => outerLeading(tick, label.fontSize);
+    // Rotated labels stack line to line, so unboxed plain-text ones may overlap by the leading above and below their
+    // glyphs. Rich text sets its own sizes, so its leading is unknown.
+    const axisBoxed = labelHasBox(label);
+    const boxedByTick = new Map<string, boolean>();
+    const isBoxed = (tick: TickDatum) => {
+        if (options.labelBoxed == null) return axisBoxed;
+        let boxed = boxedByTick.get(tick.tickId);
+        if (boxed == null) {
+            boxed = options.labelBoxed(tick);
+            boxedByTick.set(tick.tickId, boxed);
+        }
+        return boxed;
+    };
+    const glyphInset = (tick: TickDatum) =>
+        isArray(tick.tickLabel) || isBoxed(tick) ? 0 : outerLeading(tick, label.fontSize);
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated

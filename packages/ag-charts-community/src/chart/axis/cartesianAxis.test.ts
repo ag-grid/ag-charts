@@ -2108,6 +2108,35 @@ describe('CartesianAxis', () => {
             expect(texts).toEqual(months);
         });
 
+        describe('with rotated labels spaced by their line height', () => {
+            const items = Array.from({ length: 24 }, (_, i) => `Item ${i + 100}`);
+            const rotatedLabelTexts = async (label: AgCategoryAxisOptions['label']) => {
+                chart = await createChart({
+                    data: items.map((category, i) => ({ category, value: i })),
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { rotation: 335, lineHeight: 36, ...label } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+                });
+                return getAxisLabelTexts(chart, 'bottom');
+            };
+
+            it('lets plain labels overlap the leading above and below their glyphs', async () => {
+                expect(await rotatedLabelTexts({})).toEqual(items);
+            });
+
+            it.each<[string, AgCategoryAxisOptions['label']]>([
+                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey' }) }],
+                [
+                    'with a taller rich-text segment',
+                    { formatter: ({ value }) => [{ text: String(value) }, { text: '.', fontSize: 36 }] },
+                ],
+            ])('shortens labels %s to clear each other', async (_, label) => {
+                for (const text of await rotatedLabelTexts(label)) expect(text).toMatch(/…$/);
+            });
+        });
+
         it('keeps the collision threshold along the text of rotated labels', async () => {
             const ages = Array.from({ length: 71 }, (_, i) => String(15 + i));
             chart = await createChart({
