@@ -5061,11 +5061,19 @@ describe('CartesianAxis', () => {
 
             it.each([
                 { name: 'truncated', label: { truncate: true } },
+                { name: 'truncated on one line', label: { truncate: true, wrapping: 'never' } },
                 { name: 'wrapped', label: { wrapping: 'on-space' } },
                 { name: 'wrapped and truncated', label: { wrapping: 'on-space', truncate: true } },
                 { name: 'capped by maxWidth', label: { maxWidth: 90, truncate: true } },
                 { name: 'boxed', label: { truncate: true, padding: 6, border: { enabled: true } } },
                 { name: 'rotated', label: { rotation: -30 } },
+                {
+                    name: 'line-broken',
+                    label: {
+                        wrapping: 'on-space',
+                        formatter: ({ value }: { value: string }) => value.replace(' ', '\n'),
+                    },
+                },
             ])('matches a fresh chart at every width with $name category y labels', async ({ label }) => {
                 const axes = {
                     y: { type: 'category', position: 'left', label },
@@ -5088,7 +5096,7 @@ describe('CartesianAxis', () => {
 
             it('recalculates the y ticks once the labels no longer fit the room', async () => {
                 const axes = {
-                    y: { type: 'category', position: 'left', label: { truncate: true } },
+                    y: { type: 'category', position: 'left', label: { truncate: true, wrapping: 'never' } },
                     x: { type: 'number', position: 'bottom' },
                 };
                 const options = {
@@ -5102,7 +5110,7 @@ describe('CartesianAxis', () => {
                 await resizeContainer(instance, { width: 880, height: 400 });
                 expect(yTickLayout).not.toHaveBeenCalled();
 
-                await resizeContainer(instance, { width: 120, height: 400 });
+                await resizeContainer(instance, { width: 400, height: 400 });
                 expect(yTickLayout).toHaveBeenCalled();
                 expect(getAxisTickLayoutLabelTexts(instance, 'left').some((text) => text.endsWith('…'))).toBe(true);
             });

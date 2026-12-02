@@ -11,7 +11,9 @@ import {
     extractImageData,
     getAxisLabelNodes,
     getAxisLayoutState,
+    getAxisTickLayouts,
     getSeriesRect,
+    resizeChartContainer,
     scrollAction,
     setupMockCanvas,
     setupMockConsole,
@@ -1133,5 +1135,51 @@ describe('Scrollbar border theme params', () => {
         const shown = await create({ ...BASE, scrollbarThumbBorder: true, scrollbarThumbHoverBorder: true });
         setScrollbarHovered(chartRef.current!, 'horizontal', true);
         expect(shown.thumb.strokeWidth).toBe(2);
+    });
+});
+
+describe('Scrollbar beside a y axis across a container resize', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    const charts: ChartOrProxy<any>[] = [];
+    afterEach(() => {
+        for (const chart of charts.splice(0)) chart.destroy();
+    });
+
+    // Wide enough that the axis width granted at the narrow widths clamps the track.
+    const data = DATA.map(({ x, y }) => ({ x, y: y * 1e6 }));
+    const widths = [600, 400, 300, 260, 200, 260, 300, 400, 600];
+
+    // Bespoke: no explicit width or height, so the chart takes the auto-size path that a container resize drives.
+    async function createAutoSized(width: number) {
+        const options = prepareEnterpriseTestOptions<AgCartesianChartOptions>({
+            data,
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            axes: { y: { type: 'number', position: 'left' }, x: { type: 'number', position: 'bottom' } },
+            scrollbar: { ...SCROLLBAR_PLACEMENT_BASE },
+            legend: { enabled: false },
+        });
+        delete options.width;
+        delete options.height;
+        const chart = AgCharts.create(options);
+        charts.push(chart);
+        await resizeChartContainer(chart, { width, height: 400, pixelRatio: 1 });
+        return chart;
+    }
+
+    const layoutOf = (chart: ChartOrProxy<any>) => ({
+        ticks: getAxisTickLayouts(chart),
+        seriesRect: getSeriesRect(chart),
+        track: getScrollbarState(chart, 'vertical').layoutRect,
+    });
+
+    it('matches a fresh chart at every width as the axis width starts and stops clamping the track', async () => {
+        const chart = await createAutoSized(widths[0]);
+        for (const width of widths.slice(1)) {
+            await resizeChartContainer(chart, { width, height: 400, pixelRatio: 1 });
+            const fresh = await createAutoSized(width);
+            expect(layoutOf(chart), `at width ${width}`).toEqual(layoutOf(fresh));
+        }
     });
 });
