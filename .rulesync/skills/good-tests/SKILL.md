@@ -13,7 +13,7 @@ an abstract level.
 Keep `expect` calls in test cases as much as possible. Exceptions: initialisation, utility/helpers.
 
 Bad Example:
-```
+```ts
 function checkChartState(expectation: unknown) {
   const result = chart.foobar(); // imagine this is many lines long.
   expect(result).toBe(expectation); // BAD! Should be in test()
@@ -40,7 +40,7 @@ for (const t of someList) {
 ```
 
 Good Example:
-```
+```ts
 function popChartState() {
   expect(chart).toHaveProperty('foobar'); // OKAY for verifying helper's assumptions
                                           // to perform the required logic here.
@@ -88,7 +88,7 @@ Introspection is permitted (within reason) to help with black-box assertions, bu
 asserted.
 
 Bad Example:
-```
+```ts
 test('my example', async () => {
   chart = await createChart();
 
@@ -98,7 +98,7 @@ test('my example', async () => {
 ```
 
 Acceptable Example:
-```
+```ts
 test('my example', async () => {
   chart = await createChart();
 
@@ -113,7 +113,7 @@ retrieved. Anything delivered through the public API (callback argument, event, 
 values or undocumented APIs are also permitted, but discouraged when an alternative documented public API exists.
 
 Acceptable Example:
-```
+```ts
 test('should generate default ID', async () => {
   chart = await createChart(); // init 1 bar series with a click listener mock in variable `clickMock`.
   await clickSomething();
@@ -122,7 +122,7 @@ test('should generate default ID', async () => {
 ```
 
 Bad Example:
-```
+```ts
   // BAD! Same value, but reached by introspection rather than delivered by the API.
   expect((deproxy(chart) as any).series[0].id).toBe('BarSeries-1');
 ```
@@ -135,7 +135,7 @@ Both `for`/`test.each` and `beforeEach`/`afterEach` are permitted to reduce repe
 on what the test is doing.
 
 Good Example (such as in lower-level unit tests):
-```
+```ts
 // We have a function `add()`, and we want to step multiple input/output permutations on that function.
 test.each([
     [2, 3, 5],
@@ -149,7 +149,7 @@ test.each([
 ```
 
 Acceptable Example (such as in higher-level e2e tests):
-```
+```ts
 describe('name of grouping', () => {
   beforeEach(() => {
     // all application test initialisation like `createChart` or `openPage`
@@ -169,7 +169,7 @@ describe('name of grouping', () => {
 ```
 
 Bad Example:
-```
+```ts
 test.each([
   ['test-name1', 2, ['ArrowLeft'], 'A'],
   ['test-name2', 2, ['ArrowLeft', 'ArrowRight'], 'B'],
@@ -206,7 +206,7 @@ test.each([
 ```
 
 Good Example:
-```
+```ts
 import { tabIntoSeriesArea, tabIntoLegend } from 'util.ts'
 
 // GOOD! The special-case "test-name3" is unrelated and kept on its own.
@@ -236,7 +236,7 @@ describe('name of test grouping', async () => {
 ```
 
 Acceptable Example:
-```
+```ts
 describe('name of test grouping', async () => {
   beforeEach(async () => {
     await createMyChart(makeDefaultOptions());
@@ -264,7 +264,7 @@ describe('name of test grouping', async () => {
 Repeated steps can use either a repeat-utility or copy/paste the steps verbatim:
 
 Good Example:
-```
+```ts
 // The `repeat` utility will call a function N times in a loop
 import { repeat } from 'util.ts'
 
@@ -276,7 +276,7 @@ test('name of test', () => {
 ```
 
 Acceptable Example:
-```
+```ts
 test('name of test', () => {
   // OKAY! It's very obvious to the human readers that doTheThing() is run twice.
   // GOOD for a small number of repetitions.
@@ -287,7 +287,7 @@ test('name of test', () => {
 ```
 
 Bad Example:
-```
+```ts
 test('name of test', () => {
   // BAD! Far too repetitive, and it's not immediately obvious to human readers that doTheThing() is run ten times.
   doTheThing();
@@ -309,7 +309,7 @@ test('name of test', () => {
 In some cases, nesting test assertions MAY be desirable.
 
 Acceptable Example:
-```
+```ts
 test('test name', () => {
   doTest(); // okay if `doTest` is fairly small, not too complicated, or not too significant.
   expect(popEvents()).toEqual(expectedEvents);
@@ -320,7 +320,7 @@ test('test name', () => {
 ```
 
 Good Example:
-```
+```ts
 describe('test name', () => {
   beforeEach(() => {
     doTest(); // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
@@ -354,7 +354,7 @@ dispatching. Therefore testing these large expensive parts in parallel is valuab
 The important thing is not to overdo this.
 
 Bad Example (overdone):
-```
+```ts
 describe('my simple test', () => {
   let x: number;
   let y: number;
@@ -392,7 +392,7 @@ describe('my more complex test', () => {
 ```
 
 Good Example (not overdone):
-```
+```ts
 test('my simple test', () => {
   // GOOD! Simple one liner test.
   expect(doSomethingWithCoordinates()).toEqual([20, 100]);
@@ -431,7 +431,7 @@ Using TypeScript assertions like `as` or `noNull!` is permitted (within reason),
 preferable when applicable. Where practical, assumptions about typing should be verified.
 
 Acceptable Example:
-```
+```ts
 function getNodePoint(datumIndex: number) {
   const series = (chart as any).series[0]; // `as any` permitted, but not ideal.
   const node = series.getNodeData()[datumIndex]!; // `!` permitted, but not ideal.
@@ -440,7 +440,7 @@ function getNodePoint(datumIndex: number) {
 ```
 
 Good Example:
-```
+```ts
 function getNodePoint(datumIndex: number) {
   // GOOD! All assumptions regarding the typing of `chart` are explicitly declared:
   const series: BarSeries = new Caster(chart)
