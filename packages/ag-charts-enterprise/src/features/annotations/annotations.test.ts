@@ -1146,7 +1146,9 @@ describe('Annotations', () => {
             expect(hasAnnotationAxisButton(chart, 'x')).toBe(true);
 
             await chart.update(
-                prepareEnterpriseTestOptions(withAnnotations({ enabled: true, toolbar: { enabled: false } }))
+                prepareEnterpriseTestOptions(
+                    withAnnotations({ enabled: true, toolbar: { enabled: false }, axesButtons: { enabled: true } })
+                )
             );
             await waitForChartStability(chart);
 
