@@ -13,7 +13,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([AnimationModule, LegendModule, PyramidSeriesModule, ContextMenuModule]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     data: getData(),
     title: {
         text: 'Revenue Open by Sales Stage',

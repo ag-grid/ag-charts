@@ -12,7 +12,7 @@ import {
 ModuleRegistry.registerModules([LinearGaugeModule, AnimationModule, CrosshairModule, LegendModule, ContextMenuModule]);
 const options: AgLinearGaugeOptions = {
     type: 'linear-gauge',
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     container: document.getElementById('myChart'),
     direction: 'horizontal',
     value: 50,

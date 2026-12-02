@@ -1,9 +1,9 @@
 import type { AgChartAllThemeParams, WithThemeParams } from 'ag-charts-types';
 
-import { AccessibleDark } from './accessibleDark';
 import type { ThemeParamDefaults } from './chartTheme';
+import { OpalDark } from './opalDark';
 
-export class AccessibleFinancialDark extends AccessibleDark {
+export class OpalFinancialDark extends OpalDark {
     override getThemeParameters(): ThemeParamDefaults<WithThemeParams<AgChartAllThemeParams>> {
         return {
             ...super.getThemeParameters(),

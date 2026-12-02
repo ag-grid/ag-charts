@@ -6,7 +6,7 @@ ModuleRegistry.registerModules([FinancialChartModule]);
 
 const options: AgFinancialChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     data: getData(),
     navigator: true,
     toolbar: true,

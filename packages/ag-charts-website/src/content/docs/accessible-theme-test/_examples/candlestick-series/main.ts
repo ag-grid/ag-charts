@@ -25,7 +25,7 @@ ModuleRegistry.registerModules([
 
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     data: getData(),
     title: {
         text: 'S&P 500 Index',

@@ -23,7 +23,7 @@ ModuleRegistry.registerModules([
 
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     loadGoogleFonts: true,
     title: {
         text: 'Monthly Visitors to Tate Galleries',

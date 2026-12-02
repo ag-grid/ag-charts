@@ -6,7 +6,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([LegendModule, PieSeriesModule]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     data: getData(),
     title: {
         text: 'Portfolio Composition',
