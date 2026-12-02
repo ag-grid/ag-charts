@@ -56,25 +56,27 @@ This release includes the following breaking changes:
 
 {% /if %}
 
-### Axis Labels
-
-- `label.avoidCollisions` has been removed. Use `label.collision.alwaysShow` instead, which has the opposite sense: `avoidCollisions: false` becomes `collision.alwaysShow: true`.
-- `label.minSpacing` has been removed. Use `label.collision.threshold` instead. Axis `interval.minSpacing` is unchanged.
-- `label.autoRotate` and `label.autoRotateAngle` have been removed. Use a `label.rotation` list instead, for example `rotation: [0, 335]`.
-- Funnel and Cone Funnel series `stageLabel.avoidCollisions` and `stageLabel.minSpacing` have been removed. Use `stageLabel.collision.alwaysShow` and `stageLabel.collision.threshold` instead.
-
 ### Types
 
 - The `AgChartSubtitleOptions` and `AgChartFooterOptions` types have been removed. Use `AgChartCaptionOptions` instead.
 - Pie and Donut series are no longer supported by `AgPolarChartOptions`. Use `AgStandaloneChartOptions` instead.
 - `AgPieSeriesOptions` and `AgDonutSeriesOptions` are no longer part of `AgPolarSeriesOptions`. Use `AgStandaloneSeriesOptions` instead.
+- `_Key` options on Sankey, Chord, Organisation, Sunburst and Treemap series, such as `xKey` and `yKey`, are now typed as `DatumKey<TDatum>` instead of `string`. When `TDatum` is set explicitly, each key must be a property of that type.
 
 ### Options
 
 - Annotation `lineStyle` is removed. Use `lineDash` instead. States supplied with the old option will be automatically migrated to the new option.
 - `sectorSpacing` is removed from pie, donut and sunburst series. Use `gap` instead.
 - Shadow `color` is removed. Use `fill` instead.
-- Background region `label.position` is removed. Use `label.placement` instead, which accepts every `position` value.
+- Background region `label.position` is removed. Use `label.placement` instead with the same values.
+- Funnel and Cone Funnel series `stageLabel.avoidCollisions` and `stageLabel.minSpacing` have been removed. Use `stageLabel.collision.alwaysShow` and `stageLabel.collision.threshold` instead.
+
+### Axis Labels
+
+- `label.avoidCollisions` has been removed. Use `label.collision.alwaysShow` instead, which has the opposite sense: `avoidCollisions: false` becomes `collision.alwaysShow: true`.
+- `label.minSpacing` has been removed. Use `label.collision.threshold` instead.
+- `label.autoRotate` and `label.autoRotateAngle` have been removed. Use a `label.rotation` array of fallback values instead, for example `rotation: [0, 335]`.
+
 {% /expandingSection %}
 
 ## Behaviour Changes
@@ -98,59 +100,89 @@ This release includes the following behaviour changes:
 - The default value of `title.orientation` on a right-hand y-axis has changed from `'vertical-reversed'` to `'vertical'`.
 - The default value of `gradientLegend.gradient.preferredLength` has changed from `100` to `240`.
 - The default value of `crossAt.titlePlacement` has changed from `'crossing'` to `'edge'`.
-- The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` (for most charts with 2 or 3 series) to `'single'` for every chart. Set `tooltip.mode` or `highlight.mode` to `'shared'` to restore the previous behaviour.
-- In the dark theme, the default shadow is now opaque black instead of 50% black. Set `shadow.fillOpacity` to `0.5` to restore it.
-- When the `buttonBorder` theme parameter is `true`, range button borders now use the `borderWidth` theme parameter instead of a fixed width of `1`.
-- The default value of `crosshair.enabled` on number, log, time, unit-time and ordinal-time axes has changed from `true` to `false`. Crosshairs are still enabled by default for Candlestick, OHLC and HLC series, and in Financial Charts. Set `crosshair.enabled` to `true` on an axis to show its crosshair.
+- The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` for most charts with 2 or 3 series, to `'single'` for every chart.
+- The default value of `crosshair.enabled` on number, log, time, unit-time and ordinal-time axes has changed from `true` to `false`. Crosshairs are still enabled by default for Candlestick, OHLC and HLC series, and in Financial Charts.
 - The default value of series `label.padding` has changed from `10` to `8` for Range Area series, and from `6` to `8` for Range Bar and Waterfall series.
-- A legend border enabled with `legend.border.enabled` now uses the `borderColor` and `borderWidth` theme parameters instead of a fixed colour and a width of `1`.
-- The `cardShadow` theme parameter no longer defaults to `popupShadow`. Set `cardShadow` explicitly to keep cards matching a custom `popupShadow`.
 - Heatmap, Map Shape, Map Marker and Map Line series using a `colorKey` will default to use the `colorScaleFills` palette instead of the `fills` one.
+- In the `-dark` themes, the default shadow is now opaque black instead of 50% black. Set `shadow.fillOpacity` to `0.5` to restore it.
+- The `cardShadow` theme parameter no longer defaults to `popupShadow`. Set `cardShadow` explicitly to keep cards matching a custom `popupShadow`.
+- A legend border enabled with `legend.border.enabled` now uses the `borderColor` and `borderWidth` theme parameters instead of a fixed colour and a width of `1`.
+- When the `buttonBorder` theme parameter is `true`, range button borders now use the `borderWidth` theme parameter instead of a fixed width of `1`.
+
+### Labels
+
+#### Axis Labels
+
+- `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes irrespective of other provided options.
+- When `collision.alwaysShow: true`, labels still try each angle in the `rotation` array. Previously `avoidCollisions: false` also disabled `autoRotate`.
+- Ordinal Time axis labels now have a collision threshold of 10px gap instead of 40px, which allows more labels to be shown.
+
+#### Cross Lines
+
+- Cartesian cross line labels default to `wrapping: 'on-space'` and `truncate: true` irrespective of other provided options.
+- A range cross line label with an `inside` placement that is longer than its band will wrap or truncate. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
+- A line cross line label, or a range cross line label placed outside its band, that is longer than the series area and its axes will wrap or truncate. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`, or an explicit `maxWidth`.
+- The default value of a cartesian cross line label `placement` has changed from `'top'` to `['top', 'bottom']`.
+- Range cross lines have a new `padding` option, defaulting to `2`, so a label inside the band is kept 2px clear of every band edge and its stroke. To keep the previous layout, set `padding: 0`.
+- The gap between a cross line and its label is now set by `label.spacing`, not `label.padding`. Negative `label.padding` values are rejected.
+
+#### Background Regions
+
+- Background region labels now default to `wrapping: 'on-space'` and `truncate: true`. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
+- The default value of a background region label `placement` has changed from `'top'` to `['top', 'bottom']`.
+- Background regions have a new `padding` option which defaults to `2`, keeping labels clear of the edge of the region. To keep the previous layout, set `padding: 0`.
+- The default value of `labelSpacing` has changed from `0` to `5` for labels without a `fill` or `border`.
+
+#### Series Labels
+
+- Setting one series label fit option, such as `maxWidth`, `wrapping` or providing a `placement` array, no longer changes the defaults of the others.
+- Series labels now avoid axis labels by default. Set `label.collision.collideWith.axisLabels` to `true` to let them overlap.
+- Series labels now avoid cross line labels and background region labels by default. Set `label.collision.collideWith.crossLineLabels` or `label.collision.collideWith.regionLabels` to `true` to let them overlap.
+- Line, Area, Range Area, Scatter, Bubble, Map Line and Map Marker series labels now stay inside the series area by default. Set `label.collision.collideWith.seriesArea` to `true` to let them extend outside.
+
+- Labels inside a bar, sector, funnel or pyramid stage, or marker now keep 2px from its edge before implementing collision detection. Set `itemPadding` to `0` to keep the previous layout.
+- The Heatmap `itemPadding` default has changed from `3` to `2`.
+
+- Series labels now move to a fallback placement when the first does not fit. Set `label.placement` to a single value to keep a fixed placement.
+    - Bar and Histogram: `['inside-center', 'outside-end']`, previously `'inside-center'`.
+    - Waterfall: `['inside-center', 'outside-end']`, previously `'outside-end'`.
+    - Funnel and Pyramid: `['inside-center', 'outside-after']`, previously `'inside-center'`.
+    - Range Bar: `['inside', 'outside']`, previously `'inside'`.
+    - Range Area: `['outside', 'inside']`, previously `'outside'`.
+    - Line, Area, Scatter and Bubble: `['top', 'bottom', 'right', 'left']`, previously `'top'`.
+    - Map Marker: `['top', 'bottom', 'right', 'left']`, previously `'bottom'`.
+- Series labels now wrap at spaces when they do not fit. Labels that still do not fit are hidden on most series and truncated on others. Set `label.wrapping`, `label.truncate` or `label.collision.alwaysShow` to keep the previous behaviour.
+    - Line, Area, Range Area, Bar, Histogram, Waterfall, Range Bar, Funnel, Pyramid and Cone Funnel: `wrapping: 'on-space'`, `truncate: false` and `collision.alwaysShow: false`, previously no wrapping or truncation and `collision.alwaysShow: true`.
+    - Scatter, Bubble and Pie sector labels: `wrapping: 'on-space'` and `truncate: false`, previously no wrapping or truncation.
+    - Pie callout labels, Map Line, Map Marker and Sankey: `wrapping: 'on-space'` and `truncate: true`, previously no wrapping or truncation.
+    - Map Shape: `truncate: true`, previously `false`.
+    - Heatmap, Linear Gauge and Radial Gauge: `truncate: false`, previously `true`.
+    - Sunburst: `label.wrapping: 'on-space'`, previously `'never'`. `secondaryLabel.wrapping: 'on-space'` and `secondaryLabel.truncate: false`, previously `'never'` and `true`.
+    - Treemap: `tile.secondaryLabel.wrapping: 'on-space'` and `tile.secondaryLabel.truncate: false`, previously `'never'` and `true`. `group.label.wrapping: 'never'`, `group.label.truncate: true` and `group.label.collision.alwaysShow: false`, previously no wrapping or truncation and `collision.alwaysShow: true`.
+
+- Map Marker series labels are now shown by default when `labelKey` is set. Set `label.enabled` to `false` to hide them.
+- Scatter and Bubble series labels are now shown by default when `labelKey` is set, and are not shown by default when `labelKey` is not set. Use an explicit `label.enabled` setting to override.
+
+### Series Highlighting
+
+- The hovered item now glows by default on most series. Set `highlight.highlightedItem.glow.enabled` to `false` on a series to turn it off.
+- Unhighlighted items no longer dim (previously 0.6 or 0.2). Set highlight.unhighlightedItem.opacity to restore the previous values.
+- Unhighlighted series now dim to 0.5 (0.3 for marker series such as line and scatter) instead of 0.2. Set highlight.unhighlightedSeries.opacity to restore the previous value.
+- A selected item now stays at full opacity while another item is hovered.
+- Unselected items and series now dim to 0.5 (0.3 for marker series) instead of 0.6 and 0.2. Set selection.unselectedItem.opacity and selection.unselectedSeries.opacity to restore the previous values.
+- Sunburst and Treemap unhighlighted branches now dim with unhighlightedBranch.opacity (0.5) instead of fillOpacity and strokeOpacity (0.2), and unhighlighted items no longer dim.
+- `highlight.bringToFront` is now `false` by default for Map Shape series.
 
 ### OHLC Series
 
 - The default `seriesId` and legend label for OHLC series has changed from `ohlc-1` to `OhlcSeries-1`.
 
-### Axis Labels
-
-- Setting `maxWidth`, `maxHeight` or `minimumFontSize` no longer changes how `truncate` behaves. `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes.
-- Category axis labels are truncated with an ellipsis by default, once every angle in the `rotation` list has been tried.
-- With `collision.alwaysShow: true`, labels still try each angle in the `rotation` list. Previously `avoidCollisions: false` also disabled `autoRotate`.
-- `collision.threshold` applies only to labels that are not rotated. Rotated labels are packed edge to edge, whereas `minSpacing` applied at every rotation.
-- Ordinal Time axis labels collide at the same 10px gap as other axes, instead of 40px, so more labels are shown.
-
-### Cross Lines
-
-- Cartesian cross line labels now default to `wrapping: 'on-space'` and `truncate: true`. Setting one of `maxWidth`, `maxHeight`, `wrapping`, `truncate` or `minimumFontSize`, or giving `placement` as an array, no longer changes the defaults of the others.
-- A range cross line label with an `inside` placement that is longer than its band now wraps on spaces and truncates with an ellipsis to fit the band, instead of rendering at full length past it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
-- A line cross line label, or a range cross line label placed outside its band, that is longer than the series area and its axes now wraps on spaces and truncates with an ellipsis to fit it, instead of rendering at full length. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`, or an explicit `maxWidth`.
-- The default value of a cartesian cross line label `placement` has changed from `'top'` to `['top', 'bottom']`, so a label that does not fit at the top is placed at the bottom.
-- Range cross lines have a new `padding` option, defaulting to `2`, so a label inside the band is kept 2px clear of every band edge and its stroke. To keep the previous layout, set `padding: 0`.
-
-### Background Regions
-
-- Background region labels now default to `wrapping: 'on-space'` and `truncate: true`, so a label longer than its region wraps on spaces and truncates with an ellipsis to fit it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
-- The default value of a background region label `placement` is `['top', 'bottom']`, replacing the previous default `position` of `'top'`, so a label that does not fit above its region is placed below it. Set `placement: 'top'` to keep the previous placement.
-- Background regions have a new `padding` option, defaulting to `2`, so a label inside the region is kept 2px clear of every region edge and its stroke. A label without a `fill` or `border` is also placed 5px from the edge it is anchored to, as `label.spacing` now defaults to `5` for these labels. To keep the previous layout, set `padding: 0` and `label.spacing: 0`.
-
-### Series Highlighting
-
-- The hovered item now glows by default on most series. Set `highlight.highlightedItem.glow.enabled` to `false` on a series to turn it off. Financial Charts do not glow by default.
-- The default glow has changed from `fillOpacity` `0.4`, `blur` `2` and `spread` `4` to `fillOpacity` `0.6`, `blur` `1`, `spread` `2` and `gap` `1` on most series. Heatmap, Nightingale, Sunburst, Treemap and Map Shape series glow in a neutral colour.
-- Hovering now dims the rest of the chart less. On most series, other items in the hovered series stay at full opacity, and other series dim to `0.5` or `0.3` instead of `0.2`. Set `highlight.unhighlightedItem.opacity` and `highlight.unhighlightedSeries.opacity` to restore the previous values.
-- Unselected items and series now dim to `0.5` or `0.3` instead of `0.6` and `0.2`. Set `selection.unselectedItem.opacity` and `selection.unselectedSeries.opacity` to restore the previous values.
-- A selected item now stays at full opacity while another item is hovered.
-- Sunburst and Treemap series now dim other items with `unhighlightedBranch.opacity` instead of `fillOpacity` and `strokeOpacity`.
-- Map Shape series no longer bring the hovered shape to the front. Set `highlight.bringToFront` to `true` to restore it.
-
-### Series Labels
-
-- Series labels now avoid cross line labels and background region labels by default. Set `label.collision.collideWith.crossLineLabels` or `label.collision.collideWith.regionLabels` to `true` to let them overlap.
-
 ### Annotations
 
-- Pressing Escape in the annotation settings dialogue now discards the changes made in it, instead of keeping them. Press Enter to apply the changes and close the dialogue.
-- The default toolbar of Financial Charts now includes a magnet switch, between the measurer menu and the delete button. Use `annotations.toolbar.buttons` in a theme override to remove it.
+- Pressing Escape with the annotation options dialogue now discards the changes made in it, instead of confirming them. Press Enter to apply the changes and close the dialogue.
+- The default toolbar of Financial Charts now includes a magnet button. Use `annotations.toolbar.buttons` in a theme override to remove it.
+- Selecting an annotation now shows its axis labels and axis shading. Set `annotations.axisLabel.visible` to `'never'` to hide them.
+- The axis button for adding annotations is now hidden by default, except in Financial Charts. Set `annotations.axesButtons.enabled` to `true` to show it.
 
 {% /expandingSection %}
 

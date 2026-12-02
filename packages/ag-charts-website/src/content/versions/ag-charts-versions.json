@@ -2,13 +2,27 @@
     {
         "version": "15.0.0",
         "date": "December 9th, 2026",
-        "landingPageHighlight": "New accessibility theme, annotations, and more...",
+        "landingPageHighlight": "Accessibility improvements, annotation improvements, a last price line, and more...",
         "highlights": [
             {
-                "text": "Accessibility Theme"
+                "text": "Accessibility Improvements",
+                "path": "./accessibility/"
             },
             {
-                "text": "Annotations"
+                "text": "Annotation Magnet",
+                "path": "./annotations/#magnet"
+            },
+            {
+                "text": "Annotation Axis Shading",
+                "path": "./annotations/#axis-labels-and-shading"
+            },
+            {
+                "text": "Last Price Line",
+                "path": "./financial-charts-configuration/#last-price-line"
+            },
+            {
+                "text": "Shadows and Glows",
+                "path": "./fills/"
             }
         ],
         "notesPath": "./upgrade-to-ag-charts-15"
