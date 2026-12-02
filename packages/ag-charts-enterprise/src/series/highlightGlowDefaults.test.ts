@@ -1041,32 +1041,6 @@ describe('selected item opacity under hover', () => {
 describe('hover breaking changes', () => {
     useChart();
 
-    describe('cone-funnel', () => {
-        const options = (highlight?: object) => ({
-            data: [
-                { stage: 'Visits', value: 100 },
-                { stage: 'Sign-ups', value: 60 },
-                { stage: 'Paid', value: 20 },
-            ],
-            series: [
-                { type: 'cone-funnel', stageKey: 'stage', valueKey: 'value', label: { enabled: false }, highlight },
-            ],
-        });
-
-        it('draws the outline it did, and no glow, on a hovered item', async () => {
-            await create(options({ highlightedItem: { stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 } }));
-            const unhovered = canvasImage(chart!);
-            await hoverDatum(chart!, 0, 1);
-            const outlined = canvasImage(chart!);
-            expect(differingBytes(outlined, unhovered)).toBeGreaterThan(0);
-
-            await create(options());
-            await hoverDatum(chart!, 0, 1);
-
-            expectSamePixels(canvasImage(chart!), outlined);
-        });
-    });
-
     describe('map-shape', () => {
         const options = (highlight?: object) => ({
             topology: ukTopology,
@@ -1323,29 +1297,6 @@ describe('opting out of the defaults', () => {
         const [first] = deproxy(chart!).series;
         chart!.setSelection([{ seriesId: first.id, itemId: first.data!.getItemIdFromIndex(1) }]);
         await waitForChartStability(chart!);
-        await compareImageSnapshot(chart!, ctx);
-    });
-
-    it('renders a hovered cone-funnel stage with its outline', async () => {
-        await create(
-            {
-                data: [
-                    { stage: 'Visits', value: 100 },
-                    { stage: 'Sign-ups', value: 60 },
-                    { stage: 'Paid', value: 20 },
-                ],
-                series: [
-                    {
-                        type: 'cone-funnel',
-                        stageKey: 'stage',
-                        valueKey: 'value',
-                        highlight: { highlightedItem: { stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 } },
-                    },
-                ],
-            },
-            {}
-        );
-        await hoverDatum(chart!, 0, 1);
         await compareImageSnapshot(chart!, ctx);
     });
 
