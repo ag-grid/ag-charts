@@ -638,6 +638,25 @@ export abstract class FlowProportionSeries<
         return false;
     }
 
+    /**
+     * Whether a label is drawn at full strength, as its node is: the highlighted node or link ends, and the nodes
+     * connected to a highlighted node, which `update` redraws above the dimmed layer.
+     */
+    protected isLabelFocused(datum: TNodeDatum, activeHighlight?: TNodeDatum | TLinkDatum): boolean {
+        if (activeHighlight == null) return false;
+        if (this.isLabelHighlighted(datum, activeHighlight)) return true;
+        if (activeHighlight.type !== FlowProportionDatumType.Node) return false;
+
+        // Runs per label on each update while a node is highlighted, so it allocates no closures.
+        for (const link of activeHighlight.linksBefore) {
+            if (link.fromNode === datum) return true;
+        }
+        for (const link of activeHighlight.linksAfter) {
+            if (link.toNode === datum) return true;
+        }
+        return false;
+    }
+
     protected abstract updateLabelSelection(opts: {
         labelData: TLabel[];
         labelSelection: Selection<TLabel, TransformableText<TLabel>>;
