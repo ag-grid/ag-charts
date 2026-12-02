@@ -135,7 +135,7 @@ export class ChartTheme {
             chartBorder: false,
             chartBorderRadius: { $ref: 'borderRadius' },
             chartPadding: 20,
-            focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 50%, transparent)',
+            focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 20%, transparent)',
             foregroundColor: '#181d1f',
             fontFamily:
                 '"IBM Plex Sans", -apple-system, "system-ui", "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif',
