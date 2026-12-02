@@ -48,8 +48,8 @@ export function getGalleryExampleThemePages({ galleryData }: { galleryData: Gall
         'ag-vivid-dark',
         'ag-material',
         'ag-material-dark',
-        'ag-accessible',
-        'ag-accessible-dark',
+        'ag-opal',
+        'ag-opal-dark',
     ];
     const galleryExamplePages = galleryExamples.flatMap(({ exampleName }) => {
         return themes.map((theme) => {

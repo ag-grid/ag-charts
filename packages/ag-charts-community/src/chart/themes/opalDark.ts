@@ -1,19 +1,14 @@
 import { type ModuleScope, getSequentialColors } from 'ag-charts-core';
 import type { AgChartAllThemeParams, AgChartPrivateThemeParams, AgChartTheme, WithThemeParams } from 'ag-charts-types';
 
-import {
-    ACCESSIBLE_THEME_PARAMETERS,
-    SEPARATOR_PRIMARY,
-    mixHexColors,
-    withAccessibleTheme,
-} from './accessibleThemeOverrides';
 import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
+import { OPAL_THEME_PARAMETERS, SEPARATOR_PRIMARY, mixHexColors, withOpalTheme } from './opalThemeOverrides';
 
-const ACCESSIBLE_DARK_BACKGROUND = '#000';
-const ACCESSIBLE_DARK_FOREGROUND = '#fff';
+const OPAL_DARK_BACKGROUND = '#000';
+const OPAL_DARK_FOREGROUND = '#fff';
 
-const ACCESSIBLE_DARK_FILLS = {
+const OPAL_DARK_FILLS = {
     BLUE: '#56b4e9',
     ORANGE: '#e69f00',
     GREEN: '#2fbf8f',
@@ -26,7 +21,7 @@ const ACCESSIBLE_DARK_FILLS = {
     PERIWINKLE: '#8c9eff',
 };
 
-const ACCESSIBLE_DARK_STROKES = {
+const OPAL_DARK_STROKES = {
     BLUE: '#7acdff',
     ORANGE: '#feba46',
     GREEN: '#52d9a8',
@@ -39,28 +34,28 @@ const ACCESSIBLE_DARK_STROKES = {
     PERIWINKLE: '#adbbfe',
 };
 
-export class AccessibleDark extends DarkTheme {
+export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(withAccessibleTheme(options, ACCESSIBLE_DARK_FILLS, ACCESSIBLE_DARK_STROKES), presetName, moduleRegistry);
+        super(withOpalTheme(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES), presetName, moduleRegistry);
     }
 
     override getDefaultColors() {
         return {
             ...super.getDefaultColors(),
-            fills: ACCESSIBLE_DARK_FILLS,
-            fillsFallback: Object.values(ACCESSIBLE_DARK_FILLS),
-            strokes: ACCESSIBLE_DARK_STROKES,
-            sequentialColors: getSequentialColors(ACCESSIBLE_DARK_FILLS),
+            fills: OPAL_DARK_FILLS,
+            fillsFallback: Object.values(OPAL_DARK_FILLS),
+            strokes: OPAL_DARK_STROKES,
+            sequentialColors: getSequentialColors(OPAL_DARK_FILLS),
             colorScaleFills: [
-                mixHexColors(ACCESSIBLE_DARK_FILLS.BLUE, ACCESSIBLE_DARK_BACKGROUND, 0.6),
-                mixHexColors(ACCESSIBLE_DARK_FILLS.ORANGE, ACCESSIBLE_DARK_FOREGROUND, 0.4),
+                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.6),
+                mixHexColors(OPAL_DARK_FILLS.ORANGE, OPAL_DARK_FOREGROUND, 0.4),
             ],
-            up: { fill: ACCESSIBLE_DARK_FILLS.BLUE, stroke: ACCESSIBLE_DARK_STROKES.BLUE },
-            down: { fill: ACCESSIBLE_DARK_FILLS.RED, stroke: ACCESSIBLE_DARK_STROKES.RED },
-            neutral: { fill: ACCESSIBLE_DARK_FILLS.GRAY, stroke: ACCESSIBLE_DARK_STROKES.GRAY },
-            altUp: { fill: ACCESSIBLE_DARK_FILLS.BLUE, stroke: ACCESSIBLE_DARK_STROKES.BLUE },
-            altDown: { fill: ACCESSIBLE_DARK_FILLS.RED, stroke: ACCESSIBLE_DARK_STROKES.RED },
-            altNeutral: { fill: ACCESSIBLE_DARK_FILLS.GRAY, stroke: ACCESSIBLE_DARK_STROKES.GRAY },
+            up: { fill: OPAL_DARK_FILLS.BLUE, stroke: OPAL_DARK_STROKES.BLUE },
+            down: { fill: OPAL_DARK_FILLS.RED, stroke: OPAL_DARK_STROKES.RED },
+            neutral: { fill: OPAL_DARK_FILLS.GRAY, stroke: OPAL_DARK_STROKES.GRAY },
+            altUp: { fill: OPAL_DARK_FILLS.BLUE, stroke: OPAL_DARK_STROKES.BLUE },
+            altDown: { fill: OPAL_DARK_FILLS.RED, stroke: OPAL_DARK_STROKES.RED },
+            altNeutral: { fill: OPAL_DARK_FILLS.GRAY, stroke: OPAL_DARK_STROKES.GRAY },
         };
     }
 
@@ -76,10 +71,10 @@ export class AccessibleDark extends DarkTheme {
     override getThemeParameters(): ThemeParamDefaults<WithThemeParams<AgChartAllThemeParams>> {
         return {
             ...super.getThemeParameters(),
-            ...ACCESSIBLE_THEME_PARAMETERS,
+            ...OPAL_THEME_PARAMETERS,
             accentColor: '#a5b4fc',
-            foregroundColor: ACCESSIBLE_DARK_FOREGROUND,
-            backgroundColor: ACCESSIBLE_DARK_BACKGROUND,
+            foregroundColor: OPAL_DARK_FOREGROUND,
+            backgroundColor: OPAL_DARK_BACKGROUND,
             subtleTextColor: { $mix: [{ $ref: 'textColor' }, { $ref: 'chartBackgroundColor' }, 0.3] },
             chromeSubtleTextColor: { $mix: [{ $ref: 'chromeTextColor' }, { $ref: 'backgroundColor' }, 0.3] },
         };

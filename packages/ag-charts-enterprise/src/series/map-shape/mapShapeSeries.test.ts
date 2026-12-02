@@ -935,8 +935,8 @@ describe('MapShapeSeries', () => {
     it.each([
         ['a palette fill', SIMPLIFIED_EXAMPLE],
         ['a colour scale fill', HEATMAP_EXAMPLE],
-    ])('ag-accessible draws %s at full opacity', async (_name, options) => {
-        chart = deproxy(await createStockThemedChart(options, 'ag-accessible'));
+    ])('ag-opal draws %s at full opacity', async (_name, options) => {
+        chart = deproxy(await createStockThemedChart(options, 'ag-opal'));
 
         expect(getSeriesOptions<{ fillOpacity: number }>(chart).fillOpacity).toBe(1);
     });

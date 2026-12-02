@@ -6,7 +6,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([AreaSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Website Visits by Device',
     },

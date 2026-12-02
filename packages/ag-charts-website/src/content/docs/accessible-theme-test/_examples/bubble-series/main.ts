@@ -6,7 +6,7 @@ import { femaleHeightWeight, maleHeightWeight, teenHeightWeight } from './height
 ModuleRegistry.registerModules([BubbleSeriesModule, LegendModule, NumberAxisModule]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Weight vs Height',
     },

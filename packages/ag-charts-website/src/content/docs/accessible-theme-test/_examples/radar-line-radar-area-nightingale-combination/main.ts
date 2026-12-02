@@ -22,7 +22,7 @@ ModuleRegistry.registerModules([
 ]);
 const options: AgPolarChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Key Performance Indicators',
     },

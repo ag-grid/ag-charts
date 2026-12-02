@@ -117,7 +117,7 @@ const CASES: Case[] = [
 const COLOR_SCALE_FILLS = ['#ff00ff', '#00ffff', '#ffff00'];
 const FILLS = ['blue', 'red'];
 /** Polychroma's colour scale has two colours, not three; the accessible themes' middle colour is grey. */
-const BASE_THEMES = ['ag-polychroma', 'ag-accessible'];
+const BASE_THEMES = ['ag-polychroma', 'ag-opal'];
 /** Shorter than the palette's, so that none of its elements can show through an element-wise merge. */
 const SERIES_FILLS = ['#000000', '#ffffff'];
 

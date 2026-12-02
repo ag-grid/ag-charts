@@ -12,7 +12,7 @@ ModuleRegistry.registerModules([OrganizationSeriesModule, ContextMenuModule]);
 
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Company Organisation',
     },

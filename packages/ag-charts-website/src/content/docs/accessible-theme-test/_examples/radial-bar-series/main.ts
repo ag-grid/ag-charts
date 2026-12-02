@@ -24,7 +24,7 @@ ModuleRegistry.registerModules([
 ]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     data: getData(),
     title: {
         text: 'Revenue by Product Category',

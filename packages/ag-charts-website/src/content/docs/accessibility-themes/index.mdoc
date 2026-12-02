@@ -9,11 +9,11 @@ The default themes distinguish series by colour alone, and some palette colours 
 
 {% chartExampleRunner title="Accessible Theme" name="accessible-theme" type="generated" /%}
 
-Set `theme` to `'ag-accessible'`, or to `'ag-accessible-dark'` for a dark background.
+Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background.
 
 ```js format="snippet"
 {
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     loadGoogleFonts: true,
 }
 ```
@@ -48,7 +48,7 @@ Series with markers use a different marker shape for each series.
 
 ```js format="snippet"
 {
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     series: [
         { type: 'line', xKey: 'quarter', yKey: 'petrol', yName: 'Petrol', marker: { enabled: true } },
         { type: 'line', xKey: 'quarter', yKey: 'diesel', yName: 'Diesel', marker: { enabled: true } },
@@ -69,7 +69,7 @@ The accessible themes show the zoom buttons at all times and enlarge the navigat
 
 ```js format="snippet"
 {
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     zoom: {
         enabled: true,
     },
@@ -93,7 +93,7 @@ Use an accessible theme as the `baseTheme` of a custom theme to change other opt
 ```js format="snippet"
 {
     theme: {
-        baseTheme: 'ag-accessible',
+        baseTheme: 'ag-opal',
         overrides: {
             common: {
                 title: { fontSize: 24 },
