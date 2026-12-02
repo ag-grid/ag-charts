@@ -14,7 +14,7 @@ if (window && window.location.hash.includes('e2e=true')) {
             axisLineColor: '#b4b6b6',
             borderColor: 'rgba(24, 29, 31, 0.15)',
             fontFamily: 'Verdana, sans-serif',
-            focusShadow: '0 0 0 3px var(--ag-charts-accent-color)',
+            focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 20%, transparent)',
             gridLineColor: '#e8e8e9',
         }
         if (isAgThemeOrUndefined(theme)) {

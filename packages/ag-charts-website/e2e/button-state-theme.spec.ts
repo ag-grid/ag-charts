@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixture';
-import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { SELECTORS, gotoExample, gotoUrl, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const BLACK = 'rgb(0, 0, 0)';
 const ORANGE = 'rgb(255, 109, 0)';
@@ -122,8 +122,10 @@ test.describe('button state theme params', () => {
     });
 
     test('focused toolbar buttons, range buttons and menu rows use the focusShadow param', async ({ page }) => {
+        // Not `gotoExample`, whose `#e2e=true` theme override replaces the example's `focusShadow`.
         const { url } = toExamplePageUrl('financial-charts-e2e', 'focus-shadow', 'vanilla');
-        await gotoExample(page, url);
+        await gotoUrl(page, url);
+        await expect(page.locator(SELECTORS.canvas).first()).toBeVisible();
 
         // A key press first, so that moving focus programmatically matches `:focus-visible` as it does for Tab.
         await page.keyboard.press('Tab');
