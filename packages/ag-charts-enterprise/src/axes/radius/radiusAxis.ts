@@ -170,6 +170,7 @@ export abstract class RadiusAxis<
             labelOffset: labelX,
             sideFlag,
             axisRotation: 0,
+            isVertical: true,
             sizeLimit: undefined,
             primaryTickCount: undefined,
         });

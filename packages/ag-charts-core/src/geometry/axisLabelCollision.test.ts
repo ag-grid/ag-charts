@@ -10,6 +10,7 @@ import {
     resolveEdgeLabelOverflow,
     thinTickLabels,
     tickLabelSpacing,
+    tickLabelSpacingAcross,
     walkPairsOutward,
 } from './axisLabelCollision';
 
@@ -23,9 +24,24 @@ describe('tickLabelSpacing', () => {
         expect(tickLabelSpacing(4, 2 * Math.PI)).toBe(4);
     });
 
-    it('packs rotated labels edge to edge, upside down included, whatever the threshold', () => {
+    it('packs rotated labels edge to edge without a threshold, upside down included', () => {
         expect(tickLabelSpacing(undefined, Math.PI / 2)).toBe(0);
-        expect(tickLabelSpacing(40, Math.PI)).toBe(0);
+        expect(tickLabelSpacing(undefined, Math.PI)).toBe(0);
+    });
+
+    it('keeps the threshold along the text of rotated labels', () => {
+        expect(tickLabelSpacing(40, Math.PI / 2)).toBe(40);
+    });
+});
+
+describe('tickLabelSpacingAcross', () => {
+    it('keeps the spacing across unrotated labels', () => {
+        expect(tickLabelSpacingAcross(10, 0)).toBe(10);
+    });
+
+    it('stacks rotated labels line to line, keeping only a negative spacing', () => {
+        expect(tickLabelSpacingAcross(40, Math.PI / 2)).toBe(0);
+        expect(tickLabelSpacingAcross(-5, Math.PI)).toBe(-5);
     });
 });
 
@@ -39,11 +55,14 @@ describe('axisLabelsOverlap', () => {
     it.each([
         ['along the text', box(25)],
         ['across the text', { ...box(0), y: 15 }],
-    ])('grows only the later box by the spacing, %s', (_, other) => {
-        expect(axisLabelsOverlap([box(0), other], 5)).toBe(false);
-        expect(axisLabelsOverlap([box(0), other], 6)).toBe(false);
-        expect(axisLabelsOverlap([other, box(0)], 5)).toBe(false);
-        expect(axisLabelsOverlap([other, box(0)], 6)).toBe(true);
+    ])('keeps boxes the spacing apart whichever side the later one is on, %s', (_, other) => {
+        for (const boxes of [
+            [box(0), other],
+            [other, box(0)],
+        ]) {
+            expect(axisLabelsOverlap(boxes, 5)).toBe(false);
+            expect(axisLabelsOverlap(boxes, 6)).toBe(true);
+        }
     });
 
     it.each([
@@ -59,6 +78,19 @@ describe('axisLabelsOverlap', () => {
             expect(axisLabelsOverlap(boxes, -9)).toBe(true);
             expect(axisLabelsOverlap(boxes, -10)).toBe(false);
         }
+    });
+
+    it.each([
+        ['along the text', box(20)],
+        ['across the text', { ...box(0), y: 10 }],
+    ])('lets boxes packed edge to edge touch but not overlap, %s', (_, other) => {
+        expect(axisLabelsOverlap([box(0), other])).toBe(false);
+        expect(axisLabelsOverlap([box(0), { ...other, x: other.x - 0.5, y: other.y - 0.5 }])).toBe(true);
+    });
+
+    it('keeps the spacing along the text apart from the spacing across it', () => {
+        expect(countAxisLabelOverlaps([box(0), { ...box(0), y: 10 }], 5, Infinity, 0)).toBe(0);
+        expect(countAxisLabelOverlaps([box(0), box(25)], 6, Infinity, 0)).toBe(1);
     });
 
     it('lets a box a negative spacing shrinks away overlap anything', () => {

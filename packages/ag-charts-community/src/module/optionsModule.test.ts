@@ -4341,7 +4341,9 @@ describe('ChartOptions', () => {
             expect(numberAxis?.title?.text).toBe(theme.config.line.axes.time.title.text);
 
             expect(numberAxis?.label?.enabled).toBe(false);
-            expect(numberAxis?.label?.collision).toEqual(theme.config.line.axes.time.label.collision);
+            expect(numberAxis?.label?.collision?.alwaysShow).toBe(
+                theme.config.line.axes.time.label.collision.alwaysShow
+            );
             expect(numberAxis?.label?.rotation).toEqual(theme.config.line.axes.time.label.rotation);
 
             expect(preparedOptions.axes!.y?.title?.enabled).toBe(true);

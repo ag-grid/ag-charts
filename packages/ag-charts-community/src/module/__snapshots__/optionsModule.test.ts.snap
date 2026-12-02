@@ -7005,6 +7005,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_EXAMPLE it should prepar
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -7482,6 +7483,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_WITH_LABELS_EXAMPLE it s
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -7968,6 +7970,7 @@ exports[`ChartOptions > #prepareOptions > for BUBBLE_GRAPH_WITH_CATEGORIES_EXAMP
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -9522,6 +9525,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_BAR_CHART_EXAMPLE it shoul
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -16010,6 +16014,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -22749,6 +22754,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
@@ -25732,6 +25738,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a horizont
         },
         "collision": {
           "alwaysShow": false,
+          "threshold": 0,
         },
         "color": "#181d1f",
         "cornerRadius": 4,
