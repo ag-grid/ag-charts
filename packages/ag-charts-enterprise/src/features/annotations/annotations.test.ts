@@ -1134,6 +1134,25 @@ describe('Annotations', () => {
             expect(hasAnnotationAxisButton(chart, 'y')).toBe(y);
         });
 
+        const enabledByTheme: AgCartesianChartOptions['theme'] = {
+            overrides: { common: { annotations: { axesButtons: { enabled: true } } } },
+        };
+
+        it.each([
+            ['by default', undefined, undefined, false],
+            ['by `axesButtons.enabled: true`', { enabled: true }, undefined, true],
+            ['by `axesButtons.enabled: true` in a theme', undefined, enabledByTheme, true],
+            ['not when the options disable what a theme enables', { enabled: false }, enabledByTheme, false],
+        ] as const)('shows the y axis button only as asked: %s', async (_name, axesButtons, theme, y) => {
+            await prepareChart(undefined, {
+                ...withAnnotations({ enabled: true, toolbar: { enabled: false }, axesButtons }),
+                theme,
+            });
+
+            expect(hasAnnotationAxisButton(chart, 'x')).toBe(false);
+            expect(hasAnnotationAxisButton(chart, 'y')).toBe(y);
+        });
+
         it('returns the axis button to the y axis when `axesButtons.axes` is removed on update', async () => {
             await prepareChart(
                 undefined,
@@ -1146,7 +1165,9 @@ describe('Annotations', () => {
             expect(hasAnnotationAxisButton(chart, 'x')).toBe(true);
 
             await chart.update(
-                prepareEnterpriseTestOptions(withAnnotations({ enabled: true, toolbar: { enabled: false } }))
+                prepareEnterpriseTestOptions(
+                    withAnnotations({ enabled: true, toolbar: { enabled: false }, axesButtons: { enabled: true } })
+                )
             );
             await waitForChartStability(chart);
 
