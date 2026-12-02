@@ -78,7 +78,7 @@ export interface AgHighlightOptions<ItemHighlightStyleOptions = AgHighlightStyle
     /**
      * Options for the highlighted item.
      *
-     * Default: unset. `{ stroke: <the theme's accent colour>, strokeWidth: 2 }` for organization
+     * Default: unset. `{ stroke: <the theme's accent colour>, strokeWidth: 2 }` for organization; `{ stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 }` for cone-funnel
      */
     highlightedItem?: ItemHighlightStyleOptions;
     /**

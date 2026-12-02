@@ -107,6 +107,22 @@ describe('ConeFunnelSeries', () => {
             target.ctx.highlightManager.updateHighlight(target.id, node);
             await compare();
         });
+
+        it('outlines the highlighted stage by default', async () => {
+            const target = deproxy(await createEnterpriseChart({ ...CONE_FUNNEL_EXAMPLE }));
+            chart = target;
+
+            const { highlight } = getSeriesOptions<AgConeFunnelSeriesOptions>(chart);
+            expect(highlight?.highlightedItem).toMatchObject({ stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 });
+            expect(highlight?.unhighlightedItem).toMatchObject({ opacity: 1 });
+
+            target.ctx.highlightManager.updateHighlight(target.id, getSeriesContextNodeData(target).nodeData[1]);
+            await waitForChartStability(chart);
+
+            const highlightNode = getStageHighlightNode(chart);
+            expect(highlightNode?.stroke).toBe('rgba(0, 0, 0, 0.4)');
+            expect(highlightNode?.strokeWidth).toBe(2);
+        });
     });
 
     const testPointerEvents = (testParams: {
