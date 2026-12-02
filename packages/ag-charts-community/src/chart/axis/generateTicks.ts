@@ -123,6 +123,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const labelPadding = expandLabelBoxExtent(label);
     const spacingAt = (rotation: number) => tickLabelSpacing(label.collision.threshold, configuredRotation + rotation);
     const acrossAt = (rotation: number) => tickLabelSpacingAcross(spacingAt(rotation), configuredRotation + rotation);
+    const alignAt = (rotation: number) =>
+        getTextAlign(parallel, normalizeAngle360(configuredRotation + rotation), sideFlag, regularFlipFlag);
     const baselineAt = (rotation: number) =>
         getTextBaseline(parallel, normalizeAngle360(configuredRotation + rotation), sideFlag, parallelFlipFlag);
     const labelFrame = (fitIndex: number) => {
@@ -130,9 +132,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         return {
             rotation,
             labelRotation: initialRotation + rotation,
-            textAlign:
-                options.labelTextAlign ??
-                getTextAlign(parallel, configuredRotation, rotation, sideFlag, regularFlipFlag),
+            textAlign: options.labelTextAlign ?? alignAt(rotation),
             textBaseline: labelBaseline ?? baselineAt(rotation),
         };
     };
@@ -394,7 +394,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     if (labelStride > 1) tickData = { ...tickData, ticks: showEveryNthLabel(tickData.ticks, labelStride) };
     const autoRotation = autoRotations[rotationOf(rotationIndex)];
 
-    const textAlign = getTextAlign(parallel, configuredRotation, autoRotation, sideFlag, regularFlipFlag);
+    const textAlign = alignAt(autoRotation);
     const textBaseline = baselineAt(autoRotation);
     const rotation = configuredRotation + autoRotation;
 

@@ -1870,6 +1870,29 @@ describe('CartesianAxis', () => {
             await compare('cartesian-axis-label-fallback-rotation-centred');
         });
 
+        it.each(['bottom', 'top'] as const)(
+            'centres %s labels that fall back from a turned first rotation to level',
+            async (position) => {
+                // Too many for the line height at 90 degrees, so the labels settle on level.
+                const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'];
+                chart = await createChart({
+                    data: letters.map((letter, i) => ({ letter, value: i + 1 })),
+                    axes: {
+                        x: { type: 'category', position, label: { rotation: [90, 0], collision: { threshold: 0 } } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'letter', yKey: 'value' }],
+                });
+
+                const nodes = getAxisLabelNodes(chart, position);
+                expect(nodes).toHaveLength(letters.length);
+                for (const node of nodes) {
+                    expect(Math.cos(node.datum.rotation)).toBeCloseTo(1);
+                    expect(node.datum.textAlign).toBe('center');
+                }
+            }
+        );
+
         it('keeps a long edge label within the chart at its configured alignment', async () => {
             chart = await createChart({
                 data: categories.map((category, i) => ({ category, value: i + 1 })),
