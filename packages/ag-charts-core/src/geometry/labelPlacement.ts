@@ -1336,6 +1336,8 @@ function writeObstacleSpans(o: LabelObstacle, left: number, top: number, right: 
     obstacleSpanY.max = o.cy + halfHeight;
 }
 
+type CustomObstacle = Extract<LabelObstacle, { kind: 'custom' }>;
+
 // Finest retreat the probe resolves; the shrunk box is re-tested against the obstacle either way.
 const PROBE_PRECISION = 1 / 16;
 // OPTIMIZATION: scratch for the trimmed boxes the probe tests.
@@ -1345,13 +1347,7 @@ const probeBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
  * Spans for a custom obstacle, such as a neighbouring sector, whose box overstates its outline: from the least
  * retreat of each side that clears its own overlap test. A side no retreat clears gets the whole extent.
  */
-function probeObstacleSpans(
-    o: Extract<LabelObstacle, { kind: 'custom' }>,
-    left: number,
-    top: number,
-    right: number,
-    bottom: number
-) {
+function probeObstacleSpans(o: CustomObstacle, left: number, top: number, right: number, bottom: number) {
     obstacleSpanX.max = left + clearingRetreat(o, 'left', left, top, right, bottom);
     obstacleSpanX.min = right - clearingRetreat(o, 'right', left, top, right, bottom);
     obstacleSpanY.max = top + clearingRetreat(o, 'top', left, top, right, bottom);
@@ -1360,7 +1356,7 @@ function probeObstacleSpans(
 
 /** Binary search over a retreat of `side`: trimming a box never adds overlap, so the clear retreats are contiguous. */
 function clearingRetreat(
-    o: Extract<LabelObstacle, { kind: 'custom' }>,
+    o: CustomObstacle,
     side: RetreatSide,
     left: number,
     top: number,
@@ -1383,7 +1379,7 @@ function clearingRetreat(
 }
 
 function overlapsTrimmed(
-    o: Extract<LabelObstacle, { kind: 'custom' }>,
+    o: CustomObstacle,
     side: RetreatSide,
     retreat: number,
     left: number,

@@ -3607,6 +3607,24 @@ describe('placeLabels obstacle-driven shrink', () => {
         expect(placeOne(shrinkableLabel(), [wedge]).text).toBe('WWW…');
     });
 
+    // A label inside its own sector or column overlaps that item's outline wherever it sits, so only another
+    // item's outline is in its way.
+    it.each([
+        { owner: 'its own item', entityIndex: 0, text: TEXT },
+        { owner: 'another item', entityIndex: 1, text: undefined },
+    ])('avoids an outlined shape only when it belongs to $owner', ({ entityIndex, text }) => {
+        const sector: LabelObstacle = {
+            kind: 'custom',
+            box: { x: 0, y: 0, width: 400, height: 400 },
+            overlaps: () => true,
+            category: 'shape',
+            sourceId: 's',
+            entityIndex,
+        };
+        const placed = placeOne(shrinkableLabel({ avoid: { shape: true }, entityIndex: 0 }), [sector]);
+        expect(placed?.text).toBe(text);
+    });
+
     it('measures an oriented rect at its true width across the label, not by its box', () => {
         const cx = TOP_BOX.x + TOP_BOX.width + 10;
         const cy = TOP_BOX.y + TOP_BOX.height + 10;
