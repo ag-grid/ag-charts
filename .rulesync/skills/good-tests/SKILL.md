@@ -19,7 +19,7 @@ function checkChartState(expectation: unknown) {
   expect(result).toBe(expectation); // BAD! Should be in test()
 }
 
-// BAD (usually). for-loop is DRY-not-DAMP. OKAY is some use cases (see Repetition).
+// BAD (usually). for-loop is DRY-not-DAMP. OKAY in some use cases (see Repetition).
 for (const t of someList) {
   test(t.name, async () => {
     // OKAY for individual tests that need custom initialisation.
@@ -33,9 +33,10 @@ for (const t of someList) {
     await clickAction(centerX, centerY)(chart);
     await waitForChartStability(chart);
 
-    // BAD! Test failures will reference a line number shallower in the stack-call, which is more difficult to debug.
+    // BAD! Test failures will reference a line number shallower in the call stack, which is more difficult to debug.
     checkChartState(t.expectation);
-});
+  });
+}
 ```
 
 Good Example:
@@ -47,7 +48,7 @@ function popChartState() {
 }
 
 // Author MAY choose to inline utility functions within the '*.test.ts' file.
-// This especially GOOD when the tests have very peculiar reproduction steps or
+// This is especially GOOD when the tests have very peculiar reproduction steps or
 // OKAY when only one '*.test.ts' file requires this utility.
 // However, it's BAD if the utility function is very commonly copied and/or reused.
 async function clickCenter(offsetX: number, offsetY: number) {
@@ -64,12 +65,12 @@ describe('my collection', () => {
   });
 
   test('my first test', async () => {
-    await clickCenter(10, 10)(chart);
+    await clickCenter(10, 10);
     expect(popChartState()).toBe(something);
   });
 
   test('my other test', async () => {
-    await clickCenter(20, 20)(chart);
+    await clickCenter(20, 20);
     expect(popChartState()).toBe(somethingElse);
   });
 });
@@ -109,7 +110,7 @@ test('my example', async () => {
 
 Introspecting the internals through public APIs is also permitted. It all depends on how the value is
 retrieved. Anything delivered through the public API (callback argument, event, getter, ...) may be asserted. Generated
-values or undocument APIs are also permitted, but discouraged when an alternative documented public API exists.
+values or undocumented APIs are also permitted, but discouraged when an alternative documented public API exists.
 
 Acceptable Example:
 ```
@@ -121,10 +122,10 @@ test('should generate default ID', async () => {
 ```
 
 Bad Example:
-``
+```
   // BAD! Same value, but reached by introspection rather than delivered by the API.
   expect((deproxy(chart) as any).series[0].id).toBe('BarSeries-1');
-``
+```
 
 # Repetition
 
@@ -137,14 +138,14 @@ Good Example (such as in lower-level unit tests):
 ```
 // We have a function `add()`, and we want to step multiple input/output permutations on that function.
 test.each([
-    [2, 3, 5]
+    [2, 3, 5],
     [5.5, 5.5, 11],
     [-3, 10, 7],
     // ...
-)('%p + %p = %p', (operand1, operand2, result) => {
+])('%s + %s = %s', (operand1, operand2, result) => {
   // GOOD! Very obvious inputs & output
   expect(add(operand1, operand2)).toBe(result);
-}
+});
 ```
 
 Acceptable Example (such as in higher-level e2e tests):
@@ -159,8 +160,8 @@ describe('name of grouping', () => {
     [2, '2021'],
     [3, '2022'],
     // ...
-  ])('setting %p retrieves %p', (inputValue, expectedValue) => {
-    // GOOD! Simply and easy-to-follow input/output structure.
+  ])('setting %s retrieves %s', (inputValue, expectedValue) => {
+    // GOOD! Simple and easy-to-follow input/output structure.
     chart.setSomething(inputValue);
     expect(chart.retrieveSomething()).toBe(expectedValue);
   })
@@ -173,7 +174,7 @@ test.each([
   ['test-name1', 2, ['ArrowLeft'], 'A'],
   ['test-name2', 2, ['ArrowLeft', 'ArrowRight'], 'B'],
   ['test-name3', 1, ['ArrowUp'], 'C'],
-])('%p', (testname, tabPressCount, extrakeys, expected) => {
+])('%s', (testname, tabPressCount, extrakeys, expected) => {
   // BAD! Conditions like these are a big red flag: One should seriously question whether "test-name3" belongs in this
   // test-suite grouping if it needs this special case; a separate and distinct test() fixture for "test-name3" is
   // probably best.
@@ -194,14 +195,14 @@ test.each([
   }
 
   // BAD in most cases, but OKAY in some cases. E.g. writing DAMP `pressKey('ArrowLeft');pressKey('ArrowRight');` is
-  // usually sufficiently readable, but a utility like `pressKeys(extrakeys)` with an internal for-lopp may also be
+  // usually sufficiently readable, but a utility like `pressKeys(extrakeys)` with an internal for-loop may also be
   // sensible.
   for (const k of extrakeys) {
     pressKey(k);
   }
 
-  expect(getSomething().toBe(expected);
-}
+  expect(getSomething()).toBe(expected);
+});
 ```
 
 Good Example:
@@ -244,10 +245,10 @@ describe('name of test grouping', async () => {
 
   // Using for/test.each is especially GOOD if the reproduction steps never change, only the inputs & outputs.
   test.each([
-    [[inputA1, inputA2, outputA1, outputA2],
-    [[inputB1, inputB2, outputB1, outputB2],
-  ])('input %p output %p', (inputStart, inputEnd, expectedIntermediateOutput, expectedFinalOutput) => {
-    // GOOD! Very clear input-and-output; Very clear action-and-effect.
+    [inputA1, inputA2, outputA1, outputA2],
+    [inputB1, inputB2, outputB1, outputB2],
+  ])('input %s output %s', (inputStart, inputEnd, expectedIntermediateOutput, expectedFinalOutput) => {
+    // GOOD! Very clear input-and-output; very clear action-and-effect.
     startMouseDrag(inputStart);
     expect(getSomething()).toBe(expectedIntermediateOutput);
 
@@ -260,15 +261,15 @@ describe('name of test grouping', async () => {
 
 ## Repetitive Steps
 
-Repeated steps can use either a repeat-utility or copy/paste the steps verbartim:
+Repeated steps can use either a repeat-utility or copy/paste the steps verbatim:
 
 Good Example:
 ```
-// The `repeat` utility will a function N times in a loop
+// The `repeat` utility will call a function N times in a loop
 import { repeat } from 'util.ts'
 
 test('name of test', () => {
-  // GOOD! It's immedately obvious to human readers that doTheThing() is run seven times.
+  // GOOD! It's immediately obvious to human readers that doTheThing() is run seven times.
   repeat(7, () => doTheThing());
   expect(actual).toBe(expected);
 })
@@ -315,7 +316,7 @@ test('test name', () => {
   expect(getChartState()).toEqual(expectedChartState);
   expect(takeScreenshot()).toMatchImageSnapshot();
   expect(exportSvg()).toMatchXML(expectedSvgExport);
-}
+});
 ```
 
 Good Example:
@@ -336,19 +337,19 @@ describe('test name', () => {
   test('svg', () => {
     expect(exportSvg()).toMatchXML(expectedSvgExport);
   });
-}
+});
 ```
 
-The intent here to speed up testing by raise failures in parallel rather than in sequence. E.g. if all four assertions
-are broken, the developer/agent needs to fix test, re-run test, see a new failure (i.e. the next failure), and
-repeat... we can be counterproductive.
+The intent here is to speed up testing by raising failures in parallel rather than in sequence. E.g. if all four
+assertions are broken, the developer/agent needs to fix the test, re-run the test, see a new failure (i.e. the next
+failure), and repeat... which can be counterproductive.
 
-This is particularly useful on tests when the large and complex objects where lots of things can go wrong. For example,
-objects returned `AgCharts.create` can have various parts worth testing: an API state, an event queue, a canvas/bitmap,
-a scene representation, a DOM sub-tree, and so on... Although these various parts are related to another, they often
-operate independently and can fall out sync with one another. In other words, it is easy to accidentally commit a change
-that breaks something like canvas-rendering without breaking the API state or event dispatching. Therefore testing these
-large expensive parts in parallel is valuable.
+This is particularly useful for tests of large and complex objects where lots of things can go wrong. For example,
+objects returned by `AgCharts.create` can have various parts worth testing: an API state, an event queue, a
+canvas/bitmap, a scene representation, a DOM sub-tree, and so on... Although these various parts are related to one
+another, they often operate independently and can fall out of sync with one another. In other words, it is easy to
+accidentally commit a change that breaks something like canvas-rendering without breaking the API state or event
+dispatching. Therefore testing these large expensive parts in parallel is valuable.
 
 The important thing is not to overdo this.
 
@@ -363,28 +364,28 @@ describe('my simple test', () => {
   // BAD! The `[x, y]` object can simply be matched with `[20, 100]`
   test('x', () => { expect(x).toBe(20); });
   test('y', () => { expect(y).toBe(100); });
-}
+});
 
-describe('my more complex text', () => {
+describe('my more complex test', () => {
   let myStringBuilder: StringBuilder;
-  beforeBeach(() => {
+  beforeEach(() => {
     myStringBuilder = new StringBuilder();
     myStringBuilder.setDelimiter(' ');
     myStringBuilder.append('I am adding');
     myStringBuilder.append(3);
     myStringBuilder.append('string components.');
   });
-  // BAD! Unless the StringBuilder getters are highly sophiscated, the assertion nesting is probably overdone.
+  // BAD! Unless the StringBuilder getters are highly sophisticated, the assertion nesting is probably overdone.
   test('delimiter', () => {
-    expect(myStringBuilder.getDelimer()).toBe(' ');
+    expect(myStringBuilder.getDelimiter()).toBe(' ');
   });
   test('capacity', () => {
-    expect(myStringBuilder.getCapacity()).toLargerOrEqual(3);
+    expect(myStringBuilder.getCapacity()).toBeGreaterThanOrEqual(3);
   });
   test('components', () => {
     expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
   });
-  test('render, () => {
+  test('render', () => {
     expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
   });
 });
@@ -397,7 +398,7 @@ test('my simple test', () => {
   expect(doSomethingWithCoordinates()).toEqual([20, 100]);
 });
 
-test('my more complex text', () => {
+test('my more complex test', () => {
   // GOOD, assuming that running this unit test is relatively fast & cheap.
   const myStringBuilder = new StringBuilder();
   myStringBuilder.setDelimiter(' ');
@@ -407,17 +408,17 @@ test('my more complex text', () => {
 
   // GOOD if the test object supports this (but not strictly required).
   // Multiple failing assertions would all be reported in one run.
-  expect(myStringBuilder).toMatch({
+  expect(myStringBuilder).toMatchObject({
     delimiter: ' ',
     capacity: matchLargerOrEqual(3),
     component: ['I am adding', 3, 'string components.'],
     render: 'I am adding 3 string components.',
   });
 
-  // Also GOOD alternative, particularly for function that compute a value rather than simply retrieve a value
+  // Also GOOD alternative, particularly for functions that compute a value rather than simply retrieve a value
   // (e.g. like `buildRender()`)
-  expect(myStringBuilder.getDelimer()).toBe(' ');
-  expect(myStringBuilder.getCapacity()).toLargerOrEqual(3);
+  expect(myStringBuilder.getDelimiter()).toBe(' ');
+  expect(myStringBuilder.getCapacity()).toBeGreaterThanOrEqual(3);
   expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
   expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
 });
@@ -426,12 +427,12 @@ test('my more complex text', () => {
 
 # Typing
 
-Using TypeScript assertion like `as` or `noNull!` is permitted (within reason), but using the `Caster` utility is
-preferrable when applicable. Where practical, assumptions about typing should be verified.
+Using TypeScript assertions like `as` or `noNull!` is permitted (within reason), but using the `Caster` utility is
+preferable when applicable. Where practical, assumptions about typing should be verified.
 
 Acceptable Example:
 ```
-function getNodePoint(datumIndex: number) => {
+function getNodePoint(datumIndex: number) {
   const series = (chart as any).series[0]; // `as any` permitted, but not ideal.
   const node = series.getNodeData()[datumIndex]!; // `!` permitted, but not ideal.
   return node.point;
@@ -440,17 +441,17 @@ function getNodePoint(datumIndex: number) => {
 
 Good Example:
 ```
-function getNodePoint(datumIndex: number) => {
+function getNodePoint(datumIndex: number) {
   // GOOD! All assumptions regarding the typing of `chart` are explicitly declared:
   const series: BarSeries = new Caster(chart)
     .cast(Chart)
     .accessProperty('series')
     .cast(Array)
-    .accessArrayElement(0)
+    .accessProperty('0')
     .cast(BarSeries)
     .value;
 
-  // GOOD! The `node!` assumption is verified immediately after usage. Using `!` during initialision is ideal here,
+  // GOOD! The `node!` assumption is verified immediately after usage. Using `!` during initialisation is ideal here,
   // because it means that `!` is no longer necessary for each follow-up `node` usage.
   const node = series.getNodeData()[datumIndex]!;
   expect(node).toBeDefined();
