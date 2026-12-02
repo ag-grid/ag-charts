@@ -243,6 +243,28 @@ describe('shadow and glow render (hierarchy series)', () => {
     });
 
     // The glow of a hovered group is drawn over the tiles of the group beside it, as the glow of a hovered tile is over its neighbours.
+    describe('the glow of a hovered treemap group, over the glows of its tiles', () => {
+        /** The pixel 3px to the left of the group A, with A hovered, its tiles glowing red and `glow` its hover glow. */
+        const pixel = async (glow: object) => {
+            const series = {
+                ...treemap.base,
+                tile: { glow: RED },
+                group: { padding: 0, highlight: { highlightedItem: { glow } } },
+            };
+            await create([series], treemap.data, RENDER_OPTIONS);
+            await hoverNode(chart(), nodeNamed('A')(chart()));
+            return chartPixelAt(chart(), ...leftOf('A'));
+        };
+
+        it('is drawn over the glows of its tiles', async () => {
+            expect(await pixel(GLOW)).toEqual(BLUE);
+        });
+
+        it('leaves the glow of a tile at that pixel without a glow of its own', async () => {
+            expect(await pixel(OFF)).toEqual([255, 0, 0, 255]);
+        });
+    });
+
     describe('the glow of a hovered treemap group', () => {
         // The group beside it dims with the hover: its tiles are made opaque, so that a glow beneath them could not show through.
         const OPAQUE = { unhighlightedItem: OPAQUE_FILL };
@@ -306,7 +328,7 @@ describe('shadow and glow render (hierarchy series)', () => {
         });
     });
 
-    // The same order from the branch: a hovered group or sector is beneath the glow of its child, which `highlighted-branch` gives the glow.
+    // The hovered node's glow lies above every glow it meets, its children's among them.
     describe.each([
         ['a group of a treemap, and that of its tile', treemapGroup, 'A1', () => leftOf('A')],
         ['a sector of a sunburst, and that of its child', sunburst, 'A1', insideSectorBesideA1],
@@ -315,12 +337,11 @@ describe('shadow and glow render (hierarchy series)', () => {
         const pixel = (parentGlows: boolean, childGlows: boolean) =>
             pixelWhileHovering(testCase, 'A', pixelOf, childGlows ? glowing(child) : {}, parentGlows ? RED : OFF);
 
-        // The glow of the branch is opaque at the pixel, so under the glow of the child it is the pixel with the branch alone only if the child is beneath.
-        it('has the glow of the child over that of the hovered branch', async () => {
-            expect(await pixel(true, true)).not.toEqual(await pixel(true, false));
+        it('has the glow of the hovered branch over that of the child', async () => {
+            expect(await pixel(true, true)).toEqual(await pixel(true, false));
         });
 
-        // The controls: each glow reaches the pixel alone, so the inequality above is the child's glow showing over the branch's.
+        // The controls: each glow reaches the pixel alone, so the equality above is the branch's glow over the child's.
         it('has the glow of the hovered branch at that pixel', async () => {
             expect(await pixel(true, false)).not.toEqual(await pixel(false, false));
         });
@@ -432,15 +453,16 @@ describe('shadow and glow render (hierarchy series)', () => {
                 ],
             },
         ];
-        /** The pixel that `pixelOf` gives with A1 hovered, the series `placement` set and the glow of the hovered A1. */
+        /** The pixel that `pixelOf` gives with `hovered` hovered, the series `placement` set and the glow of the hovered node. */
         const pixel = async (
             testCase: typeof treemap,
             pixelOf: () => readonly [number, number],
             placement: object,
-            glow: object
+            glow: object,
+            hovered = 'A1'
         ) => {
             await create([glowSeries(testCase, placement, { highlightedItem: { glow } })], SIBLINGS, RENDER_OPTIONS);
-            await hoverNode(chart(), nodeNamed('A1')(chart()));
+            await hoverNode(chart(), nodeNamed(hovered)(chart()));
             return chartPixelAt(chart(), ...pixelOf());
         };
 
@@ -481,6 +503,38 @@ describe('shadow and glow render (hierarchy series)', () => {
         // The control: the glow of the sector beside it reaches that pixel too.
         it('has the glow of the sector beside the hovered one at that pixel', async () => {
             expect(await pixel(sunburst, beyondA1A2, { glow: RED }, OFF)).toEqual([255, 0, 0, 255]);
+        });
+
+        // In the gap between the rings of A and of its child A1, halfway along A1: outside both, where both glows reach.
+        const betweenAAndA1 = () =>
+            sectorPixel(
+                'A1',
+                (s) => (s.startAngle + s.endAngle) / 2,
+                (leaf('A1').innerEdgeInset - leaf('A').outerEdgeInset) / 2,
+                0
+            );
+
+        it('draws the glow of a hovered sector over those of its children', async () => {
+            expect(await pixel(sunburst, betweenAAndA1, { glow: RED }, GLOW, 'A')).toEqual(BLUE);
+        });
+
+        it('has the glow of the child of the hovered sector at that pixel', async () => {
+            expect(await pixel(sunburst, betweenAAndA1, { glow: RED }, OFF, 'A')).toEqual([255, 0, 0, 255]);
+        });
+
+        // 3px beyond the inner radius of A2, halfway along it: inside A2, away from the glow of A1, and reached by that of A.
+        const insideA2BesideA = () => sectorPixel('A2', (s) => (s.startAngle + s.endAngle) / 2, 3, 0);
+
+        it('does not cover a sibling of the hovered sector that glows with the glow of their parent', async () => {
+            expect(await pixel(sunburst, insideA2BesideA, { glow: RED }, GLOW)).toEqual(
+                await pixel(sunburst, insideA2BesideA, { glow: RED, ...withoutGlowOn('A') }, GLOW)
+            );
+        });
+
+        it('covers a sibling of the hovered sector that does not glow with the glow of their parent', async () => {
+            expect(await pixel(sunburst, insideA2BesideA, { glow: RED, ...withoutGlowOn('A2') }, GLOW)).toEqual([
+                255, 0, 0, 255,
+            ]);
         });
 
         // 3px inside A2 from the radius it shares with A3, halfway out: away from the glow of A1, and reached by that of A3.

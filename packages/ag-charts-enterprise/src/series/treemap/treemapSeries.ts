@@ -909,7 +909,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             rect.glowOnly = glowOnly;
             if (glowOnly) rect.pointerEvents = PointerEvents.None;
             rect.cornerRadius = isLeaf ? tile.cornerRadius : group.cornerRadius;
-            rect.zIndex = [0, depth, isHighlight ? 1 : 0];
+            // The hovered node's glow casts last, above its children's as well as its siblings'.
+            rect.zIndex = glowOnly && isHighlight ? 1 : [0, depth, isHighlight ? 1 : 0];
 
             const onlyLeaves = node.parent?.children.every((n) => n.children.length === 0);
             const parentBbox = node.parent == null ? undefined : node.parent.bbox;
