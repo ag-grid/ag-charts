@@ -432,4 +432,30 @@ describe('CartesianChart', () => {
             await compare(chart);
         });
     });
+
+    describe('Small chart size', () => {
+        // Bespoke: the size is set after preparation, which `createChart` would override.
+        it('should settle the axes layout when the category labels cannot rotate into the axis', async () => {
+            const options: AgCartesianChartOptions = {
+                data: [
+                    { channel: 'Social', revenue: 33960 },
+                    { channel: 'Email', revenue: 32415 },
+                ],
+                series: [{ type: 'bar', xKey: 'channel', yKey: 'revenue' }],
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+            };
+
+            prepareTestOptions(options);
+            options.width = 64;
+            options.height = 50;
+
+            chart = deproxy(AgCharts.create(options));
+            await waitForChartStability(chart);
+
+            expectWarningsCalls().toEqual([]);
+        });
+    });
 });
