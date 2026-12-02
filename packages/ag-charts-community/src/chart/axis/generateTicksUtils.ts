@@ -302,8 +302,8 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         };
         const fitOptions = isLabelFitEnabled(label) ? fitBounds(label) : undefined;
         // Only an unrotated label on a vertical axis is bounded by the room in width alone.
-        const tracksRoom = roomDemand != null && isVertical === true && firstRotation === 0 && fitOptions == null;
-        if (!tracksRoom) readLabelRoom(options);
+        const demand = isVertical === true && firstRotation === 0 && fitOptions == null ? roomDemand : undefined;
+        if (demand == null) readLabelRoom(options);
         // Wrapped labels too big for the room are fitted to it instead, truncating if need be.
         const roomFit =
             fitOptions == null && label.truncate === true && Number.isFinite(room)
@@ -314,7 +314,6 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         const oneLineFit = Number.isFinite(room)
             ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, 'never')
             : undefined;
-        const roomFits = { wrapOptions, roomFit, exceedsRoom, oneLineFit };
 
         for (let i = 0; i < rawTicks.length; i++) {
             const tick = rawTicks[i];
@@ -340,8 +339,16 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 if (!fitsBand) fitted = fitLabelTextAutoSize(inputText, bounds.unbanded, fitLabel);
                 ({ text: wrappedLabel, fontSize } = fitted);
             } else {
-                const demand = tracksRoom ? roomDemand : undefined;
-                ({ text: wrappedLabel, fontSize } = wrapLabel(inputText, label, measurer, roomFits, demand));
+                const wrapped = toWrappedLabel(wrapTextOrSegments(inputText, wrapOptions));
+                const measured =
+                    roomFit == null ? undefined : measureFittedLabel(wrapped ?? inputText, label, undefined, measurer);
+                wrappedLabel = wrapped;
+                if (roomFit != null && measured != null && exceedsRoom?.(measured)) {
+                    ({ text: wrappedLabel, fontSize } = fitLabelTextAutoSize(inputText, roomFit, label));
+                } else if (wrapped == null && oneLineFit != null) {
+                    wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, label));
+                }
+                recordRoomDemand(demand, inputText, wrapped, wrappedLabel, fontSize, label, measured, measurer);
             }
 
             const tickLabel = wrappedLabel ?? inputText;
@@ -379,49 +386,28 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     return ticks;
 }
 
-/** Wraps a label the fit policy leaves alone, fitting it to the room instead when the wrap overflows it. */
-function wrapLabel(
-    inputText: NormalisedTextOrSegments,
-    label: ChartAxisLabel,
-    measurer: ITextMeasurer,
-    fits: {
-        wrapOptions: WrapOptions;
-        roomFit: LabelFit | undefined;
-        exceedsRoom: ((box: { width: number; height: number }) => boolean) | undefined;
-        oneLineFit: LabelFit | undefined;
-    },
-    roomDemand: RoomDemand | undefined
-): { text: NormalisedTextOrSegments | null; fontSize?: number } {
-    const { wrapOptions, roomFit, exceedsRoom, oneLineFit } = fits;
-    const wrapped = toWrappedLabel(wrapTextOrSegments(inputText, wrapOptions));
-    const measured = roomFit == null ? undefined : measureFittedLabel(wrapped ?? inputText, label, undefined, measurer);
-    let fitted: { text: NormalisedTextOrSegments | null; fontSize?: number } | undefined;
-    if (roomFit != null && measured != null && exceedsRoom?.(measured)) {
-        fitted = fitLabelTextAutoSize(inputText, roomFit, label);
-    } else if (wrapped == null && oneLineFit != null) {
-        fitted = { text: toWrappedLabel(fitLabelText(inputText, oneLineFit, label)) };
-    }
-    if (roomDemand != null) {
-        recordRoomDemand(roomDemand, inputText, fitted == null ? wrapped : null, label, measured, measurer);
-    }
-    return fitted ?? { text: wrapped };
-}
-
-/** Adds what an unfitted label needed of the room to `demand`, or marks the room as limiting unless it is `inputText`. */
+/** Adds what a label the wrap and fits left as `inputText` needed of the room to `demand`, else marks it room-limited. */
 function recordRoomDemand(
-    demand: RoomDemand,
+    demand: RoomDemand | undefined,
     inputText: NormalisedTextOrSegments,
+    wrapped: NormalisedTextOrSegments | null,
     wrappedLabel: NormalisedTextOrSegments | null,
+    fontSize: number | undefined,
     label: ChartAxisLabel,
     truncationBox: { width: number } | undefined,
     measurer: ITextMeasurer
 ) {
-    if (typeof inputText !== 'string' || wrappedLabel !== inputText) {
+    if (demand == null) return;
+    if (typeof inputText !== 'string' || wrapped !== inputText || wrappedLabel !== inputText || fontSize != null) {
         demand.roomLimited = true;
         return;
     }
-    for (const line of inputText.split('\n')) {
-        demand.lineWidth = Math.max(demand.lineWidth, measurer.textWidth(line));
+    // OPTIMIZATION: most labels are one line, so skip the split and its allocation for them.
+    const lines = inputText.includes('\n') ? inputText.split('\n') : undefined;
+    if (lines == null) {
+        demand.lineWidth = Math.max(demand.lineWidth, measurer.textWidth(inputText));
+    } else {
+        for (const line of lines) demand.lineWidth = Math.max(demand.lineWidth, measurer.textWidth(line));
     }
     if (truncationBox != null) {
         const { left, right, top, bottom } = expandLabelBoxExtent(label);
