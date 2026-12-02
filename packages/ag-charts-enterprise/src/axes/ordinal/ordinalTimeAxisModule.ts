@@ -4,11 +4,11 @@ import {
     type DynamicContext,
     type NormalisedOrdinalTimeAxisOptions,
     type WithoutCrossLineOptions,
-    cartesianAxisLabelFitThemeTemplate,
     cartesianAxisThemeOptionsDefs,
     commonAxisThemeTemplate,
     mergeDefaults,
     parentLevelAxisThemeTemplate,
+    timeAxisLabelFitThemeTemplate,
     titleAxisThemeTemplate,
     verticalAxisLabelCollisionThemeTemplate,
 } from 'ag-charts-core';
@@ -42,7 +42,7 @@ export const OrdinalTimeAxisModule: AxisModuleDefinition<
         },
         titleAxisThemeTemplate,
         parentLevelAxisThemeTemplate,
-        cartesianAxisLabelFitThemeTemplate,
+        timeAxisLabelFitThemeTemplate,
         verticalAxisLabelCollisionThemeTemplate,
         commonAxisThemeTemplate
     ),

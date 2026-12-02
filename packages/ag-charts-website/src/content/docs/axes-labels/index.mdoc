@@ -17,7 +17,7 @@ In this example:
 - The first dropdown switches the removal of colliding labels on and off.
 - The second dropdown allows changing the length of the labels. This more easily shows the [wrapping](#wrapping) and [skipping](#skipping) behaviour.
 - The [Rotation](#rotation), [Wrapping](#wrapping) and [Truncation](#truncation) controls enable exploration of their behaviour with all the available options.
-- Labels try [font size reduction](#font-size-reduction) and [wrapping](#wrapping), then each [rotation](#rotation) in turn, then [truncation](#truncation), and finally [skipping](#skipping) if needed.
+- Labels try [font size reduction](#font-size-reduction) and [wrapping](#wrapping) at each [rotation](#rotation) in turn. The first angle at which every label fits whole is used. If none does, the angle that keeps the most text is used, with [truncation](#truncation), then the one with the fewest collisions, and finally [skipping](#skipping) if needed.
 
 Labels that still collide after every other step are removed. Set `label.collision.alwaysShow` to `true` to keep every label.
 
@@ -35,7 +35,7 @@ Text wrapping allows labels to fit within constrained space by breaking across m
 
 {% chartExampleRunner title="Label Wrapping" name="axis-label-wrapping" type="generated" /%}
 
-Wrapping behaviour is set with the `label.wrapping` property. This defaults to `'on-space'` for Category Axes, and to `'never'` on all other axes types.
+Wrapping behaviour is set with the `label.wrapping` property. This defaults to `'on-space'` for Category Axes at the top or bottom of the chart, and to `'never'` on all other axes.
 
 The available options are:
 
@@ -86,10 +86,10 @@ This ensures as much as possible of each label remains readable without reducing
 
 When truncation occurs, hovering over the truncated text will display a tooltip with the full label text.
 
-A label that still exceeds `maxWidth` or `maxHeight` after wrapping and font size reduction is truncated with an ellipsis when `truncate` is `true`, and hidden when it is `false`. `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes.
+A label that still exceeds `maxWidth` or `maxHeight` after wrapping and font size reduction is truncated with an ellipsis when `truncate` is `true`, and hidden when it is `false`. `truncate` defaults to `true` on Category, Grouped Category, Time, Unit Time and Ordinal Time axes, and to `false` on all other axes.
 
 {%note%}
-Truncation applies only at the last angle in the `rotation` list, once every rotation has been tried.
+When no angle in the `rotation` list fits every label whole, the angle that keeps the most text is used, then the one with the fewest collisions. Ties go to the earlier angle.
 {%/note%}
 
 ### Rotation
@@ -106,13 +106,13 @@ Set `label.rotation` to an angle to always rotate labels by that amount, or to a
 }
 ```
 
-Category axes default to `[0, 335]`, so their labels rotate only when they do not fit at `0`. Most other axes default to `0`.
+Category axes at the top or bottom of the chart default to `[0, 335]`, so their labels rotate only when they do not fit at `0`. Most other axes default to `0`.
 
 ### Skipping
 
 Label skipping is performed automatically when there is a high likelihood of collisions between labels. Labels that would collide are not displayed.
 
-A collision is defined as horizontal labels coming within 10 pixels of each other. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
+A collision is defined as horizontal labels coming within 10 pixels of each other. On left and right Category and Time axes the default is `0`, so labels can sit edge to edge. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
 
 ```js format="snippet"
 {

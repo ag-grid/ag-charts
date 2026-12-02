@@ -54,7 +54,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_CHART_CUSTOMISATION it should 
         "padding": 5,
         "rotation": -30,
         "spacing": 11,
-        "truncate": false,
+        "truncate": true,
         "wrapping": "never",
       },
       "line": {
@@ -4926,7 +4926,7 @@ exports[`ChartOptions > #prepareOptions > for ADV_TIME_AXIS_WITH_IRREGULAR_INTER
         "padding": 5,
         "rotation": 0,
         "spacing": 11,
-        "truncate": false,
+        "truncate": true,
         "wrapping": "never",
       },
       "line": {
@@ -7014,13 +7014,10 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_EXAMPLE it should prepar
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -7492,13 +7489,10 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_WITH_LABELS_EXAMPLE it s
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -7979,13 +7973,10 @@ exports[`ChartOptions > #prepareOptions > for BUBBLE_GRAPH_WITH_CATEGORIES_EXAMP
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 5,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -9534,13 +9525,10 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_BAR_CHART_EXAMPLE it shoul
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -16026,7 +16014,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         "rotation": -30,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -17909,7 +17897,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_AREA_GRAPH_EXAMPLE it shoul
         "padding": 5,
         "rotation": 0,
         "spacing": 11,
-        "truncate": false,
+        "truncate": true,
         "wrapping": "never",
       },
       "line": {
@@ -19838,7 +19826,7 @@ exports[`ChartOptions > #prepareOptions > for SIMPLE_LINE_CHART_EXAMPLE it shoul
           335,
         ],
         "spacing": 11,
-        "truncate": false,
+        "truncate": true,
         "wrapping": "never",
       },
       "line": {
@@ -21386,7 +21374,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_AREA_GRAPH_EXAMPLE it shou
           335,
         ],
         "spacing": 11,
-        "truncate": false,
+        "truncate": true,
         "wrapping": "never",
       },
       "line": {
@@ -22763,13 +22751,10 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": true,
@@ -25747,13 +25732,10 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a horizont
         "fontSize": 12,
         "fontWeight": 400,
         "padding": 5,
-        "rotation": [
-          0,
-          335,
-        ],
+        "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "on-space",
+        "wrapping": "never",
       },
       "line": {
         "enabled": false,

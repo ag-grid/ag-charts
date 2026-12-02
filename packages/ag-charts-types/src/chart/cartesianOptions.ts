@@ -143,7 +143,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
     /**
      * The rotation of the axis labels in degrees. Given a list, each rotation is tried in order and the first at which every label on the axis fits is used.
      *
-     * Default: `[0, 335]` on `category` axes, `0` on all other axes.
+     * Default: `[0, 335]` on top and bottom `category` axes, `0` on all other axes.
      */
     rotation?: Degree | Degree[];
     /**
@@ -153,13 +153,13 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
      * - `'on-space'` will only wrap on white space: spaces, tabs and zero-width spaces (`\u200B`), but not on a non-breaking space (`\u00A0`).
      * - `'never'` disables text wrapping.
      *
-     * Default: `'on-space'` on `category` axes, `'never'` on all other axes.
+     * Default: `'on-space'` on top and bottom `category` axes, `'never'` on all other axes.
      */
     wrapping?: TextWrap;
     /**
      * Whether to truncate labels that still do not fit at the last rotation with an ellipsis (`...`). When `false`, those labels are hidden.
      *
-     * Default: `true` on `category` axes, `false` on all other axes.
+     * Default: `true` on `category`, `time`, `unit-time` and `ordinal-time` axes, `false` on all other axes.
      */
     truncate?: boolean;
     /**
