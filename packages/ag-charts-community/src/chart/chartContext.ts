@@ -62,7 +62,7 @@ export interface ChartContextVars {
     logger: Logger;
     moduleRegistry: ModuleScope;
     updateMutex: Mutex;
-    cssVariables?: Record<string, string>;
+    cssColorExpressions?: readonly string[];
 }
 
 type ChartHost = ChartService & { annotationRoot: Group; tooltip: Tooltip };
@@ -88,7 +88,7 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         vars.styleContainer,
         vars.skipCss,
         vars.domMode,
-        vars.cssVariables,
+        vars.cssColorExpressions,
         vars.injectStyles === false ? { logger: vars.logger, version: VERSION } : undefined
     );
     const canvasElement = domManager.addChild(

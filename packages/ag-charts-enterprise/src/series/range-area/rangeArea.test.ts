@@ -2006,7 +2006,7 @@ describe('RangeAreaSeries', () => {
     it.each([
         ['matches the area while markers are off', false],
         ['is solid while markers are on', true],
-    ])('ag-accessible legend marker %s', async (_name, enabled) => {
+    ])('ag-opal legend marker %s', async (_name, enabled) => {
         chart = deproxy(
             await createStockThemedChart(
                 {
@@ -2022,7 +2022,7 @@ describe('RangeAreaSeries', () => {
                         marker: { enabled },
                     })),
                 },
-                'ag-accessible'
+                'ag-opal'
             )
         );
 

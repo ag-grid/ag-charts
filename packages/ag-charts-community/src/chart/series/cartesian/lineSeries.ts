@@ -1102,13 +1102,14 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         // AG-8173 — hoisted out of the per-datum loop; see `maxMarkerStrokePickInflation`.
         const pickInflation = maxMarkerStrokePickInflation(contextNodeData.styles);
         const { shadow, glow } = this.options.marker;
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         const thisSeries = this;
         datumSelection.each(function datumSelectionUpdate(node, datum) {
             // updateDatumStyles populates datum.style for non-garbage nodes; the fallback below is rare.
             const highlightState = thisSeries.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
             const style = datum.style ?? contextNodeData.styles[highlightState];
-            thisSeries.applyMarkerStyle(style, node, datum.point, fillBBox, {
+            const hidden = thisSeries.applyMarkerStyle(style, node, datum.point, fillBBox, {
                 applyPosition,
                 crossFilterSelected: datum.crossFilterSelected,
                 hideWithSize0: hideMarkerWithSize0(hideWithSize0, selectedOnly, datum),
@@ -1118,9 +1119,11 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState,
+                inPlaceHide,
             });
-            const nextDrawingMode =
-                constantDrawingMode ?? thisSeries.resolveMarkerDrawingModeForState(drawingMode, style);
+            const nextDrawingMode = hidden
+                ? 'overlay'
+                : (constantDrawingMode ?? thisSeries.resolveMarkerDrawingModeForState(drawingMode, style));
             // Short-circuit the change-detection setter when the value already matches — avoids
             // the accessor call + dirty mark across every marker on every re-render.
             if (node.__drawingMode !== nextDrawingMode) {

@@ -14,7 +14,7 @@ ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModul
 
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     loadGoogleFonts: true,
     title: {
         text: "Apple's Revenue by Product Category",

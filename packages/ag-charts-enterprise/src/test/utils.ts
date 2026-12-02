@@ -8,6 +8,7 @@ import {
     type TrajectoryExpectation,
     deproxy,
     extractImageData,
+    mockCssColors,
     prepareTestOptions,
     setupMockCanvas,
     waitForChartStability,
@@ -119,8 +120,9 @@ export async function renderEnterpriseChartImage(
  *    browsers accept the syntax and defer resolution to computed-style time. Options validation
  *    (`isColor` in ag-charts-core, via `Option().style.color`) relies on that leniency, so without it
  *    the raw `var()` string is rejected before CSS-variable resolution ever runs.
- * 2. `getComputedStyle(container).getPropertyValue('--x')` is how a `var(--x)` reference resolves to a
- *    concrete colour; `vars` supplies those values.
+ * 2. jsdom cannot compute what a `var(--x)` colour resolves to; `vars` supplies the colour of each variable.
+ *
+ * A detached `container` is attached for the duration, as a colour only resolves against an attached one.
  */
 export function mockCssVarColorSupport(container: HTMLElement, vars: Record<string, string>): () => void {
     const descriptor = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'color')!;
@@ -141,17 +143,19 @@ export function mockCssVarColorSupport(container: HTMLElement, vars: Record<stri
         },
     });
 
-    const view = container.ownerDocument.defaultView!;
-    const getComputedStyleDescriptor = Object.getOwnPropertyDescriptor(view, 'getComputedStyle')!;
-    Object.defineProperty(view, 'getComputedStyle', {
-        configurable: true,
-        writable: true,
-        value: () => ({ getPropertyValue: (key: string) => vars[key] ?? '' }) as unknown as CSSStyleDeclaration,
-    });
+    const attached = !container.isConnected;
+    if (attached) document.body.append(container);
+
+    const colors: Record<string, string> = {};
+    for (const name of Object.keys(vars)) {
+        colors[`var(${name})`] = vars[name];
+    }
+    const probe = mockCssColors(colors);
 
     return () => {
         Object.defineProperty(CSSStyleDeclaration.prototype, 'color', descriptor);
-        Object.defineProperty(view, 'getComputedStyle', getComputedStyleDescriptor);
+        probe.mockRestore();
+        if (attached) container.remove();
     };
 }
 

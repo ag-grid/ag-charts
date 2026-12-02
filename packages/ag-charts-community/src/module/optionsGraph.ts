@@ -20,6 +20,7 @@ import {
 import { detectChartType } from '../chart/mapping/types';
 import type { ChartTheme } from '../chart/themes/chartTheme';
 import { type PaletteType, paletteType } from './coreModulesTypes';
+import { type CssColorResolver, isCssColorExpression } from './cssColorResolver';
 import {
     LocationOperation,
     type Operation,
@@ -52,13 +53,16 @@ import {
     isListIndex,
     setPathSafe,
 } from './optionsGraphUtils';
-import { OptionsPartialCache, hasUnmergedCssVariables } from './optionsPartialCache';
+import { OptionsPartialCache } from './optionsPartialCache';
 
 const debug = Debug.create('opts', 'options-graph');
 
+/** A colour option whose CSS expression has no colour, so the next source of that option applies instead. */
+const UNRESOLVED_CSS_COLOR = Symbol('unresolved-css-color');
+
 // Interface that only exposes safe access methods to the OptionsGraph.
 export interface OptionsGraphAccessor {
-    resolve(logger: Logger | undefined): PlainObject;
+    resolve(logger: Logger | undefined, cssColors?: CssColorResolver): PlainObject;
     resolveParams(): PlainObject;
     resolveAnnotationThemes(): PlainObject;
     resolvePartial<T extends PlainObject>(
@@ -66,7 +70,7 @@ export interface OptionsGraphAccessor {
         path: Array<string>,
         partialOptions?: T,
         resolveOptions?: OptionsGraphAccessorResolvePartialOptions,
-        csssVariables?: Record<string, string>
+        cssColors?: CssColorResolver
     ): Resolved<Partial<T>> | undefined;
     clearSafe(): void;
 }
@@ -85,24 +89,22 @@ function resolveSeriesThemeDefaults(
     theme: ChartTheme,
     seriesType: string,
     moduleRegistry: ModuleScope,
-    cssVariables: Record<string, string> | undefined,
-    params?: PlainObject
+    cssColors: CssColorResolver | undefined
 ): PlainObject {
     const optionsGraph = new OptionsGraph(
         theme.config,
         { series: [{ type: seriesType }] },
-        params ?? theme.params,
+        theme.params,
         theme.getThemeParameters(),
         theme.palette,
         undefined,
         theme.isDark,
-        cssVariables,
         undefined,
         moduleRegistry,
         theme.chartDefaults,
         theme.userParams
     );
-    const { series } = optionsGraph.resolve(undefined);
+    const { series } = optionsGraph.resolve(undefined, cssColors);
     optionsGraph.clearSafe();
     return Array.isArray(series) && isPlainObject(series[0]) ? series[0] : {};
 }
@@ -121,7 +123,6 @@ export function resolveSeriesThemeOption(
         theme.palette,
         theme.overrides,
         theme.isDark,
-        undefined,
         undefined,
         moduleRegistry,
         theme.chartDefaults,
@@ -167,22 +168,18 @@ function withoutPerItemOverrides(overrides: PlainObject, config: unknown): Plain
 export function createOptionsGraph(
     theme: ChartTheme,
     options: PlainObject,
-    cssVariables?: Record<string, string>,
     presetOptions?: PlainObject,
-    moduleRegistry?: ModuleScope,
-    // The theme's params less any `var()` value that could not be resolved, so the shared theme stays untouched.
-    params?: PlainObject
+    moduleRegistry?: ModuleScope
 ): OptionsGraphAccessor {
     return debug.group('OptionsGraph.constructor()', () => {
         const optionsGraph = new OptionsGraph(
             theme.config,
             options,
-            params ?? theme.params,
+            theme.params,
             theme.getThemeParameters(),
             theme.palette,
             theme.overrides,
             theme.isDark,
-            cssVariables,
             presetOptions,
             moduleRegistry,
             theme.chartDefaults,
@@ -190,8 +187,8 @@ export function createOptionsGraph(
         );
 
         return {
-            resolve(logger) {
-                return optionsGraph.resolve(logger);
+            resolve(logger, cssColors) {
+                return optionsGraph.resolve(logger, cssColors);
             },
             resolveParams() {
                 return optionsGraph.resolveParams();
@@ -199,8 +196,8 @@ export function createOptionsGraph(
             resolveAnnotationThemes() {
                 return optionsGraph.resolveAnnotationThemes();
             },
-            resolvePartial(logger, path, partialOptions, resolveOptions, partialCssVariables) {
-                return optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, partialCssVariables);
+            resolvePartial(logger, path, partialOptions, resolveOptions, cssColors) {
+                return optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
             },
             clearSafe() {
                 return optionsGraph.clearSafe();
@@ -278,6 +275,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     // between charts with identical options, so it must never retain one chart's logger.
     private activeLogger: Logger | undefined;
 
+    // Held like the logger: colours are computed against one chart's container, which a shared graph must not keep.
+    private activeCssColors: CssColorResolver | undefined;
+    private partialCssColors: CssColorResolver | undefined;
+    // OPTIMIZATION: charts sharing this graph keep each other's cached partials unless one resolved a CSS colour.
+    private cssColorsConsulted = false;
+
     // Graph construction happens before any chart resolves through it, so warnings raised there
     // are held until the first resolve can route them to that chart's logger.
     private readonly pendingWarnings: string[] = [];
@@ -341,7 +344,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         public readonly palette: PlainObject = {},
         private readonly overrides: PlainObject | undefined = undefined,
         public readonly isDark: boolean = false,
-        private cssVariables: Record<string, string> = {},
         private readonly presetOptions: PlainObject = {},
         public readonly moduleRegistry: ModuleScope = ModuleRegistry.resolveModuleScope(),
         chartDefaults: PlainObject = {},
@@ -488,8 +490,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         this.clear();
     }
 
-    resolve(logger: Logger | undefined) {
-        return this.withLogger(logger, () =>
+    resolve(logger: Logger | undefined, cssColors?: CssColorResolver) {
+        return this.withContext(logger, cssColors, () =>
             debug.group('OptionsGraph.resolve()', () => {
                 this.resolved = {};
                 this.resolvedParams = {};
@@ -574,12 +576,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             pick?: boolean;
             proxyPaths?: Record<string, Array<string>>;
         },
-        cssVariables?: Record<string, string>
+        cssColors?: CssColorResolver
     ): Resolved<Partial<T>> | undefined {
         if (!partialOptions) return;
 
-        return this.withLogger(logger, () =>
-            this.resolvePartialInternal(path, partialOptions, resolveOptions, cssVariables)
+        return this.withContext(logger, cssColors, () =>
+            this.resolvePartialInternal(path, partialOptions, resolveOptions)
         );
     }
 
@@ -753,7 +755,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             const operator = operations[operation];
             const operatorFn = typeof operator === 'function' ? operator : operator.resolve;
             const resolved = operatorFn?.(this, vertex, operationValues ?? []);
-            return resolved === RESOLVED_TO_BRANCH ? undefined : this.resolveValueOrCssVariable(resolved, vertex);
+            return resolved === RESOLVED_TO_BRANCH ? undefined : this.resolveCssColorOrUndefined(resolved, vertex);
         }
 
         let value = this.getVertexValue(valueVertex);
@@ -764,7 +766,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             value = getPathSafe(object, this.getPathArray(vertex));
         }
 
-        return this.resolveValueOrCssVariable(value, vertex);
+        return this.resolveCssColorOrUndefined(value, vertex);
     }
 
     /**
@@ -1340,6 +1342,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
             const value = this.resolveVertexValueInternal(vertex, valueVertex, pathArray);
 
+            if (value === UNRESOLVED_CSS_COLOR) continue;
+
             // Only allow setting values to `undefined` from the highest priority edge
             if (value == null && edgeValue !== highestPriority) continue;
 
@@ -1401,12 +1405,10 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             const operator = operations[operation];
             const operatorFn = typeof operator === 'function' ? operator : operator.resolve;
             const resolved = operatorFn?.(this, vertex, operationValues ?? []);
-            return resolved === RESOLVED_TO_BRANCH
-                ? undefined
-                : this.resolveValueOrCssVariable(resolved, vertex, pathArray);
+            return resolved === RESOLVED_TO_BRANCH ? undefined : this.resolveCssColor(resolved, vertex, pathArray);
         }
 
-        return this.resolveValueOrCssVariable(this.getVertexValue(valueVertex), vertex, pathArray);
+        return this.resolveCssColor(this.getVertexValue(valueVertex), vertex, pathArray);
     }
 
     private resolveVertexAutoEnable(vertex: Vertex<unknown>, object: PlainObject, pathArray: Array<string>) {
@@ -1524,17 +1526,19 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         }
     }
 
-    /** Substitute a collected CSS variable, but only where the target is a colour option, never in text. */
-    private resolveValueOrCssVariable(value: unknown, vertex: Vertex<unknown>, pathArray?: Array<string>) {
-        if (
-            typeof value === 'string' &&
-            Object.hasOwn(this.cssVariables, value) &&
-            isColorOptionPath(pathArray ?? this.getPathArray(vertex))
-        ) {
-            return this.cssVariables[value];
-        }
+    /** Swap a CSS expression for the colour it computes to, but only in a colour option, never in text. */
+    private resolveCssColor(value: unknown, vertex: Vertex<unknown>, pathArray?: Array<string>) {
+        const { activeCssColors } = this;
+        if (activeCssColors == null || typeof value !== 'string' || !isCssColorExpression(value)) return value;
+        if (!isColorOptionPath(pathArray ?? this.getPathArray(vertex))) return value;
 
-        return value;
+        this.cssColorsConsulted = true;
+        return activeCssColors.resolve(value, this.activeLogger) ?? UNRESOLVED_CSS_COLOR;
+    }
+
+    private resolveCssColorOrUndefined(value: unknown, vertex: Vertex<unknown>) {
+        const resolved = this.resolveCssColor(value, vertex);
+        return resolved === UNRESOLVED_CSS_COLOR ? undefined : resolved;
     }
 
     private snapshot() {
@@ -1561,9 +1565,11 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         this.isRollingBack = false;
     }
 
-    private withLogger<T>(logger: Logger | undefined, fn: () => T): T {
+    private withContext<T>(logger: Logger | undefined, cssColors: CssColorResolver | undefined, fn: () => T): T {
         const previous = this.activeLogger;
+        const previousCssColors = this.activeCssColors;
         this.activeLogger = logger;
+        this.activeCssColors = cssColors;
         try {
             // Drain only when there is somewhere to drain to; the graph is memoised, so discarding the
             // queue here would lose those warnings for every later chart resolving the same options.
@@ -1575,6 +1581,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             return fn();
         } finally {
             this.activeLogger = previous;
+            this.activeCssColors = previousCssColors;
         }
     }
 
@@ -1585,15 +1592,17 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             permissivePath?: boolean;
             pick?: boolean;
             proxyPaths?: Record<string, Array<string>>;
-        },
-        cssVariables?: Record<string, string>
+        }
     ): Resolved<Partial<T>> | undefined {
         // If the graph has been cleared, do not attempt to resolve. This will occur when no `styler` options are provided.
         if (!this.root) return;
 
-        if (cssVariables != null && hasUnmergedCssVariables(this.cssVariables, cssVariables)) {
-            this.cssVariables = { ...this.cssVariables, ...cssVariables };
-            this.cachedPartials.clear();
+        if (this.partialCssColors !== this.activeCssColors) {
+            this.partialCssColors = this.activeCssColors;
+            if (this.cssColorsConsulted) {
+                this.cssColorsConsulted = false;
+                this.cachedPartials.clear();
+            }
         }
 
         this.cachedPartials.invalidateIfStale(this.resolved);

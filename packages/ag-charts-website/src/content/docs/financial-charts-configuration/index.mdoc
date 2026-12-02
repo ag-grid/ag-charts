@@ -164,31 +164,25 @@ In this configuration:
 
 ### Last Price Line
 
-Set `lastPriceLine` to draw a horizontal line, with an axis label, at the close of the last bar of the price series. The line moves when the chart data is updated, and is hidden while the close is outside the visible range. It cannot be selected or dragged, and is not part of the annotations that users create or that the [Chart State API](./api-state/) saves and restores.
+Show a line, with an axis label, at the close of the last bar, which follows the price as the data updates. Click 'Start Updates' to simulate a live price feed and watch the line switch between the up and down colours.
 
-```ts
-const options: AgFinancialChartOptions = {
-    // ...
-    lastPriceLine: true,
-};
+{% chartExampleRunner title="Last Price Line" name="last-price-line" type="generated" /%}
+
+Set `lastPriceLine` to `true` to show the line, or pass an object to style it. It takes the line and `axisLabel` options of the [horizontal-line annotation](./financial-charts-toolbar/#lines).
+
+```js format="snippet"
+{
+    strokeWidth: 2,
+    lineDash: 'dash',
+}
 ```
 
-By default the line and the fill of its axis label take the colour of the last bar: the up colour when its close is above its open, otherwise the down colour. A bar with no open is compared with the previous close.
+In this configuration:
 
-To style the line and its axis label, pass an object. It takes the line and `axisLabel` options of the [horizontal-line annotation](./financial-charts-toolbar/#lines), such as `stroke`, `strokeWidth`, `lineDash` and `axisLabel`.
+- `strokeWidth`: The width of the line, in pixels.
+- `lineDash`: The dash pattern of the line.
 
-```ts
-const options: AgFinancialChartOptions = {
-    // ...
-    lastPriceLine: {
-        stroke: '#F3A93C',
-        lineDash: 'dash',
-        axisLabel: { fill: '#F3A93C' },
-    },
-};
-```
-
-The line does not depend on the `toolbar` option. Other values, such as the first, lowest or average price, can be shown by updating a horizontal-line annotation alongside the data.
+By default the line and its axis label take the up or down colour of the last bar, as in the example above. Set `stroke` and `axisLabel.fill` to use a fixed colour instead.
 
 ### Chart Types
 

@@ -204,7 +204,8 @@ describe('Chart on a detached container later attached into a shadow root', () =
     it('watches its CSS-variable colours from the shadow root', async () => {
         const container = document.createElement('div');
         restoreCssVarColorSupport = mockCssVarColorSupport(container, { '--my-color': 'rgb(0, 128, 0)' });
-        // Bespoke: the container must start detached, and the CSS variable shim is bound to it.
+        container.remove();
+        // Bespoke: the container must start detached, which the CSS variable shim would otherwise undo.
         proxy = AgCharts.create(
             prepareEnterpriseTestOptions(
                 { data: DATA, series: [{ type: 'bar', xKey: 'country', yKey: 'gold', fill: 'var(--my-color)' }] },
@@ -221,6 +222,6 @@ describe('Chart on a detached container later attached into a shadow root', () =
         await proxy.updateDelta({ data: DATA.slice(1) });
         await proxy.waitForUpdate();
 
-        expect(shadow.querySelector('div[data-variable-name="--my-color"]')).not.toBeNull();
+        expect(shadow.querySelector('div[data-css-color="var(--my-color)"]')).not.toBeNull();
     });
 });

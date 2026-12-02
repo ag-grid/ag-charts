@@ -20,7 +20,7 @@ import type {
     WithThemeParams,
 } from 'ag-charts-types';
 
-const ACCESSIBLE_MARKER_SHAPES: AgMarkerShape[] = [
+const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'circle',
     'square',
     'triangle',
@@ -33,7 +33,7 @@ const ACCESSIBLE_MARKER_SHAPES: AgMarkerShape[] = [
     'hourglass',
 ];
 
-const ACCESSIBLE_PATTERNS: AgPatternName[] = [
+const OPAL_PATTERNS: AgPatternName[] = [
     'forward-slanted-lines',
     'vertical-dashed-lines',
     'polka-dots',
@@ -58,12 +58,12 @@ const OVERLAP_FILL_OPACITY = 0.6;
 const BACKGROUND_FILL_OPACITY = 0.45;
 
 /** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
-function accessiblePatternFills(
+function opalPatternFills(
     fills: Record<string, string>,
     strokes: Record<string, string>
 ): Array<string | AgPatternColor> {
     return Object.keys(fills).map((key, index) =>
-        patternedFill(strokes[key], ACCESSIBLE_PATTERNS[index % ACCESSIBLE_PATTERNS.length], fills[key])
+        patternedFill(strokes[key], OPAL_PATTERNS[index % OPAL_PATTERNS.length], fills[key])
     );
 }
 
@@ -82,10 +82,10 @@ function patternedFill<C extends string | Operation>(color: C, pattern: AgPatter
     };
 }
 
-function accessiblePalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
+function opalPalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
     return {
-        fills: accessiblePatternFills(fills, strokes),
-        markerShapes: ACCESSIBLE_MARKER_SHAPES,
+        fills: opalPatternFills(fills, strokes),
+        markerShapes: OPAL_MARKER_SHAPES,
     };
 }
 
@@ -166,7 +166,7 @@ function waterfallPatternFill(key: 'altUp' | 'altDown', index: number, pattern: 
     } satisfies Operation;
 }
 
-const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
+const OPAL_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
     common: {
         legend: {
             pagination: {
@@ -267,16 +267,16 @@ const ACCESSIBLE_THEME_OVERRIDES: WithThemeParams<AgThemeOverrides> = {
     },
 };
 
-/** Applies the accessible palette and overrides beneath the user's own theme options. */
-export function withAccessibleTheme(
+/** Applies the Opal palette and overrides beneath the user's own theme options. */
+export function withOpalTheme(
     options: AgChartTheme,
     fills: Record<string, string>,
     strokes: Record<string, string>
 ): AgChartTheme {
     return {
         ...options,
-        palette: { ...accessiblePalette(fills, strokes), ...options.palette },
-        overrides: mergeDefaultsShallowOperations(options.overrides, ACCESSIBLE_THEME_OVERRIDES),
+        palette: { ...opalPalette(fills, strokes), ...options.palette },
+        overrides: mergeDefaultsShallowOperations(options.overrides, OPAL_THEME_OVERRIDES),
     };
 }
 
@@ -290,7 +290,7 @@ const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 const CONTROL_BORDER_WIDTH = 2;
 const BORDER_RADIUS = 0;
 
-export const ACCESSIBLE_THEME_PARAMETERS = {
+export const OPAL_THEME_PARAMETERS = {
     axisLineColor: SEPARATOR_SECONDARY,
     gridLineColor: SEPARATOR_TERTIARY,
     fontFamily: [

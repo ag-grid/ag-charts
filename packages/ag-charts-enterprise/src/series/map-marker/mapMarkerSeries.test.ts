@@ -608,12 +608,12 @@ describe('MapMarkerSeries', () => {
         it("matches scatter's solid marker styling", async () => {
             const scatterChart = await createStockThemedChart(
                 { data: [{ x: 1, y: 2 }], series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }] },
-                'ag-accessible'
+                'ag-opal'
             );
             const scatterStyle = getSeriesOptions<ResolvedMarkerStyle>(scatterChart, 0);
             destroyChart(scatterChart);
 
-            chart = deproxy(await createStockThemedChart(SIMPLIFIED_EXAMPLE, 'ag-accessible'));
+            chart = deproxy(await createStockThemedChart(SIMPLIFIED_EXAMPLE, 'ag-opal'));
             const { fill, fillOpacity, size, stroke, strokeWidth } = getSeriesOptions<ResolvedMarkerStyle>(chart, 1);
 
             expect(fill).toBe(scatterStyle.fill);
@@ -634,7 +634,7 @@ describe('MapMarkerSeries', () => {
                             { type: 'map-marker', idKey: 'name', colorKey: 'population' },
                         ],
                     },
-                    'ag-accessible'
+                    'ag-opal'
                 )
             );
             const { fill, fillOpacity } = getSeriesOptions<ResolvedMarkerStyle>(chart, 1);

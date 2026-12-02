@@ -1385,13 +1385,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         );
         const shadows = { low: this.itemMarkers.low.shadow, high: this.itemMarkers.high.shadow };
         const glows = { low: this.itemMarkers.low.glow, high: this.itemMarkers.high.glow };
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         datumSelection.each((node, datum) => {
             const { itemType } = datum;
             const highlightState = this.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
             const style = datum.style ?? contextNodeData.styles[itemType][highlightState];
             // Style colours are resolved at runtime before reaching the scene node.
-            this.applyMarkerStyle(style as NormalisedSeriesMarkerStyle, node, datum.point, fillBBox, {
+            const hidden = this.applyMarkerStyle(style as NormalisedSeriesMarkerStyle, node, datum.point, fillBBox, {
                 hideWithSize0,
                 pickInflation,
                 shadow: shadows[itemType],
@@ -1399,8 +1400,9 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState,
+                inPlaceHide,
             });
-            node.drawingMode = drawingMode;
+            node.drawingMode = hidden ? 'overlay' : drawingMode;
         });
 
         if (!isHighlight) {

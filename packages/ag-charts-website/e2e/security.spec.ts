@@ -51,12 +51,6 @@ async function expectMenuIconLoaded(page: Page) {
     await expect.poll(() => icon.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
 }
 
-/** A registered `<color>` property computes to `rgb()`; an unregistered one keeps the hex text it was given. */
-async function expectRegisteredBrandColour(chart: Locator, rgb: readonly number[]) {
-    const value = await chart.evaluate((el) => getComputedStyle(el).getPropertyValue('--my-brand-colour').trim());
-    expect(value).toBe(`rgb(${rgb.join(', ')})`);
-}
-
 test.describe('security', () => {
     setupIntrinsicAssertions(test);
 
@@ -120,13 +114,8 @@ test.describe('security', () => {
                 await gotoExample(page, url);
                 await waitForAllChartUpdates(page);
 
-                // The watcher injects an `@property` <style> element per variable; under a nonce-only
-                // `style-src` an un-nonced element is blocked and the chart stops seeing later changes.
-                const watcher = page.locator('style[data-variable-name="--my-brand-colour"]');
-                await expect(watcher).toHaveCount(1);
-                // Read the IDL property, not the attribute: browsers empty the `nonce` content
-                // attribute once the element is inserted, to stop it being exfiltrated via CSS.
-                expect(await watcher.evaluate((el: HTMLStyleElement) => el.nonce)).toBe('9f3c21a8');
+                // The watcher styles its sensor through the CSSOM, which a nonce-only `style-src` does not govern.
+                await expect(page.locator('div[data-css-color="var(--my-brand-colour)"]')).toHaveCount(1);
 
                 const canvas = page.locator(SELECTORS.canvas);
                 await expectBarsPainted(canvas, BRAND_BLUE, BRAND_RED);
@@ -135,7 +124,6 @@ test.describe('security', () => {
                 await page.getByText('Change CSS Variable').click();
                 await waitForAllChartUpdates(page);
                 await expectBarsPainted(canvas, BRAND_RED, BRAND_BLUE);
-                await expectRegisteredBrandColour(page.locator('#myChart'), BRAND_RED);
                 await expectScreenshot(page, canvas, 'csp-css-variables-changed.png');
             });
         });
@@ -248,8 +236,6 @@ test.describe('security', () => {
                 await page.getByText('Change CSS Variable').click();
                 await waitForAllChartUpdates(page);
                 await expectBarsPainted(canvas, BRAND_RED, BRAND_BLUE);
-                // Registered through `CSS.registerProperty`, as there is no `@property` style element to do it.
-                await expectRegisteredBrandColour(page.locator('#myChart'), BRAND_RED);
                 await expectScreenshot(page, canvas, 'static-csp-css-variables-changed.png');
             });
 

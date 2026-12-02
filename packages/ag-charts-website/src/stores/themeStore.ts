@@ -6,7 +6,7 @@ export const BASE_THEME_NAMES = [
     'ag-polychroma',
     'ag-vivid',
     'ag-material',
-    'ag-accessible',
+    'ag-opal',
 ] as const;
 
 export type BaseThemeName = (typeof BASE_THEME_NAMES)[number];

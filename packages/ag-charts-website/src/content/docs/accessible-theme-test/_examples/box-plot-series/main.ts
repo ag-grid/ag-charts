@@ -24,7 +24,7 @@ ModuleRegistry.registerModules([
 ]);
 const options: AgChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'HR Analytics',
     },

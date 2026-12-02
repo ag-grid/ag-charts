@@ -1692,7 +1692,7 @@ describe('WaterfallSeries', () => {
         });
     });
 
-    it('dims the ag-accessible total in the neutral colour and patterns positive/negative', async () => {
+    it('dims the ag-opal total in the neutral colour and patterns positive/negative', async () => {
         chart = await createStockThemedChart(
             {
                 data: [
@@ -1708,7 +1708,7 @@ describe('WaterfallSeries', () => {
                     },
                 ],
             },
-            'ag-accessible'
+            'ag-opal'
         );
 
         const { item } = getSeriesOptions<{
