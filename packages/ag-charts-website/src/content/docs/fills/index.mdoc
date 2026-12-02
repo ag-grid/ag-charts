@@ -2,7 +2,7 @@
 title: 'Series Fills'
 ---
 
-Series and Markers can have solid, gradient and pattern fills, allowing for unique visual styles and improved contrasts between series.
+Series and Markers can have solid, gradient and pattern fills, allowing for unique visual styles and improved contrasts between series. They can also cast shadows and glows.
 
 ## Fill Types
 
@@ -255,6 +255,95 @@ In this configuration:
 
 See the [Solid API reference](#reference-AgSolidColor) for all the available options.
 
+## Shadows and Glows
+
+Series and markers can cast a shadow or a glow to make items stand out from the background:
+
+- A **shadow** is offset from the item and black by default. It gives the item depth.
+- A **glow** surrounds the item on all sides and takes the colour of the item by default. It draws attention to the item.
+
+Both are off by default.
+
+### Shadows
+
+{% chartExampleRunner title="Series Shadow" name="series-shadow" type="generated" /%}
+
+Set `shadow.enabled` to `true` to cast a shadow.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            shadow: {
+                enabled: true,
+                xOffset: 10,
+                yOffset: 10,
+                blur: 15,
+            },
+        },
+    ],
+}
+```
+
+In this example:
+
+- Use the "Offset" buttons to move the shadow with `xOffset` and `yOffset`.
+- Use the "Blur" buttons to soften the edge of the shadow with `blur`.
+- Use the "Spread" buttons to grow the shadow beyond the item with `spread`.
+- Select "Pie" to see the same shadow on a pie series.
+- "Default" removes the option, so the theme default is used.
+
+Use `fill` and `fillOpacity` to change the colour of the shadow. See the [Shadow API reference](#reference-AgDropShadowOptions) for all the available options.
+
+### Glows
+
+{% chartExampleRunner title="Series Glow" name="series-glow" type="generated" /%}
+
+Setting `glow` turns it on, so `glow: {}` gives each item a glow in its own colour.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            glow: {},
+        },
+    ],
+}
+```
+
+In this example:
+
+- Use the "Blur" buttons to soften the edge of the glow with `blur`.
+- Use the "Spread" buttons to set how far the glow extends with `spread`.
+- Use the "Gap" buttons to set the space between the item and its glow with `gap`.
+- Select "Pie" to compare a series whose items sit against each other. Each grouped bar has space around it for its glow, while the pie sectors cover each other's glow, so it shows only around the outer edge.
+- "Default" removes the option, so the theme default is used.
+
+Use `fill` and `fillOpacity` to change the colour of the glow. See the [Glow API reference](#reference-AgGlowOptions) for all the available options.
+
+The hovered item glows by default. See [Series Highlighting](./series-highlighting/) to change this.
+
+### Markers
+
+[Series Markers](./markers) support the same `shadow` and `glow` options, set in the `marker` property of the `series` options.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            marker: {
+                shadow: {
+                    enabled: true,
+                },
+            },
+        },
+    ],
+}
+```
+
 ## API Reference
 
 {% tabs %}
@@ -273,6 +362,14 @@ See the [Solid API reference](#reference-AgSolidColor) for all the available opt
 
 {% tabItem id="AgSolidColor" label="Solid Fill" %}
 {% apiReference id="AgSolidColor" /%}
+{% /tabItem %}
+
+{% tabItem id="AgDropShadowOptions" label="Shadow" %}
+{% apiReference id="AgDropShadowOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgGlowOptions" label="Glow" %}
+{% apiReference id="AgGlowOptions" /%}
 {% /tabItem %}
 
 {% /tabs %}

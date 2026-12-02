@@ -1,0 +1,41 @@
+<div class="example-controls">
+    <div class="controls-row">
+        Series:
+        <div class="button-group gap-right" role="group" aria-label="Series">
+            <input type="radio" id="series-bar" name="series" value="bar" checked onchange="setSeriesType(event)" />
+            <label for="series-bar">Grouped Bar</label>
+            <input type="radio" id="series-pie" name="series" value="pie" onchange="setSeriesType(event)" />
+            <label for="series-pie">Pie</label>
+        </div>
+    </div>
+    <div class="controls-row">
+        Blur:
+        <div class="button-group gap-right" role="group" aria-label="Blur">
+            <input type="radio" id="blur-default" name="blur" value="default" checked onchange="setGlow(event)" />
+            <label for="blur-default">Default</label>
+            <input type="radio" id="blur-0" name="blur" value="0" onchange="setGlow(event)" />
+            <label for="blur-0">0</label>
+            <input type="radio" id="blur-8" name="blur" value="8" onchange="setGlow(event)" />
+            <label for="blur-8">8</label>
+        </div>
+        Spread:
+        <div class="button-group gap-right" role="group" aria-label="Spread">
+            <input type="radio" id="spread-default" name="spread" value="default" checked onchange="setGlow(event)" />
+            <label for="spread-default">Default</label>
+            <input type="radio" id="spread-0" name="spread" value="0" onchange="setGlow(event)" />
+            <label for="spread-0">0</label>
+            <input type="radio" id="spread-6" name="spread" value="6" onchange="setGlow(event)" />
+            <label for="spread-6">6</label>
+        </div>
+        Gap:
+        <div class="button-group gap-right" role="group" aria-label="Gap">
+            <input type="radio" id="gap-default" name="gap" value="default" checked onchange="setGlow(event)" />
+            <label for="gap-default">Default</label>
+            <input type="radio" id="gap-0" name="gap" value="0" onchange="setGlow(event)" />
+            <label for="gap-0">0</label>
+            <input type="radio" id="gap-4" name="gap" value="4" onchange="setGlow(event)" />
+            <label for="gap-4">4</label>
+        </div>
+    </div>
+</div>
+<div id="myChart"></div>
