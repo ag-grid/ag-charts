@@ -144,6 +144,30 @@ In this example:
 - A `line` label, or a `range` label placed outside its band, fits within the series area, its axes and the padding other cross-line labels add, along the direction its text runs. `maxWidth` overrides this bound. The bound is measured with the chart zoomed out, so zooming and panning do not rewrap the label.
 - Labels default to `wrapping: 'on-space'`, `truncate: true` and `collision.alwaysShow: true`.
 
+### Reserving Label Space
+
+A label placed outside the series area adds space to the chart while its Cross Line is in view. When zooming or panning moves the Cross Line out of view, that space is released and the series area resizes. Set `label.reserveSpace` to `true` to keep the space while the Cross Line is out of view, so the series area stays still.
+
+{% chartExampleRunner title="Reserving Label Space" name="label-reserve-space" type="generated" /%}
+
+```js format="snippet"
+{
+    crossLines: [
+        {
+            type: 'line',
+            value: new Date(2024, 9, 1),
+            label: { text: 'Price Increase', placement: 'top', reserveSpace: true },
+        },
+    ],
+}
+```
+
+In this example:
+
+- Drag the Navigator to pan the 'Price Increase' Cross Line out of view and back.
+- With Reserve Space off, the series area grows when the label leaves the view and shrinks when it returns.
+- With Reserve Space on, the series area stays the same size.
+
 ## Polar Axes Cross Lines
 
 Cross Lines are also available for Polar Axes. They share the line and range options of Cartesian Cross Lines, but the label options differ by axis: radius axis labels are positioned with `positionAngle`, and angle axis labels support the common label options only.
