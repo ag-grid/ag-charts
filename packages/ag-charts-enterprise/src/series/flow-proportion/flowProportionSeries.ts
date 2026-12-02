@@ -651,13 +651,14 @@ export abstract class FlowProportionSeries<
         return this.focusPass;
     }
 
-    /** A label is as strong as its node: the highlighted item and the nodes drawn with it above the dimmed layer. */
+    /** A label of a node drawn above the dimmed layer is not dimmed, unless it is highlighted and styled as such. */
     protected getLabelOpacity(
         datum: TNodeDatum,
         activeHighlight: TDatum<TNodeDatum, TLinkDatum> | undefined,
+        isHighlight: boolean,
         opacity = 1
     ) {
-        return this.getFocus(activeHighlight).nodeSet.has(datum) ? 1 : opacity;
+        return !isHighlight && this.getFocus(activeHighlight).nodeSet.has(datum) ? 1 : opacity;
     }
 
     protected abstract updateLabelSelection(opts: {

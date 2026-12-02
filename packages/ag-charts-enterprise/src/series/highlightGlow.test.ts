@@ -1474,8 +1474,8 @@ describe('highlight glow (enterprise series)', () => {
             );
 
         /** A chart with a legend, which the pointer hovers a node of through the legend. */
-        const createLegendChart = async () => {
-            await createFlowChart(type, series, true);
+        const createLegendChart = async (options: object = series) => {
+            await createFlowChart(type, options, true);
             expect(getFlowNodeData(chart)).toHaveLength(4);
         };
 
@@ -1522,18 +1522,28 @@ describe('highlight glow (enterprise series)', () => {
             });
 
             it('dims labels of unconnected nodes only', async () => {
-                await createLegendChart();
+                const HIGHLIGHTED = 0.5;
+                await createLegendChart({
+                    ...series,
+                    highlight: {
+                        ...series.highlight,
+                        highlightedItem: { ...series.highlight.highlightedItem, opacity: HIGHLIGHTED },
+                    },
+                });
                 raiseHighlight(FLOW_NODE(chart));
                 await waitForChartStability(chart);
                 const hoveredNode = labelOpacitiesByText();
-                expect(hoveredNode).toEqual({ A: 1, B: OPACITY, C: 1, D: 1 });
+                expect(hoveredNode).toEqual({ A: HIGHLIGHTED, B: OPACITY, C: 1, D: 1 });
 
                 const { fromNode, toNode } = FLOW_LINK(chart);
                 raiseHighlight(FLOW_LINK(chart));
                 await waitForChartStability(chart);
                 expect(labelOpacitiesByText()).toEqual(
                     Object.fromEntries(
-                        ['A', 'B', 'C', 'D'].map((id) => [id, id === fromNode.id || id === toNode.id ? 1 : OPACITY])
+                        ['A', 'B', 'C', 'D'].map((id) => [
+                            id,
+                            id === fromNode.id || id === toNode.id ? HIGHLIGHTED : OPACITY,
+                        ])
                     )
                 );
 

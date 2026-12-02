@@ -495,7 +495,7 @@ export class ChordSeries extends FlowProportionSeries<
                 label.textAlign = 'right';
                 label.rotation = angle - Math.PI;
             }
-            const opacity = this.getLabelOpacity(nodeDatum, activeHighlightDatum, highlightStyle.opacity);
+            const opacity = this.getLabelOpacity(nodeDatum, activeHighlightDatum, isHighlight, highlightStyle.opacity);
             label.opacity = opacity;
             label.fillOpacity = opacity;
             label.setBoxing(style);
