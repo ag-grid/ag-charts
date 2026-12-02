@@ -849,36 +849,6 @@ describe('itemPadding', () => {
             });
         });
 
-        it.each(['bar', 'range-bar'])(
-            'holds %s labels clear of the stroke a styler draws for the resting states',
-            async (name) => {
-                const depth = 10;
-                const options = caseNamed(name).options({
-                    itemPadding: 0,
-                    stroke: 'black',
-                    selection: { enabled: true },
-                    styler: ({
-                        highlightState,
-                        selectionState,
-                    }: {
-                        highlightState?: string;
-                        selectionState?: string;
-                    }) => ({
-                        strokeWidth: highlightState === 'none' && selectionState === 'none' ? depth : 0,
-                    }),
-                });
-                const instance = await render(options);
-                expect(drawnLabels(chart!).length).toBeGreaterThan(0);
-                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-
-                // A refit while a datum is selected resolves the resting styles instead of reading the drawn ones.
-                await actAtLabel(drawnLabels(chart!)[0], clickAction);
-                await instance.updateDelta({ data: [...(options.data ?? [])] });
-                await waitForChartStability(chart!);
-                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-            }
-        );
-
         // Each state draws every item with a stroke reaching `depth` inside it, which labels fitted at rest ignore.
         const stateStrokes = (strokeWidth: number) => ({
             highlight: { highlight: { highlightedItem: { strokeWidth }, unhighlightedItem: { strokeWidth } } },
@@ -1092,6 +1062,47 @@ describe('itemPadding', () => {
                     })
                 ),
             ].sort((a, b) => a.localeCompare(b));
+
+        const restingDepth = 10;
+        // The resting stroke reaches `restingDepth` inside each item only as the drawing path styles it.
+        const restingStateStroke = {
+            styler: ({ highlightState, selectionState }: { highlightState?: string; selectionState?: string }) => ({
+                strokeWidth: highlightState === 'none' && selectionState === 'none' ? restingDepth : 0,
+            }),
+        };
+        const colorScaleStroke = {
+            fill: 'green',
+            colorKey: 'y',
+            colorScale: { fills: [{ color: 'red' }, { color: 'blue' }] },
+            itemStyler: ({ fill }: { fill?: unknown }) => ({ strokeWidth: fill === 'green' ? 0 : 2 * restingDepth }),
+        };
+        const RESTING_STYLED = [
+            { name: 'bar', stroke: restingStateStroke },
+            { name: 'range-bar', stroke: restingStateStroke },
+            { name: 'scatter', stroke: colorScaleStroke },
+            { name: 'bubble', stroke: colorScaleStroke },
+        ];
+
+        it.each(RESTING_STYLED)(
+            'refits $name labels to the stroke the drawing path resolves at rest while a datum is selected',
+            async ({ name, stroke }) => {
+                const options = caseNamed(name).options({
+                    itemPadding: 0,
+                    stroke: 'black',
+                    selection: { enabled: true },
+                    ...stroke,
+                });
+                const instance = await render(options);
+                expect(drawnLabels(chart!).length).toBeGreaterThan(0);
+                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), restingDepth)).toEqual([]);
+                const resting = drawnLayout();
+
+                await actAtLabel(drawnLabels(chart!)[0], clickAction);
+                await instance.updateDelta({ data: [...(options.data ?? [])] });
+                await waitForChartStability(chart!);
+                expect(drawnLayout()).toEqual(resting);
+            }
+        );
 
         it.each(RESTYLED_STATES)('draws $name labels as at rest when $state restrokes their items', async (c) => {
             await render(c.options);

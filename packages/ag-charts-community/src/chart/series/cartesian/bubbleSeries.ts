@@ -205,7 +205,6 @@ interface BubbleNoStylerPassCtx {
 /** Per-pass context for the itemStyler / colorScale marker-style pass. */
 interface BubbleStylerPassCtx extends BubbleNoStylerPassCtx {
     colorScaleValid: boolean;
-    colorKey: string | undefined;
 }
 
 interface BubbleNoStylerTemplate {
@@ -532,6 +531,20 @@ export abstract class BubbleScatterSeries<
         this.dataAggregation = this.aggregateData(dataModel, processedData);
 
         this.animationState.transition('updateData');
+    }
+
+    /** Gives `style` the colour-scale or missing-data fill `datum` is drawn with, before its item styler runs. */
+    private applyDatumFill(
+        style: Required<NormalisedSeriesMarkerStyle>,
+        datum: BubbleScatterNodeDatum,
+        colorScaleValid: boolean
+    ): void {
+        const missingDataFill = this.options.colorScale?.missingDataFill;
+        if (colorScaleValid && datum.colorValue != null) {
+            style.fill = this.colorScale.convert(datum.colorValue);
+        } else if (this.options.colorKey != null && datum.colorValue == null && missingDataFill != null) {
+            style.fill = missingDataFill;
+        }
     }
 
     private isColorScaleValid() {
@@ -1258,12 +1271,7 @@ export abstract class BubbleScatterSeries<
         selectionState,
         stylerStyle
     ) => {
-        const missingDataFill = series.options.colorScale?.missingDataFill;
-        if (ctx.colorScaleValid && datum.colorValue != null) {
-            stylerStyle.fill = series.colorScale.convert(datum.colorValue);
-        } else if (ctx.colorKey != null && datum.colorValue == null && missingDataFill != null) {
-            stylerStyle.fill = missingDataFill;
-        }
+        series.applyDatumFill(stylerStyle, datum, ctx.colorScaleValid);
         datum.style = series.getMarkerStyle(
             ctx.marker,
             datum,
@@ -1312,7 +1320,7 @@ export abstract class BubbleScatterSeries<
         >(
             datumSelection,
             isHighlight,
-            { marker, params, isHighlight, colorScaleValid, colorKey },
+            { marker, params, isHighlight, colorScaleValid },
             {
                 cacheable: colorKey == null,
                 hoveredItemShadow: marker.itemStyler != null,
@@ -1538,6 +1546,7 @@ export abstract class BubbleScatterSeries<
         const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
         const params = { xKey, yKey, sizeKey, labelKey, colorKey };
         const style = { ...this.getStyle(undefined), size: datum.point.size };
+        this.applyDatumFill(style, datum, this.isColorScaleValid());
         return this.getMarkerStyle<BubbleScatterMarkerParams>(
             this.marker,
             datum,
