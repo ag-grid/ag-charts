@@ -144,6 +144,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         const drawn = configuredRotation + rotation;
         const slides = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
+        const turned = Math.cos(drawn) < 1 - 1e-9;
         const extentOf = (tick: TickDatum) =>
             labelAlongExtent(
                 tick,
@@ -177,7 +178,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         };
         return ticks.map((tick, i) => {
             if (tick.isPrimary || tick.tickLabel == null || tick.tickLabel === '') return tick;
-            if (!slides) return fitTo(tick, toEdge, 'never');
+            if (!slides) return fitTo(tick, toEdge, turned ? 'never' : undefined);
             const fitted = fitTo(tick, toChart);
             const [min, max] = extentOf(fitted);
             const labelShift = Math.max(0, start - min) - Math.max(0, max - end);

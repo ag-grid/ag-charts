@@ -2174,6 +2174,20 @@ describe('CartesianAxis', () => {
             for (const text of texts) expect(text).not.toContain('\n');
         });
 
+        it('keeps unrotated labels wrapped at the edge of the chart on a vertical axis', async () => {
+            const regions = [`North ${'region sales and marketing '.repeat(8).trim()}`, 'South'];
+            chart = await createChart({
+                data: regions.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'number', position: 'bottom' },
+                    y: { type: 'category', position: 'left', label: { maxWidth: 60 } },
+                },
+                series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
+            });
+
+            expect(getAxisLabelTexts(chart, 'left')[0]).toContain('\n');
+        });
+
         it('keeps rotated labels on one line while shortening them to clear their neighbours', async () => {
             const dates = Array.from(
                 { length: 28 },
