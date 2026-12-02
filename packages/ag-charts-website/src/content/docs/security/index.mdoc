@@ -39,6 +39,22 @@ const myTheme = { overrides: { common: { styleNonce: '416d1177' } } };
 const options = { theme: myTheme /* ...other options */ };
 ```
 
+Alternatively, set `injectStyles` to `false` and load the AG Charts stylesheet in your page. The chart then adds no `<style>` elements, so it works with `style-src 'self'` and needs neither a nonce nor `'unsafe-inline'`.
+
+```js format="snippet"
+{
+    injectStyles: false,
+}
+```
+
+```js
+import 'ag-charts-community/css/ag-charts-community.css';
+// or, when using AG Charts Enterprise
+import 'ag-charts-enterprise/css/ag-charts-enterprise.css';
+```
+
+Use the stylesheet from the same version of AG Charts as the chart.
+
 ### img-src
 
 The `img-src data:` directive is required because the chart uses data URLs to embed SVG icons in CSS files, as well as for chart image exports/downloads. These icons are used in toolbars, context menus, and other interactive elements.
@@ -51,7 +67,7 @@ In summary, the minimal rule to load a chart is:
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
 ```
 
-Alternatively, you can use the `styleNonce` chart option to avoid the `unsafe-inline` requirement.
+Alternatively, you can use the `styleNonce` chart option, or set `injectStyles` to `false` and load the AG Charts stylesheet, to avoid the `unsafe-inline` requirement.
 
 ## Security Vulnerability Testing
 
