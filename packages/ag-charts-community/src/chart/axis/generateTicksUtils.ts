@@ -90,6 +90,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     alongBounds?: [number, number];
     /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
     labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
+    /** Whether one label draws a background box with its `itemStyler` overrides; set only with a styler. */
+    labelBoxed?: (tick: TickDatum) => boolean;
     isVertical?: boolean;
     inRange?: (value: number) => boolean;
     /**
@@ -504,7 +506,7 @@ export function fitTicksAtRotation<S extends Scale<D, number, TickInterval<S>>, 
     ticks: TickDatum[],
     rotation: number
 ): TickDatum[] {
-    const axisFit = axisLabelFitAt(options, options.label, rotation, Infinity);
+    const axisFit = { fit: axisLabelFitAt(options, options.label, rotation, Infinity) };
     return ticks.map((tick) => {
         if (tick.isPrimary || tick.tickLabel == null) return tick;
         return fitTickAtRotation(options, tick, rotation, Infinity, tick.labelStyle == null ? axisFit : undefined);
@@ -515,27 +517,30 @@ function axisLabelFitAt<S extends Scale<D, number, TickInterval<S>>, D>(
     options: GenerateTicksOptions<S, D>,
     label: ChartAxisLabel,
     rotation: number,
-    along: number
+    along: number,
+    wrapping = label.wrapping ?? 'never'
 ) {
     const room = options.labelRoom ?? options.sizeLimit ?? Infinity;
-    return axisLabelFit(label, options.isVertical, room, along, rotation, label.wrapping ?? 'never');
+    return axisLabelFit(label, options.isVertical, room, along, rotation, wrapping);
 }
 
-/** Fits one label again from its formatted text, at `rotation` degrees, to the room, `along` the axis and `maxWidth`. */
+/**
+ * Fits one label again from its formatted text, at `rotation` degrees, to the room, `along` the axis and `maxWidth`,
+ * wrapping as the label does unless `wrapping` says otherwise.
+ */
 export function fitTickAtRotation<S extends Scale<D, number, TickInterval<S>>, D>(
     options: GenerateTicksOptions<S, D>,
     tick: TickDatum,
     rotation: number,
     along: number,
-    fit?: LabelFit,
-    maxWidth = Infinity
+    { fit, maxWidth = Infinity, wrapping }: { fit?: LabelFit; maxWidth?: number; wrapping?: TextWrap } = {}
 ): TickDatum {
     const label = tick.labelStyle ?? options.label;
     const source = tick.fitSource ?? tick.tickLabel!;
     const capped = maxWidth < (label.maxWidth ?? Infinity) ? { ...label, maxWidth } : label;
     const { text, fontSize } = fitLabelTextAutoSize(
         source,
-        fit ?? axisLabelFitAt(options, capped, rotation, along),
+        fit ?? axisLabelFitAt(options, capped, rotation, along, wrapping),
         label
     );
     return {

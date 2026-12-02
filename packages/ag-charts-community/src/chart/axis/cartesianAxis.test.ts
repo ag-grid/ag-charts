@@ -2154,6 +2154,160 @@ describe('CartesianAxis', () => {
             }
         });
 
+        it('keeps rotated labels whole that stack line to line across the text', async () => {
+            const months = [
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December',
+            ].map((month) => `${month} 2025`);
+            chart = await createChart({
+                data: months.map((category, i) => ({ category, value: 20 + ((i * 7) % 25) })),
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { rotation: 335 } },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom').map((text) => text.replaceAll('\n', ' '));
+            expect(texts).toEqual(months);
+        });
+
+        describe('with rotated labels spaced by their line height', () => {
+            const items = Array.from({ length: 24 }, (_, i) => `Item ${i + 100}`);
+            const rotatedLabelTexts = async (label: AgCategoryAxisOptions['label']) => {
+                chart = await createChart({
+                    data: items.map((category, i) => ({ category, value: i })),
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { rotation: 335, lineHeight: 36, ...label } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+                });
+                return getAxisLabelTexts(chart, 'bottom');
+            };
+
+            it('lets plain labels overlap the leading above and below their glyphs', async () => {
+                expect(await rotatedLabelTexts({})).toEqual(items);
+            });
+
+            it.each<[string, AgCategoryAxisOptions['label']]>([
+                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey' }) }],
+                [
+                    'with a taller rich-text segment',
+                    { formatter: ({ value }) => [{ text: String(value) }, { text: '.', fontSize: 36 }] },
+                ],
+            ])('shortens labels %s to clear each other', async (_, label) => {
+                for (const text of await rotatedLabelTexts(label)) expect(text).toMatch(/…$/);
+            });
+        });
+
+        it('keeps the collision threshold along the text of rotated labels', async () => {
+            const ages = Array.from({ length: 71 }, (_, i) => String(15 + i));
+            chart = await createChart({
+                data: ages.map((age, i) => ({ age, value: i })),
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { collision: { threshold: 30 } } },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'line', xKey: 'age', yKey: 'value' }],
+            });
+
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(ages.filter((_, i) => i % 4 === 1));
+            for (const node of getAxisLabelNodes(chart, 'bottom')) {
+                expect(node.datum.rotation).toBeCloseTo(toRadians(335));
+            }
+        });
+
+        it('truncates rotated labels at the edge of the chart on a single line', async () => {
+            const dates = Array.from(
+                { length: 12 },
+                (_, i) => `Mon ${String(i + 1).padStart(2, '0')} 2004 00:00:00 GMT`
+            );
+            chart = await createChart({
+                data: dates.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts).toHaveLength(dates.length);
+            expect(texts[0].endsWith('…')).toBe(true);
+            for (const text of texts) expect(text).not.toContain('\n');
+        });
+
+        it('keeps unrotated labels wrapped at the edge of the chart on a vertical axis', async () => {
+            const regions = [`North ${'region sales and marketing '.repeat(8).trim()}`, 'South'];
+            chart = await createChart({
+                data: regions.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'number', position: 'bottom' },
+                    y: { type: 'category', position: 'left', label: { maxWidth: 60 } },
+                },
+                series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
+            });
+
+            expect(getAxisLabelTexts(chart, 'left')[0]).toContain('\n');
+        });
+
+        it('keeps rotated labels on one line while shortening them to clear their neighbours', async () => {
+            const dates = Array.from(
+                { length: 28 },
+                (_, i) => `Thu Apr ${i + 1} 2004 00:00:00 GMT+0000 (Coordinated Universal Time)`
+            );
+            chart = await createChart({
+                data: dates.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts.length).toBeGreaterThan(1);
+            expect(texts.filter((text) => text.includes('\n'))).toEqual([]);
+        });
+
+        it('thins wrapped labels rather than narrowing them onto more lines to clear their neighbours', async () => {
+            const data = Array.from({ length: 36 }, (_, i) => ({
+                key: `${2022 + Math.floor(i / 12)}|${new Date(Date.UTC(2022, i)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}`,
+                revenue: 12000 + ((i * 370) % 1900),
+            }));
+            chart = await createChart({
+                data,
+                axes: {
+                    x: {
+                        type: 'category',
+                        position: 'bottom',
+                        label: {
+                            maxWidth: 60,
+                            formatter: ({ value }: { value: string }) => value.replace('|', ' > '),
+                        },
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'key', yKey: 'revenue' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts.length).toBeGreaterThan(1);
+            expect(texts.filter((text) => text.includes('…') || !/^\d{4} >\n\w+$/.test(text))).toEqual([]);
+            await compare('category-axis-wrapped-labels-thinned-not-narrowed');
+        });
+
         it('still turns to a later rotation when labels are always shown', async () => {
             const departments = Array.from({ length: 12 }, (_, i) => `Department ${i + 1}`);
             chart = await createChart({

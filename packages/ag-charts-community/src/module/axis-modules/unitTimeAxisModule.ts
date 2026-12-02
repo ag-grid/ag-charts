@@ -10,6 +10,7 @@ import {
     parentLevelAxisThemeTemplate,
     titleAxisThemeTemplate,
     unitTimeAxisOptionsDefs,
+    verticalAxisLabelCollisionThemeTemplate,
 } from 'ag-charts-core';
 import type { AgUnitTimeAxisOptions } from 'ag-charts-types';
 
@@ -44,6 +45,7 @@ export const UnitTimeAxisModule: AxisModuleDefinition<
         titleAxisThemeTemplate,
         parentLevelAxisThemeTemplate,
         cartesianAxisLabelFitThemeTemplate,
+        verticalAxisLabelCollisionThemeTemplate,
         commonAxisThemeTemplate
     ),
 

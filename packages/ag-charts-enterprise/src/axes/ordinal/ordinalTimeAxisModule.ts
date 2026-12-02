@@ -10,6 +10,7 @@ import {
     mergeDefaults,
     parentLevelAxisThemeTemplate,
     titleAxisThemeTemplate,
+    verticalAxisLabelCollisionThemeTemplate,
 } from 'ag-charts-core';
 
 import { AxisInteractionModule } from '../../features/axis-interaction/axisInteractionModule';
@@ -42,6 +43,7 @@ export const OrdinalTimeAxisModule: AxisModuleDefinition<
         titleAxisThemeTemplate,
         parentLevelAxisThemeTemplate,
         cartesianAxisLabelFitThemeTemplate,
+        verticalAxisLabelCollisionThemeTemplate,
         commonAxisThemeTemplate
     ),
 
