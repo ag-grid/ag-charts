@@ -30,7 +30,13 @@ import type {
     TextAlign,
     VerticalAlign,
 } from '../../chart/types';
-import type { AgColorScale, AgColorType, FillOptions, StrokeOptions } from '../cartesian/commonOptions';
+import type {
+    AgColorScale,
+    AgColorType,
+    FillOptions,
+    ItemPaddingOptions,
+    StrokeOptions,
+} from '../cartesian/commonOptions';
 import type { AgBaseSeriesOptions, AgBaseSeriesThemeableOptions, AgGlowHighlightStyleOptions } from '../seriesOptions';
 
 export type AgTreemapHighlightState = HierarchyHighlightState;
@@ -136,7 +142,7 @@ export interface AgTreemapSeriesTileSecondaryLabelOptions<TDatum, TContext = Con
     collision?: AgChartLabelCollisionOptions;
 }
 
-export interface AgTreemapSeriesTileLayout<TDatum, TContext = ContextDefault> {
+export interface AgTreemapSeriesTileLayout<TDatum, TContext = ContextDefault> extends ItemPaddingOptions {
     /** Options for the label in a tile. */
     label?: AgTreemapSeriesTileLabelOptions<TDatum, TContext>;
     /** Options for a secondary, smaller label in a tile. */
@@ -146,6 +152,8 @@ export interface AgTreemapSeriesTileLayout<TDatum, TContext = ContextDefault> {
      * A negative value moves the text into the stroke, but never past the edge.
      *
      * Default: `2`
+     *
+     * @deprecated Use `itemPadding` instead.
      */
     padding?: PixelSize;
     /** Gap between adjacent tile. */

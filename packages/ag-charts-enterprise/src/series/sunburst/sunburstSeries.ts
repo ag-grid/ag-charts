@@ -104,7 +104,7 @@ interface LabelLayout {
     itemRoom?: ItemLabelSource;
 }
 
-/** The annular sector a node's labels are fitted to, centred on the series and held `padding` clear of its edges. */
+/** The annular sector a node's labels are fitted to, centred on the series and held `itemPadding` clear of its edges. */
 interface SunburstLabelRing {
     startAngle: number;
     endAngle: number;
@@ -579,7 +579,7 @@ export class SunburstSeries extends HierarchySeries<
             innerRadiusRatio,
             innerRadiusSize,
             innerCircle,
-            padding,
+            itemPadding,
             strokes,
             strokeWidth,
         } = this.options;
@@ -724,7 +724,7 @@ export class SunburstSeries extends HierarchySeries<
                     wedge: depth === 0 && hole === 0,
                     centreCircle: depth === 0 && hole === 0 && parent?.sumSize === sumSize,
                 },
-                itemContentInset(padding, itemStrokeDepth(stroke, strokeWidth, false))
+                itemContentInset(itemPadding, itemStrokeDepth(stroke, strokeWidth, false))
             );
         });
 
@@ -989,8 +989,8 @@ export class SunburstSeries extends HierarchySeries<
         const { ring } = node;
         if (ring == null) return;
         const layouts = this.sectorLabelLayouts(ring, tags, labelStack, labelPlacement, stack);
-        const { padding, strokes, strokeWidth } = this.options;
-        const insets = this.itemLabelRefit.insets(padding, cycledValue(strokes, node.path?.[0] ?? 0), strokeWidth);
+        const { itemPadding, strokes, strokeWidth } = this.options;
+        const insets = this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, node.path?.[0] ?? 0), strokeWidth);
         if (insets != null && labelStack != null) {
             this.keepSectorLabelRooms(insets, ring, tags, labelStack, labelPlacement, stack, layouts);
         }

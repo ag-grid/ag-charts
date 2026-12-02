@@ -15,6 +15,7 @@ import type { ContextDefault, DatumDefault, DatumKey, GeoJSON, PixelSize } from 
 import type {
     AgColorScale,
     FillOptions,
+    ItemPaddingOptions,
     LineDashOptions,
     ResolvedLineDash,
     StrokeOptions,
@@ -72,6 +73,7 @@ export interface AgMapShapeSeriesLabelOptions<TDatum, TParams, TContext = Contex
 export interface AgMapShapeSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
     extends
         AgMapShapeSeriesStyle,
+        ItemPaddingOptions,
         Omit<AgBaseSeriesThemeableOptions<TDatum, TContext>, 'highlightStyle' | 'highlight'> {
     /** Configuration for colour scale with fills, domain, and mode. */
     colorScale?: AgColorScale;
@@ -82,6 +84,8 @@ export interface AgMapShapeSeriesThemeableOptions<TDatum = DatumDefault, TContex
      * A negative value moves the text into the stroke, but never past the edge.
      *
      * Default: `2`
+     *
+     * @deprecated Use `itemPadding` instead.
      */
     padding?: PixelSize;
     /** Configuration for the shadow used behind the series items. */

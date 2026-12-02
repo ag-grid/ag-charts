@@ -249,14 +249,12 @@ const CASES: ItemPaddingCase[] = [
     },
     {
         name: 'sunburst',
-        paddingOption: (padding) => ({ padding }),
-        resolvedPadding: (o) => o.padding,
         options: (padding) => sunburstChart(hierarchy, padding),
     },
     {
         name: 'treemap',
-        paddingOption: (padding) => ({ tile: { ...TREEMAP_TILE, padding } }),
-        resolvedPadding: (o) => o.tile.padding,
+        paddingOption: (padding) => ({ tile: { ...TREEMAP_TILE, itemPadding: padding } }),
+        resolvedPadding: (o) => o.tile.itemPadding,
         options: (padding) => ({
             data: hierarchy,
             width: 400,
@@ -275,8 +273,6 @@ const CASES: ItemPaddingCase[] = [
     },
     {
         name: 'map-shape',
-        paddingOption: (padding) => ({ padding }),
-        resolvedPadding: (o) => o.padding,
         options: (padding) => ({
             data: ukData,
             topology: ukTopology,
@@ -571,7 +567,7 @@ describe('itemPadding', () => {
                     { name: 'Alpha', size: 90 },
                     { name: 'Beta', size: 10 },
                 ],
-                { padding, ...(innerRadiusRatio == null ? {} : { innerRadiusRatio }) }
+                { itemPadding: padding, ...(innerRadiusRatio == null ? {} : { innerRadiusRatio }) }
             );
 
         it.each([
@@ -686,6 +682,33 @@ describe('itemPadding', () => {
         });
     });
 
+    describe.each([
+        { name: 'sunburst', path: 'padding', option: (fields: Record<string, number>) => fields },
+        {
+            name: 'treemap',
+            path: 'tile.padding',
+            option: (fields: Record<string, number>) => ({ tile: { ...TREEMAP_TILE, ...fields } }),
+        },
+        { name: 'map-shape', path: 'padding', option: (fields: Record<string, number>) => fields },
+    ])('deprecated $path on $name', ({ name, path, option }) => {
+        const c = caseNamed(name);
+        const resolvedPadding = c.resolvedPadding ?? ((o) => o.itemPadding);
+        const warning = [expect.stringContaining(`${path}\` is deprecated. Use \`itemPadding\` instead.`)];
+
+        it('still pads the labels, with a deprecation warning', async () => {
+            await render(c.options(option({ padding: 6 })));
+            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(6);
+            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), 6)).toEqual([]);
+            expectWarningsCalls().toEqual([warning]);
+        });
+
+        it('yields to itemPadding', async () => {
+            await render(c.options(option({ padding: 6, itemPadding: 3 })));
+            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(3);
+            expectWarningsCalls().toEqual([warning]);
+        });
+    });
+
     describe('series that do not take itemPadding', () => {
         const WITHOUT: { name: string; options: (padding: Record<string, unknown>) => AgChartOptions }[] = [
             {
@@ -748,25 +771,10 @@ describe('itemPadding', () => {
                 }),
             })),
             {
-                name: 'sunburst',
-                options: (padding) => ({
-                    data: hierarchy,
-                    series: [{ type: 'sunburst', labelKey: 'name', sizeKey: 'size', ...padding }],
-                }),
-            },
-            {
                 name: 'treemap',
                 options: (padding) => ({
                     data: hierarchy,
                     series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'size', ...padding }],
-                }),
-            },
-            {
-                name: 'map-shape',
-                options: (padding) => ({
-                    data: ukData,
-                    topology: ukTopology,
-                    series: [{ type: 'map-shape', idKey: 'name', ...padding }],
                 }),
             },
         ];
@@ -802,7 +810,7 @@ describe('itemPadding', () => {
             {
                 name: 'sunburst',
                 options: (padding, depth) =>
-                    sunburstChart(hierarchy, { strokes: ['black'], strokeWidth: depth, padding }),
+                    sunburstChart(hierarchy, { strokes: ['black'], strokeWidth: depth, itemPadding: padding }),
             },
             {
                 // A marker's stroke is centred on its outline, so only half of it lies inside.

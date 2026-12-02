@@ -81,6 +81,7 @@ const themeTemplate: ExtensibleSeriesTheme<'sunburst'> = {
         },
         gap: 2,
         padding: 2,
+        itemPadding: { $path: './padding' },
         glow: NEUTRAL_GLOW_THEME_DEFAULTS,
         highlight: withFollowedGlowThemeDefaults(
             {

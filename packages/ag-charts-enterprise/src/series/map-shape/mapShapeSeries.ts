@@ -400,7 +400,7 @@ export class MapShapeSeries
 
         const { labelKey, label } = this.options;
         if (labelKey == null || !label.enabled) return;
-        const { padding: itemPadding, stroke, strokeWidth } = this.options;
+        const { itemPadding, stroke, strokeWidth } = this.options;
         const padding = itemLabelInset(itemPadding, stroke, strokeWidth, true);
 
         const labelText = this.getLabelText<AgMapShapeSeriesLabelFormatterParams>(
@@ -536,13 +536,13 @@ export class MapShapeSeries
 
         if (dataModel == null || processedData == null) return;
 
-        const { padding, stroke, strokeWidth } = this.options;
+        const { itemPadding, stroke, strokeWidth } = this.options;
         // A shape's stroke is centred on its outline.
         const labelFitting = resolveLabelFitting(
             label,
             this.getLabelLayoutFont(),
-            itemLabelInset(padding, stroke, strokeWidth, true),
-            this.itemLabelRefit.insets(padding, stroke, strokeWidth, true)
+            itemLabelInset(itemPadding, stroke, strokeWidth, true),
+            this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth, true)
         );
         if (!this.visible) {
             return { itemId: seriesId, nodeData: [], labelData: [], labelTargets: [], labelFitting };

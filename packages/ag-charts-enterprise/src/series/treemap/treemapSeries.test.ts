@@ -777,7 +777,7 @@ describe('TreemapSeries', () => {
                     alignmentOptions(
                         {
                             tile: {
-                                padding: 250,
+                                itemPadding: 250,
                                 label: { fontSize: 14, minimumFontSize: 14, verticalAlign: 'middle' },
                                 secondaryLabel: { fontSize: 24, minimumFontSize: 24, verticalAlign: 'top' },
                             },
@@ -797,7 +797,7 @@ describe('TreemapSeries', () => {
                     alignmentOptions(
                         {
                             tile: {
-                                padding: 285,
+                                itemPadding: 285,
                                 label: { ...fixed, verticalAlign: 'top', collision: { alwaysShow: true } },
                                 secondaryLabel: { ...fixed, verticalAlign: 'bottom', collision: { alwaysShow: true } },
                             },

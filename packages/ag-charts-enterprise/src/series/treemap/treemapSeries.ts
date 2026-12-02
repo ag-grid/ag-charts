@@ -304,8 +304,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         if (node.parent == null) {
             return { top: 0, right: 0, bottom: 0, left: 0 };
         } else if (node.children.length === 0) {
-            const { padding } = this.options.tile;
-            return { top: padding, right: padding, bottom: padding, left: padding };
+            const { itemPadding } = this.options.tile;
+            return { top: itemPadding, right: itemPadding, bottom: itemPadding, left: itemPadding };
         }
 
         const {
@@ -1072,7 +1072,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const tags = pairTags(primary, secondary);
 
         const stroke = tile.stroke ?? cycledValue(this.options.strokes, node.path?.[0] ?? 0);
-        const room = insetItemRect(bbox, itemLabelInset(tile.padding, stroke, tile.strokeWidth));
+        const room = insetItemRect(bbox, itemLabelInset(tile.itemPadding, stroke, tile.strokeWidth));
         const alwaysShow = blocks.some(({ fit }) => fit.fitOverflow != null);
         const { threshold } = (primary == null ? tile.secondaryLabel : tile.label).collision ?? {};
         // A stack measures its own drawn boxes, so its room is not inset by them.
@@ -1080,7 +1080,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             blocks,
             spacing: tile.label.spacing,
         });
-        const insets = this.itemLabelRefit.insets(tile.padding, stroke, tile.strokeWidth);
+        const insets = this.itemLabelRefit.insets(tile.itemPadding, stroke, tile.strokeWidth);
         return insets == null ? datum : { ...datum, insets };
     }
 

@@ -126,6 +126,7 @@ export const TreemapSeriesModule: SeriesModuleDefinition<AgTreemapSeriesOptions>
                 shadow: SHADOW_THEME_DEFAULTS,
                 glow: NEUTRAL_GLOW_THEME_DEFAULTS,
                 padding: 2,
+                itemPadding: { $path: './padding' },
                 gap: 1,
                 highlight: withFollowedGlowThemeDefaults(
                     {
