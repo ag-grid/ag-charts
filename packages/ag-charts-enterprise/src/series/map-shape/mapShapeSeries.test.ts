@@ -18,6 +18,7 @@ import {
     expectWarningMessages,
     expectWarningsCalls,
     getSeriesOptions,
+    getSeriesSelectionNodes,
     getVisibleLabelNodes,
     hoverAction,
     resetMockConsole,
@@ -41,6 +42,7 @@ import { ukData } from '../map-test/ukData';
 import ukTopology from '../map-test/ukTopology.json';
 import { usData } from '../map-test/usData';
 import usTopology from '../map-test/usTopology.json';
+import type { GeoGeometry } from '../map-util/geoGeometry';
 import type { MapShapeSeries } from './mapShapeSeries';
 
 const SIMPLIFIED_EXAMPLE: AgChartOptions = {
@@ -901,6 +903,40 @@ describe('MapShapeSeries', () => {
             await compare({
                 failureThreshold: 1,
             });
+        });
+    });
+
+    describe('AG-19570 selected item stroke', () => {
+        it.each([
+            ['a darker shade of the fill by default', {}, '#ffffff', '#2b5c95'],
+            ['the resting stroke for a colour scale fill', { colorKey: 'population' }, '#ffffff', '#ffffff'],
+            ['the series stroke when one is given', { stroke: 'red' }, 'red', 'red'],
+            [
+                'the selected item stroke when one is given',
+                { selection: { selectedItem: { stroke: 'green' } } },
+                '#ffffff',
+                'green',
+            ],
+        ])('uses %s', async (_, series, rest, selected) => {
+            // The stock theme, as the resting stroke is the chart background there.
+            const proxy = await createStockThemedChart(
+                {
+                    ...SIMPLIFIED_EXAMPLE,
+                    series: [{ type: 'map-shape', idKey: 'name', selection: { enabled: true }, ...series }],
+                },
+                'ag-default'
+            );
+            chart = deproxy(proxy);
+            const target = chart.series[0];
+            proxy.setSelection([{ seriesId: target.id, itemId: target.data!.getItemIdFromIndex(1) }]);
+            await waitForChartStability(proxy);
+
+            const [atRest, selectedNode] = getSeriesSelectionNodes<GeoGeometry>(proxy, 'datumSelection', 0);
+            expect({
+                rest: atRest.stroke,
+                selected: selectedNode.stroke,
+                selectedWidth: selectedNode.strokeWidth,
+            }).toEqual({ rest, selected, selectedWidth: 2 });
         });
     });
 

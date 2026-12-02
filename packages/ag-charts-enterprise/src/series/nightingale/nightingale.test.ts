@@ -43,7 +43,7 @@ import {
 import type { Sector } from 'ag-charts-core';
 
 import { destroyChart, getLegendHighlightCallerIds } from '../../test/enterpriseSeriesAccessors';
-import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
+import { createEnterpriseChart, createStockThemedChart, prepareEnterpriseTestOptions } from '../../test/utils';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
 
 describe('NightingaleSeries', () => {
@@ -544,6 +544,39 @@ describe('NightingaleSeries', () => {
             };
             chart = await createEnterpriseChart(options);
             await compare();
+        });
+    });
+
+    describe('AG-19570 selected item stroke', () => {
+        const strokesWithSecondSelected = async (series: Partial<AgNightingaleSeriesOptions>) => {
+            // The stock theme, as the resting stroke is the chart background only with an inbuilt palette.
+            const proxy = await createStockThemedChart(
+                {
+                    data: EXAMPLE_OPTIONS.data,
+                    series: [{ type: 'nightingale', angleKey: 'quarter', radiusKey: 'Mountain air', ...series }],
+                },
+                'ag-default'
+            );
+            chart = proxy;
+            const target = deproxy(proxy).series[0];
+            proxy.setSelection([{ seriesId: target.id, itemId: target.data!.getItemIdFromIndex(1) }]);
+            await waitForChartStability(proxy);
+            const [rest, selected] = getSeriesSelectionNodes<Sector>(proxy, 'itemSelection', 0);
+            return { rest: rest.stroke, selected: selected.stroke, selectedWidth: selected.strokeWidth };
+        };
+
+        it.each([
+            ['a darker shade of the fill by default', {}, '#ffffff', '#2b5c95'],
+            ['the series stroke when one is given', { stroke: 'red' }, 'red', 'red'],
+            [
+                'the selected item stroke when one is given',
+                { selection: { selectedItem: { stroke: 'green' } } },
+                '#ffffff',
+                'green',
+            ],
+        ])('uses %s', async (_, series, rest, selected) => {
+            const strokes = await strokesWithSecondSelected({ selection: { enabled: true }, ...series });
+            expect(strokes).toEqual({ rest, selected, selectedWidth: 2 });
         });
     });
 

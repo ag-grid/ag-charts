@@ -41,7 +41,14 @@ export const NIGHTINGALE_SERIES_THEME: ExtensibleSeriesTheme<'nightingale'> = {
         },
         tooltip: SERIES_TOOLTIP_THEME,
         highlight: withGlowThemeDefaults({ ...MULTI_SERIES_HIGHLIGHT_STYLE, bringToFront: false }, SERIES_GLOW_BUCKETS),
-        selection: SERIES_SELECTION_THEME,
+        selection: {
+            ...SERIES_SELECTION_THEME,
+            selectedItem: {
+                ...SERIES_SELECTION_THEME.selectedItem,
+                // The resting stroke is the chart background, so take a darker shade of the fill instead, as sunburst does.
+                stroke: { $isUserOption: ['../../stroke', { $path: '../../stroke' }, { $palette: 'stroke' }] },
+            },
+        },
     },
     axes: {
         [POLAR_AXIS_TYPE.ANGLE_CATEGORY]: {
