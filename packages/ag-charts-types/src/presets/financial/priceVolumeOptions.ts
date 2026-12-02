@@ -53,7 +53,7 @@ export interface AgPriceVolumePreset {
      * Default: `true`
      */
     volume?: boolean;
-    /** Whether to show a line and axis label, at the close of the last bar of the price series.
+    /** Whether to show a line and axis label at the close of the last bar of the price series.
      *
      * Pass `true` to enable it, or an object to enable it and style the line and its axis label. It is hidden while the close is outside the visible range.
      *
