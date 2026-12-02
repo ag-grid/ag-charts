@@ -59,6 +59,9 @@ const options: AgCartesianChartOptions = {
     },
     zoom: {
         enabled: true,
+        autoScaling: {
+            enabled: false,
+        },
     },
     navigator: {
         enabled: true,
@@ -75,7 +78,7 @@ const options: AgCartesianChartOptions = {
 
 const chart = AgCharts.create(options);
 
-function setReserveSpace(reserveSpace: boolean) {
-    options.axes!.x!.crossLines![0].label!.reserveSpace = reserveSpace;
+function reserveSpaceChange(event: Event) {
+    options.axes!.x!.crossLines![0].label!.reserveSpace = (event.target as HTMLInputElement).value === 'true';
     chart.update(options);
 }
