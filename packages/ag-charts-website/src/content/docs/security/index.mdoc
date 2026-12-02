@@ -47,7 +47,7 @@ const options = { theme: myTheme /* ...other options */ };
 
 ### Using the AG Charts Stylesheet
 
-Set `injectStyles` to `false` and load the AG Charts stylesheet in your page. The chart then adds no `<style>` elements, so it works with `style-src 'self'` and needs neither a nonce nor `'unsafe-inline'`.
+Set `injectStyles` to `false` and load the AG Charts stylesheet. The chart then adds no `<style>` elements, so it works with `style-src 'self'`.
 
 ```js format="snippet"
 {
@@ -55,40 +55,28 @@ Set `injectStyles` to `false` and load the AG Charts stylesheet in your page. Th
 }
 ```
 
-CSP applies to the whole page, and a single chart that adds styles is enough to raise a violation. Under a strict policy every chart on the page needs `injectStyles: false`, so set it in a [theme override](./themes/#overrides) as shown for `styleNonce`. Charts with and without injected styles can share a page, but this is only useful with a nonce.
+A single chart that adds styles raises a violation, so set `injectStyles: false` for every chart on the page, for example in a [theme override](./themes/#overrides).
 
-Link the stylesheet in your HTML:
+Link the stylesheet in your HTML, or import it in your application:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-community@{% chartsVersionPatch() %}/dist/css/ag-charts-community.css" />
 ```
 
-Or import it in your application:
-
 ```js
 import 'ag-charts-community/css/ag-charts-community.css';
 ```
 
-When using AG Charts Enterprise, load `ag-charts-enterprise/css/ag-charts-enterprise.css` instead. It includes the Community styles, so only one file is needed.
+For AG Charts Enterprise, load `ag-charts-enterprise.css` instead, which includes the Community styles. Also:
 
-When loading the stylesheet:
+- Use the stylesheet from the same AG Charts version as the chart.
+- Load it before your own stylesheets, so that your overrides take precedence.
+- Load it into each shadow root or iframe that contains a chart.
+- Dev servers and `style-loader` add imported CSS as a `<style>` element, which the policy blocks. Use extracted CSS or a `<link>` instead.
 
-- Use the stylesheet from the same version of AG Charts as the chart. A mismatch logs a console warning.
-- Load it before your application's own stylesheets, so that your overrides still take precedence.
-- Load it into each shadow root or iframe that contains a chart, as page stylesheets don't reach into them.
-- Check how your bundler handles CSS imports. A production build that extracts CSS to a file works, but dev servers and `style-loader` add the CSS as a `<style>` element, which a strict policy blocks. Use extracted CSS or a `<link>` when testing a strict policy.
+With `injectStyles: false`, `loadGoogleFonts` has no effect and `injectStyles` can't be changed after the chart is created. Colours given as `var(--x)` are registered with `CSS.registerProperty`, and stay registered after the chart is destroyed.
 
-If the stylesheet is missing, the chart logs a console warning and renders without its styles. It never falls back to adding `<style>` elements.
-
-With `injectStyles: false`:
-
-- Google Fonts aren't loaded. `loadGoogleFonts` logs a warning and has no effect. See [Google Fonts](./text/#google-fonts) for other ways to load fonts.
-- Colours given as `var(--x)` are registered with `CSS.registerProperty`. The registration remains after the chart is destroyed, and takes precedence over any `@property` rule on the page for the same name.
-- `injectStyles` can't be changed after the chart is created. An update with a different value logs a warning and is ignored.
-
-Without `'unsafe-inline'`, the policy blocks `style="…"` attributes, including when using a nonce. Tooltip, overlay and crosshair label renderers must not return HTML with `style` attributes.
-
-When using React, the `style` prop of `AgCharts` renders as a `style="…"` attribute in server-rendered HTML, which the policy blocks. Style the chart's container with a CSS class instead.
+Without `'unsafe-inline'`, the policy also blocks `style="…"` attributes, even with a nonce. Renderers must not return HTML with `style` attributes. When server rendering with React, style the chart's container with a CSS class rather than the `style` prop.
 
 ### img-src
 
@@ -102,13 +90,11 @@ With default chart options, the minimal rule to load a chart is:
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
 ```
 
-With `injectStyles: false` and the AG Charts stylesheet loaded, the rule needs no `'unsafe-inline'`:
+With `injectStyles: false`, `'unsafe-inline'` isn't needed:
 
 ```html
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:" />
 ```
-
-Alternatively, use the `styleNonce` chart option with `style-src 'self' 'nonce-…'`.
 
 ## Security Vulnerability Testing
 
