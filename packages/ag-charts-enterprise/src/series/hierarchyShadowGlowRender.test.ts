@@ -343,6 +343,138 @@ describe('shadow and glow render (hierarchy series)', () => {
         });
     });
 
+    // A tile is drawn over the fill of its group, so its glow shows there whether or not the group glows too.
+    describe('the glow of a tile in a group that glows', () => {
+        const series = (tileGlow: object, groupGlow: object) => ({
+            ...treemap.base,
+            tile: { glow: tileGlow },
+            group: { glow: groupGlow },
+        });
+        /** The pixel in the fill of the group A, 3px to the left of its tile A1, with `hover` hovered if given. */
+        const pixel = async (tileGlow: object, groupGlow: object, hover?: string) => {
+            await create([series(tileGlow, groupGlow)], treemap.data, RENDER_OPTIONS);
+            if (hover != null) await hoverNode(chart(), nodeNamed(hover)(chart()));
+            return chartPixelAt(chart(), ...leftOf('A1'));
+        };
+
+        it.each([
+            ['at rest', undefined],
+            ['with its group hovered', 'A'],
+            ['with a tile of the other group hovered', 'B1'],
+        ])('is not cut by the footprint of its group %s', async (_name, hover) => {
+            expect(await pixel(RED, GLOW, hover)).toEqual(await pixel(RED, OFF, hover));
+        });
+
+        // The control: the glow of the tile reaches the pixel, so the equality above is that glow, shown over the group.
+        it.each([
+            ['at rest', undefined],
+            ['with its group hovered', 'A'],
+            ['with a tile of the other group hovered', 'B1'],
+        ])('reaches the fill of its group %s', async (_name, hover) => {
+            expect(await pixel(RED, OFF, hover)).not.toEqual(await pixel(OFF, OFF, hover));
+        });
+    });
+
+    // Hovering A1 casts the glows of its siblings A2 and A3 in the hovered layer, with that of A1.
+    describe('the glows of the siblings of a hovered tile or sector', () => {
+        const SIBLINGS = [
+            {
+                name: 'A',
+                children: [
+                    { name: 'A1', size: 10 },
+                    { name: 'A2', size: 8 },
+                    { name: 'A3', size: 5 },
+                ],
+            },
+            {
+                name: 'B',
+                children: [
+                    { name: 'B1', size: 12 },
+                    { name: 'B2', size: 9 },
+                ],
+            },
+        ];
+        /** An itemStyler that takes the glow off the node `name` alone. */
+        const withoutGlowOn = (name: string) => ({
+            itemStyler: ({ datum }: { datum?: { name?: string } }) =>
+                datum?.name === name ? { glow: { enabled: false } } : {},
+        });
+
+        /** The pixel that `pixelOf` gives with A1 hovered, the series `placement` set and the glow of the hovered A1. */
+        const pixel = async (
+            testCase: typeof treemap,
+            pixelOf: () => readonly [number, number],
+            placement: object,
+            glow: object
+        ) => {
+            await create([glowSeries(testCase, placement, { highlightedItem: { glow } })], SIBLINGS, RENDER_OPTIONS);
+            await hoverNode(chart(), nodeNamed('A1')(chart()));
+            return chartPixelAt(chart(), ...pixelOf());
+        };
+
+        /** The pixel 3px inside the tile A2, at the middle of the edge that it shares with A3, which is beside or below it. */
+        const insideA2BesideA3 = () => {
+            const a2 = nodeNamed('A2')(chart()).bbox!;
+            const a3 = nodeNamed('A3')(chart()).bbox!;
+            const [x, y] =
+                a3.x >= a2.x + a2.width
+                    ? [a2.x + a2.width - 3, Math.max(a2.y, a3.y) + Math.min(a2.height, a3.height) / 2]
+                    : [Math.max(a2.x, a3.x) + Math.min(a2.width, a3.width) / 2, a2.y + a2.height - 3];
+            return [x + padding.left, y + padding.top] as const;
+        };
+
+        /** The leaf sector `name` of the sunburst. */
+        const leaf = (name: string) => {
+            const node = nodeNamed(name)(chart());
+            return shapesOf(getSeriesAt(chart()).contentGroup, Sector).find((sector) => sector.datum === node)!;
+        };
+
+        /** The pixel at `offset` px beyond the inner radius of the sector `name`, `along` px of arc past the radius at `angle`. */
+        const sectorPixel = (name: string, angle: (sector: Sector) => number, offset: number, along: number) => {
+            const sector = leaf(name);
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(sector, sector.centerX, sector.centerY);
+            const radius = sector.innerRadius + offset;
+            const at = angle(sector) + along / radius;
+            return [canvasX + radius * Math.cos(at), canvasY + radius * Math.sin(at)] as const;
+        };
+
+        // Beyond the outer radius of the ring, 3px past the radius that A1 shares with A2: outside both, where both glows reach.
+        const beyondA1A2 = () =>
+            sectorPixel('A2', (s) => s.startAngle, leaf('A2').outerRadius - leaf('A2').innerRadius + 4, 3);
+
+        it('draws the glow of the hovered sector over that of the sector beside it', async () => {
+            expect(await pixel(sunburst, beyondA1A2, { glow: RED }, GLOW)).toEqual(BLUE);
+        });
+
+        // The control: the glow of the sector beside it reaches that pixel too.
+        it('has the glow of the sector beside the hovered one at that pixel', async () => {
+            expect(await pixel(sunburst, beyondA1A2, { glow: RED }, OFF)).toEqual([255, 0, 0, 255]);
+        });
+
+        // 3px inside A2 from the radius it shares with A3, halfway out: away from the glow of A1, and reached by that of A3.
+        const insideA2BesideA3Sector = () =>
+            sectorPixel('A2', (s) => s.endAngle, (leaf('A2').outerRadius - leaf('A2').innerRadius) / 2, -3);
+
+        describe.each([
+            ['a treemap', treemap, insideA2BesideA3],
+            ['a sunburst', sunburst, insideA2BesideA3Sector],
+        ])('in %s', (_name, testCase, pixelOf) => {
+            // As at rest, the glow of a node does not cover another that glows: A3's glow stays beneath the fill of A2.
+            it('does not cover a sibling that glows with the glow of another', async () => {
+                expect(await pixel(testCase, pixelOf, { glow: RED }, GLOW)).toEqual(
+                    await pixel(testCase, pixelOf, {}, GLOW)
+                );
+            });
+
+            // The control: the glow of A3 reaches that pixel, and covers A2 where A2 does not glow.
+            it('covers a sibling that does not glow with it', async () => {
+                expect(await pixel(testCase, pixelOf, { glow: RED, ...withoutGlowOn('A2') }, GLOW)).not.toEqual(
+                    await pixel(testCase, pixelOf, {}, GLOW)
+                );
+            });
+        });
+    });
+
     describe('the hovered tile or sector that glows, beside one that glows without being hovered', () => {
         // How the hovered node comes by its glow: through its itemStyler, as its neighbour does, or its highlight state alone.
         const WAYS = [

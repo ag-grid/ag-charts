@@ -903,7 +903,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
                 hoveredInPlace,
                 hoveredStyle != null &&
                     this.getNodeGlow(node, isLeaf, true, highlightedNode, hoveredStyle.glow) != null,
-                glowOnly
+                glowOnly,
+                !isLeaf
             );
             rect.glowOnly = glowOnly;
             if (glowOnly) rect.pointerEvents = PointerEvents.None;
