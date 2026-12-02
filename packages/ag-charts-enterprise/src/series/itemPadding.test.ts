@@ -126,6 +126,34 @@ const sunburstChart = (data: object[], series?: Record<string, unknown>): AgChar
 
 const TREEMAP_TILE = { label: { ...BOXED, minimumFontSize: 6 } };
 
+type RadialType = 'radial-bar' | 'radial-column' | 'nightingale';
+const RADIAL_TYPES: RadialType[] = ['radial-bar', 'radial-column', 'nightingale'];
+const radialData = [
+    { quarter: 'Q1', value: 60 },
+    { quarter: 'Q2', value: 85 },
+    { quarter: 'Q3', value: 40 },
+    { quarter: 'Q4', value: 70 },
+];
+const radialChart = (type: RadialType, series?: Record<string, unknown>): AgChartOptions => {
+    // A radial bar runs round the angle axis, where the other two stand on the radius axis.
+    const bar = type === 'radial-bar';
+    return {
+        data: radialData,
+        width: 400,
+        height: 400,
+        legend: { enabled: false },
+        series: [
+            {
+                type,
+                angleKey: bar ? 'value' : 'quarter',
+                radiusKey: bar ? 'quarter' : 'value',
+                label: { ...FITTED, enabled: true, formatter: () => LONG_TEXT },
+                ...series,
+            },
+        ],
+    };
+};
+
 const CASES: ItemPaddingCase[] = [
     {
         name: 'bar',
@@ -285,6 +313,10 @@ const CASES: ItemPaddingCase[] = [
             series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name', label: { ...BOXED }, ...padding }],
         }),
     },
+    ...RADIAL_TYPES.map((type) => ({
+        name: type,
+        options: (padding?: Record<string, unknown>) => radialChart(type, padding),
+    })),
     {
         name: 'scatter',
         options: (padding) =>
@@ -740,13 +772,6 @@ describe('itemPadding', () => {
                     series: [{ type: 'radar-line', angleKey: 'x', radiusKey: 'y', ...padding }],
                 }),
             },
-            ...(['radial-bar', 'radial-column', 'nightingale'] as const).map((type) => ({
-                name: type,
-                options: (padding: Record<string, unknown>): AgChartOptions => ({
-                    data: barData,
-                    series: [{ type, angleKey: 'x', radiusKey: 'y', label: { enabled: true }, ...padding }],
-                }),
-            })),
             {
                 name: 'sunburst',
                 options: (padding) => ({
@@ -929,6 +954,22 @@ describe('itemPadding', () => {
                 name: 'donut',
                 options: fromCase('donut', { strokes: ['black'], strokeWidth: 1 }),
                 states: { highlight: stateStrokes(depth).highlight },
+            },
+            // A radial bar draws its stroke inside its sector; the other two centre theirs on the outline.
+            {
+                name: 'radial-bar',
+                options: fromCase('radial-bar', { stroke: 'black', strokeWidth: 1 }),
+                states: stateStrokes(depth),
+            },
+            {
+                name: 'radial-column',
+                options: fromCase('radial-column', { stroke: 'black', strokeWidth: 2 }),
+                states: stateStrokes(2 * depth),
+            },
+            {
+                name: 'nightingale',
+                options: fromCase('nightingale', { stroke: 'black', strokeWidth: 2 }),
+                states: { highlight: stateStrokes(2 * depth).highlight },
             },
             {
                 name: 'sunburst',

@@ -6,6 +6,7 @@ import {
     InsetMaskFitRegion,
     ReusableInsetRegion,
     insetFitRegion,
+    orientedRectFitRegion,
     probedFitRegion,
     regionTextCapacity,
     regionWidthAt,
@@ -57,6 +58,29 @@ describe('trapezoidFitRegion', () => {
     test('measures a band by its narrow end, which is the part the text has to pass through', () => {
         const region = trapezoidFitRegion(stage(), 50);
         expect(regionWidthAt(region, -50, 50)).toBe(regionWidthAt(region, -50, -50));
+    });
+});
+
+describe('orientedRectFitRegion', () => {
+    test('spans the rect along its length when it lies flat, and across its width when it stands up', () => {
+        const flat = orientedRectFitRegion(50, 10, 0);
+        expect(regionWidthAt(flat, -10, 10)).toBeCloseTo(100);
+        expect(flat.extentAbove).toBeCloseTo(10);
+        const upright = orientedRectFitRegion(50, 10, Math.PI / 2);
+        expect(regionWidthAt(upright, -50, 50)).toBeCloseTo(20);
+        expect(upright.extentBelow).toBeCloseTo(50);
+    });
+
+    test('measures a band of a turned rect by its narrow end', () => {
+        // A square turned 45 degrees is a diamond 20√2 across at its middle, narrowing by 2px per px off it.
+        const diamond = orientedRectFitRegion(10, 10, Math.PI / 4);
+        expect(diamond.extentAbove).toBeCloseTo(10 * Math.SQRT2);
+        expect(regionWidthAt(diamond, 0, 0)).toBeCloseTo(20 * Math.SQRT2);
+        expect(regionWidthAt(diamond, -5, 5)).toBeCloseTo(20 * Math.SQRT2 - 10);
+    });
+
+    test('has no room in a band beyond the rect', () => {
+        expect(regionWidthAt(orientedRectFitRegion(50, 10, 0), 5, 15)).toBe(0);
     });
 });
 

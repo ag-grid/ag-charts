@@ -2,11 +2,14 @@ import { _ModuleSupport } from 'ag-charts-community';
 import {
     ChartAxisDirection,
     type DynamicContext,
+    type LabelObstacle,
     type NormalisedRadialColumnSeriesOwnOptions,
+    type PolarLabelDatum,
     RadialColumnShape,
     getRadialColumnWidth,
 } from 'ag-charts-core';
 
+import { type RadialLabelSolve, radialColumnLabelDatum } from '../util/radialLabels';
 import type { RadialColumnNodeDatum } from './radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from './radialColumnSeriesBase';
 import { prepareRadialColumnAnimationFunctions, resetRadialColumnSelectionFn } from './radialColumnUtil';
@@ -59,6 +62,50 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
             node.axisInnerRadius = datum.axisInnerRadius;
             node.axisOuterRadius = datum.axisOuterRadius;
         }
+    }
+
+    getLabelObstacles(): LabelObstacle[] {
+        const { centerX, centerY } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (const { innerRadius, outerRadius, midAngle, columnWidth, datumIndex } of this.nodeData) {
+            const midRadius = (innerRadius + outerRadius) / 2;
+            const cos = Math.cos(midAngle);
+            const sin = Math.sin(midAngle);
+            const halfLength = Math.abs(outerRadius - innerRadius) / 2;
+            const halfWidth = columnWidth / 2;
+            const halfBoxWidth = halfLength * Math.abs(cos) + halfWidth * Math.abs(sin);
+            const halfBoxHeight = halfLength * Math.abs(sin) + halfWidth * Math.abs(cos);
+            const cx = centerX + cos * midRadius;
+            const cy = centerY + sin * midRadius;
+            obstacles.push({
+                kind: 'orientedRect',
+                box: {
+                    x: cx - halfBoxWidth,
+                    y: cy - halfBoxHeight,
+                    width: 2 * halfBoxWidth,
+                    height: 2 * halfBoxHeight,
+                },
+                rect: { cx, cy, halfWidth: halfLength, halfHeight: halfWidth, cos, sin },
+                category: 'shape',
+                sourceId: this.id,
+                entityIndex: datumIndex,
+            });
+        }
+        return obstacles;
+    }
+
+    protected override itemLabelDatum(
+        solve: RadialLabelSolve,
+        label: PolarLabelDatum,
+        datum: RadialColumnNodeDatum,
+        inset: number
+    ) {
+        const { centerX, centerY } = this;
+        return radialColumnLabelDatum(solve, label, datum.datumIndex, datum, inset, centerX, centerY);
+    }
+
+    protected override keepsPlacedLabelRooms() {
+        return true;
     }
 
     protected override getColumnWidth(startAngle: number, endAngle: number) {

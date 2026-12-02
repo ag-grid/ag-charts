@@ -53,6 +53,7 @@ import {
     type OrientedRect,
     orientedRectOverlapsBox,
     orientedRectOverlapsCircle,
+    orientedRectSpans,
     orientedRectsOverlap,
     writeOrientedRect,
 } from './orientedRect';
@@ -1069,6 +1070,17 @@ function isForeignShape(o: LabelObstacle, category: ObstacleCategory): boolean {
     return o.stackId == null || o.stackId !== candidateStackId;
 }
 
+/** True when `o` is the candidate's own sector or column, whose outline the own-box test cannot excuse. */
+function isOwnOutlinedShape(o: LabelObstacle, category: ObstacleCategory): boolean {
+    return (
+        o.kind !== 'rect' &&
+        category === 'shape' &&
+        o.entityIndex != null &&
+        o.entityIndex === candidateEntityIndex &&
+        o.sourceId === candidateSourceId
+    );
+}
+
 function matchOwnShape(o: LabelObstacle): boolean {
     if (o.kind !== 'rect' || (o.category ?? 'shape') !== 'shape') return false;
     if (o.entityIndex !== candidateEntityIndex || o.sourceId !== candidateSourceId) return false;
@@ -1164,6 +1176,8 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     ) {
         return true;
     }
+
+    if (isOwnOutlinedShape(o, category)) return true;
 
     // Another datum's bar blocks wherever it shows; the own bar hides it only where painted over it.
     if (isForeignShape(o, category)) {
@@ -1291,10 +1305,18 @@ function sideRetreats(pin: number, isMinEdge: boolean): boolean {
     return pin === 0 || pin > 0 !== isMinEdge;
 }
 
-/** A marker's real width at the label, so the label never retreats from box corners the marker leaves empty. */
+/** An obstacle's real extent at the label, so the label never retreats from box corners the obstacle leaves empty. */
 function writeObstacleSpans(o: LabelObstacle, left: number, top: number, right: number, bottom: number) {
     if (o.kind === 'markerOutline') {
         markerOutlineSpans(obstacleSpanX, obstacleSpanY, o.outline, left, top, right, bottom);
+        return;
+    }
+    if (o.kind === 'orientedRect') {
+        orientedRectSpans(obstacleSpanX, obstacleSpanY, o.rect, left, top, right, bottom);
+        return;
+    }
+    if (o.kind === 'custom') {
+        probeObstacleSpans(o, left, top, right, bottom);
         return;
     }
     if (o.kind !== 'circle') {
@@ -1312,6 +1334,68 @@ function writeObstacleSpans(o: LabelObstacle, left: number, top: number, right: 
     const halfHeight = Math.sqrt(Math.max(0, o.r * o.r - dx * dx));
     obstacleSpanY.min = o.cy - halfHeight;
     obstacleSpanY.max = o.cy + halfHeight;
+}
+
+// Finest retreat the probe resolves; the shrunk box is re-tested against the obstacle either way.
+const PROBE_PRECISION = 1 / 16;
+// OPTIMIZATION: scratch for the trimmed boxes the probe tests.
+const probeBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+/**
+ * Spans for a custom obstacle, such as a neighbouring sector, whose box overstates its outline: from the least
+ * retreat of each side that clears its own overlap test. A side no retreat clears gets the whole extent.
+ */
+function probeObstacleSpans(
+    o: Extract<LabelObstacle, { kind: 'custom' }>,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number
+) {
+    obstacleSpanX.max = left + clearingRetreat(o, 'left', left, top, right, bottom);
+    obstacleSpanX.min = right - clearingRetreat(o, 'right', left, top, right, bottom);
+    obstacleSpanY.max = top + clearingRetreat(o, 'top', left, top, right, bottom);
+    obstacleSpanY.min = bottom - clearingRetreat(o, 'bottom', left, top, right, bottom);
+}
+
+/** Binary search over a retreat of `side`: trimming a box never adds overlap, so the clear retreats are contiguous. */
+function clearingRetreat(
+    o: Extract<LabelObstacle, { kind: 'custom' }>,
+    side: RetreatSide,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number
+): number {
+    const extent = side === 'left' || side === 'right' ? right - left : bottom - top;
+    let clear = extent - PROBE_PRECISION;
+    if (clear <= 0 || overlapsTrimmed(o, side, clear, left, top, right, bottom)) return extent;
+    let blocked = 0;
+    while (clear - blocked > PROBE_PRECISION) {
+        const mid = (blocked + clear) / 2;
+        if (overlapsTrimmed(o, side, mid, left, top, right, bottom)) {
+            blocked = mid;
+        } else {
+            clear = mid;
+        }
+    }
+    return clear;
+}
+
+function overlapsTrimmed(
+    o: Extract<LabelObstacle, { kind: 'custom' }>,
+    side: RetreatSide,
+    retreat: number,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number
+): boolean {
+    probeBox.x = side === 'left' ? left + retreat : left;
+    probeBox.y = side === 'top' ? top + retreat : top;
+    probeBox.width = right - left - (side === 'left' || side === 'right' ? retreat : 0);
+    probeBox.height = bottom - top - (side === 'top' || side === 'bottom' ? retreat : 0);
+    return o.overlaps(probeBox);
 }
 
 /**

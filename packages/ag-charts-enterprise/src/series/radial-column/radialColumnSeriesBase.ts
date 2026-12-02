@@ -7,10 +7,12 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
+    type ItemLabelInsets,
     type Normalised,
     type NormalisedRadialColumnSeriesBaseOwnOptions,
     type PlacedLabel,
     type Point,
+    type PointLabelDatum,
     type PolarLabelDatum,
     type RadialColumnShape,
     type RequireOptional,
@@ -18,11 +20,11 @@ import {
     type Selection,
     isDefined,
     isGradientFill,
+    itemLabelInset,
     maxValue,
     minValue,
     normalizeAngle360,
     placedPolarLabel,
-    polarLabelData,
     withoutCasts,
     writePlacedPolarLabels,
     zeroLike,
@@ -31,6 +33,7 @@ import type { NormalisedLineDash } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
+import { type RadialLabelSolve, resolveRadialLabelSolve } from '../util/radialLabels';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
 
 const {
@@ -51,7 +54,6 @@ const {
     SeriesNodePickMode,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -471,6 +473,8 @@ export abstract class RadialColumnSeriesBase<
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        drawnStyles?.clear();
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -511,6 +515,7 @@ export abstract class RadialColumnSeriesBase<
                 node.zIndex = bringToFront ? 1 : 0;
 
                 const style = nodeDatum.style ?? contextNodeData.styles[highlightState];
+                drawnStyles?.set(nodeDatum.datumIndex, style);
 
                 const fill = style.fill;
                 const itemBounds = isGradientFill(fill) && fill.bounds === 'item';
@@ -587,15 +592,51 @@ export abstract class RadialColumnSeriesBase<
     }
 
     override getLabelData() {
-        const { label } = this.options;
+        const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
+        // Both shapes draw their stroke centred on the outline.
+        const inset = itemLabelInset(itemPadding, stroke, strokeWidth, true);
+        const insets = this.labelItemInsets();
+        const data: PointLabelDatum[] = [];
+        for (const datum of this.nodeData) {
+            if (datum.label != null) data.push(this.itemLabelDatum(solve, datum.label, datum, inset, insets));
+        }
+        return data;
+    }
+
+    /** The label solve input for `label`, fitted to its item held `inset` from the item's edges. */
+    protected abstract itemLabelDatum(
+        solve: RadialLabelSolve,
+        label: PolarLabelDatum,
+        datum: RadialColumnNodeDatum,
+        inset: number,
+        insets: ItemLabelInsets | undefined
+    ): PointLabelDatum;
+
+    /** Whether each label keeps the room the solve placed it in, rather than one built before the solve. */
+    protected abstract keepsPlacedLabelRooms(): boolean;
+
+    private labelItemInsets() {
+        const { itemPadding, stroke, strokeWidth } = this.options;
+        return this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth, true);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
-        writePlacedPolarLabels(this.nodeData, placed);
+        writePlacedPolarLabels(
+            this.nodeData,
+            placed,
+            this.keepsPlacedLabelRooms() ? this.labelItemInsets() : undefined
+        );
         this.updateLabels();
+    }
+
+    drawnItemStroke(datum: RadialColumnNodeDatum, isHighlight: boolean) {
+        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     protected abstract getColumnTransitionFunctions(): {

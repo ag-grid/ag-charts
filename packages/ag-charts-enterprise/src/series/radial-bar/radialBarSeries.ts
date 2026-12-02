@@ -13,6 +13,7 @@ import {
     type Normalised,
     type NormalisedRadialBarSeriesOwnOptions,
     type Point,
+    type PointLabelDatum,
     type PolarLabelDatum,
     type RequireOptional,
     Sector,
@@ -20,10 +21,10 @@ import {
     angleBetween,
     isDefined,
     isGradientFill,
+    itemLabelInset,
     maxValue,
     minValue,
     placedPolarLabel,
-    polarLabelData,
     polarSectorObstacles,
     withoutCasts,
     writePlacedPolarLabels,
@@ -35,6 +36,7 @@ import type { AgNumericValue, CssColor } from 'ag-charts-types';
 import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxis';
 import { readDatum } from '../../utils/datum';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
+import { forwardSector, radialSectorLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
 import { prepareRadialBarSeriesAnimationFunctions, resetRadialBarSelectionsFn } from './radialBarUtil';
 
@@ -55,7 +57,6 @@ const {
     createDatumId,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -424,6 +425,8 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
+        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
+        drawnStyles?.clear();
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -464,6 +467,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                 }
 
                 const style = nodeDatum.style ?? contextNodeData.styles[highlightState];
+                drawnStyles?.set(nodeDatum.datumIndex, style);
 
                 const cornerRadius = style.cornerRadius;
 
@@ -554,15 +558,36 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     }
 
     override getLabelData() {
-        const { label } = this.options;
+        const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
+        const inset = itemLabelInset(itemPadding, stroke, strokeWidth);
+        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth);
+        const { centerX, centerY } = this;
+        const data: PointLabelDatum[] = [];
+        for (const { label: labelDatum, clipSector, datumIndex } of this.nodeData) {
+            if (labelDatum == null) continue;
+            const { startAngle, endAngle, innerRadius, outerRadius } = clipSector;
+            const sector = forwardSector(startAngle, endAngle, innerRadius, outerRadius);
+            data.push(radialSectorLabelDatum(solve, labelDatum, datumIndex, sector, inset, insets, centerX, centerY));
+        }
+        return data;
     }
 
     getLabelObstacles() {
-        const sectors = this.nodeData.map(({ clipSector }) => clipSector);
-        return polarSectorObstacles(sectors, this.centerX, this.centerY);
+        const sectors = this.nodeData.map(({ clipSector, datumIndex }) => {
+            const { startAngle, endAngle, innerRadius, outerRadius } = clipSector;
+            return { startAngle, endAngle, innerRadius, outerRadius, datumIndex };
+        });
+        return polarSectorObstacles(sectors, this.centerX, this.centerY, this.id);
+    }
+
+    drawnItemStroke(datum: RadialBarNodeDatum, isHighlight: boolean) {
+        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    }
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {

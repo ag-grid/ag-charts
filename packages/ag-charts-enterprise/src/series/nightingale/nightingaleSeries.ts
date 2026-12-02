@@ -1,7 +1,9 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type DynamicContext,
+    type ItemLabelInsets,
     type NormalisedNightingaleSeriesOwnOptions,
+    type PolarLabelDatum,
     Sector,
     SectorBox,
     SectorGlowRing,
@@ -14,6 +16,7 @@ import type { Selection } from 'ag-charts-core';
 
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from '../radial-column/radialColumnSeriesBase';
+import { type RadialLabelSolve, forwardSector, radialSectorLabelDatum } from '../util/radialLabels';
 import {
     getInnerRadius,
     getOuterRadius,
@@ -103,9 +106,27 @@ export class NightingaleSeries extends RadialColumnSeriesBase<
                 endAngle: datum.endAngle,
                 innerRadius: Math.min(clipInnerRadius, clipOuterRadius),
                 outerRadius: Math.max(clipInnerRadius, clipOuterRadius),
+                datumIndex: datum.datumIndex,
             };
         });
-        return polarSectorObstacles(sectors, this.centerX, this.centerY);
+        return polarSectorObstacles(sectors, this.centerX, this.centerY, this.id);
+    }
+
+    protected override itemLabelDatum(
+        solve: RadialLabelSolve,
+        label: PolarLabelDatum,
+        datum: RadialColumnNodeDatum,
+        inset: number,
+        insets: ItemLabelInsets | undefined
+    ) {
+        const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
+        const sector = forwardSector(datum.startAngle, datum.endAngle, clipInnerRadius, clipOuterRadius);
+        const { centerX, centerY } = this;
+        return radialSectorLabelDatum(solve, label, datum.datumIndex, sector, inset, insets, centerX, centerY);
+    }
+
+    protected override keepsPlacedLabelRooms() {
+        return false;
     }
 
     protected override getColumnTransitionFunctions() {

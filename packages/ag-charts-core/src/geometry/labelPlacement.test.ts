@@ -3595,6 +3595,33 @@ describe('placeLabels obstacle-driven shrink', () => {
         expect(placeOne(shrinkableLabel(), [diamond]).text).toBe('WWW…');
     });
 
+    it('measures a custom obstacle by its own overlap test, not by its box', () => {
+        const reach = TOP_BOX.x + TOP_BOX.width - 9;
+        // Its box covers the whole label, which no retreat could clear; its outline reaches only 9px in.
+        const wedge: LabelObstacle = {
+            kind: 'custom',
+            box: { x: 0, y: 0, width: 400, height: 400 },
+            overlaps: (box) => box.x + box.width > reach && boxCollides(TOP_BOX, box.x, box.y, box.width, box.height),
+            category: 'label',
+        };
+        expect(placeOne(shrinkableLabel(), [wedge]).text).toBe('WWW…');
+    });
+
+    it('measures an oriented rect at its true width across the label, not by its box', () => {
+        const cx = TOP_BOX.x + TOP_BOX.width + 10;
+        const cy = TOP_BOX.y + TOP_BOX.height + 10;
+        const halfSide = 30 / Math.SQRT2;
+        const diamond: LabelObstacle = {
+            kind: 'orientedRect',
+            rect: { cx, cy, halfWidth: halfSide, halfHeight: halfSide, cos: Math.SQRT1_2, sin: Math.SQRT1_2 },
+            box: { x: cx - 30, y: cy - 30, width: 60, height: 60 },
+            category: 'label',
+        };
+        // Its box intrudes 20px into the label and would leave 'WW…'; the rotated square is 10px in at the
+        // label's bottom edge.
+        expect(placeOne(shrinkableLabel(), [diamond]).text).toBe('WWW…');
+    });
+
     // A label clipping the edge of a shape far larger than itself must give up the overlap, not the whole
     // box: the retreat that would clear the shape's far side is no retreat the label can afford.
     it('shrinks off the near edge of an obstacle wider than the label', () => {

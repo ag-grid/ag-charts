@@ -2468,8 +2468,8 @@ export class DonutSeries extends PolarSeries<
                     this.getHighlightStyle(isDatumHighlighted, datum.datumIndex, undefined, legendItemValues).opacity ??
                     1;
                 text.text = label.fittedText ?? label.text;
-                text.x = label.placedX ?? label.x;
-                text.y = label.placedY ?? label.y;
+                text.x = label.x + (label.offsetX ?? 0);
+                text.y = label.y + (label.offsetY ?? 0);
                 text.setFont(fontWithSize(style, label.fittedFontSize));
                 text.setAlign(label);
                 text.setBoxing(style);

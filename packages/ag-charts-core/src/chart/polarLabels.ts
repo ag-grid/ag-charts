@@ -1,6 +1,7 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
-import { keepItemLabelShrink } from '../geometry/itemLabelRefit';
+import type { BoxBounds } from '../geometry/boxBounds';
+import { type ItemLabelInsets, keepItemLabelShrink, keepPlacedItemLabelRoom } from '../geometry/itemLabelRefit';
 import type { ItemLabelSource } from '../geometry/itemPadding';
 import {
     type CandidateFitTarget,
@@ -27,16 +28,27 @@ export interface PolarLabelDatum {
     readonly textBaseline: CanvasTextBaseline;
     fittedText?: NormalisedTextOrSegments;
     fittedFontSize?: number;
-    /** Where the solve drew the label, relative to the series centre. */
-    placedX?: number;
-    placedY?: number;
+    /** How far the solve moved the label from `(x, y)` to draw it. */
+    offsetX?: number;
+    offsetY?: number;
     placed?: boolean;
     /** The room the label was fitted into inside its item, kept while a state can restroke the item. */
     itemRoom?: ItemLabelSource;
 }
 
+/** How a polar label collides, from its series' `collision` options, and the item it sits in. */
+export interface PolarLabelCollision {
+    readonly avoid: LabelAvoidance;
+    readonly alwaysShow: boolean;
+    readonly threshold?: number;
+    /** The datum whose sector or column holds the label, which it never avoids. */
+    readonly entityIndex: number;
+    /** The series area, when the label must stay inside it. */
+    readonly region?: BoxBounds;
+}
+
 /** The room a fitted polar label fits to, or the placer that fits and positions it. */
-export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'place'>;
+export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'shape' | 'place'>;
 
 export interface PolarLabelStyle {
     readonly font: FontOptions;
@@ -75,7 +87,10 @@ export function polarLabelData(
     return data;
 }
 
-/** Label solve input for one label drawn at `(centreX, centreY)` plus its own offset; `fit` overrides the style's. */
+/**
+ * Label solve input for one label drawn at `(centreX, centreY)` plus its own offset; `fit` overrides the style's.
+ * Without a `collision` the label holds its position and avoids nothing.
+ */
 export function polarLabelDatum(
     label: PolarLabelDatum,
     style: PolarLabelStyle,
@@ -83,7 +98,8 @@ export function polarLabelDatum(
     centreY: number,
     point?: Readonly<SizedPoint>,
     fitTarget?: PolarFitTarget,
-    fit?: LabelFitDescriptor
+    fit?: LabelFitDescriptor,
+    collision?: PolarLabelCollision
 ): PointLabelDatum {
     const { font, boxPadding: padding } = style;
     const { text, textAlign, textBaseline } = label;
@@ -96,7 +112,7 @@ export function polarLabelDatum(
         height: glyph.height + padding.top + padding.bottom,
     };
     const labelFit = fit ?? style.fit?.(text);
-    const fitTo = labelFit && { container: fitTarget?.container, place: fitTarget?.place, anchor, padding };
+    const fitTo = labelFit && { ...fitTarget, anchor, padding };
     const datum: PolarPointLabelDatum = {
         target: label,
         point: { x: centreX + (point?.x ?? label.x), y: centreY + (point?.y ?? label.y), size: point?.size ?? 0 },
@@ -104,18 +120,29 @@ export function polarLabelDatum(
         fit: labelFit,
         anchor: undefined,
         placement: undefined,
-        avoid: FIXED_LABEL_COLLISIONS,
-        // A never-drop fit refuses a bare ellipsis, which a fixed label should still draw.
-        neverDrop: labelFit == null,
-        positionedCandidates: [{ box, unbounded: true, fitTo }],
+        avoid: collision?.avoid ?? FIXED_LABEL_COLLISIONS,
+        alwaysShow: collision?.alwaysShow,
+        threshold: collision?.threshold,
+        entityIndex: collision?.entityIndex,
+        // A never-drop fit refuses a bare ellipsis, which a kept label should still draw.
+        neverDrop: labelFit == null && (collision?.alwaysShow ?? true),
+        positionedCandidates: [
+            collision?.region == null
+                ? { box, unbounded: true, fitTo }
+                : { box, region: collision.region, flushToRegion: false, fitTo },
+        ],
     };
     return datum;
 }
 
-/** Records on each label whether the solve kept it, and the text and size it was fitted at. */
+/**
+ * Records on each label whether the solve kept it, and the text and size it was fitted at. With `insets`, each
+ * label fitted to its item's shape keeps the room it was placed in; otherwise a room built before the solve is kept.
+ */
 export function writePlacedPolarLabels(
     nodeData: Iterable<{ readonly label?: PolarLabelDatum }>,
-    placed: readonly PlacedLabel<unknown>[]
+    placed: readonly PlacedLabel<unknown>[],
+    insets?: ItemLabelInsets
 ) {
     for (const { label } of nodeData) {
         if (label != null) label.placed = false;
@@ -125,11 +152,15 @@ export function writePlacedPolarLabels(
         if (!isPolarPointLabelDatum(datum)) continue;
         const { target } = datum;
         target.placed = true;
-        if (target.itemRoom != null) keepItemLabelShrink(target.itemRoom, label);
+        if (insets != null) {
+            keepPlacedItemLabelRoom(target, insets, datum.fit, label, 0);
+        } else if (target.itemRoom != null) {
+            keepItemLabelShrink(target.itemRoom, label);
+        }
         target.fittedText = datum.fit == null ? undefined : text;
         target.fittedFontSize = fontSize;
-        target.placedX = target.x + offsetX;
-        target.placedY = target.y + offsetY;
+        target.offsetX = offsetX;
+        target.offsetY = offsetY;
     }
 }
 
@@ -148,11 +179,12 @@ export function polarLabelsBBox(
     return BBox.merge(placed.map(({ x, y, width, height }) => new BBox(x - centreX, y - centreY, width, height)));
 }
 
-/** Centre-relative sectors as `shape` obstacles in the label solve's space. */
+/** Centre-relative sectors as `shape` obstacles in the label solve's space, each owned by its `datumIndex` when given. */
 export function polarSectorObstacles(
-    sectors: Iterable<SectorBoundaries>,
+    sectors: Iterable<SectorBoundaries & { readonly datumIndex?: number }>,
     centreX: number,
-    centreY: number
+    centreY: number,
+    sourceId?: string
 ): LabelObstacle[] {
     const obstacles: LabelObstacle[] = [];
     for (const sector of sectors) {
@@ -163,6 +195,8 @@ export function polarSectorObstacles(
             overlaps: ({ x, y, width, height }) =>
                 boxOverlapsSector({ x: x - centreX, y: y - centreY, width, height }, sector),
             category: 'shape',
+            sourceId,
+            entityIndex: sector.datumIndex,
         });
     }
     return obstacles;
