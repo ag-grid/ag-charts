@@ -71,7 +71,20 @@ export const MapShapeSeriesModule: SeriesModuleDefinition<AgMapShapeSeriesOption
                     SERIES_GLOW_BUCKETS
                 )
             ),
-            selection: SERIES_SELECTION_THEME,
+            selection: {
+                ...SERIES_SELECTION_THEME,
+                selectedItem: {
+                    ...SERIES_SELECTION_THEME.selectedItem,
+                    // The resting stroke is the chart background; a colour scale's fills have no palette shade to take.
+                    stroke: {
+                        $if: [
+                            { $or: [{ $isUserOption: '../../stroke' }, { $path: '../../colorKey' }] },
+                            { $path: '../../stroke' },
+                            { $mapPalette: 'stroke' },
+                        ],
+                    },
+                },
+            },
         },
         tooltip: {
             range: 'exact',
