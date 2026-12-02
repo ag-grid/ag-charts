@@ -81,7 +81,7 @@ import {
     resetAxisLineSelectionFn,
 } from './axisUtil';
 import { generateTicks, labelAlongExtent } from './generateTicks';
-import { isLabelFitEnabled } from './generateTicksUtils';
+import { type RoomDemand, createRoomDemand, isLabelFitEnabled, roomDemandMet } from './generateTicksUtils';
 
 type AxisAnimationState = 'empty' | 'ready';
 type AxisAnimationEvent = { reset: undefined; resize: undefined; update: FromToDiff };
@@ -100,6 +100,8 @@ interface GeneratedTicks {
     labels: LabelNodeDatum[];
     spacing: number;
     state: CartesianLayoutState;
+    /** Set when no label or scrollbar was limited by the room across the axis. */
+    roomDemand?: { labels: RoomDemand; scrollbarExtent: number | undefined };
 }
 
 export type GridLineStyleTickDatum = Pick<TickDatum, 'index' | 'tickId' | 'translation'>;
@@ -417,6 +419,7 @@ export abstract class CartesianAxis<
         const { interval, reverse } = this.options;
         const labelTextAlign = this.resolveLabelTextAlign(label.textAlign);
 
+        const roomDemand = createRoomDemand();
         const tickGenerationResult = generateTicks({
             label,
             parallel: this.parallel,
@@ -438,6 +441,7 @@ export abstract class CartesianAxis<
             sizeLimit: this.chartLayout?.sizeLimit,
             alongBounds: this.chartLayout?.alongBounds,
             labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
+            roomDemand,
             labelStyle:
                 isLabelFitEnabled(label) && label.itemStyler != null
                     ? (value, formattedValue) => ({
@@ -538,19 +542,51 @@ export abstract class CartesianAxis<
 
         this.alignLabelBands(ticks, labels, tickGenerationResult);
 
+        const direction = this.position === 'bottom' || this.position === 'right' ? -1 : 1;
+        const { gridLines, gridFills } = this.calculateGrid(ticks);
+        const tickLines = this.calculateTickLines(ticks, direction, scrollbarThickness);
+        const { bbox, spacing, labelThickness } = this.measureAxisLayout(
+            tickDomain,
+            ticks,
+            labels,
+            scrollbar,
+            scrollbarThickness
+        );
+        const state = this.captureLayoutState();
+        const scrollbarExtent = this.outerScrollbarExtent(scrollbar, labelThickness);
+        const layout: GeneratedTicks = {
+            ticks,
+            gridLines,
+            gridFills,
+            tickLines,
+            labels,
+            spacing,
+            state,
+            roomDemand:
+                roomDemand.roomLimited || !this.outerScrollbarFits(scrollbar, scrollbarExtent)
+                    ? undefined
+                    : { labels: roomDemand, scrollbarExtent },
+        };
+
+        return { ticks: rawTicks, rawTickCount, tickDomain, niceDomain, fractionDigits, timeInterval, bbox, layout };
+    }
+
+    private calculateGrid(ticks: GridLineStyleTickDatum[]) {
         const { position, gridPadding, gridLength } = this;
         const direction = position === 'bottom' || position === 'right' ? -1 : 1;
         const p1 = direction * gridPadding;
         const p2 = direction * (gridLength + gridPadding);
+        return { gridLines: this.calculateGridLines(ticks, p1, p2), gridFills: this.calculateGridFills(ticks, p1, p2) };
+    }
 
-        const gridLines = this.calculateGridLines(ticks, p1, p2);
-        const gridFills = this.calculateGridFills(ticks, p1, p2);
-        const tickLines = this.calculateTickLines(ticks, direction, scrollbarThickness);
-        const { bbox, spacing } = this.measureAxisLayout(tickDomain, ticks, labels, scrollbar, scrollbarThickness);
-        const state = this.captureLayoutState();
-        const layout: GeneratedTicks = { ticks, gridLines, gridFills, tickLines, labels, spacing, state };
-
-        return { ticks: rawTicks, rawTickCount, tickDomain, niceDomain, fractionDigits, timeInterval, bbox, layout };
+    protected override reuseTickLayoutForRoom(layout: GeneratedTicks): GeneratedTicks | undefined {
+        const { roomDemand } = layout;
+        if (roomDemand == null) return;
+        const scrollbar = this.chartLayout?.scrollbars?.[this.id];
+        const room = this.getLabelRoom(scrollbar, this.getScrollbarThickness(scrollbar));
+        if (!roomDemandMet(roomDemand.labels, room)) return;
+        if (!this.outerScrollbarFits(scrollbar, roomDemand.scrollbarExtent)) return;
+        return { ...layout, ...this.calculateGrid(layout.ticks) };
     }
 
     private captureLayoutState(): CartesianLayoutState {
@@ -879,13 +915,25 @@ export abstract class CartesianAxis<
             return { ...scrollbar, offset };
         }
 
-        // Keep the track within the axis width granted by the chart, but never inside the series area.
-        const maxThickness = (this.chartLayout?.sizeLimit ?? Infinity) + this.options.label.spacing;
         const naturalExtent = labelThickness + scrollbar.spacing + scrollbar.thickness;
-        const extent = Math.min(naturalExtent, Math.max(maxThickness, scrollbar.thickness));
+        const extent = Math.min(naturalExtent, this.maxOuterScrollbarExtent(scrollbar));
         const offset = direction === 1 ? extent - scrollbar.thickness : -extent;
 
         return { ...scrollbar, offset };
+    }
+
+    /** Keeps the track within the axis width granted by the chart, but never inside the series area. */
+    private maxOuterScrollbarExtent(scrollbar: ScrollbarLayout) {
+        return Math.max((this.chartLayout?.sizeLimit ?? Infinity) + this.options.label.spacing, scrollbar.thickness);
+    }
+
+    private outerScrollbarExtent(scrollbar: ScrollbarLayout | undefined, labelThickness: number) {
+        if (scrollbar == null || scrollbar.placement === 'inner') return;
+        return labelThickness + scrollbar.spacing + scrollbar.thickness;
+    }
+
+    private outerScrollbarFits(scrollbar: ScrollbarLayout | undefined, extent: number | undefined) {
+        return scrollbar == null || extent == null || extent <= this.maxOuterScrollbarExtent(scrollbar);
     }
 
     protected applyScrollbarLayout(
@@ -1022,7 +1070,7 @@ export abstract class CartesianAxis<
         }
 
         const bbox = BBox.merge(boxes);
-        return { bbox, spacing };
+        return { bbox, spacing, labelThickness };
     }
 
     isTitleAtEdge() {

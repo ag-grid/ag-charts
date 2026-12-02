@@ -182,6 +182,7 @@ interface TickLayoutCache<D, TickLayoutMeta> {
     visibleRange: [number, number];
     initialPrimaryTickCount: AxisPrimaryTickCount | undefined;
     chartLayoutKey: string;
+    sizeLimit: number | undefined;
     tickLayout: TickLayout<D, TickLayoutMeta>;
 }
 
@@ -222,10 +223,19 @@ function tickLayoutCacheValid<D, TickLayoutMeta>(
         a.visibleRange[0] === b.visibleRange[0] &&
         a.visibleRange[1] === b.visibleRange[1] &&
         a.chartLayoutKey === b.chartLayoutKey &&
+        a.sizeLimit === b.sizeLimit &&
         a.initialPrimaryTickCount?.unzoomed === b.initialPrimaryTickCount?.unzoomed &&
         a.initialPrimaryTickCount?.zoomed === b.initialPrimaryTickCount?.zoomed &&
         (a.domain === b.domain || arraysEqual(a.domain, b.domain))
     );
+}
+
+/** Whether `a` differs from `b` only in the room a resize changes: the grid length and the axis size limit. */
+function tickLayoutCacheValidForRoom<D, TickLayoutMeta>(
+    a: TickLayoutCache<D, TickLayoutMeta>,
+    b: TickLayoutCacheKey<D, TickLayoutMeta>
+): boolean {
+    return tickLayoutCacheValid(a, { ...b, gridLength: a.gridLength, sizeLimit: a.sizeLimit });
 }
 
 function computeBand<D, I>(
@@ -836,7 +846,11 @@ export abstract class Axis<
 
     protected chartLayout?: ChartLayout;
     private unzoomedTickLayoutCache: TickLayoutCache<D, TickLayoutMeta> | undefined;
-    calculateDomain(initialPrimaryTickCount?: AxisPrimaryTickCount, chartLayoutKey: string = 'none') {
+    calculateDomain(
+        initialPrimaryTickCount?: AxisPrimaryTickCount,
+        chartLayoutKey: string = 'none',
+        sizeLimit?: number
+    ) {
         const {
             dataDomain: { domain },
             scale,
@@ -862,17 +876,20 @@ export abstract class Axis<
             visibleRange,
             initialPrimaryTickCount,
             chartLayoutKey,
+            sizeLimit,
         };
         let unzoomedTickLayout: TickLayout<D, TickLayoutMeta>;
-        let unzoomedReused = false;
+        let unzoomedReused: boolean;
         if (unzoomedTickLayoutCache == null || !tickLayoutCacheValid(unzoomedTickLayoutCache, key)) {
             const scaleRange = scale.range;
             this.setScaleRange([0, 1]);
             // Band geometry reads `scale.step` after tick generation has restored the scale's domain.
             scale.domain = domain;
 
+            const kept = this.keepTickLayoutForRoom(unzoomedTickLayoutCache, key);
             const niceMode = nice.map((n) => (n ? NiceMode.TickAndDomain : NiceMode.Off));
-            unzoomedTickLayout = this.calculateTickLayout(domain, niceMode, [0, 1], initialPrimaryTickCount);
+            unzoomedTickLayout = kept ?? this.calculateTickLayout(domain, niceMode, [0, 1], initialPrimaryTickCount);
+            unzoomedReused = kept != null;
 
             scale.range = scaleRange;
 
@@ -900,6 +917,23 @@ export abstract class Axis<
     protected tickLayout: TickLayoutMeta | undefined = undefined;
     private tickDatumsStale = false;
 
+    /** A cached layout that holds in the new room, given that only the room differs from its key. */
+    private keepTickLayoutForRoom(
+        cache: TickLayoutCache<D, TickLayoutMeta> | undefined,
+        key: TickLayoutCacheKey<D, TickLayoutMeta>
+    ): TickLayout<D, TickLayoutMeta> | undefined {
+        if (cache == null) return;
+        const { tickLayout } = cache;
+        if (tickLayout.layout == null || !tickLayoutCacheValidForRoom(cache, key)) return;
+        const kept = this.reuseTickLayoutForRoom(tickLayout.layout);
+        return kept == null ? undefined : { ...tickLayout, layout: kept };
+    }
+
+    /** `layout` laid out again in a room of a different size, or `undefined` if the room may change it. */
+    protected reuseTickLayoutForRoom(_layout: TickLayoutMeta): TickLayoutMeta | undefined {
+        return undefined;
+    }
+
     /** Sets the axis state that calculating `layout` set as a side effect, which a reused layout doesn't set again. */
     protected restoreTickLayoutState(_layout: TickLayoutMeta): void {}
 
@@ -922,7 +956,8 @@ export abstract class Axis<
         const unzoomed = visibleRange[0] === 0 && visibleRange[1] === 1;
         const { unzoomedTickLayout, unzoomedReused, domain } = this.calculateDomain(
             initialPrimaryTickCount,
-            chartLayoutKey
+            chartLayoutKey,
+            chartLayout?.sizeLimit
         );
 
         const nice = this.getDomainExtentsNice();
@@ -946,12 +981,14 @@ export abstract class Axis<
                 visibleRange,
                 initialPrimaryTickCount,
                 chartLayoutKey,
+                sizeLimit: chartLayout?.sizeLimit,
             };
             if (tickLayoutCache == null || !tickLayoutCacheValid(tickLayoutCache, key)) {
-                tickLayout = this.calculateTickLayout(domain, niceMode, visibleRange, initialPrimaryTickCount);
+                const kept = this.keepTickLayoutForRoom(tickLayoutCache, key);
+                tickLayout = kept ?? this.calculateTickLayout(domain, niceMode, visibleRange, initialPrimaryTickCount);
 
                 this.tickLayoutCache = { ...key, tickLayout };
-                reused = false;
+                reused = kept != null;
             } else {
                 tickLayout = tickLayoutCache.tickLayout;
                 tickLayoutCache.domain = domain;
@@ -996,12 +1033,12 @@ export abstract class Axis<
 
     private getChartLayoutCacheKey(chartLayout?: ChartLayout): string {
         if (chartLayout == null) return 'none';
-        const { padding, sizeLimit, alongBounds } = chartLayout;
+        const { padding, alongBounds } = chartLayout;
         const scrollbar = chartLayout.scrollbars?.[this.id];
         const scrollbarKey = scrollbar?.enabled
             ? `${scrollbar.placement}:${scrollbar.spacing}:${scrollbar.thickness}:${scrollbar.tickSpacing}`
             : 'none';
-        return `${sizeLimit}:${padding.top}:${padding.right}:${padding.bottom}:${padding.left}:${scrollbarKey}:${alongBounds}`;
+        return `${padding.top}:${padding.right}:${padding.bottom}:${padding.left}:${scrollbarKey}:${alongBounds}`;
     }
 
     abstract calculateTickLayout(

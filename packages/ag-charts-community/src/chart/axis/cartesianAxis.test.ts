@@ -5024,5 +5024,88 @@ describe('CartesianAxis', () => {
                 expect(lastLabel()).not.toEqual(before);
             });
         });
+
+        describe('across a width resize', () => {
+            const words = ['North', 'South East', 'Central West Region', 'Far Northern Territories'];
+            const regions = (count: number): Row[] =>
+                Array.from({ length: count }, (_, i) => ({ x: `${words[i % words.length]} ${i}`, y: (i * 37) % 50 }));
+            const widths = [900, 820, 700, 560, 420, 300, 240, 160, 120, 160, 300, 560, 900];
+
+            const expectEveryWidthMatchesFresh = async (
+                options: Record<string, unknown>,
+                instance?: AgChartInstance,
+                steps = widths
+            ) => {
+                instance ??= await createAutoSized(options, { width: steps[0], height: 400 });
+                for (const width of steps.slice(1)) {
+                    await resizeContainer(instance, { width, height: 400 });
+                    const fresh = await createAutoSized(options, { width, height: 400 });
+                    expect(getAxisTickLayouts(instance), `at width ${width}`).toEqual(getAxisTickLayouts(fresh));
+                    expect(getSeriesRect(instance), `at width ${width}`).toEqual(getSeriesRect(fresh));
+                }
+            };
+
+            it('keeps the y ticks of a number axis whose labels fit, and matches a fresh chart', async () => {
+                const options = { axes: numberAxes, data: sequence(0, 10, (i) => i * 1000) };
+                const instance = await createAutoSized(options, { width: widths[0], height: 400 });
+                const yTickLayout = spyOnAxisTickLayout(instance, 'left');
+
+                await expectEveryWidthMatchesFresh(
+                    options,
+                    instance,
+                    widths.filter((width) => width >= 240)
+                );
+
+                expect(yTickLayout).not.toHaveBeenCalled();
+            });
+
+            it.each([
+                { name: 'truncated', label: { truncate: true } },
+                { name: 'wrapped', label: { wrapping: 'on-space' } },
+                { name: 'wrapped and truncated', label: { wrapping: 'on-space', truncate: true } },
+                { name: 'capped by maxWidth', label: { maxWidth: 90, truncate: true } },
+                { name: 'boxed', label: { truncate: true, padding: 6, border: { enabled: true } } },
+                { name: 'rotated', label: { rotation: -30 } },
+            ])('matches a fresh chart at every width with $name category y labels', async ({ label }) => {
+                const axes = {
+                    y: { type: 'category', position: 'left', label },
+                    x: { type: 'number', position: 'bottom' },
+                };
+                await expectEveryWidthMatchesFresh({
+                    axes,
+                    series: [{ type: 'bar', direction: 'horizontal', xKey: 'x', yKey: 'y' }],
+                    data: regions(8),
+                });
+            });
+
+            it('matches a fresh chart at every width with a right-hand number axis and a title', async () => {
+                const axes = {
+                    x: numberAxes.x,
+                    y: { type: 'number', position: 'right', title: { text: 'Revenue by region' } },
+                };
+                await expectEveryWidthMatchesFresh({ axes, data: sequence(0, 10, (i) => i * 123_456) });
+            });
+
+            it('recalculates the y ticks once the labels no longer fit the room', async () => {
+                const axes = {
+                    y: { type: 'category', position: 'left', label: { truncate: true } },
+                    x: { type: 'number', position: 'bottom' },
+                };
+                const options = {
+                    axes,
+                    series: [{ type: 'bar', direction: 'horizontal', xKey: 'x', yKey: 'y' }],
+                    data: regions(8),
+                };
+                const instance = await createAutoSized(options, { width: 900, height: 400 });
+                const yTickLayout = spyOnAxisTickLayout(instance, 'left');
+
+                await resizeContainer(instance, { width: 880, height: 400 });
+                expect(yTickLayout).not.toHaveBeenCalled();
+
+                await resizeContainer(instance, { width: 120, height: 400 });
+                expect(yTickLayout).toHaveBeenCalled();
+                expect(getAxisTickLayoutLabelTexts(instance, 'left').some((text) => text.endsWith('…'))).toBe(true);
+            });
+        });
     });
 });

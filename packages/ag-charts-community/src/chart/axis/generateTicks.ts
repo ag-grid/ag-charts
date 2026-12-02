@@ -51,6 +51,7 @@ import {
     isLabelFitEnabled,
     keptChars,
     labelFitsRoom,
+    readLabelRoom,
     ticksEqual,
     ticksSpacing,
     timeIntervalMaxLabelSize,
@@ -698,7 +699,7 @@ function createTimeLabelData<TScale extends Scale<TDatum, number, TickInterval<T
         ? axisLabelFit(
               label,
               options.isVertical,
-              options.labelRoom ?? options.sizeLimit ?? Infinity,
+              readLabelRoom(options),
               Infinity,
               axisLabelRotations(label.rotation)[0] + toDegrees(autoRotation),
               label.wrapping ?? 'never'
