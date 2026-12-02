@@ -97,22 +97,20 @@ function createBarStyleOptions(
     getTheme: () => ChartTheme
 ) {
     const strokeWidth = style?.stroke != null && style.strokeWidth == null ? { strokeWidth: 1 } : undefined;
-    const themeFill = style?.fill == null;
-    const themeStroke = style?.stroke == null;
-    const themeColours =
-        themeFill || themeStroke
-            ? {
-                  simpleItemStyler: () => {
-                      const colours = getTheme().palette[paletteKey];
-                      return {
-                          fill: themeFill ? colours?.fill : undefined,
-                          stroke: themeStroke ? colours?.stroke : undefined,
-                      };
-                  },
-              }
-            : undefined;
+    const options = { ...style, ...strokeWidth };
+    const useThemeFill = style?.fill == null;
+    const useThemeStroke = style?.stroke == null;
+    if (!useThemeFill && !useThemeStroke) return options;
 
-    return { ...style, ...strokeWidth, ...themeColours };
+    // Runs per datum: it returns only the colours the user left unset, and allocates nothing else.
+    const simpleItemStyler = () => {
+        const colours = getTheme().palette[paletteKey];
+        if (!useThemeStroke) return { fill: colours?.fill };
+        if (!useThemeFill) return { stroke: colours?.stroke };
+        return { fill: colours?.fill, stroke: colours?.stroke };
+    };
+
+    return { ...options, simpleItemStyler };
 }
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.
