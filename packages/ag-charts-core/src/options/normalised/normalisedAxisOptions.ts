@@ -22,6 +22,7 @@ import type {
     AgCartesianAxisCaptionOptions,
     AgCartesianAxisLabelOptions,
     AgCartesianCrossLineLabelPlacement,
+    AgCartesianRangeCrossLinePaddingOptions,
     AgCartesianTimeAxisLabelOptions,
     AgCategoryAxisOptions,
     AgCrosshairLabel,
@@ -437,5 +438,5 @@ export type NormalisedAxisCrossLineOptions =
     | Normalised<
           AgRangeCrossLineOptions<AxisValue, AgBaseCrossLineLabelOptions, ContextDefault>,
           CrossLineRequiredKeys,
-          CrossLineLabelMorph & NormalisedLineDash
+          CrossLineLabelMorph & NormalisedLineDash & AgCartesianRangeCrossLinePaddingOptions
       >;

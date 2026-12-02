@@ -125,11 +125,13 @@ This release includes the following behaviour changes:
 - A range cross line label with an `inside` placement that is longer than its band now wraps on spaces and truncates with an ellipsis to fit the band, instead of rendering at full length past it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
 - A line cross line label, or a range cross line label placed outside its band, that is longer than the series area and its axes now wraps on spaces and truncates with an ellipsis to fit it, instead of rendering at full length. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`, or an explicit `maxWidth`.
 - The default value of a cartesian cross line label `placement` has changed from `'top'` to `['top', 'bottom']`, so a label that does not fit at the top is placed at the bottom.
+- Range cross lines have a new `padding` option, defaulting to `2`, so a label inside the band is kept 2px clear of every band edge and its stroke. To keep the previous layout, set `padding: 0`.
 
 ### Background Regions
 
 - Background region labels now default to `wrapping: 'on-space'` and `truncate: true`, so a label longer than its region wraps on spaces and truncates with an ellipsis to fit it. To keep the previous rendering, set `wrapping: 'never'` and `truncate: false`.
 - The default value of a background region label `placement` is `['top', 'bottom']`, replacing the previous default `position` of `'top'`, so a label that does not fit above its region is placed below it. Set `placement: 'top'` to keep the previous placement.
+- Background regions have a new `padding` option, defaulting to `2`, so a label inside the region is kept 2px clear of every region edge and its stroke. A label without a `fill` or `border` is also placed 5px from the edge it is anchored to, as `label.spacing` now defaults to `5` for these labels. To keep the previous layout, set `padding: 0` and `label.spacing: 0`.
 
 ### Series Highlighting
 

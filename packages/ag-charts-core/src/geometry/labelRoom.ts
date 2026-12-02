@@ -12,6 +12,7 @@ import {
 } from '../text/textWrapper';
 import type { FontOptions } from '../types/text';
 import { toRadians } from './angle';
+import { itemEdgeInset } from './itemPadding';
 import { leadCharacterWidth } from './labelPlacement';
 
 /** `1` grows the label towards the left or top of the point it is pinned to, `-1` the other way, `0` centres it. */
@@ -43,6 +44,37 @@ export function anchorRoom(
 ): number {
     const anchorAt = start + (size * (rangeDir + 1)) / 2 - paddingDiff / 2;
     return Math.max(availableExtent(anchorAt, labelDir, pad, low, high), 0);
+}
+
+/**
+ * The gaps a label inside a range keeps from the low and high ends of one axis: `insetLow` and `insetHigh`,
+ * or `spacing` at the end it is anchored against when larger.
+ */
+export function insideAnchorInsets(
+    rangeDir: AnchorDirection,
+    spacing: number,
+    insetLow: number,
+    insetHigh: number
+): [number, number] {
+    return [
+        rangeDir === -1 ? itemEdgeInset(insetLow, spacing) : insetLow,
+        rangeDir === 1 ? itemEdgeInset(insetHigh, spacing) : insetHigh,
+    ];
+}
+
+/** {@link anchorRoom} for a label inside the span, held {@link insideAnchorInsets} clear of its ends. */
+export function insideAnchorRoom(
+    rangeDir: AnchorDirection,
+    spacing: number,
+    start: number,
+    size: number,
+    paddingDiff: number,
+    insetLow: number,
+    insetHigh: number
+): number {
+    const [low, high] = insideAnchorInsets(rangeDir, spacing, insetLow, insetHigh);
+    const pad = rangeDir === -1 ? low : high;
+    return anchorRoom(rangeDir, rangeDir, pad, start, size, paddingDiff, start + low, start + size - high);
 }
 
 /** Zoom stretches a scale's range linearly about its axis range, so this undoes it for one position. */
