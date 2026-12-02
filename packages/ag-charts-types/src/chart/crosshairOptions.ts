@@ -10,7 +10,7 @@ export interface AgCrosshairOptions<LabelType = AgCrosshairLabel<string, Context
     /**
      * Whether to show the crosshair.
      *
-     * Default: `false` except for candlestick, OHLC or HLC series.
+     * Default: `false` except for candlestick, OHLC or HLC series and in Financial Charts.
      */
     enabled?: boolean;
     /**
