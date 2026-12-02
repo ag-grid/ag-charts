@@ -381,7 +381,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         },
     },
 
-    axesButtons: {},
+    axesButtons: { enabled: false },
     magnet: { ...MAGNET_THEME },
     // Toolbars
     toolbar,
