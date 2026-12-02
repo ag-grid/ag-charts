@@ -82,7 +82,7 @@
 
 .ag-charts-context-menu__item:focus-visible {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
     z-index: calc(var(--ag-charts-layer-ui-overlay) + 1);
 }
 
