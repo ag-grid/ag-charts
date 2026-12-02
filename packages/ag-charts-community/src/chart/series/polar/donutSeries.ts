@@ -1,7 +1,6 @@
 import type {
     DynamicContext,
     GradientParams,
-    ItemLabelSource,
     LabelFitDescriptor,
     NormalisedCollisionFreeSeriesLabelOptions,
     NormalisedColorType,
@@ -49,10 +48,8 @@ import {
     clockwiseAngles,
     cycledValue,
     datumKeyReader,
-    drawnItemInset,
     extractDomain,
     fitCircleToLabels,
-    fitItemLabelToRect,
     fitLabelTextAutoSize,
     fontWithSize,
     formatValue,
@@ -63,8 +60,6 @@ import {
     isFullSweep,
     isGradientFill,
     isStringFillArray,
-    itemLabelInset,
-    itemLabelRoom,
     jsonDiff,
     mergeDefaults,
     modulus,
@@ -73,7 +68,6 @@ import {
     placedPolarLabel,
     polarLabelDatum,
     polarSectorObstacles,
-    refitItemLabelNode,
     resolveAlwaysLabelFit,
     resolveLabelFit,
     sectorBox,
@@ -83,7 +77,6 @@ import {
     toNumber,
     toPlainText,
     toRadians,
-    withinShrunkRoom,
     withoutCasts,
     wrapTextOrSegments,
     writePlacedPolarLabels,
@@ -885,8 +878,11 @@ export class DonutSeries extends PolarSeries<
         };
     }
 
-    protected override itemStrokeAt(datum: PieDonutNodeDatum) {
-        return this.getItemStyle(datum, false, true);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function sectorStyleAtRest(datum: PieDonutNodeDatum) {
+            return series.getItemStyle(datum, false, true);
+        };
     }
 
     private getItemStyle(
@@ -1295,22 +1291,20 @@ export class DonutSeries extends PolarSeries<
         return stroke == null ? 0 : strokeWidth / 2;
     }
 
-    /** How a sector label is held in from its sector's edges against its resting stroke. */
-    private sectorLabelInsets({ datumIndex }: PieDonutNodeDatum) {
+    /** How a sector label is held in from its sector's edges against the stroke the sector is drawn with at rest. */
+    private sectorLabelInset(datum: PieDonutNodeDatum) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
-    }
-
-    private sectorLabelInset({ datumIndex }: PieDonutNodeDatum) {
-        const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+        return this.restingStyles.labelInset(datum, itemPadding, cycledValue(strokes, datum.datumIndex), strokeWidth);
     }
 
     /** The wedge a sector label is fitted to and shown in. */
-    private sectorLabelBounds(datum: PieDonutNodeDatum, innerRadius: number, inset = this.sectorLabelInset(datum)) {
+    private sectorLabelBounds(datum: PieDonutNodeDatum, innerRadius: number) {
         const { startAngle, endAngle, outerRadius } = datum;
         const radialEdgeInset = this.getSideInset(datum, 0);
-        return insetItemSector({ startAngle, endAngle, innerRadius, outerRadius, radialEdgeInset }, inset);
+        return insetItemSector(
+            { startAngle, endAngle, innerRadius, outerRadius, radialEdgeInset },
+            this.sectorLabelInset(datum)
+        );
     }
 
     // Only the sides face a neighbouring sector, and a lone sector's sides meet each other.
@@ -1367,7 +1361,6 @@ export class DonutSeries extends PolarSeries<
         const fillBBox = this.getShapeFillBBox();
 
         const animationDisabled = this.ctx.animationManager.isSkipped();
-        const recordsResting = this.recordsRestingStyles(false);
         const updateSectorFn = (
             sector: Sector,
             datum: PieDonutNodeDatum,
@@ -1376,7 +1369,6 @@ export class DonutSeries extends PolarSeries<
             mode: AgDrawingMode
         ) => {
             const format = this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
-            if (recordsResting && !isDatumHighlighted) this.itemLabelRefit.seed(datum.datumIndex, format);
 
             datum.sectorFormat.fill = format.fill;
             datum.sectorFormat.stroke = format.stroke;
@@ -2351,32 +2343,6 @@ export class DonutSeries extends PolarSeries<
             };
             sectorLabels.set(datum.datumIndex, label);
             const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boundByRegion: true };
-            const insets = this.sectorLabelInsets(datum);
-            if (insets != null) {
-                const { width = 0, height = 0 } = fitTarget.container ?? {};
-                const room: ItemLabelSource = itemLabelRoom(insets, label.text, fitPolicy, width, height);
-                if (fitTarget.container == null) {
-                    // The node draws relative to the series centre, so the wedge is placed about the origin.
-                    room.refit = (inset) =>
-                        sectorLabelPlacer(
-                            { x, y },
-                            this.sectorLabelBounds(datum, innerRadius, inset),
-                            boxPadding,
-                            font,
-                            0,
-                            0,
-                            drawnAsFitted
-                        )({ ...fit, policy: withinShrunkRoom(fitPolicy, room) });
-                } else {
-                    // The inscribed square's side shrinks by Math.SQRT2 per unit of inset, not by the 2 a rect room loses.
-                    room.refit = (inset) => {
-                        const side = insetItemSpan(2 * outerRadius, inset) * Math.SQRT1_2;
-                        const shrunkPolicy = withinShrunkRoom(fitPolicy, room);
-                        return fitItemLabelToRect(label.text, shrunkPolicy, undefined, font, side, side);
-                    };
-                }
-                label.itemRoom = room;
-            }
             this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit);
         }
     }
@@ -2476,20 +2442,8 @@ export class DonutSeries extends PolarSeries<
                 text.setFont(fontWithSize(style, label.fittedFontSize));
                 text.setAlign(label);
                 text.setBoxing(style);
-                const room = label.itemRoom;
-                let inset: number | undefined;
-                const resting = room == null ? undefined : this.itemLabelRefit.resting(datum);
-                if (room != null && resting != null) {
-                    const { stroke, strokeWidth } = resting;
-                    refitItemLabelNode(text, room, stroke, strokeWidth, style);
-                    inset = drawnItemInset(room, stroke, strokeWidth);
-                }
-
                 // Each line answers for itself, or a boxed label's whole background, held to the wedge it was fitted to.
-                text.visible = areLineBoxesInSector(
-                    text.getDrawnBoxes(),
-                    this.sectorLabelBounds(datum, innerRadius, inset)
-                );
+                text.visible = areLineBoxesInSector(text.getDrawnBoxes(), this.sectorLabelBounds(datum, innerRadius));
             });
 
         updateSelection(this.labelSelection);

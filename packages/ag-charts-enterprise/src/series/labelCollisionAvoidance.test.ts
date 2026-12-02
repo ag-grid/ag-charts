@@ -1326,7 +1326,7 @@ describe('label collision avoidance', () => {
             }
         );
 
-        // State restyles the marker after the first render, while node data and layout stay as they were.
+        // State restyles the marker after the first render, but labels are placed from the resting marker.
         describe('marker restyled by state', () => {
             const SERIES_TYPES = ['line', 'area', 'scatter', 'bubble', 'range-area'] as const;
             /** Options of a `type` series drawing `marker`, with any `itemStyler` set where that series takes it. */
@@ -1419,40 +1419,37 @@ describe('label collision avoidance', () => {
                 await waitForChartStability(chart);
             };
 
-            it.each(SERIES_TYPES)('%s: moves a label off the square a selection draws, and back', async (type) => {
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a selection draws a square', async (type) => {
                 await createRestyledChart({
                     ...markerSeries(type, { ...DIAMOND, itemStyler: bySelection }),
                     selection: { enabled: true },
                 });
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(true);
-                expect(neighbourPlacements()).toEqual(['top-right']);
+                expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(false);
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
             });
 
             // No styler or selection: the highlight `size` alone resizes the marker.
-            it.each(SERIES_TYPES)(
-                '%s: moves a label onto the square a highlight shrinks, and off again',
-                async (type) => {
-                    await createRestyledChart({
-                        ...markerSeries(type, SQUARE),
-                        highlight: { unhighlightedSeries: { size: 4 } },
-                    });
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                    await hoverNode(0, 0);
-                    expect(neighbourPlacements()).toEqual(['bottom-left']);
-                    await unhover();
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                }
-            );
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a highlight shrinks the square', async (type) => {
+                await createRestyledChart({
+                    ...markerSeries(type, SQUARE),
+                    highlight: { unhighlightedSeries: { size: 4 } },
+                });
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await hoverNode(0, 0);
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await unhover();
+                expect(neighbourPlacements()).toEqual(['top-right']);
+            });
 
             // A map marker's itemStyler result is cached per datum, so it is the highlight that restyles it here.
             it.each([
                 ['with', { itemStyler: () => ({ fill: 'red' }) }],
                 ['without', {}],
             ])(
-                'map-marker: shows a label once a highlight shrinks the square it reached over, and hides it again (%s an itemStyler)',
+                'map-marker: keeps a label hidden while a highlight shrinks the square it reaches over (%s an itemStyler)',
                 async (_styled, styler) => {
                     const site = { name: 'Site', lat: 52, lon: -1.5 };
                     const far = { name: 'Far', lat: 54, lon: -3 };
@@ -1489,7 +1486,7 @@ describe('label collision avoidance', () => {
                     } as AgChartOptions);
                     expect(visibleLabelCount(2)).toBe(0);
                     await hoverNode(1, 1);
-                    expect(visibleLabelCount(2)).toBe(1);
+                    expect(visibleLabelCount(2)).toBe(0);
                     await unhover();
                     expect(visibleLabelCount(2)).toBe(0);
                 }

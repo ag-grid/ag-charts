@@ -47,8 +47,6 @@ import {
     insetItemRect,
     insideBarContainer,
     isContinuous,
-    itemContentInset,
-    itemStrokeDepth,
     labelBoxCentreOffset,
     measureLabelText,
     mergeDefaults,
@@ -437,9 +435,10 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         }
     }
 
-    private labelItemInset() {
+    /** How far `bar`'s labels are held in from its edges, against the stroke it is drawn with at rest. */
+    private labelItemInset(bar: RangeBarNodeDatum) {
         const { itemPadding, stroke, strokeWidth } = this.options;
-        return itemContentInset(itemPadding, itemStrokeDepth(stroke, strokeWidth, false));
+        return this.restingStyles.labelInset(bar, itemPadding, stroke, strokeWidth);
     }
 
     // Picked datumIndex is the bucket's midpoint (not an extrema); the helper re-derives
@@ -947,6 +946,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             }
             return;
         }
+        const itemInset = this.labelItemInset(bar);
 
         const { xKey, yLowKey, yHighKey, xName, yLowName, yHighName, yName, legendItemName, label } = this.options;
         const barAlongX = ctx.barAlongX;
@@ -967,7 +967,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         // `spacing` gap on both value ends.
         const barRegion =
             isInside && (ctx.labelFit != null || ctx.labelResolvesOrientation)
-                ? insetItemRect(rect, this.labelItemInset(), label.spacing, label.spacing, !barAlongX)
+                ? insetItemRect(rect, itemInset, label.spacing, label.spacing, !barAlongX)
                 : undefined;
         // Bind to the bar only when `inside` is the sole placement; a cascade's non-inside fallback
         // can still place a label that fails the inside fit.
@@ -1196,7 +1196,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
                     plotRegion,
                     fitted: ctx.labelFit != null,
                     text,
-                    itemPadding: this.labelItemInset(),
+                    itemPadding: itemInset,
                 });
             };
             bakeFirstCandidate(low, buildCandidates(yLowText, 'start'));
@@ -1381,11 +1381,23 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         } satisfies CallbackParamRules<AgRangeBarSeriesItemStylerParams>;
     }
 
-    protected override itemStrokeAt({ datumIndex }: RangeBarNodeLabelDatum) {
+    protected override itemStyleResolver() {
+        const series = this;
+        return function rangeBarStyleAtRest({ datumIndex }: RangeBarNodeDatum) {
+            return series.datumStyle(datumIndex, false, undefined);
+        };
+    }
+
+    /** The style a bar is drawn with in the state the series' lookups answer. */
+    private datumStyle(
+        datumIndex: number,
+        isHighlight: boolean,
+        highlightedDatum: _ModuleSupport.HighlightNodeDatum | undefined
+    ) {
         return this.getItemStyle(
             datumIndex,
-            false,
-            HighlightState.None,
+            isHighlight,
+            this.getHighlightState(highlightedDatum, isHighlight, datumIndex),
             this.getDataSelectionState(datumIndex),
             this.getDataCandidacyState(datumIndex)
         );
@@ -1396,20 +1408,9 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
-        const recordsResting = this.recordsRestingStyles(opts.isHighlight);
         opts.datumSelection.each((node, datum) => {
             if (!opts.datumSelection.isGarbage(node)) {
-                const highlightState = this.getHighlightState(highlightedDatum, opts.isHighlight, datum.datumIndex);
-                const selectionState = this.getDataSelectionState(datum.datumIndex);
-                const candidateState = this.getDataCandidacyState(datum.datumIndex);
-                datum.style = this.getItemStyle(
-                    datum.datumIndex,
-                    opts.isHighlight,
-                    highlightState,
-                    selectionState,
-                    candidateState
-                );
-                if (recordsResting) this.itemLabelRefit.seed(datum.datumIndex, datum.style);
+                datum.style = this.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
             }
         });
     }
@@ -1566,8 +1567,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<RangeBarNodeLabelDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed);
         // yLow and yHigh route independently, so only the colliding end is hidden.
         applyPlacedBarLabelVisibility(
             this.contextNodeData?.labelData,

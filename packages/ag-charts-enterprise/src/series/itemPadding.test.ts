@@ -902,6 +902,25 @@ describe('itemPadding', () => {
                 },
             });
         const depth = 12;
+        // Highlight draws every marker larger, which labels placed at rest ignore.
+        const stateSizes = (size: number) => ({
+            'highlight size': { highlight: { highlightedItem: { size }, unhighlightedItem: { size } } },
+        });
+        // An item styler draws every marker in a state with a deeper stroke, larger and in another shape.
+        const stateStyledMarker = ({
+            highlightState,
+            selectionState,
+        }: {
+            highlightState?: string;
+            selectionState?: string;
+        }) =>
+            highlightState === 'none' && (selectionState == null || selectionState === 'none')
+                ? {}
+                : { strokeWidth: 2 * depth, size: 90, shape: 'circle' as const };
+        const itemStyledStates = {
+            highlight: {},
+            selection: { selection: { enabled: true } },
+        };
         const RESTYLED: {
             name: string;
             options: (state: object) => AgChartOptions;
@@ -1044,14 +1063,52 @@ describe('itemPadding', () => {
                 states: stateStrokes(2 * depth),
             },
         ];
-        const RESTYLED_STATES = RESTYLED.flatMap(({ name, options, states }) =>
-            Object.entries(states).map(([state, stateOptions]) => ({
-                name,
-                state,
-                options: options(stateOptions),
-                act: state === 'selection' ? clickAction : hoverAction,
-            }))
-        );
+        const RESIZED: typeof RESTYLED = [
+            { name: 'scatter', options: markerCase('scatter', squareMarker), states: stateSizes(90) },
+            { name: 'bubble', options: markerCase('bubble', squareMarker), states: stateSizes(90) },
+            {
+                name: 'line',
+                options: markerCase('line', { marker: { size: 60, ...squareMarker } }),
+                states: stateSizes(90),
+            },
+            {
+                name: 'area',
+                options: markerCase('area', { marker: { enabled: true, size: 60, ...squareMarker } }),
+                states: stateSizes(90),
+            },
+            {
+                name: 'item-styled scatter',
+                options: markerCase('scatter', { ...squareMarker, itemStyler: stateStyledMarker }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled bubble',
+                options: markerCase('bubble', { ...squareMarker, itemStyler: stateStyledMarker }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled line',
+                options: markerCase('line', { marker: { size: 60, ...squareMarker, itemStyler: stateStyledMarker } }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled area',
+                options: markerCase('area', {
+                    marker: { enabled: true, size: 60, ...squareMarker, itemStyler: stateStyledMarker },
+                }),
+                states: itemStyledStates,
+            },
+        ];
+        const statesOf = (cases: typeof RESTYLED) =>
+            cases.flatMap(({ name, options, states }) =>
+                Object.entries(states).map(([state, stateOptions]) => ({
+                    name,
+                    state,
+                    options: options(stateOptions),
+                    act: state.startsWith('selection') ? clickAction : hoverAction,
+                }))
+            );
+        const RESTYLED_STATES = statesOf(RESTYLED);
         // A state's layer redraws a label over the resting one, so a label drawn twice in one place counts once.
         const drawnLayout = () =>
             [
@@ -1104,16 +1161,28 @@ describe('itemPadding', () => {
             }
         );
 
-        it.each(RESTYLED_STATES)('draws $name labels as at rest when $state restrokes their items', async (c) => {
-            await render(c.options);
+        /** Acts `c` out, expecting its labels drawn and laid out again as at rest; `snapshot` runs while it holds. */
+        const expectLabelsAtRest = async (c: ReturnType<typeof statesOf>[number], snapshot?: () => Promise<void>) => {
+            const instance = await render(c.options);
             const resting = drawnLayout();
             expect(resting.length).toBeGreaterThan(0);
 
             await actAtLabel(drawnLabels(chart!)[0], c.act);
-
             expect(drawnLayout()).toEqual(resting);
-            await compareImageSnapshot(chart!, ctx);
-        });
+            await snapshot?.();
+
+            await instance.updateDelta({ data: [...c.options.data!] });
+            await waitForChartStability(chart!);
+            expect(drawnLayout()).toEqual(resting);
+        };
+
+        it.each(RESTYLED_STATES)('draws $name labels as at rest when $state restrokes their items', (c) =>
+            expectLabelsAtRest(c, () => compareImageSnapshot(chart!, ctx))
+        );
+
+        it.each(statesOf(RESIZED))('places $name labels as at rest when $state restyles their markers', (c) =>
+            expectLabelsAtRest(c)
+        );
 
         it('keeps an end-anchored label past an inner whisker when a state stroke stays shallower than it', async () => {
             const options = cartesian(

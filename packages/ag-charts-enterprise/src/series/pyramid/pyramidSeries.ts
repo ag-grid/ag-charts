@@ -24,6 +24,8 @@ import {
     PointerEvents,
     type PositionedCandidateResolver,
     type RequireOptional,
+    type RestingItemStyle,
+    type RestingItemStyles,
     Selection,
     StateMachine,
     Text,
@@ -36,7 +38,6 @@ import {
     cycledValue,
     fontWithSize,
     isArray,
-    itemLabelInset,
     measureLabelText,
     measureTextSegments,
     mergeDefaults,
@@ -137,6 +138,8 @@ interface PyramidLabelContext {
 }
 
 type PyramidStageValue = string | number | { toString(): string };
+
+type PyramidStyledItem = Pick<PyramidNodeDatum, 'datum' | 'datumIndex'>;
 
 interface PyramidNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum, Readonly<Point> {
     readonly index: number;
@@ -610,7 +613,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
 
         if (!label.enabled) return labelDatum;
 
-        const itemInset = this.labelItemInset(datumIndex);
+        const itemInset = this.labelItemInset(labelDatum);
         const measured = measureLabelText(text, label);
         const spanOf = (size: { width: number; height: number }) => (trapezoid.vertical ? size.height : size.width);
         const buildCandidates = (index: number, rect: BoxBounds) =>
@@ -777,12 +780,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<PyramidNodeLabelDatum>[]) {
-        applyBarLabelOrientation<PyramidNodeLabelDatum>(
-            placed,
-            this.itemLabelRefit.enabled
-                ? ({ styleDatum }) => styleDatum && this.labelItemInsets(styleDatum.datumIndex)
-                : undefined
-        );
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (labelDatum) => labelDatum);
         this.refreshPlacedLabelNodes();
     }
@@ -872,23 +870,29 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         return opts.datumSelection.update(opts.nodeData);
     }
 
-    protected override itemStrokeAt({ datum, datumIndex }: PyramidNodeLabelDatum) {
-        return this.getItemStyle({ datum, datumIndex }, false);
+    declare protected readonly restingStyles: RestingItemStyles<PyramidStyledItem, RestingItemStyle>;
+
+    protected override itemStyleResolver() {
+        const series = this;
+        return function pyramidStyleAtRest(item: PyramidStyledItem) {
+            return series.getItemStyle(item, false);
+        };
     }
 
     protected override hasItemLabels(): boolean {
         return this.options.label.enabled;
     }
 
-    /** How a stage holds its inside labels in; a stage is a path, so its stroke is centred on the outline. */
-    private labelItemInsets(datumIndex: number) {
+    /** How far a stage holds its inside label in at rest; a stage is a path, so its stroke is centred on the outline. */
+    private labelItemInset(item: PyramidStyledItem) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
-    }
-
-    private labelItemInset(datumIndex: number) {
-        const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth, true);
+        return this.restingStyles.labelInset(
+            item,
+            itemPadding,
+            cycledValue(strokes, item.datumIndex),
+            strokeWidth,
+            true
+        );
     }
 
     protected getItemStyle(
@@ -960,10 +964,8 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         datumSelection: Selection<PyramidNodeDatum, FunnelConnector<PyramidNodeDatum>>;
         isHighlight: boolean;
     }) {
-        const recordsResting = this.recordsRestingStyles(isHighlight);
         datumSelection.each((_, nodeDatum) => {
             nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
-            if (recordsResting) this.itemLabelRefit.seed(nodeDatum.datumIndex, nodeDatum.style);
         });
     }
 

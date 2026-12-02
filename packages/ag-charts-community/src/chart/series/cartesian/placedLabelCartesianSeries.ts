@@ -2,8 +2,6 @@ import type {
     BoxBounds,
     CandidateStyleResolver,
     InsideMarkerFit,
-    ItemLabelInsets,
-    ItemLabelSource,
     LabelMeasureContext,
     MeasuredLabel,
     NormalisedPlacedSeriesLabelOptions,
@@ -12,25 +10,23 @@ import type {
     PlacedLabel,
     Point,
     PointLabelDatum,
+    RestingItemStyle,
     SeriesLabelDefaults,
     Text,
     Writeable,
 } from 'ag-charts-core';
 import {
     PointerEvents,
-    applyStyledMarker,
     cachedTextMeasurer,
     drawnStrokeWidth,
     insideMarkerPolicy,
-    itemContentInset,
     itemLabelClearance,
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
-    placedInsideMarkerLabelRoom,
-    refitItemLabelNode,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
+    stampRestingMarker,
     toArray,
 } from 'ag-charts-core';
 import type { AgMarkerShape } from 'ag-charts-types';
@@ -60,10 +56,7 @@ import type {
 } from './cartesianSeriesTypes';
 
 /** The mutable subset of {@link PointLabelDatum} a placed-label series populates on each datum. */
-export type MutablePlacedLabelFields = Writeable<Omit<PointLabelDatum, 'point'>> & {
-    /** The room an inside label was fitted into, so a state drawing its marker with another stroke re-fits it. */
-    itemRoom?: ItemLabelSource;
-};
+export type MutablePlacedLabelFields = Writeable<Omit<PointLabelDatum, 'point'>>;
 
 /** Pre-computed label config a placed-label series caches on its node-data context. */
 export interface PlacedLabelContext extends LabelMeasureContext {
@@ -136,12 +129,10 @@ export abstract class PlacedLabelCartesianSeries<
     protected abstract writeLabelPoint(datum: LabelOf<TTypes>, x: number, y: number): LabelOf<TTypes>;
 
     /** Writes the placed `(x, y)` and the engine's resolved placement onto a copy of the datum. */
-    private placedLabelDatum(placed: PlacedLabel<LabelOf<TTypes>>, insets?: ItemLabelInsets): LabelOf<TTypes> {
+    private placedLabelDatum(placed: PlacedLabel<LabelOf<TTypes>>): LabelOf<TTypes> {
         const datum = this.writeLabelPoint(placed.datum, placed.x, placed.y);
         const mutable = datum as MutablePlacedLabelFields;
         mutable.placement = placed.placement ?? datum.placement;
-        // Only a series whose states restroke its markers keeps rooms, so other labels never grow the property.
-        if (insets != null) mutable.itemRoom = placedInsideMarkerLabelRoom(insets, placed);
         // A re-fitted label is fitted to the candidate the engine chose, so the node must render that text
         // at that size and reserve its box rather than the up-front measurement the cascade started from.
         if (placed.datum.fit != null) {
@@ -158,12 +149,6 @@ export abstract class PlacedLabelCartesianSeries<
     protected abstract readLabelPoint(datum: LabelOf<TTypes>): Point;
     /** The series' `itemPadding`, which labels inside its markers keep from their edges. */
     protected abstract get labelItemPadding(): number;
-
-    /** The insets labels inside markers keep at rest, when a state can draw the markers with another stroke. */
-    private labelItemInsets(): ItemLabelInsets | undefined {
-        const { stroke, strokeWidth } = this.labelMarker;
-        return this.itemLabelRefit.insets(this.labelItemPadding, stroke, strokeWidth, true);
-    }
 
     protected abstract makeLabelFormatterParams(): TTypes['labelParams'];
     /** The series' typed label options; bridges the concrete series onto the shared base generic. */
@@ -192,13 +177,14 @@ export abstract class PlacedLabelCartesianSeries<
         } = resolveInsidePlacement(toArray(label.placement), shape);
         const insideFit = insideOnly ? resolveLabelFit(label, !collision.alwaysShow) : undefined;
         const labelPadding = expandPlacementLabelBoxExtent(label);
-        const markerInset = itemContentInset(itemPadding, markerStrokeWidth / 2);
         const insideMarkerFit: InsideMarkerFit | undefined = insideFit
             ? {
                   base: insideFit,
                   threshold: collision.threshold ?? 0,
                   masked: false,
-                  clearance: itemLabelClearance(markerInset, labelPadding),
+                  padding: itemPadding,
+                  strokeWidth: markerStrokeWidth,
+                  box: itemLabelClearance(0, labelPadding),
               }
             : undefined;
         return {
@@ -235,25 +221,21 @@ export abstract class PlacedLabelCartesianSeries<
         readonly strokeWidth?: number;
         readonly itemStyler?: unknown;
     };
-    /** The style resolved for the marker drawn at the label's point. */
-    protected abstract labelMarkerStyle(
-        datum: LabelOf<TTypes>
-    ): { readonly size?: number; readonly shape?: AgMarkerShape } | undefined;
+    /** The style the marker at the label's point is drawn with at rest. */
+    protected abstract labelMarkerStyle(datum: LabelOf<TTypes>): RestingItemStyle | undefined;
 
     override getLabelData(): (LabelOf<TTypes> & PointLabelDatum)[] {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
     }
 
-    protected override stampLabelMarkers(): boolean {
+    protected override stampLabelMarkers(): void {
         const { enabled, itemStyler, shape } = this.labelMarker;
-        if (!enabled || !this.isLabelEnabled()) return false;
+        if (!enabled || !this.restingStyles.enabled) return;
         const itemStyled = itemStyler != null;
-        let changed = false;
         for (const datum of this.contextNodeData?.labelData ?? []) {
-            changed = applyStyledMarker(datum, this.labelMarkerStyle(datum), shape, itemStyled) || changed;
+            stampRestingMarker(datum, this.labelMarkerStyle(datum), shape, itemStyled);
         }
-        return changed;
     }
 
     override getLabelDefaults(): SeriesLabelDefaults | undefined {
@@ -276,18 +258,16 @@ export abstract class PlacedLabelCartesianSeries<
     ): LabelOf<TTypes>[] | undefined {
         // Source highlight labels from placed positions, not the original vertices, so hover-driven
         // updates match placement (and don't resurface labels the collision pass dropped).
-        const insets = this.labelItemInsets();
         const items = this.placedLabelData
             .filter((label) => label.datum.datumIndex === highlightedItem.datumIndex)
-            .map((label) => this.placedLabelDatum(label, insets));
+            .map((label) => this.placedLabelDatum(label));
         return items.length === 0 ? undefined : items;
     }
 
     override updatePlacedLabelData(labelData: PlacedLabel<LabelOf<TTypes>>[]) {
         this.placedLabelData = labelData;
-        const insets = this.labelItemInsets();
         this.labelSelection.update(
-            labelData.map((label) => this.placedLabelDatum(label, insets)),
+            labelData.map((label) => this.placedLabelDatum(label)),
             setLabelPointerEvents
         );
         this.updateLabelNodes({ labelSelection: this.labelSelection });
@@ -353,10 +333,6 @@ export abstract class PlacedLabelCartesianSeries<
                 text.fill = color;
                 text.visible = true;
                 text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
-                const drawn = datum.itemRoom == null ? undefined : this.restingItemStroke(datum);
-                if (datum.itemRoom != null && drawn != null) {
-                    refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
-                }
                 text.setBoxing(style);
             } else {
                 text.visible = false;

@@ -11,7 +11,6 @@ import type {
     DomainWithMetadata,
     DynamicContext,
     FillStrokeMorph,
-    ItemLabelInsets,
     LabelFit,
     Normalised,
     NormalisedBaseFunnelSeriesOwnOptions,
@@ -24,6 +23,8 @@ import type {
     PointLabelDatum,
     PositionedCandidateResolver,
     RequireOptional,
+    RestingItemStyle,
+    RestingItemStyles,
     Text,
 } from 'ag-charts-core';
 import {
@@ -154,6 +155,9 @@ export interface FunnelNodeDatum extends _ModuleSupport.CartesianSeriesNodeDatum
     readonly opacity?: number;
     readonly clipBBox?: BBox;
 }
+
+/** What a stage is styled from, shared by its node and its label, which is built first. */
+export type FunnelStyledItem = Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>;
 
 interface FunnelConnectorDatum {
     readonly datum: FunnelNodeDatum;
@@ -587,18 +591,18 @@ export abstract class BaseFunnelSeries<
         insideCrossRegion?: BoxBounds;
     };
 
-    /** How a stage holds its inside labels in, for a state's stroke to re-fit them; `undefined` where a series has none. */
-    protected labelItemInsets(_datumIndex: number): ItemLabelInsets | undefined {
-        return undefined;
-    }
+    declare protected readonly restingStyles: RestingItemStyles<FunnelStyledItem, RestingItemStyle>;
 
-    /** The `inset` of {@link labelItemInsets} alone. */
-    protected labelItemInset(_datumIndex: number): number {
+    /** How far a stage holds its inside label in at rest; 0 where a series has no item padding. */
+    protected labelItemInset(_item: FunnelStyledItem): number {
         return 0;
     }
 
-    protected override itemStrokeAt({ datum, datumIndex }: FunnelNodeLabelDatum) {
-        return this.getItemStyle({ datum, datumIndex }, false);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function funnelStyleAtRest(item: FunnelStyledItem) {
+            return series.getItemStyle(item, false);
+        };
     }
 
     /** The placement-style overrides for a resolved placement; `undefined` where a series has none. */
@@ -682,7 +686,7 @@ export abstract class BaseFunnelSeries<
         };
 
         const measured = measureLabelText(text, label);
-        const itemInset = this.labelItemInset(datumIndex);
+        const itemInset = this.labelItemInset(labelDatum);
         const candidates = labelContext.placements.flatMap((placement, index) =>
             buildBarLabelCandidates<AgFunnelSeriesLabelFormatterParams, FunnelLabelPlacement>({
                 ...labelContext.axes[index],
@@ -894,12 +898,7 @@ export abstract class BaseFunnelSeries<
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<FunnelNodeLabelDatum>[]) {
-        applyBarLabelOrientation<FunnelNodeLabelDatum>(
-            placed,
-            this.itemLabelRefit.enabled
-                ? ({ styleDatum }) => styleDatum && this.labelItemInsets(styleDatum.datumIndex)
-                : undefined
-        );
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (labelDatum) => labelDatum);
         this.refreshPlacedLabelNodes();
     }

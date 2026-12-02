@@ -18,7 +18,6 @@ import {
     type DynamicContext,
     type FontOptions,
     type InternalAgColorType,
-    type ItemLabelSource,
     type LabelObstacle,
     type Mutable,
     type NormalisedHeatmapSeriesOwnOptions,
@@ -46,7 +45,6 @@ import {
     itemContentInset,
     itemStrokeDepth,
     joinFormatted,
-    keepPlacedItemLabelRoom,
     measureLabelText,
     mergeDefaults,
     resetRememberedResults,
@@ -103,7 +101,6 @@ interface HeatmapLabelDatum extends Point {
     offsetX?: number;
     offsetY?: number;
     hidden?: boolean;
-    itemRoom?: ItemLabelSource;
     fontStyle: FontStyle | undefined;
     fontFamily: string;
     fontWeight: FontWeight | undefined;
@@ -175,7 +172,6 @@ interface HeatmapSeriesNodeDatumContext extends _ModuleSupport.CartesianCreateNo
 
     // Styling state shared across all cells in the pass
     readonly itemStyleContext: HeatmapItemStyleContext;
-    readonly recordsResting: boolean;
 }
 
 // Fractions of the padded cell span, relative to the cell centre.
@@ -639,7 +635,6 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             labelIndex: 0,
 
             itemStyleContext: this.createItemStyleContext(),
-            recordsResting: this.recordsRestingStyles(false),
         };
     }
 
@@ -757,7 +752,6 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         if (incremental && !isBatchableStyle(node.style)) this.unbatchableCells--;
         const style = this.getItemStyle({ datumIndex, datum, colorValue }, false, ctx.itemStyleContext);
         mutableNode.style = style;
-        if (ctx.recordsResting) this.itemLabelRefit.seed(datumIndex, style);
         if (!isBatchableStyle(style)) this.unbatchableCells++;
     }
 
@@ -783,6 +777,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         const node = this.createSkeletonNodeDatum(ctx, datumIndex, datum);
         this.updateNodeDatum(ctx, node, datumIndex, datum);
         return node;
+    }
+
+    /** How far a cell holds its label in at rest; `seriesInset` unless an item styler restyles cells. */
+    private labelItemInset(node: HeatmapNodeDatum, seriesInset: number) {
+        if (!this.restingStyles.enabled) return seriesInset;
+        const { itemPadding, stroke, strokeWidth } = this.options;
+        return this.restingStyles.labelInset(node, itemPadding, stroke, strokeWidth);
     }
 
     private createLabelDatum(
@@ -827,8 +828,9 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         const { fontStyle, fontFamily, fontWeight, color, textAlign, verticalAlign } = label;
         const anchorX = nodeDatum.point.x;
         const anchorY = nodeDatum.point.y;
-        const xSpan = insetItemSpan(width, itemPadding);
-        const ySpan = insetItemSpan(height, itemPadding);
+        const inset = this.labelItemInset(nodeDatum, itemPadding);
+        const xSpan = insetItemSpan(width, inset);
+        const ySpan = insetItemSpan(height, inset);
 
         return {
             anchorX,
@@ -1030,12 +1032,10 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
 
         // OPTIMIZATION: this loop also finds whether a restyle moved a cell out of what `cellBatch` can paint.
         const nodeData = this.contextNodeData?.nodeData ?? [];
-        const recordsResting = this.recordsRestingStyles(false);
         let unbatchableCells = 0;
         for (const nodeDatum of nodeData) {
             const style = this.getItemStyle(nodeDatum, false, itemStyleContext);
             nodeDatum.style = style;
-            if (recordsResting) this.itemLabelRefit.seed(nodeDatum.datumIndex, style);
             if (!isBatchableStyle(style)) unbatchableCells++;
         }
         this.unbatchableCells = unbatchableCells;
@@ -1165,8 +1165,12 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         return labelSelection.update(data);
     }
 
-    protected override itemStrokeAt({ cell }: HeatmapLabelDatum) {
-        return this.getItemStyle(cell, false);
+    protected override itemStyleResolver() {
+        const series = this;
+        const styleContext = this.createItemStyleContext();
+        return function heatmapStyleAtRest(node: HeatmapNodeDatum) {
+            return series.getItemStyle(node, false, styleContext);
+        };
     }
 
     protected updateLabelNodes(opts: {
@@ -1285,13 +1289,10 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         for (const labelDatum of this.contextNodeData?.labelData ?? []) {
             labelDatum.hidden = true;
         }
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth);
         for (const label of placed as PlacedLabel<unknown>[]) {
             const { datum, candidate, text, fontSize, offsetX, offsetY } = label;
-            const { target, fit } = datum as HeatmapPlacedLabelDatum;
+            const { target } = datum as HeatmapPlacedLabelDatum;
             const { anchor } = candidate as HeatmapLabelCandidate;
-            keepPlacedItemLabelRoom(target, insets, fit, label, 0);
             target.hidden = false;
             target.x = anchor.x;
             target.y = anchor.y;

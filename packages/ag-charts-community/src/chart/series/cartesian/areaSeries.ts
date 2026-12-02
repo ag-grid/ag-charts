@@ -75,7 +75,7 @@ import { AggregationManager } from '../aggregationManager';
 import { type BucketLookupFeature, BucketLookupManager } from '../bucketLookupFeature';
 import type { PickFocusInputs } from '../pickTypes';
 import { SeriesNodePickMode } from '../pickTypes';
-import type { MarkerStyleApply, MarkerStyleCompute } from '../series';
+import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions } from '../series';
 import { Series } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { toHighlightString, toSelectionString } from '../seriesProperties';
@@ -157,6 +157,19 @@ type AreaStylerCompute = MarkerStyleCompute<
     ReturnType<AreaSeries['getStyle']>
 >;
 type AreaStylerApply = MarkerStyleApply<
+    AreaSeries,
+    AreaStylerPassCtx,
+    MarkerSelectionDatum,
+    ReturnType<AreaSeries['getStyle']>
+>;
+
+type AreaNoStylerPass = MarkerStylePassOptions<
+    AreaSeries,
+    AreaNoStylerPassCtx,
+    MarkerSelectionDatum,
+    NormalisedSeriesMarkerStyle
+>;
+type AreaStylerPass = MarkerStylePassOptions<
     AreaSeries,
     AreaStylerPassCtx,
     MarkerSelectionDatum,
@@ -1565,7 +1578,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             datum.datumIndex,
             stylerStyle.marker
         );
-        datum.style = series.getMarkerStyle<NormalisedAreaSeriesMarkerItemStylerParams<unknown, unknown>>(
+        return series.getMarkerStyle<NormalisedAreaSeriesMarkerItemStylerParams<unknown, unknown>>(
             ctx.marker,
             datum,
             params,
@@ -1575,48 +1588,58 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         );
     };
 
+    /** How each marker is styled per state, without an itemStyler. */
+    private noStylerMarkerPass(isHighlight: boolean): { ctx: AreaNoStylerPassCtx; opts: AreaNoStylerPass } {
+        const { hideWithSize0, selectedOnly } = this;
+        const { marker } = this.options;
+        return {
+            ctx: { marker, hideWithSize0, selectedOnly, isHighlight },
+            opts: {
+                compute: AreaSeries.computeNoStylerMarkerStyle,
+                apply: Series.cachedStyle,
+                // The style differs between the datums cross-filtering hides and shows only for this combination.
+                keyExtra: hideWithSize0 && selectedOnly ? crossFilterHiddenKey : undefined,
+            },
+        };
+    }
+
+    /** How each marker is styled per datum under an itemStyler. */
+    private stylerMarkerPass(isHighlight: boolean): { ctx: AreaStylerPassCtx; opts: AreaStylerPass } {
+        const { hideWithSize0 } = this;
+        const { marker } = this.options;
+        return {
+            ctx: { marker, hideWithSize0, isHighlight, dataModel: this.dataModel!, processedData: this.processedData! },
+            opts: AreaSeries.stylerPass,
+        };
+    }
+
+    private static readonly stylerPass: AreaStylerPass = {
+        hoveredItemShadow: true,
+        compute: AreaSeries.computeStylerStyle,
+        apply: AreaSeries.applyStylerDatum,
+    };
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<MarkerSelectionDatum, Marker<MarkerSelectionDatum>>;
         isHighlight: boolean;
     }) {
-        const { hideWithSize0, selectedOnly } = this;
         const { datumSelection, isHighlight } = opts;
-        const { marker } = this.options;
-        const { itemStyler } = marker;
-
-        if (itemStyler == null) {
-            // No itemStyler: style is a pure function of (highlightState, selectionState).
-            this.runMarkerStylePass<AreaNoStylerPassCtx, MarkerSelectionDatum, NormalisedSeriesMarkerStyle, AreaSeries>(
-                datumSelection,
-                isHighlight,
-                { marker, hideWithSize0, selectedOnly, isHighlight },
-                {
-                    compute: AreaSeries.computeNoStylerMarkerStyle,
-                    apply: Series.assignCachedStyle,
-                    // The style differs between the datums cross-filtering hides and shows only for this combination.
-                    keyExtra: hideWithSize0 && selectedOnly ? crossFilterHiddenKey : undefined,
-                }
-            );
-            return;
+        if (this.options.marker.itemStyler == null) {
+            const { ctx, opts: passOpts } = this.noStylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+        } else {
+            const { ctx, opts: passOpts } = this.stylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
         }
+    }
 
-        const ctx: AreaStylerPassCtx = {
-            marker,
-            hideWithSize0,
-            isHighlight,
-            dataModel: this.dataModel!,
-            processedData: this.processedData!,
-        };
-        this.runMarkerStylePass<
-            AreaStylerPassCtx,
-            MarkerSelectionDatum,
-            ReturnType<AreaSeries['getStyle']>,
-            AreaSeries
-        >(datumSelection, isHighlight, ctx, {
-            hoveredItemShadow: true,
-            compute: AreaSeries.computeStylerStyle,
-            apply: AreaSeries.applyStylerDatum,
-        });
+    protected override itemStyleResolver() {
+        if (this.options.marker.itemStyler == null) {
+            const { ctx, opts } = this.noStylerMarkerPass(false);
+            return this.markerPassResolver(ctx, opts);
+        }
+        const { ctx, opts } = this.stylerMarkerPass(false);
+        return this.markerPassResolver(ctx, opts);
     }
 
     protected override getSeriesGlows() {
@@ -1680,7 +1703,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
     }
 
     protected override labelMarkerStyle(datum: LabelSelectionDatum) {
-        const style = datum.markerDatum?.style;
+        const style = datum.markerDatum == null ? undefined : this.restingStyles.of(datum.markerDatum);
         // Labels keep the configured marker while it is hidden until selected.
         return style === HIDDEN_MARKER_STYLE ? undefined : style;
     }
@@ -2038,22 +2061,6 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 strokeWidth: stylerResult.marker.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
             } satisfies RequireOptional<NormalisedSeriesMarkerStyle> & { enabled: boolean },
         } satisfies RequireOptional<NormalisedAreaSeriesStylerResult> & { marker: { enabled: boolean } };
-    }
-
-    protected override itemStrokeAt({ markerDatum }: LabelSelectionDatum) {
-        const { dataModel, processedData } = this;
-        if (markerDatum == null || dataModel == null || processedData == null) return undefined;
-        const { marker, stroke, strokeWidth, strokeOpacity } = this.getStyle(undefined);
-        const params = this.makeItemStylerParams(dataModel, processedData, markerDatum.datumIndex, marker);
-        const inherited = { stroke, strokeWidth, strokeOpacity };
-        return this.getMarkerStyle<NormalisedAreaSeriesMarkerItemStylerParams<unknown, unknown>>(
-            this.options.marker,
-            markerDatum,
-            params,
-            undefined,
-            marker,
-            inherited
-        );
     }
 
     public getFormattedMarkerStyle(datum: MarkerSelectionDatum) {

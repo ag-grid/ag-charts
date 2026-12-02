@@ -1,8 +1,6 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
-import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { type SectorBoundaries, isFullSweep } from '../scene/util/sector';
-import type { LabelFit } from '../text/textWrapper';
 import type { BoxBounds } from './boxBounds';
 import { type FitRegion, insetFitRegion } from './fitRegion';
 
@@ -32,91 +30,6 @@ export function itemStrokeDepth(stroke: unknown, strokeWidth: number | undefined
  */
 export function itemContentInset(padding: number, strokeDepth: number): number {
     return padding >= 0 ? Math.max(strokeDepth, padding) : Math.max(0, strokeDepth + padding);
-}
-
-/**
- * The room an in-item label was fitted into against its item's resting stroke, kept so it can be fitted again
- * when a state draws the item with another stroke.
- */
-export interface ItemLabelRoom {
-    /** The room the label's glyphs were fitted into. */
-    width: number;
-    height: number;
-    /** The configured padding, and the inset it resolved to against the resting stroke. */
-    padding: number;
-    inset: number;
-    /** Whether the item's stroke is centred on its outline rather than drawn inside it. */
-    centred: boolean;
-    /** The gap an anchored end reserves, and that end's inward direction on each axis; `0` on a centred axis. */
-    spacing: number;
-    anchorX: number;
-    anchorY: number;
-    /** The smaller room a collision shrank the label into, which no re-fit outgrows; unset when not shrunk. */
-    shrunkWidth?: number;
-    shrunkHeight?: number;
-}
-
-/** A label fitted afresh to its item's own shape: its text and size, and where its node is drawn when that moves. */
-export interface ItemLabelFit {
-    readonly text: NormalisedTextOrSegments;
-    readonly fontSize?: number;
-    readonly x?: number;
-    readonly y?: number;
-}
-
-/** An in-item label's unfitted text and fit, with the room it was fitted into, so a state's stroke can re-fit it. */
-export interface ItemLabelSource extends ItemLabelRoom {
-    text: NormalisedTextOrSegments;
-    fit: LabelFit;
-    /** The fit that keeps a label drawn when {@link fit} leaves nothing of it, as `alwaysShow` does at rest. */
-    fitOverflow?: LabelFit;
-    /**
-     * Fits the label to its item's own shape held `inset` in from its edge, for a shape no rect stands for;
-     * `undefined` when nothing fits. Without it the label re-fits to the room's rect.
-     */
-    refit?: (inset: number) => ItemLabelFit | undefined;
-}
-
-/** {@link ItemLabelRoom} re-measured for a drawn stroke, and how far an anchored label moves with its end. */
-export interface ItemLabelRefit {
-    width: number;
-    height: number;
-    shiftX: number;
-    shiftY: number;
-}
-
-/** How far `room`'s labels are held in from its item's edge when the item is drawn with `stroke`. */
-export function drawnItemInset(room: ItemLabelRoom, stroke: unknown, strokeWidth: number | undefined): number {
-    return itemContentInset(room.padding, itemStrokeDepth(stroke, strokeWidth, room.centred));
-}
-
-/** Writes `room` re-measured for the drawn stroke into `out`; `false`, leaving `out` alone, when no edge moves. */
-export function refitItemLabelRoom(
-    room: ItemLabelRoom,
-    stroke: unknown,
-    strokeWidth: number | undefined,
-    out: ItemLabelRefit
-): boolean {
-    const inset = drawnItemInset(room, stroke, strokeWidth);
-    const delta = inset - room.inset;
-    if (delta === 0) return false;
-    const anchored = itemEdgeInset(inset, room.spacing) - itemEdgeInset(room.inset, room.spacing);
-    out.width = refitSpan(room.width, room.shrunkWidth, delta, room.anchorX, anchored);
-    out.height = refitSpan(room.height, room.shrunkHeight, delta, room.anchorY, anchored);
-    out.shiftX = room.anchorX === 0 ? 0 : room.anchorX * anchored;
-    out.shiftY = room.anchorY === 0 ? 0 : room.anchorY * anchored;
-    return true;
-}
-
-/**
- * A room's span on one axis once its edges move in by `delta`, its anchored end, if any, by `anchored`. A label
- * shrunk clear of a collision stays pinned at its anchored end or centre, so only an anchored end takes from it.
- */
-function refitSpan(span: number, shrunk: number | undefined, delta: number, anchor: number, anchored: number) {
-    const near = anchor === 0 ? 0 : anchored;
-    const moved = Math.max(0, span - delta - (anchor === 0 ? delta : near));
-    if (shrunk == null) return moved;
-    return Math.min(moved, Math.max(0, shrunk - near));
 }
 
 /**

@@ -8,8 +8,8 @@ import type {
     DeepPartial,
     DistantObject,
     DomainWithMetadata,
-    DrawnItemStroke,
     DynamicContext,
+    ItemStyleOf,
     Node,
     NormalisedChartLabelCollisionOptions,
     NormalisedColorType,
@@ -24,6 +24,7 @@ import type {
     PointLabelDatum,
     PositionedCandidateResolver,
     RequireOptional,
+    RestingItemStyle,
     Selection,
     SeriesLabelDefaults,
     SeriesPluginModuleInstance,
@@ -39,9 +40,9 @@ import {
     Group,
     HIDDEN_MARKER_STYLE,
     HOVER_GLOW_PART_DEFAULTS,
-    ItemLabelRefitter,
     LRUCache,
     PointerEvents,
+    RestingItemStyles,
     SERIES_GLOW_OVERLAY_Z_INDEX,
     SeriesContentZIndexMap,
     SeriesZIndexMap,
@@ -231,8 +232,8 @@ export type MarkerStyleCompute<TSeries, TCtx, TDatum, TCache> = (
     datum: TDatum
 ) => TCache;
 
-/** Per-non-garbage-datum callback for `runMarkerStylePass`. */
-export type MarkerStyleApply<TSeries, TCtx, TDatum, TCache> = (
+/** Per-non-garbage-datum callback for `runMarkerStylePass`: the datum's style from the cached value. */
+export type MarkerStyleApply<TSeries, TCtx, TDatum extends { style?: unknown }, TCache> = (
     this: void,
     series: TSeries,
     ctx: TCtx,
@@ -240,7 +241,23 @@ export type MarkerStyleApply<TSeries, TCtx, TDatum, TCache> = (
     highlightState: HighlightState,
     selectionState: SelectionState | undefined,
     cached: TCache
-) => void;
+) => TDatum['style'];
+
+/** Styles one item the way the draw path does, in the state the series' lookups answer. */
+export type ItemStyleResolver<TItem> = ItemStyleOf<TItem, RestingItemStyle>;
+
+function noItemStyle(): undefined {
+    return undefined;
+}
+
+/** How `runMarkerStylePass` styles each datum; see its parameters. */
+export interface MarkerStylePassOptions<TSeries, TCtx, TDatum extends { style?: unknown }, TCache> {
+    readonly keyExtra?: (datum: TDatum) => string;
+    readonly cacheable?: boolean;
+    readonly hoveredItemShadow?: boolean;
+    readonly compute: MarkerStyleCompute<TSeries, TCtx, TDatum, TCache>;
+    readonly apply: MarkerStyleApply<TSeries, TCtx, TDatum, TCache>;
+}
 
 /** Option keys of a series; the bare `object` stands for unknown options and admits any key. */
 export type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
@@ -499,7 +516,7 @@ export abstract class Series<
         this.inPlaceGlow = undefined;
         this.anySeriesGlow = undefined;
         this.redrawnPass = undefined;
-        this.itemLabelRefit.invalidate();
+        this.restingStyles.invalidate();
         this.legendItemName =
             'legendItemName' in options && typeof options.legendItemName === 'string'
                 ? options.legendItemName
@@ -514,7 +531,7 @@ export abstract class Series<
     }
 
     protected onDataChange() {
-        this.itemLabelRefit.invalidate();
+        this.restingStyles.invalidate();
         this.nodeDataRefresh = true;
         this.processedDataUpdated = true;
         this._pickNodeCache.clear();
@@ -532,7 +549,7 @@ export abstract class Series<
         this.setOptionsData(DataSet.wrap(data.data, this.ctx.logger, data.dataIdKey, suppressFieldDotNotation));
     }
 
-    /** Set while {@link resolveAtRest} runs, so every state lookup answers as with nothing highlighted or selected. */
+    /** Set while {@link restingStyles} resolves, so every state lookup answers as with nothing highlighted or selected. */
     private resolvingAtRest = false;
 
     public isHighlightEnabled(): boolean {
@@ -1927,27 +1944,25 @@ export abstract class Series<
         return false;
     }
 
-    /**
-     * Whether in-item labels re-fit to the stroke an item styler draws their items with at rest, and the insets a
-     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and an item styler can restroke items.
-     */
-    protected readonly itemLabelRefit = new ItemLabelRefitter<{ readonly datumIndex: DatumIndex }, DrawnItemStroke>(
+    /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */
+    protected readonly restingStyles = new RestingItemStyles<TDatum, RestingItemStyle>(
         () => this.hasItemLabels() && this.hasItemStylers(),
-        (item) => this.resolveAtRest(item)
+        () => this.restingStyleResolver()
     );
 
-    /**
-     * {@link itemStrokeAt} with nothing highlighted or selected. Unless the series is drawn that way now, its item
-     * styler calls are kept out of the datum callback cache, which holds the current state's.
-     */
-    private resolveAtRest(item: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
-        if (this.isDrawnAtRest()) return this.itemStrokeAt(item);
-        this.resolvingAtRest = true;
-        try {
-            return this.itemStrokeAt(item);
-        } finally {
-            this.resolvingAtRest = false;
-        }
+    private restingStyleResolver(): ItemStyleResolver<TDatum> {
+        const resolve = this.itemStyleResolver();
+        const series = this;
+        return function resolveAtRest(item) {
+            // Unless drawn at rest now, the styler calls stay out of the datum callback cache, which holds the current state's.
+            if (series.isDrawnAtRest()) return resolve(item);
+            series.resolvingAtRest = true;
+            try {
+                return resolve(item);
+            } finally {
+                series.resolvingAtRest = false;
+            }
+        };
     }
 
     /** Whether nothing is highlighted, selected or being selected, so the current state is the resting one. */
@@ -1958,19 +1973,9 @@ export abstract class Series<
         return this.getDataCandidacyState(undefined) === undefined;
     }
 
-    /** Whether a pass styling items at `isHighlight` draws them at rest, so it records their resting styles. */
-    protected recordsRestingStyles(isHighlight: boolean): boolean {
-        return !isHighlight && this.itemLabelRefit.enabled && this.isDrawnAtRest();
-    }
-
-    /** The stroke `item` is drawn with in the current state, which its in-item labels re-fit to at rest. */
-    protected itemStrokeAt(_item: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
-        return undefined;
-    }
-
-    /** The stroke the item behind `datum` is drawn with at rest, while in-item labels re-fit. */
-    public restingItemStroke(datum: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
-        return this.itemLabelRefit.resting(datum);
+    /** What the draw path styles one item with, called in the state to resolve; built once per {@link restingStyles} use. */
+    protected itemStyleResolver(): ItemStyleResolver<TDatum> {
+        return noItemStyle;
     }
 
     /** Whether the series draws labels inside its items that fit to their item's edges. */
@@ -2597,69 +2602,77 @@ export abstract class Series<
      */
     protected runMarkerStylePass<
         TCtx,
-        TPassDatum extends SeriesNodeDatum & { style?: DrawnItemStroke },
+        TPassDatum extends SeriesNodeDatum & { style?: unknown },
         TCache,
         TSeries = this,
     >(
         datumSelection: Selection<TPassDatum, Marker<TPassDatum>>,
         isHighlight: boolean,
         ctx: TCtx,
-        opts: {
-            keyExtra?: (datum: TPassDatum) => string;
-            cacheable?: boolean;
-            hoveredItemShadow?: boolean;
-            compute: MarkerStyleCompute<TSeries, TCtx, TPassDatum, TCache>;
-            apply: MarkerStyleApply<TSeries, TCtx, TPassDatum, TCache>;
-        }
+        opts: MarkerStylePassOptions<TSeries, TCtx, TPassDatum, TCache>
     ): void {
-        const { keyExtra, cacheable = true, hoveredItemShadow = false, compute, apply } = opts;
-        const cache = cacheable ? new Map<string, TCache>() : null;
+        const { hoveredItemShadow = false } = opts;
+        const cache = opts.cacheable === false ? null : new Map<string, TCache>();
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
         const self = this;
-        const seriesArg = self as unknown as TSeries;
         const hoveredSeries = hoveredItemShadow && !isHighlight && highlightedDatum?.series === self;
-        const recordsResting = this.recordsRestingStyles(isHighlight);
         datumSelection.each(function runMarkerStylePass(node, datum) {
             if (datumSelection.isGarbage(node)) return;
             const highlightState = self.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
-            const selectionState = self.getDataSelectionState(datum.datumIndex);
-            const candidateState = self.getDataCandidacyState(datum.datumIndex);
-            const extra = keyExtra === undefined ? '' : `:${keyExtra(datum)}`;
-            const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}${extra}`;
-            let cached = cache?.get(stateKey);
-            if (cached === undefined) {
-                cached = compute(seriesArg, ctx, highlightState, selectionState, datum);
-                cache?.set(stateKey, cached);
-            }
-            apply(seriesArg, ctx, datum, highlightState, selectionState, cached);
-            if (recordsResting) self.itemLabelRefit.seed(datum.datumIndex, datum.style);
+            datum.style = self.markerPassStyle(ctx, opts, cache, datum, highlightState);
             if (hoveredSeries && self.isHoveredInPlace(datum.datumIndex, highlightState)) {
                 // The in-place copy of the hovered marker casts the `shadow` of its own `Item`-state call.
-                const styled = datum as { style?: unknown };
-                const inPlace = styled.style as AgItemShadowStyle;
-                const itemKey = `${HighlightState.Item}:${selectionState ?? '-'}:${candidateState ?? '-'}${extra}`;
-                let itemCached = cache?.get(itemKey);
-                if (itemCached === undefined) {
-                    itemCached = compute(seriesArg, ctx, HighlightState.Item, selectionState, datum);
-                    cache?.set(itemKey, itemCached);
-                }
-                apply(seriesArg, ctx, datum, HighlightState.Item, selectionState, itemCached);
-                styled.style = { ...inPlace, shadow: (styled.style as AgItemShadowStyle).shadow };
+                const inPlace = datum.style as AgItemShadowStyle;
+                const item = self.markerPassStyle(ctx, opts, cache, datum, HighlightState.Item) as AgItemShadowStyle;
+                datum.style = { ...inPlace, shadow: item.shadow };
             }
         });
     }
 
-    /** Default `apply` for the no-itemStyler path — writes the cached style straight onto the datum. */
-    protected static readonly assignCachedStyle: MarkerStyleApply<unknown, unknown, { style?: unknown }, unknown> = (
-        _series,
-        _ctx,
-        datum,
-        _highlightState,
-        _selectionState,
-        cached
-    ) => {
-        datum.style = cached;
-    };
+    /** The style a marker pass gives one datum at rest, for {@link itemStyleResolver}; `ctx` is built once per resolver. */
+    protected markerPassResolver<
+        TCtx,
+        TPassDatum extends SeriesNodeDatum & { style?: RestingItemStyle },
+        TCache,
+        TSeries = this,
+    >(ctx: TCtx, opts: MarkerStylePassOptions<TSeries, TCtx, TPassDatum, TCache>): ItemStyleResolver<TPassDatum> {
+        const cache = opts.cacheable === false ? null : new Map<string, TCache>();
+        const self = this;
+        return function resolveMarkerStyle(datum) {
+            const highlightState = self.getHighlightState(undefined, false, datum.datumIndex);
+            return self.markerPassStyle(ctx, opts, cache, datum, highlightState);
+        };
+    }
+
+    private markerPassStyle<TCtx, TPassDatum extends SeriesNodeDatum & { style?: unknown }, TCache, TSeries>(
+        ctx: TCtx,
+        opts: MarkerStylePassOptions<TSeries, TCtx, TPassDatum, TCache>,
+        cache: Map<string, TCache> | null,
+        datum: TPassDatum,
+        highlightState: HighlightState
+    ): TPassDatum['style'] {
+        const seriesArg = this as unknown as TSeries;
+        const selectionState = this.getDataSelectionState(datum.datumIndex);
+        const candidateState = this.getDataCandidacyState(datum.datumIndex);
+        const extra = opts.keyExtra === undefined ? '' : `:${opts.keyExtra(datum)}`;
+        const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}${extra}`;
+        let cached = cache?.get(stateKey);
+        if (cached === undefined) {
+            cached = opts.compute(seriesArg, ctx, highlightState, selectionState, datum);
+            cache?.set(stateKey, cached);
+        }
+        return opts.apply(seriesArg, ctx, datum, highlightState, selectionState, cached);
+    }
+
+    /** Default `apply` for the no-itemStyler path: the cached style itself. */
+    protected static readonly cachedStyle = <T>(
+        _series: unknown,
+        _ctx: unknown,
+        _datum: unknown,
+        _highlightState: HighlightState,
+        _selectionState: SelectionState | undefined,
+        cached: T
+    ): T => cached;
 
     /**
      * The series plot area as a label containment rect, in plot-local coordinates, so the

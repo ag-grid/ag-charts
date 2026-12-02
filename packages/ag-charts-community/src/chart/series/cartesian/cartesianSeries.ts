@@ -673,6 +673,7 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
 
             this.markQuadtreeDirty();
             this._contextNodeData = this.createNodeData();
+            this.stampLabelMarkers();
             const animationValid = this.isProcessedDataAnimatable();
             if (this._contextNodeData) {
                 this._contextNodeData.animationValid ??= animationValid;
@@ -769,8 +770,6 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
 
         if (this.restylesMarkers()) {
             this.updateDatumStyles({ datumSelection, isHighlight: false });
-            // State restyles markers without rebuilding node data, so only a changed marker re-solves the labels.
-            if (this.stampLabelMarkers()) this.invalidateLabelPlacement();
         }
 
         const { highlightRedraw } = this;
@@ -1530,9 +1529,9 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         // Override point for sub-classes.
     }
 
-    /** Stamps each label datum with the marker its style resolved; returns whether any marker's size or shape changed. */
-    protected stampLabelMarkers(): boolean {
-        return false;
+    /** Stamps each label datum with the marker its item is drawn with at rest. */
+    protected stampLabelMarkers(): void {
+        // Override point for sub-classes.
     }
 
     protected updatePaths(opts: { itemId?: string; contextData: ContextOf<TTypes>; paths: Path[] }): void {

@@ -7,8 +7,6 @@ import type {
     DomainWithMetadata,
     DynamicContext,
     InsideMarkerFit,
-    ItemLabelInsets,
-    ItemLabelSource,
     LabelFit,
     LabelFitDescriptor,
     LabelPlacement,
@@ -35,7 +33,6 @@ import {
     PointerEvents,
     Text,
     applySizeMode,
-    applyStyledMarker,
     cachedTextMeasurer,
     clamp,
     configureColorScale,
@@ -45,20 +42,17 @@ import {
     findDiscreteColorBinLabel,
     formatValue,
     insideMarkerPolicy,
-    itemContentInset,
     itemLabelClearance,
-    itemStrokeDepth,
     lineHeightAtSize,
     markerLabelRect,
     markerShapeAnalysis,
     measurePlacedLabel,
-    placedInsideMarkerLabelRoom,
     placedLabelFit,
-    refitItemLabelNode,
     rescaleVisibleRange,
     resolveLabelAvoidance,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
+    stampRestingMarker,
     toArray,
     toNumber,
     toPlainText,
@@ -115,7 +109,7 @@ import { type TooltipContent, type TooltipContentDataRow, isTooltipValueMissing 
 import { IndexSetBucketLookupManager } from '../bucketLookupFeature';
 import type { PickFocusInputs, SeriesNodePickMatch } from '../pickTypes';
 import { SeriesNodePickMode } from '../pickTypes';
-import type { MarkerStyleApply, MarkerStyleCompute, SeriesNodeStyleContext } from '../series';
+import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions, SeriesNodeStyleContext } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { markerDiameter } from '../seriesMarker';
 import { toHighlightString, toSelectionString } from '../seriesProperties';
@@ -237,6 +231,19 @@ type BubbleStylerApply = MarkerStyleApply<
     ReturnType<BubbleSeries['getStyle']>
 >;
 
+type BubbleNoStylerPass = MarkerStylePassOptions<
+    BubbleSeries,
+    BubbleNoStylerPassCtx,
+    BubbleScatterNodeDatum,
+    BubbleNoStylerTemplate
+>;
+type BubbleStylerPass = MarkerStylePassOptions<
+    BubbleSeries,
+    BubbleStylerPassCtx,
+    BubbleScatterNodeDatum,
+    ReturnType<BubbleSeries['getStyle']>
+>;
+
 export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDatum {
     readonly point: Readonly<SizedPoint>;
     readonly sizeValue: any;
@@ -263,8 +270,6 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     // WARNING: internal cross-filtering state, unrelated to the public data-selection API. Do not use.
     readonly crossFilterSelected: boolean | undefined;
     style?: NormalisedSeriesMarkerStyle;
-    /** The room an inside label was fitted into, which it re-fits to its marker's resting stroke. */
-    itemRoom?: ItemLabelSource;
 }
 
 interface BubbleSeriesNodeDataContext extends CartesianSeriesNodeDataContext<
@@ -525,8 +530,8 @@ export abstract class BubbleScatterSeries<
                 this.colorScaleValid = true;
             }
         }
-        // A valid colour scale restyles markers, so whether labels re-fit follows the data.
-        this.itemLabelRefit.invalidate();
+        // A valid colour scale restyles markers, so which labels fit their item's own style follows the data.
+        this.restingStyles.invalidate();
 
         this.dataAggregation = this.aggregateData(dataModel, processedData);
 
@@ -742,7 +747,6 @@ export abstract class BubbleScatterSeries<
         const avoid = resolveLabelAvoidance(label.collision);
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelPadding = expandPlacementLabelBoxExtent(label);
-        const markerInset = itemContentInset(itemPadding, itemStrokeDepth(marker.stroke, marker.strokeWidth, true));
 
         const xScale = xAxis.scale;
         const yScale = yAxis.scale;
@@ -818,7 +822,9 @@ export abstract class BubbleScatterSeries<
                           base: labelFit,
                           threshold: label.collision.threshold ?? 0,
                           masked: true,
-                          clearance: itemLabelClearance(markerInset, labelPadding),
+                          padding: itemPadding,
+                          strokeWidth: drawnStrokeWidth(marker.stroke, marker.strokeWidth),
+                          box: itemLabelClearance(0, labelPadding),
                       }
                     : undefined,
             // Keeps the label on a marker too small to hold even an ellipsis.
@@ -1175,15 +1181,14 @@ export abstract class BubbleScatterSeries<
         return this.contextNodeData?.labelData ?? [];
     }
 
-    protected override stampLabelMarkers(): boolean {
-        if (!this.isLabelEnabled()) return false;
+    protected override stampLabelMarkers(): void {
+        const { restingStyles } = this;
+        if (!restingStyles.enabled) return;
         const { itemStyler, shape } = this.marker;
         const itemStyled = itemStyler != null;
-        let changed = false;
         for (const datum of this.contextNodeData?.labelData ?? []) {
-            changed = applyStyledMarker(datum, datum.style, shape, itemStyled) || changed;
+            stampRestingMarker(datum, restingStyles.of(datum), shape, itemStyled);
         }
-        return changed;
     }
 
     override getLabelDefaults() {
@@ -1255,8 +1260,7 @@ export abstract class BubbleScatterSeries<
     private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (_series, _ctx, datum, _h, _s, template) => {
         const style = template.style;
         // Reuse the cached object directly when size matches (e.g. ScatterSeries with fixed size).
-        datum.style =
-            template.stateSized || style.size === datum.point.size ? style : { ...style, size: datum.point.size };
+        return template.stateSized || style.size === datum.point.size ? style : { ...style, size: datum.point.size };
     };
 
     private static readonly computePerDatumStylerStyle: BubbleStylerCompute = (series, _ctx, highlightState) => {
@@ -1272,7 +1276,7 @@ export abstract class BubbleScatterSeries<
         stylerStyle
     ) => {
         series.applyDatumFill(stylerStyle, datum, ctx.colorScaleValid);
-        datum.style = series.getMarkerStyle(
+        return series.getMarkerStyle(
             ctx.marker,
             datum,
             ctx.params,
@@ -1281,53 +1285,66 @@ export abstract class BubbleScatterSeries<
         );
     };
 
+    /** Whether markers are styled per datum, under an itemStyler or colour scale, not from a per-state template. */
+    private stylesMarkersPerDatum() {
+        return this.marker.itemStyler != null || this.isColorScaleValid();
+    }
+
+    private markerPassParams() {
+        const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
+        return { xKey, yKey, sizeKey, labelKey, colorKey };
+    }
+
+    /** Only datum.point.size varies per datum, so a per-state template is cached and the size spliced in at apply. */
+    private noStylerMarkerPass(isHighlight: boolean): { ctx: BubbleNoStylerPassCtx; opts: BubbleNoStylerPass } {
+        return {
+            ctx: { marker: this.marker, params: this.markerPassParams(), isHighlight },
+            opts: BubbleSeries.noStylerPass,
+        };
+    }
+
+    private stylerMarkerPass(isHighlight: boolean): { ctx: BubbleStylerPassCtx; opts: BubbleStylerPass } {
+        const { marker } = this;
+        const params = this.markerPassParams();
+        const { colorKey } = params;
+        return {
+            ctx: { marker, params, isHighlight, colorScaleValid: this.isColorScaleValid() },
+            opts: {
+                // colorKey forces cacheable=false: applyPerDatumStyle mutates stylerStyle.fill per datum.
+                cacheable: colorKey == null,
+                hoveredItemShadow: marker.itemStyler != null,
+                compute: BubbleSeries.computePerDatumStylerStyle,
+                apply: BubbleSeries.applyPerDatumStyle,
+            },
+        };
+    }
+
+    private static readonly noStylerPass: BubbleNoStylerPass = {
+        compute: BubbleScatterSeries.computeNoStylerMarkerTemplate,
+        apply: BubbleScatterSeries.applyNoStylerTemplate,
+    };
+
     override updateDatumStyles(opts: {
         datumSelection: Selection<BubbleScatterNodeDatum, Marker<BubbleScatterNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
-        const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
-        const { marker } = this;
-        const colorScaleValid = this.isColorScaleValid();
-        const params = { xKey, yKey, sizeKey, labelKey, colorKey };
-
-        if (marker.itemStyler == null && !colorScaleValid) {
-            // No itemStyler / colour-scale: only datum.point.size varies per datum, so cache a
-            // per-state template and splice the size in at apply time.
-            this.runMarkerStylePass<
-                BubbleNoStylerPassCtx,
-                BubbleScatterNodeDatum,
-                BubbleNoStylerTemplate,
-                BubbleSeries
-            >(
-                datumSelection,
-                isHighlight,
-                { marker, params, isHighlight },
-                {
-                    compute: BubbleSeries.computeNoStylerMarkerTemplate,
-                    apply: BubbleSeries.applyNoStylerTemplate,
-                }
-            );
-            return;
+        if (this.stylesMarkersPerDatum()) {
+            const { ctx, opts: passOpts } = this.stylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+        } else {
+            const { ctx, opts: passOpts } = this.noStylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
         }
+    }
 
-        // colorKey forces cacheable=false: applyPerDatumStyle mutates stylerStyle.fill per datum.
-        this.runMarkerStylePass<
-            BubbleStylerPassCtx,
-            BubbleScatterNodeDatum,
-            ReturnType<BubbleSeries['getStyle']>,
-            BubbleSeries
-        >(
-            datumSelection,
-            isHighlight,
-            { marker, params, isHighlight, colorScaleValid },
-            {
-                cacheable: colorKey == null,
-                hoveredItemShadow: marker.itemStyler != null,
-                compute: BubbleSeries.computePerDatumStylerStyle,
-                apply: BubbleSeries.applyPerDatumStyle,
-            }
-        );
+    protected override itemStyleResolver() {
+        if (this.stylesMarkersPerDatum()) {
+            const { ctx, opts } = this.stylerMarkerPass(false);
+            return this.markerPassResolver(ctx, opts);
+        }
+        const { ctx, opts } = this.noStylerMarkerPass(false);
+        return this.markerPassResolver(ctx, opts);
     }
 
     protected override getSeriesGlows() {
@@ -1415,14 +1432,9 @@ export abstract class BubbleScatterSeries<
 
     // Maps a placed label inline rather than through `getHighlightLabelData`, since a bubble's label
     // anchor is its `point` (carrying the marker size) rather than a plain `(x, y)`.
-    private placedLabelDatum(
-        placed: PlacedLabel<BubbleScatterNodeDatum>,
-        insets?: ItemLabelInsets
-    ): BubbleScatterNodeDatum {
-        const itemRoom = placedInsideMarkerLabelRoom(insets, placed);
+    private placedLabelDatum(placed: PlacedLabel<BubbleScatterNodeDatum>): BubbleScatterNodeDatum {
         return {
             ...placed.datum,
-            itemRoom,
             placement: placed.placement ?? placed.datum.placement,
             // A re-fitted label is fitted to the candidate the engine chose, so the node renders that
             // text at that size rather than the up-front measurement the cascade started from.
@@ -1440,9 +1452,8 @@ export abstract class BubbleScatterSeries<
 
     public override updatePlacedLabelData(labelData: PlacedLabel<BubbleScatterNodeDatum>[]) {
         this.placedLabelData = labelData;
-        const insets = this.labelItemInsets();
         this.labelSelection.update(
-            labelData.map((v) => this.placedLabelDatum(v, insets)),
+            labelData.map((v) => this.placedLabelDatum(v)),
             (text) => {
                 text.pointerEvents = PointerEvents.None;
             }
@@ -1456,13 +1467,12 @@ export abstract class BubbleScatterSeries<
         const highlightItem =
             this.isSeriesHighlighted(highlightedDatum) && highlightedDatum?.datum ? highlightedDatum : undefined;
 
-        const insets = highlightItem == null ? undefined : this.labelItemInsets();
         const highlightLabelData =
             highlightItem == null
                 ? []
                 : this.placedLabelData
                       .filter((label) => label.datum.datumIndex === highlightItem.datumIndex)
-                      .map((label) => this.placedLabelDatum(label, insets));
+                      .map((label) => this.placedLabelDatum(label));
 
         this.highlightLabelSelection =
             this.updateLabelSelection({
@@ -1528,32 +1538,8 @@ export abstract class BubbleScatterSeries<
             text.lineHeight = lineHeightAtSize(style, datum.label.fontSize);
             text.textBaseline = 'top';
             text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
-            const drawn = datum.itemRoom == null ? undefined : this.restingItemStroke(datum);
-            if (datum.itemRoom != null && drawn != null) {
-                refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
-            }
             text.setBoxing(style);
         });
-    }
-
-    /** The insets labels inside markers keep at rest, when a state can draw the markers with another stroke. */
-    private labelItemInsets(): ItemLabelInsets | undefined {
-        const { marker } = this;
-        return this.itemLabelRefit.insets(this.options.itemPadding, marker.stroke, marker.strokeWidth, true);
-    }
-
-    protected override itemStrokeAt(datum: BubbleScatterNodeDatum) {
-        const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
-        const params = { xKey, yKey, sizeKey, labelKey, colorKey };
-        const style = { ...this.getStyle(undefined), size: datum.point.size };
-        this.applyDatumFill(style, datum, this.isColorScaleValid());
-        return this.getMarkerStyle<BubbleScatterMarkerParams>(
-            this.marker,
-            datum,
-            params,
-            { resolveMarkerSubPath: [] },
-            style
-        );
     }
 
     protected override updateLabelSelection(opts: {
