@@ -113,6 +113,34 @@ The Financial Charts preset adds a magnet switch to the toolbar, which turns the
 
 Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
 
+## Axis Labels and Shading
+
+Annotations can label each of their points on the axes, and shade the axes between those points, to show the values they cover.
+
+{% chartExampleRunner title="Annotations Axis Labels and Shading" name="annotations-axis-labels" type="generated" /%}
+
+By default, axis labels and shading appear while an annotation is selected or being drawn. Set `annotations.axisLabel.visible` to `'always'` to show them for every annotation, or to `'never'` to hide them. Horizontal and vertical lines default to `'always'`.
+
+```js format="snippet"
+{
+    annotations: {
+        enabled: true,
+        axisLabel: {
+            visible: 'always',
+        },
+    },
+}
+```
+
+In this configuration:
+
+- `axisLabel.visible` is `'always'`, so the annotations show their axis labels and shading without being selected.
+- The `line` annotation has a label for each end on both axes, with shading between them.
+- The `comment` annotation has one point, so it has a label on each axis but no shading.
+- Draw another annotation from the toolbar to see its labels and shading.
+
+Use the `axisLabel` and `axisShading` options of an annotation type in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) to set `visible` for one type, or to style its labels and shading.
+
 ## Keyboard Shortcuts
 
 Drawings and annotations can be created without a pointer:
