@@ -24,7 +24,6 @@ import {
     PointerEvents,
     type PositionedCandidateResolver,
     type RequireOptional,
-    type RestingItemStyle,
     type RestingItemStyles,
     Selection,
     StateMachine,
@@ -430,6 +429,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const nodeData: PyramidNodeDatum[] = [];
         const labelData: PyramidNodeLabelDatum[] = [];
         const labelContext = this.createLabelContext(horizontal);
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         let yStart = 0;
         let stageLabelIndex = 0;
         for (const [datumIndex, datum] of rawData.entries()) {
@@ -495,6 +495,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                     valueKey,
                 }
             );
+            const styledItem = { datumIndex, datum };
             const labelDatum = this.createLabelDatum({
                 labelContext,
                 stage: { x, y, top, right, bottom, left },
@@ -526,7 +527,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                     x,
                     y,
                 },
-                style: this.getItemStyle({ datumIndex, datum }, false),
+                style: atRest?.of(styledItem) ?? this.getItemStyle(styledItem, false),
             });
 
             yStart = yEnd;
@@ -870,7 +871,10 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         return opts.datumSelection.update(opts.nodeData);
     }
 
-    declare protected readonly restingStyles: RestingItemStyles<PyramidStyledItem, RestingItemStyle>;
+    declare protected readonly restingStyles: RestingItemStyles<
+        PyramidStyledItem,
+        Required<NormalisedPyramidSeriesStyle> & AgItemShadowStyle
+    >;
 
     protected override itemStyleResolver() {
         const series = this;
@@ -964,8 +968,9 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         datumSelection: Selection<PyramidNodeDatum, FunnelConnector<PyramidNodeDatum>>;
         isHighlight: boolean;
     }) {
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         datumSelection.each((_, nodeDatum) => {
-            nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
+            nodeDatum.style = atRest?.of(nodeDatum) ?? this.getItemStyle(nodeDatum, isHighlight);
         });
     }
 

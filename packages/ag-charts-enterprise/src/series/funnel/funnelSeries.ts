@@ -4,7 +4,13 @@ import {
     type AgItemShadowStyle,
     _ModuleSupport,
 } from 'ag-charts-community';
-import type { DynamicContext, NormalisedFunnelSeriesOwnOptions, RequireOptional, Selection } from 'ag-charts-core';
+import type {
+    DynamicContext,
+    NormalisedFunnelSeriesOwnOptions,
+    RequireOptional,
+    RestingItemStyles,
+    Selection,
+} from 'ag-charts-core';
 import { ChartAxisDirection, Rect, cycledValue, mergeDefaults, withoutCasts } from 'ag-charts-core';
 
 import {
@@ -114,6 +120,11 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         return placement == null ? undefined : pickPlacementStyle(label, toResolvedFunnelPlacement(placement));
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        FunnelStyledItem,
+        ReturnType<FunnelSeries['getItemStyle']>
+    >;
+
     protected getItemStyle({ datum, datumIndex }: Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>, isHighlight: boolean) {
         const { id: seriesId, options } = this;
         const { stageKey, valueKey, itemStyler } = options;
@@ -173,9 +184,10 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
 
         const fillBBox = this.getShapeFillBBox();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
 
         datumSelection.each((rect, datum) => {
-            const style = this.getItemStyle(datum, isHighlight);
+            const style = atRest?.of(datum) ?? this.getItemStyle(datum, isHighlight);
             rect.setStyleProperties(style, fillBBox);
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;

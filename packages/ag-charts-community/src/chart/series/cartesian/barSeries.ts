@@ -16,6 +16,7 @@ import type {
     PositionedCandidateResolver,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Scale,
     Segment,
     SeriesPluginModuleInstance,
@@ -1977,16 +1978,23 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         return style;
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        BarNodeDatum,
+        Required<NormalisedBarSeriesStyle> & AgItemShadowStyle
+    >;
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<BarNodeDatum, BarShape>;
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const atRest = this.drawsAtRest(opts.isHighlight) ? this.restingStyles : undefined;
         const series = this;
 
         function applyDatumStyle(node: BarShape, datum: BarNodeDatum): void {
             if (!opts.datumSelection.isGarbage(node)) {
-                datum.style = series.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
+                datum.style =
+                    atRest?.of(datum) ?? series.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
             }
         }
 

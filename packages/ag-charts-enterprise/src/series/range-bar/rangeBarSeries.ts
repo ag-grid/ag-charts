@@ -57,7 +57,7 @@ import {
     upsertNodeDatum,
     withoutCasts,
 } from 'ag-charts-core';
-import type { BBox, NormalisedLineDash, Selection, Text } from 'ag-charts-core';
+import type { BBox, NormalisedLineDash, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue, PaddingOptions } from 'ag-charts-types';
 
 import {
@@ -1403,14 +1403,21 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         );
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        RangeBarNodeDatum,
+        Required<NormalisedRangeBarSeriesStyle> & AgItemShadowStyle
+    >;
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<RangeBarNodeDatum, Rect<RangeBarNodeDatum>>;
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const atRest = this.drawsAtRest(opts.isHighlight) ? this.restingStyles : undefined;
         opts.datumSelection.each((node, datum) => {
             if (!opts.datumSelection.isGarbage(node)) {
-                datum.style = this.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
+                datum.style =
+                    atRest?.of(datum) ?? this.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
             }
         });
     }

@@ -21,7 +21,6 @@ import type {
     Point,
     PointLabelDatum,
     Position,
-    RestingItemStyle,
     RestingItemStyles,
     ZIndex,
 } from 'ag-charts-core';
@@ -551,6 +550,7 @@ export class MapShapeSeries
         const labelTargets: MapShapeLabelTarget[] = [];
         const missingGeometries: string[] = [];
         const rawData = processedData.dataSources.get(this.id)?.data ?? [];
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
 
         for (const [datumIndex, datum] of rawData.entries()) {
             const dataValues: ShapeDataValues = {
@@ -588,6 +588,7 @@ export class MapShapeSeries
                 labelTargets.push({ layout: labelLayout, polygon, datumIndex, datum, colorValue, idValue });
             }
 
+            const styledItem = { datum, datumIndex, colorValue: dataValues.colorValue };
             nodeData.push({
                 series: this,
                 datum,
@@ -595,7 +596,7 @@ export class MapShapeSeries
                 ...dataValues,
                 projectedGeometry,
                 legendItemName,
-                style: this.getItemStyle({ datum, datumIndex, colorValue: dataValues.colorValue }, false),
+                style: atRest?.of(styledItem) ?? this.getItemStyle(styledItem, false),
             });
         }
 
@@ -769,7 +770,10 @@ export class MapShapeSeries
         return opts.datumSelection.update(opts.nodeData, undefined, (datum) => createDatumId(datum.idValue));
     }
 
-    declare protected readonly restingStyles: RestingItemStyles<MapShapeStyledItem, RestingItemStyle>;
+    declare protected readonly restingStyles: RestingItemStyles<
+        MapShapeStyledItem,
+        Required<NormalisedMapShapeSeriesStyle> & AgItemShadowStyle
+    >;
 
     protected override itemStyleResolver() {
         const series = this;
@@ -889,8 +893,9 @@ export class MapShapeSeries
         datumSelection: Selection<MapShapeNodeDatum, GeoGeometry<MapShapeNodeDatum>>;
         isHighlight: boolean;
     }) {
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         datumSelection.each((_, nodeDatum) => {
-            nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
+            nodeDatum.style = atRest?.of(nodeDatum) ?? this.getItemStyle(nodeDatum, isHighlight);
         });
     }
 

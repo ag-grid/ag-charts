@@ -1218,6 +1218,48 @@ describe('label collision avoidance', () => {
             }
         );
 
+        // One datum's markers are styled apart: each label nearby clears the larger marker, not its sibling.
+        it.each([
+            { large: 'low', at: { x: 5.7, y: 5.7 }, placement: ['bottom-left', 'top-right'], expected: 'top-right' },
+            { large: 'high', at: { x: 4.3, y: 8.3 }, placement: ['top-right', 'bottom-left'], expected: 'bottom-left' },
+        ])('range-area: moves a label off the corner of a $large marker larger than its sibling', async (c) => {
+            chart = await createEnterpriseChart({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        data: [{ x: 5, low: 5, high: 9 }],
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        marker: { enabled: true, shape: 'square', size: 4, itemStyler: () => ({}) },
+                        item: { [c.large]: { marker: { size: 40 } } },
+                        label: { enabled: true, formatter: () => 'A' },
+                    },
+                    {
+                        type: 'scatter',
+                        data: [{ ...c.at, l: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'l',
+                        size: 4,
+                        label: {
+                            enabled: true,
+                            placement: c.placement,
+                            truncate: false,
+                            wrapping: 'never',
+                            collision: { alwaysShow: false },
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+            expect(getPlacedLabelData<{ placement?: string }>(chart, 1).map((l) => l.placement)).toEqual([c.expected]);
+        });
+
         // A diamond series whose `styler` draws squares: the label must clear the square, not the diamond.
         const DIAMOND = { shape: 'diamond', size: 40 } as const;
         const SQUARE = { shape: 'square', size: 40 } as const;

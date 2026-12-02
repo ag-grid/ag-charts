@@ -19,6 +19,10 @@ export type RestingItemStyle = DrawnItemStroke & { readonly size?: number; reado
 /** Styles one item; method-typed so a series over a narrower datum stays comparable with its base series. */
 export type ItemStyleOf<TItem, TStyle> = { resolve(item: TItem): TStyle | undefined }['resolve'];
 
+function datumIndexOf(item: { readonly datumIndex: number }) {
+    return item.datumIndex;
+}
+
 /**
  * Each item's resting style, which alone places its in-item label, resolved once until {@link invalidate}. While
  * {@link enabled} is false no item is styled apart from the series, so labels keep to the series stroke.
@@ -28,10 +32,14 @@ export class RestingItemStyles<TItem extends { readonly datumIndex: number }, TS
     private resolve: ItemStyleOf<TItem, TStyle> | undefined;
     private readonly styles = new Map<number, TStyle | undefined>();
 
-    /** `resolveActive` says whether items are styled apart from the series; `createResolver` makes what styles one at rest. */
+    /**
+     * `resolveActive` says whether items are styled apart from the series; `createResolver` makes what styles one at
+     * rest; `keyOf` tells apart the items a series draws for one datum.
+     */
     constructor(
         private readonly resolveActive: () => boolean,
-        private readonly createResolver: () => ItemStyleOf<TItem, TStyle>
+        private readonly createResolver: () => ItemStyleOf<TItem, TStyle>,
+        private readonly keyOf: { key(item: TItem): number }['key'] = datumIndexOf
     ) {}
 
     /** Re-reads {@link enabled}, and every resting style, on next use, as after the options or data change. */
@@ -49,11 +57,11 @@ export class RestingItemStyles<TItem extends { readonly datumIndex: number }, TS
     /** The style `item` is drawn with at rest; `undefined` while not {@link enabled}. */
     of(item: TItem): TStyle | undefined {
         if (!this.enabled) return undefined;
-        const { datumIndex } = item;
-        if (this.styles.has(datumIndex)) return this.styles.get(datumIndex);
+        const key = this.keyOf(item);
+        if (this.styles.has(key)) return this.styles.get(key);
         this.resolve ??= this.createResolver();
         const style = this.resolve(item);
-        this.styles.set(datumIndex, style);
+        this.styles.set(key, style);
         return style;
     }
 

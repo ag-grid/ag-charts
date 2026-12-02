@@ -11,6 +11,7 @@ import type {
     Path,
     Point,
     RequireOptional,
+    RestingItemStyles,
     SegmentedPath,
     Selection,
     Writeable,
@@ -1050,17 +1051,20 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         apply: LineSeries.applyStylerDatum,
     };
 
+    declare protected readonly restingStyles: RestingItemStyles<LineNodeDatum, NormalisedSeriesMarkerStyle>;
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<LineNodeDatum, Marker<LineNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         if (this.options.marker.itemStyler == null) {
             const { ctx, opts: passOpts } = this.noStylerMarkerPass(isHighlight);
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
         } else {
             const { ctx, opts: passOpts } = this.stylerMarkerPass(isHighlight);
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
         }
     }
 

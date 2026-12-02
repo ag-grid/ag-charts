@@ -62,6 +62,7 @@ import {
     withoutCasts,
     wrapText,
 } from 'ag-charts-core';
+import type { RestingItemStyles } from 'ag-charts-core';
 import type { AgGlowOptions, PaddingOptions } from 'ag-charts-types';
 
 import { HierarchyDataSet } from '../../charts/hierarchyDataSet';
@@ -527,6 +528,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         };
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<TreemapNode, ReturnType<TreemapSeries['getItemStyle']>>;
+
     protected getItemStyle(
         nodeDatum: Pick<TreemapNode, 'path' | 'datumIndex' | 'datum' | 'depth' | 'colorValue'>,
         isLeaf: boolean,
@@ -871,6 +874,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         };
 
         const highlightedNode = this.getActiveHighlightNode();
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateRectFn = (node: TreemapNode, rect: Rect, isHighlight: boolean, glowOnly = false) => {
             const { bbox } = node;
             if (bbox == null) {
@@ -881,7 +885,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             const { depth = -1 } = node;
             const isLeaf = node.children.length === 0;
 
-            const style = this.getItemStyle(node, isLeaf, isHighlight);
+            const style = (isHighlight ? undefined : atRest?.of(node)) ?? this.getItemStyle(node, isLeaf, isHighlight);
             const glow = this.getNodeGlow(node, isLeaf, isHighlight, highlightedNode, style.glow);
 
             rect.crisp = true;
@@ -991,6 +995,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     private updateLabelNodes() {
         const { tile, group } = this.options;
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateLabelFn = (node: TreemapNode, text: Text, tag: TextNodeTag, highlighted: boolean) => {
             const isLeaf = node.children.length === 0;
             const label = tag === TextNodeTag.Primary ? node.label : node.secondaryLabel;
@@ -1006,7 +1011,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             }
             const labelPath = this.labelPath(isLeaf, tag);
 
-            const itemStyle = this.getItemStyle(node, isLeaf, highlighted);
+            const itemStyle =
+                (highlighted ? undefined : atRest?.of(node)) ?? this.getItemStyle(node, isLeaf, highlighted);
 
             const params = this.labelFormatterParams(node);
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();

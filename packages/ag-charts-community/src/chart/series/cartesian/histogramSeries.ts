@@ -16,6 +16,7 @@ import type {
     PositionedCandidateResolver,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Selection,
     Text,
 } from 'ag-charts-core';
@@ -1028,14 +1029,20 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         };
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        HistogramNodeDatum,
+        RequireOptional<NormalisedHistogramSeriesStyle>
+    >;
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         datumSelection.each((node, datum) => {
             if (!datumSelection.isGarbage(node)) {
-                datum.style = this.getItemStyle(datum.datumIndex, isHighlight);
+                datum.style = atRest?.of(datum) ?? this.getItemStyle(datum.datumIndex, isHighlight);
             }
         });
     }

@@ -54,7 +54,7 @@ import {
     withoutCasts,
     writeLabelBoxCentre,
 } from 'ag-charts-core';
-import type { PlainObject, QuadtreeNearest, Selection, Text } from 'ag-charts-core';
+import type { PlainObject, QuadtreeNearest, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { PaddingOptions } from 'ag-charts-types';
 
 import { autoSizedLabelFit } from '../util/autoSizedLabelFit';
@@ -172,6 +172,7 @@ interface HeatmapSeriesNodeDatumContext extends _ModuleSupport.CartesianCreateNo
 
     // Styling state shared across all cells in the pass
     readonly itemStyleContext: HeatmapItemStyleContext;
+    readonly atRest: RestingItemStyles<HeatmapNodeDatum, HeatmapCellStyle> | undefined;
 }
 
 // Fractions of the padded cell span, relative to the cell centre.
@@ -635,6 +636,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             labelIndex: 0,
 
             itemStyleContext: this.createItemStyleContext(),
+            atRest: this.drawsAtRest(false) ? this.restingStyles : undefined,
         };
     }
 
@@ -750,7 +752,8 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
 
         // An incremental pass replaces a style that was already counted.
         if (incremental && !isBatchableStyle(node.style)) this.unbatchableCells--;
-        const style = this.getItemStyle({ datumIndex, datum, colorValue }, false, ctx.itemStyleContext);
+        const style =
+            ctx.atRest?.of(node) ?? this.getItemStyle({ datumIndex, datum, colorValue }, false, ctx.itemStyleContext);
         mutableNode.style = style;
         if (!isBatchableStyle(style)) this.unbatchableCells++;
     }
@@ -910,6 +913,8 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         this.restyledEveryCell = true;
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<HeatmapNodeDatum, HeatmapCellStyle>;
+
     protected getItemStyle(
         { datumIndex, datum, colorValue }: Partial<HeatmapNodeDatum>,
         isHighlight: boolean,
@@ -1032,9 +1037,10 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
 
         // OPTIMIZATION: this loop also finds whether a restyle moved a cell out of what `cellBatch` can paint.
         const nodeData = this.contextNodeData?.nodeData ?? [];
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         let unbatchableCells = 0;
         for (const nodeDatum of nodeData) {
-            const style = this.getItemStyle(nodeDatum, false, itemStyleContext);
+            const style = atRest?.of(nodeDatum) ?? this.getItemStyle(nodeDatum, false, itemStyleContext);
             nodeDatum.style = style;
             if (!isBatchableStyle(style)) unbatchableCells++;
         }

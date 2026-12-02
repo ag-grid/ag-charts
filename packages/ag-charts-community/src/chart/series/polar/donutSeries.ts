@@ -14,6 +14,7 @@ import type {
     PolarFitTarget,
     PolarLabelDatum,
     PolarLabelStyle,
+    RestingItemStyles,
     SectorBoundaries,
 } from 'ag-charts-core';
 import {
@@ -885,6 +886,11 @@ export class DonutSeries extends PolarSeries<
         };
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        PieDonutNodeDatum,
+        ReturnType<DonutSeries['getItemStyle']>
+    >;
+
     private getItemStyle(
         { datum, datumIndex }: Pick<PieDonutNodeDatum, 'datum' | 'datumIndex'>,
         isHighlight: boolean,
@@ -1361,6 +1367,7 @@ export class DonutSeries extends PolarSeries<
         const fillBBox = this.getShapeFillBBox();
 
         const animationDisabled = this.ctx.animationManager.isSkipped();
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateSectorFn = (
             sector: Sector,
             datum: PieDonutNodeDatum,
@@ -1368,7 +1375,9 @@ export class DonutSeries extends PolarSeries<
             isDatumHighlighted: boolean,
             mode: AgDrawingMode
         ) => {
-            const format = this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
+            const format =
+                (isDatumHighlighted ? undefined : atRest?.of(datum)) ??
+                this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
 
             datum.sectorFormat.fill = format.fill;
             datum.sectorFormat.stroke = format.stroke;
@@ -1436,7 +1445,7 @@ export class DonutSeries extends PolarSeries<
 
         this.innerCircleCutoutSelection.each((sector, datum) => {
             // Resolved exactly as the real sector's is, so the erased outline matches what is drawn.
-            const format = this.getItemStyle(datum, false, true, undefined, legendItemValues);
+            const format = atRest?.of(datum) ?? this.getItemStyle(datum, false, true, undefined, legendItemValues);
 
             if (animationDisabled) {
                 sector.startAngle = datum.startAngle;

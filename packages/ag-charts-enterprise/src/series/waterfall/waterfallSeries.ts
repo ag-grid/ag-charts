@@ -60,7 +60,7 @@ import {
     withoutCasts,
     zeroLike,
 } from 'ag-charts-core';
-import type { BBox, NormalisedLineDash, Path, Selection, Text } from 'ag-charts-core';
+import type { BBox, NormalisedLineDash, Path, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
 /** Post-theme/styler-resolution waterfall style: colour refs are already resolved to concrete colours. */
@@ -1154,6 +1154,8 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         return style;
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<WaterfallNodeDatum, WaterfallStateStyle>;
+
     protected override updateDatumStyles({
         datumSelection,
         isHighlight,
@@ -1163,9 +1165,11 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
         const styleByState = this.styleByStateCache();
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         const thisSeries = this;
         datumSelection.each(function updateDatumSelectionStyles(_, datum) {
-            datum.style = thisSeries.datumStyle(datum, isHighlight, highlightedDatum, styleByState);
+            datum.style =
+                atRest?.of(datum) ?? thisSeries.datumStyle(datum, isHighlight, highlightedDatum, styleByState);
         });
     }
 

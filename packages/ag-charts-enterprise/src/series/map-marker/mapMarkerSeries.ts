@@ -51,6 +51,7 @@ import type {
     InsideMarkerPolicyScratch,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
+    RestingItemStyles,
 } from 'ag-charts-core';
 import {
     type AgDrawingMode,
@@ -128,6 +129,11 @@ type MapMarkerAnimationEvent = {
     skip: undefined;
 };
 
+type MapMarkerStyledItem = Pick<MapMarkerNodeDatum, 'datumIndex' | 'datum' | 'colorValue' | 'sizeValue'>;
+type MapMarkerStyles = RestingItemStyles<
+    MapMarkerStyledItem,
+    Required<NormalisedMapMarkerSeriesStyle> & AgItemShadowStyle
+>;
 export class MapMarkerSeries
     extends TopologySeries<
         MapMarkerNodeDatum,
@@ -566,8 +572,10 @@ export class MapMarkerSeries
         datumIndex: number,
         index: number,
         point: SizedPoint,
-        dataValues: MarkerDataValues
+        dataValues: MarkerDataValues,
+        atRest: MapMarkerStyles | undefined
     ): MapMarkerNodeDatum {
+        const styledItem = { datumIndex, datum, colorValue: dataValues.colorValue, sizeValue: dataValues.sizeValue };
         return {
             series: this,
             datum,
@@ -577,10 +585,7 @@ export class MapMarkerSeries
             point,
             midPoint: { x: point.x, y: point.y },
             legendItemName: this.options.legendItemName,
-            style: this.getMarkerItemStyle(
-                { datumIndex, datum, colorValue: dataValues.colorValue, sizeValue: dataValues.sizeValue },
-                false
-            ),
+            style: atRest?.of(styledItem) ?? this.getMarkerItemStyle(styledItem, false),
             label: undefined,
         };
     }
@@ -594,7 +599,8 @@ export class MapMarkerSeries
         size: number,
         labelFit: LabelFit | undefined,
         labelStyle: NormalisedChartLabelStyleOptions & { fontSize: number },
-        labelRegion: BoxBounds | undefined
+        labelRegion: BoxBounds | undefined,
+        atRest: MapMarkerStyles | undefined
     ): { node: MapMarkerNodeDatum; label: MapMarkerNodeLabelDatum | undefined } {
         if (this.scale == null) {
             throw new Error('Scale is required for createNodeFromLatLon');
@@ -603,7 +609,7 @@ export class MapMarkerSeries
         const [x, y] = this.scale.convert([lonValue, latValue]);
         const point = { x, y, size };
 
-        const node = this.buildNodeDatum(datum, datumIndex, -1, point, dataValues);
+        const node = this.buildNodeDatum(datum, datumIndex, -1, point, dataValues, atRest);
 
         const label = this.getLabelDatum(node, dataValues.labelValue, labelFit, labelStyle, labelRegion) ?? undefined;
         node.label = label;
@@ -619,7 +625,8 @@ export class MapMarkerSeries
         size: number,
         labelFit: LabelFit | undefined,
         labelStyle: NormalisedChartLabelStyleOptions & { fontSize: number },
-        labelRegion: BoxBounds | undefined
+        labelRegion: BoxBounds | undefined,
+        atRest: MapMarkerStyles | undefined
     ): { nodes: MapMarkerNodeDatum[]; labels: MapMarkerNodeLabelDatum[] } {
         const nodes: MapMarkerNodeDatum[] = [];
         const labels: MapMarkerNodeLabelDatum[] = [];
@@ -627,7 +634,7 @@ export class MapMarkerSeries
         for (const [index, [x, y]] of markerPositions(geometry, 1).entries()) {
             const point = { x, y, size };
 
-            const node = this.buildNodeDatum(datum, datumIndex, index, point, dataValues);
+            const node = this.buildNodeDatum(datum, datumIndex, index, point, dataValues, atRest);
             nodes.push(node);
 
             const label = this.getLabelDatum(node, dataValues.labelValue, labelFit, labelStyle, labelRegion);
@@ -707,6 +714,7 @@ export class MapMarkerSeries
         const labelData: MapMarkerNodeLabelDatum[] = [];
         const missingGeometries: string[] = [];
         const rawData = processedData.dataSources.get(this.id)?.data ?? [];
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
 
         for (const [datumIndex, datum] of rawData.entries()) {
             const dataValues: MarkerDataValues = {
@@ -736,7 +744,8 @@ export class MapMarkerSeries
                     size,
                     labelFit,
                     labelStyle,
-                    labelRegion
+                    labelRegion,
+                    atRest
                 );
                 nodeData.push(result.node);
                 if (result.label) labelData.push(result.label);
@@ -749,7 +758,8 @@ export class MapMarkerSeries
                     size,
                     labelFit,
                     labelStyle,
-                    labelRegion
+                    labelRegion,
+                    atRest
                 );
                 nodeData.push(...result.nodes);
                 labelData.push(...result.labels);
@@ -920,7 +930,7 @@ export class MapMarkerSeries
 
     protected override itemStyleResolver() {
         const series = this;
-        return function mapMarkerStyleAtRest(marker: MapMarkerNodeDatum) {
+        return function mapMarkerStyleAtRest(marker: MapMarkerStyledItem) {
             return series.getMarkerItemStyle(marker, false);
         };
     }
@@ -935,6 +945,8 @@ export class MapMarkerSeries
             if (node.label != null) stampRestingMarker(node.label, restingStyles.of(node), shape, itemStyled);
         }
     }
+
+    declare protected readonly restingStyles: MapMarkerStyles;
 
     protected getMarkerItemStyle(
         { datumIndex, datum, colorValue, sizeValue }: Partial<MapMarkerNodeDatum>,
@@ -1065,9 +1077,11 @@ export class MapMarkerSeries
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         const inPlaceHide = this.getInPlaceHide(isHighlight);
 
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
+
         markerSelection.each((marker, markerDatum) => {
             const { datum, point } = markerDatum;
-            const style = this.getMarkerItemStyle(markerDatum, isHighlight);
+            const style = atRest?.of(markerDatum) ?? this.getMarkerItemStyle(markerDatum, isHighlight);
 
             marker.shape = style.shape;
             marker.size = style.size;

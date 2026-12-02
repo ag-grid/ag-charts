@@ -57,7 +57,16 @@ import {
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
-import type { BoxBounds, NormalisedLineDash, Path, Segment, SegmentedPath, Selection, Text } from 'ag-charts-core';
+import type {
+    BoxBounds,
+    NormalisedLineDash,
+    Path,
+    RestingItemStyles,
+    Segment,
+    SegmentedPath,
+    Selection,
+    Text,
+} from 'ag-charts-core';
 import type { AgMarkerShape, AgNumericValue, CssColor } from 'ag-charts-types';
 
 import {
@@ -1334,6 +1343,13 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         apply: RangeAreaSeries.applyStylerDatum,
     };
 
+    declare protected readonly restingStyles: RestingItemStyles<RangeAreaMarkerDatum, AgSeriesMarkerStyle>;
+
+    /** The high and low markers of a datum are styled apart. */
+    protected override restingStyleKey({ datumIndex, itemType }: RangeAreaMarkerDatum): number {
+        return datumIndex * 2 + (itemType === 'low' ? 1 : 0);
+    }
+
     protected override updateDatumStyles({
         datumSelection,
         isHighlight,
@@ -1342,10 +1358,11 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         isHighlight: boolean;
     }) {
         const ctx: RangeAreaPassCtx = { hideWithSize0: this.hideWithSize0, isHighlight };
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         if (this.options.marker.itemStyler == null) {
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.noStylerPass);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.noStylerPass, atRest);
         } else {
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.stylerPass);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.stylerPass, atRest);
         }
     }
 

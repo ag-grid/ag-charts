@@ -2000,8 +2000,19 @@ export abstract class Series<
     /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */
     protected readonly restingStyles = new RestingItemStyles<TDatum, RestingItemStyle>(
         () => this.hasItemLabels() && this.hasItemStylers(),
-        () => this.restingStyleResolver()
+        () => this.restingStyleResolver(),
+        (item) => this.restingStyleKey(item)
     );
+
+    /** Tells apart the items drawn for one datum in {@link restingStyles}. */
+    protected restingStyleKey(item: TDatum): number {
+        return item.datumIndex;
+    }
+
+    /** Whether a pass draws every item at rest, so it can reuse the {@link restingStyles} its labels were placed from. */
+    protected drawsAtRest(isHighlight: boolean): boolean {
+        return !isHighlight && this.restingStyles.enabled && this.isDrawnAtRest();
+    }
 
     private restingStyleResolver(): ItemStyleResolver<TDatum> {
         const resolve = this.itemStyleResolver();
@@ -2684,7 +2695,8 @@ export abstract class Series<
         datumSelection: Selection<TPassDatum, Marker<TPassDatum>>,
         isHighlight: boolean,
         ctx: TCtx,
-        opts: MarkerStylePassOptions<TSeries, TCtx, TPassDatum, TCache>
+        opts: MarkerStylePassOptions<TSeries, TCtx, TPassDatum, TCache>,
+        atRest?: { of(datum: TPassDatum): TPassDatum['style'] | undefined }
     ): void {
         const { hoveredItemShadow = false } = opts;
         const cache = opts.cacheable === false ? null : new Map<string, TCache>();
@@ -2694,7 +2706,7 @@ export abstract class Series<
         datumSelection.each(function runMarkerStylePass(node, datum) {
             if (datumSelection.isGarbage(node)) return;
             const highlightState = self.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
-            datum.style = self.markerPassStyle(ctx, opts, cache, datum, highlightState);
+            datum.style = atRest?.of(datum) ?? self.markerPassStyle(ctx, opts, cache, datum, highlightState);
             if (hoveredSeries && self.isHoveredInPlace(datum.datumIndex, highlightState)) {
                 // The in-place copy of the hovered marker casts the `shadow` of its own `Item`-state call.
                 const inPlace = datum.style as AgItemShadowStyle;
@@ -2804,6 +2816,7 @@ export abstract class Series<
     public resetDatumCallbackCache(id?: unknown) {
         if (id === undefined) {
             this.datumCallbackCache.clear();
+            this.restingStyles.invalidate();
         } else {
             this.datumCallbackCache.delete(id);
         }

@@ -22,6 +22,7 @@ import type {
     Point,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Selection,
     SizedPoint,
 } from 'ag-charts-core';
@@ -1336,17 +1337,20 @@ export abstract class BubbleScatterSeries<
         apply: BubbleScatterSeries.applyNoStylerTemplate,
     };
 
+    declare protected readonly restingStyles: RestingItemStyles<BubbleScatterNodeDatum, NormalisedSeriesMarkerStyle>;
+
     override updateDatumStyles(opts: {
         datumSelection: Selection<BubbleScatterNodeDatum, Marker<BubbleScatterNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         if (this.stylesMarkersPerDatum()) {
             const { ctx, opts: passOpts } = this.stylerMarkerPass(isHighlight);
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
         } else {
             const { ctx, opts: passOpts } = this.noStylerMarkerPass(isHighlight);
-            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
         }
     }
 

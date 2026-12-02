@@ -48,7 +48,7 @@ import {
     setSectorGlowEnds,
     withoutCasts,
 } from 'ag-charts-core';
-import type { Path } from 'ag-charts-core';
+import type { Path, RestingItemStyles } from 'ag-charts-core';
 import type {
     AgGlowOptions,
     AgSunburstSeriesItemStylerParams,
@@ -427,6 +427,11 @@ export class SunburstSeries extends HierarchySeries<
         };
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        SunburstNode,
+        ReturnType<SunburstSeries['getItemStyle']>
+    >;
+
     protected getItemStyle(nodeDatum: SunburstNode, isHighlight: boolean) {
         const { options, colorScale } = this;
 
@@ -724,6 +729,7 @@ export class SunburstSeries extends HierarchySeries<
         }
 
         const highlightedNode = this.getActiveHighlightNode();
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateSector = (nodeDatum: SunburstNode, sector: Sector, highlighted: boolean, glowOnly = false) => {
             const { depth, startAngle, endAngle } = nodeDatum;
             if (depth == null) {
@@ -733,7 +739,8 @@ export class SunburstSeries extends HierarchySeries<
 
             sector.visible = true;
 
-            const style = this.getItemStyle(nodeDatum, highlighted);
+            const style =
+                (highlighted ? undefined : atRest?.of(nodeDatum)) ?? this.getItemStyle(nodeDatum, highlighted);
             const glow = this.getNodeGlow(nodeDatum, highlighted, highlightedNode, style.glow);
 
             const fill = style.fill;

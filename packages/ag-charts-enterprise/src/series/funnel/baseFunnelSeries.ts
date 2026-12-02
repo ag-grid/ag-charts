@@ -23,7 +23,6 @@ import type {
     PointLabelDatum,
     PositionedCandidateResolver,
     RequireOptional,
-    RestingItemStyle,
     RestingItemStyles,
     Text,
 } from 'ag-charts-core';
@@ -443,6 +442,7 @@ export abstract class BaseFunnelSeries<
         );
 
         const labelContext = this.createLabelContext(barAlongX);
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
 
         interface ConnectorConfig {
             itemId: string;
@@ -467,7 +467,8 @@ export abstract class BaseFunnelSeries<
             const yNegative = Math.round(yScale.convert(-yDatum));
             const yPositive = Math.round(yScale.convert(yDatum));
 
-            const style = this.getItemStyle({ datum, datumIndex }, false);
+            const styledItem = { datum, datumIndex };
+            const style = atRest?.of(styledItem) ?? this.getItemStyle(styledItem, false);
 
             const barHeight = Math.max(style.strokeWidth ?? 0, Math.abs(yPositive - yNegative));
 
@@ -591,7 +592,7 @@ export abstract class BaseFunnelSeries<
         insideCrossRegion?: BoxBounds;
     };
 
-    declare protected readonly restingStyles: RestingItemStyles<FunnelStyledItem, RestingItemStyle>;
+    declare protected readonly restingStyles: RestingItemStyles<FunnelStyledItem, RequireOptional<AgFunnelSeriesStyle>>;
 
     /** How far a stage holds its inside label in at rest; 0 where a series has no item padding. */
     protected labelItemInset(_item: FunnelStyledItem): number {
