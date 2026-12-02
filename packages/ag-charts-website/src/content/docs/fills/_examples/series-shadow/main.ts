@@ -26,7 +26,7 @@ function barSeries(shadow?: AgDropShadowOptions): AgBarSeriesOptions[] {
 }
 
 function pieSeries(shadow?: AgDropShadowOptions): AgPieSeriesOptions[] {
-    return [{ type: 'pie', angleKey: 'q2', legendItemKey: 'source', shadow }];
+    return [{ type: 'pie', angleKey: 'q2', legendItemKey: 'source', title: { text: 'Q2' }, shadow }];
 }
 
 const options: AgChartOptions = {

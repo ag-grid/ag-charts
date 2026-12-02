@@ -26,7 +26,7 @@ function barSeries(glow?: AgGlowOptions): AgBarSeriesOptions[] {
 }
 
 function pieSeries(glow?: AgGlowOptions): AgPieSeriesOptions[] {
-    return [{ type: 'pie', angleKey: 'q2', legendItemKey: 'source', glow }];
+    return [{ type: 'pie', angleKey: 'q2', legendItemKey: 'source', title: { text: 'Q2' }, glow }];
 }
 
 const options: AgChartOptions = {
