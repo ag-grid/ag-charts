@@ -35,7 +35,7 @@ import type {
 
 import { openAnnotationSettings } from '../../features/annotations/test/fixture';
 import { setupEnterpriseModules } from '../../setup';
-import { getMiniChartSeriesOptions } from '../../test/featureAccessors';
+import { getMiniChartSeriesOptions, hasAnnotationAxisButton } from '../../test/featureAccessors';
 import { collectShapes } from '../../test/utils';
 import { getStockData } from '../test/stockData';
 import { totalSegmentBlocks, totalSegmentLabels } from '../test/totalSegment';
@@ -1009,6 +1009,27 @@ describe('priceVolumePreset', () => {
             const continuous = await hoverLabels({});
             expect(snapped.map((l) => l.date)).toEqual(continuous.map((l) => l.date));
             expect(snapped.every((l) => l.date != null)).toBe(true);
+        });
+    });
+
+    describe('annotation axis button', () => {
+        it.each([
+            ['by default', {}, true],
+            ['with the toolbar', { toolbar: true }, true],
+            ['not without the toolbar', { toolbar: false }, false],
+            [
+                'not when a theme disables it',
+                { theme: { overrides: { common: { annotations: { axesButtons: { enabled: false } } } } } },
+                false,
+            ],
+        ] as const)('shows the y axis button %s', async (_name, options, y) => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({ data: getStockData().slice(0, 40), ...options })
+            );
+            await waitForChartStability(chart);
+
+            expect(hasAnnotationAxisButton(chart, 'y')).toBe(y);
+            expect(hasAnnotationAxisButton(chart, 'x')).toBe(false);
         });
     });
 
