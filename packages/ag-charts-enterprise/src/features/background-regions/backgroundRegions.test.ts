@@ -665,10 +665,14 @@ const labelPositions = [
 ] as const;
 
 const LONG_LABEL = 'A region label that is too long';
+/** The theme's gap between an unboxed label and the edge it is placed against. */
+const UNBOXED_SPACING = 5;
+
+type FitRegionOptions = Pick<AgSeriesAreaBackgroundRegion, 'xRange' | 'yRange' | 'padding' | 'stroke' | 'strokeWidth'>;
 
 function fitLabelOptions(
     label: NonNullable<AgSeriesAreaBackgroundRegion['label']>,
-    region?: Pick<AgSeriesAreaBackgroundRegion, 'xRange' | 'yRange'>
+    region?: FitRegionOptions
 ): AgCartesianChartOptions {
     return {
         ...NUMERIC,
@@ -735,6 +739,25 @@ EXAMPLES.LABEL_REGION_BOUNDS = {
                 narrowRegion(5, 0, { maxWidth: 200 }),
                 narrowRegion(40, 0, { placement: 'inside', xOffset: 4 }),
                 narrowRegion(75, 0, { fill: 'white', border: { enabled: true, stroke: 'black' } }),
+            ],
+        },
+    },
+    assertions,
+};
+
+const strokedRegion = { stroke: 'black', strokeWidth: 6 };
+
+EXAMPLES.LABEL_PADDING = {
+    options: {
+        ...NUMERIC,
+        seriesArea: {
+            backgroundRegions: [
+                { ...fitRegion(0, 55, { placement: 'inside' }), padding: 0 },
+                fitRegion(35, 55, { placement: 'inside' }),
+                { ...fitRegion(70, 55, { placement: 'inside' }), padding: 12 },
+                { ...fitRegion(0, 0, { placement: 'inside-top-left', spacing: 0 }), ...strokedRegion },
+                { ...fitRegion(35, 0, { placement: 'inside-top-left', spacing: 0 }), ...strokedRegion, padding: -4 },
+                fitRegion(70, 0, { placement: 'inside-bottom-right', spacing: 12, fill: 'white' }),
             ],
         },
     },
@@ -890,7 +913,7 @@ describe('Background Region label fitting', () => {
             zoom,
         }: {
             theme?: AgCartesianChartOptions['theme'];
-            region?: Pick<AgSeriesAreaBackgroundRegion, 'xRange' | 'yRange'>;
+            region?: FitRegionOptions;
             zoom?: { start: number; end: number };
         } = {}
     ) {
@@ -1030,7 +1053,7 @@ describe('Background Region label fitting', () => {
             { region: MEDIUM }
         );
 
-        expect(box.x).toBeCloseTo(region.x, 0);
+        expect(box.x).toBeCloseTo(region.x + UNBOXED_SPACING, 0);
         expect(box.x + box.width).toBeLessThan(region.x + region.width);
     });
 
@@ -1064,7 +1087,7 @@ describe('Background Region label fitting', () => {
     });
 
     it('reduces the bound by the spacing along the direction the label grows', async () => {
-        const label: NonNullable<AgSeriesAreaBackgroundRegion['label']> & { spacing: number } = {
+        const label: NonNullable<AgSeriesAreaBackgroundRegion['label']> = {
             placement: 'inside-top-left',
             wrapping: 'never',
             spacing: 20,
@@ -1073,6 +1096,53 @@ describe('Background Region label fitting', () => {
 
         expect(box.x).toBeGreaterThanOrEqual(region.x + 20);
         expect(box.x + box.width).toBeLessThanOrEqual(region.x + region.width);
+    });
+
+    describe('padding', () => {
+        it('holds an inside label `padding` clear of every edge of the region', async () => {
+            const padding = 10;
+            const { box, regionBox: region } = await renderLabel(
+                { placement: 'inside' },
+                { region: { ...SMALL, padding } }
+            );
+
+            expect(box.x).toBeGreaterThanOrEqual(region.x + padding - 0.5);
+            expect(box.y).toBeGreaterThanOrEqual(region.y + padding - 0.5);
+            expect(box.x + box.width).toBeLessThanOrEqual(region.x + region.width - padding + 0.5);
+            expect(box.y + box.height).toBeLessThanOrEqual(region.y + region.height - padding + 0.5);
+        });
+
+        it.each([
+            ['padding', 12, 4],
+            ['spacing', 4, 12],
+        ])('keeps the larger %s from the edges an inside label is anchored to', async (_, padding, spacing) => {
+            const { box, regionBox: region } = await renderLabel(
+                { placement: 'inside-top-left', spacing },
+                { region: { ...NARROW, padding } }
+            );
+
+            expect(box.x - region.x).toBeCloseTo(12, 0);
+            expect(box.y - region.y).toBeCloseTo(12, 0);
+        });
+
+        it('holds an inside label clear of the region stroke', async () => {
+            const { box, regionBox: region } = await renderLabel(
+                { placement: 'inside-top-left', spacing: 0 },
+                { region: { ...NARROW, padding: 2, stroke: 'black', strokeWidth: 8 } }
+            );
+
+            expect(box.x - region.x).toBeCloseTo(8, 0);
+            expect(box.y - region.y).toBeCloseTo(8, 0);
+        });
+
+        it('does not move a label placed outside the region', async () => {
+            const { box, regionBox: region } = await renderLabel(
+                { placement: 'top', spacing: 0 },
+                { region: { ...MEDIUM, padding: 40 } }
+            );
+
+            expect(box.y + box.height).toBeCloseTo(region.y, 0);
+        });
     });
 
     it('rewraps an inside label to the visible region under zoom', async () => {
@@ -1288,7 +1358,7 @@ describe('Background Region label avoidance', () => {
         const crossLine = crossLineLabelBox();
         const seriesRect = getSeriesRect(chart);
         expect(crossLine.y + crossLine.height / 2).toBeCloseTo(seriesRect.y + seriesRect.height / 2, 0);
-        expect(region.y).toBeCloseTo(seriesRect.y, 0);
+        expect(region.y).toBeCloseTo(seriesRect.y + UNBOXED_SPACING, 0);
         expect(crossLine.collidesBBox(region)).toBe(false);
     });
 });
@@ -1396,12 +1466,24 @@ describe('Background Region label placement', () => {
     });
 
     it.each([
+        ['unboxed', UNBOXED_SPACING, {}],
+        ['fill-only', 0, { fill: 'white' }],
+        ['bordered', 0, { border: { enabled: true, stroke: 'black' } }],
+    ])('defaults the spacing of a %s label to %ipx', async (_, expected, boxing) => {
+        const options = placementOptions({ placement: 'top', ...boxing }, { yRange: { start: 20, end: 80 } });
+        const { box, region } = await renderPlaced(options);
+
+        expectWarningsCalls().toEqual([]);
+        expect(region.y - (box!.y + box!.height)).toBeCloseTo(expected, 0);
+    });
+
+    it.each([
         ['left', false],
         ['right', true],
     ] as const)('aligns a top-start label with the region %s edge when enableRtl is %s', async (_edge, enableRtl) => {
         const options = placementOptions({ placement: 'top-start', fontSize: 20 }, { yRange: { start: 20, end: 80 } });
         const { box, region } = await renderPlaced({ ...options, enableRtl });
-        const startEdge = enableRtl ? region.x + region.width : region.x;
+        const startEdge = enableRtl ? region.x + region.width - UNBOXED_SPACING : region.x + UNBOXED_SPACING;
         const labelStart = enableRtl ? box!.x + box!.width : box!.x;
 
         expectWarningsCalls().toEqual([]);

@@ -68,6 +68,7 @@ const regionOptionsDefs: OptionsDefs<NonNullable<NonNullable<AgQuadrantChartOpti
     fillOpacity: defined,
     label: { ...regionLabelOptionsDefs, text: string, xOffset: number, yOffset: number },
     marker: defined,
+    padding: defined,
     stroke: defined,
     strokeOpacity: defined,
     strokeWidth: defined,

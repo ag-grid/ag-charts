@@ -23,6 +23,11 @@ import {
     fontWithSize,
     freeTurnedRoom,
     hasRealChars,
+    insideAnchorInsets,
+    insideAnchorRoom,
+    isInsideRangeAnchor,
+    itemContentInset,
+    itemStrokeDepth,
     resolveLabelAvoidance,
     resolveLabelFit,
     resolvePadding,
@@ -88,6 +93,7 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
     strokeWidth?: number;
     strokeOpacity?: number;
     lineDash?: number[];
+    private padding = 0;
     label!: NormalisedAxisCrossLineLabelOptions;
     listeners?: AgCrossLineListeners<unknown>;
 
@@ -146,6 +152,7 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         this.strokeWidth = strokeWidth;
         this.strokeOpacity = strokeOpacity;
         this.lineDash = lineDash;
+        this.padding = options.type === 'range' ? (options.padding ?? 0) : 0;
         this.listeners = listeners;
         this.label = { ...options.label };
         this.fitted = undefined;
@@ -386,9 +393,18 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         sole: boolean
     ): BoxBounds | undefined {
         if (seriesArea) return { x: 0, y: 0, width: seriesRect.width, height: seriesRect.height };
-        if (!sole && this.type === 'range' && anchor.labelH === anchor.rangeH && anchor.labelV === anchor.rangeV) {
+        if (!sole && this.insideBand(anchor)) {
             const band = Transformable.toCanvas(this.crossLineRange);
-            return { x: band.x - seriesRect.x, y: band.y - seriesRect.y, width: band.width, height: band.height };
+            const { x, y } = this.bandInsets();
+            const { spacing } = this.label;
+            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, x[0], x[1]).map((gap) => Math.max(gap, 0));
+            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, y[0], y[1]).map((gap) => Math.max(gap, 0));
+            return {
+                x: band.x + left - seriesRect.x,
+                y: band.y + top - seriesRect.y,
+                width: Math.max(0, band.width - left - right),
+                height: Math.max(0, band.height - top - bottom),
+            };
         }
         const { containerBox } = this;
         const side = this.paddingSideOf(anchor);
@@ -588,8 +604,9 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
     }
 
     private boundLabel(fit: LabelFit, anchor: Anchor, held: boolean): LabelFit {
-        const inside = this.type === 'range' && anchor.labelH === anchor.rangeH && anchor.labelV === anchor.rangeV;
-        const rotated = inside ? this.bandTurnedBounds(fit, anchor) : this.seriesAreaTurnedBounds(fit, anchor, held);
+        const rotated = this.insideBand(anchor)
+            ? this.bandTurnedBounds(fit, anchor)
+            : this.seriesAreaTurnedBounds(fit, anchor, held);
         return rotated == null ? fit : { ...fit, rotated, hideOverflowingEllipsis: true };
     }
 
@@ -658,8 +675,9 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         if (band == null) return;
 
         const { pad, xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets();
-        const roomX = anchorRoom(anchor.rangeH, anchor.labelH, pad, band.x, band.width, xPaddingDiff);
-        const roomY = anchorRoom(anchor.rangeV, anchor.labelV, pad, band.y, band.height, yPaddingDiff);
+        const { x, y } = this.bandInsets();
+        const roomX = insideAnchorRoom(anchor.rangeH, pad, band.x, band.width, xPaddingDiff, x[0], x[1]);
+        const roomY = insideAnchorRoom(anchor.rangeV, pad, band.y, band.height, yPaddingDiff, y[0], y[1]);
         return freeTurnedRoom(this.turnedRoom(roomX, roomY), fit.maxWidth != null, fit.maxHeight != null);
     }
 
@@ -703,6 +721,32 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         return this.anchorAt(this.chosen);
     }
 
+    private insideBand(anchor: Anchor): boolean {
+        return this.type === 'range' && isInsideRangeAnchor(anchor);
+    }
+
+    /** How far an inside label is held in from the low and high ends of the band on each axis, clear of its lines. */
+    private bandInsets(): { x: [number, number]; y: [number, number] } {
+        const { padding, stroke, strokeWidth, startLine, endLine } = this;
+        const depth = itemStrokeDepth(stroke, strokeWidth, true);
+        const across = itemContentInset(padding, 0);
+        const along: [number, number] = [
+            itemContentInset(padding, startLine ? depth : 0),
+            itemContentInset(padding, endLine ? depth : 0),
+        ];
+        return this.horizontal ? { x: [across, across], y: along } : { x: along, y: [across, across] };
+    }
+
+    /** The gap the label keeps from the point it is pinned to on each axis: inside the band, at least its inset. */
+    private anchorGaps(anchor: Anchor): { x: number; y: number } {
+        const { spacing } = this.label;
+        if (!this.insideBand(anchor)) return { x: spacing, y: spacing };
+        const { x, y } = this.bandInsets();
+        const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, x[0], x[1]);
+        const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, y[0], y[1]);
+        return { x: anchor.rangeH === -1 ? left : right, y: anchor.rangeV === -1 ? top : bottom };
+    }
+
     /** Matches `Text.setBoxing`, but readable before the label has been laid out. */
     private get boxed() {
         const { fill, border } = this.label;
@@ -735,11 +779,12 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
 
         const { x, y, width, height } = containerBox;
         const container = Transformable.fromCanvas(this.labelGroup, new BBox(x, y, width, height));
-        const { pad, xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets();
+        const { xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets();
+        const gaps = this.anchorGaps(anchor);
         const anchorX = bounds.x + (bounds.width * (anchor.rangeH + 1)) / 2 - xPaddingDiff / 2;
         const anchorY = bounds.y + (bounds.height * (anchor.rangeV + 1)) / 2 - yPaddingDiff / 2;
-        const availableX = availableExtent(anchorX, anchor.labelH, pad, container.x, container.x + container.width);
-        const availableY = availableExtent(anchorY, anchor.labelV, pad, container.y, container.y + container.height);
+        const availableX = availableExtent(anchorX, anchor.labelH, gaps.x, container.x, container.x + container.width);
+        const availableY = availableExtent(anchorY, anchor.labelV, gaps.y, container.y, container.y + container.height);
 
         // The rotated footprint is affine in the text width, which keeps the boxing padding out of the solve.
         // It cannot bound the lines wrapping adds, so an overflowing wrapped label collapses to one line first.
@@ -779,9 +824,10 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
     }
 
     private labelPoint(bounds: BBox, anchor: Anchor, { width, height }: { width: number; height: number }) {
-        const { pad, xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets();
-        const xOffset = width / 2 + pad;
-        const yOffset = height / 2 + pad;
+        const { xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets();
+        const gaps = this.anchorGaps(anchor);
+        const xOffset = width / 2 + gaps.x;
+        const yOffset = height / 2 + gaps.y;
         return {
             x: bounds.x + (bounds.width * (anchor.rangeH + 1)) / 2 - xOffset * anchor.labelH - xPaddingDiff / 2,
             y: bounds.y + (bounds.height * (anchor.rangeV + 1)) / 2 - yOffset * anchor.labelV - yPaddingDiff / 2,

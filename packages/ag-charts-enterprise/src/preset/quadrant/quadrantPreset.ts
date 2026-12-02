@@ -65,13 +65,11 @@ const LABEL_POSITIONS: Record<AgQuadrantRegionLabelPosition, RegionLabelPosition
     'inside-inner-inner': perRegion('inside-bottom-right', 'inside-bottom-left', 'inside-top-right', 'inside-top-left'),
 };
 
-type QuadrantRegionLabel = AgSeriesAreaBackgroundRegionLabel & { spacing?: number };
-
 function createRegionLabel(
     region: Region,
     shared: AgQuadrantRegionsLabelOptions | undefined,
     label: AgQuadrantRegionLabelOptions | undefined
-): QuadrantRegionLabel {
+): AgSeriesAreaBackgroundRegionLabel {
     const {
         position = DEFAULT_LABEL_POSITION,
         spacing = DEFAULT_LABEL_SPACING,

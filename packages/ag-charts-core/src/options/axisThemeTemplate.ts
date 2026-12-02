@@ -1,4 +1,8 @@
-import type { AgBaseCrossLineOptions, AgCartesianCrossLineLabelOptions } from 'ag-charts-types';
+import type {
+    AgBaseCrossLineOptions,
+    AgCartesianCrossLineLabelOptions,
+    AgCartesianRangeCrossLinePaddingOptions,
+} from 'ag-charts-types';
 
 import { FONT_THEME_DEFAULTS, lineDashThemeDefault, themeLineHeight, undocumentedThemeOptions } from './themeUtil';
 
@@ -172,8 +176,16 @@ export const CARTESIAN_CROSS_LINE_LABEL_DEFAULTS: CrossLineLabelDefaults = {
     placement: ['top', 'bottom'],
 };
 
+export type RangeCrossLineDefaults = AgCartesianRangeCrossLinePaddingOptions;
+
+/** Defaults for cartesian `range` cross-lines; polar ranges have no padding. */
+export const CARTESIAN_RANGE_CROSS_LINE_DEFAULTS: RangeCrossLineDefaults = { padding: 2 };
+
 /** Defaults for each cross-line, layered with the `common` and per-series axis theme overrides for its kind. */
-export const crossLinesThemeTemplate = (labelDefaults: CrossLineLabelDefaults = {}) => ({
+export const crossLinesThemeTemplate = (
+    labelDefaults: CrossLineLabelDefaults = {},
+    rangeDefaults: RangeCrossLineDefaults = {}
+) => ({
     $apply: [
         {
             enabled: true,
@@ -181,6 +193,7 @@ export const crossLinesThemeTemplate = (labelDefaults: CrossLineLabelDefaults = 
             // cross-line would surface as an "unknown option" validation warning.
             fill: { $if: [{ $eq: [{ $path: './type' }, 'range'] }, { $ref: 'foregroundColor' }, undefined] },
             fillOpacity: { $if: [{ $eq: [{ $path: './type' }, 'range'] }, 0.08, undefined] },
+            padding: { $if: [{ $eq: [{ $path: './type' }, 'range'] }, rangeDefaults.padding, undefined] },
             stroke: { $ref: 'foregroundColor' },
             strokeWidth: 1,
             lineDash: lineDashThemeDefault([]),
