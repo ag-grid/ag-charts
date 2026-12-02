@@ -177,7 +177,7 @@ export class HierarchyNode<This extends HierarchyNode<This, TDatum> = any, TDatu
 
 const selfCutGlows = new WeakMap<NormalisedDropShadowOptions, NormalisedDropShadowOptions>();
 
-/** The glow of a glow-only copy, which the engine cuts by the footprint of its own node alone, so that it draws over the others. */
+/** The glow of a node that the engine cuts by the footprints of its own layer alone, before it merges with the others. */
 function getSelfCutGlow(glow: NormalisedDropShadowOptions): NormalisedDropShadowOptions {
     let selfCut = selfCutGlows.get(glow);
     if (selfCut == null) {
@@ -748,18 +748,24 @@ export abstract class HierarchySeries<
         );
     }
 
-    /** The glow on one copy of a node, in `fillGlow`: the glow-only copy casts that of the highlight copy, which has none itself. */
+    /**
+     * The glow on one copy of a node, in `fillGlow`: the glow-only copy casts that of the highlight copy, which has none itself.
+     * A node that `contains` its children, as a treemap group does, is cut by the footprints of its own layer alone, so that its
+     * footprint doesn't cut the glows of the children drawn over it.
+     */
     protected resolveNodeGlow(
         glow: NormalisedDropShadowOptions | undefined,
         isHighlight: boolean,
         hoveredInPlace: boolean,
         hoveredGlows: boolean,
-        glowOnly: boolean
+        glowOnly: boolean,
+        contains = false
     ): NormalisedDropShadowOptions | undefined {
-        // The glow of the hovered node is cut by its footprint after the merge, as it cuts the glows of its branch; theirs are not.
-        if (glowOnly) return isHighlight || glow == null ? glow : getSelfCutGlow(glow);
+        // The glow of the hovered node is cut by its footprint after the merge, as it cuts the glows of its branch; theirs are not,
+        // and nor is that of a hovered node that contains its children, whose glows lie over its fill.
+        if (glowOnly) return glow == null || (isHighlight && !contains) ? glow : getSelfCutGlow(glow);
         if (isHighlight) return;
-        if (!hoveredInPlace) return glow;
+        if (!hoveredInPlace) return contains && glow?.enabled === true ? getSelfCutGlow(glow) : glow;
         return hoveredGlows ? CUT_ONLY_GLOW : undefined;
     }
 

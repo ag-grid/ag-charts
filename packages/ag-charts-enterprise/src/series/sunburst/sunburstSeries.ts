@@ -775,8 +775,12 @@ export class SunburstSeries extends HierarchySeries<
             sector.glowOnly = glowOnly;
             if (glowOnly) sector.pointerEvents = PointerEvents.None;
             // Outer rings draw after inner ones, so a later inner-ring sector's shadow cannot cut across an
-            // earlier branch's outer ring.
-            sector.zIndex = depth;
+            // earlier branch's outer ring. Glow-only copies share one cut layer, as rings don't overlap; the hovered one's casts last.
+            if (glowOnly) {
+                sector.zIndex = highlighted ? 1 : 0;
+            } else {
+                sector.zIndex = depth;
+            }
             sector.centerX = 0;
             sector.centerY = 0;
             sector.innerRadius = hole + depth * radiusScale;
