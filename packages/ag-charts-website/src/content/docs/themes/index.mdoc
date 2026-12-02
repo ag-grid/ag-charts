@@ -17,7 +17,7 @@ AgCharts.create({
 ```
 
 {% note %}
-[Financial Charts](./financial-charts/) use the `ag-financial` and `ag-financial-dark` themes only.
+[Financial Charts](./financial-charts/) use the `ag-financial` and `ag-financial-dark` themes, or the accessible `ag-opal-financial` and `ag-opal-financial-dark` themes.
 {% /note %}
 
 The following themes are provided out-of-the-box:
@@ -33,8 +33,12 @@ type AgChartThemeName =
     | 'ag-vivid'
     | 'ag-vivid-dark'
     | 'ag-material'
-    | 'ag-material-dark';
+    | 'ag-material-dark'
+    | 'ag-opal'
+    | 'ag-opal-dark';
 ```
+
+The `ag-opal` and `ag-opal-dark` themes give each series a pattern and raise text contrast, for people with low vision or colour blindness. See [Accessible Themes](./accessibility-themes/).
 
 Select a theme in the example below to apply it to the chart.
 
