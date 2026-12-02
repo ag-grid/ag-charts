@@ -75,6 +75,26 @@ export const cartesianAxisLabelFitThemeTemplate = {
     label: { rotation: 0, wrapping: 'never', truncate: false },
 };
 
+/** Labels stacked down a left or right category or time axis read as a list, so pack them edge to edge. */
+export const verticalAxisLabelCollisionThemeTemplate = {
+    label: {
+        collision: {
+            threshold: {
+                $if: [
+                    {
+                        $or: [
+                            { $eq: [{ $path: '../../position' }, 'left'] },
+                            { $eq: [{ $path: '../../position' }, 'right'] },
+                        ],
+                    },
+                    0,
+                    undefined,
+                ],
+            },
+        },
+    },
+};
+
 /**
  * Shared axis theme defaults composed into every axis module's `themeTemplate`.
  *
@@ -93,21 +113,7 @@ export const commonAxisThemeTemplate = {
         fontWeight: { $ref: 'axisLabelFontWeight' },
         spacing: 11,
         color: { $ref: 'axisLabelColor' },
-        collision: {
-            alwaysShow: false,
-            threshold: {
-                $if: [
-                    {
-                        $or: [
-                            { $eq: [{ $path: '../../position' }, 'left'] },
-                            { $eq: [{ $path: '../../position' }, 'right'] },
-                        ],
-                    },
-                    0,
-                    undefined,
-                ],
-            },
-        },
+        collision: { alwaysShow: false },
         cornerRadius: 4,
         border: {
             enabled: false,

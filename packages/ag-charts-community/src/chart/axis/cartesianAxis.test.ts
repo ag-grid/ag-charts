@@ -2145,6 +2145,25 @@ describe('CartesianAxis', () => {
             for (const text of texts) expect(text).not.toContain('\n');
         });
 
+        it('keeps rotated labels on one line while shortening them to clear their neighbours', async () => {
+            const dates = Array.from(
+                { length: 28 },
+                (_, i) => `Thu Apr ${i + 1} 2004 00:00:00 GMT+0000 (Coordinated Universal Time)`
+            );
+            chart = await createChart({
+                data: dates.map((category, i) => ({ category, value: i + 1 })),
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+            });
+
+            const texts = getAxisLabelTexts(chart, 'bottom');
+            expect(texts.length).toBeGreaterThan(1);
+            expect(texts.filter((text) => text.includes('\n'))).toEqual([]);
+        });
+
         it('thins wrapped labels rather than narrowing them onto more lines to clear their neighbours', async () => {
             const data = Array.from({ length: 36 }, (_, i) => ({
                 key: `${2022 + Math.floor(i / 12)}|${new Date(Date.UTC(2022, i)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}`,

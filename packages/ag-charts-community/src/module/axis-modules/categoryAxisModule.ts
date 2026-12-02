@@ -9,6 +9,7 @@ import {
     commonAxisThemeTemplate,
     mergeDefaults,
     titleAxisThemeTemplate,
+    verticalAxisLabelCollisionThemeTemplate,
 } from 'ag-charts-core';
 import type { AgCategoryAxisOptions } from 'ag-charts-types';
 
@@ -41,6 +42,7 @@ export const CategoryAxisModule: AxisModuleDefinition<
             interval: { placement: 'between' },
         },
         titleAxisThemeTemplate,
+        verticalAxisLabelCollisionThemeTemplate,
         commonAxisThemeTemplate
     ),
 

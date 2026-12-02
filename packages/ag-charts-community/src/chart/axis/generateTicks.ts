@@ -59,6 +59,12 @@ import {
     withTemporaryDomain,
 } from './generateTicksUtils';
 
+interface TruncatableTicks {
+    ticks: TickDatum[];
+    /** The wrapping every refit keeps, where the labels were put on one line. */
+    wrapping?: TextWrap;
+}
+
 interface RotationFit {
     tickData: TickData;
     droppedChars: number;
@@ -203,20 +209,23 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     // Turned labels truncated to clear their neighbours go on one line where that shows every label; where labels are
     // thinned anyway, wrapped ones are kept whole rather than narrowed onto more lines.
     let firstCandidate: TickData | undefined;
-    const truncatableTicks = (candidate: TickData, ticks: TickDatum[]) => {
-        if (Math.cos(configuredRotation + labelFrame(lastRotationIndex).rotation) >= 1 - 1e-9) return ticks;
+    const truncatableTicks = (candidate: TickData, ticks: TickDatum[]): TruncatableTicks | undefined => {
+        if (Math.cos(configuredRotation + labelFrame(lastRotationIndex).rotation) >= 1 - 1e-9) return { ticks };
         const labelled = (tick: TickDatum) => !tick.isPrimary && tick.tickLabel != null;
         if (candidate === firstCandidate) {
-            return ticks.map((tick) =>
+            const wrapping = 'never';
+            const oneLine = ticks.map((tick) =>
                 labelled(tick)
-                    ? fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { wrapping: 'never' })
+                    ? fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { wrapping })
                     : tick
             );
+            return { ticks: oneLine, wrapping };
         }
-        return ticks.some((tick) => labelled(tick) && toPlainText(tick.tickLabel).includes('\n')) ? undefined : ticks;
+        const wrapped = ticks.some((tick) => labelled(tick) && toPlainText(tick.tickLabel).includes('\n'));
+        return wrapped ? undefined : { ticks };
     };
     // A label clears a colliding neighbour once its text is shorter than their distance apart, seen along the text.
-    const clearNeighbours = (ticks: TickDatum[]) => {
+    const clearNeighbours = ({ ticks, wrapping }: TruncatableTicks) => {
         const { rotation } = labelFrame(lastRotationIndex);
         const drawn = configuredRotation + rotation;
         const alongText = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn));
@@ -239,7 +248,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             const maxWidth = maxWidths.get(tick) ?? Infinity;
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
                 const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
-                tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth });
+                tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth, wrapping });
                 if (keptChars(tick.tickLabel) < minChars) return;
             }
             cleared.push(tick);
