@@ -89,7 +89,6 @@ When doing this ensure that you:
 Note that:
 
 - Dev servers and `style-loader` add imported CSS as a `<style>` element, which the policy blocks. Use extracted CSS or a `<link>` instead.
-- If the stylesheet is missing, the chart logs a warning and renders without its styles. It never falls back to adding `<style>` elements.
 - `injectStyles` can't be changed after the chart is created.
 - When `injectStyles: false`, [`loadGoogleFonts`](./text/#google-fonts) has no effect.
 
