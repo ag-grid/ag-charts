@@ -14,12 +14,12 @@ AG Charts has a number of methods to avoid axis label collisions, which occur wh
 In this example:
 
 - Use the grab handle in the bottom right of the example to resize the chart. Observe how the labels behave with the different options applied.
-- The first dropdown switches the removal of colliding labels on and off.
+- The Always Show dropdown sets `label.collision.alwaysShow`. Set it to `true` to keep labels that collide.
 - The second dropdown allows changing the length of the labels. This more easily shows the [wrapping](#wrapping) and [skipping](#skipping) behaviour.
 - The [Rotation](#rotation), [Wrapping](#wrapping) and [Truncation](#truncation) controls enable exploration of their behaviour with all the available options.
 - Labels try [font size reduction](#font-size-reduction) and [wrapping](#wrapping), then each [rotation](#rotation) in turn, then [truncation](#truncation), and finally [skipping](#skipping) if needed.
 
-Labels that still collide after every other step are removed. Set `label.collision.alwaysShow` to `true` to keep every label.
+By default, labels that still collide after every other step are removed. Set `label.collision.alwaysShow` to `true` to keep every label.
 
 ```js format="snippet"
 {
@@ -96,7 +96,9 @@ Truncation applies only at the last angle in the `rotation` list, once every rot
 
 Rotating axis labels allows fitting more labels into a smaller area, at the expense of readability.
 
-Set `label.rotation` to an angle to always rotate labels by that amount, or to a list of angles to try in order. The first rotation at which every label on the axis fits is used.
+{% chartExampleRunner title="Axis Label Rotation" name="axis-label-rotation" type="generated" /%}
+
+Set `label.rotation` to an angle in degrees to always rotate labels by that amount. Set it to a list of angles to try each one in order. The first angle at which every label fits without colliding is used.
 
 ```js format="snippet"
 {
@@ -106,13 +108,24 @@ Set `label.rotation` to an angle to always rotate labels by that amount, or to a
 }
 ```
 
-Category axes default to `[0, 335]`, so their labels rotate only when they do not fit at `0`. Most other axes default to `0`.
+In this example:
+
+- "Auto rotation" uses `rotation: [0, 335]`. Labels stay horizontal while they fit, and rotate to 335 degrees when they do not.
+- "Fixed rotation" uses `rotation: 45`, so labels are always rotated.
+- "No rotation" uses `rotation: 0`, so labels that do not fit are truncated or skipped instead.
+- Select "Long labels" and resize the chart to see the axis switch between angles.
+
+Category axes default to `[0, 335]`. Most other axes default to `0`.
+
+Every angle in the list is tried before labels are [truncated](#truncation) or [skipped](#skipping). Once labels are skipped, the angles are tried again for the remaining labels. If labels still collide at every angle, the angle with the fewest collisions is used.
+
+With `label.collision.alwaysShow: true`, each angle is still tried, and the angle with the fewest collisions is used.
 
 ### Skipping
 
 Label skipping is performed automatically when there is a high likelihood of collisions between labels. Labels that would collide are not displayed.
 
-A collision is defined as horizontal labels coming within 10 pixels of each other. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
+By default, labels that are not rotated must be at least 10 pixels apart. Rotated labels, and labels on vertical category and time axes, can sit edge to edge. Set `label.collision.threshold` to change the minimum gap in pixels. It applies at every rotation.
 
 ```js format="snippet"
 {

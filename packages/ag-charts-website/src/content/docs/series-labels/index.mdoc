@@ -210,7 +210,7 @@ In this example:
 
 When any of these strategies are used but fail to find a satisfactory resolution, the label is hidden by default.
 
-Use `collision.alwaysShow: true` to force the label to remain visible, or `collision.alwaysShow: false` to allow labels to be hidden even when no other strategies are enabled.
+Use `collision.alwaysShow: true` to force the label to remain visible.
 
 {% chartExampleRunner title="Label Collision" name="label-threshold" type="generated" /%}
 
@@ -235,6 +235,8 @@ Use `collision.alwaysShow: true` to force the label to remain visible, or `colli
 Collisions are defined as the edge of one label hitting the edge of another element.
 
 Use a `collision.threshold` value to ensure labels are a minimum pixel distance from obstacles, or a negative value to allow labels to overlap somewhat.
+
+The threshold defaults to `4` on bar-family, funnel-family and Sankey series, and to `0` on all other series.
 
 ```js format="snippet"
 {
@@ -278,17 +280,9 @@ Use `collision.collideWith` to choose which chart elements a label may overlap. 
 }
 ```
 
-The defaults depend on the series type:
+Labels avoid markers, other series labels, the edges of the series area, axis labels, [cross line labels](./axes-cross-lines/), [background region labels](./background-regions/) and [error bars](./error-bars/). Cross line and background region labels keep their placement, so series labels move around them. On bar-family, funnel, pyramid and Sankey series, labels also avoid the series shapes.
 
-| Key          | Element                                                     | Default                                                                                        |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `markers`    | Series markers.                                             | `false`                                                                                        |
-| `shapes`     | Series shapes such as bars, funnel stages and Sankey nodes. | `false` on bar, histogram, range-bar, waterfall, funnel, pyramid and Sankey; otherwise `true`. |
-| `labels`     | Other labels, including cross line labels.                  | `false`                                                                                        |
-| `seriesArea` | The edges of the series area, including its padding.        | `false`                                                                                        |
-| `axisLabels` | Axis labels.                                                | `false`                                                                                        |
-
-A label avoids an element by moving to its next [fallback placement](#placement). When no placement is clear, the label is hidden only if `collision.alwaysShow` is `false`. On line, area, range-area, bar-family and funnel-family series, a label with a single placement and orientation and no fitting options keeps `alwaysShow: true`, so colliding labels stay where they are. Give it a fallback placement, such as `placement: ['outside-end', 'inside-end']` on a bar series, to separate them.
+A label avoids an element by moving to its next [fallback placement](#placement). When no placement is clear, the label is hidden unless `collision.alwaysShow` is `true`. Give a label a fallback placement, such as `placement: ['outside-end', 'inside-end']` on a bar series, so that it moves instead of being hidden.
 
 ## API Reference
 
