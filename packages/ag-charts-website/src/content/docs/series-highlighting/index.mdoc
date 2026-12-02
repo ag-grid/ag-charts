@@ -8,7 +8,7 @@ Highlighting the hovered data item or series allows for easier differentiation, 
 
 In the above example:
 
-- Hovering a bar segment will highlight it. The other segments in that series are partially dimmed.
+- Hovering a bar segment will highlight it with a glow.
 - Hovering a bar segment in one series will dim the other series.
 - Hovering a legend item will dim the other series.
 
@@ -31,7 +31,7 @@ By default only the hovered item is highlighted. Use the `mode` option to highli
 The options for `mode` are:
 
 - `single` - highlights the hovered item only.
-- `shared` - highlights the item of every other series that shares the hovered item's category.
+- `shared` - highlights the item of every other series that shares the hovered item's category, and dims the other items in the hovered series.
 
 The [Tooltip Mode](./tooltips/#tooltip-modes) follows the highlight mode unless explicitly set to a different value.
 
@@ -70,6 +70,8 @@ The highlight styles of each series can be customised with the `highlight` optio
             fill: 'yellow',
             stroke: 'gold',
             strokeWidth: 2,
+            size: 14,
+            glow: { fill: 'orange' },
         },
         // Attributes that apply to the unhighlighted items within the highlighted series.
         unhighlightedItem: {
@@ -92,7 +94,7 @@ The highlight styles of each series can be customised with the `highlight` optio
 
 In this example:
 
-- The hovered marker is highlighted using the `highlightedItem` configuration. This changes the `fill` to `yellow`, the `stroke` to `gold`, and the `strokeWidth` to `2`.
+- The hovered marker is highlighted using the `highlightedItem` configuration. This changes the `fill` to `yellow`, the `stroke` to `gold`, the `strokeWidth` to `2`, the marker `size` to `14`, and the `glow` `fill` to `orange`.
 - The non-hovered markers within the hovered series are styled using the `unhighlightedItem` configuration. This changes the `fill` to `maroon`, and removes the stroke by setting the `strokeWidth` to `0`.
 - The hovered series is highlighted using the `highlightedSeries` configuration. This changes the `fill` and `stroke` to shades of red, with a `strokeWidth` of `2`.
 - The non-highlighted series are dimmed with an applied opacity of `0.2` using the `unhighlightedSeries` configuration.
