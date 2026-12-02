@@ -1032,7 +1032,6 @@ describe('ChartTheme', () => {
         }));
         const wholeLabels = { rotation: 0, wrapping: 'never', truncate: false };
         const fittedLabels = { wrapping: 'on-space', truncate: true };
-
         const truncatedLabels = { ...wholeLabels, truncate: true };
 
         it.each([

@@ -112,7 +112,7 @@ Category axes at the top or bottom of the chart default to `[0, 335]`, so their 
 
 Label skipping is performed automatically when there is a high likelihood of collisions between labels. Labels that would collide are not displayed.
 
-A collision is defined as horizontal labels coming within 10 pixels of each other. On left and right Category and Time axes the default is `0`, so labels can sit edge to edge. Rotated labels can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
+A collision is defined as horizontal labels coming within 10 pixels of each other. Rotated labels, and labels on left and right Category and Time axes, can sit edge to edge. Set `label.collision.threshold` to change the gap between labels that are not rotated.
 
 ```js format="snippet"
 {
