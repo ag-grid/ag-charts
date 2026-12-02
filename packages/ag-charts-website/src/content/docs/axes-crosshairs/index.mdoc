@@ -12,7 +12,7 @@ or snapping to a highlighted item. Band highlights emphasise the entire category
 
 ## Enabling Crosshairs
 
-Crosshairs are disabled by default, except on [Candlestick](./candlestick-series/), [OHLC](./ohlc-series/) and [HLC](./hlc-series/) series and in [Financial Charts](./financial-charts/). To enable the crosshair for an axis, use the `crosshair` property on the `axes` options object as shown below:
+Crosshairs are disabled by default, except on [Candlestick](./candlestick-series/), [OHLC](./ohlc-series/) and [HLC](./hlc-series/) series and in [Financial Charts](./financial-charts/). To enable the crosshair for an axis, use the `crosshair` property in the `axes` options.
 
 ```js format="snippet"
 {
@@ -31,7 +31,7 @@ Crosshairs are disabled by default, except on [Candlestick](./candlestick-series
 
 Each axis crosshair either snaps to the highlighted item or follows the pointer. By default, it snaps to the active item, except on [series with several values per item](#multiple-value-series), where it follows the pointer.
 
-Set `snap` on each axis crosshair to `true` to snap to the active item.
+Set `snap` on each axis crosshair to `true` to snap to the active item, or `false` to follow the pointer.
 
 {% chartExampleRunner title="Crosshair Snap" name="crosshair-snap" type="generated" /%}
 
@@ -133,7 +133,9 @@ In this example:
 
 ## Styles
 
-Crosshair styles such as `stroke`, `strokeWidth` and `lineDash` are customisable via `AgCrosshairOptions`.
+Crosshair styles such as `stroke`, `strokeWidth` and `lineDash` are customisable within the `crosshair` options.
+
+{% chartExampleRunner title="Crosshair Styles" name="crosshair-styles" type="generated" /%}
 
 ```js format="snippet"
 {
@@ -145,11 +147,11 @@ Crosshair styles such as `stroke`, `strokeWidth` and `lineDash` are customisable
 }
 ```
 
-{% chartExampleRunner title="Crosshair Styles" name="crosshair-styles" type="generated" /%}
-
 ## Label
 
-The crosshair label will be displayed along the axis by default. The label can be removed via the crosshair `label` option as shown in the code snippet below:
+The crosshair label will be displayed along the axis by default. Set `enabled: false` to remove it.
+
+{% chartExampleRunner title="Crosshair Label" name="crosshair-label" type="generated" /%}
 
 ```js format="snippet"
 {
@@ -163,23 +165,39 @@ The crosshair label will be displayed along the axis by default. The label can b
 
 ### Label Position
 
-The label position relative to the crosshair can be modified using the `xOffset` and `yOffset` properties in `crosshair.label` options as shown below:
+Use `xOffset` and `yOffset` to move the label from its default position next to the axis. Positive values move it right and down.
+
+{% chartExampleRunner title="Crosshair Label Offset" name="crosshair-label-offset" type="generated" /%}
 
 ```js format="snippet"
 {
-    crosshair: {
-        label: {
-            // positions label -55px to the right of the start of the crosshair line
-            xOffset: -55,
-
-            // positions label 40px down from the start of the crosshair line
-            yOffset: 40,
+    axes: {
+        y: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                label: {
+                    xOffset: -55,
+                },
+            },
+        },
+        x: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                label: {
+                    yOffset: 40,
+                },
+            },
         },
     },
 }
 ```
 
-{% chartExampleRunner title="Crosshair Label Offset" name="crosshair-label-offset" type="generated" /%}
+In this example:
+
+- The y-axis label uses `xOffset: -55` to move 55px left of its default position.
+- The x-axis label uses `yOffset: 40` to move 40px below its default position.
 
 ### Label Format
 
@@ -201,26 +219,31 @@ See [Formatters Inheritance and Precedence](./formatters/#inheritance-and-preced
 
 ### Default Label Renderer
 
-The default crosshair label is customisable using the crosshair label `renderer` option as shown below:
+Use the crosshair label `renderer` to change the text and style of the default label. It receives the axis `value` and its `fractionDigits`, and returns the `text` along with `color`, `backgroundColor` and `opacity`.
+
+{% chartExampleRunner title="Crosshair Default Label With Custom Renderer" name="crosshair-default-label-custom-renderer" type="generated" /%}
 
 ```js format="snippet"
 {
-    crosshair: {
-        label: {
-            // Add label renderer callback function to customise label styles and content
-            renderer: labelRenderer,
+    axes: {
+        y: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                label: {
+                    renderer: crosshairLabelRenderer,
+                    // ... other options
+                },
+            },
         },
     },
 }
 ```
 
-- The `renderer` is a callback function which receives the axis `value` and its `fractionDigits` used for formatting the value at the crosshair position.
-- It returns an object with the `text` value as well as style attributes including `color`, `backgroundColor` and `opacity` for the crosshair label:
-
 ```js
-const labelRenderer = ({ value, fractionDigits }) => {
+const crosshairLabelRenderer = ({ value }) => {
     return {
-        text: value.toFixed(fractionDigits),
+        text: `${(value / 1000000).toFixed(1)}M`,
         color: 'aliceBlue',
         backgroundColor: 'darkBlue',
         opacity: 0.8,
@@ -228,47 +251,90 @@ const labelRenderer = ({ value, fractionDigits }) => {
 };
 ```
 
-{% chartExampleRunner title="Crosshair Default Label With Custom Renderer" name="crosshair-default-label-custom-renderer" type="generated" /%}
+In this example:
 
-The default label HTML element uses these CSS class names, which can be used to customise styling:
+- The y-axis crosshair label shows the value in millions, as light text on a dark blue background.
 
-- `ag-charts-crosshair-label` for the label itself
-- `ag-charts-crosshair-label-content` - for the label content
+The default label can also be styled with CSS, using these class names:
 
-For example, to set the label element's `border-radius` to `15px`, you would use a style configuration like so:
-
-```css
-.ag-charts-crosshair-label {
-    border-radius: 15px;
-}
-```
-
-This is demonstrated in the example below:
+- `ag-charts-crosshair-label` for the label element
+- `ag-charts-crosshair-label-content` for the label content
 
 {% chartExampleRunner title="Crosshair Default Label With Custom CSS" name="crosshair-default-label-custom-css" type="generated" /%}
 
+```css
+.ag-charts-crosshair-label .ag-charts-crosshair-label-content {
+    background-color: rgba(0, 113, 235);
+    color: rgb(255, 255, 255);
+    border-radius: 15px;
+    font:
+        14px arial,
+        sans-serif;
+    padding: 2px 7px;
+}
+```
+
+In this example:
+
+- The label content has a blue background, white text and rounded corners.
+
 ### Custom Label Renderer
 
-A completely custom label can be provided by using the `renderer` function to return a `string` representing HTML content:
+A completely custom label can be provided by using the `renderer` function, which receives the axis `value` and `fractionDigits` and returns a `string` of HTML content.
+
+{% chartExampleRunner title="Crosshair Custom Label" name="crosshair-custom-label" type="generated" /%}
+
+```js format="snippet"
+{
+    axes: {
+        y: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                snap: false,
+                label: {
+                    renderer: crosshairLabelRenderer('right'),
+                },
+            },
+        },
+        x: {
+            type: 'number',
+            crosshair: {
+                enabled: true,
+                snap: false,
+                label: {
+                    renderer: crosshairLabelRenderer('top'),
+                },
+            },
+        },
+    },
+}
+```
 
 ```js
-const labelRenderer = ({ value, fractionDigits }) => {
-    return `<div class="custom-crosshair-label custom-crosshair-label-arrow">
-            ${value.toFixed(fractionDigits)}</div>`;
+const crosshairLabelRenderer = (arrowPosition) => {
+    const classList =
+        arrowPosition === 'top'
+            ? 'secondary-axes-crosshair-label crosshair-label-arrow-top'
+            : 'secondary-axes-crosshair-label crosshair-label-arrow-right';
+    return ({ value, fractionDigits }) => {
+        return `<div class='${classList}'>
+            <div>${value.toFixed(fractionDigits)}</div>
+        </div>`;
+    };
 };
 ```
 
-The `renderer` function receives a single object with the axis `value` and `fractionDigits`.
+In this example:
 
-The effect of applying the `renderer` from the snippet above can be seen in the example below.
+- Each axis creates its renderer with `crosshairLabelRenderer`, passing the direction the arrow should point.
+- The class names are styled in `styles.css`, giving the label a red background, white text and an arrow pointing towards the crosshair.
 
 Note that:
 
 - The structure of the returned DOM is up to you.
-- The elements have custom CSS class attributes, but the default class names can also be used so that the label gets the default styling.
-- The styles for the elements are defined in the external styles.css file.
+- The default class names can also be used so that the label gets the default styling.
 
-{% chartExampleRunner title="Crosshair Custom Label" name="crosshair-custom-label" type="generated" /%}
 
 ## Band Highlight
 
