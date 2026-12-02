@@ -23,9 +23,7 @@ The chart sets element styles, such as tooltip positions, through the CSSOM, whi
 - Use a nonce with the `styleNonce` option.
 - Set `injectStyles` to `false` and load the AG Charts stylesheet. This works with `style-src 'self'`.
 
-#### Using a Nonce
-
-Set the `styleNonce` chart option to a random value that changes with each page load.
+To use a nonce, set the `styleNonce` chart option to a random value that changes with each page load.
 
 ```js format="snippet"
 {
@@ -45,9 +43,7 @@ const myTheme = { overrides: { common: { styleNonce: '416d1177' } } };
 const options = { theme: myTheme /* ...other options */ };
 ```
 
-#### Using the AG Charts Stylesheet
-
-Set `injectStyles` to `false` and load the AG Charts stylesheet in your page. The chart then adds no `<style>` elements, so it works with `style-src 'self'` and needs neither a nonce nor `'unsafe-inline'`.
+Alternatively, set `injectStyles` to `false` and load the AG Charts stylesheet in your page. The chart then adds no `<style>` elements, so it works with `style-src 'self'` and needs neither a nonce nor `'unsafe-inline'`.
 
 ```js format="snippet"
 {
@@ -55,7 +51,7 @@ Set `injectStyles` to `false` and load the AG Charts stylesheet in your page. Th
 }
 ```
 
-CSP applies to the whole page, and a single chart that adds styles is enough to raise a violation. Under a strict policy every chart on the page needs `injectStyles: false`, so set it in a [theme override](./themes/#overrides) as shown for `styleNonce` above. Charts with and without injected styles can share a page, but this is only useful with a nonce.
+CSP applies to the whole page, and a single chart that adds styles is enough to raise a violation. Under a strict policy every chart on the page needs `injectStyles: false`, so set it in a [theme override](./themes/#overrides) as shown for `styleNonce`. Charts with and without injected styles can share a page, but this is only useful with a nonce.
 
 Link the stylesheet in your HTML:
 
@@ -84,11 +80,12 @@ With `injectStyles: false`:
 
 - Google Fonts aren't loaded. `loadGoogleFonts` logs a warning and has no effect. See [Google Fonts](./text/#google-fonts) for other ways to load fonts.
 - Colours given as `var(--x)` are registered with `CSS.registerProperty`. The registration remains after the chart is destroyed, and takes precedence over any `@property` rule on the page for the same name.
-- Tooltip, overlay and crosshair label renderers must not return HTML with `style="…"` attributes, as the policy blocks them.
 - `injectStyles` can't be changed after the chart is created. An update with a different value logs a warning and is ignored.
 
+Without `'unsafe-inline'`, the policy blocks `style="…"` attributes, including when using a nonce. Tooltip, overlay and crosshair label renderers must not return HTML with `style` attributes.
+
 {% if isFramework("react") %}
-The `style` prop of `AgCharts` renders as a `style="…"` attribute in server-rendered HTML, which a strict policy blocks. Style the chart's container with a CSS class instead.
+The `style` prop of `AgCharts` renders as a `style="…"` attribute in server-rendered HTML, which the policy blocks. Style the chart's container with a CSS class instead.
 {% /if %}
 
 ### img-src
