@@ -46,9 +46,14 @@ export function anchorRoom(
     return Math.max(availableExtent(anchorAt, labelDir, pad, low, high), 0);
 }
 
+/** The gap from the edge a label inside a range is anchored against: a negative `spacing` overrides `inset`. */
+export function anchoredEdgeGap(inset: number, spacing: number): number {
+    return spacing < 0 ? spacing : itemEdgeInset(inset, spacing);
+}
+
 /**
  * The gaps a label inside a range keeps from the low and high ends of one axis: `insetLow` and `insetHigh`,
- * or `spacing` at the end it is anchored against when larger.
+ * with the end it is anchored against taking {@link anchoredEdgeGap}.
  */
 export function insideAnchorInsets(
     rangeDir: AnchorDirection,
@@ -57,8 +62,8 @@ export function insideAnchorInsets(
     insetHigh: number
 ): [number, number] {
     return [
-        rangeDir === -1 ? itemEdgeInset(insetLow, spacing) : insetLow,
-        rangeDir === 1 ? itemEdgeInset(insetHigh, spacing) : insetHigh,
+        rangeDir === -1 ? anchoredEdgeGap(insetLow, spacing) : insetLow,
+        rangeDir === 1 ? anchoredEdgeGap(insetHigh, spacing) : insetHigh,
     ];
 }
 

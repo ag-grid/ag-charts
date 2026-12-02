@@ -22,6 +22,7 @@ import {
     TransformableText,
     Vec4,
     anchorRoom,
+    anchoredEdgeGap,
     bandRangeExpansion,
     cachedTextMeasurer,
     clampArray,
@@ -36,7 +37,6 @@ import {
     isInsideRangeAnchor,
     isValidScaleValue,
     itemContentInset,
-    itemEdgeInset,
     itemStrokeDepth,
     resolveLabelAvoidance,
     resolveLabelFit,
@@ -208,8 +208,12 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         if (isInsideRangeAnchor(anchor)) {
             const { labelInset: inset } = this;
             const spacing = this.opts.label?.spacing ?? 0;
-            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, inset, inset);
-            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, inset, inset);
+            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, inset, inset).map((gap) =>
+                Math.max(gap, 0)
+            );
+            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, inset, inset).map((gap) =>
+                Math.max(gap, 0)
+            );
             const width = Math.max(0, Vec4.width(bounds) - left - right);
             const height = Math.max(0, Vec4.height(bounds) - top - bottom);
             box = Transformable.toCanvas(this.labelGroup, new BBox(bounds.x1 + left, bounds.y1 + top, width, height));
@@ -380,7 +384,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
 
         const { rotation, xOffset = 0, yOffset = 0 } = label;
         const { spacing, xPaddingDiff, yPaddingDiff } = this.labelAnchorOffsets(label);
-        const gap = isInsideRangeAnchor(anchor) ? itemEdgeInset(this.labelInset, spacing) : spacing;
+        const gap = isInsideRangeAnchor(anchor) ? anchoredEdgeGap(this.labelInset, spacing) : spacing;
 
         const bbox = labelNode.computeBBoxWithoutTransforms();
         if (bbox == null) return;

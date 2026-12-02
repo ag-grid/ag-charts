@@ -394,8 +394,8 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
             const band = Transformable.toCanvas(this.crossLineRange);
             const { x, y } = this.bandInsets();
             const { spacing } = this.label;
-            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, x[0], x[1]);
-            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, y[0], y[1]);
+            const [left, right] = insideAnchorInsets(anchor.rangeH, spacing, x[0], x[1]).map((gap) => Math.max(gap, 0));
+            const [top, bottom] = insideAnchorInsets(anchor.rangeV, spacing, y[0], y[1]).map((gap) => Math.max(gap, 0));
             return {
                 x: band.x + left - seriesRect.x,
                 y: band.y + top - seriesRect.y,

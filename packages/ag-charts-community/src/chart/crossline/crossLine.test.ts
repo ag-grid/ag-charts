@@ -3592,13 +3592,14 @@ describe('CrossLine label fitting', () => {
             });
 
             it.each([
-                ['padding', 12, 4],
-                ['spacing', 4, 12],
-            ])('keeps the larger %s from the edges an inside label is anchored to', async (_, padding, spacing) => {
+                ['the larger padding', 12, 4, 12],
+                ['the larger spacing', 4, 12, 12],
+                ['a negative spacing over padding', 12, -6, -6],
+            ])('keeps %s from the edges an inside label is anchored to', async (_, padding, spacing, gap) => {
                 const gaps = await insideTopLeftGaps({ padding }, spacing);
 
-                expect(gaps.x).toBeCloseTo(12, 0);
-                expect(gaps.y).toBeCloseTo(12, 0);
+                expect(gaps.x).toBeCloseTo(gap, 0);
+                expect(gaps.y).toBeCloseTo(gap, 0);
             });
 
             it('holds an inside label clear of a range line, but not of an edge without one', async () => {
