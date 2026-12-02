@@ -446,6 +446,7 @@ export abstract class Series<
         // series' node data, and everything derived from it, will differ from the last render.
         if (value) {
             this._nodeDataVersion++;
+            this.restingStyles.invalidate();
         }
     }
     /** Increments on every node-data invalidation; lets consumers skip work while it is unchanged. */
@@ -534,7 +535,6 @@ export abstract class Series<
     }
 
     protected onDataChange() {
-        this.restingStyles.invalidate();
         this.nodeDataRefresh = true;
         this.processedDataUpdated = true;
         this._pickNodeCache.clear();

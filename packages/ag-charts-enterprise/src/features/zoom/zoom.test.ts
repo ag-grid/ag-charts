@@ -24,7 +24,9 @@ import {
     getAxisLabelDatums,
     getAxisPickTickData,
     getCrossLinesPlugin,
+    getSeriesNodeData,
     getSeriesRect,
+    getSeriesSelectionNodes,
     getSwapChainText,
     hoverAction,
     hoverLegendItem,
@@ -42,7 +44,13 @@ import {
     twoFingerStart,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { ChartAxisDirection, type DeepReadonly, Transformable, type TransformableText } from 'ag-charts-core';
+import {
+    ChartAxisDirection,
+    type DeepReadonly,
+    type Shape,
+    Transformable,
+    type TransformableText,
+} from 'ag-charts-core';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, Caster, WheelDeltaMode, dispatchEvent, wheelEvent } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
@@ -889,6 +897,42 @@ describe('Zoom', () => {
             // a window derived from the unreversed domain would mirror it onto the low end.
             expect(Math.min(...xValues)).toBeGreaterThan(150);
             expect(Math.max(...xValues)).toBeLessThan(270);
+        });
+
+        it('should draw styled bubbles at their re-aggregated size when zooming into individual markers', async () => {
+            chart = await createEnterpriseChart({
+                data: Array.from({ length: 600 }, (_, i) => ({ x: (i * 37) % 211, y: (i * 53) % 97, s: 1 + (i % 7) })),
+                series: [
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'y',
+                        sizeKey: 's',
+                        sizeDomain: [0, 8],
+                        maxRenderedItems: 80,
+                        labelKey: 's',
+                        itemStyler: () => ({ stroke: 'red' }),
+                        label: { enabled: true },
+                    },
+                ],
+                zoom: { enabled: true },
+                legend: { enabled: false },
+            });
+            const sizesAtFullView = getSeriesNodeData<{ point: { size: number } }>(chart).map((d) => d.point.size);
+
+            await clickAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)(chart);
+            for (let i = 0; i < 12; i++) {
+                await scrollAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, -1)(chart);
+            }
+            await hoverAction(1, 1)(chart);
+            await waitForChartStability(chart);
+
+            type BubbleMarker = Shape<{ point: { size: number } }> & { readonly size: number };
+            const markers = getSeriesSelectionNodes<BubbleMarker>(chart, 'datumSelection');
+            expect(markers.map((m) => m.size)).not.toEqual(sizesAtFullView);
+            for (const marker of markers) {
+                expect(marker.size).toBe(marker.datum?.point.size);
+            }
         });
     });
 
