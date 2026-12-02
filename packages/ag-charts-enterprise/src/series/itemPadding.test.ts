@@ -921,6 +921,14 @@ describe('itemPadding', () => {
             highlight: {},
             selection: { selection: { enabled: true } },
         };
+        // A series styler sizes every marker larger while any datum is selected; `sizeKey` names the size it sets.
+        const seriesStyledSize = (sizeKey: string) => ({
+            selection: {
+                selection: { enabled: true },
+                styler: ({ selectionState }: { selectionState?: string }) =>
+                    selectionState == null || selectionState === 'none' ? {} : { [sizeKey]: 90 },
+            },
+        });
         const RESTYLED: {
             name: string;
             options: (state: object) => AgChartOptions;
@@ -1075,6 +1083,16 @@ describe('itemPadding', () => {
                 name: 'area',
                 options: markerCase('area', { marker: { enabled: true, size: 60, ...squareMarker } }),
                 states: stateSizes(90),
+            },
+            {
+                name: 'series-styled scatter',
+                options: markerCase('scatter', squareMarker),
+                states: seriesStyledSize('size'),
+            },
+            {
+                name: 'series-styled bubble',
+                options: markerCase('bubble', squareMarker),
+                states: seriesStyledSize('minSize'),
             },
             {
                 name: 'item-styled scatter',

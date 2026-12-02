@@ -1991,9 +1991,10 @@ export abstract class BubbleScatterSeries<
         stylerResult: AgBubbleSeriesStylerResult | AgScatterSeriesStylerResult
     ): number | undefined;
 
+    /** The range data-driven sizes span, from the resting style, as they set the markers' geometry. */
     public getSizeRange(): [number, number] {
         // `minSize` is authoritative: raise the upper bound to it when a smaller `maxSize` would invert the range.
-        const { size, maxSize } = this.getStyle(undefined);
+        const { size, maxSize } = this.resolvedAtRest((state) => this.getStyle(state), undefined);
         return [size, Math.max(size, maxSize)];
     }
 

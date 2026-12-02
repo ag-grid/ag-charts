@@ -2018,15 +2018,20 @@ export abstract class Series<
         const resolve = this.itemStyleResolver();
         const series = this;
         return function resolveAtRest(item) {
-            // Unless drawn at rest now, the styler calls stay out of the datum callback cache, which holds the current state's.
-            if (series.isDrawnAtRest()) return resolve(item);
-            series.resolvingAtRest = true;
-            try {
-                return resolve(item);
-            } finally {
-                series.resolvingAtRest = false;
-            }
+            return series.resolvedAtRest(resolve, item);
         };
+    }
+
+    /** `resolve(arg)` with every state lookup answering the resting state. */
+    protected resolvedAtRest<A, T>(resolve: (arg: A) => T, arg: A): T {
+        // Unless drawn at rest now, the styler calls stay out of the datum callback cache, which holds the current state's.
+        if (this.isDrawnAtRest()) return resolve(arg);
+        this.resolvingAtRest = true;
+        try {
+            return resolve(arg);
+        } finally {
+            this.resolvingAtRest = false;
+        }
     }
 
     /** Whether nothing is highlighted, selected or being selected, so the current state is the resting one. */
