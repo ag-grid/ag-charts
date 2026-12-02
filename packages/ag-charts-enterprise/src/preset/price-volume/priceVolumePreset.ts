@@ -292,9 +292,8 @@ function createVolumeSeries(
             // @ts-expect-error undocumented option
             simpleItemStyler(datum: DatumDefault) {
                 const { up, down } = getTheme().palette;
-                return {
-                    fill: readOpen(datum) < readClose(datum) ? up?.fill : down?.fill,
-                };
+                const colours = readOpen(datum) < readClose(datum) ? up : down;
+                return { fill: colours?.fill, stroke: colours?.stroke };
             },
             focusIndex: 1,
             highlight: { unhighlightedSeries: { opacity: 1 } },

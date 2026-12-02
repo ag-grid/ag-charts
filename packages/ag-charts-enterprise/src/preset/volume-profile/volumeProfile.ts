@@ -97,10 +97,22 @@ function createBarStyleOptions(
     getTheme: () => ChartTheme
 ) {
     const strokeWidth = style?.stroke != null && style.strokeWidth == null ? { strokeWidth: 1 } : undefined;
-    const themeFill =
-        style?.fill == null ? { simpleItemStyler: () => ({ fill: getTheme().palette[paletteKey]?.fill }) } : undefined;
+    const themeFill = style?.fill == null;
+    const themeStroke = style?.stroke == null;
+    const themeColours =
+        themeFill || themeStroke
+            ? {
+                  simpleItemStyler: () => {
+                      const colours = getTheme().palette[paletteKey];
+                      return {
+                          fill: themeFill ? colours?.fill : undefined,
+                          stroke: themeStroke ? colours?.stroke : undefined,
+                      };
+                  },
+              }
+            : undefined;
 
-    return { ...style, ...strokeWidth, ...themeFill };
+    return { ...style, ...strokeWidth, ...themeColours };
 }
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.

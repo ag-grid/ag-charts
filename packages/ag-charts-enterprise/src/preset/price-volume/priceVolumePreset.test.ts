@@ -434,6 +434,24 @@ describe('priceVolumePreset', () => {
             }
         );
 
+        it('should draw the volume and profile bars with the theme palette fills and strokes', async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData(),
+                    volume: true,
+                    volumeProfile,
+                    theme: {
+                        palette: {
+                            up: { fill: 'seagreen', stroke: 'gold' },
+                            down: { fill: 'tomato', stroke: 'navy' },
+                        },
+                        overrides: { bar: { series: { strokeWidth: 3 } } },
+                    },
+                })
+            );
+            await compare();
+        });
+
         it('should keep a single level centred on the price axis when it is zoomed', async () => {
             const extents = async (initialState?: AgFinancialChartOptions['initialState']) => {
                 chart = AgCharts.createFinancialChart(
