@@ -15,6 +15,7 @@ import {
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
+    waitForChartStability,
 } from 'ag-charts-community-test';
 import { type BBox, type Node, RotatableText, Shape, Text, Transformable, TransformableText } from 'ag-charts-core';
 
@@ -847,6 +848,36 @@ describe('itemPadding', () => {
                 await compareImageSnapshot(chart!, ctx);
             });
         });
+
+        it.each(['bar', 'range-bar'])(
+            'holds %s labels clear of the stroke a styler draws for the resting states',
+            async (name) => {
+                const depth = 10;
+                const options = caseNamed(name).options({
+                    itemPadding: 0,
+                    stroke: 'black',
+                    selection: { enabled: true },
+                    styler: ({
+                        highlightState,
+                        selectionState,
+                    }: {
+                        highlightState?: string;
+                        selectionState?: string;
+                    }) => ({
+                        strokeWidth: highlightState === 'none' && selectionState === 'none' ? depth : 0,
+                    }),
+                });
+                const instance = await render(options);
+                expect(drawnLabels(chart!).length).toBeGreaterThan(0);
+                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
+
+                // A refit while a datum is selected resolves the resting styles instead of reading the drawn ones.
+                await actAtLabel(drawnLabels(chart!)[0], clickAction);
+                await instance.updateDelta({ data: [...(options.data ?? [])] });
+                await waitForChartStability(chart!);
+                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
+            }
+        );
 
         // Each state draws every item with a stroke reaching `depth` inside it, which labels fitted at rest ignore.
         const stateStrokes = (strokeWidth: number) => ({

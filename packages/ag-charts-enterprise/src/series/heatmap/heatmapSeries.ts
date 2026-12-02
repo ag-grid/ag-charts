@@ -175,6 +175,7 @@ interface HeatmapSeriesNodeDatumContext extends _ModuleSupport.CartesianCreateNo
 
     // Styling state shared across all cells in the pass
     readonly itemStyleContext: HeatmapItemStyleContext;
+    readonly recordsResting: boolean;
 }
 
 // Fractions of the padded cell span, relative to the cell centre.
@@ -638,6 +639,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             labelIndex: 0,
 
             itemStyleContext: this.createItemStyleContext(),
+            recordsResting: this.recordsRestingStyles(false),
         };
     }
 
@@ -755,6 +757,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         if (incremental && !isBatchableStyle(node.style)) this.unbatchableCells--;
         const style = this.getItemStyle({ datumIndex, datum, colorValue }, false, ctx.itemStyleContext);
         mutableNode.style = style;
+        if (ctx.recordsResting) this.itemLabelRefit.seed(datumIndex, style);
         if (!isBatchableStyle(style)) this.unbatchableCells++;
     }
 
@@ -1027,10 +1030,12 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
 
         // OPTIMIZATION: this loop also finds whether a restyle moved a cell out of what `cellBatch` can paint.
         const nodeData = this.contextNodeData?.nodeData ?? [];
+        const recordsResting = this.recordsRestingStyles(false);
         let unbatchableCells = 0;
         for (const nodeDatum of nodeData) {
             const style = this.getItemStyle(nodeDatum, false, itemStyleContext);
             nodeDatum.style = style;
+            if (recordsResting) this.itemLabelRefit.seed(nodeDatum.datumIndex, style);
             if (!isBatchableStyle(style)) unbatchableCells++;
         }
         this.unbatchableCells = unbatchableCells;

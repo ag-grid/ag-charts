@@ -177,9 +177,11 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
 
         const fillBBox = this.getShapeFillBBox();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
+        const recordsResting = this.recordsRestingStyles(isHighlight);
 
         datumSelection.each((rect, datum) => {
             const style = this.getItemStyle(datum, isHighlight);
+            if (recordsResting) this.itemLabelRefit.seed(datum.datumIndex, style);
             rect.setStyleProperties(style, fillBBox);
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;

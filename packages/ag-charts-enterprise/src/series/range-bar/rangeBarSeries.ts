@@ -1382,7 +1382,13 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     }
 
     protected override itemStrokeAt({ datumIndex }: RangeBarNodeLabelDatum) {
-        return this.getItemStyle(datumIndex, false, undefined, undefined, undefined);
+        return this.getItemStyle(
+            datumIndex,
+            false,
+            HighlightState.None,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
     }
 
     protected override updateDatumStyles(opts: {
@@ -1390,6 +1396,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const recordsResting = this.recordsRestingStyles(opts.isHighlight);
         opts.datumSelection.each((node, datum) => {
             if (!opts.datumSelection.isGarbage(node)) {
                 const highlightState = this.getHighlightState(highlightedDatum, opts.isHighlight, datum.datumIndex);
@@ -1402,6 +1409,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
                     selectionState,
                     candidateState
                 );
+                if (recordsResting) this.itemLabelRefit.seed(datum.datumIndex, datum.style);
             }
         });
     }

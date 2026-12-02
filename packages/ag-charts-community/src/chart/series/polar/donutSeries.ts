@@ -1367,6 +1367,7 @@ export class DonutSeries extends PolarSeries<
         const fillBBox = this.getShapeFillBBox();
 
         const animationDisabled = this.ctx.animationManager.isSkipped();
+        const recordsResting = this.recordsRestingStyles(false);
         const updateSectorFn = (
             sector: Sector,
             datum: PieDonutNodeDatum,
@@ -1375,6 +1376,7 @@ export class DonutSeries extends PolarSeries<
             mode: AgDrawingMode
         ) => {
             const format = this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
+            if (recordsResting && !isDatumHighlighted) this.itemLabelRefit.seed(datum.datumIndex, format);
 
             datum.sectorFormat.fill = format.fill;
             datum.sectorFormat.stroke = format.stroke;

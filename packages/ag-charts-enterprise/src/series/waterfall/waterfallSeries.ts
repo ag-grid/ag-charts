@@ -1134,6 +1134,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         const { positive, negative, total } = this.options.item;
         const hasItemStyler = positive.itemStyler != null || negative.itemStyler != null || total.itemStyler != null;
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const recordsResting = this.recordsRestingStyles(isHighlight);
 
         if (!hasItemStyler) {
             // No itemStyler: style is a pure function of (itemType, highlightState, selectionState).
@@ -1159,12 +1160,14 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                     styleByState.set(stateKey, style);
                 }
                 datum.style = style;
+                if (recordsResting) thisSeries.itemLabelRefit.seed(datum.datumIndex, style);
             });
             return;
         }
 
         datumSelection.each((_, datum) => {
             datum.style = this.getItemStyle(datum, isHighlight, undefined, datum.itemType);
+            if (recordsResting) this.itemLabelRefit.seed(datum.datumIndex, datum.style);
         });
     }
 

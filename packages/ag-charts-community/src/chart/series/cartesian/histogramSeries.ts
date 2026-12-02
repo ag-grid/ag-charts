@@ -1025,9 +1025,11 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const recordsResting = this.recordsRestingStyles(isHighlight);
         datumSelection.each((node, datum) => {
             if (!datumSelection.isGarbage(node)) {
                 datum.style = this.getItemStyle(datum.datumIndex, isHighlight);
+                if (recordsResting) this.itemLabelRefit.seed(datum.datumIndex, datum.style);
             }
         });
     }

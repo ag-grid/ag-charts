@@ -27,6 +27,26 @@ describe('ItemLabelRefitter', () => {
         expect(refit.insets(2, 'black', 4)).toEqual({ padding: 2, inset: 4, centred: false });
     });
 
+    it('reads a style seeded by a pass drawing at rest without resolving it, until invalidated', () => {
+        const resolved: number[] = [];
+        const refit = refitter(
+            () => true,
+            ({ datumIndex }) => {
+                resolved.push(datumIndex);
+                return undefined;
+            }
+        );
+
+        refit.seed(3, style);
+        expect(refit.resting({ datumIndex: 3 })).toBe(style);
+        expect(resolved).toEqual([]);
+
+        refit.invalidate();
+
+        expect(refit.resting({ datumIndex: 3 })).toBeUndefined();
+        expect(resolved).toEqual([3]);
+    });
+
     it('resolves each item at rest once, until invalidated', () => {
         const resolved: number[] = [];
         const refit = refitter(

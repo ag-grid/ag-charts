@@ -887,8 +887,10 @@ export class MapShapeSeries
         datumSelection: Selection<MapShapeNodeDatum, GeoGeometry<MapShapeNodeDatum>>;
         isHighlight: boolean;
     }) {
+        const recordsResting = this.recordsRestingStyles(isHighlight);
         datumSelection.each((_, nodeDatum) => {
             nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
+            if (recordsResting) this.itemLabelRefit.seed(nodeDatum.datumIndex, nodeDatum.style);
         });
     }
 

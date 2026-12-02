@@ -1070,10 +1070,12 @@ export class MapMarkerSeries
         const { shape: seriesShape, itemStyler } = this.options;
         const itemStyled = itemStyler != null;
         let labelMarkersChanged = false;
+        const recordsResting = this.recordsRestingStyles(isHighlight);
 
         markerSelection.each((marker, markerDatum) => {
             const { datum, point, label } = markerDatum;
             const style = this.getMarkerItemStyle(markerDatum, isHighlight);
+            if (recordsResting) this.itemLabelRefit.seed(markerDatum.datumIndex, style);
             if (stampLabels && label != null) {
                 labelMarkersChanged = applyStyledMarker(label, style, seriesShape, itemStyled) || labelMarkersChanged;
             }

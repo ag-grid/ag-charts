@@ -1958,6 +1958,11 @@ export abstract class Series<
         return this.getDataCandidacyState(undefined) === undefined;
     }
 
+    /** Whether a pass styling items at `isHighlight` draws them at rest, so it records their resting styles. */
+    protected recordsRestingStyles(isHighlight: boolean): boolean {
+        return !isHighlight && this.itemLabelRefit.enabled && this.isDrawnAtRest();
+    }
+
     /** The stroke `item` is drawn with in the current state, which its in-item labels re-fit to at rest. */
     protected itemStrokeAt(_item: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
         return undefined;
@@ -2590,7 +2595,12 @@ export abstract class Series<
      * @param opts.compute - called once per distinct (highlight, selection[, keyExtra]) tuple
      * @param opts.apply - called per non-garbage datum with the cached value
      */
-    protected runMarkerStylePass<TCtx, TPassDatum extends SeriesNodeDatum, TCache, TSeries = this>(
+    protected runMarkerStylePass<
+        TCtx,
+        TPassDatum extends SeriesNodeDatum & { style?: DrawnItemStroke },
+        TCache,
+        TSeries = this,
+    >(
         datumSelection: Selection<TPassDatum, Marker<TPassDatum>>,
         isHighlight: boolean,
         ctx: TCtx,
@@ -2608,6 +2618,7 @@ export abstract class Series<
         const self = this;
         const seriesArg = self as unknown as TSeries;
         const hoveredSeries = hoveredItemShadow && !isHighlight && highlightedDatum?.series === self;
+        const recordsResting = this.recordsRestingStyles(isHighlight);
         datumSelection.each(function runMarkerStylePass(node, datum) {
             if (datumSelection.isGarbage(node)) return;
             const highlightState = self.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
@@ -2621,6 +2632,7 @@ export abstract class Series<
                 cache?.set(stateKey, cached);
             }
             apply(seriesArg, ctx, datum, highlightState, selectionState, cached);
+            if (recordsResting) self.itemLabelRefit.seed(datum.datumIndex, datum.style);
             if (hoveredSeries && self.isHoveredInPlace(datum.datumIndex, highlightState)) {
                 // The in-place copy of the hovered marker casts the `shadow` of its own `Item`-state call.
                 const styled = datum as { style?: unknown };

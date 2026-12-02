@@ -185,6 +185,11 @@ export class ItemLabelRefitter<TItem extends { readonly datumIndex: number }, TS
         return this.enabled ? itemLabelInsets(padding, stroke, strokeWidth, centred) : undefined;
     }
 
+    /** Records the style a pass drawing at rest drew `datumIndex` with, so {@link resting} need not resolve it. */
+    seed(datumIndex: number, style: TStyle | undefined): void {
+        this.restingStyles.set(datumIndex, style);
+    }
+
     /** The style `item` is drawn with at rest. */
     resting(item: TItem): TStyle | undefined {
         const { datumIndex } = item;

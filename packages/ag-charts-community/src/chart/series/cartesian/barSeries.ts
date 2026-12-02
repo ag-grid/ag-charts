@@ -1976,6 +1976,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
         const series = this;
+        const recordsResting = this.recordsRestingStyles(opts.isHighlight);
 
         function applyDatumStyle(node: BarShape, datum: BarNodeDatum): void {
             if (!opts.datumSelection.isGarbage(node)) {
@@ -1989,6 +1990,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                     selectionState,
                     candidateState
                 );
+                if (recordsResting) series.itemLabelRefit.seed(datum.datumIndex, datum.style);
             }
         }
 
@@ -2064,7 +2066,13 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     }
 
     protected override itemStrokeAt({ datumIndex }: BarNodeDatum) {
-        return this.getItemStyle(datumIndex, false, undefined, undefined, undefined);
+        return this.getItemStyle(
+            datumIndex,
+            false,
+            HighlightState.None,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
     }
 
     getLabelObstacles() {

@@ -738,6 +738,7 @@ export class SunburstSeries extends HierarchySeries<
         }
 
         const highlightedNode = this.getActiveHighlightNode();
+        const recordsResting = this.recordsRestingStyles(false);
         const updateSector = (nodeDatum: SunburstNode, sector: Sector, highlighted: boolean, glowOnly = false) => {
             const { depth, startAngle, endAngle } = nodeDatum;
             if (depth == null) {
@@ -748,6 +749,7 @@ export class SunburstSeries extends HierarchySeries<
             sector.visible = true;
 
             const style = this.getItemStyle(nodeDatum, highlighted);
+            if (recordsResting && !highlighted) this.itemLabelRefit.seed(nodeDatum.datumIndex, style);
             const glow = this.getNodeGlow(nodeDatum, highlighted, highlightedNode, style.glow);
 
             const fill = style.fill;

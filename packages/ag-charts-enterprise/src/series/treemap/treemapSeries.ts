@@ -877,6 +877,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         };
 
         const highlightedNode = this.getActiveHighlightNode();
+        const recordsResting = this.recordsRestingStyles(false);
         const updateRectFn = (node: TreemapNode, rect: Rect, isHighlight: boolean, glowOnly = false) => {
             const { bbox } = node;
             if (bbox == null) {
@@ -888,6 +889,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             const isLeaf = node.children.length === 0;
 
             const style = this.getItemStyle(node, isLeaf, isHighlight);
+            if (recordsResting && !isHighlight) this.itemLabelRefit.seed(node.datumIndex, style);
             const glow = this.getNodeGlow(node, isLeaf, isHighlight, highlightedNode, style.glow);
 
             rect.crisp = true;
