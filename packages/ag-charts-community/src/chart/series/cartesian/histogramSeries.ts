@@ -68,7 +68,6 @@ import type {
     AgNumericValue,
 } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import { fromToMotion } from '../../../motion/fromToMotion';
 import type { ChartAxis } from '../../chartAxis';
@@ -1017,12 +1016,8 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         return style;
     }
 
-    drawnItemStroke(
-        datum: HistogramNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedHistogramSeriesStyle | undefined {
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    protected override itemStrokeAt({ datumIndex }: HistogramNodeDatum) {
+        return this.getItemStyle(datumIndex, false);
     }
 
     protected override updateDatumStyles(opts: {

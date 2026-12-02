@@ -83,9 +83,6 @@ class SunburstNode extends HierarchyNode<SunburstNode> {
     bbox: BBox | undefined = undefined; // cspell:ignore bbox
     startAngle: number = 0;
     endAngle: number = 0;
-    /** The stroke the sector was last drawn with, on the layer its labels follow. */
-    drawnStroke: unknown = undefined;
-    drawnStrokeWidth: number | undefined = undefined;
 }
 
 interface LabelLayout {
@@ -440,6 +437,10 @@ export class SunburstSeries extends HierarchySeries<
         this.labelSelection.update(descendants, updateLabelGroup, (node) => node.datumIndex);
     }
 
+    protected override itemStrokeAt(node: SunburstNode) {
+        return this.getItemStyle(node, false);
+    }
+
     protected getItemStyle(nodeDatum: SunburstNode, isHighlight: boolean) {
         const { options, colorScale } = this;
 
@@ -748,10 +749,6 @@ export class SunburstSeries extends HierarchySeries<
 
             const style = this.getItemStyle(nodeDatum, highlighted);
             const glow = this.getNodeGlow(nodeDatum, highlighted, highlightedNode, style.glow);
-            if (!glowOnly) {
-                nodeDatum.drawnStroke = style.stroke;
-                nodeDatum.drawnStrokeWidth = style.strokeWidth;
-            }
 
             const fill = style.fill;
             const strokeInset = style.stroke == null ? 0 : style.strokeWidth * 0.5;
@@ -1162,8 +1159,9 @@ export class SunburstSeries extends HierarchySeries<
             placeLabelText(text, label, primary, contentHeight);
             text.x = 0;
             text.y = 0;
-            if (label.itemRoom != null) {
-                refitItemLabelNode(text, label.itemRoom, node.drawnStroke, node.drawnStrokeWidth, style);
+            const resting = label.itemRoom == null ? undefined : this.itemLabelRefit.resting(node);
+            if (label.itemRoom != null && resting != null) {
+                refitItemLabelNode(text, label.itemRoom, resting.stroke, resting.strokeWidth, style);
             }
             text.visible = true;
         };
@@ -1374,10 +1372,6 @@ export class SunburstSeries extends HierarchySeries<
 
     protected override computeFocusBounds(node: Sector): Path | undefined {
         return node;
-    }
-
-    protected override itemHighlight() {
-        return this.options.highlight;
     }
 
     protected override hasItemLabels(): boolean {

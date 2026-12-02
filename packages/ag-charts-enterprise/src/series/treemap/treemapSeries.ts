@@ -529,6 +529,10 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         return undefined;
     }
 
+    protected override itemStrokeAt(node: TreemapNode) {
+        return this.getItemStyle(node, node.children.length === 0, false);
+    }
+
     protected getItemStyle(
         nodeDatum: Pick<TreemapNode, 'path' | 'datumIndex' | 'datum' | 'depth' | 'colorValue'>,
         isLeaf: boolean,
@@ -1026,8 +1030,9 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             text.textBaseline = label.verticalAlign;
             text.x = label.x;
             text.y = label.y;
-            if (label.itemRoom != null) {
-                refitItemLabelNode(text, label.itemRoom, itemStyle.stroke, itemStyle.strokeWidth, style);
+            const resting = label.itemRoom == null ? undefined : this.itemLabelRefit.resting(node);
+            if (label.itemRoom != null && resting != null) {
+                refitItemLabelNode(text, label.itemRoom, resting.stroke, resting.strokeWidth, style);
             }
             text.visible = true;
 
@@ -1588,11 +1593,6 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     protected computeFocusBounds(node: Rect): BBox | undefined {
         return Transformable.toCanvas(this.contentGroup, node.getBBox());
-    }
-
-    /** Tiles are restyled through `tile.highlight` rather than the series' own `highlight`. */
-    protected override itemHighlight() {
-        return this.options.tile.highlight;
     }
 
     protected override hasItemLabels(): boolean {

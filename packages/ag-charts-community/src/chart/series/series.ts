@@ -8,6 +8,7 @@ import type {
     DeepPartial,
     DistantObject,
     DomainWithMetadata,
+    DrawnItemStroke,
     DynamicContext,
     Node,
     NormalisedChartLabelCollisionOptions,
@@ -62,7 +63,6 @@ import {
     mergeGlow,
     nearestSquared,
     resolveLabelAvoidance,
-    restylesStroke,
     without,
 } from 'ag-charts-core';
 import type {
@@ -532,8 +532,11 @@ export abstract class Series<
         this.setOptionsData(DataSet.wrap(data.data, this.ctx.logger, data.dataIdKey, suppressFieldDotNotation));
     }
 
+    /** Set while {@link resolveAtRest} runs, so every state lookup answers as with nothing highlighted or selected. */
+    private resolvingAtRest = false;
+
     public isHighlightEnabled(): boolean {
-        return this.options.highlight?.enabled !== false;
+        return !this.resolvingAtRest && this.options.highlight?.enabled !== false;
     }
 
     public isSelectionEnabled(): boolean {
@@ -1010,10 +1013,13 @@ export abstract class Series<
     }
 
     public getDataSelectionState(datumIndex: DatumIndex | undefined): SelectionState | undefined {
-        return this.ctx.dataSelectionService?.getDataSelectionState(this, datumIndex);
+        const service = this.ctx.dataSelectionService;
+        if (this.resolvingAtRest) return service?.getRestingSelectionState(this);
+        return service?.getDataSelectionState(this, datumIndex);
     }
 
     public getDataCandidacyState(datumIndex: DatumIndex | undefined): SelectionState | undefined {
+        if (this.resolvingAtRest) return undefined;
         return this.ctx.dataSelectionService?.getDataCandidateState(this, datumIndex);
     }
 
@@ -1921,21 +1927,46 @@ export abstract class Series<
         return false;
     }
 
-    /** Whether state can draw an item with a stroke other than its resting one: a styler, selection or a highlight stroke. */
-    protected restylesItemStrokes(): boolean {
-        if (this.hasItemStylers()) return true;
-        if (!this.isHighlightEnabled()) return false;
-        for (const state of highlightStates) {
-            if (restylesStroke(this.getHighlightStyle(false, undefined, state))) return true;
-        }
-        return false;
-    }
+    /**
+     * Whether in-item labels re-fit to the stroke an item styler draws their items with at rest, and the insets a
+     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and an item styler can restroke items.
+     */
+    protected readonly itemLabelRefit = new ItemLabelRefitter<{ readonly datumIndex: DatumIndex }, DrawnItemStroke>(
+        () => this.hasItemLabels() && this.hasItemStylers(),
+        (item) => this.resolveAtRest(item)
+    );
 
     /**
-     * Whether in-item labels re-fit to the stroke state draws their items with, and the insets and drawn styles a
-     * re-fit reads. It keeps nothing unless {@link hasItemLabels} and a state restrokes items.
+     * {@link itemStrokeAt} with nothing highlighted or selected. Unless the series is drawn that way now, its item
+     * styler calls are kept out of the datum callback cache, which holds the current state's.
      */
-    protected readonly itemLabelRefit = new ItemLabelRefitter(() => this.hasItemLabels() && this.restylesItemStrokes());
+    private resolveAtRest(item: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
+        if (this.isDrawnAtRest()) return this.itemStrokeAt(item);
+        this.resolvingAtRest = true;
+        try {
+            return this.itemStrokeAt(item);
+        } finally {
+            this.resolvingAtRest = false;
+        }
+    }
+
+    /** Whether nothing is highlighted, selected or being selected, so the current state is the resting one. */
+    private isDrawnAtRest(): boolean {
+        if (this.ctx.highlightManager?.getActiveHighlight() != null) return false;
+        const selection = this.getDataSelectionState(undefined);
+        if (selection !== undefined && selection !== SelectionState.None) return false;
+        return this.getDataCandidacyState(undefined) === undefined;
+    }
+
+    /** The stroke `item` is drawn with in the current state, which its in-item labels re-fit to at rest. */
+    protected itemStrokeAt(_item: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
+        return undefined;
+    }
+
+    /** The stroke the item behind `datum` is drawn with at rest, while in-item labels re-fit. */
+    public restingItemStroke(datum: { readonly datumIndex: DatumIndex }): DrawnItemStroke | undefined {
+        return this.itemLabelRefit.resting(datum);
+    }
 
     /** Whether the series draws labels inside its items that fit to their item's edges. */
     protected hasItemLabels(): boolean {
@@ -2679,13 +2710,12 @@ export abstract class Series<
     }
 
     public cachedDatumCallback<T>(id: any, fn: () => T): T | undefined {
-        const { datumCallbackCache } = this;
-        const existing = datumCallbackCache.get(id) as T;
-        if (existing != null) return existing;
+        const { datumCallbackCache, resolvingAtRest } = this;
+        if (!resolvingAtRest && datumCallbackCache.has(id)) return datumCallbackCache.get(id) as T;
 
         try {
             const value = fn();
-            datumCallbackCache.set(id, value);
+            if (!resolvingAtRest) datumCallbackCache.set(id, value);
             return value;
         } catch (error) {
             this.ctx.logger.error(String(error));

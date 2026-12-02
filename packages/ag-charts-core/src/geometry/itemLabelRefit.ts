@@ -156,22 +156,23 @@ export interface DrawnItemStroke {
 }
 
 /**
- * Whether a series' in-item labels re-fit to the stroke state draws their items with, and what a re-fit needs: the
- * insets each label keeps against its item's resting stroke, and the style each layer last drew each item with.
- * While labels do not re-fit it keeps nothing, so a series without restyled strokes pays no per-datum cost.
+ * Whether a series' in-item labels re-fit to the stroke an item styler draws at rest, the insets they keep against the
+ * series stroke, and each item's resting style, resolved once until {@link invalidate}. States never move a label.
  */
-export class ItemLabelRefitter<TStyle extends DrawnItemStroke = DrawnItemStroke> {
+export class ItemLabelRefitter<TItem extends { readonly datumIndex: number }, TStyle extends DrawnItemStroke> {
     private active: boolean | undefined;
-    private readonly layers = [new Map<number, TStyle>(), new Map<number, TStyle>()] as const;
+    private readonly restingStyles = new Map<number, TStyle | undefined>();
 
-    /** `resolveActive` says whether labels re-fit; it is read once until {@link invalidate}. */
-    constructor(private readonly resolveActive: () => boolean) {}
+    /** `resolveActive` says whether labels re-fit and `resolveResting` styles an item at rest, each read once. */
+    constructor(
+        private readonly resolveActive: () => boolean,
+        private readonly resolveResting: (item: TItem) => TStyle | undefined
+    ) {}
 
-    /** Re-reads whether labels re-fit on next use, as after the options or data it depends on change. */
+    /** Re-reads whether labels re-fit, and every resting style, on next use, as after the options or data change. */
     invalidate(): void {
         this.active = undefined;
-        this.layers[0].clear();
-        this.layers[1].clear();
+        this.restingStyles.clear();
     }
 
     get enabled(): boolean {
@@ -179,19 +180,18 @@ export class ItemLabelRefitter<TStyle extends DrawnItemStroke = DrawnItemStroke>
         return this.active;
     }
 
-    /** The insets a label keeps against its item's resting stroke; `undefined` while labels do not re-fit. */
+    /** The insets a label keeps against its item's series stroke; `undefined` while labels do not re-fit. */
     insets(padding: number, stroke: unknown, strokeWidth: number | undefined, centred = false) {
         return this.enabled ? itemLabelInsets(padding, stroke, strokeWidth, centred) : undefined;
     }
 
-    /** The store a layer records its drawn styles in; `undefined` while labels do not re-fit, so nothing is kept. */
-    drawnLayer(isHighlight: boolean): Map<number, TStyle> | undefined {
-        if (!this.enabled) return undefined;
-        return this.layers[isHighlight ? 1 : 0];
-    }
-
-    drawn(isHighlight: boolean, datumIndex: number): TStyle | undefined {
-        return this.layers[isHighlight ? 1 : 0].get(datumIndex);
+    /** The style `item` is drawn with at rest. */
+    resting(item: TItem): TStyle | undefined {
+        const { datumIndex } = item;
+        if (this.restingStyles.has(datumIndex)) return this.restingStyles.get(datumIndex);
+        const style = this.resolveResting(item);
+        this.restingStyles.set(datumIndex, style);
+        return style;
     }
 }
 

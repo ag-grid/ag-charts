@@ -1381,18 +1381,8 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         } satisfies CallbackParamRules<AgRangeBarSeriesItemStylerParams>;
     }
 
-    drawnItemStroke(
-        datum: RangeBarNodeLabelDatum,
-        isHighlight: boolean,
-        activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined
-    ): NormalisedRangeBarSeriesStyle | undefined {
-        return this.drawnItemStyle(
-            datum.datumIndex,
-            isHighlight,
-            activeHighlight,
-            datum.bar,
-            this.contextNodeData?.styles
-        );
+    protected override itemStrokeAt({ datumIndex }: RangeBarNodeLabelDatum) {
+        return this.getItemStyle(datumIndex, false, undefined, undefined, undefined);
     }
 
     protected override updateDatumStyles(opts: {

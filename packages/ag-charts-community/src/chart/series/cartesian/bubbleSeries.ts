@@ -84,7 +84,6 @@ import {
     type StrokeOptions,
 } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import type { ChartAxis } from '../../chartAxis';
 import type { DataController } from '../../data/dataController';
@@ -265,9 +264,8 @@ export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorB
     // WARNING: internal cross-filtering state, unrelated to the public data-selection API. Do not use.
     readonly crossFilterSelected: boolean | undefined;
     style?: NormalisedSeriesMarkerStyle;
-    /** The room an inside label was fitted into, and the marker datum whose drawn stroke re-fits it. */
+    /** The room an inside label was fitted into, which it re-fits to its marker's resting stroke. */
     itemRoom?: ItemLabelSource;
-    itemDatum?: BubbleScatterNodeDatum;
 }
 
 interface BubbleSeriesNodeDataContext extends CartesianSeriesNodeDataContext<
@@ -1417,7 +1415,6 @@ export abstract class BubbleScatterSeries<
         return {
             ...placed.datum,
             itemRoom,
-            itemDatum: itemRoom == null ? undefined : placed.datum,
             placement: placed.placement ?? placed.datum.placement,
             // A re-fitted label is fitted to the candidate the engine chose, so the node renders that
             // text at that size rather than the up-front measurement the cascade started from.
@@ -1523,8 +1520,7 @@ export abstract class BubbleScatterSeries<
             text.lineHeight = lineHeightAtSize(style, datum.label.fontSize);
             text.textBaseline = 'top';
             text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
-            const drawn =
-                datum.itemRoom == null ? undefined : this.drawnItemStroke(datum, isHighlight, activeHighlight);
+            const drawn = datum.itemRoom == null ? undefined : this.restingItemStroke(datum);
             if (datum.itemRoom != null && drawn != null) {
                 refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
             }
@@ -1538,14 +1534,17 @@ export abstract class BubbleScatterSeries<
         return this.itemLabelRefit.insets(this.options.itemPadding, marker.stroke, marker.strokeWidth, true);
     }
 
-    /** The style the marker under `datum`'s label is drawn with, as `updateDatumNodes` resolves it. */
-    drawnItemStroke(
-        datum: BubbleScatterNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedSeriesMarkerStyle | undefined {
-        const resting = this.contextNodeData?.styles;
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum.itemDatum, resting);
+    protected override itemStrokeAt(datum: BubbleScatterNodeDatum) {
+        const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
+        const params = { xKey, yKey, sizeKey, labelKey, colorKey };
+        const style = { ...this.getStyle(undefined), size: datum.point.size };
+        return this.getMarkerStyle<BubbleScatterMarkerParams>(
+            this.marker,
+            datum,
+            params,
+            { resolveMarkerSubPath: [] },
+            style
+        );
     }
 
     protected override updateLabelSelection(opts: {

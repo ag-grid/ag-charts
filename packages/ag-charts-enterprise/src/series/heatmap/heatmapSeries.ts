@@ -1160,9 +1160,8 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         return labelSelection.update(data);
     }
 
-    /** The style the cell under `datum`'s label was drawn with on that layer. */
-    drawnItemStroke(datum: HeatmapLabelDatum, isHighlight: boolean): HeatmapCellStyle | undefined {
-        return isHighlight ? this.highlightDatumAt(datum.datumIndex)?.style : datum.cell.style;
+    protected override itemStrokeAt({ cell }: HeatmapLabelDatum) {
+        return this.getItemStyle(cell, false);
     }
 
     protected updateLabelNodes(opts: {

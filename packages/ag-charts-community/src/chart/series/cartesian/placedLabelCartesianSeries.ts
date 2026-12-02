@@ -35,7 +35,6 @@ import {
 } from 'ag-charts-core';
 import type { AgMarkerShape } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import {
     expandPlacementLabelBoxExtent,
     placedLabelTextOffset,
@@ -50,7 +49,6 @@ import {
     resolveInsidePlacement,
 } from '../../labelUtil';
 import { Marker } from '../../marker/marker';
-import type { SeriesNodeStyleContext } from '../series';
 import type { SeriesNodeDatum } from '../seriesTypes';
 import { CartesianSeries } from './cartesianSeries';
 import type {
@@ -160,8 +158,6 @@ export abstract class PlacedLabelCartesianSeries<
     protected abstract readLabelPoint(datum: LabelOf<TTypes>): Point;
     /** The series' `itemPadding`, which labels inside its markers keep from their edges. */
     protected abstract get labelItemPadding(): number;
-    /** The marker style each highlight state draws a marker with when nothing restyles it. */
-    protected abstract restingMarkerStyles(): SeriesNodeStyleContext<NormalisedSeriesMarkerStyle> | undefined;
 
     /** The insets labels inside markers keep at rest, when a state can draw the markers with another stroke. */
     private labelItemInsets(): ItemLabelInsets | undefined {
@@ -169,15 +165,6 @@ export abstract class PlacedLabelCartesianSeries<
         return this.itemLabelRefit.insets(this.labelItemPadding, stroke, strokeWidth, true);
     }
 
-    /** The style the marker under `datum`'s label is drawn with, as `updateDatumNodes` resolves it. */
-    drawnItemStroke(
-        datum: LabelOf<TTypes>,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedSeriesMarkerStyle | undefined {
-        const resting = this.restingMarkerStyles();
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum.markerDatum, resting);
-    }
     protected abstract makeLabelFormatterParams(): TTypes['labelParams'];
     /** The series' typed label options; bridges the concrete series onto the shared base generic. */
     protected abstract get labelProperty(): NormalisedPlacedSeriesLabelOptions<TTypes['labelParams']>;
@@ -366,8 +353,7 @@ export abstract class PlacedLabelCartesianSeries<
                 text.fill = color;
                 text.visible = true;
                 text.fillOpacity = this.getHighlightStyle(isHighlight, datum.datumIndex).opacity ?? 1;
-                const drawn =
-                    datum.itemRoom == null ? undefined : this.drawnItemStroke(datum, isHighlight, activeHighlight);
+                const drawn = datum.itemRoom == null ? undefined : this.restingItemStroke(datum);
                 if (datum.itemRoom != null && drawn != null) {
                     refitItemLabelNode(text, datum.itemRoom, drawn.stroke, drawn.strokeWidth, style, 'free');
                 }

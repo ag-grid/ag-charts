@@ -229,8 +229,6 @@ interface PieDonutNodeDatum extends DataModelSeriesNodeDatum {
     readonly legendItem?: { key: string; text: string };
     readonly legendItemValue?: string;
     enabled: boolean;
-    /** The stroke width this layer's sector was last drawn with, which its label is held clear of. */
-    drawnStrokeWidth?: number;
 }
 
 interface ProcessedDataValues {
@@ -887,6 +885,10 @@ export class DonutSeries extends PolarSeries<
         };
     }
 
+    protected override itemStrokeAt(datum: PieDonutNodeDatum) {
+        return this.getItemStyle(datum, false, true);
+    }
+
     private getItemStyle(
         { datum, datumIndex }: Pick<PieDonutNodeDatum, 'datum' | 'datumIndex'>,
         isHighlight: boolean,
@@ -1376,7 +1378,6 @@ export class DonutSeries extends PolarSeries<
 
             datum.sectorFormat.fill = format.fill;
             datum.sectorFormat.stroke = format.stroke;
-            datum.drawnStrokeWidth = format.strokeWidth;
 
             if (animationDisabled) {
                 sector.startAngle = datum.startAngle;
@@ -2475,10 +2476,11 @@ export class DonutSeries extends PolarSeries<
                 text.setBoxing(style);
                 const room = label.itemRoom;
                 let inset: number | undefined;
-                if (room != null) {
-                    const { stroke } = datum.sectorFormat;
-                    refitItemLabelNode(text, room, stroke, datum.drawnStrokeWidth, style);
-                    inset = drawnItemInset(room, stroke, datum.drawnStrokeWidth);
+                const resting = room == null ? undefined : this.itemLabelRefit.resting(datum);
+                if (room != null && resting != null) {
+                    const { stroke, strokeWidth } = resting;
+                    refitItemLabelNode(text, room, stroke, strokeWidth, style);
+                    inset = drawnItemInset(room, stroke, strokeWidth);
                 }
 
                 // Each line answers for itself, or a boxed label's whole background, held to the wedge it was fitted to.

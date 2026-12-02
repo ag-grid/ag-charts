@@ -90,7 +90,9 @@ const {
 export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
+    /** The room an inside label was fitted into, which it re-fits to its marker's resting stroke. */
     itemRoom?: ItemLabelSource;
+    readonly marker: MapMarkerNodeDatum;
 }
 
 export interface MapMarkerNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -468,6 +470,7 @@ export class MapMarkerSeries
             region: placement === 'inside' ? undefined : labelRegion,
             datumIndex,
             datumId: createDatumId(index, idValue, lonValue, latValue),
+            marker: node,
             fit,
         };
     }
@@ -875,9 +878,9 @@ export class MapMarkerSeries
             label.textAlign = 'center';
             label.textBaseline = 'middle';
             if (labelDatum?.itemRoom != null) {
-                const drawn = this.itemLabelRefit.drawn(isHighlight, labelDatum.datumIndex);
-                if (drawn != null)
-                    refitItemLabelNode(label, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style);
+                const resting = this.itemLabelRefit.resting(labelDatum.marker);
+                if (resting != null)
+                    refitItemLabelNode(label, labelDatum.itemRoom, resting.stroke, resting.strokeWidth, style);
             }
             const datumIndex = labelDatum?.datumIndex;
             label.fillOpacity = this.getHighlightStyle(isHighlight, datumIndex).opacity ?? 1;
@@ -929,6 +932,10 @@ export class MapMarkerSeries
         return markerSelection.update(markerData, undefined, (datum) =>
             createDatumId(datum.index, datum.idValue, datum.lonValue, datum.latValue)
         );
+    }
+
+    protected override itemStrokeAt(marker: MapMarkerNodeDatum) {
+        return this.getMarkerItemStyle(marker, false);
     }
 
     protected getMarkerItemStyle(
@@ -1063,13 +1070,10 @@ export class MapMarkerSeries
         const { shape: seriesShape, itemStyler } = this.options;
         const itemStyled = itemStyler != null;
         let labelMarkersChanged = false;
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
 
         markerSelection.each((marker, markerDatum) => {
             const { datum, point, label } = markerDatum;
             const style = this.getMarkerItemStyle(markerDatum, isHighlight);
-            drawnStyles?.set(markerDatum.datumIndex, style);
             if (stampLabels && label != null) {
                 labelMarkersChanged = applyStyledMarker(label, style, seriesShape, itemStyled) || labelMarkersChanged;
             }

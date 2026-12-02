@@ -1,36 +1,65 @@
 import { describe, expect, it } from 'vitest';
 
-import { ItemLabelRefitter } from './itemLabelRefit';
+import { type DrawnItemStroke, ItemLabelRefitter } from './itemLabelRefit';
 
 describe('ItemLabelRefitter', () => {
     const style = { stroke: 'black', strokeWidth: 4 };
 
-    it('keeps no insets or drawn styles while labels do not re-fit', () => {
-        const refit = new ItemLabelRefitter(() => false);
+    function refitter(active: () => boolean, resting: (item: { datumIndex: number }) => DrawnItemStroke | undefined) {
+        return new ItemLabelRefitter<{ datumIndex: number }, DrawnItemStroke>(active, resting);
+    }
+
+    it('keeps no insets while labels do not re-fit', () => {
+        const refit = refitter(
+            () => false,
+            () => style
+        );
 
         expect(refit.insets(2, 'black', 4)).toBeUndefined();
-        expect(refit.drawnLayer(false)).toBeUndefined();
-        expect(refit.drawnLayer(true)).toBeUndefined();
     });
 
-    it('keeps each layer the styles it drew while labels re-fit', () => {
-        const refit = new ItemLabelRefitter(() => true);
-
-        refit.drawnLayer(false)?.set(3, style);
+    it('merges the padding with the series stroke while labels re-fit', () => {
+        const refit = refitter(
+            () => true,
+            () => style
+        );
 
         expect(refit.insets(2, 'black', 4)).toEqual({ padding: 2, inset: 4, centred: false });
-        expect(refit.drawn(false, 3)).toBe(style);
-        expect(refit.drawn(true, 3)).toBeUndefined();
     });
 
-    it('reads whether labels re-fit once, until invalidated, which drops what it kept', () => {
+    it('resolves each item at rest once, until invalidated', () => {
+        const resolved: number[] = [];
+        const refit = refitter(
+            () => true,
+            ({ datumIndex }) => {
+                resolved.push(datumIndex);
+                return datumIndex === 3 ? style : undefined;
+            }
+        );
+
+        expect(refit.resting({ datumIndex: 3 })).toBe(style);
+        expect(refit.resting({ datumIndex: 3 })).toBe(style);
+        expect(refit.resting({ datumIndex: 4 })).toBeUndefined();
+        expect(refit.resting({ datumIndex: 4 })).toBeUndefined();
+        expect(resolved).toEqual([3, 4]);
+
+        refit.invalidate();
+
+        expect(refit.resting({ datumIndex: 3 })).toBe(style);
+        expect(resolved).toEqual([3, 4, 3]);
+    });
+
+    it('reads whether labels re-fit once, until invalidated', () => {
         let active = true;
         let reads = 0;
-        const refit = new ItemLabelRefitter(() => {
-            reads++;
-            return active;
-        });
-        refit.drawnLayer(false)?.set(3, style);
+        const refit = refitter(
+            () => {
+                reads++;
+                return active;
+            },
+            () => style
+        );
+        expect(refit.enabled).toBe(true);
         expect(refit.enabled).toBe(true);
         expect(reads).toBe(1);
 
@@ -39,6 +68,5 @@ describe('ItemLabelRefitter', () => {
 
         expect(refit.enabled).toBe(false);
         expect(reads).toBe(2);
-        expect(refit.drawn(false, 3)).toBeUndefined();
     });
 });

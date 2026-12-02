@@ -95,7 +95,9 @@ export interface MapShapeNodeLabelDatum {
     readonly datumIndex: number;
     readonly idValue: string;
     readonly datumId: string | number | boolean;
+    /** The room the label was fitted into, and the shape it re-fits to the resting stroke of. */
     readonly itemRoom?: ItemLabelSource;
+    readonly target: MapShapeLabelTarget;
 }
 
 export interface MapShapeNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -121,6 +123,8 @@ interface MapShapeLabelTarget {
     /** The shape's largest polygon, as drawn. */
     readonly polygon: Position[][];
     readonly datumIndex: number;
+    readonly datum: unknown;
+    readonly colorValue: number | undefined;
     readonly idValue: string;
     /** Solves that other sources trigger reuse the last fit while the inputs match. */
     lastFit?: { readonly input: LabelFitDescriptor; readonly placed: PlacedFit | undefined };
@@ -586,7 +590,8 @@ export class MapShapeSeries
             const polygon =
                 labelLayout != null && projectedGeometry != null ? largestPolygon(projectedGeometry) : undefined;
             if (labelLayout != null && polygon != null) {
-                labelTargets.push({ layout: labelLayout, polygon, datumIndex, idValue: dataValues.idValue });
+                const { idValue, colorValue } = dataValues;
+                labelTargets.push({ layout: labelLayout, polygon, datumIndex, datum, colorValue, idValue });
             }
 
             nodeData.push({
@@ -696,6 +701,7 @@ export class MapShapeSeries
                 datumIndex,
                 idValue,
                 datumId: createDatumId(idValue),
+                target,
             };
         });
     }
@@ -764,6 +770,10 @@ export class MapShapeSeries
         datumSelection: Selection<MapShapeNodeDatum, GeoGeometry<MapShapeNodeDatum>>;
     }) {
         return opts.datumSelection.update(opts.nodeData, undefined, (datum) => createDatumId(datum.idValue));
+    }
+
+    protected override itemStrokeAt(target: MapShapeLabelTarget) {
+        return this.getItemStyle(target, false);
     }
 
     protected getItemStyle(
@@ -894,8 +904,6 @@ export class MapShapeSeries
         const fillBBox = getTopologyShapeFillBBox(this.scale);
         const { shadow, glow } = this.options;
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
 
         datumSelection.each((geoGeometry, nodeDatum) => {
             const { projectedGeometry } = nodeDatum;
@@ -910,7 +918,6 @@ export class MapShapeSeries
 
             // Style is resolved by getItemStyle; colour refs are gone by render.
             geoGeometry.setStyleProperties(nodeDatum.style as NormalisedMapShapeSeriesStyle, fillBBox);
-            drawnStyles?.set(nodeDatum.datumIndex, nodeDatum.style);
 
             const castState = this.getItemCastState(highlightedDatum, isHighlight, nodeDatum.datumIndex);
             geoGeometry.fillShadow = this.resolveItemShadow(
@@ -986,9 +993,9 @@ export class MapShapeSeries
             label.textAlign = 'center';
             label.textBaseline = 'middle';
             if (labelDatum.itemRoom != null) {
-                const drawn = this.itemLabelRefit.drawn(isHighlight, datumIndex);
-                if (drawn != null)
-                    refitItemLabelNode(label, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style);
+                const resting = this.itemLabelRefit.resting(labelDatum.target);
+                if (resting != null)
+                    refitItemLabelNode(label, labelDatum.itemRoom, resting.stroke, resting.strokeWidth, style);
             }
             label.fillOpacity = this.getHighlightStyle(isHighlight, datumIndex).opacity ?? 1;
             label.setBoxing(style);

@@ -597,8 +597,8 @@ export abstract class BaseFunnelSeries<
         return 0;
     }
 
-    drawnItemStroke(datum: FunnelNodeLabelDatum, isHighlight: boolean) {
-        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    protected override itemStrokeAt({ datum, datumIndex }: FunnelNodeLabelDatum) {
+        return this.getItemStyle({ datum, datumIndex }, false);
     }
 
     /** The placement-style overrides for a resolved placement; `undefined` where a series has none. */
@@ -743,8 +743,6 @@ export abstract class BaseFunnelSeries<
     }
 
     protected override updateNodes(seriesHighlighted: boolean, nodeRefresh: boolean) {
-        // Only new node data changes which stages exist; a highlight change redraws just the stages it restyles.
-        if (nodeRefresh) this.itemLabelRefit.drawnLayer(false)?.clear();
         super.updateNodes(seriesHighlighted, nodeRefresh);
 
         const { connectorSelection } = this;

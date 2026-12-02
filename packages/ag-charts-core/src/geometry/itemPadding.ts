@@ -25,11 +25,6 @@ export function itemStrokeDepth(stroke: unknown, strokeWidth: number | undefined
     return centred ? width / 2 : width;
 }
 
-/** Whether a state's `style` can draw an item's stroke other than at rest: it sets the stroke's colour or width. */
-export function restylesStroke(style: { stroke?: unknown; strokeWidth?: number } | undefined): boolean {
-    return style?.stroke != null || style?.strokeWidth != null;
-}
-
 /**
  * How far an in-item label is held in from its item's geometric edge. A positive `padding` is measured from the
  * edge and never puts the label over the stroke; a negative one moves the label that far into the stroke, but

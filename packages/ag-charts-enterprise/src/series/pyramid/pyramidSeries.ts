@@ -872,8 +872,8 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         return opts.datumSelection.update(opts.nodeData);
     }
 
-    drawnItemStroke(datum: PyramidNodeLabelDatum, isHighlight: boolean) {
-        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    protected override itemStrokeAt({ datum, datumIndex }: PyramidNodeLabelDatum) {
+        return this.getItemStyle({ datum, datumIndex }, false);
     }
 
     protected override hasItemLabels(): boolean {
@@ -960,11 +960,8 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         datumSelection: Selection<PyramidNodeDatum, FunnelConnector<PyramidNodeDatum>>;
         isHighlight: boolean;
     }) {
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
         datumSelection.each((_, nodeDatum) => {
             nodeDatum.style = this.getItemStyle(nodeDatum, isHighlight);
-            drawnStyles?.set(nodeDatum.datumIndex, nodeDatum.style);
         });
     }
 

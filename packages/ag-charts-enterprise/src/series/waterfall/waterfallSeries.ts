@@ -1120,13 +1120,8 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         } satisfies CallbackParamRules<AgWaterfallSeriesItemStylerParams>;
     }
 
-    drawnItemStroke(
-        datum: WaterfallNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined
-    ): Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash> | undefined {
-        const resting = this.contextNodeData?.styles[datum.itemType];
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, resting);
+    protected override itemStrokeAt(datum: WaterfallNodeDatum) {
+        return this.getItemStyle(datum, false, undefined, datum.itemType);
     }
 
     protected override updateDatumStyles({

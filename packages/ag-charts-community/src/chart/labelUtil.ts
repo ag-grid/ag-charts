@@ -101,12 +101,8 @@ interface SeriesLike {
     ): HighlightState;
     getSelectionStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
     getCandidateStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
-    /** The stroke the item behind a label is drawn with in its current state, for labels that keep an {@link ItemLabelSource}. */
-    drawnItemStroke?(
-        datum: SeriesNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): { stroke?: unknown; strokeWidth?: number } | undefined;
+    /** The stroke the item behind a label is drawn with at rest, for labels that keep an {@link ItemLabelSource}. */
+    restingItemStroke?(datum: SeriesNodeDatum): { stroke?: unknown; strokeWidth?: number } | undefined;
 }
 
 type Bounds = {
@@ -626,7 +622,7 @@ export function updateLabelNode<TParams>(
         }
         if (labelDatum.itemRoom != null) {
             const { datum } = textNode;
-            const drawn = datum == null ? undefined : series.drawnItemStroke?.(datum, isHighlight, activeHighlight);
+            const drawn = datum == null ? undefined : series.restingItemStroke?.(datum);
             if (drawn != null) {
                 const layout = (labelDatum.rotation ?? 0) === 0 ? 'aligned' : 'turned';
                 refitItemLabelNode(textNode, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style, layout);

@@ -1125,10 +1125,6 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         return this.options.itemPadding;
     }
 
-    protected override restingMarkerStyles() {
-        return this.contextNodeData?.styles;
-    }
-
     protected override readLabelPoint(datum: LineNodeDatum): Point {
         return datum.point;
     }
@@ -1509,6 +1505,15 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
                 strokeWidth: stylerResult.marker.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
             } satisfies RequireOptional<NormalisedSeriesMarkerStyle>,
         } satisfies RequireOptional<NormalisedLineSeriesStylerResult>;
+    }
+
+    protected override itemStrokeAt({ markerDatum }: LineNodeDatum) {
+        const { dataModel, processedData } = this;
+        if (markerDatum == null || dataModel == null || processedData == null) return undefined;
+        const { marker, stroke, strokeWidth, strokeOpacity } = this.getStyle(undefined);
+        const params = this.makeItemStylerParams(dataModel, processedData, markerDatum.datumIndex, marker);
+        const inherited = { stroke, strokeWidth, strokeOpacity };
+        return this.getMarkerStyle(this.options.marker, markerDatum, params, undefined, marker, inherited);
     }
 
     public getFormattedMarkerStyle(datum: LineNodeDatum) {

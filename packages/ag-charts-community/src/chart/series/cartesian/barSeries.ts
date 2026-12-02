@@ -76,7 +76,6 @@ import type {
     PaddingOptions,
 } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import { fromToMotion } from '../../../motion/fromToMotion';
 import type { ChartAxis } from '../../chartAxis';
@@ -2064,12 +2063,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         opts.datumSelection.each(updateDatumNode);
     }
 
-    drawnItemStroke(
-        datum: BarNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedBarSeriesStyle | undefined {
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    protected override itemStrokeAt({ datumIndex }: BarNodeDatum) {
+        return this.getItemStyle(datumIndex, false, undefined, undefined, undefined);
     }
 
     getLabelObstacles() {
