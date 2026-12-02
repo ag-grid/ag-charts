@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     type AgCartesianChartOptions,
+    type AgCartesianCrossLineOptions,
     type AgChartInstance,
     type AgChartOptions,
     type AgChartState,
@@ -1985,6 +1986,54 @@ describe('Zoom', () => {
             expect(full.includes('\n')).toBe(true);
             expect(zoomed).toBe(full);
         });
+    });
+
+    describe('cross line label reserveSpace', () => {
+        const CROSS_LINES: Record<'line' | 'range', AgCartesianCrossLineOptions> = {
+            line: { type: 'line', value: 50 },
+            range: { type: 'range', range: [45, 55] },
+        };
+
+        async function seriesRectY(
+            type: keyof typeof CROSS_LINES,
+            reserveSpace: boolean | undefined,
+            ratioX: { start: number; end: number }
+        ) {
+            const options: AgCartesianChartOptions = {
+                data: Array.from({ length: 101 }, (_, i) => ({ x: i, y: i % 7 })),
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: {
+                        type: 'number',
+                        position: 'bottom',
+                        crossLines: [
+                            { ...CROSS_LINES[type], label: { text: 'Target', placement: 'top', reserveSpace } },
+                        ],
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+            };
+            await prepareChart({ axes: 'x' }, { ratioX }, options, false);
+            await waitForChartStability(chart);
+            const { y } = getSeriesRect(chart);
+            chart.destroy();
+            return y;
+        }
+
+        it.each([
+            ['line', true, true],
+            ['range', true, true],
+            ['line', undefined, false],
+            ['range', undefined, false],
+        ] as const)(
+            '%s label with reserveSpace %s keeps its space out of view: %s',
+            async (type, reserveSpace, keeps) => {
+                const inView = await seriesRectY(type, reserveSpace, { start: 0, end: 1 });
+                const outOfView = await seriesRectY(type, reserveSpace, { start: 0, end: 0.3 });
+
+                expect(outOfView === inView).toBe(keeps);
+            }
+        );
     });
 
     describe('keyboard navigation panning', () => {

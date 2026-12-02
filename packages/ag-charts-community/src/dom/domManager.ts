@@ -28,7 +28,6 @@ import {
     joinElementIds,
     kebabCase,
     setAttribute,
-    strictObjectKeys,
 } from 'ag-charts-core';
 import type { AgChartAllThemeParams } from 'ag-charts-types';
 
@@ -53,7 +52,6 @@ const DOM_ELEMENT_CLASSES = [
 const BUTTON_STATE_BORDER_KEYS = new Set(['buttonHoverBorder', 'buttonActiveBorder', 'buttonDisabledBorder']);
 
 const MINIMAL_DOM_ELEMENT_ROLES = new Set(['styles', 'canvas-container', 'canvas', 'tooltip-container']);
-const CSS_VARIABLE_NAME = /^--[\w-]+$/;
 const CSS_LOADED_MARKER = '--ag-charts-css-loaded';
 const ENTERPRISE_CSS_LOADED_MARKER = '--ag-charts-enterprise-css-loaded';
 const CSS_VERSION_MARKER = '--ag-charts-css-version';
@@ -91,32 +89,6 @@ function setupObserver(agDocument: AgDocument, element: HTMLElement, cb: (inters
     );
     observer?.observe(element);
     return observer;
-}
-
-// Static mode registers a watched colour once per window, however many charts or moves ask for it.
-const registeredColorProperties = new WeakMap<Window, Set<string>>();
-
-/** Registers `property` as a typed `<color>` on `window` in place of an `@property` `<style>`; no-op without the API. */
-function registerColorProperty(window: Window, property: string, logger: Logger) {
-    const css = (window as { CSS?: { registerProperty?: (definition: PropertyDefinition) => void } }).CSS;
-    if (typeof css?.registerProperty !== 'function') return;
-
-    let registered = registeredColorProperties.get(window);
-    if (registered == null) {
-        registered = new Set();
-        registeredColorProperties.set(window, registered);
-    }
-    if (registered.has(property)) return;
-    registered.add(property);
-
-    try {
-        css.registerProperty({ name: property, syntax: '<color>', inherits: true, initialValue: 'transparent' });
-    } catch (e) {
-        // Already registered by the page or another chart: the registration that stands is as good as ours.
-        if ((e as { name?: string } | null)?.name !== 'InvalidModificationError') {
-            logger.warnOnce(`unable to register the CSS property ${property}.`, e);
-        }
-    }
 }
 
 type StylesheetCheck = { phase: 'pending'; owner: DOMManager } | { phase: 'settled' };
@@ -221,14 +193,14 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private container?: HTMLElement = undefined;
     private shadowDocumentRoot?: HTMLElement = undefined;
     private shadowStylesRoot?: DocumentFragment = undefined;
-    // OPTIMIZATION: mirrors the registered CSS-variable watchers so `updateCSSVariableWatchers` skips a DOM scan.
-    // Each maps to its remover, run when the shadow root changes, as a watcher suits only the root it was made for.
-    private readonly cssVariableWatchers = new Map<string, () => void>();
-    private readonly shadowCssVariableWatchers = new Map<string, () => void>();
+    // OPTIMIZATION: mirrors the watched CSS colour expressions so `updateCSSVariableWatchers` skips a DOM scan.
+    // Each maps to its remover, run when the shadow root changes, as minimal mode parents its watchers on the root.
+    private readonly cssColorWatchers = new Map<string, () => void>();
     private lastThemeParameters?: AgChartAllThemeParams = undefined;
     private lastThemeParameterCount = 0;
     private initiallyConnected?: boolean = undefined;
     private hasDeferredCSSVariables = false;
+    private cssColorWatchersPaused = false;
     private pendingStylesheetCheck?: { checks: Map<string, StylesheetCheck>; marker: string } = undefined;
     containerSize?: ElementSize = undefined;
 
@@ -275,7 +247,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         private readonly styleContainer?: HTMLElement,
         private readonly skipCss?: boolean,
         readonly mode: 'normal' | 'minimal' = 'normal',
-        readonly cssVariables?: Record<string, string>,
+        cssColorExpressions?: readonly string[],
         /** Set for `injectStyles: false`: no `<style>` is ever created, and `styleNonce` and `styleContainer` are ignored. */
         private readonly staticStyles?: { logger: Logger; version: string }
     ) {
@@ -313,7 +285,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.cleanup.register(stopPageScrolling(this.element));
         this.setupGlobalListeners();
 
-        this.updateCSSVariableWatchers(cssVariables);
+        this.updateCSSVariableWatchers(cssColorExpressions);
     }
 
     private initDOM(): HTMLElement {
@@ -505,11 +477,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
             // A detached container has no computed style, and a watcher only reports changes made after it
             // is in place, so everything resolved while detached is re-resolved once here.
-            if (
-                this.hasDeferredCSSVariables ||
-                this.cssVariableWatchers.size > 0 ||
-                this.shadowCssVariableWatchers.size > 0
-            ) {
+            if (this.hasDeferredCSSVariables || this.cssColorWatchers.size > 0) {
                 this.eventsHub.emit('chart:request-refresh', null);
             }
         }
@@ -582,7 +550,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.getShadowRoot() !== this.shadowStylesRoot) {
             this.releaseShadowStyles();
         }
-        this.registerWatchedColorProperties();
         this.initiallyConnected = pendingContainer.isConnected;
         if (this.initiallyConnected) {
             this.removeInTreeStyles();
@@ -599,12 +566,14 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         if (this.initiallyConnected) {
             this.checkStylesheet();
         }
+        this.cssColorWatchersPaused = false;
         this.sizeMonitor.observe(
             pendingContainer,
-            (size) => {
+            (size, container) => {
                 // Places the styles on attach if no attach observer got there first, always the case in minimal mode.
                 // This callback delivers the size, so no re-read is needed.
                 this.updateStylesLocation(false);
+                this.resumeCSSVariableWatchers(size, container);
                 this.containerSize = size;
                 this.updateContainerSize();
                 this.invalidateRectCaches();
@@ -616,6 +585,18 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.invalidateAllCaches();
         this.updateRtl();
         this.eventsHub.emit('dom:container-change', null);
+    }
+
+    // A watcher cannot fire while its container is not rendered, so what it missed is re-resolved once it is.
+    private resumeCSSVariableWatchers(size: ElementSize, container: HTMLElement) {
+        if (size.width === 0 && size.height === 0) {
+            this.cssColorWatchersPaused = container.isConnected;
+        } else if (this.cssColorWatchersPaused) {
+            this.cssColorWatchersPaused = false;
+            if (this.cssColorWatchers.size > 0) {
+                this.eventsHub.emit('chart:request-refresh', null);
+            }
+        }
     }
 
     setDarkTheme(isDark: boolean) {
@@ -867,16 +848,11 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     private updateShadowDocumentRoot(container: HTMLElement) {
         // A move within the same root keeps its watchers.
         const previousShadowRoot = this.getShadowRoot();
-        const watchedProperties = new Set([
-            ...this.cssVariableWatchers.keys(),
-            ...this.shadowCssVariableWatchers.keys(),
-        ]);
         this.shadowDocumentRoot = this.getShadowDocumentRoot(container);
         if (this.getShadowRoot() !== previousShadowRoot) {
+            const watched = Array.from(this.cssColorWatchers.keys());
             this.removeCSSVariableWatchers();
-            if (watchedProperties.size > 0) {
-                this.watchCSSVariables(watchedProperties);
-            }
+            this.updateCSSVariableWatchers(watched);
         }
     }
 
@@ -1245,77 +1221,45 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         });
     }
 
-    updateCSSVariableWatchers(cssVariables?: Record<string, string>) {
-        if (!cssVariables) return;
+    /** Watches each CSS colour expression, requesting a refresh when the colour it computes to changes. */
+    updateCSSVariableWatchers(expressions?: readonly string[]) {
+        if (!expressions) return;
 
-        this.watchCSSVariables(strictObjectKeys(cssVariables).map((key) => key.slice(4, -1)));
-    }
+        // Minimal mode has no laid-out sensor container, so its watchers sit on the shadow root.
+        const shadowRoot = this.shadowDocumentRoot ? this.getShadowRoot() : undefined;
+        const sensorParent =
+            this.mode === 'normal' || !isDocumentFragment(shadowRoot)
+                ? this.rootElements['style-sensors'].element
+                : shadowRoot;
 
-    /**
-     * Records that variables could not be resolved on a detached container. They are not watched, as watching an
-     * undefined variable in the light DOM registers it with `initial-value: transparent`, which makes it resolve to
-     * transparent instead of staying undefined. The attach re-resolves them. A pass that did not process CSS variables
-     * passes none, and leaves what an earlier pass deferred pending.
-     */
-    setDeferredCSSVariables(deferred?: readonly string[]) {
-        if (deferred == null) return;
-
-        this.hasDeferredCSSVariables = deferred.length > 0;
-    }
-
-    private watchCSSVariables(properties: Iterable<string>) {
-        if (this.shadowDocumentRoot) {
-            this.updateCSSVariableWatchersShadowDOM(properties);
-            return;
-        }
-
-        for (const property of properties) {
-            if (this.cssVariableWatchers.has(property)) continue;
-
-            // Only a plain name can be written into an `@property` rule. Anything else, such as `--name, fallback`, is
-            // tracked without a rule so the attach still re-resolves it and a move into a shadow root still watches it.
-            if (!CSS_VARIABLE_NAME.test(property)) {
-                this.cssVariableWatchers.set(property, () => {});
-                continue;
-            }
-
-            // Static mode registers the property on the window instead, as an `@property` rule would need a `<style>`.
-            let styleElement: HTMLStyleElement | undefined;
-            if (this.staticStyles == null) {
-                styleElement = createStyleElement(this.styleNonce);
-                styleElement.dataset.variableName = property;
-                styleElement.textContent = `@property ${property} { syntax: '<color>'; inherits: true; initial-value: transparent; }`;
-                this.element.prepend(styleElement);
-            } else {
-                registerColorProperty(this.agDocument.window, property, this.staticStyles.logger);
-            }
+        for (const expression of expressions) {
+            if (this.cssColorWatchers.has(expression)) continue;
 
             const sensorElement = createElement('div');
-            sensorElement.style.setProperty('transition', `${property} 1ms`, 'important');
-            this.rootElements['style-sensors'].element.appendChild(sensorElement);
+            sensorElement.style.color = expression;
+            sensorElement.style.setProperty('transition', 'color 1ms', 'important');
+            sensorElement.dataset.cssColor = expression;
+            sensorParent.prepend(sensorElement);
 
             const handleTransitionEnd = () => {
                 this.eventsHub.emit('chart:request-refresh', null);
             };
             sensorElement.addEventListener('transitionend', handleTransitionEnd);
-            this.cssVariableWatchers.set(property, () => {
+            this.cssColorWatchers.set(expression, () => {
                 sensorElement.removeEventListener('transitionend', handleTransitionEnd);
                 sensorElement.remove();
-                // A registration made in static mode stays for the life of the window.
-                styleElement?.remove();
             });
         }
     }
 
-    /** A container moved into another document needs the watched colours registered on that document's window. */
-    private registerWatchedColorProperties() {
-        if (this.staticStyles == null || this.shadowDocumentRoot != null) return;
+    /**
+     * Records that expressions could not be resolved on a detached container; the attach re-resolves them. A pass that
+     * did not resolve CSS colours passes none, and leaves what an earlier pass deferred pending.
+     */
+    setDeferredCSSVariables(deferred?: readonly string[]) {
+        if (deferred == null) return;
 
-        for (const property of this.cssVariableWatchers.keys()) {
-            if (CSS_VARIABLE_NAME.test(property)) {
-                registerColorProperty(this.agDocument.window, property, this.staticStyles.logger);
-            }
-        }
+        this.hasDeferredCSSVariables = deferred.length > 0;
     }
 
     /** Static mode: warns once per root if the page's stylesheet is missing; never injects it. Re-checks on `update:settled`. */
@@ -1392,41 +1336,11 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         }
     }
 
-    private updateCSSVariableWatchersShadowDOM(properties: Iterable<string>) {
-        const shadowRoot = this.getShadowRoot() as HTMLElement | undefined;
-        if (!shadowRoot || !('addEventListener' in shadowRoot)) return;
-
-        // Minimal mode has no laid-out sensor container, so its watchers sit on the shadow root.
-        const sensorParent = this.mode === 'normal' ? this.rootElements['style-sensors'].element : shadowRoot;
-        for (const property of properties) {
-            if (this.shadowCssVariableWatchers.has(property)) continue;
-
-            // Unlike normal DOM, here we transition directly on the color property since we need to combine the style
-            // and sensor into a single element.
-            const styleElement = createElement('div');
-            styleElement.style.color = `var(${property})`;
-            styleElement.style.setProperty('transition', 'color 1ms', 'important');
-            styleElement.dataset.variableName = property;
-            sensorParent.prepend(styleElement);
-
-            const handleTransitionEnd = () => {
-                this.eventsHub.emit('chart:request-refresh', null);
-            };
-            styleElement.addEventListener('transitionend', handleTransitionEnd);
-            this.shadowCssVariableWatchers.set(property, () => {
-                styleElement.removeEventListener('transitionend', handleTransitionEnd);
-                styleElement.remove();
-            });
-        }
-    }
-
     private removeCSSVariableWatchers() {
-        for (const watchers of [this.cssVariableWatchers, this.shadowCssVariableWatchers]) {
-            for (const removeWatcher of watchers.values()) {
-                removeWatcher();
-            }
-            watchers.clear();
+        for (const removeWatcher of this.cssColorWatchers.values()) {
+            removeWatcher();
         }
+        this.cssColorWatchers.clear();
     }
 
     private updateContainerClassName() {

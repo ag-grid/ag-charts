@@ -2,6 +2,7 @@ import {
     CARTESIAN_RANGE_CROSS_LINE_DEFAULTS,
     type OptionsDefs,
     type RangeCrossLineDefaults,
+    boolean,
     collisionOptionsDef,
     commonCrossLineLabelOptionsDefs,
     labelAutoFontSizeOptionsDefs,
@@ -17,6 +18,7 @@ export const cartesianCrossLineLabelOptionsDefs: OptionsDefs<AgCartesianCrossLin
     placement: rangeLabelPlacementDef,
     rotation: number,
     collision: collisionOptionsDef,
+    reserveSpace: boolean,
     ...labelFitOptionsDefs,
     ...labelAutoFontSizeOptionsDefs,
 };

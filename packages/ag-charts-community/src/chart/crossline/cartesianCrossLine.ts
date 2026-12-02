@@ -244,6 +244,8 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         let yEnd: number;
         let clampedYStart: number;
         let clampedYEnd: number;
+        let inView: boolean;
+        let inDomain = true;
         if (type === 'line') {
             const offset = bandwidth / 2;
             yStart = scale.convert(value as any) + offset;
@@ -251,9 +253,8 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
             clampedYStart = scale.convert(value as any, { clamp: true }) + offset;
             clampedYEnd = Number.NaN;
 
-            if (yStart > clipMax + bandwidth || yStart < clipMin - bandwidth) {
-                return;
-            }
+            inView = !(yStart > clipMax + bandwidth || yStart < clipMin - bandwidth);
+            inDomain = yStart === clampedYStart;
         } else if (range) {
             const [r0, r1] = range;
             const [startAlignment, endAlignment] = rangeAlignment(r0, r1);
@@ -283,14 +284,16 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
                 clampedYEnd += bandwidth + rangePadding;
             }
 
-            if (clampedYStart >= clipMax || clampedYEnd <= clipMin) {
-                return;
-            }
+            inView = !(clampedYStart >= clipMax || clampedYEnd <= clipMin);
         } else {
             return;
         }
 
+        if (!inView && !inDomain) return;
+        // Kept out of view too, so a label that reserves its space still pads the chart for it.
         this.unzoomedData = [this.unzoomedPosition(clampedYStart), this.unzoomedPosition(clampedYEnd)];
+        if (!inView) return;
+
         clampedYStart = clampArray(clampedYStart, clippedRange);
         clampedYEnd = clampArray(clampedYEnd, clippedRange);
 
@@ -883,7 +886,8 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
 
     calculatePadding(into: Partial<Record<CrossLineLabelPosition, number>>) {
         this.paddedSide = undefined;
-        if (!this.padsForLabel || this.labelBounds == null) return;
+        const placed = this.label.reserveSpace ? this.unzoomedData : this.labelBounds;
+        if (!this.padsForLabel || placed == null) return;
 
         const side = this.labelPaddingSide;
         if (side == null) return;

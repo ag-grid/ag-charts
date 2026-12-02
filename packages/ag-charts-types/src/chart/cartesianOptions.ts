@@ -805,6 +805,12 @@ export interface AgCartesianCrossLineLabelOptions
     rotation?: Degree;
     /** Configuration for how the Cross Line label behaves when it collides with other chart elements. */
     collision?: AgChartLabelCollisionOptions;
+    /**
+     * Set to `true` to keep the space the label reserves outside the series area while the Cross Line is zoomed or panned out of view, so the series area does not move as it leaves and returns.
+     *
+     * Default: `false`
+     */
+    reserveSpace?: boolean;
 }
 
 export interface AgSeriesAreaBackgroundRegion extends FillOptions, StrokeOptions {

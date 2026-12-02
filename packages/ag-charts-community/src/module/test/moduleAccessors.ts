@@ -1,6 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { ModuleRegistry } from 'ag-charts-core';
+
+import { CssColorProbe } from '../cssColorResolver';
 
 /** A value a validation test passes in on purpose although the types forbid it; returns `never` to fit any slot. */
 export function invalidOption(value: unknown): never {
@@ -59,10 +61,7 @@ export function functionAt(options: unknown, path: string): (params: object) => 
     return value as (params: object) => unknown;
 }
 
-/** A `CSSStyleDeclaration` stand-in that answers `getPropertyValue` from `values`, `''` for any other property. */
-export function fakeComputedStyle(values: Record<string, string>): CSSStyleDeclaration {
-    const style: Pick<CSSStyleDeclaration, 'getPropertyValue'> = {
-        getPropertyValue: (key) => values[key] ?? '',
-    };
-    return style as CSSStyleDeclaration;
+/** Stands in for the browser, as jsdom cannot compute a `var()` colour; an unlisted expression has no colour. */
+export function mockCssColors(colors: Record<string, string>) {
+    return vi.spyOn(CssColorProbe, 'compute').mockImplementation((_container, expression) => colors[expression]);
 }
