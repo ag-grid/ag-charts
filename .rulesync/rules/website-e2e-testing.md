@@ -7,6 +7,8 @@ globs: ['**/ag-charts-website/e2e/**/*.spec.ts']
 
 # Website E2E Test Patterns (Playwright)
 
+Load the `good-tests` skill before writing or reviewing tests.
+
 These patterns apply to the handwritten Playwright specs under `packages/ag-charts-website/e2e`. For JSDOM unit-test contracts (`*.test.ts`) see `test-harness-contracts.md`.
 
 **Run specs via the repo wrapper**: `yarn nx test:e2e ag-charts-website --grep "<test name>"`. It manages the dev server, environment, and browser container for you — do not hand-roll `npx playwright test` against your own astro/dev server, and do not start docker/colima directly.

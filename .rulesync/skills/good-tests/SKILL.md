@@ -1,7 +1,7 @@
 ---
 targets: ['*']
-name: test-style
-description: 'Style guide on how to write good tests'
+name: good-tests
+description: 'Style guide on how to write good tests: DAMP-not-DRY, black-box testing through the public API, when loops, test.each and beforeEach/afterEach help or hurt, repetitive steps, nested assertions and typing. Use when writing, reviewing or refactoring unit (*.test.ts) or e2e (*.spec.ts) tests.'
 ---
 
 # DAMP-not-DRY
