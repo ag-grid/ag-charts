@@ -59,23 +59,6 @@ The weekly Codex security review has failed on Codex rate limits in all three re
 - [ ] Dispatch it once with a single `shard` and check the Slack report in `#ci-product-vulnerabilities` before the next Sunday run.
 - [ ] Once merged, dispatch one full review (`review_mode: full`, no shard) on the default branch, so the Sunday runs review only changed files from then on.
 
----
-
-## 2026-12-01 -- E2E shard planner weights untimed specs by test count
-
-**Branch:** `at/refresh-e2e-shard-timings` (ag-charts)
-
-### Changes
-
-- **[scripts]** `shard/assign-e2e-shards.js`: new optional `--test-list <file>`, the output of `playwright test --list --reporter=json` for the planned specs. The plain text list cannot be used: it names the file that calls `test()`, a shared helper for generated specs. A spec file missing from the timings is weighted by its listed test count times the mean seconds per test of the timed files in the list, instead of the timed files' median. A file the list covers but has no tests for weighs nothing. Without the option, with fewer than 10 timed files in the list (a scoped run), or for a file the list does not cover, the median applies as before. The script now prints the number of spec files in the list, the weighting it used and a `::warning::` naming the planned spec files missing from the timings, all on stderr. Before, two large new specs at the 11 s median were packed into one shard that ran 9.4 min against a 3.9 min typical shard.
-
-### Migration Actions
-
-- [ ] None required: without `--test-list` the plan is unchanged apart from the new stderr lines.
-- [ ] Optional, in repos that call the script: write the `playwright test --list --reporter=json` output to a file and pass it as `--test-list` (see ag-charts `.github/workflows/ci.yml`).
-
----
-
 ## 2026-11-30 -- Harden the subrepo wrapper, Snyk Viewer severities and Snyk action pin
 
 **Branch:** `AG-3390-harden-ag-shared-snyk-subrepo` (ag-grid)
