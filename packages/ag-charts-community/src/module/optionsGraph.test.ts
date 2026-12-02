@@ -5,7 +5,9 @@ import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-tes
 
 import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
+import { CssColorResolver } from './cssColorResolver';
 import { OptionsGraph, createOptionsGraph } from './optionsGraph';
+import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
     return {
@@ -2136,48 +2138,85 @@ describe('OptionsGraph', () => {
         });
     });
 
-    describe('css variables', () => {
-        it('should not treat `Object.prototype` member names as CSS variables', () => {
-            const themeConfig = { line: { themeValue: 'valueOf' } };
-            const userOptions = prepareOptions({
-                title: { text: 'constructor' },
-                userValue: 'toString',
-                inherited: '__proto__',
-            });
-            const options = new OptionsGraph(themeConfig, userOptions, {}, {}, {}, undefined, false, {
-                'var(--brand)': '#00ff00',
-            }).resolve(testLogger);
-            expect(options).toStrictEqual({
-                themeValue: 'valueOf',
-                title: { text: 'constructor' },
-                userValue: 'toString',
-                inherited: '__proto__',
-                axes: expect.any(Object),
-                series: expect.any(Array),
-            });
-        });
+    describe('css colours', () => {
+        const resolverFor = (colors: Record<string, string>) => {
+            mockCssColors(colors);
+            return new CssColorResolver(document.body);
+        };
 
-        it('should substitute CSS variables only in colour options (AG-19346)', () => {
+        it('should resolve CSS expressions only in colour options', () => {
             const themeConfig = { line: { stroke: { ref: 'accentColor' } } };
             const params = { accentColor: 'var(--brand)' };
             const userOptions = prepareOptions({
                 title: { text: 'var(--brand)' },
                 fill: 'var(--brand)',
-                fills: ['var(--brand)'],
+                fills: ['VAR(--brand)', 'color-mix(in srgb, var(--brand), white)'],
                 yName: 'var(--brand)',
             });
-            const options = new OptionsGraph(themeConfig, userOptions, params, {}, {}, undefined, false, {
-                'var(--brand)': '#00ff00',
-            }).resolve(testLogger);
+            const cssColors = resolverFor({
+                'var(--brand)': 'rgb(0, 255, 0)',
+                'VAR(--brand)': 'rgb(0, 255, 0)',
+                'color-mix(in srgb, var(--brand), white)': 'rgb(128, 255, 128)',
+            });
+            const options = new OptionsGraph(themeConfig, userOptions, params).resolve(testLogger, cssColors);
             expect(options).toStrictEqual({
-                stroke: '#00ff00',
+                stroke: 'rgb(0, 255, 0)',
                 title: { text: 'var(--brand)' },
-                fill: '#00ff00',
-                fills: ['#00ff00'],
+                fill: 'rgb(0, 255, 0)',
+                fills: ['rgb(0, 255, 0)', 'rgb(128, 255, 128)'],
                 yName: 'var(--brand)',
                 axes: expect.any(Object),
                 series: expect.any(Array),
             });
+            expect(cssColors.watched()).toHaveLength(3);
+        });
+
+        it('should fall through to the next source when an expression has no colour', () => {
+            const themeConfig = { line: { fill: 'blue', stroke: 'var(--ag-charts-accent-color)' } };
+            const userOptions = prepareOptions({ fill: 'var(--missing)' });
+            const cssColors = resolverFor({ 'var(--ag-charts-accent-color)': 'rgb(2, 3, 1)' });
+            const options = new OptionsGraph(themeConfig, userOptions).resolve(testLogger, cssColors);
+            expect(options).toStrictEqual({
+                fill: 'blue',
+                stroke: 'var(--ag-charts-accent-color)',
+                axes: expect.any(Object),
+                series: expect.any(Array),
+            });
+            expect(cssColors.watched()).toEqual(['var(--missing)']);
+            expectWarningsCalls().toMatchInlineSnapshot(`
+              [
+                [
+                  "AG Charts - CSS property [var(--missing)] is not a valid color, ignoring.",
+                ],
+              ]
+            `);
+        });
+
+        it('should leave expressions untouched without a resolver', () => {
+            const options = new OptionsGraph({}, prepareOptions({ fill: 'var(--brand)' })).resolve(testLogger);
+            expect(options.fill).toBe('var(--brand)');
+        });
+
+        it('should resolve a partial again when given another resolver', () => {
+            const graph = new OptionsGraph({}, prepareOptions({}));
+            graph.resolve(testLogger);
+
+            const first = graph.resolvePartial(
+                testLogger,
+                ['series', '0'],
+                { fill: 'var(--brand)' },
+                undefined,
+                resolverFor({ 'var(--brand)': 'rgb(0, 255, 0)' })
+            );
+            const second = graph.resolvePartial(
+                testLogger,
+                ['series', '0'],
+                { fill: 'var(--brand)' },
+                undefined,
+                resolverFor({ 'var(--brand)': 'rgb(0, 0, 255)' })
+            );
+
+            expect([first?.fill, second?.fill]).toEqual(['rgb(0, 255, 0)', 'rgb(0, 0, 255)']);
         });
     });
 
@@ -2259,17 +2298,12 @@ describe('OptionsGraph', () => {
             it('should resolve public `ref` operation with `mix` and a `var()` `ontoColor`', () => {
                 const themeConfig = { line: { fill: { ref: 'accentColor', mix: 0.25, ontoColor: 'var(--brand)' } } };
                 const params = { accentColor: '#ff0000' };
-                const cssVariables = { 'var(--brand)': '#00ff00' };
-                const options = new OptionsGraph(
-                    themeConfig,
-                    prepareOptions({}),
-                    params,
-                    {},
-                    {},
-                    undefined,
-                    false,
-                    cssVariables
-                ).resolve(testLogger);
+                mockCssColors({ 'var(--brand)': '#00ff00' });
+                const cssColors = new CssColorResolver(document.body);
+                const options = new OptionsGraph(themeConfig, prepareOptions({}), params).resolve(
+                    testLogger,
+                    cssColors
+                );
                 expect(options).toStrictEqual({
                     fill: '#40bf00',
                     axes: expect.any(Object),

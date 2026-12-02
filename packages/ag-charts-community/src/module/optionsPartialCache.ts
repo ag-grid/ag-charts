@@ -129,15 +129,3 @@ function appendCacheKey(key: Array<string>, value: unknown, depth: number): bool
 
     return true;
 }
-
-/**
- * Callers re-derive CSS variables from the partial on each request, so the map arrives fresh every time and is
- * almost always a repeat of what the graph already holds.
- */
-export function hasUnmergedCssVariables(current: Record<string, string>, incoming: Record<string, string>) {
-    for (const key of Object.keys(incoming)) {
-        if (current[key] !== incoming[key]) return true;
-    }
-
-    return false;
-}
