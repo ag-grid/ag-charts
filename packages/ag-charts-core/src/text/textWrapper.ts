@@ -1170,8 +1170,10 @@ export function fitLabelTextAutoSize(
 const fitsByMeasurer = new WeakMap<object, Map<string, AutoSizedLabelText>>();
 const MAX_CACHED_FITS = 5_000;
 
-// Every `LabelFit` field must be in the key below or excluded here, or `labelFitKey` fails to compile.
+// Every `LabelFit` and `TurnedBounds` field must be in the key below or excluded here, or `labelFitKey` fails
+// to compile. `region` fits are not cached, and `regionAlign` is read only with a region.
 type UnkeyedFitField = Exclude<keyof LabelFit, KeyedFitField | 'region' | 'regionAlign'>;
+type UnkeyedTurnedField = Exclude<keyof TurnedBounds, 'rotation' | 'width' | 'height'>;
 type KeyedFitField =
     | 'maxWidth'
     | 'maxHeight'
@@ -1185,7 +1187,7 @@ type KeyedFitField =
 
 function labelFitKey(
     text: string,
-    fit: [UnkeyedFitField] extends [never] ? LabelFit : never,
+    fit: [UnkeyedFitField, UnkeyedTurnedField] extends [never, never] ? LabelFit : never,
     lineHeight: number | undefined
 ) {
     const { rotated } = fit;
