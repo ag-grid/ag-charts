@@ -55,6 +55,7 @@ import {
 } from './labelPlacement';
 import type { LabelStack } from './labelStack';
 import { markerOutline, placeMarkerOutline } from './markerOutline';
+import { getMinOuterRectSize } from './shapeUtil';
 import { SpatialIndex } from './spatialIndex';
 
 beforeAll(stubPath2D);
@@ -2811,6 +2812,34 @@ describe('placeLabels shape-fitted stacks', () => {
         const datum = stackDatum('ABCDEFGHIJ', 12, 12, [narrow, bandRegion(() => false)], true);
         const [placed] = placeOne(datum);
         expect(placed?.candidate).toBe(datum.positionedCandidates![0]);
+    });
+});
+
+describe('placeLabels turned refit', () => {
+    const font = { fontSize: 12, fontFamily: 'sans-serif' };
+    const fit = { text: 'ABCDEFGHIJKLMNOP', policy: { overflowStrategy: 'ellipsis' as const }, font };
+    const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+    const anchor: OrientationAnchor = { x: 200, y: 100, textAlign: 'center', textBaseline: 'top' };
+
+    it.each([-90, 45])('keeps the configured box anchored edge when truncating at %d degrees', (rotation) => {
+        const { width, height } = measureLabelText(fit.text, font);
+        const footprint = getMinOuterRectSize(rotation, width, height);
+        const box = { x: anchor.x - footprint.width / 2, y: anchor.y, ...footprint };
+        const datum: PointLabelDatum = {
+            point: { x: 0, y: 0, size: 0 },
+            label: { text: fit.text, width, height },
+            fit,
+            anchor: undefined,
+            placement: undefined,
+            positionedCandidates: [
+                { box, rotation, fitTo: { container: { width: width / 3, height }, anchor, padding } },
+            ],
+        };
+        const bounds = { x: 0, y: 0, width: 400, height: 400 };
+        const [placed] = placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0).get('s') ?? [];
+
+        expect(placed.text).not.toBe(fit.text);
+        expect(placed.y).toBeCloseTo(box.y);
     });
 });
 
