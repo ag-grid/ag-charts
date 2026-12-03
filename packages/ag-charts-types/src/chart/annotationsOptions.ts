@@ -438,7 +438,7 @@ export interface AgMeasurerAnnotationDirection extends FillOptions, StrokeOption
 }
 
 export interface AgMeasurerAnnotationStatistics extends TextOptions, FillOptions, StrokeOptions {
-    /** Apply rounded corners to the statistics background. Default: `4` */
+    /** Apply rounded corners to the statistics background. Default: `borderRadius` */
     cornerRadius?: PixelSize;
     /** Configuration for the divider line between statistics. */
     divider?: StrokeOptions;

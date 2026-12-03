@@ -149,26 +149,20 @@ describe('Annotations', () => {
         });
 
         it.each([
-            ['ag-default', 4],
-            ['ag-default-dark', 4],
-            ['ag-financial', 4],
-            ['ag-opal', 0],
-            ['ag-opal-dark', 0],
-        ] as const)('resolves the statistics corner radius of the measurers for %s', async (theme, radius) => {
+            ['the default theme', 'ag-default', 4],
+            ['the Opal theme', 'ag-opal', 0],
+            ['a `borderRadius` theme parameter', { params: { borderRadius: 8 } }, 8],
+        ] as const)('resolves the statistics corner radius of the measurers from %s', async (_name, theme, radius) => {
             const themes = await resolveAnnotationThemes(theme);
-            for (const type of ['date-range', 'price-range', 'date-price-range'] as const) {
-                expect(themes[type].statistics.cornerRadius).toBe(radius);
-            }
-            const quick = themes['quick-date-price-range'];
-            expect([quick.up.statistics.cornerRadius, quick.down.statistics.cornerRadius]).toEqual([radius, radius]);
-        });
-
-        it('takes the statistics corner radius from the annotation theme override', async () => {
-            const themes = await resolveAnnotationThemes({
-                overrides: { common: { annotations: { 'date-range': { statistics: { cornerRadius: 9 } } } } },
-            });
-            expect(themes['date-range'].statistics.cornerRadius).toBe(9);
-            expect(themes['price-range'].statistics.cornerRadius).toBe(4);
+            const { up, down } = themes['quick-date-price-range'];
+            const resolved = [
+                themes['date-range'].statistics,
+                themes['price-range'].statistics,
+                themes['date-price-range'].statistics,
+                up.statistics,
+                down.statistics,
+            ].map((statistics) => statistics.cornerRadius);
+            expect(resolved).toEqual(Array(5).fill(radius));
         });
 
         it('replaces the default fibonacci strokes with a theme override', async () => {

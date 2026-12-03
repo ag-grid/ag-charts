@@ -311,7 +311,6 @@ export class QuickMeasurerStatisticsScene extends MeasurerStatisticsScene {
         const styles = this.getDirectionStyles(datum);
 
         return {
-            ...super.getBackgroundStyles(datum),
             fill: styles.fill,
             stroke: styles.stroke,
             strokeOpacity: styles.strokeOpacity,

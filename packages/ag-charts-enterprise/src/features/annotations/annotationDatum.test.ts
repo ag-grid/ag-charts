@@ -775,10 +775,15 @@ describe('Annotation datum lifecycle', () => {
         // Four measurers side by side, so one snapshot shows the corner radius of every statistics box.
         const measurersAt = (statistics?: { cornerRadius: number }) =>
             (['date-range', 'price-range', 'date-price-range', 'quick-date-price-range'] as const).map((type, i) => {
-                const x = (month: number) => ({ __type: 'date' as const, value: `2024-${month}-01` });
+                const x = (month: number) => ({
+                    __type: 'date' as const,
+                    value: `2024-${String(month).padStart(2, '0')}-01`,
+                });
                 const range = { start: { x: x(1 + i * 3), y: 30 }, end: { x: x(3 + i * 3), y: 70 } };
-                const options = type === 'quick-date-price-range' ? { up: { statistics } } : { statistics };
-                return { type, ...range, ...(statistics && options) };
+                if (!statistics) return { type, ...range };
+                return type === 'quick-date-price-range'
+                    ? { type, ...range, up: { statistics } }
+                    : { type, ...range, statistics };
             });
 
         it('renders the statistics boxes with the corner radius of the annotation', async () => {
