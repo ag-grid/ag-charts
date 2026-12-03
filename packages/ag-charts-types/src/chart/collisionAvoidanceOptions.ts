@@ -215,6 +215,12 @@ export interface AgCrossLineLabelCollideWithOptions {
      * Default: `false`
      */
     regionLabels?: boolean;
+    /**
+     * Whether the label may overlap error bars, including their caps.
+     *
+     * Default: `false`
+     */
+    errorBars?: boolean;
 }
 
 /** Configuration controlling how a Cross Line or Background Region label behaves when it collides with other chart elements. */
