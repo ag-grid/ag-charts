@@ -6,9 +6,16 @@ description: 'Style guide on how to write good tests: DAMP-not-DRY, black-box te
 
 # DAMP-not-DRY
 
-Use DAMP-not-DRY when writing tests. Try to decouple reproduction steps (i.e. "what are we testing?") from computational
-logic (i.e. "how are we testing it?"); this helps the reader to quickly understand the purpose of a test by reasoning at
-an abstract level.
+Definitions
+
+- DRY principle (Don't Repeat Yourself): Code should be modularised to keep the cost modification and maintainance low.
+
+- damp principle (Descriptive and Meaningful Phrases): Emphasizes readability over uniquenes by introducing
+  redundancies.
+
+Favour a DAMP-not-DRY style when writing tests. Try to decouple reproduction steps (i.e. "what are we testing?") from
+computational logic (i.e. "how are we testing it?"); this helps the reader to quickly understand the purpose of a test
+by reasoning at an abstract level.
 
 Keep `expect` calls in test cases as much as possible. Exceptions: initialisation, utility/helpers.
 
@@ -75,6 +82,10 @@ describe('my collection', () => {
   });
 });
 ```
+
+Note that the DRY principle is still applicable in test, such as for utility functions. The key motivation is that tests
+do not have tests, so the correctness of test must be verified manually by the reader. Therefore, it should be trivial
+for humans to immediately see if the test is correct with very minimal cognitive effort.
 
 # Black Box Testing
 
@@ -144,6 +155,21 @@ test.each([
     // ...
 ])('%s + %s = %s', (operand1, operand2, result) => {
   // GOOD! Very obvious inputs & output
+  expect(add(operand1, operand2)).toBe(result);
+});
+```
+
+Also Good Example:
+```ts
+// GOOD! Using a template literal allows the author to customise preformatted text alignment (without being
+// auto-formatted by a tool like prettier). Note how all decimal points '.' are aligned, this is much easier
+// for humans to read.
+test.each`
+  operand1 | operand2 | result
+       2.0 |      3.0 |      5
+       5.5 |      5.5 |     11
+      -3.0 |     10.0 |      7
+`('%s + %s = %s', (operand1, operand2, result) => {
   expect(add(operand1, operand2)).toBe(result);
 });
 ```
@@ -256,6 +282,76 @@ describe('name of test grouping', async () => {
     endMouseDrag(inputEnd);
     expect(getSomething()).toBe(expectedFinalOutput);
   });
+});
+```
+
+Be aware that overdoing `test.each` can makes things trickier for humans to read quickly.
+
+Bad Example:
+```ts
+test.each([
+  // BAD! The input is long and styled like a object-list instead of list a table.
+  {
+    name: 'prefers the ariaLabel over the title',
+    x: { ariaLabel: 'Months', title: { text: 'Title' } },
+    expected: 'Months',
+  },
+  // BAD! prettier formatter line-wrapping is inconsistent. To find matching inputs/outputs (`x`/`expected`), human eyes
+  // not only need to scan up & down but also left & right to find what they are looking for.
+  { name: 'falls back to the title', x: { title: { text: 'Title' } }, expected: 'Title' },
+  {
+    name: 'falls back to the title for an empty ariaLabel',
+    x: { ariaLabel: '', title: { text: 'Title' } },
+    expected: 'Title',
+  },
+  {
+    name: 'uses the formatted title',
+    x: { title: { text: 'Title', formatter: () => 'Formatted' } },
+    expected: 'Formatted',
+  },
+  { name: 'is unset without an ariaLabel or title', x: {}, expected: null },
+  {
+    name: 'is unset when the title is disabled',
+    x: { title: { enabled: false, text: 'Title' } },
+    expected: null,
+  },
+])('$name', async ({ x, expected }) => {
+  await createChart(monthsOptions(x));
+  expect(getTickListOf(FIRST_MONTH).getAttribute('aria-label')).toBe(expected);
+});
+```
+
+Good Example:
+```
+// GOOD! Repetitive test steps use DRY-ness:
+function getAriaLabel() {
+  return getTickListOf(FIRST_MONTH).getAttribute('aria-label');
+}
+async function createChartWithXAxis(x) {
+  await createChart(monthsOptions(x);
+}
+
+// GOOD! The content of each `test` is so short (just 2 lines) that DRY-ing them up is not worthwhile.
+test('prefers the ariaLabel over the title', () => {
+  // GOOD! name, input, output and steps are all beside each, minimising necessary eye movements.
+  await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
+  expect(getAriaLabel()).toBe('Months');
+});
+test(''falls back to the title', () => {
+  await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
+  expect(getAriaLabel()).toBe('Title');
+});
+test('falls back to the title for an empty ariaLabel', () => {
+  await createChartWithXAxis({ ariaLabel: '', title: { text: 'Title' } });
+  expect(getAriaLabel()).toBe('Title');
+});
+test('uses the formatted title', () => {
+  await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
+  expect(getAriaLabel()).toBe('Formatted');
+});
+test('is unset without an ariaLabel or title', () => {
+  await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
+  expect(getAriaLabel()).toBe(null);
 });
 ```
 
