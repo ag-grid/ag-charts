@@ -21,6 +21,7 @@ import {
 } from './shadowEngine';
 import type { ShadowSlot } from './shadowPass';
 import { Shape } from './shape/shape';
+import { compareZIndex } from './zIndex';
 
 /** What a shadow root needs of the groups that cast through it. {@link Group} implements it. */
 interface ShadowSource extends Node {
@@ -66,6 +67,14 @@ function getShadowId(shadow: NormalisedDropShadowOptions): string {
     return id;
 }
 
+/**
+ * Whether a caster may join a key: a glow cut by the footprints of its own key before it merges is keyed by `zIndex` too, so
+ * that the casters which cut it are those of its own layer, as the siblings of a hierarchy node are, and not its parent's.
+ */
+function sameCutLevel(key: RootShadowKey, caster: ShadowCaster): boolean {
+    return key.shadow.selfCut !== true || compareZIndex(key.casters[0].__zIndex, caster.__zIndex) === 0;
+}
+
 /** Groups the casters of one slot into keys by their shadow options and clips, in the order of their first caster. */
 class SlotKeys {
     readonly keys: RootShadowKey[] = [];
@@ -85,18 +94,22 @@ class SlotKeys {
     ) {
         const clips = pathClip == null ? frame.clips : [...frame.clips, [transformCorners(frame.matrix, pathClip)]];
         let key = this.last;
-        // A glow cut by the footprint of its own caster before it merges is cast by one key to a caster, so that cut is that caster's alone.
-        const alone = shadow.selfCut === true;
         // The casters of a group follow one another, and rarely differ in shadow or clip.
-        if (alone || key == null || frame !== this.lastFrame || pathClip != null || key.shadow !== shadow) {
-            key = alone ? undefined : this.find(caster, shadow, clips, owner);
+        if (
+            key == null ||
+            frame !== this.lastFrame ||
+            pathClip != null ||
+            key.shadow !== shadow ||
+            !sameCutLevel(key, caster)
+        ) {
+            key = this.find(caster, shadow, clips, owner);
             if (key == null) {
                 key = { slot: this.slot, shadow, casters: [], frames: [], clips, owner };
                 this.keys.push(key);
-                if (!alone) this.index(key);
+                this.index(key);
             }
         }
-        this.last = pathClip == null && !alone ? key : undefined;
+        this.last = pathClip == null ? key : undefined;
         this.lastFrame = frame;
         key.casters.push(caster);
         key.frames.push(frame);
@@ -110,7 +123,10 @@ class SlotKeys {
     ) {
         const candidates = this.byShadow.get(getShadowId(shadow));
         return candidates?.find(
-            (k) => k.owner === owner && joinsShadowKey(k, caster, shadow, undefined, 'root', clips)
+            (k) =>
+                k.owner === owner &&
+                sameCutLevel(k, caster) &&
+                joinsShadowKey(k, caster, shadow, undefined, 'root', clips)
         );
     }
 

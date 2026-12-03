@@ -38,6 +38,8 @@ export interface AgPyramidSeriesLabelOptions<TDatum, TParams, TContext = Context
     /**
      * Where to render series labels relative to the stages. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['inside-center', 'outside-after']`
      */
     placement?: AgFunnelSeriesLabelPlacement | AgFunnelSeriesLabelPlacement[];
     /** Distance between the stage edges and the text. */

@@ -47,7 +47,7 @@ import { mapValues } from 'ag-charts-core';
 import type { AgAnnotation } from 'ag-charts-types';
 
 import { getCrosshairLine, getCrosshairLines } from '../../test/featureAccessors';
-import { createEnterpriseChart } from '../../test/utils';
+import { createEnterpriseChart, insetNumberAxis } from '../../test/utils';
 import { ZOOM_VALID_CHECK_DEBOUNCE } from '../zoom/zoomUtils';
 
 interface RangeBarNode {
@@ -471,13 +471,13 @@ describe('Crosshair', () => {
             axes: {
                 x: { type: 'number', position: 'bottom', crosshair: CROSSHAIR_OPTIONS },
                 y: { type: 'number', position: 'left', crosshair: CROSSHAIR_OPTIONS },
-                yInset: {
+                yInset: insetNumberAxis({
                     type: 'inset-number',
                     position: 'right',
                     lengthRatio: 0.4,
                     label: { enabled: true },
                     crosshair: { ...CROSSHAIR_OPTIONS, enabled: true },
-                },
+                }),
             },
             zoom: { enabled: true },
             initialState: { zoom: { ratioX: { start: 0.2, end: 0.8 } } },

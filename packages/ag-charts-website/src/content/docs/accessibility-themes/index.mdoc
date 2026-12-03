@@ -3,13 +3,19 @@ title: 'Accessible Themes'
 description: 'Use the accessible themes in a $framework chart so series can be told apart without colour, text has higher contrast and controls are easier to use.'
 ---
 
-The default themes distinguish series by colour alone, and some palette colours have low contrast against the chart background. The accessible themes give each series a pattern fill and a marker shape, which also appear in the legend.
+The default themes distinguish series by colour alone, and some palette colours have low contrast against the chart background. The accessible themes provide:
+
+- A pattern fill or marker shape for every series, also shown in the legend.
+- Higher-contrast text, including subtitles and footnotes.
+- A stronger focus outline, so the focused item is easier to see.
+- Zoom buttons that are always shown, so zooming and panning don't need a pinch or drag.
+- Larger navigator handles, scrollbars and legend page buttons, so they are easier to grab.
 
 ## Using the Accessible Themes
 
 {% chartExampleRunner title="Accessible Theme" name="accessible-theme" type="generated" /%}
 
-Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background.
+Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background. For [Financial Charts](./financial-charts/), use `'ag-opal-financial'` or `'ag-opal-financial-dark'`.
 
 ```js format="snippet"
 {
@@ -20,7 +26,7 @@ Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background.
 
 In this example:
 
-- The first series is a solid colour and every other series has its own pattern, so the series can be told apart without their colours.
+- Each series has its own pattern, so the series can be told apart without their colours.
 - The legend shows the same patterns as the series.
 - Use the "Default Theme" button to compare the same chart without the accessible theme.
 
@@ -29,16 +35,6 @@ In this example:
 {% note %}
 The accessible themes use the Atkinson Hyperlegible Next font from Google Fonts. To avoid licensing and privacy implications, the chart only loads Google Fonts when `loadGoogleFonts` is `true`. Otherwise the theme falls back to the system font. See [Google Fonts](./text/#google-fonts) for other ways to load the font.
 {% /note %}
-
-## What the Themes Change
-
-The accessible themes change more than the series fills:
-
-- A pattern fill or marker shape for every series, also shown in the legend.
-- Higher-contrast text, including subtitles and footnotes.
-- A stronger focus outline, so the focused item is easier to see.
-- Zoom buttons that are always shown, so zooming and panning don't need a pinch or drag.
-- Larger navigator handles, scrollbars and legend page buttons, so they are easier to grab.
 
 ## Marker Shapes
 
@@ -105,4 +101,4 @@ Use an accessible theme as the `baseTheme` of a custom theme to change other opt
 
 - `baseTheme` keeps the accessible theme's patterns, contrast and control sizes.
 - `overrides` apply on top of the accessible theme. Overriding an option the theme sets, such as a series fill, replaces its accessible value.
-- See [Themes](./themes/) for more on custom themes.
+- See [Making Custom Themes](./themes/#making-custom-themes) for the other theme options.

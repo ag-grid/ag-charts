@@ -10,11 +10,29 @@ interface Props {
     isHidden?: boolean;
     url?: string;
     loadingIFrameId: string;
+    /** Changing it reloads an example that has already loaded. */
+    reloadKey?: number;
 }
 
-export const ExampleIFrame: FunctionComponent<Props> = ({ title, isHidden, url, loadingIFrameId }) => {
+export const ExampleIFrame: FunctionComponent<Props> = ({ title, isHidden, url, loadingIFrameId, reloadKey }) => {
     const [isIntersecting, setIsIntersecting] = useState(false);
     const iFrameRef = useRef<HTMLIFrameElement>(null);
+    const lastReloadKeyRef = useRef(reloadKey);
+
+    useEffect(() => {
+        if (reloadKey === lastReloadKeyRef.current) {
+            return;
+        }
+        lastReloadKeyRef.current = reloadKey;
+
+        const iFrame = iFrameRef.current;
+        if (iFrame == null || iFrame.src === '') {
+            return;
+        }
+
+        window.postMessage({ type: EXAMPLE_RELOADING_MESSAGE_TYPE, loadingIFrameId });
+        iFrame.contentWindow?.location.reload();
+    }, [reloadKey, loadingIFrameId]);
 
     // Only show example iFrame if it is visible on the screen
     useIntersectionObserver({

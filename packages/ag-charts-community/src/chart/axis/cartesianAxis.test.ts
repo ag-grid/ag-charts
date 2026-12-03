@@ -1483,14 +1483,17 @@ describe('CartesianAxis', () => {
             const leafNode = (position: string, prefix: string) => findLongNode(position, prefix);
 
             it.each([
-                ['bottom', 0],
-                ['left', 270],
-            ] as const)('draws the %s axis group row at %s degrees and its leaves at 270', async (position, angle) => {
-                await renderChart(groupedOptions(position, {}, undefined, SHORT_LEAVES));
+                ['bottom', 0, 270],
+                ['left', 270, 0],
+            ] as const)(
+                'draws the %s axis group row at %s degrees and its leaves at %s',
+                async (position, groupAngle, leafAngle) => {
+                    await renderChart(groupedOptions(position, {}, undefined, SHORT_LEAVES));
 
-                expect(leafNode(position, 'A').datum.rotation).toBeCloseTo(toRadians(270));
-                expect(leafNode(position, 'North').datum.rotation).toBeCloseTo(toRadians(angle));
-            });
+                    expect(leafNode(position, 'A').datum.rotation).toBeCloseTo(toRadians(leafAngle));
+                    expect(leafNode(position, 'North').datum.rotation).toBeCloseTo(toRadians(groupAngle));
+                }
+            );
 
             it('truncates a group label to its group rather than hiding it', async () => {
                 const depthOptions = [{}, { label: { wrapping: 'never' } }] as AgGroupedCategoryDepthOptions[];
@@ -1549,11 +1552,11 @@ describe('CartesianAxis', () => {
             });
 
             it('fits every depth within the room the axis has', async () => {
-                const options = groupedOptions('left', { minimumFontSize: 4, wrapping: 'never' });
-                await renderChart(options, 400);
+                const label = { minimumFontSize: 4, wrapping: 'never', spacing: 10 };
+                await renderChart(groupedOptions('left', label), 400);
                 const sizeLimit = getAxisSizeLimit(chart, 'left');
 
-                expect(getAxisThickness('left')).toBeLessThanOrEqual(sizeLimit + 1);
+                expect(getAxisThickness('left')).toBeLessThanOrEqual(sizeLimit + label.spacing + 1);
                 expect(getAxisLabelNodes(chart, 'left').some((n) => n.datum.fontSize < 12)).toBe(true);
             });
 

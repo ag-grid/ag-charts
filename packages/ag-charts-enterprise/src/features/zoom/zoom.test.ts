@@ -46,7 +46,7 @@ import { ChartAxisDirection, type DeepReadonly, Transformable, type Transformabl
 import { CANVAS_HEIGHT, CANVAS_WIDTH, Caster, WheelDeltaMode, dispatchEvent, wheelEvent } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { createEnterpriseChart } from '../../test/utils';
+import { createEnterpriseChart, insetNumberAxis } from '../../test/utils';
 
 describe('Zoom', () => {
     setupMockConsole();
@@ -340,7 +340,7 @@ describe('Zoom', () => {
             axes: {
                 x: { type: 'number', position: 'bottom' },
                 y: { type: 'number', position: 'left' },
-                yInset: { type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset },
+                yInset: insetNumberAxis({ type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset }),
             },
         });
 
