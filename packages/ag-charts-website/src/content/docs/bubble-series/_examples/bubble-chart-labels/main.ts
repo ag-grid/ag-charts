@@ -28,7 +28,6 @@ const options: AgCartesianChartOptions = {
             shape: 'square',
             fill: '#e36f6ab5',
             stroke: '#9f4e4a',
-            label: {},
         },
         {
             type: 'bubble',
@@ -44,7 +43,6 @@ const options: AgCartesianChartOptions = {
             labelKey: 'name',
             fill: '#7b91deb5',
             stroke: '#56659b',
-            label: {},
         },
     ],
     axes: {
