@@ -318,8 +318,7 @@ function createPriceAxis(volumeProfile: AgVolumeProfileOptions | undefined, tick
             type: 'number',
             position: 'right',
             // Spread in, as the axis's `spacing` and `tickSize` are outside the public axis types.
-            ...{ spacing: 0 },
-            ...(tickSize == null ? undefined : { tickSize }),
+            ...{ spacing: 0, ...(tickSize == null ? undefined : { tickSize }) },
             ...createTotalSegmentAxisOptions(
                 volumeProfile?.totalSegment,
                 volumeProfile?.placement === 'left' ? 'left' : 'right'

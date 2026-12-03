@@ -33,5 +33,5 @@ export interface InsetNumberAxisOptions<TContext = ContextDefault>
 
 export type NormalisedInsetNumberAxisOptions<TContext = ContextDefault> = Omit<
     NormalisedNumberAxisOptions<TContext>,
-    'type' | 'interval' | 'tickSize'
+    'type' | 'tickSize'
 > & { type: 'inset-number'; lengthRatio: number };
