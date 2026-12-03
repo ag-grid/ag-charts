@@ -79,13 +79,10 @@ describe('insideMarkerPolicy', () => {
     beforeAll(stubPath2D);
 
     const SIZE = 100;
-    const NO_CLEARANCE = { x: 0, y: 0 };
+    const clearance = (x: number, y: number) => ({ padding: 0, strokeWidth: 0, box: { x, y } });
+    const NO_CLEARANCE = clearance(0, 0);
     const policyAt = (threshold: number, masked: boolean) =>
-        insideMarkerPolicy(
-            { base: {}, threshold, masked, clearance: NO_CLEARANCE },
-            markerShapeAnalysis('diamond'),
-            SIZE
-        );
+        insideMarkerPolicy({ base: {}, threshold, masked, ...NO_CLEARANCE }, markerShapeAnalysis('diamond'), SIZE);
 
     it.each([
         { threshold: 6, grow: 0 },
@@ -102,7 +99,7 @@ describe('insideMarkerPolicy', () => {
 
     it('bounds a circle marker by its inscribed square', () => {
         const policy = insideMarkerPolicy(
-            { base: {}, threshold: 0, masked: false, clearance: NO_CLEARANCE },
+            { base: {}, threshold: 0, masked: false, ...NO_CLEARANCE },
             markerShapeAnalysis(undefined),
             20
         );
@@ -113,7 +110,7 @@ describe('insideMarkerPolicy', () => {
     it('scales the room with the marker size, and gives a markerless point none', () => {
         const square = markerShapeAnalysis('square');
         const at = (size: number) =>
-            insideMarkerPolicy({ base: {}, threshold: 0, masked: false, clearance: NO_CLEARANCE }, square, size);
+            insideMarkerPolicy({ base: {}, threshold: 0, masked: false, ...NO_CLEARANCE }, square, size);
         expect(at(100).maxWidth).toBeCloseTo(at(50).maxWidth! * 2);
         expect(at(100).maxHeight).toBeCloseTo(at(50).maxHeight! * 2);
         expect(at(0)).toMatchObject({ maxWidth: 0, maxHeight: 0 });
@@ -121,7 +118,7 @@ describe('insideMarkerPolicy', () => {
 
     it('never widens past the base policy', () => {
         const policy = insideMarkerPolicy(
-            { base: { maxWidth: 10, maxHeight: 5 }, threshold: -6, masked: false, clearance: NO_CLEARANCE },
+            { base: { maxWidth: 10, maxHeight: 5 }, threshold: -6, masked: false, ...NO_CLEARANCE },
             markerShapeAnalysis('square'),
             100
         );
@@ -134,13 +131,31 @@ describe('insideMarkerPolicy', () => {
     ])('holds the label its clearance off the marker edge, net of spill ($threshold)', ({ threshold, shrink }) => {
         const rect = markerLabelRect('diamond');
         const policy = insideMarkerPolicy(
-            { base: {}, threshold, masked: false, clearance: { x: 4, y: 3 } },
+            { base: {}, threshold, masked: false, ...clearance(4, 3) },
             markerShapeAnalysis('diamond'),
             SIZE
         );
         expect(policy.maxWidth).toBe(SIZE * rect.width - shrink.x);
         expect(policy.maxHeight).toBe(SIZE * rect.height - shrink.y);
     });
+
+    it.each([
+        { strokeWidth: undefined, inset: 5 },
+        { strokeWidth: 14, inset: 7 },
+    ])(
+        'holds the label in by item padding or half the stroke, a datum stroke overriding ($strokeWidth)',
+        ({ strokeWidth, inset }) => {
+            const rect = markerLabelRect('square');
+            const policy = insideMarkerPolicy(
+                { base: {}, threshold: 0, masked: false, padding: 5, strokeWidth: 4, box: { x: 0, y: 0 } },
+                markerShapeAnalysis('square'),
+                SIZE,
+                strokeWidth
+            );
+            expect(policy.maxWidth).toBe(SIZE * rect.width - 2 * inset);
+            expect(policy.maxHeight).toBe(SIZE * rect.height - 2 * inset);
+        }
+    );
 
     it('insets a masked label by its clearance on each axis', () => {
         const rect = markerLabelRect('diamond');
@@ -151,7 +166,7 @@ describe('insideMarkerPolicy', () => {
             3
         );
         const policy = insideMarkerPolicy(
-            { base: {}, threshold: 0, masked: true, clearance: { x: 4, y: 3 } },
+            { base: {}, threshold: 0, masked: true, ...clearance(4, 3) },
             markerShapeAnalysis('diamond'),
             SIZE
         );

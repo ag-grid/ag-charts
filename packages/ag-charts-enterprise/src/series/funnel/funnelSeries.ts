@@ -4,14 +4,21 @@ import {
     type AgItemShadowStyle,
     _ModuleSupport,
 } from 'ag-charts-community';
-import type { DynamicContext, NormalisedFunnelSeriesOwnOptions, RequireOptional, Selection } from 'ag-charts-core';
-import { ChartAxisDirection, Rect, cycledValue, itemLabelInset, mergeDefaults, withoutCasts } from 'ag-charts-core';
+import type {
+    DynamicContext,
+    NormalisedFunnelSeriesOwnOptions,
+    RequireOptional,
+    RestingItemStyles,
+    Selection,
+} from 'ag-charts-core';
+import { ChartAxisDirection, Rect, cycledValue, mergeDefaults, withoutCasts } from 'ag-charts-core';
 
 import {
     BaseFunnelSeries,
     type BaseFunnelSeriesTypes,
     type FunnelAnimationData,
     type FunnelNodeDatum,
+    type FunnelStyledItem,
 } from './baseFunnelSeries';
 import {
     FUNNEL_TO_BAR_PLACEMENT,
@@ -103,20 +110,20 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         return this.options.label.enabled;
     }
 
-    protected override labelItemInsets(datumIndex: number) {
+    protected override labelItemInset(item: FunnelStyledItem) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
-    }
-
-    protected override labelItemInset(datumIndex: number) {
-        const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+        return this.restingStyles.labelInset(item, itemPadding, cycledValue(strokes, item.datumIndex), strokeWidth);
     }
 
     protected override labelPlacementStyle(placement: AgFunnelSeriesLabelPlacement | undefined) {
         const { label } = this.options;
         return placement == null ? undefined : pickPlacementStyle(label, toResolvedFunnelPlacement(placement));
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<
+        FunnelStyledItem,
+        ReturnType<FunnelSeries['getItemStyle']>
+    >;
 
     protected getItemStyle({ datum, datumIndex }: Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>, isHighlight: boolean) {
         const { id: seriesId, options } = this;
@@ -177,12 +184,10 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
 
         const fillBBox = this.getShapeFillBBox();
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        if (isHighlight) drawnStyles?.clear();
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
 
         datumSelection.each((rect, datum) => {
-            const style = this.getItemStyle(datum, isHighlight);
-            drawnStyles?.set(datum.datumIndex, style);
+            const style = atRest?.of(datum) ?? this.getItemStyle(datum, isHighlight);
             rect.setStyleProperties(style, fillBBox);
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;

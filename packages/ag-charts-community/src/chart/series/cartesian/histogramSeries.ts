@@ -16,6 +16,7 @@ import type {
     PositionedCandidateResolver,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Selection,
     Text,
 } from 'ag-charts-core';
@@ -47,8 +48,7 @@ import {
     isDate,
     isNumber,
     isNumericValue,
-    itemContentInset,
-    itemStrokeDepth,
+    itemLabelInset,
     maxValue,
     measureLabelText,
     mergeDefaults,
@@ -68,7 +68,6 @@ import type {
     AgNumericValue,
 } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import { fromToMotion } from '../../../motion/fromToMotion';
 import type { ChartAxis } from '../../chartAxis';
@@ -234,7 +233,10 @@ interface HistogramSeriesNodeDatumContext extends CartesianCreateNodeDataContext
     // Histogram-specific property lookups
     readonly label: NormalisedHistogramSeriesOptions['label'];
     readonly labelFit: LabelFit | undefined;
+    /** The inset labels keep inside a bin drawn with the series stroke. */
     readonly itemPadding: number;
+    /** Whether an item styler can draw a bin with its own stroke, so its label keeps that bin's inset instead. */
+    readonly restingLabelStyles: boolean;
 }
 
 export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
@@ -565,10 +567,8 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
             yName,
             label,
             labelFit: resolveLabelFit(label, !label.collision.alwaysShow),
-            itemPadding: itemContentInset(
-                this.options.itemPadding,
-                itemStrokeDepth(this.options.stroke, this.options.strokeWidth, false)
-            ),
+            itemPadding: itemLabelInset(this.options.itemPadding, this.options.stroke, this.options.strokeWidth),
+            restingLabelStyles: this.restingStyles.enabled,
 
             // Animation flag
             animationEnabled: !this.ctx.animationManager.isSkipped(),
@@ -591,6 +591,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
      */
     private createLabelData(
         ctx: HistogramSeriesNodeDatumContext,
+        node: HistogramNodeDatum,
         bin: CalculatedBin,
         x: number,
         y: number,
@@ -598,13 +599,17 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         h: number,
         isUpward: boolean
     ): HistogramNodeDatum['label'] {
-        const { label, labelFit, yKey, xKey, xName, yName, itemPadding } = ctx;
+        const { label, labelFit, yKey, xKey, xName, yName } = ctx;
         const { total, datum } = bin;
 
         // Number() coercion: a bigint `0n` total is an empty bin too, but `0n === 0` is false.
         if (!label.enabled || Number(total) === 0) {
             return undefined;
         }
+        const { itemPadding: padding, stroke, strokeWidth } = this.options;
+        const itemPadding = ctx.restingLabelStyles
+            ? this.restingStyles.labelInset(node, padding, stroke, strokeWidth)
+            : ctx.itemPadding;
 
         // Array placement is accepted, but only its first candidate is honoured.
         const placement = toArray(label.placement)[0] ?? 'inside-center';
@@ -828,7 +833,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         mutableNode.bottomLeftCornerRadius = yAxisReversed;
 
         // Update label
-        mutableNode.label = this.createLabelData(ctx, bin, x, y, w, h, isUpward);
+        mutableNode.label = this.createLabelData(ctx, node, bin, x, y, w, h, isUpward);
     }
 
     /**
@@ -1017,22 +1022,27 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         return style;
     }
 
-    drawnItemStroke(
-        datum: HistogramNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedHistogramSeriesStyle | undefined {
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function histogramStyleAtRest({ datumIndex }: HistogramNodeDatum) {
+            return series.getItemStyle(datumIndex, false);
+        };
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<
+        HistogramNodeDatum,
+        RequireOptional<NormalisedHistogramSeriesStyle>
+    >;
 
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         datumSelection.each((node, datum) => {
             if (!datumSelection.isGarbage(node)) {
-                datum.style = this.getItemStyle(datum.datumIndex, isHighlight);
+                datum.style = atRest?.of(datum) ?? this.getItemStyle(datum.datumIndex, isHighlight);
             }
         });
     }
@@ -1241,8 +1251,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<HistogramNodeDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

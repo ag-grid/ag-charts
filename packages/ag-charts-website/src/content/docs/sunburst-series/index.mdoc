@@ -160,7 +160,7 @@ All segments can contain both labels and secondary labels, which can be shrunk t
             secondaryLabel: {
                 formatter: ({ value }) => (value != null ? percentageFormatter.format(value) : undefined),
             },
-            padding: 3,
+            itemPadding: 3,
         },
     ],
 }
@@ -171,7 +171,7 @@ In this configuration:
 - `fontSize` sets the size of the font.
 - `minimumFontSize` will enable the font size to shrink down to the given value if there is not enough space.
 - `spacing` controls the amount of space below a label.
-- `padding` adds space between the edge of a sector and its contents.
+- `itemPadding` adds space between the edge of a sector and its contents.
 - `formatter` allows customising the value of a label using a function.
 
 ## Inner Circle

@@ -628,10 +628,11 @@ function markerSizeOf(d: PointLabelDatum): number {
     return d.markerSize ?? d.point.size;
 }
 
-/** Series whose state restyles markers only, as others' cached style can carry a `hideWithSize0` zero; true on a change. */
-export function applyStyledMarker(
+/** Stamps a label datum with the marker its item is drawn with at rest, `style`, wherever that differs from the series'. */
+export function stampRestingMarker(
     datum: {
         readonly point: Readonly<SizedPoint>;
+        readonly markerStrokeWidth?: number;
         markerSize?: number;
         markerShape?: AgMarkerShape;
         markerRestyled?: boolean;
@@ -641,24 +642,20 @@ export function applyStyledMarker(
     style: { size?: number; shape?: AgMarkerShape; stroke?: unknown; strokeWidth?: number } | undefined,
     seriesShape: AgMarkerShape | undefined,
     itemStyled: boolean
-): boolean {
-    const { markerSize: previousSize, markerShape: previousShape, styledMarkerStrokeWidth: previousStroke } = datum;
+): void {
     // An itemStyler's size supersedes the gap baked from the configured size; any other style's only when it
-    // resizes the marker. Assigned even when undefined, so a size from an earlier update cannot linger.
+    // resizes the marker.
     const size = style?.size;
     datum.markerSize = itemStyled || size !== datum.point.size ? size : undefined;
     datum.markerShape = tracedShape(style?.shape, datum.markerSize ?? datum.point.size) ?? seriesShape;
     // The label and the marker obstacle both offset from the point by the anchor of the shape drawn there.
     datum.anchor = markerShapeAnchor(datum.markerShape);
+    const strokeWidth = style == null ? undefined : drawnStrokeWidth(style.stroke, style.strokeWidth);
+    datum.styledMarkerStrokeWidth = strokeWidth;
     datum.markerRestyled =
-        datum.markerShape !== seriesShape || (datum.markerSize != null && datum.markerSize !== datum.point.size);
-    datum.styledMarkerStrokeWidth =
-        itemStyled && style != null ? drawnStrokeWidth(style.stroke, style.strokeWidth) : undefined;
-    return (
-        datum.markerSize !== previousSize ||
-        datum.markerShape !== previousShape ||
-        datum.styledMarkerStrokeWidth !== previousStroke
-    );
+        datum.markerShape !== seriesShape ||
+        (datum.markerSize != null && datum.markerSize !== datum.point.size) ||
+        (strokeWidth != null && strokeWidth !== (datum.markerStrokeWidth ?? 0));
 }
 
 /** How far a drawn marker's stroke reaches past its outline. */
@@ -2381,7 +2378,7 @@ function drawnAnalysisOf(d: PointLabelDatum): MarkerShapeAnalysis {
     return drawnMarkerShapeAnalysis(d.markerShape, markerSizeOf(d), solvePixelRatio);
 }
 
-/** A restyled marker's `inside` label is fitted as the series fits its own marker, at the drawn shape and size. */
+/** A restyled marker's `inside` label is fitted as the series fits its own marker, at the drawn shape, size and stroke. */
 function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
     const { insideMarker } = fit;
     if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
@@ -2389,14 +2386,20 @@ function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit 
         restyledPolicyBase = insideMarker.base;
         restyledPolicy.policy = { ...insideMarker.base };
     }
-    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), restyledPolicy);
+    return insideMarkerPolicy(
+        insideMarker,
+        drawnAnalysisOf(d),
+        markerSizeOf(d),
+        d.styledMarkerStrokeWidth,
+        restyledPolicy
+    );
 }
 
 /** {@link insideFitPolicy} as a fresh object, for a caller that keeps it past the next placement. */
 export function placedInsideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
     const { insideMarker } = fit;
     if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
-    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d));
+    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), d.styledMarkerStrokeWidth);
 }
 
 /** No text to place; a restyled marker's label is re-fitted from its source, not its series-bound measurement. */

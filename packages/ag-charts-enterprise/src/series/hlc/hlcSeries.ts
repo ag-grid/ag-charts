@@ -998,7 +998,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         selectionState,
         stylerStyle
     ) => {
-        datum.style = series.getMarkerStyle(
+        return series.getMarkerStyle(
             series.itemMarkers[datum.itemType],
             datum,
             series.makeItemStylerParams(datum.itemType),
@@ -1038,7 +1038,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
                 {
                     keyExtra: HlcSeries.keyByItemType,
                     compute: HlcSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
+                    apply: _ModuleSupport.Series.cachedStyle,
                 }
             );
             return;

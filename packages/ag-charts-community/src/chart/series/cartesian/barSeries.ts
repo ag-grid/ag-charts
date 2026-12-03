@@ -4,7 +4,6 @@ import type {
     DomainWithMetadata,
     DynamicContext,
     GapSpan,
-    ItemLabelSource,
     LabelFit,
     Mutable,
     NormalisedBarSeriesOptions,
@@ -17,6 +16,7 @@ import type {
     PositionedCandidateResolver,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Scale,
     Segment,
     SeriesPluginModuleInstance,
@@ -53,8 +53,7 @@ import {
     insideAnchorSpacing,
     isContinuous,
     isFiniteNumber,
-    itemContentInset,
-    itemStrokeDepth,
+    itemLabelInset,
     maxValue,
     measureLabelText,
     mergeDefaults,
@@ -161,8 +160,6 @@ interface BarNodeLabelDatum {
     fittedText?: NormalisedTextOrSegments;
     /** Reduced font size the text was fitted at; `undefined` when it renders at the configured size. */
     fittedFontSize?: number;
-    /** The room an inside label was fitted into, for a state drawing another stroke to re-fit it. */
-    itemRoom?: ItemLabelSource;
     // Mutable so the placement engine can retarget the label to a chosen candidate's anchor.
     x: number;
     y: number;
@@ -235,7 +232,10 @@ interface BarSeriesNodeDatumContext {
     readonly boxPadding: Required<PaddingOptions>;
     /** Per-side extent of the label's drawn box (padding + border stroke) folded into the collision footprint. */
     readonly labelBoxExtent: Required<PaddingOptions>;
+    /** The inset labels keep inside a bar drawn with the series stroke. */
     readonly itemPadding: number;
+    /** Whether an item styler can draw a bar with its own stroke, so its label keeps that bar's inset instead. */
+    readonly restingLabelStyles: boolean;
     readonly crisp: boolean;
     /** Half of `gap` when the series is stacked, else 0; every gap computation is behind a `> 0` check on this. */
     readonly halfGap: number;
@@ -844,10 +844,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             bboxBottom: yScale.convert(0n),
             boxPadding,
             labelBoxExtent: expandPlacementLabelBoxExtent(label),
-            itemPadding: itemContentInset(
-                this.options.itemPadding,
-                itemStrokeDepth(this.options.stroke, this.options.strokeWidth, false)
-            ),
+            itemPadding: itemLabelInset(this.options.itemPadding, this.options.stroke, this.options.strokeWidth),
+            restingLabelStyles: this.restingStyles.enabled,
             crisp:
                 dataAggregationFilter == null &&
                 (this.options.crisp ??
@@ -1221,6 +1219,15 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             }
             endOverhang = barEndOverhang(node, rect, isUpward, ctx.barAlongX, ctx.label.spacing);
         }
+        const itemPadding =
+            nodeLabelText != null && ctx.restingLabelStyles
+                ? this.restingStyles.labelInset(
+                      node,
+                      this.options.itemPadding,
+                      this.options.stroke,
+                      this.options.strokeWidth
+                  )
+                : ctx.itemPadding;
         if (nodeLabelText == null) {
             mutableNode.label = undefined;
         } else if (ctx.labelUsesCandidates) {
@@ -1247,7 +1254,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                 plotRegion: ctx.plotRegion,
                 fitted: ctx.labelFit != null,
                 text: nodeLabelText,
-                itemPadding: ctx.itemPadding,
+                itemPadding,
             });
             if (candidates.length === 0) {
                 // Every placement points into a stacked neighbour, so there is nowhere left to put a
@@ -1304,7 +1311,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                           !ctx.barAlongX,
                           spacing,
                           ctx.labelBoxExtent,
-                          ctx.itemPadding
+                          itemPadding
                       )
                     : undefined;
             // The first orientation is baked into `rotation`; an array resolves against the bar region
@@ -1323,7 +1330,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
                 isUpward,
                 isVertical: !ctx.barAlongX,
                 placement,
-                spacing: insideAnchorSpacing(placement ?? 'inside-center', spacing, ctx.itemPadding),
+                spacing: insideAnchorSpacing(placement ?? 'inside-center', spacing, itemPadding),
                 boxPadding: ctx.boxPadding,
                 rect,
                 rotation,
@@ -1971,29 +1978,38 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         return style;
     }
 
+    declare protected readonly restingStyles: RestingItemStyles<
+        BarNodeDatum,
+        Required<NormalisedBarSeriesStyle> & AgItemShadowStyle
+    >;
+
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<BarNodeDatum, BarShape>;
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const atRest = this.drawsAtRest(opts.isHighlight) ? this.restingStyles : undefined;
         const series = this;
 
         function applyDatumStyle(node: BarShape, datum: BarNodeDatum): void {
             if (!opts.datumSelection.isGarbage(node)) {
-                const highlightState = series.getHighlightState(highlightedDatum, opts.isHighlight, datum.datumIndex);
-                const selectionState = series.getDataSelectionState(datum.datumIndex);
-                const candidateState = series.getDataCandidacyState(datum.datumIndex);
-                datum.style = series.getItemStyle(
-                    datum.datumIndex,
-                    opts.isHighlight,
-                    highlightState,
-                    selectionState,
-                    candidateState
-                );
+                datum.style =
+                    atRest?.of(datum) ?? series.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
             }
         }
 
         opts.datumSelection.each(applyDatumStyle);
+    }
+
+    /** The style a bar is drawn with in the state the series' lookups answer. */
+    private datumStyle(datumIndex: number, isHighlight: boolean, highlightedDatum: HighlightNodeDatum | undefined) {
+        return this.getItemStyle(
+            datumIndex,
+            isHighlight,
+            this.getHighlightState(highlightedDatum, isHighlight, datumIndex),
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
     }
 
     protected override updateDatumNodes(opts: {
@@ -2064,12 +2080,11 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         opts.datumSelection.each(updateDatumNode);
     }
 
-    drawnItemStroke(
-        datum: BarNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedBarSeriesStyle | undefined {
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function barStyleAtRest({ datumIndex }: BarNodeDatum) {
+            return series.datumStyle(datumIndex, false, undefined);
+        };
     }
 
     getLabelObstacles() {
@@ -2169,8 +2184,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<BarNodeDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

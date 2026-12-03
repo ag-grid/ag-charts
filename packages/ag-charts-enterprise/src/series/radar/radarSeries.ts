@@ -495,7 +495,7 @@ export abstract class RadarSeries<
         stylerStyle
     ) => {
         const { stroke, strokeWidth, strokeOpacity } = stylerStyle;
-        datum.style = series.getMarkerStyle(
+        return series.getMarkerStyle(
             ctx.marker,
             datum,
             series.getDatumStylerProperties(datum.datum),
@@ -522,7 +522,7 @@ export abstract class RadarSeries<
                 ctx,
                 {
                     compute: RadarSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
+                    apply: _ModuleSupport.Series.cachedStyle,
                 }
             );
             return;

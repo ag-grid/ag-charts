@@ -11,6 +11,7 @@ import type {
     Path,
     Point,
     RequireOptional,
+    RestingItemStyles,
     SegmentedPath,
     Selection,
     Writeable,
@@ -65,7 +66,7 @@ import { AggregationManager } from '../aggregationManager';
 import { type BucketLookupFeature, BucketLookupManager } from '../bucketLookupFeature';
 import type { PickFocusInputs } from '../pickTypes';
 import { SeriesNodePickMode } from '../pickTypes';
-import type { MarkerStyleApply, MarkerStyleCompute } from '../series';
+import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions } from '../series';
 import { Series } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { markerDiameter } from '../seriesMarker';
@@ -162,6 +163,19 @@ type LineStylerCompute = MarkerStyleCompute<
     ReturnType<LineSeries['getStyle']>
 >;
 type LineStylerApply = MarkerStyleApply<
+    LineSeries,
+    LineStylerPassCtx,
+    LineNodeDatum,
+    ReturnType<LineSeries['getStyle']>
+>;
+
+type LineNoStylerPass = MarkerStylePassOptions<
+    LineSeries,
+    LineNoStylerPassCtx,
+    LineNodeDatum,
+    NormalisedSeriesMarkerStyle
+>;
+type LineStylerPass = MarkerStylePassOptions<
     LineSeries,
     LineStylerPassCtx,
     LineNodeDatum,
@@ -651,6 +665,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
                 existingNode.markerStrokeWidth = ctx.labelMarkerStrokeWidth;
                 existingNode.markerSize = undefined;
                 existingNode.markerRestyled = undefined;
+                existingNode.styledMarkerStrokeWidth = undefined;
                 existingNode.crossFilterSelected = scratch.crossFilterSelected;
             } else {
                 ctx.nodes.push({
@@ -982,7 +997,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             ...markerStyle,
             fill,
         };
-        datum.style = series.getMarkerStyle(
+        return series.getMarkerStyle(
             ctx.marker,
             datum,
             params,
@@ -992,51 +1007,75 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         );
     };
 
-    protected override updateDatumStyles(opts: {
-        datumSelection: Selection<LineNodeDatum, Marker<LineNodeDatum>>;
-        isHighlight: boolean;
-    }) {
+    /** How each marker is styled per state, without an itemStyler. */
+    private noStylerMarkerPass(isHighlight: boolean): { ctx: LineNoStylerPassCtx; opts: LineNoStylerPass } {
         const { hideWithSize0, selectedOnly } = this;
-        const { datumSelection, isHighlight } = opts;
         const { marker } = this.options;
+        return {
+            ctx: { marker, hideWithSize0, selectedOnly, isHighlight },
+            opts: {
+                compute: LineSeries.computeNoStylerMarkerStyle,
+                apply: Series.cachedStyle,
+                // The style differs between the datums cross-filtering hides and shows only for this combination.
+                keyExtra: hideWithSize0 && selectedOnly ? crossFilterHiddenKey : undefined,
+            },
+        };
+    }
 
-        if (marker.itemStyler == null) {
-            // No itemStyler: style is a pure function of (highlightState, selectionState).
-            this.runMarkerStylePass<LineNoStylerPassCtx, LineNodeDatum, NormalisedSeriesMarkerStyle, LineSeries>(
-                datumSelection,
-                isHighlight,
-                { marker, hideWithSize0, selectedOnly, isHighlight },
-                {
-                    compute: LineSeries.computeNoStylerMarkerStyle,
-                    apply: Series.assignCachedStyle,
-                    // The style differs between the datums cross-filtering hides and shows only for this combination.
-                    keyExtra: hideWithSize0 && selectedOnly ? crossFilterHiddenKey : undefined,
-                }
-            );
-            return;
-        }
-
+    /** How each marker is styled per datum under an itemStyler. */
+    private stylerMarkerPass(isHighlight: boolean): { ctx: LineStylerPassCtx; opts: LineStylerPass } {
+        const { hideWithSize0 } = this;
+        const { marker } = this.options;
         // Hoist resolveColumnById/getDomain out of the per-datum loop — they don't depend on datumIndex.
         const dataModel = this.dataModel!;
         const processedData = this.processedData!;
         const { xKey, yKey } = this.options;
-        const ctx: LineStylerPassCtx = {
-            marker,
-            hideWithSize0,
-            isHighlight,
-            xColumn: dataModel.resolveColumnById(this, 'xValue', processedData, 'object'),
-            yColumn: dataModel.resolveColumnById(this, 'yValueRaw', processedData, 'mixed-numeric'),
-            xDomain: dataModel.getDomain(this, 'xValue', 'key', processedData).domain,
-            yDomain: dataModel.getDomain(this, this.yCumulativeKey(processedData), 'value', processedData).domain,
-            xKey,
-            yKey,
+        return {
+            ctx: {
+                marker,
+                hideWithSize0,
+                isHighlight,
+                xColumn: dataModel.resolveColumnById(this, 'xValue', processedData, 'object'),
+                yColumn: dataModel.resolveColumnById(this, 'yValueRaw', processedData, 'mixed-numeric'),
+                xDomain: dataModel.getDomain(this, 'xValue', 'key', processedData).domain,
+                yDomain: dataModel.getDomain(this, this.yCumulativeKey(processedData), 'value', processedData).domain,
+                xKey,
+                yKey,
+            },
+            opts: LineSeries.stylerPass,
         };
-        this.runMarkerStylePass<LineStylerPassCtx, LineNodeDatum, ReturnType<LineSeries['getStyle']>, LineSeries>(
-            datumSelection,
-            isHighlight,
-            ctx,
-            { hoveredItemShadow: true, compute: LineSeries.computeStylerStyle, apply: LineSeries.applyStylerDatum }
-        );
+    }
+
+    private static readonly stylerPass: LineStylerPass = {
+        hoveredItemShadow: true,
+        compute: LineSeries.computeStylerStyle,
+        apply: LineSeries.applyStylerDatum,
+    };
+
+    declare protected readonly restingStyles: RestingItemStyles<LineNodeDatum, NormalisedSeriesMarkerStyle>;
+
+    protected override updateDatumStyles(opts: {
+        datumSelection: Selection<LineNodeDatum, Marker<LineNodeDatum>>;
+        isHighlight: boolean;
+    }) {
+        const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
+        if (this.options.marker.itemStyler == null) {
+            const { ctx, opts: passOpts } = this.noStylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
+        } else {
+            const { ctx, opts: passOpts } = this.stylerMarkerPass(isHighlight);
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, passOpts, atRest);
+        }
+    }
+
+    protected override itemStyleResolver() {
+        if (this.options.marker.itemStyler == null) {
+            const { ctx, opts } = this.noStylerMarkerPass(false);
+            return this.markerPassResolver(ctx, opts);
+        }
+        const { ctx, opts } = this.stylerMarkerPass(false);
+        return this.markerPassResolver(ctx, opts);
     }
 
     protected override getSeriesGlows() {
@@ -1115,7 +1154,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     }
 
     protected override labelMarkerStyle(datum: LineNodeDatum) {
-        const { style } = datum;
+        const style = this.restingStyles.of(datum.markerDatum ?? datum);
         // Labels keep the configured marker while it is hidden until selected, unless an itemStyler sized it.
         return style === HIDDEN_MARKER_STYLE && this.options.marker.itemStyler == null ? undefined : style;
     }
@@ -1126,10 +1165,6 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
 
     protected override get labelItemPadding() {
         return this.options.itemPadding;
-    }
-
-    protected override restingMarkerStyles() {
-        return this.contextNodeData?.styles;
     }
 
     protected override readLabelPoint(datum: LineNodeDatum): Point {
