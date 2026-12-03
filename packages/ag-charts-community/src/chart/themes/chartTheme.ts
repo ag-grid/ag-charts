@@ -313,6 +313,7 @@ export class ChartTheme {
             annotationTextboxTextColor: '#000',
             annotationTextboxBackgroundColor: '#fafafa',
             annotationTextboxBorderColor: '#ddd',
+            annotationTextboxBorderRadius: { $ref: 'borderRadius' },
             annotationDividerColor: '#181d1f',
             shadowFillOpacity: 0.5,
             captionLayoutStyle: 'block',

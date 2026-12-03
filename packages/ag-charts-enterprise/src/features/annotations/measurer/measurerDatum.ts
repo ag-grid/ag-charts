@@ -16,6 +16,7 @@ import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annota
 import { type StartEndDatum, createStartEndDatum } from '../datum/startEndDatum';
 
 export interface MeasurerStatisticsDatum extends FontFields, FillFields, StrokeFields {
+    cornerRadius?: number;
     divider: StrokeFields;
 }
 

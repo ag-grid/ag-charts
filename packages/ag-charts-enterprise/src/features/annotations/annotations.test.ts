@@ -148,6 +148,23 @@ describe('Annotations', () => {
             expect(quickDatePriceRange.up.fill).toBe(annotationColor);
         });
 
+        it.each([
+            ['the default theme', 'ag-default', 4],
+            ['the Opal theme', 'ag-opal', 0],
+            ['a `borderRadius` theme parameter', { params: { borderRadius: 8 } }, 8],
+        ] as const)('resolves the statistics corner radius of the measurers from %s', async (_name, theme, radius) => {
+            const themes = await resolveAnnotationThemes(theme);
+            const { up, down } = themes['quick-date-price-range'];
+            const resolved = [
+                themes['date-range'].statistics,
+                themes['price-range'].statistics,
+                themes['date-price-range'].statistics,
+                up.statistics,
+                down.statistics,
+            ].map((statistics) => statistics.cornerRadius);
+            expect(resolved).toEqual(Array(5).fill(radius));
+        });
+
         it('replaces the default fibonacci strokes with a theme override', async () => {
             const strokes = ['red', 'green'];
             const themes = await resolveAnnotationThemes({
