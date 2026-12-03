@@ -129,6 +129,7 @@ const annotationChannelMiddleDefs: OptionsDefs<AgChannelAnnotationMiddle> = {
 };
 
 const annotationMeasurerStatisticsOptionsDefs: OptionsDefs<AgMeasurerAnnotationStatistics> = {
+    cornerRadius: positiveNumber,
     divider: strokeOptionsDef,
     ...fillOptionsDef,
     ...strokeOptionsDef,

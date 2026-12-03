@@ -3,7 +3,13 @@ import type { AgChartAllThemeParams, AgChartPrivateThemeParams, AgChartTheme, Wi
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
-import { OPAL_THEME_PARAMETERS, SEPARATOR_PRIMARY, mixHexColors, withOpalTheme } from './opalThemeOverrides';
+import {
+    FIBONACCI_STROKES_DARK,
+    OPAL_PRIVATE_THEME_PARAMETERS,
+    OPAL_THEME_PARAMETERS,
+    mixHexColors,
+    withOpalTheme,
+} from './opalThemeOverrides';
 
 const OPAL_DARK_BACKGROUND = '#000';
 const OPAL_DARK_FOREGROUND = '#fff';
@@ -36,7 +42,11 @@ const OPAL_DARK_STROKES = {
 
 export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(withOpalTheme(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES), presetName, moduleRegistry);
+        super(
+            withOpalTheme(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES, FIBONACCI_STROKES_DARK),
+            presetName,
+            moduleRegistry
+        );
     }
 
     override getDefaultColors() {
@@ -62,9 +72,7 @@ export class OpalDark extends DarkTheme {
     protected override getPrivateParameters(): Required<WithThemeParams<AgChartPrivateThemeParams>> {
         return {
             ...super.getPrivateParameters(),
-            annotationHandleColor: { $ref: 'backgroundColor' },
-            annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
-            annotationTextboxBorderColor: SEPARATOR_PRIMARY,
+            ...OPAL_PRIVATE_THEME_PARAMETERS,
         };
     }
 
