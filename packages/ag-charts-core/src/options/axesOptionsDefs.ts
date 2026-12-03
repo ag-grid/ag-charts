@@ -378,11 +378,11 @@ export const cartesianAxisOptionsDefs: OptionsDefs<
     position: union('top', 'right', 'bottom', 'left'),
     thickness: positiveNumber,
     maxThicknessRatio: ratio,
-    spacing: positiveNumber,
     listeners: {
         click: callback,
         doubleClick: callback,
     },
+    ...undocumentedDefs({ spacing: positiveNumber }),
 };
 
 export const cartesianAxisBandHighlightOptions: OptionsDefs<AgBandHighlightOptions> = {

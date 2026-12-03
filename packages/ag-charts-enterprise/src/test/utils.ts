@@ -1,4 +1,10 @@
-import { type AgChartInstance, type AgChartOptions, AgCharts, type AgGaugeOptions } from 'ag-charts-community';
+import {
+    type AgCartesianAxisOptions,
+    type AgChartInstance,
+    type AgChartOptions,
+    AgCharts,
+    type AgGaugeOptions,
+} from 'ag-charts-community';
 import {
     type ChartOrProxy,
     type PhasedPropertyExpectation,
@@ -16,6 +22,7 @@ import {
 import { Group, Rect, Shape } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
+import type { InsetNumberAxisOptions } from '../axes/inset-number/insetNumberAxisTypes';
 import { DEFAULT_CONTEXT_MENU_CLASS } from '../features/context-menu/contextMenuStyles';
 import { HeatmapCellBatch } from '../series/heatmap/heatmapCellBatch';
 import { setupEnterpriseModules } from '../setup';
@@ -376,3 +383,8 @@ export const HIERARCHY_SHADOW_DATA = [
         ],
     },
 ];
+
+/** An `inset-number` axis typed as a public axis option, which the axis is not. */
+export function insetNumberAxis(options: InsetNumberAxisOptions): AgCartesianAxisOptions {
+    return options as unknown as AgCartesianAxisOptions;
+}

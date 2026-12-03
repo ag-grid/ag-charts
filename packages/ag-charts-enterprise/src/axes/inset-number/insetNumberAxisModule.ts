@@ -1,8 +1,7 @@
-import { type AgInsetNumberAxisOptions, CartesianChartModule, VERSION, _ModuleSupport } from 'ag-charts-community';
+import { CartesianChartModule, VERSION, _ModuleSupport } from 'ag-charts-community';
 import {
     type AxisModuleDefinition,
     type DynamicContext,
-    type NormalisedInsetNumberAxisOptions,
     type WithoutCrossLineOptions,
     cartesianAxisLabelFitThemeTemplate,
     cartesianAxisThemeOptionsDefs,
@@ -16,9 +15,10 @@ import { AxisInteractionModule } from '../../features/axis-interaction/axisInter
 import { BackgroundRegionsModule } from '../../features/background-regions/backgroundRegionsModule';
 import { InsetNumberAxis } from './insetNumberAxis';
 import { insetNumberAxisOptionsDefs } from './insetNumberAxisOptionsDefs';
+import type { InsetNumberAxisOptions, NormalisedInsetNumberAxisOptions } from './insetNumberAxisTypes';
 
 export const InsetNumberAxisModule: AxisModuleDefinition<
-    WithoutCrossLineOptions<AgInsetNumberAxisOptions>,
+    WithoutCrossLineOptions<InsetNumberAxisOptions>,
     InsetNumberAxis
 > = {
     type: 'axis',

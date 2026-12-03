@@ -9,7 +9,6 @@ import type {
     AgCartesianChartOptions,
     AgChartSyncOptions,
     AgHlcSeriesOptions,
-    AgInsetNumberAxisOptions,
     AgLastPriceLineOptions,
     AgLineSeriesOptions,
     AgNavigatorOptions,
@@ -26,6 +25,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
+import type { InsetNumberAxisOptions } from '../../axes/inset-number/insetNumberAxisTypes';
 import {
     createTotalSegmentAxisOptions,
     createVolumeProfileAxis,
@@ -317,8 +317,8 @@ function createPriceAxis(volumeProfile: AgVolumeProfileOptions | undefined, tick
         [PRICE_AXIS_KEY]: {
             type: 'number',
             position: 'right',
-            spacing: 0,
-            // Spread in, as the axis's `tickSize` is outside the public axis types.
+            // Spread in, as the axis's `spacing` and `tickSize` are outside the public axis types.
+            ...{ spacing: 0 },
             ...(tickSize == null ? undefined : { tickSize }),
             ...createTotalSegmentAxisOptions(
                 volumeProfile?.totalSegment,
@@ -343,7 +343,7 @@ function createDateAxis() {
     };
 }
 
-function createVolumeAxis(volume: boolean): Record<string, AgInsetNumberAxisOptions> {
+function createVolumeAxis(volume: boolean): Record<string, InsetNumberAxisOptions> {
     if (!volume) return {};
 
     return {
@@ -351,7 +351,7 @@ function createVolumeAxis(volume: boolean): Record<string, AgInsetNumberAxisOpti
             type: 'inset-number',
             position: 'left',
             lengthRatio: 0.2,
-        } satisfies AgInsetNumberAxisOptions,
+        } satisfies InsetNumberAxisOptions,
     };
 }
 

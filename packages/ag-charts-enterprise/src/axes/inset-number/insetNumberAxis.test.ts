@@ -17,7 +17,7 @@ import {
 } from 'ag-charts-community-test';
 import type { Rect } from 'ag-charts-core';
 
-import { createEnterpriseChart, itemNodes } from '../../test/utils';
+import { createEnterpriseChart, insetNumberAxis, itemNodes } from '../../test/utils';
 
 interface CrosshairFormatterParams {
     source: string;
@@ -54,7 +54,7 @@ describe('InsetNumberAxis', () => {
         axes: {
             x: { type: 'category', position: 'bottom' },
             y: { type: 'number', position: 'right' },
-            yVolume: { type: 'inset-number', position: 'left', lengthRatio: 0.25, ...yVolume },
+            yVolume: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.25, ...yVolume }),
         },
     });
 
@@ -62,7 +62,7 @@ describe('InsetNumberAxis', () => {
         data: DATA,
         series: [{ type: 'scatter', xKey: 'price', yKey: 'volume' }],
         axes: {
-            x: { type: 'inset-number', position: 'bottom', lengthRatio: 0.5, ...x },
+            x: insetNumberAxis({ type: 'inset-number', position: 'bottom', lengthRatio: 0.5, ...x }),
             y: { type: 'number', position: 'left' },
         },
     });
@@ -110,21 +110,21 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'category', position: 'bottom' },
                 y: { type: 'number', position: 'left' },
-                yBottom: {
+                yBottom: insetNumberAxis({
                     type: 'inset-number',
                     position: 'left',
                     lengthRatio: 0.3,
                     ...shownInsetAxis('Bottom'),
                     crossLines: [{ type: 'range', range: [9, 11] }],
-                },
-                yTop: {
+                }),
+                yTop: insetNumberAxis({
                     type: 'inset-number',
                     position: 'left',
                     lengthRatio: 0.3,
                     reverse: true,
                     max: 6,
                     ...shownInsetAxis('Top'),
-                },
+                }),
             },
         });
 
@@ -140,15 +140,15 @@ describe('InsetNumberAxis', () => {
             ],
             axes: {
                 y: { type: 'category', position: 'left' },
-                xStart: { type: 'inset-number', position: 'bottom', lengthRatio: 0.5, ...shownInsetAxis('Start') },
-                xEnd: {
+                xStart: insetNumberAxis({ type: 'inset-number', position: 'bottom', lengthRatio: 0.5, ...shownInsetAxis('Start') }),
+                xEnd: insetNumberAxis({
                     type: 'inset-number',
                     position: 'bottom',
                     lengthRatio: 0.5,
                     reverse: true,
                     max: 6,
                     ...shownInsetAxis('End'),
-                },
+                }),
             },
         });
 
@@ -182,7 +182,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'category', position: 'bottom' },
                 y: { type: 'number', position: 'right' },
-                xProfile: { type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true },
+                xProfile: insetNumberAxis({ type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true }),
             },
         });
 
@@ -218,7 +218,7 @@ describe('InsetNumberAxis', () => {
             series: [{ type: 'histogram', xKey: 'price', yKey: 'volume' }],
             axes: {
                 x: { type: 'number', position: 'bottom' },
-                y: { type: 'inset-number', position: 'left', lengthRatio: 0.5 },
+                y: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.5 }),
             },
         });
         expect(itemNodes<Rect>(chart).length).toBeGreaterThan(0);
@@ -241,7 +241,7 @@ describe('InsetNumberAxis', () => {
                 axes: {
                     x: { type: 'category', position: 'bottom' },
                     y: { type: 'number', position: 'right', nice: false, crosshair: { enabled: true } },
-                    xProfile: { type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true },
+                    xProfile: insetNumberAxis({ type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true }),
                 },
                 ...extra,
             }) as AgCartesianChartOptions;
@@ -310,7 +310,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'category', position: 'bottom' },
                 y: { type: 'log', position: 'right', nice: false, min: 19, max: 33 },
-                xProfile: { type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true },
+                xProfile: insetNumberAxis({ type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true }),
             },
         });
 
@@ -334,7 +334,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'time', position: 'bottom' },
                 y: { type: 'number', position: 'right' },
-                yVolume: { type: 'inset-number', position: 'left', lengthRatio: 0.25 },
+                yVolume: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.25 }),
             },
         });
 
@@ -348,7 +348,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'number', position: 'bottom' },
                 y: inset
-                    ? { type: 'inset-number', position: 'left', max: 30, lengthRatio: 0.5 }
+                    ? insetNumberAxis({ type: 'inset-number', position: 'left', max: 30, lengthRatio: 0.5 })
                     : { type: 'number', position: 'left', max: 30, nice: false },
             },
         });
@@ -369,7 +369,7 @@ describe('InsetNumberAxis', () => {
             series: [{ type: 'line', xKey: 'price', yKey: 'volume', marker: { size: 40 } }],
             axes: {
                 x: inset
-                    ? { type: 'inset-number', position: 'bottom', lengthRatio: 1 }
+                    ? insetNumberAxis({ type: 'inset-number', position: 'bottom', lengthRatio: 1 })
                     : {
                           type: 'number',
                           position: 'bottom',
@@ -394,7 +394,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'category', position: 'bottom' },
                 y: { type: 'number', position: 'right' },
-                yVolume: { type: 'inset-number', position: 'left', lengthRatio: 0.25, max: 10 },
+                yVolume: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.25, max: 10 }),
             },
         });
 
@@ -417,7 +417,7 @@ describe('InsetNumberAxis', () => {
             axes: {
                 x: { type: 'category', position: 'bottom' },
                 y: { type: 'number', position: 'right' },
-                yVolume: { type: 'inset-number', position: 'left', lengthRatio: 0.25 },
+                yVolume: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.25 }),
             },
         });
 
@@ -446,7 +446,7 @@ describe('InsetNumberAxis', () => {
                 ],
                 axes: {
                     x: { type: 'category', position: 'bottom' },
-                    yVolume: { type: 'inset-number', position: 'left', lengthRatio: 0.25, max: 10 },
+                    yVolume: insetNumberAxis({ type: 'inset-number', position: 'left', lengthRatio: 0.25, max: 10 }),
                 },
             });
             chart = created;

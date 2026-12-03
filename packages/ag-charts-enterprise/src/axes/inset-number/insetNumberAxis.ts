@@ -1,5 +1,5 @@
 import { _ModuleSupport } from 'ag-charts-community';
-import type { AxisID, DomainWithMetadata, DynamicContext, NormalisedInsetNumberAxisOptions } from 'ag-charts-core';
+import type { AxisID, DomainWithMetadata, DynamicContext } from 'ag-charts-core';
 import {
     LinearScale,
     normaliseNumberAxisDomain,
@@ -7,6 +7,8 @@ import {
     numberAxisVisibleDomain,
 } from 'ag-charts-core';
 import type { AgNumericValue, FormatterParams } from 'ag-charts-types';
+
+import type { NormalisedInsetNumberAxisOptions } from './insetNumberAxisTypes';
 
 export class InsetNumberAxis extends _ModuleSupport.CartesianAxis<
     LinearScale,
