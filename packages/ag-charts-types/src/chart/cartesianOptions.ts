@@ -78,6 +78,12 @@ export interface AgBaseCartesianAxisOptions<
     crosshair?: AgCrosshairOptions<CrosshairLabelType>;
     /** A map of event names to event listeners. */
     listeners?: AgAxisListeners<TContext>;
+    /**
+     * The accessible name of the axis tick labels, announced by screen readers when keyboard focus enters them.
+     * The tick labels take keyboard focus when the axis has a `click` listener or the chart an `axisClick` listener.
+     * When not set, the axis title text is used.
+     */
+    ariaLabel?: string;
 }
 
 export interface AgCartesianAxisCrossAt {
@@ -622,7 +628,7 @@ export type AgContinuousCartesianAxesTheme<TContext = ContextDefault> = Pick<
     'number' | 'log' | 'time'
 >;
 
-type ThemeOmittedAxisOptions = 'type' | 'crossLines';
+type ThemeOmittedAxisOptions = 'type' | 'crossLines' | 'ariaLabel';
 
 export interface AgNumberAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions, TContext = ContextDefault>
     extends

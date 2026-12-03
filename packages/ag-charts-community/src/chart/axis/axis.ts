@@ -1503,6 +1503,7 @@ export abstract class Axis<
             pickBand: (point) => this.pickBand(point),
             measureBand: (value) => this.measureBand(value),
             getA11YTickData: () => this.getA11YTickData(),
+            getA11YTickListLabel: () => this.getA11YTickListLabel(),
         };
     }
 
@@ -1643,6 +1644,10 @@ export abstract class Axis<
 
     /** Canvas bounds of the axis title at its laid-out position, if the axis shows one. */
     protected getA11YTitleBounds(): BBox | undefined {
+        return undefined;
+    }
+
+    protected getA11YTickListLabel(): string | undefined {
         return undefined;
     }
 

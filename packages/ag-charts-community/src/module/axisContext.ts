@@ -151,6 +151,7 @@ export interface AxisContext {
     pickBand(point: Point): AxisBandDatum | undefined;
     measureBand(value: string): AxisBandMeasurement | undefined;
     getA11YTickData(): AxisA11YTickData[];
+    getA11YTickListLabel(): string | undefined;
     /** Defined only on polar axes; cartesian axes leave it undefined. */
     getPolarLayout?(): PolarAxisLayout;
 }

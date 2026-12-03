@@ -34,6 +34,13 @@ function getTickButtons(chart: AgChartInstance, axisId: string) {
     return [...axisWidget.acquireInteractions().tickButtons.iterateChildren()];
 }
 
+function getTickList(chart: AgChartInstance, axisId: string) {
+    return getWidgets(chart)
+        .acquireAxisWidget(axisId as any)
+        .acquireInteractions()
+        .tickButtons.getElement();
+}
+
 function getA11YTickData(chart: AgChartInstance, axisId: string) {
     return deproxy(chart)
         .ctx.axisManager.getAxisIdContext(axisId as any)!
@@ -350,6 +357,58 @@ describe('AxisInteraction keyboard navigation', () => {
         await chart.update(prepareEnterpriseTestOptions(withY2));
         await waitForChartStability(chart);
         expect(countText('Y2TITLE')).toBe(1);
+    });
+
+    const onClick = { click: () => {} };
+    test.each([
+        { name: 'ariaLabel over the title', x: { ariaLabel: 'Months', title: { text: 'Title' } }, expected: 'Months' },
+        { name: 'the title without an ariaLabel', x: { title: { text: 'Title' } }, expected: 'Title' },
+        {
+            name: 'the formatted title',
+            x: { title: { text: 'Title', formatter: () => 'Formatted' } },
+            expected: 'Formatted',
+        },
+        { name: 'the title for an empty ariaLabel', x: { ariaLabel: '', title: { text: 'Title' } }, expected: 'Title' },
+        { name: 'no name without an ariaLabel or title', x: {}, expected: null },
+        { name: 'no name for a disabled title', x: { title: { enabled: false, text: 'Title' } }, expected: null },
+        {
+            name: 'no name without a click listener',
+            x: { ariaLabel: 'Months', listeners: { doubleClick: () => {} } },
+            expected: null,
+        },
+    ])('names the tick-label list with $name', async ({ x, expected }) => {
+        await createChart({
+            data: DATA,
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            axes: {
+                x: { type: 'number', position: 'bottom', listeners: onClick, ...x },
+                y: { type: 'number', position: 'left', listeners: onClick },
+            },
+        });
+
+        const list = getTickList(chart, 'x');
+        expect(list.getAttribute('role')).toBe('list');
+        expect(list.getAttribute('aria-label')).toBe(expected);
+    });
+
+    test('updates the tick-label list name when the ariaLabel changes', async () => {
+        const options = (ariaLabel?: string): AgCartesianChartOptions => ({
+            data: DATA,
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            axes: {
+                x: { type: 'number', position: 'bottom', title: { text: 'Title' }, ariaLabel, listeners: onClick },
+                y: { type: 'number', position: 'left' },
+            },
+        });
+        const getName = () => getTickList(chart, 'x').getAttribute('aria-label');
+
+        await createChart(options('Months'));
+        expect(getName()).toBe('Months');
+
+        await chart.update(prepareEnterpriseTestOptions(options()));
+        await waitForChartStability(chart);
+        // Updates in quick succession defer the tick-list refresh until the burst ends.
+        await vi.waitFor(() => expect(getName()).toBe('Title'));
     });
 });
 
