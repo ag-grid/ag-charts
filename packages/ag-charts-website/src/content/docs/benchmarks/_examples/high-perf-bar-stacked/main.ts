@@ -56,9 +56,11 @@ const HOVER_POSITIONS = 20;
 // Each x key appears twice, so a group holds two datums per series and the stack total lookup can't assume one each.
 const DUPLICATE_KEY_POINTS = 100_000;
 
+// `gap` is undocumented, so the series option types leave it out; typing it as `object` keeps the spread typed.
+const gapOption: object = { gap: GAP };
 const withGap = (source: AgCartesianChartOptions): AgCartesianChartOptions => ({
     ...source,
-    series: source.series!.map((series) => ({ ...series, gap: GAP }) as typeof series),
+    series: source.series!.map((series) => ({ ...series, ...gapOption })),
 });
 const gapOptions = withGap(options);
 const unaggregatedOptions: AgCartesianChartOptions = { ...options, data: data.slice(0, UNAGGREGATED_POINTS) };

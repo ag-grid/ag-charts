@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgBarSeriesOptions, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-types';
+import type {
+    AgBarSeriesOptions,
+    AgBarSeriesThemeableOptions,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-types';
 
 import {
     getBarSeriesContextNodeData,
@@ -171,11 +176,10 @@ describe('bar series gap', () => {
                         stacked: true,
                         fill,
                         fillOpacity: 1,
-                        gap,
                         strokeWidth: 0,
                         normalizedTo,
                     },
-                    { yFilterKey: filter }
+                    { yFilterKey: filter, gap }
                 )
             ),
         } as AgCartesianChartOptions;
@@ -498,7 +502,19 @@ describe('bar series gap', () => {
         const themed = (gaps: (number | undefined)[], themeGap?: number) =>
             stackOptions({
                 gaps,
-                theme: themeGap == null ? undefined : { overrides: { bar: { series: { gap: themeGap } } } },
+                theme:
+                    themeGap == null
+                        ? undefined
+                        : {
+                              overrides: {
+                                  bar: {
+                                      series: withUndocumentedOptions<AgBarSeriesThemeableOptions>(
+                                          {},
+                                          { gap: themeGap }
+                                      ),
+                                  },
+                              },
+                          },
             });
 
         it('AC1: gap set in a theme separates stacked segments', async () => {
