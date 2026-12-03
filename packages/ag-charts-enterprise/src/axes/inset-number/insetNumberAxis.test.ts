@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type { AgCartesianChartOptions, AgChartInstance, AgChartTheme } from 'ag-charts-community';
 import {
     clickAction,
     compareImageSnapshot,
@@ -537,8 +537,8 @@ describe('InsetNumberAxis', () => {
         chart = await createEnterpriseChart({
             ...volumeOptions({}),
             theme: {
-                overrides: { common: { axes: { 'inset-number': { nice: true }, 'inset-numbr': {} } as object } },
-            },
+                overrides: { common: { axes: { 'inset-number': { nice: true }, 'inset-numbr': {} } } },
+            } as AgChartTheme,
         });
 
         expectWarningsCalls().toMatchInlineSnapshot(`
