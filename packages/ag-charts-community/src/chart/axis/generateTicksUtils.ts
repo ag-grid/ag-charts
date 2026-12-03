@@ -414,6 +414,16 @@ export function droppedLabelChars(ticks: TickDatum[]): number {
     return dropped;
 }
 
+/** Whether fitting hid every label, leaving the axis with nothing to show. */
+export function fitHidesEveryLabel(ticks: TickDatum[]): boolean {
+    let hidden = false;
+    for (const { tickLabel, fitSource } of ticks) {
+        if (toPlainText(tickLabel) !== '') return false;
+        hidden ||= fitSource != null && toPlainText(fitSource) !== '';
+    }
+    return hidden;
+}
+
 /** The label engine's fit policy for an axis label bounded to `maxWidth` by `maxHeight`. */
 function labelFitPolicy(
     label: { wrapping?: TextWrap; truncate?: boolean; minimumFontSize?: number },
