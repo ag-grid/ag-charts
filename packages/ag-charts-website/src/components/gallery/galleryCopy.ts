@@ -139,7 +139,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Area Chart With Labels Example',
         description:
             'An area chart built with AG Charts showing a cumulative total over time, with a three-stop gradient fill and series labels shown only at chosen milestone points. Explore the live example.',
-        intro: 'This example shows an [area chart](/r/area-series/) built with AG Charts, tracking a growing total over time. A [three-stop gradient fill](/r/fills/#gradients) fades the area from the axis upwards, and [series labels](/r/series-labels/#styling) are enabled with a formatter that [prints a value only at chosen milestone points](/r/series-labels/#hiding-labels) rather than at every one.',
+        intro: 'This example shows an [area chart](/r/area-series/) built with AG Charts, tracking a growing total over time. A [three-stop gradient fill](/r/fills-strokes/#gradients) fades the area from the axis upwards, and [series labels](/r/series-labels/#styling) are enabled with a formatter that [prints a value only at chosen milestone points](/r/series-labels/#hiding-labels) rather than at every one.',
     },
     'stacked-area': {
         title: 'Stacked Area Chart Example - JavaScript Data Visualization | AG Charts',
@@ -160,7 +160,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: '100% Stacked Area Chart Example',
         description:
             "A 100% stacked area chart built with AG Charts, showing how each category's share of the total shifts over time, with pattern fills separating two series. Explore the live example.",
-        intro: 'This example shows a [100% stacked area chart](/r/area-series/#normalized-area-series) built with AG Charts, showing how the composition of a total shifts over time by normalising all seven series to 100% at every date. [Pattern fills](/r/fills/#patterns) set two series apart from the solid ones, [percentage axis labels](/r/axes-labels/#format) read as shares, and a [dashed crosshair](/r/axes-crosshairs/#styles) tracks the pointer along the time axis.',
+        intro: 'This example shows a [100% stacked area chart](/r/area-series/#normalized-area-series) built with AG Charts, showing how the composition of a total shifts over time by normalising all seven series to 100% at every date. [Pattern fills](/r/fills-strokes/#patterns) set two series apart from the solid ones, [percentage axis labels](/r/axes-labels/#format) read as shares, and a [dashed crosshair](/r/axes-crosshairs/#styles) tracks the pointer along the time axis.',
     },
     'area-with-negative-values': {
         title: 'Area Chart With Negative Values Example - JavaScript | AG Charts',
@@ -241,21 +241,21 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Bubble Chart With Images Example',
         description:
             'An interactive bubble chart built with AG Charts, filling each bubble with its own image through an item styler, with labels and custom axis notation. Explore the live example.',
-        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, where each bubble is filled with its own picture: an [item styler](/r/stylers/#item-stylers) returns a per-datum [image fill](/r/fills/#images), so the mark itself identifies the record. [Labels](/r/bubble-series/#labels) name each bubble, [bubble size](/r/bubble-series/#size) carries a third variable, and [property formatters](/r/formatters/#property-formatters) print the axes in custom notation.',
+        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, where each bubble is filled with its own picture: an [item styler](/r/stylers/#item-stylers) returns a per-datum [image fill](/r/fills-strokes/#images), so the mark itself identifies the record. [Labels](/r/bubble-series/#labels) name each bubble, [bubble size](/r/bubble-series/#size) carries a third variable, and [property formatters](/r/formatters/#property-formatters) print the axes in custom notation.',
     },
     'bubble-with-patterns': {
         title: 'Bubble Chart With Patterns Example - JavaScript | AG Charts',
         h1: 'Bubble Chart With Patterns Example',
         description:
             'An interactive bubble chart built with AG Charts, giving each of five series a distinct stock pattern fill so they stay distinguishable without a legend lookup. Explore the live example.',
-        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, distinguishing five series by texture rather than colour alone: each takes a different [pattern fill](/r/fills/#patterns) from the stock set, which keeps the series separable in print and for colour-blind readers. Position carries two variables and [bubble size](/r/bubble-series/#size) a third.',
+        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, distinguishing five series by texture rather than colour alone: each takes a different [pattern fill](/r/fills-strokes/#patterns) from the stock set, which keeps the series separable in print and for colour-blind readers. Position carries two variables and [bubble size](/r/bubble-series/#size) a third.',
     },
     'bubble-with-custom-svg-patterns': {
         title: 'Bubble Chart With Custom SVG Patterns Example | AG Charts',
         h1: 'Bubble Chart With Custom SVG Patterns Example',
         description:
             'An interactive bubble chart built with AG Charts, filling bubbles with a pattern built from a custom SVG path rather than one of the predefined shapes. Explore the live example.',
-        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, filling its bubbles with a [pattern fill](/r/fills/#patterns) built from a [custom SVG path](/r/fills/#path) rather than one of the predefined shapes, so the texture itself carries meaning. Position maps two variables, [bubble size](/r/bubble-series/#size) a third, and a [fixed tick step](/r/axes-intervals/#step) keeps both axes evenly divided.',
+        intro: 'This example shows a [bubble chart](/r/bubble-series/) built with AG Charts, filling its bubbles with a [pattern fill](/r/fills-strokes/#patterns) built from a [custom SVG path](/r/fills-strokes/#path) rather than one of the predefined shapes, so the texture itself carries meaning. Position maps two variables, [bubble size](/r/bubble-series/#size) a third, and a [fixed tick step](/r/axes-intervals/#step) keeps both axes evenly divided.',
     },
     'bubble-with-custom-markers': {
         title: 'Bubble Chart With Custom Markers Example - JavaScript | AG Charts',
@@ -421,7 +421,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Histogram Chart With Specified Bins Example',
         description:
             'A histogram chart built with AG Charts replacing automatic binning with explicit boundaries, giving one series per band so each can be named and styled. Explore the live example.',
-        intro: 'This example shows a [histogram chart](/r/histogram-series/) built with AG Charts, replacing automatic binning with [explicit bin boundaries](/r/histogram-series/#bin-customisation) so each band matches a meaningful cut-off rather than an even division. One series covers each band, which lets every band be named in the legend and styled in its own right, with [area plot](/r/histogram-series/#reference-AgHistogramSeriesOptions-areaPlot) showing frequency density across unevenly sized bands, [pattern fills](/r/fills/#patterns) on some series and a [floating legend](/r/legend/#floating).',
+        intro: 'This example shows a [histogram chart](/r/histogram-series/) built with AG Charts, replacing automatic binning with [explicit bin boundaries](/r/histogram-series/#bin-customisation) so each band matches a meaningful cut-off rather than an even division. One series covers each band, which lets every band be named in the legend and styled in its own right, with [area plot](/r/histogram-series/#reference-AgHistogramSeriesOptions-areaPlot) showing frequency density across unevenly sized bands, [pattern fills](/r/fills-strokes/#patterns) on some series and a [floating legend](/r/legend/#floating).',
     },
     'histogram-with-missing-bins': {
         title: 'Histogram Chart With Missing Bins Example | AG Charts',
@@ -676,7 +676,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Radial Bar Chart Example',
         description:
             "An interactive radial bar chart built with AG Charts, curving each category's bar around a partial sweep so long bars fit a compact square. Explore the live example.",
-        intro: "This example shows a [radial bar chart](/r/radial-bar-series/) built with AG Charts, curving one bar per category around the centre so a set of long bars fits a compact, square space. A partial [axis angle](/r/radial-bar-series/#axis-angles) stops the sweep short of a full circle to keep the bars comparable, a [gradient fill](/r/fills/#gradients) runs along each bar's length, a [global formatter](/r/formatters/#global-formatter) renders values as a currency, and a [custom tooltip](/r/tooltips/#modifying-content) reads each bar.",
+        intro: "This example shows a [radial bar chart](/r/radial-bar-series/) built with AG Charts, curving one bar per category around the centre so a set of long bars fits a compact, square space. A partial [axis angle](/r/radial-bar-series/#axis-angles) stops the sweep short of a full circle to keep the bars comparable, a [gradient fill](/r/fills-strokes/#gradients) runs along each bar's length, a [global formatter](/r/formatters/#global-formatter) renders values as a currency, and a [custom tooltip](/r/tooltips/#modifying-content) reads each bar.",
     },
     'stacked-radial-bar': {
         title: 'Stacked Radial Bar Chart Example - JavaScript | AG Charts',
