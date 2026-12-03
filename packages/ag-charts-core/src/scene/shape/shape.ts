@@ -43,7 +43,7 @@ import { RadialGradient } from '../gradient/radialGradient';
 import { getColorStops } from '../gradient/stops';
 import { Image } from '../image/image';
 import type { MatrixFrame } from '../matrix';
-import { Node, type NodeOptions } from '../node';
+import { Node } from '../node';
 import { Pattern } from '../pattern/pattern';
 import { STROKE_ONLY_PATTERNS } from '../pattern/patterns';
 import {
@@ -271,13 +271,6 @@ export type ShapeColor = CssColor | AgSolidColor | ShapeGradientColor | AgPatter
 type SvgAttributes = StrokeOptions & ResolvedLineDashOptions;
 
 export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
-    constructor(options?: NodeOptions) {
-        super(options);
-        // OPTIMIZATION: set without their setters, as a new shape is already dirty and a chart can make many thousands.
-        this.__styleOpacity = 1;
-        this.__glowOnly = false;
-    }
-
     @DeclaredSceneChangeDetection()
     drawingMode: AgDrawingMode = 'overlay';
     declare __drawingMode: AgDrawingMode; // optimised field accessor
@@ -288,7 +281,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
 
     /** The item's `opacity` that is folded into `fillOpacity` and `strokeOpacity`, which a glow or shadow at its own strength follows. */
     @DeclaredSceneChangeDetection()
-    styleOpacity!: number;
+    styleOpacity: number = 1;
     declare __styleOpacity: number; // optimised field accessor
 
     @DeclaredSceneChangeDetection()
@@ -528,7 +521,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
 
     /** Whether the shape only casts its {@link fillGlow}, and paints nothing: the glow of an item that is drawn elsewhere. */
     @DeclaredSceneChangeDetection()
-    glowOnly!: boolean;
+    glowOnly: boolean = false;
     declare __glowOnly: boolean; // optimised field accessor
 
     @DeclaredSceneChangeDetection({ changeCb: (s: Shape) => s.onShadowModeChange() })
