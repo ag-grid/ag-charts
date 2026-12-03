@@ -5,8 +5,8 @@ import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
 import {
     FIBONACCI_STROKES_DARK,
+    OPAL_PRIVATE_THEME_PARAMETERS,
     OPAL_THEME_PARAMETERS,
-    SEPARATOR_PRIMARY,
     mixHexColors,
     withOpalTheme,
 } from './opalThemeOverrides';
@@ -72,9 +72,7 @@ export class OpalDark extends DarkTheme {
     protected override getPrivateParameters(): Required<WithThemeParams<AgChartPrivateThemeParams>> {
         return {
             ...super.getPrivateParameters(),
-            annotationHandleColor: { $ref: 'backgroundColor' },
-            annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
-            annotationTextboxBorderColor: SEPARATOR_PRIMARY,
+            ...OPAL_PRIVATE_THEME_PARAMETERS,
         };
     }
 

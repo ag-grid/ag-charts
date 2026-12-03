@@ -1,8 +1,10 @@
 import {
+    CARTESIAN_AXIS_TYPE,
     Color,
     FILL_GRADIENT_LINEAR_KEYED_DEFAULTS,
     FILL_IMAGE_DEFAULTS,
     FILL_PATTERN_KEYED_DEFAULTS,
+    POLAR_AXIS_TYPE,
     SAFE_FILL_OPERATION,
     fillSolidDefaults,
     mergeDefaultsShallowOperations,
@@ -10,6 +12,7 @@ import {
 } from 'ag-charts-core';
 import type {
     AgChartAllThemeParams,
+    AgChartPrivateThemeParams,
     AgChartTheme,
     AgChartThemePalette,
     AgMarkerShape,
@@ -90,6 +93,9 @@ function opalPalette(fills: Record<string, string>, strokes: Record<string, stri
 }
 
 const CONTROL_TARGET_SIZE = 24;
+const TOOLBAR_BUTTON_SIZE = 34;
+const BORDER_RADIUS = 0;
+const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
 
 // 2px larger than each series' default marker size.
 const MARKER_SIZE = 9;
@@ -196,6 +202,14 @@ export const FIBONACCI_STROKES_DARK = [
     '#d93e64',
 ];
 
+// Squares off every axis label and cross-line label box, matching `borderRadius`.
+function opalAxisCornerRadii() {
+    const crossLineRadii = { label: CORNER_RADIUS, crossLines: { label: CORNER_RADIUS } };
+    const cartesian = Object.fromEntries(Object.values(CARTESIAN_AXIS_TYPE).map((type) => [type, crossLineRadii]));
+    const polar = Object.fromEntries(Object.values(POLAR_AXIS_TYPE).map((type) => [type, crossLineRadii]));
+    return { ...cartesian, ...polar };
+}
+
 function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgThemeOverrides> {
     return {
         common: {
@@ -212,12 +226,48 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             scrollbar: { thumb: { minSize: CONTROL_TARGET_SIZE } },
             zoom: { buttons: { visible: 'always', buttonSize: CONTROL_TARGET_SIZE } },
             ranges: { buttonSize: CONTROL_TARGET_SIZE },
-            chartToolbar: { buttonSize: CONTROL_TARGET_SIZE },
+            chartToolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
+            title: CORNER_RADIUS,
+            subtitle: CORNER_RADIUS,
+            footnote: CORNER_RADIUS,
+            seriesArea: CORNER_RADIUS,
+            axes: opalAxisCornerRadii(),
             annotations: {
-                // Shares the chart toolbar, so it needs its own size to keep the default 34px buttons.
-                toolbar: { buttonSize: 34 },
-                'fibonacci-retracement': { strokes: fibonacciStrokes },
-                'fibonacci-retracement-trend-based': { strokes: fibonacciStrokes },
+                // The chart and annotations toolbars share one widget but size each section independently.
+                toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
+                // Squares off each annotation's axis-label box, matching `borderRadius`.
+                line: { axisLabel: CORNER_RADIUS },
+                'horizontal-line': { axisLabel: CORNER_RADIUS },
+                'vertical-line': { axisLabel: CORNER_RADIUS },
+                'disjoint-channel': { axisLabel: CORNER_RADIUS },
+                'parallel-channel': { axisLabel: CORNER_RADIUS },
+                'fibonacci-retracement': { axisLabel: CORNER_RADIUS, strokes: fibonacciStrokes },
+                'fibonacci-retracement-trend-based': {
+                    axisLabel: CORNER_RADIUS,
+                    strokes: fibonacciStrokes,
+                },
+                callout: { axisLabel: CORNER_RADIUS },
+                comment: { axisLabel: CORNER_RADIUS },
+                note: { axisLabel: CORNER_RADIUS },
+                text: { axisLabel: CORNER_RADIUS },
+                arrow: { axisLabel: CORNER_RADIUS },
+                'arrow-up': { axisLabel: CORNER_RADIUS },
+                'arrow-down': { axisLabel: CORNER_RADIUS },
+                'date-range': { axisLabel: CORNER_RADIUS },
+                'price-range': { axisLabel: CORNER_RADIUS },
+                'date-price-range': { axisLabel: CORNER_RADIUS },
+                'quick-date-price-range': {
+                    axisLabel: CORNER_RADIUS,
+                    down: {
+                        stroke: { $palette: 'down.stroke' },
+                        fill: { $palette: 'down.fill' },
+                        handle: { stroke: { $palette: 'down.stroke' } },
+                        statistics: {
+                            fill: { $palette: 'down.fill' },
+                            color: { $ref: 'chartBackgroundColor' },
+                        },
+                    },
+                },
             },
         },
         line: {
@@ -300,6 +350,9 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
                 },
             },
         },
+        organization: {
+            series: { node: CORNER_RADIUS, link: { interpolation: { type: 'step', ...CORNER_RADIUS } } },
+        },
     };
 }
 
@@ -325,7 +378,14 @@ export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
 const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
 const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 const CONTROL_BORDER_WIDTH = 2;
-const BORDER_RADIUS = 0;
+
+// Shared by light and dark so an annotation textbox's border stays visible against either background,
+// rather than falling back to the base theme's fixed, low-contrast light-mode border.
+export const OPAL_PRIVATE_THEME_PARAMETERS: WithThemeParams<AgChartPrivateThemeParams> = {
+    annotationHandleColor: { $ref: 'backgroundColor' },
+    annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
+    annotationTextboxBorderColor: SEPARATOR_PRIMARY,
+};
 
 export const OPAL_THEME_PARAMETERS = {
     axisLineColor: SEPARATOR_SECONDARY,
