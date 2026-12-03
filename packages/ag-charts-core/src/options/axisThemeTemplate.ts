@@ -182,7 +182,7 @@ export const CARTESIAN_CROSS_LINE_LABEL_DEFAULTS: CrossLineLabelDefaults = {
     wrapping: 'on-space',
     truncate: true,
     placement: ['top', 'bottom'],
-    collision: undocumentedThemeOptions({ collideWith: { axisLabels: false } }),
+    collision: { collideWith: { axisLabels: false } },
 };
 
 export type RangeCrossLineDefaults = AgCartesianRangeCrossLinePaddingOptions;
