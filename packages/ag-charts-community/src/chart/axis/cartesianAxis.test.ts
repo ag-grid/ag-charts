@@ -1841,6 +1841,61 @@ describe('CartesianAxis', () => {
             await compare('cartesian-axis-label-truncates-long-first-label');
         });
 
+        it('centres labels on their band at the fallback rotation they settle on', async () => {
+            const teams = [
+                'Customer Support Operations',
+                'Research and Development',
+                'International Sales',
+                'Finance and Accounting',
+                'Human Resources',
+                'Marketing Communications',
+                'Legal and Compliance',
+                'Information Technology',
+                'Procurement and Supply Chain',
+                'Corporate Strategy',
+            ];
+            chart = await createChart({
+                data: teams.map((team, i) => ({ team, value: i + 1 })),
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { rotation: [0, 335, 270] } },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'team', yKey: 'value' }],
+            });
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes).toHaveLength(teams.length);
+            for (const node of nodes) {
+                expect(node.datum.rotation).toBeCloseTo(toRadians(270));
+                expect(node.datum.textBaseline).toBe('middle');
+            }
+
+            await compare('cartesian-axis-label-fallback-rotation-centred');
+        });
+
+        it.each(['bottom', 'top'] as const)(
+            'centres %s labels that fall back from a turned first rotation to level',
+            async (position) => {
+                // Too many for the line height at 90 degrees, so the labels settle on level.
+                const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'];
+                chart = await createChart({
+                    data: letters.map((letter, i) => ({ letter, value: i + 1 })),
+                    axes: {
+                        x: { type: 'category', position, label: { rotation: [90, 0], collision: { threshold: 0 } } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'letter', yKey: 'value' }],
+                });
+
+                const nodes = getAxisLabelNodes(chart, position);
+                expect(nodes).toHaveLength(letters.length);
+                for (const node of nodes) {
+                    expect(Math.cos(node.datum.rotation)).toBeCloseTo(1);
+                    expect(node.datum.textAlign).toBe('center');
+                }
+            }
+        );
+
         it('keeps a long edge label within the chart at its configured alignment', async () => {
             chart = await createChart({
                 data: categories.map((category, i) => ({ category, value: i + 1 })),
@@ -4438,20 +4493,20 @@ describe('CartesianAxis', () => {
                 },
             });
 
-            it('aligns within the reserved band as an unrotated axis does', async () => {
+            it('centres unaligned labels on their tick and flushes aligned ones to the reserved band', async () => {
                 await renderChart(autoRotateOptions(), 300);
-                const naturalAnchors = captureAnchorsByText(getAxisLabelNodes(chart, 'bottom'));
-                expect(naturalAnchors.size).toBeGreaterThan(1);
-                for (const anchor of naturalAnchors.values()) {
-                    expect(anchor.textBaseline).toBe('top');
+                const naturalNodes = getAxisLabelNodes(chart, 'bottom');
+                expect(naturalNodes.length).toBeGreaterThan(1);
+                for (const node of naturalNodes) {
+                    // Anti-vacuous: the rotation fallback must have fired, or this is the unrotated case again.
+                    expect(node.datum.rotation).not.toBe(0);
+                    expect(node.datum.textBaseline).toBe('middle');
                 }
 
                 await renderChart(autoRotateOptions({ verticalAlign: 'top' }), 300);
                 const topNodes = getAxisLabelNodes(chart, 'bottom');
                 for (const node of topNodes) {
-                    // Anti-vacuous: the rotation fallback must have fired, or this is the unrotated case again.
-                    expect(node.datum.rotation).not.toBe(0);
-                    expect(node.datum).toMatchObject(naturalAnchors.get(getLabelText(node))!);
+                    expect(node.datum.textBaseline).toBe('top');
                 }
                 const topEdges = topNodes.map((n) => Transformable.toCanvas(n).y);
                 expect(Math.max(...topEdges) - Math.min(...topEdges)).toBeLessThanOrEqual(1);
