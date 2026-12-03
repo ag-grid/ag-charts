@@ -434,6 +434,33 @@ describe('priceVolumePreset', () => {
             }
         );
 
+        // The volume bars follow the palette throughout; the profile bars keep whichever of the fill and stroke they set.
+        it.each<[string, Partial<AgFinancialChartOptions['volumeProfile']>]>([
+            ['the palette fills and strokes', {}],
+            [
+                'a palette stroke under an own fill, and a palette fill under an own stroke',
+                {
+                    up: { fill: '#1565c0' },
+                    down: { stroke: '#e65100' },
+                },
+            ],
+        ])('should draw the volume and profile bars with %s', async (_name, bars) => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData(),
+                    volumeProfile: { ...volumeProfile, ...bars },
+                    theme: {
+                        palette: {
+                            up: { fill: 'seagreen', stroke: 'gold' },
+                            down: { fill: 'tomato', stroke: 'navy' },
+                        },
+                        overrides: { bar: { series: { strokeWidth: 3 } } },
+                    },
+                })
+            );
+            await compare();
+        });
+
         it('should keep a single level centred on the price axis when it is zoomed', async () => {
             const extents = async (initialState?: AgFinancialChartOptions['initialState']) => {
                 chart = AgCharts.createFinancialChart(
