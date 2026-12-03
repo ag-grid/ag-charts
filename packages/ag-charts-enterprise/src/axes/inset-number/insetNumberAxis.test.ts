@@ -516,4 +516,37 @@ describe('InsetNumberAxis', () => {
           ]
         `);
     });
+
+    it('should leave inset-number out of the axis types an unknown axis type warning lists', async () => {
+        chart = await createEnterpriseChart({
+            data: DATA,
+            series: [{ type: 'line', xKey: 'year', yKey: 'price' }],
+            axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'nmuber' as 'number', position: 'left' } },
+        });
+
+        expectWarningsCalls().toMatchInlineSnapshot(`
+          [
+            [
+              "AG Charts - Unknown type \`nmuber\` at \`axes.y.type\`; expecting one of 'category', 'grouped-category', 'log', 'number', 'ordinal-time', 'time' or 'unit-time', ignoring.",
+            ],
+          ]
+        `);
+    });
+
+    it('should accept inset-number theme overrides without suggesting it for a misspelt axis type', async () => {
+        chart = await createEnterpriseChart({
+            ...volumeOptions({}),
+            theme: {
+                overrides: { common: { axes: { 'inset-number': { nice: true }, 'inset-numbr': {} } as object } },
+            },
+        });
+
+        expectWarningsCalls().toMatchInlineSnapshot(`
+          [
+            [
+              "AG Charts - Unknown option \`theme.overrides.common.axes.inset-numbr\`, ignoring.",
+            ],
+          ]
+        `);
+    });
 });

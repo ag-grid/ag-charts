@@ -25,6 +25,7 @@ export const InsetNumberAxisModule: AxisModuleDefinition<
     name: 'inset-number',
     chartType: 'cartesian',
     enterprise: true,
+    undocumented: true,
     version: VERSION,
     dependencies: [CartesianChartModule, AxisInteractionModule, BackgroundRegionsModule],
 

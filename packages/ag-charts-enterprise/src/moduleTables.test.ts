@@ -302,6 +302,7 @@ function sortedPlaceholders(catalogue: ModuleCatalogue) {
             chartType: definition.chartType,
             chartTypes: definition.chartTypes,
             enterprise: definition.enterprise ? true : undefined,
+            undocumented: definition.undocumented ? true : undefined,
             optionsKey: definition.optionsKey,
             axisTypes: definition.axisTypes,
             seriesTypes: definition.seriesTypes,
