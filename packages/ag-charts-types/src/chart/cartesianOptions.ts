@@ -191,7 +191,7 @@ export interface AgGroupedCategoryAxisLabelOptions<TContext = ContextDefault> ex
     /**
      * The rotation of the leaf labels in degrees. Given a list, each rotation is tried in order and the first at which every leaf label fits is used.
      *
-     * Default: `270`
+     * Default: `270` on a horizontal axis and `0` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
@@ -280,7 +280,7 @@ export interface AgGroupedCategoryDepthLabelOptions<TContext = ContextDefault> e
     /**
      * The rotation of the labels at this depth in degrees. Given a list, each rotation is tried in order and the first at which every label at this depth fits is used.
      *
-     * Default: `270` on the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
+     * Default: `270` on a horizontal axis and `0` on a vertical axis for the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
