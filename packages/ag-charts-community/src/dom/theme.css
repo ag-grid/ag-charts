@@ -169,7 +169,6 @@
 
     /* Focus Indicator */
     --ag-charts-focus-border: 1px solid var(--ag-charts-accent-color);
-    --ag-charts-focus-border-shadow: 0 0 0 3px color-mix(in srgb, transparent, var(--ag-charts-accent-color) 20%);
 
     /******************************************************************************************************************
      * Global Variables.
@@ -192,8 +191,4 @@
     --ag-charts-border: var(--ag-borders-critical, solid 1px) var(--ag-charts-border-color);
 
     --ag-charts-focus-shadow: var(--ag-focus-shadow, 0 0 0 3px var(--ag-charts-accent-color));
-    --ag-charts-focus-border-shadow: var(
-        --ag-focus-shadow,
-        0 0 0 3px color-mix(in srgb, transparent, var(--ag-charts-accent-color) 20%)
-    );
 }
