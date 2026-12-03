@@ -256,13 +256,13 @@ Various chart elements can be customised to change their [Fills & Borders](./fil
 
 ### Themes
 
-AG Charts comes with 5 [Themes](./themes/), each available in light or dark mode.
+AG Charts comes with 6 [Themes](./themes/), each available in light or dark mode. The `ag-opal` theme is designed for [accessibility](./accessibility-themes/).
 
 Use the `theme` property to set the theme:
 
 ```js format="snippet"
 {
-    theme: 'ag-default', // or 'ag-sheets', 'ag-polychroma', 'ag-material', 'ag-vivid'
+    theme: 'ag-default', // or 'ag-sheets', 'ag-polychroma', 'ag-material', 'ag-vivid', 'ag-opal'
 }
 ```
 
@@ -452,6 +452,18 @@ You can also use the `initialState` property to set the [initial state](./api-st
             },
         },
     },
+}
+```
+
+## Accessibility
+
+AG Charts supports [Keyboard Navigation](./accessibility-keyboard-navigation/), [Screen Readers](./accessibility-screen-readers/) and [Accessible Themes](./accessibility-themes/). See [Accessibility](./accessibility/) for an overview.
+
+Use `ariaLabel` to set the name that screen readers announce for the chart:
+
+```js format="snippet"
+{
+    ariaLabel: 'Ice cream sales by month',
 }
 ```
 
