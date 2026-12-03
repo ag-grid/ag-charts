@@ -1796,6 +1796,35 @@ describe('BarSeries', () => {
                 });
             }
         );
+
+        it('keeps a truncated vertical inside-end label the same distance from the bar end as a whole one', async () => {
+            const LONG_TEXT = 'a label far too long to fit inside its bar';
+            chart = await createChart({
+                data: [
+                    { x: 'a', y: 100, text: 'short' },
+                    { x: 'b', y: 30, text: LONG_TEXT },
+                ],
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'x',
+                        yKey: 'y',
+                        label: {
+                            placement: 'inside-end',
+                            orientation: 'vertical',
+                            truncate: true,
+                            formatter: ({ datum }) => datum.text,
+                        },
+                    },
+                ],
+            });
+            const bars = getBarSeriesContextNodeData(chart).nodeData;
+            const labels = getVisibleLabelTextNodes(chart);
+            const gaps = labels.map((node, i) => Transformable.toCanvas(node).y - bars[i].y);
+
+            expect(labels[1].text).not.toBe(LONG_TEXT);
+            expect(gaps[1]).toBeCloseTo(gaps[0]);
+        });
     });
 
     describe('beside label placement', () => {
