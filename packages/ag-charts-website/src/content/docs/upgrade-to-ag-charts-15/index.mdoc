@@ -65,7 +65,7 @@ This release includes the following breaking changes:
 
 ### Options
 
-- Annotation `lineStyle` is removed. Use `lineDash` instead. States supplied with the old option will be automatically migrated to the new option.
+- Annotation `lineStyle` is removed. Use `lineDash` instead: `'dashed'` becomes `'dash'` and `'dotted'` becomes `'dot'`. States supplied with the old option will be automatically migrated to the new option.
 - `sectorSpacing` is removed from pie, donut and sunburst series. Use `gap` instead.
 - Shadow `color` is removed. Use `fill` instead.
 - Background region `label.position` is removed. Use `label.placement` instead with the same values.
@@ -219,8 +219,6 @@ The following APIs have been deprecated since version 14 and have now been remov
 
 ### Types
 
-- The `AgConeFunnelSeriesLabelPlacementAlias` type has been removed. Use `AgConeFunnelSeriesLabelPlacement` instead.
-- The `AgNavigatorMaskOptions` type has been removed. Use `AgNavigatorTrackOptions` instead.
 - The `time` import has been removed. Use an `AgTimeInterval` object instead.
 
 {% /expandingSection %}
