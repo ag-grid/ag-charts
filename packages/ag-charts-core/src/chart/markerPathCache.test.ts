@@ -2,8 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { AgMarkerShape, AgMarkerShapeFn, AgMarkerShapeFnParams } from 'ag-charts-types';
 
+import type { ExtendedPath2D } from '../scene/extendedPath2D';
 import { stubPath2D } from '../test/stubPath2D';
 import { clearMarkerPathCache, getSharedMarkerPath } from './markerPathCache';
+import { MARKER_SHAPES, traceMarkerShape } from './markerShapes';
 
 beforeAll(stubPath2D);
 
@@ -78,5 +80,60 @@ describe('markerPathCache', () => {
         expect(bb.y).toBeCloseTo(-5);
         expect(bb.width).toBeCloseTo(10);
         expect(bb.height).toBeCloseTo(10);
+    });
+
+    describe('stroke curvature', () => {
+        const isUnflattened = (path: ExtendedPath2D, lineWidth: number) =>
+            path.getStrokePath2D(lineWidth, 1) === path.getPath2D();
+
+        /** The line width at which `path` starts to stroke flattened, found by bisection rather than from the margin. */
+        const flattenThreshold = (path: ExtendedPath2D) => {
+            let lo = 0;
+            let hi = 2 * path.minCurveRadius();
+            if (!Number.isFinite(hi)) return hi;
+            while (isUnflattened(path, hi)) {
+                lo = hi;
+                hi *= 2;
+            }
+            while (hi - lo > hi * 1e-12) {
+                const mid = (lo + hi) / 2;
+                if (isUnflattened(path, mid)) lo = mid;
+                else hi = mid;
+            }
+            return hi;
+        };
+
+        it.each(Object.keys(MARKER_SHAPES) as Array<keyof typeof MARKER_SHAPES>)(
+            'strokes %s as a freshly traced path does, either side of its tightest bend',
+            (shape) => {
+                clearMarkerPathCache();
+                for (const size of [1, 1.37, 4, 7.3, 12, 33.3, 100, 517.7]) {
+                    const threshold = flattenThreshold(traceMarkerShape(shape, size));
+                    const widths = [0.5, 1, 2, 8, threshold * (1 - 1e-9), threshold * (1 + 1e-9)];
+                    for (const lineWidth of widths.filter(Number.isFinite)) {
+                        expect(isUnflattened(getSharedMarkerPath(shape, size), lineWidth)).toBe(
+                            isUnflattened(traceMarkerShape(shape, size), lineWidth)
+                        );
+                    }
+                }
+            }
+        );
+
+        const fixedArc: AgMarkerShapeFn = ({ path }: AgMarkerShapeFnParams) => {
+            path.arc(0, 0, 3, 0, Math.PI * 2);
+        };
+
+        it.each([
+            ['a custom shape whose bends do not scale with size', fixedArc, 13.7],
+            ['a built-in shape far below size 1', 'heart', 0.001],
+        ] as const)('strokes %s as a freshly traced path does, either side of its tightest bend', (_, shape, size) => {
+            clearMarkerPathCache();
+            const threshold = flattenThreshold(traceMarkerShape(shape, size));
+            for (const lineWidth of [threshold * (1 - 1e-9), threshold * (1 + 1e-9)]) {
+                expect(isUnflattened(getSharedMarkerPath(shape, size), lineWidth)).toBe(
+                    isUnflattened(traceMarkerShape(shape, size), lineWidth)
+                );
+            }
+        });
     });
 });

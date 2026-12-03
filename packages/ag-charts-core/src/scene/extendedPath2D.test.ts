@@ -97,6 +97,26 @@ describe('ExtendedPath2D', () => {
             expect(path.getStrokePath2D(17, 1)).toBe(path.getPath2D());
             expect(path.getStrokePath2D(20, 1)).not.toBe(path.getPath2D());
         });
+
+        it('trusts a curvature floor only for the commands it was set against', () => {
+            const path = new ExtendedPath2D();
+            path.arc(0, 0, 10, 0, 2 * Math.PI);
+            path.setCurveRadiusFloor(100);
+            expect(path.getStrokePath2D(20, 1)).toBe(path.getPath2D());
+
+            path.arc(30, 0, 10, 0, 2 * Math.PI);
+            expect(path.getStrokePath2D(20, 1)).not.toBe(path.getPath2D());
+        });
+
+        it('forgets a curvature floor when the path is cleared', () => {
+            const path = new ExtendedPath2D();
+            path.arc(0, 0, 10, 0, 2 * Math.PI);
+            path.setCurveRadiusFloor(100);
+
+            path.clear();
+            path.arc(0, 0, 10, 0, 2 * Math.PI);
+            expect(path.getStrokePath2D(20, 1)).not.toBe(path.getPath2D());
+        });
     });
 
     describe('minCurveRadius', () => {
