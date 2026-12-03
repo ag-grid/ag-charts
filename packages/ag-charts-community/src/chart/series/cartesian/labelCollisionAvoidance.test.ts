@@ -3137,6 +3137,45 @@ describe('label collision avoidance', () => {
         });
     });
 
+    // With markers disabled nothing is drawn at the vertex, so the label gap must not depend on the marker size.
+    describe('markerless label gap', () => {
+        const anchorGap = async (type: 'line' | 'area', markerEnabled: boolean) => {
+            chart?.destroy();
+            const options: any = {
+                // Area draws nothing for a single datum, so use two well-separated points.
+                data: [
+                    { x: 4, y: 50 },
+                    { x: 20, y: 50 },
+                ],
+                legend: { enabled: false },
+                axes: { ...tightAxes, y: { position: 'left', type: 'number', min: 0, max: 100 } },
+                series: [
+                    {
+                        type,
+                        xKey: 'x',
+                        yKey: 'y',
+                        marker: { enabled: markerEnabled, size: 30 },
+                        label: {
+                            enabled: true,
+                            formatter: ({ value }: any) => String(value),
+                            placement: 'top',
+                            spacing: 0,
+                        },
+                    },
+                ],
+            };
+            chart = await createChart(options);
+            return topLabelAnchorGap({ placedLabelData: getPlacedLabelData(chart) });
+        };
+
+        it('area: offsets a label by the same gap as line when markers are disabled', async () => {
+            const area = await anchorGap('area', false);
+            expect(area).toBeCloseTo(await anchorGap('line', false), 5);
+            // Anti-vacuous guard: the same marker, drawn, does widen the gap.
+            expect(await anchorGap('area', true)).toBeGreaterThan(area + 10);
+        });
+    });
+
     // Placement runs on every SERIES_UPDATE but is only recomputed when its inputs change; an option
     // that affects placement must still take effect across an update on the same chart.
     describe('placement invalidation across updates', () => {
