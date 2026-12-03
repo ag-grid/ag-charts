@@ -1,4 +1,4 @@
-import { FONT_THEME_DEFAULTS } from 'ag-charts-core';
+import { FONT_THEME_DEFAULTS, undocumentedThemeOptions } from 'ag-charts-core';
 
 export const backgroundRegionStyle = {
     fill: { $ref: 'foregroundColor' },
@@ -8,6 +8,7 @@ export const backgroundRegionStyle = {
     padding: 2,
     label: {
         placement: ['top', 'bottom'],
+        collision: undocumentedThemeOptions({ collideWith: { axisLabels: false } }),
         wrapping: 'on-space',
         truncate: true,
         ...FONT_THEME_DEFAULTS,
