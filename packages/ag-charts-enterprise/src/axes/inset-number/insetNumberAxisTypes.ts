@@ -10,10 +10,7 @@ import type {
     Ratio,
 } from 'ag-charts-types';
 
-/**
- * Internal options of the `inset-number` axis: a number axis drawn along part of the series area. Presets use it for
- * volume series; it is not part of the public axis types.
- */
+/** Options of the `inset-number` axis, a number axis drawn along part of the series area; kept out of the public types. */
 export interface InsetNumberAxisOptions<TContext = ContextDefault>
     extends
         Omit<
