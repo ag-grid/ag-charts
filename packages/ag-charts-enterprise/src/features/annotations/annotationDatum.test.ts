@@ -772,6 +772,25 @@ describe('Annotation datum lifecycle', () => {
             await compare();
         });
 
+        // Four measurers side by side, so one snapshot shows the corner radius of every statistics box.
+        const measurersAt = (statistics?: { cornerRadius: number }) =>
+            (['date-range', 'price-range', 'date-price-range', 'quick-date-price-range'] as const).map((type, i) => {
+                const x = (month: number) => ({ __type: 'date' as const, value: `2024-${month}-01` });
+                const range = { start: { x: x(1 + i * 3), y: 30 }, end: { x: x(3 + i * 3), y: 70 } };
+                const options = type === 'quick-date-price-range' ? { up: { statistics } } : { statistics };
+                return { type, ...range, ...(statistics && options) };
+            });
+
+        it('renders the statistics boxes with the corner radius of the annotation', async () => {
+            await prepareChart(measurersAt({ cornerRadius: 12 }));
+            await compare();
+        });
+
+        it('renders the statistics boxes square in the Opal theme', async () => {
+            await prepareChart(measurersAt(), { ...ANNOTATIONS_EXAMPLE_OPTIONS, theme: 'ag-opal' });
+            await compare();
+        });
+
         it('shows the summed volume of the dates inside a date range', async () => {
             const data = [
                 { x: new Date('2024-01-05'), y: 5, volume: 100 },
