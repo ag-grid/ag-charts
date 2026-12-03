@@ -3,7 +3,6 @@ import {
     type BoxBounds,
     type CandidateStyleResolver,
     type DynamicContext,
-    type LabelAvoidance,
     type LabelObstacle,
     type NormalisedPaddingOptions,
     type PlacedLabel,
@@ -88,10 +87,16 @@ function overlapsAvoidedLabel(
     label: PlacedLabel,
     placed: Map<string, PlacedLabel[]>,
     sourceId: string,
-    defaultAvoid: LabelAvoidance | undefined
+    defaults: SeriesLabelDefaults | undefined
 ): boolean {
-    const avoid = label.datum.avoid ?? defaultAvoid;
+    const avoid = label.datum.avoid ?? defaults?.avoid;
     const { labelGroup } = label.datum;
+    // The engine grows the label's box by the threshold, so a label that close counts as overlapping.
+    const threshold = label.datum.threshold ?? defaults?.threshold ?? 0;
+    const x = label.x - threshold;
+    const y = label.y - threshold;
+    const width = label.width + 2 * threshold;
+    const height = label.height + 2 * threshold;
     for (const [id, others] of placed) {
         if (id === sourceId) continue;
         for (const other of others) {
@@ -99,7 +104,7 @@ function overlapsAvoidedLabel(
             if (datum.obstacle === false || avoid?.[datum.obstacleCategory ?? 'label'] !== true) continue;
             if (labelGroup != null && datum.labelGroup === labelGroup) continue;
             const box = other.rotation == null ? other : placedLabelObstacle(other).box;
-            if (boxCollides(box, label.x, label.y, label.width, label.height)) return true;
+            if (boxCollides(box, x, y, width, height)) return true;
         }
     }
     return false;
@@ -330,8 +335,8 @@ export class LabelManager {
             if (this.sources.get(source.id) !== source) continue;
             const labels = placed.get(source.id);
             if (labels == null || labels.length === 0) continue;
-            const avoid = source.getLabelDefaults?.()?.avoid;
-            if (!labels.some((label) => overlapsAvoidedLabel(label, placed, source.id, avoid))) continue;
+            const defaults = source.getLabelDefaults?.();
+            if (!labels.some((label) => overlapsAvoidedLabel(label, placed, source.id, defaults))) continue;
 
             const datums = labels.map((label) => label.datum);
             const obstacles = () => [...gatherObstacles(), ...otherLabelObstacles(placed, source.id)];

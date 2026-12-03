@@ -2168,7 +2168,10 @@ describe('CrossLine', () => {
             expectAboveOverlappingAxisLabel();
         });
 
-        it('falls back clear of the series labels placed after it', async () => {
+        it.each([
+            ['overlap it', { value: 50, threshold: 0 }],
+            ['sit within its threshold', { value: 54, threshold: 20 }],
+        ])('falls back clear of the series labels placed after it that %s', async (_name, { value, threshold }) => {
             chart = deproxy(
                 await createChart({
                     data: [18, 26, 47, 49, 48, 33, 24, 20].map((costs, month) => ({ month: `M${month}`, costs })),
@@ -2189,8 +2192,12 @@ describe('CrossLine', () => {
                             crossLines: [
                                 {
                                     type: 'line',
-                                    value: 50,
-                                    label: { text: 'Target Threshold', placement: ['inside', 'top', 'top-left'] },
+                                    value,
+                                    label: {
+                                        text: 'Target Threshold',
+                                        placement: ['inside', 'top', 'top-left'],
+                                        collision: { threshold },
+                                    },
                                 },
                             ],
                         },
@@ -2200,7 +2207,7 @@ describe('CrossLine', () => {
 
             const node = getCrossLineLabelNode(chart.axes.findById('y')!);
             expect(node?.visible).toBe(true);
-            const box = Transformable.toCanvas(node!);
+            const box = Transformable.toCanvas(node!).grow(threshold);
             const seriesLabels = getSeriesSelectionNodes(chart, 'labelSelection')
                 .filter((label) => label.visible)
                 .map((label) => Transformable.toCanvas(label));

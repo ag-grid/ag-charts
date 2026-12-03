@@ -1414,6 +1414,34 @@ describe('Background Region label avoidance', () => {
         }
     );
 
+    it('keeps the label inside the series area only when it may not extend outside it', async () => {
+        const topRegion = (seriesArea: boolean): AgCartesianChartOptions => ({
+            padding: { top: 60 },
+            data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: i })),
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION',
+                            placement: ['top', 'inside'],
+                            collision: { collideWith: { seriesArea } },
+                        },
+                    },
+                ],
+            },
+        });
+        const aboveSeriesArea = () => regionLabelBox().y < getSeriesRect(chart).y;
+
+        chart = await createEnterpriseChart(topRegion(true));
+        const allowed = aboveSeriesArea();
+        await chart.update(prepareEnterpriseTestOptions(topRegion(false)));
+        await waitForChartStability(chart);
+
+        expect(allowed).toBe(true);
+        expect(aboveSeriesArea()).toBe(false);
+    });
+
     it('moves the region label off a cross line label with a single placement', async () => {
         chart = await createEnterpriseChart(
             avoidanceChart({ crossLinePlacement: 'inside', regionPlacement: ['inside', 'inside-top'] })

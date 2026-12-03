@@ -131,6 +131,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         if (!this.labelGroup.visible || this.labelBounds == null) return;
 
         const { collision } = this.opts.label ?? {};
+        const seriesArea = collision?.collideWith?.seriesArea === false;
+        const room = seriesArea ? seriesRect : container;
         const keep = this.keepsLabel;
         const anchors = this.resolvedAnchors;
         const sole = anchors.length === 1;
@@ -156,7 +158,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             const candidate: PositionedLabelCandidate = {
                 box,
                 size: { width, height },
-                region: keep && sole ? undefined : this.labelRegion(anchors[index], seriesRect, container),
+                region: keep && sole ? undefined : this.labelRegion(anchors[index], seriesRect, room),
                 flushToRegion: false,
             };
             this.candidateIndices.set(candidate, index);
@@ -181,7 +183,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             obstacleCategory: 'regionLabel',
             avoid: {
                 ...resolveLabelAvoidance(collision ?? { alwaysShow: true }),
-                seriesArea: collision?.collideWith?.seriesArea === false,
+                seriesArea,
                 axisLabel: collision?.collideWith?.axisLabels === false,
             },
             threshold: collision?.threshold,
