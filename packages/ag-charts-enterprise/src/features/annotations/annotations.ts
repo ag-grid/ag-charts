@@ -198,7 +198,7 @@ export class Annotations extends AbstractModuleInstance {
                 this.applyMagnetOptions({ ...DEFAULT_MAGNET, ...magnet });
                 this.toolbar.applyOptions({ ...toolbar, enabled: toolbar?.enabled ?? enabled });
                 this.optionsToolbar.applyOptions({ ...optionsToolbar, enabled: optionsToolbar?.enabled ?? enabled });
-                this.axesButtons = { enabled: axesButtons?.enabled ?? enabled, axes: axesButtons?.axes ?? 'y' };
+                this.axesButtons = { enabled: axesButtons?.enabled ?? false, axes: axesButtons?.axes ?? 'y' };
                 this.axesButtonsSnapInterval = axesButtons?.snap ? axesButtons.snapInterval : undefined;
             }),
             () => {

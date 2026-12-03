@@ -6,9 +6,7 @@ import { markerShapeAnchor } from '../chart/markerShapes';
 import { toPlainText } from '../data/strings';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { measureLabelText } from '../rendering/textMeasurer';
-import { Text } from '../scene/shape/text';
 import { stubPath2D } from '../test/stubPath2D';
-import { hasRealChars } from '../text/textWrapper';
 import type { Point, SizedPoint } from '../types/scene';
 import {
     type BarLabelTarget,
@@ -29,8 +27,6 @@ import {
 } from './barLabelGeometry';
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
-import { itemLabelInsets, keepPlacedItemLabelRoom, refitItemLabelNode } from './itemLabelRefit';
-import type { ItemLabelSource } from './itemPadding';
 import {
     type CandidateLabelStyle,
     type CandidateStyleResolver,
@@ -45,12 +41,12 @@ import {
     type PositionedLabelCandidate,
     type SeriesLabelDefaults,
     type SeriesLabels,
-    applyStyledMarker,
     labelGlyphCentre,
     labelsAvoidAxisLabels,
     placeLabels,
     resolveAlwaysLabelFit,
     resolveLabelFit,
+    stampRestingMarker,
     writeLabelBoxCentre,
 } from './labelPlacement';
 import type { LabelStack } from './labelStack';
@@ -2870,48 +2866,6 @@ describe('placeLabels own box', () => {
         expect(placed?.stack?.blocks[1]).toBeUndefined();
         expect(placed.y + placed.height).toBeLessThanOrEqual(60);
     });
-
-    it.each([
-        { stroke: 'deeper', restingWidth: 0, stateWidth: 5 },
-        { stroke: 'thinner', restingWidth: 12, stateWidth: 1 },
-    ])('re-fits a label for a $stroke stroke within the room a collision shrank it into', (c) => {
-        const fit = {
-            text: 'ABCDEFGHIJKLMNOP',
-            policy: { overflowStrategy: 'ellipsis' as const },
-            font: { fontSize: 12, fontFamily: 'sans-serif' },
-            boundByRegion: true,
-        };
-        // Held in from the cell's edges, with room for the whole text until a neighbour's label reaches in.
-        const insets = itemLabelInsets(3, 'black', c.restingWidth);
-        const container = { width: room.width - 2 * insets.inset, height: room.height - 2 * insets.inset };
-        const datum: PointLabelDatum = {
-            point: { x: 0, y: 0, size: 0 },
-            label: { text: fit.text, width: 160, height: 20 },
-            fit,
-            anchor: undefined,
-            placement: undefined,
-            positionedCandidates: [
-                { box: { x: 20, y: 40, width: 160, height: 20 }, region: room, fitTo: { container, anchor, padding } },
-            ],
-            ownBox: room,
-        };
-        const neighbour: LabelObstacle = {
-            kind: 'rect',
-            category: 'label',
-            box: { x: 150, y: 0, width: 50, height: 100 },
-        };
-        const [placed] = placeWith(datum, neighbour);
-        expect(placed.width).toBeLessThan(160);
-
-        const target: { itemRoom?: ItemLabelSource } = {};
-        keepPlacedItemLabelRoom(target, insets, fit, placed, 0);
-        const node = new Text();
-        node.text = placed.text;
-        refitItemLabelNode(node, target.itemRoom!, 'black', c.stateWidth, fit.font);
-
-        expect(hasRealChars(node.text)).toBe(true);
-        expect(measureLabelText(node.text, fit.font).width).toBeLessThanOrEqual(placed.width);
-    });
 });
 
 describe('resolveLabelFit', () => {
@@ -5405,7 +5359,9 @@ describe('placeLabels solve references', () => {
                     base,
                     threshold: 0,
                     masked: false,
-                    clearance: track('inside marker clearance', { x: 2, y: 2 }),
+                    padding: 0,
+                    strokeWidth: 0,
+                    box: track('inside marker box', { x: 2, y: 2 }),
                 }),
             },
             markerSize: 60,
@@ -5650,7 +5606,7 @@ describe('placeLabels marker outlines', () => {
             markerShape: seriesShape,
             placement,
         };
-        applyStyledMarker(datum, { size: 20, shape }, seriesShape, true);
+        stampRestingMarker(datum, { size: 20, shape }, seriesShape, true);
         const placed = placeLabels(new Map([['s', seriesLabels([datum], { alwaysShow: false })]]), bounds, 5);
         expect(placed.get('s')!.map((l) => l.datum)).toEqual([datum]);
     });
@@ -5666,7 +5622,7 @@ describe('placeLabels marker outlines', () => {
             markerShape: 'pin',
             placement: 'bottom',
         };
-        applyStyledMarker(datum, { size, shape }, 'pin', true);
+        stampRestingMarker(datum, { size, shape }, 'pin', true);
         expect(datum.markerShape).toBe('pin');
         expect(datum.anchor).toBe(markerShapeAnchor('pin'));
     });

@@ -1,4 +1,3 @@
-import type { AgInsetNumberAxisOptions } from 'ag-charts-community';
 import {
     type OptionsDefs,
     type WithoutCrossLineOptions,
@@ -9,7 +8,9 @@ import {
     required,
 } from 'ag-charts-core';
 
-export const insetNumberAxisOptionsDefs: OptionsDefs<WithoutCrossLineOptions<AgInsetNumberAxisOptions>> = {
+import type { InsetNumberAxisOptions } from './insetNumberAxisTypes';
+
+export const insetNumberAxisOptionsDefs: OptionsDefs<WithoutCrossLineOptions<InsetNumberAxisOptions>> = {
     ...numberAxisOptionsDefs,
     type: constant('inset-number'),
     crosshair: cartesianAxisCrosshairOptions(true),

@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 
-import type { Node } from 'ag-charts-core';
+import { Group, type Node } from 'ag-charts-core';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { SeriesNodeDataContext, UnknownSeries } from '../series/series';
@@ -119,6 +119,35 @@ export async function getItemsStyledDuring(
         spy.mockRestore();
     }
     return visited;
+}
+
+/**
+ * How many frames repainted the offscreen layer that holds the series' content while `action` ran. The series has to
+ * render to an offscreen layer already, and stay in that layer throughout.
+ */
+export async function countContentLayerRepaintsDuring(
+    chartOrProxy: ChartOrProxy<any>,
+    seriesIndex: number,
+    action: () => Promise<void>
+): Promise<number> {
+    const { contentGroup } = getSeriesAt(chartOrProxy, seriesIndex);
+    const layer = contentGroup.parentNode;
+    expect(layer, `series ${seriesIndex} content layer`).toBeInstanceOf(Group);
+    const group = layer as Group;
+    expect(group.renderToOffscreenCanvas, `series ${seriesIndex} content layer offscreen`).toBe(true);
+    const render = group.render.bind(group);
+    let repaints = 0;
+    const spy = vi.spyOn(group, 'render').mockImplementation((renderCtx) => {
+        if (group.dirty) repaints++;
+        render(renderCtx);
+    });
+    try {
+        await action();
+    } finally {
+        spy.mockRestore();
+    }
+    expect(contentGroup.parentNode, `series ${seriesIndex} content layer after the action`).toBe(group);
+    return repaints;
 }
 
 /** The datum the chart currently highlights, if any. */

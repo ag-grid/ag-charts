@@ -107,6 +107,7 @@ export abstract class DataModelSeries<
         this.processedData = processedData;
         // Incremental reprocessing mutates the existing columns, so identity alone cannot detect the change.
         this.categoryValueLookup = undefined;
+        this.restingStyles.invalidate();
         this.events.emit('data-processed', { dataModel, processedData });
         return { dataModel, processedData };
     }

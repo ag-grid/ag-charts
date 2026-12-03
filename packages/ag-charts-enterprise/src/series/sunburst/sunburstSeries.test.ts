@@ -285,7 +285,7 @@ describe('SunburstSeries', () => {
             chart = await createEnterpriseChart({
                 ...GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options,
                 theme: {
-                    overrides: { sunburst: { series: { padding: 3, label: wrapping, secondaryLabel } } },
+                    overrides: { sunburst: { series: { itemPadding: 3, label: wrapping, secondaryLabel } } },
                 },
             });
             const texts = getSeriesSelectionNodes<Group>(chart, 'labelSelection').flatMap((group) =>
@@ -1290,7 +1290,7 @@ describe('SunburstSeries', () => {
                         labelKey: 'name',
                         secondaryLabelKey: 'capacity',
                         fills: [{ type: 'gradient' }],
-                        padding,
+                        itemPadding: padding,
                     },
                 ],
             } as AgChartOptions);
@@ -1326,7 +1326,7 @@ describe('SunburstSeries', () => {
                         { name: 'A', children: [{ name: 'A1' }, { name: 'A2' }] },
                         { name: 'B', children: [{ name: 'B1' }, { name: 'B2' }] },
                     ],
-                    series: [{ type: 'sunburst', labelKey: 'name', padding }],
+                    series: [{ type: 'sunburst', labelKey: 'name', itemPadding: padding }],
                 });
                 const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
                 const groups = getSeriesSelectionNodes<Group<{ datum?: { name: string } }>>(chart, 'labelSelection');
@@ -2694,7 +2694,7 @@ describe('SunburstSeries', () => {
                                 labelKey: 'name',
                                 sizeKey: 'size',
                                 gap: wedgeGap,
-                                padding: 0,
+                                itemPadding: 0,
                                 strokeWidth: 0,
                                 label: { fontSize },
                             },

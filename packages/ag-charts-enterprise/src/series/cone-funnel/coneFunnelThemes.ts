@@ -69,7 +69,13 @@ export const CONE_FUNNEL_SERIES_THEME: ExtensibleSeriesTheme<'cone-funnel'> = {
         tooltip: NEAREST_TOOLTIP_THEME,
         highlight: {
             enabled: { $path: ['/highlight/enabled', true] },
-            ...withLineDashThemeDefaults({ unhighlightedItem: { opacity: 1 } }, ITEM_GLOW_BUCKETS),
+            ...withLineDashThemeDefaults(
+                {
+                    highlightedItem: { stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 },
+                    unhighlightedItem: { opacity: 1 },
+                },
+                ITEM_GLOW_BUCKETS
+            ),
         },
         ...undocumentedThemeOptions({ selection: withLineDashThemeDefaults({}, SELECTION_LINE_DASH_STATES) }),
     },

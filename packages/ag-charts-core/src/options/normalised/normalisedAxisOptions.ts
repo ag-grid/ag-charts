@@ -22,13 +22,13 @@ import type {
     AgCartesianAxisCaptionOptions,
     AgCartesianAxisLabelOptions,
     AgCartesianCrossLineLabelPlacement,
+    AgCartesianRangeCrossLinePaddingOptions,
     AgCartesianTimeAxisLabelOptions,
     AgCategoryAxisOptions,
     AgCrosshairLabel,
     AgCrosshairOptions,
     AgGroupedCategoryAxisLabelOptions,
     AgGroupedCategoryAxisOptions,
-    AgInsetNumberAxisOptions,
     AgLineCrossLineOptions,
     AgLogAxisOptions,
     AgNumberAxisOptions,
@@ -175,7 +175,9 @@ export type NormalisedTimeAxisParentLevelOptions<TContext = ContextDefault> = No
 // The base alias keeps `title` optional because angle axes do not render a title.
 type AxisRequiredKeys = 'label' | 'line' | 'tick' | 'gridLine' | 'reverse';
 type TitledAxisRequiredKeys = AxisRequiredKeys | 'title';
-type CartesianAxisRequiredKeys = TitledAxisRequiredKeys | 'maxThicknessRatio' | 'spacing';
+type CartesianAxisRequiredKeys = TitledAxisRequiredKeys | 'maxThicknessRatio';
+// `spacing` is an undocumented extension, validated in `axesOptionsDefs.ts`, so it is absent from the public axis options.
+type CartesianAxisSpacing = { spacing: number };
 type CategoryStyleAxisRequiredKeys = CartesianAxisRequiredKeys | 'groupPaddingInner';
 
 type AxisLineTickGridLineMorph = {
@@ -200,7 +202,8 @@ export type NormalisedBaseCartesianAxisOptions<
     AgBaseCartesianAxisOptions<TLabel, unknown, TContext>,
     CartesianAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph
->;
+> &
+    CartesianAxisSpacing;
 
 /**
  * Category-style cartesian axes (`category`, `grouped-category`, `unit-time`, `ordinal-time`)
@@ -279,25 +282,20 @@ export type NormalisedNumberAxisOptions<TContext = ContextDefault> = Normalised<
     AgNumberAxisOptions<TContext>,
     CartesianAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedCartesianAxisLabelOptions<TContext> }
-> & { tickSize?: number };
-
-export type NormalisedInsetNumberAxisOptions<TContext = ContextDefault> = Normalised<
-    AgInsetNumberAxisOptions<TContext>,
-    CartesianAxisRequiredKeys,
-    AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedCartesianAxisLabelOptions<TContext> }
->;
+> & { tickSize?: number } & CartesianAxisSpacing;
 
 export type NormalisedLogAxisOptions<TContext = ContextDefault> = Normalised<
     AgLogAxisOptions<TContext>,
     CartesianAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedCartesianAxisLabelOptions<TContext> }
-> & { tickSize?: number };
+> & { tickSize?: number } & CartesianAxisSpacing;
 
 export type NormalisedCategoryAxisOptions<TContext = ContextDefault> = Normalised<
     AgCategoryAxisOptions<TContext>,
     CategoryStyleAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedBaseCartesianAxisLabelOptions<TContext> }
->;
+> &
+    CartesianAxisSpacing;
 
 export type NormalisedTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AgTimeAxisOptions<TContext>,
@@ -305,7 +303,7 @@ export type NormalisedTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AxisLineTickGridLineMorph &
         AxisTitleMorph &
         TimeAxisParentLevelMorph<TContext> & { label: NormalisedCartesianTimeAxisLabelOptions<TContext> }
-> & { tickSize?: AgTimeInterval | AgTimeIntervalUnit | number };
+> & { tickSize?: AgTimeInterval | AgTimeIntervalUnit | number } & CartesianAxisSpacing;
 
 export type NormalisedUnitTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AgUnitTimeAxisOptions<TContext>,
@@ -313,7 +311,8 @@ export type NormalisedUnitTimeAxisOptions<TContext = ContextDefault> = Normalise
     AxisLineTickGridLineMorph &
         AxisTitleMorph &
         TimeAxisParentLevelMorph<TContext> & { label: NormalisedCartesianTimeAxisLabelOptions<TContext> }
->;
+> &
+    CartesianAxisSpacing;
 
 export type NormalisedOrdinalTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AgOrdinalTimeAxisOptions<TContext>,
@@ -321,13 +320,15 @@ export type NormalisedOrdinalTimeAxisOptions<TContext = ContextDefault> = Normal
     AxisLineTickGridLineMorph &
         AxisTitleMorph &
         TimeAxisParentLevelMorph<TContext> & { label: NormalisedCartesianTimeAxisLabelOptions<TContext> }
->;
+> &
+    CartesianAxisSpacing;
 
 export type NormalisedGroupedCategoryAxisOptions<TContext = ContextDefault> = Normalised<
     AgGroupedCategoryAxisOptions<TContext>,
     CategoryStyleAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedGroupedCategoryAxisLabelOptions<TContext> }
->;
+> &
+    CartesianAxisSpacing;
 
 // --- Concrete polar axes ---
 // `RadiusAxisLabel.autoRotate`/`autoRotateAngle` are internal instance fields, absent from the public types.
@@ -439,5 +440,5 @@ export type NormalisedAxisCrossLineOptions =
     | Normalised<
           AgRangeCrossLineOptions<AxisValue, AgBaseCrossLineLabelOptions, ContextDefault>,
           CrossLineRequiredKeys,
-          CrossLineLabelMorph & NormalisedLineDash
+          CrossLineLabelMorph & NormalisedLineDash & AgCartesianRangeCrossLinePaddingOptions
       >;

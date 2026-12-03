@@ -45,6 +45,7 @@ import {
     axisLabelRotations,
     calculateLabelRotation,
     droppedLabelChars,
+    fitHidesEveryLabel,
     fitTickAtRotation,
     fitTicksAtRotation,
     formatTicks,
@@ -71,6 +72,15 @@ interface RotationFit {
     droppedChars: number;
     overlaps?: boolean;
     overlapCount?: number;
+}
+
+function rotationFit(tickData: TickData, fitsRoom: boolean): RotationFit {
+    if (!fitsRoom) return { tickData, droppedChars: 0 };
+    // A rotation that hides every label is no fit; the labels are thinned instead.
+    if (fitHidesEveryLabel(tickData.ticks)) {
+        return { tickData, droppedChars: Infinity, overlaps: true, overlapCount: Infinity };
+    }
+    return { tickData, droppedChars: droppedLabelChars(tickData.ticks) };
 }
 
 interface CountParams {
@@ -294,7 +304,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
                         : fitTicksAtRotation(options, candidate.ticks, rotations[rotationIndex]);
                 tickData = { ...candidate, ticks: keepWithinChart(ticks, rotationIndex) };
             }
-            fit = { tickData, droppedChars: fitsRoom ? droppedLabelChars(tickData.ticks) : 0 };
+            fit = rotationFit(tickData, fitsRoom);
             cache.set(candidate, fit);
         }
         return fit;

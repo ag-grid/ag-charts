@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixture';
-import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { SELECTORS, gotoExample, gotoUrl, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const BLACK = 'rgb(0, 0, 0)';
 const ORANGE = 'rgb(255, 109, 0)';
 const RED = 'rgb(255, 0, 0)';
+const RED_FOCUS_SHADOW = 'rgb(255, 0, 0) 0px 0px 0px 3px';
 
 // Longer than the toolbar's 0.25s border-colour transition, so a leaked colour has finished arriving.
 const TRANSITION_SETTLE_MS = 400;
@@ -118,6 +119,38 @@ test.describe('button state theme params', () => {
         await expect(zoomButtons(page)).toHaveScreenshot('button-disabled-background.png', {
             animations: 'disabled',
         });
+    });
+
+    test('focused toolbar buttons, range buttons and menu rows use the focusShadow param', async ({ page }) => {
+        // Not `gotoExample`, whose `#e2e=true` theme override replaces the example's `focusShadow`.
+        const { url } = toExamplePageUrl('financial-charts-e2e', 'focus-shadow', 'vanilla');
+        await gotoUrl(page, url);
+        await expect(page.locator(SELECTORS.canvas).first()).toBeVisible();
+
+        // A key press first, so that moving focus programmatically matches `:focus-visible` as it does for Tab.
+        await page.keyboard.press('Tab');
+
+        const rangeButton = page.getByRole('button', { name: '1M' });
+        await rangeButton.focus();
+        await expect(rangeButton).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
+        await expect(page.locator('.ag-charts-range-buttons--buttons')).toHaveScreenshot(
+            'focus-shadow-range-button.png',
+            {
+                animations: 'disabled',
+            }
+        );
+
+        const toolbarButton = page.getByTitle('Trend Lines');
+        await toolbarButton.focus();
+        await expect(toolbarButton).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
+        await toolbarButton.press('Enter');
+
+        const menu = page.locator('.ag-charts-menu');
+        await expect(menu).toBeVisible();
+        const menuRow = menu.locator('.ag-charts-menu__row').first();
+        await menuRow.focus();
+        await expect(menuRow).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
+        await expect(menu).toHaveScreenshot('focus-shadow-menu-row.png', { animations: 'disabled' });
     });
 });
 

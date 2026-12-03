@@ -14,7 +14,6 @@ import {
     rangeLabelPlacementDef,
     string,
     strokeOptionsDef,
-    undocumentedDefs,
 } from 'ag-charts-core';
 import type {
     AgSeriesAreaBackgroundRegion,
@@ -41,16 +40,15 @@ const backgroundRegionLabelDef: OptionsDefs<AgSeriesAreaBackgroundRegionLabel> =
     text: string,
     xOffset: number,
     yOffset: number,
+    spacing: number,
     ...labelFitOptionsDefs,
     ...labelAutoFontSizeOptionsDefs,
-    ...undocumentedDefs({
-        spacing: number,
-    }),
 };
 
 export const backgroundRegionOptionsDef: OptionsDefs<AgSeriesAreaBackgroundRegion> = {
     ...fillOptionsDef,
     ...strokeOptionsDef,
+    padding: number,
     xRange: backgroundRegionRangeDef,
     yRange: backgroundRegionRangeDef,
     label: backgroundRegionLabelDef,

@@ -71,7 +71,7 @@
     box-shadow:
         var(--box-shadow),
         0 0 0 2px #fff8,
-        var(--ag-charts-focus-border-shadow);
+        var(--ag-charts-focus-shadow);
 }
 
 .ag-charts-color-picker__color-row {
@@ -155,13 +155,13 @@
 .ag-charts-color-picker__hue-input:focus-visible::-moz-range-thumb,
 .ag-charts-color-picker__alpha-input:focus-visible::-moz-range-thumb {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--box-shadow), var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--box-shadow), var(--ag-charts-focus-shadow);
 }
 
 .ag-charts-color-picker__hue-input:focus-visible::-webkit-slider-thumb,
 .ag-charts-color-picker__alpha-input:focus-visible::-webkit-slider-thumb {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--box-shadow), var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--box-shadow), var(--ag-charts-focus-shadow);
 }
 
 /* Firefox: cannot be combined with the following rules — keep in sync. */
@@ -278,7 +278,7 @@
 
 .ag-charts-color-picker__color-field:has(:focus-visible) {
     border-color: var(--ag-charts-accent-color);
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
 }
 
 .ag-charts-color-picker__color-label {

@@ -30,6 +30,7 @@ const options: AgChartOptions = {
     ],
     annotations: {
         enabled: true,
+        axesButtons: { enabled: true },
     },
     axes: {
         y: {

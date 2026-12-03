@@ -998,7 +998,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         selectionState,
         stylerStyle
     ) => {
-        datum.style = series.getMarkerStyle(
+        return series.getMarkerStyle(
             series.itemMarkers[datum.itemType],
             datum,
             series.makeItemStylerParams(datum.itemType),
@@ -1038,7 +1038,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
                 {
                     keyExtra: HlcSeries.keyByItemType,
                     compute: HlcSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
+                    apply: _ModuleSupport.Series.cachedStyle,
                 }
             );
             return;
@@ -1074,12 +1074,13 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             ...ITEM_TYPES.map((itemType) => maxMarkerStrokePickInflation(contextNodeData.styles[itemType]))
         );
         const { itemMarkers } = this;
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
 
         datumSelection.each((node, datum) => {
             const highlightState = this.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
             const style = datum.style ?? contextNodeData.styles[datum.itemType][highlightState];
             // Style colours are resolved at runtime before reaching the scene node.
-            this.applyMarkerStyle(style as NormalisedSeriesMarkerStyle, node, datum.point, fillBBox, {
+            const hidden = this.applyMarkerStyle(style as NormalisedSeriesMarkerStyle, node, datum.point, fillBBox, {
                 hideWithSize0,
                 pickInflation,
                 shadow: itemMarkers[datum.itemType].shadow,
@@ -1087,8 +1088,9 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
                 isHighlight,
                 datumIndex: datum.datumIndex,
                 highlightState,
+                inPlaceHide,
             });
-            node.drawingMode = drawingMode;
+            node.drawingMode = hidden ? 'overlay' : drawingMode;
         });
 
         if (!isHighlight) {

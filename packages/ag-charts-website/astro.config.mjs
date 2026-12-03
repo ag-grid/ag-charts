@@ -120,6 +120,14 @@ export default defineConfig({
     site: PUBLIC_SITE_URL,
     base: PUBLIC_BASE_URL,
     outDir: OUTPUT_DIR,
+    build: {
+        /**
+         * Pages rendered in parallel during the static build (Astro default: 1).
+         *
+         * Lets page renders overlap their async work (content collection and file reads).
+         */
+        concurrency: 4,
+    },
     // Astro 7's 'jsx' default drops the space in `text\n<tag>`, which many pages rely on.
     compressHTML: true,
     devToolbar: {

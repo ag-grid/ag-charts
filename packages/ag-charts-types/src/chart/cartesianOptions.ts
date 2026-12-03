@@ -27,6 +27,7 @@ import type {
     AgCrossLineThemeOptions,
     AgLineCrossLineOptions,
     AgRangeCrossLineOptions,
+    AgRangeCrossLineThemeOptions,
 } from './crossLineOptions';
 import type {
     AgBaseCrosshairLabel,
@@ -71,13 +72,6 @@ export interface AgBaseCartesianAxisOptions<
      * Default: `0.3`
      */
     maxThicknessRatio?: Ratio;
-    /**
-     * The space between this axis and the next axis towards the series area at the same `position`. The first
-     * axis in `axes` at a position is the outermost, so `spacing` on the innermost axis has no effect.
-     *
-     * Default: `15`
-     */
-    spacing?: PixelSize;
     /** Configuration for the title shown next to the axis. */
     title?: AgCartesianAxisCaptionOptions;
     /** Configuration for the axis crosshair. */
@@ -190,7 +184,7 @@ export interface AgGroupedCategoryAxisLabelOptions<TContext = ContextDefault> ex
     /**
      * The rotation of the leaf labels in degrees. Given a list, each rotation is tried in order and the first at which every leaf label fits is used.
      *
-     * Default: `270`
+     * Default: `270` on a horizontal axis and `0` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
@@ -279,7 +273,7 @@ export interface AgGroupedCategoryDepthLabelOptions<TContext = ContextDefault> e
     /**
      * The rotation of the labels at this depth in degrees. Given a list, each rotation is tried in order and the first at which every label at this depth fits is used.
      *
-     * Default: `270` on the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
+     * Default: `270` on a horizontal axis and `0` on a vertical axis for the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
@@ -543,34 +537,10 @@ export interface AgLogAxisOptions<TContext = ContextDefault>
     crosshair?: AgNumericAxisCrosshairOptions<AgCrosshairLabel<string, TContext>>;
 }
 
-/**
- * A number axis drawn along part of the series area, for series that share the chart with others, such as volume bars below a price line. It does not zoom.
- */
-export interface AgInsetNumberAxisOptions<TContext = ContextDefault>
-    extends
-        Omit<
-            AgBaseCartesianAxisOptions<
-                AgCartesianAxisLabelOptions<TContext>,
-                AgCrosshairLabel<string, TContext>,
-                TContext
-            >,
-            'interval'
-        >,
-        AgContinuousAxisOptions<AgNumericValue, AgNumericValue> {
-    type: 'inset-number';
-    /** Add cross-lines or regions corresponding to data values. */
-    crossLines?: AgCartesianCrossLineOptions<AgNumericValue, TContext>[];
-    /**
-     * The length of the axis, as a ratio of the series area. The axis starts at the end where its minimum value sits, or at the opposite end when `reverse` is `true`.
-     */
-    lengthRatio: Ratio;
-}
-
 export type AgCartesianAxisPosition = 'top' | 'right' | 'bottom' | 'left';
 
 export type AgCartesianAxisOptions<TContext = ContextDefault> =
     | AgNumberAxisOptions<TContext>
-    | AgInsetNumberAxisOptions<TContext>
     | AgLogAxisOptions<TContext>
     | AgCategoryAxisOptions<TContext>
     | AgOrdinalTimeAxisOptions<TContext>
@@ -617,14 +587,22 @@ export interface AgCartesianSeriesAreaOptions extends AgSeriesAreaOptions {
 
 export interface AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions> {
     /** Theme configuration for Cross Lines. */
-    crossLines?: AgCrossLineThemeOptions<CrossLineLabelType>;
+    crossLines?: AgCartesianCrossLineThemeOptions<CrossLineLabelType>;
 }
+
+export interface AgCartesianCrossLineThemeOptions<
+    LabelType = AgBaseCrossLineLabelOptions,
+> extends AgCrossLineThemeOptions<LabelType> {
+    /** Theme options for `range` Cross Lines only, taking precedence over the options for every Cross Line. */
+    range?: AgCartesianRangeCrossLineThemeOptions<LabelType>;
+}
+
+export interface AgCartesianRangeCrossLineThemeOptions<LabelType = AgBaseCrossLineLabelOptions>
+    extends AgRangeCrossLineThemeOptions<LabelType>, AgCartesianRangeCrossLinePaddingOptions {}
 
 export interface AgCartesianAxesTheme<TContext = ContextDefault> {
     /** This extends the common axis configuration with options specific to number axes. */
     number?: AgNumberAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
-    /** This extends the common axis configuration with options specific to inset number axes. */
-    'inset-number'?: AgInsetNumberAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
     /** This extends the common axis configuration with options specific to number axes. */
     log?: AgLogAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
     /** This extends the common axis configuration with options specific to category axes. */
@@ -650,15 +628,6 @@ export interface AgNumberAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLa
     extends
         Omit<AgNumberAxisOptions<TContext>, ThemeOmittedAxisOptions>,
         AgCartesianAxisThemeOptions<AgNumberAxisOptions<TContext>>,
-        AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType> {}
-
-export interface AgInsetNumberAxisThemeOptions<
-    CrossLineLabelType = AgBaseCrossLineLabelOptions,
-    TContext = ContextDefault,
->
-    extends
-        Omit<AgInsetNumberAxisOptions<TContext>, ThemeOmittedAxisOptions | 'lengthRatio'>,
-        AgCartesianAxisThemeOptions<Omit<AgInsetNumberAxisOptions<TContext>, 'lengthRatio'>>,
         AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType> {}
 
 export interface AgLogAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions, TContext = ContextDefault>
@@ -764,10 +733,20 @@ export interface AgCartesianLineCrossLineOptions<
 > extends AgLineCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext> {}
 
 /** A Cartesian axis Cross Line rendered as a shaded band spanning `range`. The label supports `placement` and `rotation`. */
-export interface AgCartesianRangeCrossLineOptions<
-    TValue = AxisValue,
-    TContext = ContextDefault,
-> extends AgRangeCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext> {}
+export interface AgCartesianRangeCrossLineOptions<TValue = AxisValue, TContext = ContextDefault>
+    extends
+        AgRangeCrossLineOptions<TValue, AgCartesianCrossLineLabelOptions, TContext>,
+        AgCartesianRangeCrossLinePaddingOptions {}
+
+export interface AgCartesianRangeCrossLinePaddingOptions {
+    /**
+     * Minimum distance between a label inside the Cross Line and every edge of its range.
+     * A negative value moves the label into the stroke, but never past the edge.
+     *
+     * Default: `2`
+     */
+    padding?: PixelSize;
+}
 
 export type AgCartesianCrossLineOptions<TValue = AxisValue, TContext = ContextDefault> =
     AgCartesianLineCrossLineOptions<TValue, TContext> | AgCartesianRangeCrossLineOptions<TValue, TContext>;
@@ -797,6 +776,13 @@ export interface AgSeriesAreaBackgroundRegion extends FillOptions, StrokeOptions
     xRange?: AgSeriesAreaBackgroundRegionRange;
     /** The bounds of the region on a y-axis. Omit to span the full height of the series area. */
     yRange?: AgSeriesAreaBackgroundRegionRange;
+    /**
+     * Minimum distance between a label inside the region and every edge of the region.
+     * A negative value moves the label into the stroke, but never past the edge.
+     *
+     * Default: `2`
+     */
+    padding?: PixelSize;
     /** Configuration for the label displayed with the region. */
     label?: AgSeriesAreaBackgroundRegionLabel;
 }
@@ -826,6 +812,12 @@ export interface AgSeriesAreaBackgroundRegionLabel
     rotation?: Degree;
     /** The text to show in the label. */
     text?: string;
+    /**
+     * Distance in pixels between the label and the region edge it is placed against. Negative values move the label towards, or past, the edge.
+     *
+     * Default: `0` when the label has a `fill` or an enabled `border`; `5` otherwise.
+     */
+    spacing?: PixelSize;
     /** The horizontal offset in pixels for the label.
      *
      * Default: `0`

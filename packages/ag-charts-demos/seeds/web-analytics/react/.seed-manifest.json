@@ -1,8 +1,8 @@
 {
     "demo": "web-analytics",
     "framework": "react",
-    "sourceHash": "sha256-250cc8bc30670a879b3951f0bccec1ab16fff337e0219690aac48cd44a823d50",
-    "sourceCommit": "66687406319ef01eda02868279a857b013a09595",
+    "sourceHash": "sha256-77d0522c31699979c9bca43aeca3f7312a6f78ff9ae47a18c1cb31195615c5b8",
+    "sourceCommit": "a9b4c294927ff0847687e5cd98c935a5c50d9ef0",
     "pinnedVersion": "latest",
     "pinSource": "dist-tag",
     "vendored": []

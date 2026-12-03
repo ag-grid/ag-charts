@@ -12,9 +12,11 @@ import {
     compareImageSnapshot,
     expectWarningsCalls,
     getSeriesOptions,
+    getSeriesSelectionNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
+    waitForChartStability,
 } from 'ag-charts-community-test';
 import { type BBox, type Node, RotatableText, Shape, Text, Transformable, TransformableText } from 'ag-charts-core';
 
@@ -249,14 +251,12 @@ const CASES: ItemPaddingCase[] = [
     },
     {
         name: 'sunburst',
-        paddingOption: (padding) => ({ padding }),
-        resolvedPadding: (o) => o.padding,
         options: (padding) => sunburstChart(hierarchy, padding),
     },
     {
         name: 'treemap',
-        paddingOption: (padding) => ({ tile: { ...TREEMAP_TILE, padding } }),
-        resolvedPadding: (o) => o.tile.padding,
+        paddingOption: (padding) => ({ tile: { ...TREEMAP_TILE, itemPadding: padding } }),
+        resolvedPadding: (o) => o.tile.itemPadding,
         options: (padding) => ({
             data: hierarchy,
             width: 400,
@@ -275,8 +275,6 @@ const CASES: ItemPaddingCase[] = [
     },
     {
         name: 'map-shape',
-        paddingOption: (padding) => ({ padding }),
-        resolvedPadding: (o) => o.padding,
         options: (padding) => ({
             data: ukData,
             topology: ukTopology,
@@ -571,7 +569,7 @@ describe('itemPadding', () => {
                     { name: 'Alpha', size: 90 },
                     { name: 'Beta', size: 10 },
                 ],
-                { padding, ...(innerRadiusRatio == null ? {} : { innerRadiusRatio }) }
+                { itemPadding: padding, ...(innerRadiusRatio == null ? {} : { innerRadiusRatio }) }
             );
 
         it.each([
@@ -748,25 +746,10 @@ describe('itemPadding', () => {
                 }),
             })),
             {
-                name: 'sunburst',
-                options: (padding) => ({
-                    data: hierarchy,
-                    series: [{ type: 'sunburst', labelKey: 'name', sizeKey: 'size', ...padding }],
-                }),
-            },
-            {
                 name: 'treemap',
                 options: (padding) => ({
                     data: hierarchy,
                     series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'size', ...padding }],
-                }),
-            },
-            {
-                name: 'map-shape',
-                options: (padding) => ({
-                    data: ukData,
-                    topology: ukTopology,
-                    series: [{ type: 'map-shape', idKey: 'name', ...padding }],
                 }),
             },
         ];
@@ -802,7 +785,7 @@ describe('itemPadding', () => {
             {
                 name: 'sunburst',
                 options: (padding, depth) =>
-                    sunburstChart(hierarchy, { strokes: ['black'], strokeWidth: depth, padding }),
+                    sunburstChart(hierarchy, { strokes: ['black'], strokeWidth: depth, itemPadding: padding }),
             },
             {
                 // A marker's stroke is centred on its outline, so only half of it lies inside.
@@ -840,7 +823,7 @@ describe('itemPadding', () => {
             });
         });
 
-        // Each state draws every item with a stroke reaching `depth` inside it, so every label must re-fit to it.
+        // Each state draws every item with a stroke reaching `depth` inside it, which labels fitted at rest ignore.
         const stateStrokes = (strokeWidth: number) => ({
             highlight: { highlight: { highlightedItem: { strokeWidth }, unhighlightedItem: { strokeWidth } } },
             selection: { selection: { enabled: true, selectedItem: { strokeWidth }, unselectedItem: { strokeWidth } } },
@@ -893,11 +876,37 @@ describe('itemPadding', () => {
                 },
             });
         const depth = 12;
+        // Highlight draws every marker larger, which labels placed at rest ignore.
+        const stateSizes = (size: number) => ({
+            'highlight size': { highlight: { highlightedItem: { size }, unhighlightedItem: { size } } },
+        });
+        // An item styler draws every marker in a state with a deeper stroke, larger and in another shape.
+        const stateStyledMarker = ({
+            highlightState,
+            selectionState,
+        }: {
+            highlightState?: string;
+            selectionState?: string;
+        }) =>
+            highlightState === 'none' && (selectionState == null || selectionState === 'none')
+                ? {}
+                : { strokeWidth: 2 * depth, size: 90, shape: 'circle' as const };
+        const itemStyledStates = {
+            highlight: {},
+            selection: { selection: { enabled: true } },
+        };
+        // A series styler sizes every marker larger while any datum is selected; `sizeKey` names the size it sets.
+        const seriesStyledSize = (sizeKey: string) => ({
+            selection: {
+                selection: { enabled: true },
+                styler: ({ selectionState }: { selectionState?: string }) =>
+                    selectionState == null || selectionState === 'none' ? {} : { [sizeKey]: 90 },
+            },
+        });
         const RESTYLED: {
             name: string;
             options: (state: object) => AgChartOptions;
             states: Record<string, object>;
-            items?: (chart: ChartOrProxy) => Item[];
         }[] = [
             { name: 'centred bar', options: barAt('inside-center'), states: stateStrokes(depth) },
             { name: 'end-anchored bar', options: barAt('inside-end'), states: stateStrokes(depth) },
@@ -918,7 +927,6 @@ describe('itemPadding', () => {
                 name: 'heatmap',
                 options: fromCase('heatmap', { stroke: 'black', strokeWidth: 1, itemPadding: 2 }),
                 states: stateStrokes(depth),
-                items: heatmapCells,
             },
             {
                 name: 'pie',
@@ -938,6 +946,18 @@ describe('itemPadding', () => {
                     label: { ...FITTED, formatter: () => LONG_TEXT },
                 }),
                 states: { highlight: hierarchyStateStrokes(depth) },
+            },
+            {
+                // One root, so hovering it puts every sector in the hovered branch.
+                name: 'sunburst restroked through highlightedBranch alone',
+                options: (state) =>
+                    sunburstChart([hierarchy[0]], {
+                        strokes: ['black'],
+                        strokeWidth: 1,
+                        label: { ...FITTED, formatter: () => LONG_TEXT },
+                        ...state,
+                    }),
+                states: { highlight: { highlight: { highlightedBranch: { strokeWidth: depth } } } },
             },
             {
                 name: 'treemap',
@@ -1025,209 +1045,180 @@ describe('itemPadding', () => {
                 states: stateStrokes(2 * depth),
             },
         ];
-        const RESTYLED_STATES = RESTYLED.flatMap(({ name, options, states, items = shapeItems }) =>
-            Object.entries(states).map(([state, stateOptions]) => ({
-                name,
-                state,
-                options: options(stateOptions),
-                items,
-                act: state === 'selection' ? clickAction : hoverAction,
-            }))
-        );
-
-        it.each(RESTYLED_STATES)('re-fits $name labels to the stroke $state draws', async ({ options, items, act }) => {
-            await render(options);
-            expect(labelsTooCloseToTheirItem(chart!, items(chart!), depth)).not.toEqual([]);
-
-            await actAtLabel(drawnLabels(chart!)[0], act);
-
-            expect(drawnLabels(chart!).length).toBeGreaterThan(0);
-            expect(labelsTooCloseToTheirItem(chart!, items(chart!), depth)).toEqual([]);
-            await compareImageSnapshot(chart!, ctx);
-        });
-
-        const shrunkByStyler = (size: number) => ({ ...squareMarker, itemStyler: () => ({ size }) });
-        it.each([
-            { name: 'scatter', options: markerCase('scatter', shrunkByStyler(40)) },
-            { name: 'line', options: markerCase('line', { marker: { size: 60, ...shrunkByStyler(40) } }) },
-        ])('re-fits $name labels to the marker an itemStyler shrinks', async ({ options }) => {
-            await render(options(stateStrokes(2 * depth).highlight));
-            await actAtLabel(drawnLabels(chart!)[0]);
-
-            expect(drawnLabels(chart!).length).toBeGreaterThan(0);
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-        });
-
-        const shortHierarchy = [
+        const RESIZED: typeof RESTYLED = [
+            { name: 'scatter', options: markerCase('scatter', squareMarker), states: stateSizes(90) },
+            { name: 'bubble', options: markerCase('bubble', squareMarker), states: stateSizes(90) },
             {
-                name: 'home',
-                children: [
-                    { name: 'docs', size: 40 },
-                    { name: 'media', size: 30 },
-                ],
+                name: 'line',
+                options: markerCase('line', { marker: { size: 60, ...squareMarker } }),
+                states: stateSizes(90),
             },
-            { name: 'usr', children: [{ name: 'lib', size: 30 }] },
-        ];
-        const withStroke = { strokes: ['black'], strokeWidth: 1 };
-        // A short one-line label in an item with room to spare, which a deep state stroke must not hide.
-        const SHORT_IN_LARGE: { name: string; options: AgChartOptions; kept: string }[] = [
             {
-                name: 'pie',
-                options: sectorChart('pie', stageData, {
-                    ...withStroke,
-                    sectorLabel: FITTED,
-                    ...stateStrokes(depth).highlight,
+                name: 'area',
+                options: markerCase('area', { marker: { enabled: true, size: 60, ...squareMarker } }),
+                states: stateSizes(90),
+            },
+            {
+                name: 'series-styled scatter',
+                options: markerCase('scatter', squareMarker),
+                states: seriesStyledSize('size'),
+            },
+            {
+                name: 'series-styled bubble',
+                options: markerCase('bubble', squareMarker),
+                states: seriesStyledSize('minSize'),
+            },
+            {
+                name: 'item-styled scatter',
+                options: markerCase('scatter', { ...squareMarker, itemStyler: stateStyledMarker }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled bubble',
+                options: markerCase('bubble', { ...squareMarker, itemStyler: stateStyledMarker }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled line',
+                options: markerCase('line', { marker: { size: 60, ...squareMarker, itemStyler: stateStyledMarker } }),
+                states: itemStyledStates,
+            },
+            {
+                name: 'item-styled area',
+                options: markerCase('area', {
+                    marker: { enabled: true, size: 60, ...squareMarker, itemStyler: stateStyledMarker },
                 }),
-                kept: 'Visited',
-            },
-            {
-                name: 'donut',
-                options: sectorChart('donut', stageData, {
-                    ...withStroke,
-                    sectorLabel: FITTED,
-                    ...stateStrokes(depth).highlight,
-                }),
-                kept: 'Visited',
-            },
-            {
-                name: 'sunburst',
-                options: sunburstChart(shortHierarchy, { ...withStroke, ...hierarchyStateStrokes(depth) }),
-                kept: 'home',
-            },
-            {
-                name: 'map-shape',
-                options: fromCase('map-shape', { stroke: 'black', strokeWidth: 2, label: FITTED })(
-                    stateStrokes(2 * depth).highlight
-                ),
-                kept: 'Scotland',
-            },
-            {
-                name: 'pyramid',
-                options: caseNamed('pyramid').options({
-                    strokes: ['black'],
-                    strokeWidth: 2,
-                    label: { ...FITTED, formatter: ({ datum }: { datum: { stage: string } }) => datum.stage },
-                    ...stateStrokes(2 * depth).highlight,
-                }),
-                kept: 'Visited',
-            },
-            {
-                name: 'bubble',
-                options: cartesian(
-                    {
-                        type: 'bubble',
-                        xKey: 'x',
-                        yKey: 'y',
-                        sizeKey: 'size',
-                        labelKey: 'name',
-                        minSize: 60,
-                        maxSize: 90,
-                        stroke: 'black',
-                        strokeWidth: 2,
-                        label: { ...FITTED, placement: INSIDE },
-                        ...stateStrokes(2 * depth).highlight,
-                    },
-                    markerData
-                ),
-                kept: 'South',
+                states: itemStyledStates,
             },
         ];
+        const statesOf = (cases: typeof RESTYLED) =>
+            cases.flatMap(({ name, options, states }) =>
+                Object.entries(states).map(([state, stateOptions]) => ({
+                    name,
+                    state,
+                    options: options(stateOptions),
+                    act: state.startsWith('selection') ? clickAction : hoverAction,
+                }))
+            );
+        const RESTYLED_STATES = statesOf(RESTYLED);
+        // A state's layer redraws a label over the resting one, so a label drawn twice in one place counts once.
+        const drawnLayout = () =>
+            [
+                ...new Set(
+                    drawnLabels(chart!).map((label) => {
+                        const { x, y, width, height } = Transformable.toCanvas(label);
+                        return JSON.stringify({ text: label.text, fontSize: label.fontSize, x, y, width, height });
+                    })
+                ),
+            ].sort((a, b) => a.localeCompare(b));
 
-        it.each(SHORT_IN_LARGE)(
-            'keeps a short $name label drawn where a deep state stroke leaves it room',
-            async ({ options, kept }) => {
-                await render(options);
-                const target = drawnLabels(chart!).find((label) => label.text === kept);
-                expect(target).toBeDefined();
+        const restingDepth = 10;
+        // The resting stroke reaches `restingDepth` inside each item only as the drawing path styles it.
+        const restingStateStroke = {
+            styler: ({ highlightState, selectionState }: { highlightState?: string; selectionState?: string }) => ({
+                strokeWidth: highlightState === 'none' && selectionState === 'none' ? restingDepth : 0,
+            }),
+        };
+        const colorScaleStroke = {
+            fill: 'green',
+            colorKey: 'y',
+            colorScale: { fills: [{ color: 'red' }, { color: 'blue' }] },
+            itemStyler: ({ fill }: { fill?: unknown }) => ({ strokeWidth: fill === 'green' ? 0 : 2 * restingDepth }),
+        };
+        const RESTING_STYLED = [
+            { name: 'bar', stroke: restingStateStroke },
+            { name: 'range-bar', stroke: restingStateStroke },
+            { name: 'scatter', stroke: colorScaleStroke },
+            { name: 'bubble', stroke: colorScaleStroke },
+        ];
 
-                await actAtLabel(target!);
+        it.each(RESTING_STYLED)(
+            'refits $name labels to the stroke the drawing path resolves at rest while a datum is selected',
+            async ({ name, stroke }) => {
+                const options = caseNamed(name).options({
+                    itemPadding: 0,
+                    stroke: 'black',
+                    selection: { enabled: true },
+                    ...stroke,
+                });
+                const instance = await render(options);
+                expect(drawnLabels(chart!).length).toBeGreaterThan(0);
+                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), restingDepth)).toEqual([]);
+                const resting = drawnLayout();
 
-                // Kept whole, not hidden or truncated by a room narrower than its shape leaves it.
-                expect(drawnLabels(chart!).map((label) => label.text)).toContain(kept);
-                expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-                await compareImageSnapshot(chart!, ctx);
+                await actAtLabel(drawnLabels(chart!)[0], clickAction);
+                await instance.updateDelta({ data: [...(options.data ?? [])] });
+                await waitForChartStability(chart!);
+                expect(drawnLayout()).toEqual(resting);
             }
         );
 
-        it('re-fits a treemap label stack to its tile as one, so the secondary label is not crushed', async () => {
-            await render(
-                fromCase('treemap', {
-                    secondaryLabelKey: 'size',
-                    tile: {
-                        ...TREEMAP_TILE,
-                        stroke: 'black',
-                        strokeWidth: 1,
-                        label: { ...FITTED, fontSize: 24 },
-                        secondaryLabel: { ...FITTED, fontSize: 24 },
-                        ...hierarchyStateStrokes(depth),
-                    },
-                })({})
-            );
-            const secondarySizes = () =>
-                drawnLabels(chart!)
-                    .filter((label) => /^\d+$/.test(String(label.text)))
-                    .map((label) => label.fontSize);
-            const resting = secondarySizes();
+        /** Acts `c` out, expecting its labels drawn and laid out again as at rest; `snapshot` runs while it holds. */
+        const expectLabelsAtRest = async (c: ReturnType<typeof statesOf>[number], snapshot?: () => Promise<void>) => {
+            const instance = await render(c.options);
+            const resting = drawnLayout();
             expect(resting.length).toBeGreaterThan(0);
 
-            await actAtLabel(drawnLabels(chart!)[0]);
+            await actAtLabel(drawnLabels(chart!)[0], c.act);
+            expect(drawnLayout()).toEqual(resting);
+            await snapshot?.();
 
-            // Shrunk with the label above it, not squeezed into the height it took beside it at rest.
-            expect(secondarySizes()).toHaveLength(resting.length);
-            for (const size of secondarySizes()) expect(size).toBeGreaterThan(FITTED.minimumFontSize);
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-            await compareImageSnapshot(chart!, ctx);
-        });
+            await instance.updateDelta({ data: [...c.options.data!] });
+            await waitForChartStability(chart!);
+            expect(drawnLayout()).toEqual(resting);
+        };
 
-        it('re-fits sunburst labels to a stroke only highlightedBranch sets', async () => {
-            // One root, so hovering it puts every sector in the hovered branch.
-            await render(
-                sunburstChart([hierarchy[0]], {
-                    ...withStroke,
-                    label: { ...FITTED, formatter: () => LONG_TEXT },
-                    highlight: { highlightedBranch: { strokeWidth: depth } },
-                })
+        it.each(RESTYLED_STATES)('draws $name labels as at rest when $state restrokes their items', (c) =>
+            expectLabelsAtRest(c, () => compareImageSnapshot(chart!, ctx))
+        );
+
+        it.each(statesOf(RESIZED))('places $name labels as at rest when $state restyles their markers', (c) =>
+            expectLabelsAtRest(c)
+        );
+
+        it.each([
+            { name: 'scatter', sizeKey: 'size' },
+            { name: 'bubble', sizeKey: 'minSize' },
+        ])('draws $name markers at the selection size its series styler gives them', async ({ name, sizeKey }) => {
+            const options = markerCase(name, squareMarker)(seriesStyledSize(sizeKey).selection);
+            const instance = await render(options);
+            const resting = drawnLayout();
+
+            await actAtLabel(drawnLabels(chart!)[0], clickAction);
+            await instance.updateDelta({ data: [...options.data!] });
+            await waitForChartStability(chart!);
+
+            expect(drawnLayout()).toEqual(resting);
+            const sizes = getSeriesSelectionNodes<Shape & { size: number }>(chart!, 'datumSelection').map(
+                (m) => m.size
             );
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).not.toEqual([]);
-
-            await actAtLabel(drawnLabels(chart!)[0]);
-
-            expect(drawnLabels(chart!).length).toBeGreaterThan(0);
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), depth)).toEqual([]);
-            await compareImageSnapshot(chart!, ctx);
+            expect(sizes.length).toBeGreaterThan(0);
+            expect(Math.min(...sizes)).toBeGreaterThanOrEqual(90);
         });
 
-        it('re-fits a lone pie sector label to the square inscribed in the pie a state stroke leaves', async () => {
-            const lonePie = (strokeWidth: number, state?: object) =>
-                caseNamed('pie with one sector').options({ strokes: ['black'], strokeWidth, ...state });
-            const drawn = () => drawnLabels(chart!).map(({ text, fontSize }) => ({ text, fontSize }));
-            await render(lonePie(depth));
-            const restingAtDepth = drawn();
-            expect(restingAtDepth).toHaveLength(1);
+        it('places line labels against the series marker once a stroke styler is removed from many points', async () => {
+            // Past the animatable row count the series reuses its label datums; rows without `y` draw nothing.
+            const data = Array.from({ length: 1200 }, (_, i) => (i < 3 ? { x: i + 1, y: 30 } : { x: 4 }));
+            const lineWith = (style: object) =>
+                cartesian(
+                    {
+                        type: 'line',
+                        xKey: 'x',
+                        yKey: 'y',
+                        marker: { size: 30, shape: 'square', stroke: 'black', strokeWidth: 2, ...style },
+                        label: { enabled: true, placement: 'top', formatter: () => 'A' },
+                    },
+                    data
+                );
+            const plain = lineWith({});
+            await render(plain);
+            const unstyled = drawnLayout();
+            const styled = await render(lineWith({ itemStyler: () => ({ strokeWidth: 3 * depth }) }));
+            expect(drawnLayout()).not.toEqual(unstyled);
 
-            await render(lonePie(1, stateStrokes(depth).highlight));
-            await actAtLabel(drawnLabels(chart!)[0]);
-
-            expect(drawn()).toEqual(restingAtDepth);
-        });
-
-        it('keeps a donut label a thinner state stroke gives more room', async () => {
-            await render(
-                sectorChart('donut', stageData, {
-                    strokes: ['black'],
-                    strokeWidth: 6,
-                    itemPadding: 2,
-                    highlight: { highlightedItem: { strokeWidth: 1 }, unhighlightedItem: { strokeWidth: 1 } },
-                })
-            );
-            const resting = drawnLabels(chart!).length;
-            expect(resting).toBeGreaterThan(0);
-
-            await actAtLabel(drawnLabels(chart!)[0]);
-
-            expect(drawnLabels(chart!)).toHaveLength(resting);
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), 2)).toEqual([]);
-            await compareImageSnapshot(chart!, ctx);
+            await styled.updateDelta({ series: plain.series });
+            await waitForChartStability(chart!);
+            expect(drawnLayout()).toEqual(unstyled);
         });
 
         it('keeps an end-anchored label past an inner whisker when a state stroke stays shallower than it', async () => {
@@ -1370,37 +1361,6 @@ describe('itemPadding', () => {
             );
 
             expect(styled).toEqual(thick);
-        });
-
-        it('grows a label inside a bubble to the room a thinner state stroke leaves', async () => {
-            const bubble = (strokeWidth: number, state?: object): AgChartOptions => ({
-                ...cartesian(
-                    {
-                        type: 'bubble',
-                        xKey: 'x',
-                        yKey: 'y',
-                        sizeKey: 'size',
-                        labelKey: 'name',
-                        minSize: 60,
-                        maxSize: 90,
-                        stroke: 'black',
-                        strokeWidth,
-                        label: { ...FITTED, placement: INSIDE, formatter: () => LONG_TEXT },
-                        ...state,
-                    },
-                    // One bubble, so no neighbour's collision hides a label the thinner stroke grows.
-                    markerData.slice(1, 2)
-                ),
-            });
-            const drawn = () => drawnLabels(chart!).map(({ text, fontSize }) => ({ text, fontSize }));
-            await render(bubble(1));
-            const atThin = drawn();
-            await render(bubble(2 * depth, stateStrokes(1).highlight));
-            expect(drawn()).not.toEqual(atThin);
-
-            await actAtLabel(drawnLabels(chart!)[0]);
-
-            expect(drawn()).toEqual(atThin);
         });
     });
 

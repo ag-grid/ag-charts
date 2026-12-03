@@ -66,7 +66,7 @@ function expectCoarsestStopsCompacting(result: SingleValueAggregationFilter[]) {
 }
 
 /**
- * Registers the behaviour shared by the single-Y-value cartesian aggregations (line, area): the
+ * Registers the behaviour shared by the single-Y-value cartesian aggregations (line, area, bar): the
  * `compute*Aggregation` level structure and the `aggregate*DataFromDataModel` bigint / ISO 8601 hardening.
  */
 export function describeSingleValueAggregation<F extends SingleValueAggregationFilter>(

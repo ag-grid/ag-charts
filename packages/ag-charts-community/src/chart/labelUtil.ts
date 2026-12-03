@@ -12,7 +12,6 @@ import type {
     FitRegion,
     FontOptions,
     IsAny,
-    ItemLabelSource,
     LabelAvoidance,
     LabelFit,
     LabelFitDescriptor,
@@ -52,7 +51,6 @@ import {
     measureLabelText,
     mergeDefaults,
     orientationAngles,
-    refitItemLabelNode,
     resolveLabelAvoidance,
     resolveLabelFitDescriptors,
     rotatedLabelInset,
@@ -101,12 +99,6 @@ interface SeriesLike {
     ): HighlightState;
     getSelectionStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
     getCandidateStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
-    /** The stroke the item behind a label is drawn with in its current state, for labels that keep an {@link ItemLabelSource}. */
-    drawnItemStroke?(
-        datum: SeriesNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): { stroke?: unknown; strokeWidth?: number } | undefined;
 }
 
 type Bounds = {
@@ -157,8 +149,6 @@ type LabelDatum = Point & {
     /** Translation (px) sliding a region-bound label flush inside its region; `undefined`/`0` leaves it anchored. */
     offsetX?: number;
     offsetY?: number;
-    /** Kept by an upright inside label fitted to its item, so a state drawing another stroke re-fits it. */
-    itemRoom?: ItemLabelSource;
 };
 
 /**
@@ -624,14 +614,6 @@ export function updateLabelNode<TParams>(
             textNode.fontSize = labelDatum.fittedFontSize;
             textNode.lineHeight = lineHeightAtSize(style, labelDatum.fittedFontSize);
         }
-        if (labelDatum.itemRoom != null) {
-            const { datum } = textNode;
-            const drawn = datum == null ? undefined : series.drawnItemStroke?.(datum, isHighlight, activeHighlight);
-            if (drawn != null) {
-                const layout = (labelDatum.rotation ?? 0) === 0 ? 'aligned' : 'turned';
-                refitItemLabelNode(textNode, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style, layout);
-            }
-        }
         textNode.setBoxing(style);
         if (isRotatable(textNode)) {
             const rotation = labelDatum.rotation ?? 0;
@@ -884,8 +866,6 @@ export interface BarPositionedCandidate<
 > extends PositionedLabelCandidate {
     readonly anchor: OrientationAnchor;
     readonly placement: TPlacement;
-    /** The gap the anchored end keeps from the bar end, any error-bar overhang included. */
-    readonly endSpacing: number;
     /**
      * Inputs {@link createBarPositionedCandidateResolver} rebuilds this candidate from under the style its
      * `itemStyler` resolves there, once the cascade reaches it.
@@ -1139,7 +1119,6 @@ function positionBarLabelCandidate<TPlacement extends string>(
         rotation: rotationDeg === 0 ? undefined : rotationDeg,
         anchor,
         placement: reportedPlacement,
-        endSpacing,
         size: style == null ? undefined : { width, height },
         hidden: style?.hidden,
         // An outside candidate floats, so it offers no container and only the label's own
