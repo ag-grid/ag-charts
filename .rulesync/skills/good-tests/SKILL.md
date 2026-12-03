@@ -59,10 +59,10 @@ function popChartState() {
 // OKAY when only one '*.test.ts' file requires this utility.
 // However, it's BAD if the utility function is very commonly copied and/or reused.
 async function clickCenter(offsetX: number, offsetY: number) {
-    const centerX = offsetX + (chart.width / 2);
-    const centerY = offsetY + (chart.height / 2);
-    await clickAction(centerX, centerY)(chart);
-    await waitForChartStability(chart);
+  const centerX = offsetX + (chart.width / 2);
+  const centerY = offsetY + (chart.height / 2);
+  await clickAction(centerX, centerY)(chart);
+  await waitForChartStability(chart);
 }
 
 describe('my collection', () => {
@@ -149,10 +149,10 @@ Good Example (such as in lower-level unit tests):
 ```ts
 // We have a function `add()`, and we want to step multiple input/output permutations on that function.
 test.each([
-    [2, 3, 5],
-    [5.5, 5.5, 11],
-    [-3, 10, 7],
-    // ...
+  [2, 3, 5],
+  [5.5, 5.5, 11],
+  [-3, 10, 7],
+  // ...
 ])('%s + %s = %s', (operand1, operand2, result) => {
   // GOOD! Very obvious inputs & output
   expect(add(operand1, operand2)).toBe(result);
@@ -166,10 +166,10 @@ Also Good Example:
 // for humans to read.
 test.each`
   operand1 | operand2 | result
-       2.0 |      3.0 |      5
-       5.5 |      5.5 |     11
-      -3.0 |     10.0 |      7
-`('%s + %s = %s', (operand1, operand2, result) => {
+  ${ 2.0}  | ${ 3.0}  | ${ 5}
+  ${ 5.5}  | ${ 5.5}  | ${11}
+  ${-3.0}  | ${10.0}  | ${ 7}
+`('$operand1 + $operand2 = $result', ({ operand1, operand2, result }) => {
   expect(add(operand1, operand2)).toBe(result);
 });
 ```
@@ -244,7 +244,7 @@ test('test-name3', async () => {
   expect(getSomething()).toBe('B');
 });
 
-describe('name of test grouping', async () => {
+describe('name of test grouping', () => {
   beforeEach(async () => {
     await createMyChart(makeDefaultOptions());
     await tabIntoLegend();
@@ -263,7 +263,7 @@ describe('name of test grouping', async () => {
 
 Acceptable Example:
 ```ts
-describe('name of test grouping', async () => {
+describe('name of test grouping', () => {
   beforeEach(async () => {
     await createMyChart(makeDefaultOptions());
     await tabIntoLegend();
@@ -351,6 +351,10 @@ test('uses the formatted title', async () => {
 });
 test('is unset without an ariaLabel or title', async () => {
   await createChartWithXAxis({});
+  expect(getAriaLabel()).toBe(null);
+});
+test('is unset when the title is disabled', async () => {
+  await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
   expect(getAriaLabel()).toBe(null);
 });
 ```
@@ -536,6 +540,8 @@ function getNodePoint(datumIndex: number) {
 
 Good Example:
 ```ts
+import { Caster } from 'ag-charts-test';
+
 function getNodePoint(datumIndex: number) {
   // GOOD! All assumptions regarding the typing of `chart` are explicitly declared:
   const series: BarSeries = new Caster(chart)
