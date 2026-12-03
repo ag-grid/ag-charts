@@ -60,7 +60,6 @@ export const barSeriesThemeableOptionsDef: OptionsDefs<AgBarSeriesThemeableOptio
     styler: barStyler,
     itemStyler: barItemStyler,
     crisp: boolean,
-    gap: positiveNumber,
     label: {
         ...seriesLabelOptionsDefs,
         ...errorBarLabelCollisionFitOptionsDefs,
@@ -96,6 +95,7 @@ export const barSeriesThemeableOptionsDef: OptionsDefs<AgBarSeriesThemeableOptio
     widthRatio: ratio,
     ...undocumentedDefs({
         sparklineMode: boolean,
+        gap: positiveNumber,
     }),
 };
 
