@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalisedContentSegment, NormalisedTextSegment } from '../options/normalised/normalisedCommonOptions';
-import type { MeasuredSegment } from '../types/text';
+import { cachedTextMeasurer } from '../rendering/textMeasurer';
+import type { FontOptions, MeasuredSegment } from '../types/text';
 import {
     type AutoSizedLabelText,
+    type LabelFit,
     findLargestFittingFontSize,
     findLargestFontSizeDescending,
     fitLabelTextAutoSize,
@@ -20,9 +22,10 @@ vi.mock('../rendering/canvasUtil', () => ({
         font: '10px',
         measureText(text: string) {
             const fontSize = Number.parseFloat(this.font);
+            const charWidth = this.font.endsWith(' serif') ? fontSize * 1.2 : fontSize;
             return {
                 // Zero-width spaces and the word joiner the wrapper guards segment edges with draw nothing.
-                width: [...text.replaceAll(/[\u200B\u2060]/g, '')].length * fontSize,
+                width: [...text.replaceAll(/[\u200B\u2060]/g, '')].length * charWidth,
                 fontBoundingBoxAscent: fontSize * 1.2,
                 fontBoundingBoxDescent: fontSize * 0.3,
                 emHeightAscent: fontSize * 1.2,
@@ -38,10 +41,13 @@ vi.mock('../rendering/textMeasurer', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../rendering/textMeasurer')>();
     return {
         ...actual,
-        cachedTextMeasurer: (...args: Parameters<typeof actual.cachedTextMeasurer>) => {
-            measurerRequests.count++;
-            return actual.cachedTextMeasurer(...args);
-        },
+        cachedTextMeasurer: Object.assign(
+            (...args: Parameters<typeof actual.cachedTextMeasurer>) => {
+                measurerRequests.count++;
+                return actual.cachedTextMeasurer(...args);
+            },
+            { clear: actual.cachedTextMeasurer.clear }
+        ),
     };
 });
 
@@ -435,6 +441,59 @@ describe('fitLabelTextAutoSize turned', () => {
         measurerRequests.count = 0;
         expect(String(fitLabelTextAutoSize('x'.repeat(100), fit, small).text)).toMatch(/^x+…$/);
         expect(measurerRequests.count).toBeLessThan(100);
+    });
+});
+
+describe('fitLabelTextAutoSize fitted again', () => {
+    const text = 'Industrial Fasteners Wholesale 1';
+    const baseFont: FontOptions = { fontSize: 10, fontFamily: 'sans-serif' };
+    const baseFit: LabelFit = {
+        wrapping: 'on-space',
+        overflowStrategy: 'ellipsis',
+        clipLineBreaks: true,
+        hideOverflowingEllipsis: true,
+        rotated: { rotation: 335, width: Infinity, height: 80 },
+    };
+    const coldFit = (fit: LabelFit, fitFont: FontOptions) => {
+        cachedTextMeasurer.clear();
+        return fitLabelTextAutoSize(text, fit, fitFont);
+    };
+
+    beforeEach(() => cachedTextMeasurer.clear());
+
+    it('fits a label the same from a warm cache as from a cold one', () => {
+        const first = fitLabelTextAutoSize(text, baseFit, baseFont);
+        expect(fitLabelTextAutoSize(text, { ...baseFit }, { ...baseFont })).toEqual(first);
+        expect(coldFit(baseFit, baseFont)).toEqual(first);
+    });
+
+    it.each<[string, Partial<LabelFit>, Partial<FontOptions>]>([
+        ['font size', {}, { fontSize: 14 }],
+        ['font family', {}, { fontFamily: 'serif' }],
+        ['line height', {}, { lineHeight: 30 }],
+        ['rotation', { rotated: { rotation: 300, width: Infinity, height: 80 } }, {}],
+        ['room across', { rotated: { rotation: 335, width: Infinity, height: 40 } }, {}],
+        ['room along', { rotated: { rotation: 335, width: 120, height: 80 } }, {}],
+        ['wrapping', { wrapping: 'never' }, {}],
+        ['max width', { maxWidth: 60 }, {}],
+        ['max height', { maxHeight: 20 }, {}],
+        ['overflow strategy', { overflowStrategy: 'hide' }, {}],
+        ['minimum font size', { minimumFontSize: 6 }, {}],
+    ])('fits again when the %s changes', (_name, fitChange, fontChange) => {
+        const fit = { ...baseFit, ...fitChange };
+        const changedFont = { ...baseFont, ...fontChange };
+        const before = fitLabelTextAutoSize(text, baseFit, baseFont);
+        const after = fitLabelTextAutoSize(text, fit, changedFont);
+        expect(after).not.toEqual(before);
+        expect(coldFit(fit, changedFont)).toEqual(after);
+    });
+
+    it('fits each text on its own', () => {
+        const other = 'Welding Consumables 2';
+        const first = fitLabelTextAutoSize(text, baseFit, baseFont);
+        const second = fitLabelTextAutoSize(other, baseFit, baseFont);
+        expect(second.text).not.toEqual(first.text);
+        expect(coldFit(baseFit, baseFont)).toEqual(first);
     });
 });
 

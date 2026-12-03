@@ -1147,6 +1147,56 @@ export function fitLabelTextAutoSize(
     fit: LabelFit | undefined,
     font: FontOptions
 ): AutoSizedLabelText {
+    if (typeof text !== 'string' || fit == null || fit.region != null)
+        return fitLabelTextAutoSizeUncached(text, fit, font);
+    const measurer = cachedTextMeasurer(font);
+    let fits = fitsByMeasurer.get(measurer);
+    if (fits == null) {
+        fits = new Map();
+        fitsByMeasurer.set(measurer, fits);
+    }
+    const key = labelFitKey(text, fit, font.lineHeight);
+    let fitted = fits.get(key);
+    if (fitted == null) {
+        if (fits.size >= MAX_CACHED_FITS) fits.clear();
+        fitted = fitLabelTextAutoSizeUncached(text, fit, font);
+        fits.set(key, fitted);
+    }
+    return fitted;
+}
+
+// OPTIMIZATION: an axis refits every label for each tick candidate and rotation it tries, and again on every
+// resize. Fits are kept per measurer, so a font load that clears the measurers clears them too.
+const fitsByMeasurer = new WeakMap<object, Map<string, AutoSizedLabelText>>();
+const MAX_CACHED_FITS = 5_000;
+
+// Every `LabelFit` field must be in the key below or excluded here, or `labelFitKey` fails to compile.
+type UnkeyedFitField = Exclude<keyof LabelFit, KeyedFitField | 'region' | 'regionAlign'>;
+type KeyedFitField =
+    | 'maxWidth'
+    | 'maxHeight'
+    | 'wrapping'
+    | 'overflowStrategy'
+    | 'minimumFontSize'
+    | 'boxed'
+    | 'clipLineBreaks'
+    | 'hideOverflowingEllipsis'
+    | 'rotated';
+
+function labelFitKey(
+    text: string,
+    fit: [UnkeyedFitField] extends [never] ? LabelFit : never,
+    lineHeight: number | undefined
+) {
+    const { rotated } = fit;
+    return `${lineHeight}|${fit.maxWidth}|${fit.maxHeight}|${fit.wrapping}|${fit.overflowStrategy}|${fit.minimumFontSize}|${fit.boxed}|${fit.clipLineBreaks}|${fit.hideOverflowingEllipsis}|${rotated?.rotation}|${rotated?.width}|${rotated?.height}|${text}`;
+}
+
+function fitLabelTextAutoSizeUncached(
+    text: NormalisedTextOrSegments,
+    fit: LabelFit | undefined,
+    font: FontOptions
+): AutoSizedLabelText {
     const { text: fitted, fontSize } = fitLabelTextToRegionAutoSize(text, fit, font, true);
     return { text: fitted, fontSize };
 }
