@@ -231,7 +231,7 @@
                         {
                             "heading": "Fills & Strokes",
                             "detail": "Solid colours, gradients, patterns, and image fills for series styling.",
-                            "link": "./react/fills-borders/"
+                            "link": "./react/fills-strokes/"
                         },
                         {
                             "heading": "Markers",

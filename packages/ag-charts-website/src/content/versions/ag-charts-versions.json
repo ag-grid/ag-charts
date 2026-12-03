@@ -404,7 +404,7 @@
             },
             {
                 "text": "Image Fills",
-                "path": "./fills/#images"
+                "path": "./fills-strokes/#images"
             },
             {
                 "text": "Support for Google Fonts",
@@ -443,7 +443,7 @@
             },
             {
                 "text": "Gradient and Pattern Fills",
-                "path": "./fills"
+                "path": "./fills-strokes/"
             },
             {
                 "text": "Options Validation and Suggestions"

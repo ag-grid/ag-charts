@@ -390,13 +390,18 @@
                         },
                         {
                             "type": "item",
+                            "title": "Borders & Padding",
+                            "path": "fills-borders"
+                        },
+                        {
+                            "type": "item",
                             "title": "Colours",
                             "path": "colours"
                         },
                         {
                             "type": "item",
-                            "title": "Fills & Borders",
-                            "path": "fills-borders"
+                            "title": "Fills & Strokes",
+                            "path": "fills-strokes"
                         },
                         {
                             "type": "item",
