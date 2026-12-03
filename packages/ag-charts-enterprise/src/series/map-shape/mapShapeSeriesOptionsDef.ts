@@ -20,6 +20,7 @@ import {
     lineDashOptionsDef,
     multiSeriesGlowHighlightOptionsDef,
     number,
+    positiveNumber,
     required,
     seriesLabelOptionsDefs,
     shadowOptionsDefs,
@@ -34,6 +35,7 @@ import {
 export const mapShapeSeriesThemeableOptionsDef: OptionsDefs<AgMapShapeSeriesThemeableOptions> = {
     colorScale: colorScaleOptionsDef,
     padding: number,
+    gap: positiveNumber,
     itemStyler: callbackDefs<AgMapShapeSeriesStyle & AgItemShadowStyle>({
         ...itemStylerCastDefs,
         ...fillOptionsDef,
