@@ -109,6 +109,8 @@ function opalPalette(fills: Record<string, string>, strokes: Record<string, stri
 }
 
 const CONTROL_TARGET_SIZE = 24;
+// Matches OPAL_THEME_PARAMETERS.fontSize.
+const GAUGE_TARGET_SIZE = 14;
 const TOOLBAR_BUTTON_SIZE = 34;
 const BORDER_RADIUS = 0;
 const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
@@ -370,12 +372,13 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         'radial-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: { $ref: 'fontSize' } },
+            // `targets` is a user-supplied array validated per-item as literals, so it can't take an Operation like `$ref`.
+            targets: { size: GAUGE_TARGET_SIZE },
         },
         'linear-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: { $ref: 'fontSize' } },
+            targets: { size: GAUGE_TARGET_SIZE },
         },
         hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },

@@ -366,8 +366,14 @@ describe('themes.ts', () => {
             expect(markerShapes).not.toContain('heart');
         });
 
-        it.each(Object.keys(themes) as AgChartThemeName[])('%s defaults palette.lineDashes to solid', (name) => {
+        it.each(circleMarkerThemes)('%s defaults palette.lineDashes to solid', (name) => {
             expect(themes[name]?.().palette.lineDashes).toEqual(['solid']);
+        });
+
+        it.each(cycledMarkerThemes)('%s cycles dash patterns in place of solid', (name) => {
+            const lineDashes = themes[name]?.().palette.lineDashes;
+            expect(lineDashes).toContain('solid');
+            expect(lineDashes?.length).toBeGreaterThan(1);
         });
 
         it.each(['ag-default', 'ag-vivid-dark'] as AgChartThemeName[])(
