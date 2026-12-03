@@ -46,4 +46,22 @@ test.describe('gallery-theme', () => {
             await expect.poll(() => getExampleTheme(page)).toBe(expected);
         });
     }
+
+    test('switches the example theme from the example page dropdown', async ({ page }) => {
+        await gotoUrl(page, toPageUrl('gallery/'));
+        await page.evaluate(() => localStorage.setItem('documentation:darkmode', 'false'));
+        await page.locator('#theme-select').selectOption('ag-vivid');
+
+        await gotoUrl(page, toPageUrl(`gallery/${EXAMPLE}/`));
+        const themeSelect = page.getByRole('combobox', { name: 'Chart theme' });
+        await expect(themeSelect).toHaveValue('ag-vivid');
+        await page.locator('iframe').first().scrollIntoViewIfNeeded();
+        await expect.poll(() => getExampleTheme(page)).toBe('ag-vivid');
+
+        await themeSelect.selectOption('ag-polychroma');
+        await expect.poll(() => getExampleTheme(page)).toBe('ag-polychroma');
+
+        await gotoUrl(page, toPageUrl('gallery/'));
+        await expect(page.locator('#theme-select')).toHaveValue('ag-polychroma');
+    });
 });
