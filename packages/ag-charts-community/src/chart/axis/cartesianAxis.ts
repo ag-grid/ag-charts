@@ -33,6 +33,7 @@ import {
     resolveEdgeLabelOverflow,
     resolveTextAlign,
     tickLabelSpacing,
+    toPlainText,
 } from 'ag-charts-core';
 import type {
     AgAxisTitleOrientation,
@@ -1423,6 +1424,15 @@ export abstract class CartesianAxis<
         a11yTempText.setBoxing({});
         const bbox = a11yTempText.getBBox();
         return bbox == null ? undefined : Transformable.toCanvas(this.headingLabelGroup, bbox);
+    }
+
+    protected override getA11YTickListLabel(): string | undefined {
+        const { ariaLabel } = this.options;
+        if (ariaLabel != null && ariaLabel !== '') return ariaLabel;
+
+        const { caption } = this;
+        const title = caption.enabled && caption.text != null ? toPlainText(caption.text) : '';
+        return title === '' ? undefined : title;
     }
 
     protected updateTitle(domain: D[], spacing: number): void {
