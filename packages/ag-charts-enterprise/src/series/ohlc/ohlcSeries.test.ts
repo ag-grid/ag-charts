@@ -386,6 +386,43 @@ describe('OhlcSeries', () => {
         });
     });
 
+    describe('item style', () => {
+        const UP = '#00aa00';
+        const DOWN = '#aa0000';
+        const SELECTED = '#0000ff';
+
+        const styledOptions = (up: string, down: string, extra?: Partial<AgOhlcSeriesOptions>): AgChartOptions => ({
+            ...OHLC_OPTIONS,
+            series: [{ ...OHLC_SERIES, item: { up: { stroke: up }, down: { stroke: down } }, ...extra }],
+        });
+        const strokes = (chart: AgChartInstance) => itemNodes(chart).map((node) => node.stroke);
+
+        it('restyles every item when the item options change', async () => {
+            const chart = await createEnterpriseChart(styledOptions(UP, DOWN));
+            expect(strokes(chart)).toEqual([DOWN, UP, DOWN, UP]);
+
+            await chart.update(styledOptions('#0000aa', '#aaaa00'));
+            await waitForChartStability(chart);
+
+            expect(strokes(chart)).toEqual(['#aaaa00', '#0000aa', '#aaaa00', '#0000aa']);
+            chart.destroy();
+        });
+
+        it('styles a selected item apart from the unselected items of its direction', async () => {
+            const chart = await createEnterpriseChart({
+                ...styledOptions(UP, DOWN, { selection: { enabled: true, selectedItem: { stroke: SELECTED } } }),
+                selection: { enabled: true },
+            });
+            const series = deproxy(chart).series[0];
+
+            chart.setSelection([{ seriesId: series.id, itemId: series.data!.getItemIdFromIndex(0) }]);
+            await waitForChartStability(chart);
+
+            expect(strokes(chart)).toEqual([SELECTED, UP, DOWN, UP]);
+            chart.destroy();
+        });
+    });
+
     describe('series id and legend label', () => {
         it('has an id of OhlcSeries-<n>', async () => {
             const chart = await createEnterpriseChart(OHLC_OPTIONS);

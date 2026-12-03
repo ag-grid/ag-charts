@@ -3,9 +3,6 @@ import {
     type AgItemShadowStyle,
     type AgOhlcSeriesItemOptions,
     type AgOhlcSeriesItemType,
-    type FillOptions,
-    type LineDashOptions,
-    type StrokeOptions,
     _ModuleSupport,
 } from 'ag-charts-community';
 import type { AgOhlcSeriesItemStylerParams } from 'ag-charts-community';
@@ -20,11 +17,13 @@ import {
     type CallbackParamRules,
     ChartAxisDirection,
     DebugMetrics,
+    type DeepPartial,
     type DynamicContext,
     type FillStrokeMorph,
     type Mutable,
     type Normalised,
     type NormalisedOhlcSeriesBaseOwnOptions,
+    type NormalisedSeriesOptions,
     type Point,
     type Scale,
     type Selection,
@@ -103,6 +102,12 @@ export interface OhlcNodeDatum extends Omit<_ModuleSupport.CartesianSeriesNodeDa
 
     style?: Required<NormalisedOhlcCandleStickSeriesStyle> & AgItemShadowStyle;
 }
+
+type OhlcBaseStyle = Required<NormalisedOhlcCandleStickSeriesStyle> & { opacity: number };
+
+// Keys the base styles by highlight, selection and candidacy state; each state enum has fewer members than NO_STATE.
+const NO_STATE = 15;
+const STATE_KEYS = NO_STATE + 1;
 
 function isOhlcNodeDatum(nodeDatum: _ModuleSupport.SeriesNodeDatum): nodeDatum is OhlcNodeDatum {
     return 'openValue' in nodeDatum && 'closeValue' in nodeDatum;
@@ -863,16 +868,7 @@ export abstract class OhlcSeriesBase<
         const { options, dataModel, processedData } = this;
         const { itemStyler } = options;
 
-        const highlightStyle: FillOptions & StrokeOptions & LineDashOptions & { opacity?: number } =
-            this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle: (FillOptions & StrokeOptions & LineDashOptions & { opacity?: number }) | undefined =
-            this.getSelectionStyle(datumIndex);
-        // Colour refs are resolved during theme-merge before reaching getStyle().
-        const baseStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.itemStyle(itemType)
-        ) as Required<NormalisedOhlcCandleStickSeriesStyle> & { opacity: number };
+        const baseStyle = this.getBaseStyle(datumIndex, isHighlight, highlightState, itemType);
 
         let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
 
@@ -894,6 +890,46 @@ export abstract class OhlcSeriesBase<
             }
         }
 
+        return style;
+    }
+
+    // OPTIMIZATION: every item in one state merges the same styles, so the merge is kept per state, not per item.
+    private baseStyles: Array<OhlcBaseStyle | undefined> = [];
+
+    protected override syncOptionDerivedState(
+        optionsDiff: DeepPartial<NormalisedSeriesOptions<TTypes['options']>> | undefined
+    ) {
+        super.syncOptionDerivedState(optionsDiff);
+        this.baseStyles = [];
+    }
+
+    /** The merged style of the items in one state, which they share, so callers must not modify it. */
+    private getBaseStyle(
+        datumIndex: number | undefined,
+        isHighlight: boolean,
+        highlightState: _ModuleSupport.HighlightState | undefined,
+        itemType: 'up' | 'down'
+    ): OhlcBaseStyle {
+        highlightState ??= this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const stateKey =
+            (highlightState * STATE_KEYS + (selectionState ?? NO_STATE)) * STATE_KEYS + (candidateState ?? NO_STATE);
+        const key = stateKey * 2 + (itemType === 'up' ? 0 : 1);
+        let style = this.baseStyles[key];
+        if (style == null) {
+            // Colour refs are resolved during theme-merge before reaching getStyle().
+            style = mergeDefaults(
+                this.getSelectionStyle(datumIndex, selectionState, candidateState),
+                this.getHighlightStyle(isHighlight, datumIndex, highlightState),
+                this.itemStyle(itemType)
+            ) as OhlcBaseStyle;
+            this.baseStyles[key] = style;
+        }
         return style;
     }
 
