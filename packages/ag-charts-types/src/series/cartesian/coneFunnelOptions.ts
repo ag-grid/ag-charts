@@ -27,6 +27,8 @@ export interface AgConeFunnelSeriesLabelOptions<TDatum, TParams, TContext = Cont
     /**
      * Where to render series labels relative to the divider between drop-offs. Either a single
      * placement or an ordered fallback list tried in turn until one fits.
+     *
+     * Default: `'start-center'`
      */
     placement?: AgConeFunnelSeriesLabelPlacement | AgConeFunnelSeriesLabelPlacement[];
 }

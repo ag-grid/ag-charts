@@ -92,6 +92,8 @@ export interface AgHistogramSeriesLabelOptions<TDatum, TParams, TContext = Conte
     /**
      * Where to render series labels relative to the bars. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['inside-center', 'outside-end']`
      */
     placement?: AgHistogramSeriesLabelPlacement | AgHistogramSeriesLabelPlacement[];
     /** Distance between the bar edges and the text. */
