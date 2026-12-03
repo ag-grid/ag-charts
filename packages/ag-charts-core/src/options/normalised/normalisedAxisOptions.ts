@@ -177,7 +177,7 @@ type AxisRequiredKeys = 'label' | 'line' | 'tick' | 'gridLine' | 'reverse';
 type TitledAxisRequiredKeys = AxisRequiredKeys | 'title';
 type CartesianAxisRequiredKeys = TitledAxisRequiredKeys | 'maxThicknessRatio';
 // `spacing` is an undocumented extension, validated in `axesOptionsDefs.ts`, so it is absent from the public axis options.
-export type CartesianAxisSpacing = { spacing: number };
+type CartesianAxisSpacing = { spacing: number };
 type CategoryStyleAxisRequiredKeys = CartesianAxisRequiredKeys | 'groupPaddingInner';
 
 type AxisLineTickGridLineMorph = {
@@ -282,15 +282,13 @@ export type NormalisedNumberAxisOptions<TContext = ContextDefault> = Normalised<
     AgNumberAxisOptions<TContext>,
     CartesianAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedCartesianAxisLabelOptions<TContext> }
-> & { tickSize?: number } &
-    CartesianAxisSpacing;
+> & { tickSize?: number } & CartesianAxisSpacing;
 
 export type NormalisedLogAxisOptions<TContext = ContextDefault> = Normalised<
     AgLogAxisOptions<TContext>,
     CartesianAxisRequiredKeys,
     AxisLineTickGridLineMorph & AxisTitleMorph & { label: NormalisedCartesianAxisLabelOptions<TContext> }
-> & { tickSize?: number } &
-    CartesianAxisSpacing;
+> & { tickSize?: number } & CartesianAxisSpacing;
 
 export type NormalisedCategoryAxisOptions<TContext = ContextDefault> = Normalised<
     AgCategoryAxisOptions<TContext>,
@@ -305,8 +303,7 @@ export type NormalisedTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AxisLineTickGridLineMorph &
         AxisTitleMorph &
         TimeAxisParentLevelMorph<TContext> & { label: NormalisedCartesianTimeAxisLabelOptions<TContext> }
-> & { tickSize?: AgTimeInterval | AgTimeIntervalUnit | number } &
-    CartesianAxisSpacing;
+> & { tickSize?: AgTimeInterval | AgTimeIntervalUnit | number } & CartesianAxisSpacing;
 
 export type NormalisedUnitTimeAxisOptions<TContext = ContextDefault> = Normalised<
     AgUnitTimeAxisOptions<TContext>,

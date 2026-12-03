@@ -140,7 +140,12 @@ describe('InsetNumberAxis', () => {
             ],
             axes: {
                 y: { type: 'category', position: 'left' },
-                xStart: insetNumberAxis({ type: 'inset-number', position: 'bottom', lengthRatio: 0.5, ...shownInsetAxis('Start') }),
+                xStart: insetNumberAxis({
+                    type: 'inset-number',
+                    position: 'bottom',
+                    lengthRatio: 0.5,
+                    ...shownInsetAxis('Start'),
+                }),
                 xEnd: insetNumberAxis({
                     type: 'inset-number',
                     position: 'bottom',
@@ -241,7 +246,12 @@ describe('InsetNumberAxis', () => {
                 axes: {
                     x: { type: 'category', position: 'bottom' },
                     y: { type: 'number', position: 'right', nice: false, crosshair: { enabled: true } },
-                    xProfile: insetNumberAxis({ type: 'inset-number', position: 'top', lengthRatio: 0.4, reverse: true }),
+                    xProfile: insetNumberAxis({
+                        type: 'inset-number',
+                        position: 'top',
+                        lengthRatio: 0.4,
+                        reverse: true,
+                    }),
                 },
                 ...extra,
             }) as AgCartesianChartOptions;
