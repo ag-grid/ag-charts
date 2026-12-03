@@ -99,11 +99,6 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
     }
 
     private readonly childNodes = new Set<Node>();
-    /**
-     * Whether a child may have a shadow or glow set. It is cleared only by a {@link preRender} that finds none, and set again
-     * as a child gains one or a child that has one is appended.
-     */
-    private childMayCast = true;
 
     public dirty = false;
     /** Whether the group changed in a way {@link regionSources} don't bound. */
@@ -416,7 +411,6 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
         for (const node of toIterable(nodes)) {
             node.remove();
             this.childNodes.add(node);
-            if (mayCast(node)) this.childMayCast = true;
 
             node.parentNode = this;
             node.setScene(this.scene);
@@ -429,10 +423,6 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
     appendChild<T extends Node>(node: T): T {
         this.append(node);
         return node;
-    }
-
-    override noteChildMayCast() {
-        this.childMayCast = true;
     }
 
     override removeChild(node: Node) {
@@ -585,9 +575,6 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
             this.inOwnCuts = this.__cutsOwnGlows || parentGroup?.inOwnCuts === true;
             const ownCuts = this.inOwnCuts;
             const countCasters = this.batchShadows !== false;
-            // OPTIMIZATION: a child with no shadow or glow set casts nothing, so the children are classified only if one may.
-            const classify = countCasters && this.childMayCast;
-            let anyMayCast = false;
             const shared = countCasters && this.sharesShadows();
             const glows = countCasters && this.sharesGlows();
             const cutsGroupedShapes = this.__cutsGroupedShapes;
@@ -600,9 +587,9 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
                 counts.groups += childCounts.groups;
                 counts.nonGroups += childCounts.nonGroups;
                 counts.complexity += childCounts.complexity;
-                if (classify && !anyMayCast) anyMayCast = mayCast(child);
                 if (countCasters && child.visible) {
-                    if (classify) {
+                    // OPTIMIZATION: most children have no shadow or glow set, which two reads tell without classifying them.
+                    if (mayCast(child)) {
                         const kinds = getCasterKinds(child, shared, glows);
                         if ((kinds & CASTER) !== 0) casters++;
                         if ((kinds & GLOW_CASTER) !== 0) glowCasters++;
@@ -617,7 +604,6 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
                     sharedBelow += child.getSharedCasterCount();
                 }
             }
-            if (classify) this.childMayCast = anyMayCast;
             this.shadowCasterCount = casters;
             this.glowCasterCount = glowCasters;
             this.cutCasterCount = cuts;

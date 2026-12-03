@@ -673,7 +673,6 @@ export class Rect<D = unknown> extends Path<D> implements DistantObject {
         this.__crisp = crisp;
         this.__fillShadow = fillShadow;
         this.__fillGlow = fillGlow;
-        this.onCastChange();
 
         if (pathChanged) {
             this.dirtyPath = true;

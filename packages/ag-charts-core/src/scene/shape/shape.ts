@@ -506,7 +506,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         };
     }
 
-    @SceneObjectChangeDetection({ equals: TRIPLE_EQ, changeCb: (s: Shape) => s.onCastChange() })
+    @SceneObjectChangeDetection({ equals: TRIPLE_EQ })
     fillShadow: NormalisedDropShadowOptions | undefined;
     declare __fillShadow: NormalisedDropShadowOptions | undefined; // optimised field accessor
 
@@ -515,7 +515,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
      * Only a shadow root or batch casts it, after the shadows of every shape beneath it, except for a cutout, which casts
      * its own glow after its own shadow.
      */
-    @SceneObjectChangeDetection({ equals: TRIPLE_EQ, changeCb: (s: Shape) => s.onCastChange() })
+    @SceneObjectChangeDetection({ equals: TRIPLE_EQ })
     fillGlow: NormalisedDropShadowOptions | undefined;
     declare __fillGlow: NormalisedDropShadowOptions | undefined; // optimised field accessor
 
@@ -539,11 +539,6 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     private drawingShadowPrePass = false;
 
     /** Lets a shape that can't honour every {@link ShapeShadowMode} fall back to a supported one. */
-    /** Tells the parent when the shape may now cast, after its {@link fillShadow} or {@link fillGlow} is set. */
-    protected onCastChange() {
-        if (this.__fillShadow != null || this.__fillGlow != null) this.parentNode?.noteChildMayCast();
-    }
-
     protected onShadowModeChange() {
         // Nothing to do by default.
     }
