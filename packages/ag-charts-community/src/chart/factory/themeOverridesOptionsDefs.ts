@@ -58,12 +58,12 @@ export function themeOverridesOptionsDefs(moduleRegistry: ModuleScope): OptionsD
                 const nested = contributions.filter(({ relative }) => relative.segments[0].key in positioned);
                 defs[position] = composeHostContributedDefs(positioned, nested, 'axis', applies, true);
             }
-            axes[axis.name] = defs;
+            axes[axis.name] = axis.undocumented ? undocumented(defs) : defs;
         }
         for (const placeholder of ExpectedModules.values()) {
             if (placeholder.type !== ModuleType.Axis || moduleRegistry.hasModule(placeholder.name)) continue;
             if (moduleMatchesChartType(placeholder, chartType)) {
-                axes[placeholder.name] = object;
+                axes[placeholder.name] = placeholder.undocumented ? undocumented(object) : object;
             }
         }
         return axes;
