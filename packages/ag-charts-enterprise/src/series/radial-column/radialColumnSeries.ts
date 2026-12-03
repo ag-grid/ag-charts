@@ -9,7 +9,7 @@ import {
     getRadialColumnWidth,
 } from 'ag-charts-core';
 
-import { type RadialLabelSolve, radialColumnLabelDatum, radialColumnLength } from '../util/radialLabels';
+import { type RadialLabelSolve, radialColumnLabelDatum, radialColumnReach } from '../util/radialLabels';
 import type { RadialColumnNodeDatum } from './radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from './radialColumnSeriesBase';
 import { prepareRadialColumnAnimationFunctions, resetRadialColumnSelectionFn } from './radialColumnUtil';
@@ -66,11 +66,11 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
 
     getLabelObstacles(): LabelObstacle[] {
         const { centerX, centerY } = this;
-        const bevelRadius = this.columnBevelRadius();
+        const bevelled = this.isRadiusAxisCircle();
         const obstacles: LabelObstacle[] = [];
         for (const datum of this.nodeData) {
             const { innerRadius, outerRadius, midAngle, columnWidth, datumIndex } = datum;
-            const { halfLength, offset } = radialColumnLength(datum, bevelRadius);
+            const { halfLength, offset } = radialColumnReach(datum, bevelled);
             const midRadius = (innerRadius + outerRadius) / 2 + offset;
             const cos = Math.cos(midAngle);
             const sin = Math.sin(midAngle);

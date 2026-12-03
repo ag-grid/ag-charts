@@ -13,6 +13,7 @@ import {
     insetItemRegion,
     insetItemSector,
     isFullSweep,
+    isNumberEqual,
     itemLabelClearance,
     orientedRectFitRegion,
     polarLabelDatum,
@@ -91,7 +92,7 @@ export function forwardSector(
     };
 }
 
-/** The label solve input for a label fitted to its `sector` held `inset` from its edges. */
+/** The label solve input for a label fitted to its `sector` held `inset` from its edges; `sector` is inset in place. */
 export function radialSectorLabelDatum(
     solve: RadialLabelSolve,
     label: PolarLabelDatum,
@@ -107,7 +108,7 @@ export function radialSectorLabelDatum(
     const anchor = { x: label.x, y: label.y };
     const place = sectorLabelPlacer(
         anchor,
-        insetItemSector({ ...sector }, inset),
+        insetItemSector(sector, inset),
         style.boxPadding,
         solve.label,
         centreX,
@@ -128,8 +129,8 @@ export interface RadialColumnBounds {
 const columnLength = { halfLength: 0, offset: 0 };
 
 /**
- * The column's length as drawn, cut short of the corners a circle of `bevelRadius` bevels off, with its
- * centre's `offset` outward from the anchor. Shared and overwritten by the next call.
+ * The length of the column a label can fit in, cut short of the corners a circle of `bevelRadius` bevels off,
+ * with its centre's `offset` outward from the anchor. Shared and overwritten by the next call.
  */
 export function radialColumnLength(column: RadialColumnBounds, bevelRadius: number | undefined) {
     const { innerRadius, outerRadius, columnWidth } = column;
@@ -139,8 +140,29 @@ export function radialColumnLength(column: RadialColumnBounds, bevelRadius: numb
         const cornerReach = Math.sqrt(Math.max(0, bevelRadius * bevelRadius - (columnWidth * columnWidth) / 4));
         hi = Math.max(lo, Math.min(hi, cornerReach));
     }
+    return writeColumnLength(column, lo, hi);
+}
+
+/**
+ * The length a column covers as drawn, as {@link radialColumnLength} reports it: a bevelled column resting on
+ * the axis' inner circle follows its arc, whose corners reach further in than the column's inner edge.
+ */
+export function radialColumnReach(
+    column: RadialColumnBounds & { readonly axisInnerRadius: number },
+    bevelled: boolean
+) {
+    const { innerRadius, outerRadius, columnWidth, axisInnerRadius } = column;
+    let lo = Math.min(innerRadius, outerRadius);
+    const hi = Math.max(innerRadius, outerRadius);
+    if (bevelled && isNumberEqual(lo, axisInnerRadius)) {
+        lo = Math.sqrt(Math.max(0, lo * lo - (columnWidth * columnWidth) / 4));
+    }
+    return writeColumnLength(column, lo, hi);
+}
+
+function writeColumnLength(column: RadialColumnBounds, lo: number, hi: number) {
     columnLength.halfLength = (hi - lo) / 2;
-    columnLength.offset = (lo + hi - innerRadius - outerRadius) / 2;
+    columnLength.offset = (lo + hi - column.innerRadius - column.outerRadius) / 2;
     return columnLength;
 }
 
