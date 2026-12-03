@@ -6,11 +6,11 @@ description: 'Style guide on how to write good tests: DAMP-not-DRY, black-box te
 
 # DAMP-not-DRY
 
-Definitions
+Definitions:
 
-- DRY principle (Don't Repeat Yourself): Code should be modularised to keep the cost modification and maintainance low.
+- DRY principle (Don't Repeat Yourself): Code should be modularised to keep the cost of modification and maintenance low.
 
-- damp principle (Descriptive and Meaningful Phrases): Emphasizes readability over uniquenes by introducing
+- DAMP principle (Descriptive and Meaningful Phrases): Emphasises readability over uniqueness by introducing
   redundancies.
 
 Favour a DAMP-not-DRY style when writing tests. Try to decouple reproduction steps (i.e. "what are we testing?") from
@@ -54,7 +54,7 @@ function popChartState() {
   return chart.foobar(); // imagine this is many lines long.
 }
 
-// Author MAY choose to inline utility functions within the '*.test.ts' file.
+// The author MAY choose to inline utility functions within the '*.test.ts' file.
 // This is especially GOOD when the tests have very peculiar reproduction steps or
 // OKAY when only one '*.test.ts' file requires this utility.
 // However, it's BAD if the utility function is very commonly copied and/or reused.
@@ -83,13 +83,13 @@ describe('my collection', () => {
 });
 ```
 
-Note that the DRY principle is still applicable in test, such as for utility functions. The key motivation is that tests
-do not have tests, so the correctness of test must be verified manually by the reader. Therefore, it should be trivial
+Note that the DRY principle is still applicable in tests, such as for utility functions. The key motivation is that tests
+do not have tests, so the correctness of a test must be verified manually by the reader. Therefore, it should be trivial
 for humans to immediately see if the test is correct with very minimal cognitive effort.
 
 # Black Box Testing
 
-Avoid white-box testing (reflection / introspecting). AG Charts internals generally do not have formal invariants and
+Avoid white-box testing (reflection / introspection). AG Charts internals generally do not have formal invariants and
 therefore assumptions of internals should be avoided. Favour black-box testing of the public AG Charts API instead
 (i.e. good tests use the public API like a real end-user). Exceptions are allowed for general-purpose utilities that
 implement formal mathematical operations, core utilities or standards (e.g. an internal `lerp` function, a custom string
@@ -162,7 +162,7 @@ test.each([
 Also Good Example:
 ```ts
 // GOOD! Using a template literal allows the author to customise preformatted text alignment (without being
-// auto-formatted by a tool like prettier). Note how all decimal points '.' are aligned, this is much easier
+// auto-formatted by a tool like prettier). Note how all decimal points '.' are aligned; this is much easier
 // for humans to read.
 test.each`
   operand1 | operand2 | result
@@ -190,7 +190,7 @@ describe('name of grouping', () => {
     // GOOD! Simple and easy-to-follow input/output structure.
     chart.setSomething(inputValue);
     expect(chart.retrieveSomething()).toBe(expectedValue);
-  })
+  });
 });
 ```
 
@@ -233,7 +233,7 @@ test.each([
 
 Good Example:
 ```ts
-import { tabIntoSeriesArea, tabIntoLegend } from 'util.ts'
+import { tabIntoSeriesArea, tabIntoLegend } from 'util.ts';
 
 // GOOD! The special-case "test-name3" is unrelated and kept on its own.
 test('test-name3', async () => {
@@ -285,12 +285,12 @@ describe('name of test grouping', async () => {
 });
 ```
 
-Be aware that overdoing `test.each` can makes things trickier for humans to read quickly.
+Be aware that overdoing `test.each` can make things trickier for humans to read quickly.
 
 Bad Example:
 ```ts
 test.each([
-  // BAD! The input is long and styled like a object-list instead of list a table.
+  // BAD! The input is long and styled like an object list instead of a table.
   {
     name: 'prefers the ariaLabel over the title',
     x: { ariaLabel: 'Months', title: { text: 'Title' } },
@@ -322,35 +322,35 @@ test.each([
 ```
 
 Good Example:
-```
+```ts
 // GOOD! Repetitive test steps use DRY-ness:
 function getAriaLabel() {
   return getTickListOf(FIRST_MONTH).getAttribute('aria-label');
 }
 async function createChartWithXAxis(x) {
-  await createChart(monthsOptions(x);
+  await createChart(monthsOptions(x));
 }
 
 // GOOD! The content of each `test` is so short (just 2 lines) that DRY-ing them up is not worthwhile.
-test('prefers the ariaLabel over the title', () => {
-  // GOOD! name, input, output and steps are all beside each, minimising necessary eye movements.
+test('prefers the ariaLabel over the title', async () => {
+  // GOOD! name, input, output and steps are all beside each other, minimising necessary eye movements.
   await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Months');
 });
-test(''falls back to the title', () => {
-  await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
+test('falls back to the title', async () => {
+  await createChartWithXAxis({ title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Title');
 });
-test('falls back to the title for an empty ariaLabel', () => {
+test('falls back to the title for an empty ariaLabel', async () => {
   await createChartWithXAxis({ ariaLabel: '', title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Title');
 });
-test('uses the formatted title', () => {
+test('uses the formatted title', async () => {
   await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
   expect(getAriaLabel()).toBe('Formatted');
 });
-test('is unset without an ariaLabel or title', () => {
-  await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
+test('is unset without an ariaLabel or title', async () => {
+  await createChartWithXAxis({});
   expect(getAriaLabel()).toBe(null);
 });
 ```
@@ -362,13 +362,13 @@ Repeated steps can use either a repeat-utility or copy/paste the steps verbatim:
 Good Example:
 ```ts
 // The `repeat` utility will call a function N times in a loop
-import { repeat } from 'util.ts'
+import { repeat } from 'util.ts';
 
 test('name of test', () => {
   // GOOD! It's immediately obvious to human readers that doTheThing() is run seven times.
   repeat(7, () => doTheThing());
   expect(actual).toBe(expected);
-})
+});
 ```
 
 Acceptable Example:
@@ -379,7 +379,7 @@ test('name of test', () => {
   doTheThing();
   doTheThing();
   expect(actual).toBe(expected);
-})
+});
 ```
 
 Bad Example:
@@ -397,7 +397,7 @@ test('name of test', () => {
   doTheThing();
   doTheThing();
   expect(actual).toBe(expected);
-})
+});
 ```
 
 ## Nested Assertions
@@ -490,7 +490,7 @@ describe('my more complex test', () => {
 Good Example (not overdone):
 ```ts
 test('my simple test', () => {
-  // GOOD! Simple one liner test.
+  // GOOD! Simple one-liner test.
   expect(doSomethingWithCoordinates()).toEqual([20, 100]);
 });
 
@@ -507,7 +507,7 @@ test('my more complex test', () => {
   expect(myStringBuilder).toMatchObject({
     delimiter: ' ',
     capacity: matchLargerOrEqual(3),
-    component: ['I am adding', 3, 'string components.'],
+    components: ['I am adding', 3, 'string components.'],
     render: 'I am adding 3 string components.',
   });
 
@@ -518,7 +518,6 @@ test('my more complex test', () => {
   expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
   expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
 });
-
 ```
 
 # Typing
