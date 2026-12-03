@@ -10,11 +10,8 @@ describe('getMinOuterRectSizeInto', () => {
         expect(out).toEqual({ width: 30, height: 20 });
     });
 
-    it.each([90, 270, -90])('swaps the sides at %s degrees', (rotation) => {
-        const { width, height } = getMinOuterRectSizeInto({ width: 0, height: 0 }, rotation, 30, 20);
-
-        expect(width).toBeCloseTo(20);
-        expect(height).toBeCloseTo(30);
+    it.each([90, 270, -90])('swaps the sides exactly at %s degrees', (rotation) => {
+        expect(getMinOuterRectSizeInto({ width: 0, height: 0 }, rotation, 30, 20)).toEqual({ width: 20, height: 30 });
     });
 
     it('bounds a rectangle turned 45 degrees by its diagonal reach', () => {

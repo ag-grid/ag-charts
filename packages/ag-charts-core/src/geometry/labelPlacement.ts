@@ -974,23 +974,9 @@ let styledSourceFamily: FontOptions['fontFamily'];
 let styledSourceLineHeight: FontOptions['lineHeight'];
 // Drawn-box centre of a positioned candidate whose box a re-fit resized.
 const boxCentre: Point = { x: 0, y: 0 };
+const resizeShift: Point = { x: 0, y: 0 };
 // Rotated axis-aligned footprint, written per candidate to keep the rotation loop allocation-free.
 const rotatedSize = { width: 0, height: 0 };
-
-// OPTIMIZATION: allocation-free variant of getMinOuterRectSize for the candidate hot loop, writing
-// into the shared `rotatedSize` scratch and short-circuiting the unrotated case.
-function rotatedSizeInto(rotationDeg: number, w: number, h: number) {
-    if (rotationDeg === 0) {
-        rotatedSize.width = w;
-        rotatedSize.height = h;
-        return;
-    }
-    const angle = (rotationDeg % 180) * (Math.PI / 180);
-    const sin = Math.abs(Math.sin(angle));
-    const cos = Math.abs(Math.cos(angle));
-    rotatedSize.width = w * cos + h * sin;
-    rotatedSize.height = w * sin + h * cos;
-}
 
 function inflateBoxInto(dest: BoxBounds, src: BoxBounds, inflate: number) {
     dest.x = src.x - inflate;
@@ -3751,6 +3737,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             writeCandidateLabel(c.fitTo.padding, fit.font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
+            placedDX = resizeShift.x;
+            placedDY = resizeShift.y;
         } else if (fit != null && c.fitTo != null) {
             const font = candidateFontAt(c.fitTo.font ?? fit.font);
             const source = c.fitTo.font == null && !trial ? positionedFitSource : styledFitSource(fit, font);
@@ -3765,6 +3753,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             writeCandidateLabel(c.fitTo.padding, font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
+            placedDX = resizeShift.x;
+            placedDY = resizeShift.y;
         }
         // Region-bound candidates are slid flush inside their region; a collision-only region is not
         // flushed, so an overflowing box is left to fail containment below.
@@ -4175,6 +4165,8 @@ function fitByPlacer(fit: LabelFitDescriptor, place: (fit: LabelFitDescriptor) =
  */
 function resizeCandidateBox(c: PositionedLabelCandidate, boxWidth: number, boxHeight: number, at?: Point) {
     const { anchor, padding, centreFor } = c.fitTo!;
+    resizeShift.x = 0;
+    resizeShift.y = 0;
     if (at != null) {
         placedFitAnchor.x = at.x;
         placedFitAnchor.y = at.y;
@@ -4183,16 +4175,34 @@ function resizeCandidateBox(c: PositionedLabelCandidate, boxWidth: number, boxHe
         writeLabelBoxCentre(boxCentre, placedFitAnchor, boxWidth, boxHeight, padding);
     } else if (centreFor == null) {
         writeLabelBoxCentre(boxCentre, anchor, boxWidth, boxHeight, padding);
+        if ((c.rotation ?? 0) % 180 !== 0) pinTurnedBoxCentre(c, anchor, boxWidth, boxHeight);
     } else {
         const centre = centreFor(boxWidth, boxHeight);
         boxCentre.x = centre.x;
         boxCentre.y = centre.y;
     }
-    rotatedSizeInto(c.rotation ?? 0, boxWidth, boxHeight);
+    getMinOuterRectSizeInto(rotatedSize, c.rotation ?? 0, boxWidth, boxHeight);
     candidateBox.x = boxCentre.x - rotatedSize.width / 2;
     candidateBox.y = boxCentre.y - rotatedSize.height / 2;
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;
+}
+
+// A turned anchor's inset is taken from the configured glyph, so a refit keeps the configured box's facing edges instead.
+function pinTurnedBoxCentre(
+    c: PositionedLabelCandidate,
+    anchor: OrientationAnchor,
+    boxWidth: number,
+    boxHeight: number
+) {
+    getMinOuterRectSizeInto(rotatedSize, c.rotation!, boxWidth, boxHeight);
+    const { box } = c;
+    const x = box.x + box.width / 2 - (anchorPinX(anchor) * (box.width - rotatedSize.width)) / 2;
+    const y = box.y + box.height / 2 - (anchorPinY(anchor) * (box.height - rotatedSize.height)) / 2;
+    resizeShift.x = x - boxCentre.x;
+    resizeShift.y = y - boxCentre.y;
+    boxCentre.x = x;
+    boxCentre.y = y;
 }
 
 function orientationsOf(d: PointLabelDatum): AgChartLabelOrientation[] | undefined {
@@ -4271,7 +4281,7 @@ function positionCandidate(
     gap: number,
     spacing: number
 ) {
-    rotatedSizeInto(rotation, width, height);
+    getMinOuterRectSizeInto(rotatedSize, rotation, width, height);
     positionLabelBox(candidateBox, d, rotatedSize.width, rotatedSize.height, gap, spacing, placement);
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;

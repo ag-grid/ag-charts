@@ -57,21 +57,19 @@ export function getMinOuterRectSize(rotationDeg: number, innerWidth: number, inn
 
 /** {@link getMinOuterRectSize}, written into `out` instead of a new object. */
 export function getMinOuterRectSizeInto(out: Size, rotationDeg: number, w: number, h: number): Size {
-    // Periodic every 180 degrees
-    const angle = (rotationDeg % 180) * (Math.PI / 180);
-    const sin = Math.abs(Math.sin(angle));
-    const cos = Math.abs(Math.cos(angle));
-
-    if (sin === 0) {
-        // 0 or 180
+    // Periodic every 180 degrees; quarter turns are matched by angle, as cos(90°) is not exactly 0 in floating point.
+    const turn = rotationDeg % 180;
+    if (turn === 0) {
         out.width = w;
         out.height = h;
-    } else if (cos === 0) {
-        // 90
+    } else if (Math.abs(turn) === 90) {
         out.width = h;
         out.height = w;
     } else {
         // Bounding-box of a rotated rectangle
+        const angle = turn * (Math.PI / 180);
+        const sin = Math.abs(Math.sin(angle));
+        const cos = Math.abs(Math.cos(angle));
         out.width = w * cos + h * sin;
         out.height = w * sin + h * cos;
     }
