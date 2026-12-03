@@ -229,7 +229,7 @@ export class MeasurerStatisticsScene extends Group {
             stroke: datum.statistics.stroke,
             strokeOpacity: datum.statistics.strokeOpacity,
             strokeWidth: datum.statistics.strokeWidth,
-            cornerRadius: 4,
+            cornerRadius: datum.statistics.cornerRadius,
         };
     }
 
@@ -311,11 +311,11 @@ export class QuickMeasurerStatisticsScene extends MeasurerStatisticsScene {
         const styles = this.getDirectionStyles(datum);
 
         return {
-            ...super.getBackgroundStyles(datum),
             fill: styles.fill,
             stroke: styles.stroke,
             strokeOpacity: styles.strokeOpacity,
             strokeWidth: styles.strokeWidth,
+            cornerRadius: styles.cornerRadius,
         };
     }
 }

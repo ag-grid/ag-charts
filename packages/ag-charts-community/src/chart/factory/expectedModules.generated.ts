@@ -53,6 +53,7 @@ export const expectedModuleTable: readonly ModulePlaceholder[] = [
         moduleId: 'InsetNumberAxisModule',
         chartType: 'cartesian',
         enterprise: true,
+        undocumented: true,
     },
     {
         type: 'axis',

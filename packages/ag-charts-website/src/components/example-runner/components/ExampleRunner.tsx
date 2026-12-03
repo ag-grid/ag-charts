@@ -63,6 +63,9 @@ export const ExampleRunner: FunctionComponent<Props> = ({
 }) => {
     const [deferred, setDeferred] = useState(initialLoadDeferred);
     const [showCode, setShowCode] = useState(initialShowCode);
+    // The code viewer highlights the source in the browser, which loads Shiki, so it's only created
+    // once the Code tab is first opened. It then stays mounted, keeping the selected file.
+    const [hasOpenedCode, setHasOpenedCode] = useState(initialShowCode);
     const hideFooter = !hideCode && !hideExternalLinks && !footerChildren;
 
     return (
@@ -96,7 +99,7 @@ export const ExampleRunner: FunctionComponent<Props> = ({
                             reloadKey={reloadKey}
                         />
                     )}
-                    {exampleFiles && !hideCode && (
+                    {exampleFiles && !hideCode && hasOpenedCode && (
                         <CodeViewer
                             id={id}
                             isActive={showCode}
@@ -116,6 +119,7 @@ export const ExampleRunner: FunctionComponent<Props> = ({
                                 className={classnames(styles.previewCodeToggle, 'button-secondary')}
                                 onClick={() => {
                                     setShowCode(!showCode);
+                                    setHasOpenedCode(true);
                                 }}
                             >
                                 {showCode && (

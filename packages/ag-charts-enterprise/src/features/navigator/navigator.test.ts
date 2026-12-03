@@ -11,6 +11,7 @@ import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
     type CartesianTestCase,
+    type UndocumentedSeriesOptions,
     cartesianChartAssertions,
     compareImageSnapshot,
     expectWarningsCalls,
@@ -20,6 +21,7 @@ import {
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
+    withUndocumentedOptions,
 } from 'ag-charts-community-test';
 import { ChartAxisDirection, type Group } from 'ag-charts-core';
 
@@ -645,13 +647,9 @@ describe('Navigator', () => {
     describe('mini chart stacked bar gap', () => {
         const stackedBars = (gap: number, miniGap?: number): AgCartesianChartOptions => ({
             data: Array.from({ length: 4 }, (_, i) => ({ x: `c${i}`, a: 40, b: 10 + i, c: 30 })),
-            series: (['a', 'b', 'c'] as const).map((yKey): AgBarSeriesOptions => ({
-                type: 'bar',
-                xKey: 'x',
-                yKey,
-                stacked: true,
-                gap,
-            })),
+            series: (['a', 'b', 'c'] as const).map((yKey) =>
+                withUndocumentedOptions<AgBarSeriesOptions>({ type: 'bar', xKey: 'x', yKey, stacked: true }, { gap })
+            ),
             navigator: {
                 enabled: true,
                 miniChart: {
@@ -677,7 +675,7 @@ describe('Navigator', () => {
             chart = await createEnterpriseChart(stackedBars(6));
             expect(segmentLengths(1, 'main')).not.toEqual(withoutGap.main);
             expect(segmentLengths(1, 'mini')).toEqual(withoutGap.mini);
-            expect(getMiniChartSeriesOptions<AgBarSeriesOptions>(chart, 1).gap).toBe(0);
+            expect(getMiniChartSeriesOptions<AgBarSeriesOptions & UndocumentedSeriesOptions>(chart, 1).gap).toBe(0);
         });
 
         it('insets the mini chart segments by `gap` set on `navigator.miniChart.series`, with no warning', async () => {
@@ -688,7 +686,7 @@ describe('Navigator', () => {
             // The middle segment has a neighbour at both ends, so a gap of 2 takes 1 from each.
             chart = await createEnterpriseChart(stackedBars(0, 2));
             expectWarningsCalls().toEqual([]);
-            expect(getMiniChartSeriesOptions<AgBarSeriesOptions>(chart, 1).gap).toBe(2);
+            expect(getMiniChartSeriesOptions<AgBarSeriesOptions & UndocumentedSeriesOptions>(chart, 1).gap).toBe(2);
             expect(segmentLengths(1, 'mini')).toEqual(withoutGap.mini.map((length) => length! - 2));
             expect(segmentLengths(1, 'main')).toEqual(withoutGap.main);
         });

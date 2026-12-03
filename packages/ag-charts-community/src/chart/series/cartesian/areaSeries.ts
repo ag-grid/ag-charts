@@ -214,6 +214,8 @@ interface AreaSeriesCreateNodeDatumContext
     // Property caches (in addition to base xKey, yKey, xName, yName)
     readonly legendItemName: string | undefined;
     readonly markerSize: number;
+    /** Marker size the label solver avoids: zero when markers are not drawn. */
+    readonly labelMarkerSize: number;
     readonly markerFill: InternalAgColorType | undefined;
     readonly markerStroke: string | undefined;
     readonly markerStrokeWidth: number;
@@ -1149,6 +1151,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             yName,
             legendItemName,
             markerSize: marker.size,
+            labelMarkerSize: markerSize,
             markerFill: marker.fill ?? seriesFill,
             markerStroke: marker.stroke ?? seriesStroke,
             markerStrokeWidth: marker.strokeWidth ?? this.options.strokeWidth,
@@ -1285,7 +1288,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 x: scratch.x,
                 y: scratch.y,
                 labelText,
-                point: { x: scratch.x, y: scratch.y, size: ctx.markerSize },
+                point: { x: scratch.x, y: scratch.y, size: ctx.labelMarkerSize },
                 label: this.measureLabel(ctx, labelText),
                 fit: placedLabelFit(labelText, this.options.label, ctx),
                 anchor: ctx.labelAnchor,
@@ -1298,7 +1301,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 region: ctx.labelRegion,
                 placement: 'top',
                 // Markerless points still nudge their label clear of the area with a small fixed gap.
-                gap: ctx.markerSize > 0 ? ctx.markerSize / 2 : DEFAULT_MARKERLESS_LABEL_GAP,
+                gap: ctx.labelMarkerSize > 0 ? ctx.labelMarkerSize / 2 : DEFAULT_MARKERLESS_LABEL_GAP,
             });
         }
     }

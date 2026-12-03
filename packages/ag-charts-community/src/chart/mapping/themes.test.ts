@@ -366,8 +366,14 @@ describe('themes.ts', () => {
             expect(markerShapes).not.toContain('heart');
         });
 
-        it.each(Object.keys(themes) as AgChartThemeName[])('%s defaults palette.lineDashes to solid', (name) => {
+        it.each(circleMarkerThemes)('%s defaults palette.lineDashes to solid', (name) => {
             expect(themes[name]?.().palette.lineDashes).toEqual(['solid']);
+        });
+
+        it.each(cycledMarkerThemes)('%s cycles dash patterns in place of solid', (name) => {
+            const lineDashes = themes[name]?.().palette.lineDashes;
+            expect(lineDashes).toContain('solid');
+            expect(lineDashes?.length).toBeGreaterThan(1);
         });
 
         it.each(['ag-default', 'ag-vivid-dark'] as AgChartThemeName[])(
@@ -407,13 +413,20 @@ describe('themes.ts', () => {
             ['ag-opal-financial', 'ag-opal'],
             ['ag-opal-financial-dark', 'ag-opal-dark'],
         ] as const)('%s inherits %s palette colours rather than financial colours', (financialName, opalName) => {
-            const { up, down, neutral } = themes[financialName]!().palette;
+            const { up, down } = themes[financialName]!().palette;
             const opalPalette = themes[opalName]!().palette;
-            expect({ up, down, neutral }).toEqual({
+            expect({ up, down }).toEqual({
                 up: opalPalette.up,
                 down: opalPalette.down,
-                neutral: opalPalette.neutral,
             });
+        });
+
+        it.each([
+            ['ag-opal-financial', { fill: '#0f99b6', stroke: '#09768d' }],
+            ['ag-opal-financial-dark', { fill: '#b39ddb', stroke: '#ccb6f6' }],
+        ] as const)('%s uses a palette colour for `neutral` rather than grey', (financialName, expectedNeutral) => {
+            const { neutral } = themes[financialName]!().palette;
+            expect(neutral).toEqual(expectedNeutral);
         });
     });
 

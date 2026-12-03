@@ -8,7 +8,7 @@ migrationVersion: '11.0.0'
 
 See the [release post](https://www.ag-grid.com/blog/whats-new-in-ag-charts-11/) for feature highlights of what's new in this major version.
 
-Users of integrated charting on AG Grid, should refer to this migration guide when upgrading to AG Grid version {% gridVersion() %}.
+Users of integrated charting on AG Grid should refer to this migration guide when upgrading to AG Grid version {% gridVersion() %}.
 
 {% documentationArchiveSection version=migrationVersionPatch() /%}
 
@@ -99,12 +99,12 @@ The minimum version of Angular you can use with AG Charts is now Angular 17.
 - `toolbar.annotations` - removed, use `annotations.toolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
 - `toolbar.ranges` - removed, use `chart.ranges` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
 - `toolbar.annotationsOptions` - removed, use `annotations.optionsToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
-- `toolbar.seriesType` - removed, use `chart.chartToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, and `buttons` are
+- `toolbar.seriesType` - removed, use `chart.chartToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, and `buttons` are removed.
 - `ag-chart-context-menu*` CSS classes - removed, use `ag-charts-context-menu*` instead.
 - Overlay CSS classes have changed:
     - `ag-chart-loading-overlay` - removed, use `ag-charts-loading-overlay` instead.
     - `ag-chart-no-data-overlay` - removed, use `ag-charts-no-data-overlay` instead.
-    - `ag-chart-no-visible-series` - removed, use `ag-charts-o-visible-series` instead.
+    - `ag-chart-no-visible-series` - removed, use `ag-charts-no-visible-series` instead.
 
 {% /expandingSection %}
 
@@ -119,7 +119,7 @@ This release includes the following behaviour changes:
 ### Theme Defaults
 
 - If `axes[].tick.enabled: true`, the labels default to a padding of 5px away from the tick.
-- The Navigator - including its mask and handles - have updated height, fill and corner radius defaults.
+- The Navigator - including its mask and handles - has updated height, fill and corner radius defaults.
 
 ### Other Changes
 

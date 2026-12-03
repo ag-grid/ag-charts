@@ -145,6 +145,7 @@ describe('SharedToolbar layout pass', () => {
                 buttons = next;
             },
             setButtonHiddenByIndex: vi.fn(),
+            setAriaLabelId: vi.fn(),
             clearActiveButton: vi.fn(),
             addListener: vi.fn(),
             removeListener: vi.fn(),

@@ -56,11 +56,36 @@ Set `ariaLabel` on a toolbar button that shows only an icon.
 ```
 
 - Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`.
-- The zoom buttons in this snippet show only an icon, so `ariaLabel` gives them a name.
+- The zoom buttons in this snippet show only an icon. Their `ariaLabel` overrides the default names, 'Zoom in' and 'Zoom out'.
 
 {% note %}
-Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any button that has none of these.
+Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any range or annotation toolbar button that has none of these.
 {% /note %}
+
+### Axis Tick Labels {% enterpriseIcon /%}
+
+Set `ariaLabel` on an axis to name its tick labels.
+
+```js format="snippet"
+{
+    axes: {
+        x: {
+            type: 'category',
+            position: 'bottom',
+            ariaLabel: 'Quarter',
+            listeners: {
+                click: (event) => console.log('[x axis click]', event),
+            },
+        },
+        // ...
+    },
+}
+```
+
+- An axis with a `click` listener, or a chart with an `axisClick` listener, adds the axis tick labels to keyboard navigation. See [Events](./events/#axisclick-and-axisdoubleclick-).
+- Screen readers announce the axis name when focus enters its tick labels.
+- The tick labels take their name from `ariaLabel`, then the axis title text.
+- An axis with no `ariaLabel` and no title has no name, so give such an axis an `ariaLabel`.
 
 ## Announcing Updates
 
@@ -96,3 +121,5 @@ Screen readers explore the chart one data point at a time. For large datasets, c
 ## API Reference
 
 {% apiReference id="AgBaseChartOptions" include=["ariaLabel"] /%}
+
+{% apiReference id="AgCategoryAxisOptions" include=["ariaLabel"] /%}

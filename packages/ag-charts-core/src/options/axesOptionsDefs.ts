@@ -382,6 +382,7 @@ export const cartesianAxisOptionsDefs: OptionsDefs<
         click: callback,
         doubleClick: callback,
     },
+    ariaLabel: string,
     ...undocumentedDefs({ spacing: positiveNumber }),
 };
 
@@ -630,8 +631,9 @@ export const cartesianAxisThemePositions = ['top', 'right', 'bottom', 'left'] as
 
 /** Theme overrides for a cartesian axis type: its options plus per-position overrides. */
 export function cartesianAxisThemeOptionsDefs(axisDefs: OptionsDefs<any>): OptionsDefs<any> {
-    const defs: OptionsDefs<any> = without(axisDefs, ['type']);
-    const positioned = without(axisDefs, ['type', 'position']);
+    // `ariaLabel` names one axis, so it is not themeable.
+    const defs: OptionsDefs<any> = without(axisDefs, ['type', 'ariaLabel']);
+    const positioned = without(axisDefs, ['type', 'position', 'ariaLabel']);
     for (const position of cartesianAxisThemePositions) {
         defs[position] = positioned;
     }

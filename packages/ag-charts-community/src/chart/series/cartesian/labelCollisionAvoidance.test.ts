@@ -818,6 +818,37 @@ describe('label collision avoidance', () => {
                 expect(placed.length).toBe(1);
             });
         }
+
+        // Only `left` fits an edge point near the top corner, and the neighbours there have no drawn markers.
+        it.each(['line', 'area'] as const)(
+            '%s: places an edge label beside neighbours whose markers are disabled',
+            async (type) => {
+                const data = Array.from({ length: 101 }, (_, x) => ({ x, y: 9 + (0.7 * x) / 100 }));
+                chart = await createChart({
+                    data,
+                    legend: { enabled: false },
+                    axes: {
+                        x: { position: 'bottom', type: 'number', min: 0, max: 100 },
+                        y: { position: 'left', type: 'number', min: 0, max: 10 },
+                    },
+                    series: [
+                        {
+                            type,
+                            xKey: 'x',
+                            yKey: 'y',
+                            marker: { enabled: false, size: 20 },
+                            label: {
+                                enabled: true,
+                                formatter: ({ datum }) => (datum.x === 100 ? 'Edge' : ''),
+                                placement: ['top', 'right', 'left'],
+                                collision: { alwaysShow: false },
+                            },
+                        },
+                    ],
+                });
+                expect(renderedLabelTexts()).toEqual(['Edge']);
+            }
+        );
     });
 
     describe('bar collideWith overrides', () => {
@@ -3103,6 +3134,45 @@ describe('label collision avoidance', () => {
             const far = await anchorGap(40);
             expect(near).toBeCloseTo(3 + 5, 0);
             expect(far).toBeCloseTo(3 + 40, 0);
+        });
+    });
+
+    // With markers disabled nothing is drawn at the vertex, so the label gap must not depend on the marker size.
+    describe('markerless label gap', () => {
+        const anchorGap = async (type: 'line' | 'area', markerEnabled: boolean) => {
+            chart?.destroy();
+            const options: any = {
+                // Area draws nothing for a single datum, so use two well-separated points.
+                data: [
+                    { x: 4, y: 50 },
+                    { x: 20, y: 50 },
+                ],
+                legend: { enabled: false },
+                axes: { ...tightAxes, y: { position: 'left', type: 'number', min: 0, max: 100 } },
+                series: [
+                    {
+                        type,
+                        xKey: 'x',
+                        yKey: 'y',
+                        marker: { enabled: markerEnabled, size: 30 },
+                        label: {
+                            enabled: true,
+                            formatter: ({ value }: any) => String(value),
+                            placement: 'top',
+                            spacing: 0,
+                        },
+                    },
+                ],
+            };
+            chart = await createChart(options);
+            return topLabelAnchorGap({ placedLabelData: getPlacedLabelData(chart) });
+        };
+
+        it('area: offsets a label by the same gap as line when markers are disabled', async () => {
+            const area = await anchorGap('area', false);
+            expect(area).toBeCloseTo(await anchorGap('line', false), 5);
+            // Anti-vacuous guard: the same marker, drawn, does widen the gap.
+            expect(await anchorGap('area', true)).toBeGreaterThan(area + 10);
         });
     });
 

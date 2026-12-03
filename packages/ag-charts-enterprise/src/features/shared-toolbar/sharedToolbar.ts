@@ -64,9 +64,6 @@ export class SharedToolbar extends AbstractModuleInstance {
             this.createSharedToolbar();
         }
 
-        if (section === 'chartToolbar' && this.sharedToolbar) {
-            this.sharedToolbar.setAriaLabelId('ariaLabelFinancialCharts');
-        }
         return this.toolbarWithSection<ButtonOptions>(section);
     }
 
@@ -153,6 +150,9 @@ export class SharedToolbar extends AbstractModuleInstance {
                 } else {
                     this.activeSections.add(section);
                 }
+                sharedToolbar.setAriaLabelId(
+                    this.activeSections.has('chartToolbar') ? 'ariaLabelFinancialCharts' : 'ariaLabelAnnotationsToolbar'
+                );
 
                 let sum = 0;
 

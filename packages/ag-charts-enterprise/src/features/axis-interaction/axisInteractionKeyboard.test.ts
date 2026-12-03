@@ -66,6 +66,15 @@ function monthsOptions(xAxis: object, months = MONTH_LABELS): AgCartesianChartOp
     };
 }
 
+// The list a screen reader announces when keyboard focus enters the tick labels.
+function getTickListOf(tickLabel: string) {
+    const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === tickLabel);
+    expect(button).toBeDefined();
+    const list = button!.closest('[role="list"]');
+    expect(list).not.toBeNull();
+    return list!;
+}
+
 // Proxy buttons are positioned, and so rotated, through the container that wraps them.
 function getPositionedStyle(button: ButtonWidget) {
     return button.getElement().parentElement!.style;
@@ -350,6 +359,60 @@ describe('AxisInteraction keyboard navigation', () => {
         await chart.update(prepareEnterpriseTestOptions(withY2));
         await waitForChartStability(chart);
         expect(countText('Y2TITLE')).toBe(1);
+    });
+
+    describe('tick-label list name', () => {
+        function getAriaLabel() {
+            return getTickListOf(MONTH_LABELS[0]).getAttribute('aria-label');
+        }
+        async function createChartWithXAxis(x: object) {
+            await createChart(monthsOptions(x));
+        }
+
+        test('prefers the ariaLabel over the title', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Months');
+        });
+        test('falls back to the title', async () => {
+            await createChartWithXAxis({ title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Title');
+        });
+        test('falls back to the title for an empty ariaLabel', async () => {
+            await createChartWithXAxis({ ariaLabel: '', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Title');
+        });
+        test('uses the formatted title', async () => {
+            await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
+            expect(getAriaLabel()).toBe('Formatted');
+        });
+        test('is unset without an ariaLabel or title', async () => {
+            await createChartWithXAxis({});
+            expect(getAriaLabel()).toBeNull();
+        });
+        test('is unset when the title is disabled', async () => {
+            await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
+            expect(getAriaLabel()).toBeNull();
+        });
+        test('is unset when the axis has no click listener', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', listeners: { doubleClick: () => {} } });
+            expect(getAriaLabel()).toBeNull();
+        });
+        test('uses the ariaLabel when only the chart has an axisClick listener', async () => {
+            await createChart({
+                ...monthsOptions({ ariaLabel: 'Months', listeners: undefined }),
+                listeners: { axisClick: () => {} },
+            });
+            expect(getAriaLabel()).toBe('Months');
+        });
+        test('follows a change of ariaLabel', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Months');
+
+            await chart.update(prepareEnterpriseTestOptions(monthsOptions({ title: { text: 'Title' } })));
+            await waitForChartStability(chart);
+            // Updates in quick succession defer the tick-list refresh until the burst ends.
+            await vi.waitFor(() => expect(getAriaLabel()).toBe('Title'));
+        });
     });
 });
 

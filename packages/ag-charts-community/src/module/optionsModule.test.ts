@@ -578,6 +578,44 @@ describe('ChartOptions', () => {
         });
     });
 
+    describe('axis ariaLabel', () => {
+        const SERIES: AgCartesianChartOptions['series'] = [{ type: 'line', xKey: 'x', yKey: 'y' }];
+
+        it('keeps an ariaLabel set on the axis', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom', ariaLabel: 'Months' } },
+            });
+
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBe('Months');
+            expect(console.warn).not.toHaveBeenCalled();
+        });
+
+        it('ignores an ariaLabel from a theme override on an axis type', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom' } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { ariaLabel: 'Months' } } } } },
+            });
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
+        });
+
+        it('ignores an ariaLabel from a theme override on an axis position', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom' } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { bottom: { ariaLabel: 'Months' } } } } } },
+            });
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
+        });
+    });
+
     describe('type warnings', () => {
         it('warns when a series type is missing', () => {
             prepareOptions({
@@ -646,6 +684,18 @@ describe('ChartOptions', () => {
             expect(message).toContain('Unknown type `nmuber` at `axes.y.type`');
             expect(message).toContain("'number'");
             expect(message).toContain('ignoring.');
+        });
+
+        it('does not suggest an undocumented axis type for a misspelt theme axis key', () => {
+            prepareOptions({
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                theme: { overrides: { common: { axes: { 'inset-numbr': {} } } } } as AgChartOptions['theme'],
+            });
+
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect((console.warn as Mock).mock.calls[0][0]).toBe(
+                'AG Charts - Unknown option `theme.overrides.common.axes.inset-numbr`, ignoring.'
+            );
         });
 
         it('warns when an enterprise axis type is not registered', () => {

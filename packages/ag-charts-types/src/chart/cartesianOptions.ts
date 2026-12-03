@@ -21,7 +21,7 @@ import type {
 import type { AgBandHighlightOptions } from './bandHighlightOptions';
 import type { Styler } from './callbackOptions';
 import type { AgBaseThemeableChartOptions, AgSeriesAreaOptions } from './chartOptions';
-import type { AgChartLabelCollisionOptions } from './collisionAvoidanceOptions';
+import type { AgCrossLineLabelCollisionOptions } from './collisionAvoidanceOptions';
 import type {
     AgBaseCrossLineLabelOptions,
     AgCrossLineThemeOptions,
@@ -78,6 +78,12 @@ export interface AgBaseCartesianAxisOptions<
     crosshair?: AgCrosshairOptions<CrosshairLabelType>;
     /** A map of event names to event listeners. */
     listeners?: AgAxisListeners<TContext>;
+    /**
+     * The accessible name of the axis tick labels, announced by screen readers when keyboard focus enters them.
+     * The tick labels take keyboard focus when the axis has a `click` listener or the chart an `axisClick` listener.
+     * When not set, the axis title text is used.
+     */
+    ariaLabel?: string;
 }
 
 export interface AgCartesianAxisCrossAt {
@@ -553,14 +559,13 @@ export type AgCartesianAxisType<TContext = ContextDefault> = NonNullable<AgCarte
 /** This is the configuration shared by all types of axis. */
 export interface AgCartesianAxisThemeOptions<T> {
     /** An object with axis theme overrides for the `top` positioned axes. Same configs apply here as one level above. For example, to rotate labels by 45 degrees in 'top' positioned axes one can use `top: { label: { rotation: 45 } } }`. */
-    // eslint-disable-next-line sonarjs/use-type-alias
-    top?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    top?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `right` positioned axes. Same configs apply here as one level above. */
-    right?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    right?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `bottom` positioned axes. Same configs apply here as one level above. */
-    bottom?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    bottom?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `left` positioned axes. Same configs apply here as one level above. */
-    left?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    left?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
 }
 
 export interface AgBaseCartesianThemeOptions<
@@ -622,7 +627,7 @@ export type AgContinuousCartesianAxesTheme<TContext = ContextDefault> = Pick<
     'number' | 'log' | 'time'
 >;
 
-type ThemeOmittedAxisOptions = 'type' | 'crossLines';
+type ThemeOmittedAxisOptions = 'type' | 'crossLines' | 'ariaLabel';
 
 export interface AgNumberAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions, TContext = ContextDefault>
     extends
@@ -762,7 +767,7 @@ export interface AgCartesianCrossLineLabelOptions
     /** The rotation of the Cross Line label in degrees. */
     rotation?: Degree;
     /** Configuration for how the Cross Line label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /**
      * Set to `true` to keep the space the label reserves outside the series area while the Cross Line is zoomed or panned out of view, so the series area does not move as it leaves and returns.
      *
@@ -807,7 +812,7 @@ export interface AgSeriesAreaBackgroundRegionLabel
      */
     placement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
     /** Configuration for how the Background Region label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /** The rotation of the Background Region label in degrees. */
     rotation?: Degree;
     /** The text to show in the label. */

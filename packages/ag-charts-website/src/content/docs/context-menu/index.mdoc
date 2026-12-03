@@ -251,14 +251,15 @@ The `getItems` callback can be used to change the state or appearance of a data 
                 ];
             }
             // Every series node under the right-click is listed in `allShowOnParams`
-            const items = [];
-            for (const entry of params.allShowOnParams) {
-                if (entry.showOn === 'series-node') {
-                    const { seriesId, xKey, yKey } = entry;
-                    const year = String(entry.datum[xKey]);
-                    const formattedDatum = `${yKey} ${year}`;
+            const result = [];
+            for (const paramsEntry of params.allShowOnParams) {
+                if (paramsEntry.showOn === 'series-node') {
+                    const { yKey, xKey, seriesId } = paramsEntry;
+                    const year = String(paramsEntry.datum[xKey]);
+                    const yKeyFormatting = { china: 'China', india: 'India', usa: 'USA' };
+                    const formattedDatum = `${yKeyFormatting[yKey]} ${year}`;
                     const isEmphasised = emphasisedPoints.has(pointKey(seriesId, year));
-                    items.push(
+                    result.push(
                         {
                             type: 'action',
                             showOn: 'series-node',
@@ -274,7 +275,7 @@ The `getItems` callback can be used to change the state or appearance of a data 
                     );
                 }
             }
-            return items;
+            return result;
         },
     },
 }

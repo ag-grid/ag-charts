@@ -170,3 +170,55 @@ export interface AgErrorBarSeriesLabelCollisionOptions extends AgChartLabelColli
     /** The kinds of chart element the label may overlap. */
     collideWith?: AgErrorBarSeriesLabelCollideWithOptions;
 }
+
+/** The kinds of chart element a Cross Line or Background Region label may overlap. */
+export interface AgCrossLineLabelCollideWithOptions {
+    /**
+     * Whether the label may overlap series markers.
+     *
+     * Default: `false`
+     */
+    markers?: boolean;
+    /**
+     * Whether the label may overlap series shapes such as bars, funnel stages and Sankey nodes. Markers are controlled separately.
+     *
+     * Default: `true`
+     */
+    shapes?: boolean;
+    /**
+     * Whether the label may overlap series labels.
+     *
+     * Default: `false`
+     */
+    labels?: boolean;
+    /**
+     * Whether the label may extend outside the series area.
+     *
+     * Default: `true`
+     */
+    seriesArea?: boolean;
+    /**
+     * Whether the label may overlap axis labels.
+     *
+     * Default: `false`
+     */
+    axisLabels?: boolean;
+    /**
+     * Whether the label may overlap other Cross Line labels.
+     *
+     * Default: `false`
+     */
+    crossLineLabels?: boolean;
+    /**
+     * Whether the label may overlap Background Region labels.
+     *
+     * Default: `false`
+     */
+    regionLabels?: boolean;
+}
+
+/** Configuration controlling how a Cross Line or Background Region label behaves when it collides with other chart elements. */
+export interface AgCrossLineLabelCollisionOptions extends AgChartLabelCollisionOptions {
+    /** The kinds of chart element the label may overlap. */
+    collideWith?: AgCrossLineLabelCollideWithOptions;
+}

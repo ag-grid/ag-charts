@@ -112,6 +112,7 @@ export const MEASURER_STATISTICS_THEME: WithThemeParams<AgMeasurerAnnotationStat
     fill: { $ref: 'annotationTextboxBackgroundColor' },
     stroke: { $ref: 'annotationTextboxBorderColor' },
     strokeWidth: 1,
+    cornerRadius: { $ref: 'annotationTextboxBorderRadius' },
     divider: {
         stroke: { $ref: 'annotationDividerColor' },
         strokeWidth: 1,

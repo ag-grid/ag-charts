@@ -1835,6 +1835,13 @@ function labelObstacleBoxInto(out: BoxBounds, placed: PlacedLabel): BoxBounds {
     return out;
 }
 
+/** The obstacle a placed label stands for, for a caller solving more labels against an earlier solve. */
+export function placedLabelObstacle(placed: PlacedLabel): LabelObstacle {
+    const { labelGroup, outranks, obstacleCategory = 'label' } = placed.datum;
+    const box = labelObstacleBoxInto({ x: 0, y: 0, width: 0, height: 0 }, placed);
+    return { kind: 'rect', box, category: obstacleCategory, labelGroup, outranks };
+}
+
 /** Inserts a placed label as a fixed obstacle via a pooled wrapper; returns the next pool index. */
 function insertLabelObstacle(placed: PlacedLabel, count: number): number {
     const { labelGroup, outranks, obstacleCategory = 'label' } = placed.datum;

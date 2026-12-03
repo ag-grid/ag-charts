@@ -516,8 +516,8 @@ describe('community series test accessors', () => {
                     { x: 'B', y: 50, y2: 50 },
                 ],
                 series: [
-                    { type: 'bar', xKey: 'x', yKey: 'y', stacked: true, gap: 40 },
-                    { type: 'bar', xKey: 'x', yKey: 'y2', stacked: true, gap: 40 },
+                    withUndocumentedOptions({ type: 'bar', xKey: 'x', yKey: 'y', stacked: true }, { gap: 40 }),
+                    withUndocumentedOptions({ type: 'bar', xKey: 'x', yKey: 'y2', stacked: true }, { gap: 40 }),
                 ],
             });
 

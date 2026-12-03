@@ -97,6 +97,7 @@ In this example:
 - Use the dropdown to change `placement`.
 - Placement names give the edge first, then the alignment along it. `top-left` sits above the region, aligned left, and `left-top` sits to its left, aligned top.
 - An `inside` prefix places the label within the region.
+- `placement` also accepts an array of placements, tried in order. The first that fits is used.
 - `xOffset` and `yOffset` move the label from its placement by the specified number of pixels.
 - Long labels can be wrapped, truncated or shrunk to fit. See [Series Labels: Collision Avoidance](./series-labels/#collision-avoidance).
 - Series labels move around region labels. See [Collide With](./series-labels/#collide-with).

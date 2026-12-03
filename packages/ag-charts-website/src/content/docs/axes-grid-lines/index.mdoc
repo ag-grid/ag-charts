@@ -7,7 +7,7 @@ reference for interpreting data.
 
 ## Enabling Grid Lines
 
-Grid lines are shown by default on `number`, `log` and `time` axes types, and are disabled by default on `category` axes.
+Grid lines are shown by default on `number` and `log` axes, and are disabled by default on `category`, `time`, `unit-time` and `ordinal-time` axes.
 
 To change this, use the `gridLine.enabled` property on each axis.
 
@@ -42,7 +42,7 @@ The `gridLine.style` property takes an array of objects containing styling prope
 - `fill` - The colour of the fill between grid lines.
 - `fillOpacity` - The opacity of the fill between grid lines.
 
-Each object in the `gridLine.style` array is applied to the each grid line sequentially, looping around if necessary. This allows alternating styles across multiple grid lines, or styling each individual grid line separately.
+Each object in the `gridLine.style` array is applied to each grid line sequentially, looping around if necessary. This allows alternating styles across multiple grid lines, or styling each individual grid line separately.
 
 ## Alternating Band Shading
 

@@ -1101,6 +1101,7 @@ export interface AgChartPrivateThemeParams {
     annotationTextboxTextColor?: CssColor;
     annotationTextboxBackgroundColor?: CssColor;
     annotationTextboxBorderColor?: CssColor;
+    annotationTextboxBorderRadius?: PixelSize;
     annotationDividerColor?: CssColor;
     shadowFillOpacity?: Ratio;
     captionLayoutStyle?: 'block' | 'overlay';
