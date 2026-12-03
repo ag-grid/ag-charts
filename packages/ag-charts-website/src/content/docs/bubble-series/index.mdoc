@@ -101,9 +101,14 @@ Please see the [Series Markers](./markers/) page for more information or the [AP
 
 ## Labels
 
-To show labels for a Bubble Series set the `label.enabled` config of a series to `true` and set `labelKey` to specify which key should be used to fetch the label values.
+To show labels for a Bubble Series, set `labelKey` to specify which key should be used to fetch the label values. Labels are shown by default.
 
 {% chartExampleRunner title="Bubble Chart with Labels" name="bubble-chart-labels" type="generated" /%}
+
+In this example:
+
+- `labelKey` is set to `'name'` on both series, so each bubble is labelled with the person's name.
+- Set `label.enabled` to `false` to hide the labels.
 
 Bubble Series label placement is constrained so that:
 
