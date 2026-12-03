@@ -684,33 +684,6 @@ describe('itemPadding', () => {
         });
     });
 
-    describe.each([
-        { name: 'sunburst', path: 'padding', option: (fields: Record<string, number>) => fields },
-        {
-            name: 'treemap',
-            path: 'tile.padding',
-            option: (fields: Record<string, number>) => ({ tile: { ...TREEMAP_TILE, ...fields } }),
-        },
-        { name: 'map-shape', path: 'padding', option: (fields: Record<string, number>) => fields },
-    ])('deprecated $path on $name', ({ name, path, option }) => {
-        const c = caseNamed(name);
-        const resolvedPadding = c.resolvedPadding ?? ((o) => o.itemPadding);
-        const warning = [expect.stringContaining(`${path}\` is deprecated. Use \`itemPadding\` instead.`)];
-
-        it('still pads the labels, with a deprecation warning', async () => {
-            await render(c.options(option({ padding: 6 })));
-            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(6);
-            expect(labelsTooCloseToTheirItem(chart!, shapeItems(chart!), 6)).toEqual([]);
-            expectWarningsCalls().toEqual([warning]);
-        });
-
-        it('yields to itemPadding', async () => {
-            await render(c.options(option({ padding: 6, itemPadding: 3 })));
-            expect(resolvedPadding(getSeriesOptions(chart!))).toBe(3);
-            expectWarningsCalls().toEqual([warning]);
-        });
-    });
-
     describe('series that do not take itemPadding', () => {
         const WITHOUT: { name: string; options: (padding: Record<string, unknown>) => AgChartOptions }[] = [
             {

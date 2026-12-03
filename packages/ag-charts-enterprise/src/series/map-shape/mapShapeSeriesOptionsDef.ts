@@ -11,7 +11,6 @@ import {
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
-    deprecated,
     fillOptionsDef,
     geoJson,
     glowOptionsDefs,
@@ -21,7 +20,6 @@ import {
     labelFitOptionsDefs,
     lineDashOptionsDef,
     multiSeriesGlowHighlightOptionsDef,
-    number,
     required,
     seriesLabelOptionsDefs,
     shadowOptionsDefs,
@@ -36,7 +34,6 @@ import {
 export const mapShapeSeriesThemeableOptionsDef: OptionsDefs<AgMapShapeSeriesThemeableOptions> = {
     colorScale: colorScaleOptionsDef,
     ...itemPaddingOptionsDef,
-    padding: deprecated(number, 'Use `itemPadding` instead.'),
     itemStyler: callbackDefs<AgMapShapeSeriesStyle & AgItemShadowStyle>({
         ...itemStylerCastDefs,
         ...fillOptionsDef,

@@ -48,8 +48,7 @@ export const MapShapeSeriesModule: SeriesModuleDefinition<AgMapShapeSeriesOption
             fillOpacity: 1,
             strokeWidth: 1,
             ...STROKE_STYLE_THEME_DEFAULTS,
-            padding: ITEM_PADDING_DEFAULT,
-            itemPadding: { $path: './padding' },
+            itemPadding: ITEM_PADDING_DEFAULT,
             label: {
                 ...LABEL_BOXING_DEFAULTS,
                 wrapping: 'on-space',

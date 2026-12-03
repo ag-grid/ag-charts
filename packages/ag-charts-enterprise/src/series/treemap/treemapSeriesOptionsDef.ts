@@ -18,7 +18,6 @@ import {
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
-    deprecated,
     fillOptionsDef,
     glowOptionsDefs,
     itemPaddingOptionsDef,
@@ -26,7 +25,6 @@ import {
     labelAutoFontSizeOptionsDefs,
     labelCollisionFitOptionsDefs,
     lineDashOptionsDef,
-    number,
     positiveNumber,
     ratio,
     required,
@@ -88,7 +86,6 @@ export const treemapSeriesThemeableOptionsDef: OptionsDefs<AgTreemapSeriesThemea
     tile: {
         gap: positiveNumber,
         ...itemPaddingOptionsDef,
-        padding: deprecated(number, 'Use `itemPadding` instead.'),
         cornerRadius: positiveNumber,
         shadow: shadowOptionsDefs,
         glow: glowOptionsDefs,
