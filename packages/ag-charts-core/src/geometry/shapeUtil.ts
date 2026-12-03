@@ -57,7 +57,7 @@ export function getMinOuterRectSize(rotationDeg: number, innerWidth: number, inn
 
 /** {@link getMinOuterRectSize}, written into `out` instead of a new object. */
 export function getMinOuterRectSizeInto(out: Size, rotationDeg: number, w: number, h: number): Size {
-    // Periodic every 180 degrees; quarter turns are matched by angle, as cos(90°) is not exactly 0 in floating point.
+    // Periodic every 180 degrees; quarter turns are matched by angle, as the cosine of a right angle is not 0 in floating point.
     const turn = rotationDeg % 180;
     if (turn === 0) {
         out.width = w;

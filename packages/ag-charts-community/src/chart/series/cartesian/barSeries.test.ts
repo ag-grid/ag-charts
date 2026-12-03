@@ -1819,9 +1819,10 @@ describe('BarSeries', () => {
                 ],
             });
             const bars = getBarSeriesContextNodeData(chart).nodeData;
-            const gaps = getVisibleLabelTextNodes(chart).map((node, i) => Transformable.toCanvas(node).y - bars[i].y);
+            const labels = getVisibleLabelTextNodes(chart);
+            const gaps = labels.map((node, i) => Transformable.toCanvas(node).y - bars[i].y);
 
-            expect(getVisibleLabelTextNodes(chart)[1].text).not.toBe(LONG_TEXT);
+            expect(labels[1].text).not.toBe(LONG_TEXT);
             expect(gaps[1]).toBeCloseTo(gaps[0]);
         });
     });
