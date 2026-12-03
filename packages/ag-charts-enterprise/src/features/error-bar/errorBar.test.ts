@@ -33,7 +33,7 @@ import {
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { Transformable, compareZIndex } from 'ag-charts-core';
-import type { AgChartInstance } from 'ag-charts-types';
+import type { AgChartInstance, AgCrossLineLabelCollideWithOptions } from 'ag-charts-types';
 
 import {
     getBackgroundRegionBox,
@@ -1497,8 +1497,7 @@ describe('ErrorBars', () => {
         });
 
         describe('cross line and background region labels', () => {
-            type CollideWith = { errorBars?: boolean };
-            const crossLineLabel = (collideWith: CollideWith): AgCartesianChartOptions => ({
+            const crossLineLabel = (collideWith: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
                 axes: {
                     y: {
                         type: 'number',
@@ -1515,7 +1514,7 @@ describe('ErrorBars', () => {
                     },
                 },
             });
-            const regionLabel = (collideWith: CollideWith): AgCartesianChartOptions => ({
+            const regionLabel = (collideWith: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
                 axes: { y: { type: 'number', position: 'left', min: 0, max: 10 } },
                 seriesArea: {
                     backgroundRegions: [
@@ -1527,21 +1526,24 @@ describe('ErrorBars', () => {
                 },
             });
             const crossLineLabelAbove = () => {
-                const label = Transformable.toCanvas(getCrossLineLabelNode(deproxy(chart).axes.findById('y')!)!);
+                const node = getCrossLineLabelNode(deproxy(chart).axes.findById('y')!);
+                expect(node?.visible).toBe(true);
+                const label = Transformable.toCanvas(node!);
                 const seriesRect = getSeriesRect(chart);
                 return label.y + label.height / 2 < seriesRect.y + seriesRect.height / 2;
             };
             const regionLabelAbove = () => {
-                const label = getBackgroundRegionLabelBox(chart)!;
+                const label = getBackgroundRegionLabelBox(chart);
+                expect(label).toBeDefined();
                 const region = getBackgroundRegionBox(chart);
-                return label.y + label.height / 2 < region.y + region.height / 2;
+                return label!.y + label!.height / 2 < region.y + region.height / 2;
             };
 
             it.each([
                 ['cross line', crossLineLabel, crossLineLabelAbove],
                 ['background region', regionLabel, regionLabelAbove],
             ])('lets a %s label overlap error bars only when it may', async (_, labelOptions, labelAbove) => {
-                const options = (collideWith: CollideWith): AgCartesianChartOptions => ({
+                const options = (collideWith: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
                     ...labelOptions(collideWith),
                     data: [{ x: 'C', y: 5.7, lo: 5.1, hi: 6.3 }],
                     series: [
