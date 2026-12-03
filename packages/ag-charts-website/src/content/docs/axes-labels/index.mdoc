@@ -206,9 +206,7 @@ The `label.formatter` callback allows maximum flexibility for controlling what a
 ```js format="snippet"
 {
     label: {
-        formatter: function (params) {
-            return params.value * 100 + '%';
-        },
+        formatter: ({ value }) => `${value * 100}%`,
     },
 }
 ```
