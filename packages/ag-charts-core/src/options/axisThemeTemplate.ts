@@ -167,13 +167,17 @@ export const commonAxisThemeTemplate = {
 
 export const CROSS_LINE_TYPES = ['line', 'range'] as const satisfies ReadonlyArray<AgBaseCrossLineOptions['type']>;
 
-export type CrossLineLabelDefaults = Pick<AgCartesianCrossLineLabelOptions, 'wrapping' | 'truncate' | 'placement'>;
+export type CrossLineLabelDefaults = Pick<
+    AgCartesianCrossLineLabelOptions,
+    'wrapping' | 'truncate' | 'placement' | 'collision'
+>;
 
 /** Label fit and placement defaults for cartesian cross-lines; polar labels have no such options. */
 export const CARTESIAN_CROSS_LINE_LABEL_DEFAULTS: CrossLineLabelDefaults = {
     wrapping: 'on-space',
     truncate: true,
     placement: ['top', 'bottom'],
+    collision: undocumentedThemeOptions({ collideWith: { axisLabels: false } }),
 };
 
 export type RangeCrossLineDefaults = AgCartesianRangeCrossLinePaddingOptions;

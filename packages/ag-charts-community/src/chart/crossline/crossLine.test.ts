@@ -34,7 +34,7 @@ import type {
 
 import { AgCharts } from '../../api/agCharts';
 import type { Chart } from '../chart';
-import { getSeriesRect } from '../test/axisAccessors';
+import { getAxisLabelNodes, getSeriesRect } from '../test/axisAccessors';
 import { expectPixelIdenticalAcrossUpdate } from '../test/bigintExamples';
 import { prepareProcessedOptions } from '../test/prepareOptions';
 import { getSeriesSelectionNodes } from '../test/seriesAccessors';
@@ -2129,7 +2129,7 @@ describe('CrossLine', () => {
             }
         });
 
-        it('falls back to a placement clear of the axis labels by default', async () => {
+        it('keeps the placement least buried by the axis labels when every placement collides', async () => {
             const axisLabelChart = (placement: AgCartesianCrossLineLabelPlacement[]): AgCartesianChartOptions => ({
                 data: [182, 175, 198, 204, 221, 246, 268, 259, 231, 214, 205, 240].map((revenue, month) => ({
                     month: new Date(2025, month, 1),
@@ -2151,22 +2151,25 @@ describe('CrossLine', () => {
                             },
                         ],
                     },
-                    y: { type: 'number' },
+                    // Large enough that both placements overlap the top y-axis label, `top` by less.
+                    y: { type: 'number', label: { fontSize: 16 } },
                 },
             });
-            const labelAboveSeriesArea = () => {
+            const expectAboveOverlappingAxisLabel = () => {
                 const node = getCrossLineLabelNode(chart.axes.findById('x')!);
                 expect(node?.visible).toBe(true);
                 const box = Transformable.toCanvas(node!);
-                return box.y + box.height <= chart.seriesRect!.y;
+                expect(box.y + box.height).toBeLessThanOrEqual(chart.seriesRect!.y);
+                const axisLabels = getAxisLabelNodes(chart, 'left').map((label) => Transformable.toCanvas(label));
+                expect(axisLabels.some((label) => box.collidesBBox(label))).toBe(true);
             };
 
             chart = deproxy(await createChart(axisLabelChart(['left-top', 'top'])));
-            expect(labelAboveSeriesArea()).toBe(true);
+            expectAboveOverlappingAxisLabel();
             await compare();
 
             await chart.publicApi!.update(axisLabelChart(['top', 'left-top']));
-            expect(labelAboveSeriesArea()).toBe(true);
+            expectAboveOverlappingAxisLabel();
         });
     });
 
