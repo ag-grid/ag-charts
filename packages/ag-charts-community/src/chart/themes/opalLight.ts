@@ -2,7 +2,7 @@ import { type ModuleScope, getSequentialColors } from 'ag-charts-core';
 import type { AgChartAllThemeParams, AgChartTheme, WithThemeParams } from 'ag-charts-types';
 
 import { ChartTheme, type ThemeParamDefaults } from './chartTheme';
-import { OPAL_THEME_PARAMETERS, mixHexColors, withOpalTheme } from './opalThemeOverrides';
+import { FIBONACCI_STROKES_LIGHT, OPAL_THEME_PARAMETERS, mixHexColors, withOpalTheme } from './opalThemeOverrides';
 
 const OPAL_LIGHT_BACKGROUND = '#fff';
 const OPAL_LIGHT_FOREGROUND = '#000';
@@ -35,7 +35,11 @@ const OPAL_LIGHT_STROKES = {
 
 export class OpalLight extends ChartTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(withOpalTheme(options, OPAL_LIGHT_FILLS, OPAL_LIGHT_STROKES), presetName, moduleRegistry);
+        super(
+            withOpalTheme(options, OPAL_LIGHT_FILLS, OPAL_LIGHT_STROKES, FIBONACCI_STROKES_LIGHT),
+            presetName,
+            moduleRegistry
+        );
     }
 
     override getDefaultColors() {
