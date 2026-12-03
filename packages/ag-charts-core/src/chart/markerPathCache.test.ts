@@ -1,8 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { AgMarkerShape, AgMarkerShapeFn, AgMarkerShapeFnParams } from 'ag-charts-types';
 
-import { ExtendedPath2D } from '../scene/extendedPath2D';
+import type { ExtendedPath2D } from '../scene/extendedPath2D';
 import { stubPath2D } from '../test/stubPath2D';
 import { clearMarkerPathCache, getSharedMarkerPath } from './markerPathCache';
 import { MARKER_SHAPES, traceMarkerShape } from './markerShapes';
@@ -83,10 +83,6 @@ describe('markerPathCache', () => {
     });
 
     describe('stroke curvature', () => {
-        afterEach(() => {
-            vi.restoreAllMocks();
-        });
-
         const isUnflattened = (path: ExtendedPath2D, lineWidth: number) =>
             path.getStrokePath2D(lineWidth, 1) === path.getPath2D();
 
@@ -123,33 +119,21 @@ describe('markerPathCache', () => {
             }
         );
 
-        it('does not sample curvature to stroke a built-in shape thinner than its bends', () => {
+        const fixedArc: AgMarkerShapeFn = ({ path }: AgMarkerShapeFnParams) => {
+            path.arc(0, 0, 3, 0, Math.PI * 2);
+        };
+
+        it.each([
+            ['a custom shape whose bends do not scale with size', fixedArc, 13.7],
+            ['a built-in shape far below size 1', 'heart', 0.001],
+        ] as const)('strokes %s as a freshly traced path does, either side of its tightest bend', (_, shape, size) => {
             clearMarkerPathCache();
-            const path = getSharedMarkerPath('circle', 13.7);
-            const sample = vi.spyOn(ExtendedPath2D.prototype, 'minCurveRadius');
-
-            expect(isUnflattened(path, 1)).toBe(true);
-            expect(sample).not.toHaveBeenCalled();
-        });
-
-        it('samples curvature for a custom shape', () => {
-            const shape: AgMarkerShapeFn = ({ path, size }: AgMarkerShapeFnParams) => {
-                path.arc(0, 0, size / 2, 0, Math.PI * 2);
-            };
-            const path = getSharedMarkerPath(shape, 13.7);
-            const sample = vi.spyOn(ExtendedPath2D.prototype, 'minCurveRadius');
-
-            expect(isUnflattened(path, 1)).toBe(true);
-            expect(sample).toHaveBeenCalled();
-        });
-
-        it('samples curvature for a built-in shape smaller than size 1', () => {
-            clearMarkerPathCache();
-            const path = getSharedMarkerPath('heart', 0.5);
-            const sample = vi.spyOn(ExtendedPath2D.prototype, 'minCurveRadius');
-
-            isUnflattened(path, 0.01);
-            expect(sample).toHaveBeenCalled();
+            const threshold = flattenThreshold(traceMarkerShape(shape, size));
+            for (const lineWidth of [threshold * (1 - 1e-9), threshold * (1 + 1e-9)]) {
+                expect(isUnflattened(getSharedMarkerPath(shape, size), lineWidth)).toBe(
+                    isUnflattened(traceMarkerShape(shape, size), lineWidth)
+                );
+            }
         });
     });
 });
