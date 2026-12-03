@@ -63,13 +63,9 @@ import * as examples from './test/examples';
 
 type ViFn = ReturnType<typeof vi.fn>;
 
-// `overflow` and `collideWith` are undocumented, so they are cast in rather than typed on the options.
-const undocumentedLabel = (
-    label: AgCartesianCrossLineLabelOptions & {
-        overflow?: CrossLineLabelOverflow;
-        collision?: { collideWith?: AgSeriesLabelCollideWithOptions };
-    }
-) => label as AgCartesianCrossLineLabelOptions;
+// `overflow` is undocumented, so it is cast in rather than typed on the options.
+const undocumentedLabel = (label: AgCartesianCrossLineLabelOptions & { overflow?: CrossLineLabelOverflow }) =>
+    label as AgCartesianCrossLineLabelOptions;
 
 const labelPositions: CrossLineLabelPosition[] = [
     'top',
@@ -2170,6 +2166,47 @@ describe('CrossLine', () => {
 
             await chart.publicApi!.update(axisLabelChart(['top', 'left-top']));
             expectAboveOverlappingAxisLabel();
+        });
+
+        it('falls back clear of the series labels placed after it', async () => {
+            chart = deproxy(
+                await createChart({
+                    data: [18, 26, 47, 49, 48, 33, 24, 20].map((costs, month) => ({ month: `M${month}`, costs })),
+                    series: [
+                        {
+                            type: 'bar',
+                            xKey: 'month',
+                            yKey: 'costs',
+                            // Series labels may overlap the cross-line label, so only the cross-line label can move.
+                            label: { placement: 'outside-end', collision: { collideWith: { crossLineLabels: true } } },
+                        },
+                    ],
+                    axes: {
+                        x: { type: 'category' },
+                        y: {
+                            type: 'number',
+                            max: 60,
+                            crossLines: [
+                                {
+                                    type: 'line',
+                                    value: 50,
+                                    label: { text: 'Target Threshold', placement: ['inside', 'top', 'top-left'] },
+                                },
+                            ],
+                        },
+                    },
+                })
+            );
+
+            const node = getCrossLineLabelNode(chart.axes.findById('y')!);
+            expect(node?.visible).toBe(true);
+            const box = Transformable.toCanvas(node!);
+            const seriesLabels = getSeriesSelectionNodes(chart, 'labelSelection')
+                .filter((label) => label.visible)
+                .map((label) => Transformable.toCanvas(label));
+            expect(seriesLabels.length).toBeGreaterThan(0);
+            expect(seriesLabels.filter((label) => box.collidesBBox(label))).toEqual([]);
+            await compare();
         });
     });
 

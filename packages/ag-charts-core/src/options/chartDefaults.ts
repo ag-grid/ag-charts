@@ -20,6 +20,7 @@ import {
     type AgContextMenuItemLiteral,
     type AgContextMenuItemShowOn,
     type AgContextMenuItemType,
+    type AgCrossLineLabelCollisionOptions,
     type AgDropShadowOptions,
     type AgErrorBarOptions,
     type AgErrorBarSeriesLabelCollideWithOptions,
@@ -838,6 +839,12 @@ export const collisionOptionsDef: OptionsDefs<AgChartLabelCollisionOptions> = {
 };
 
 const seriesLabelCollisionOptionsDef: OptionsDefs<AgSeriesLabelCollisionOptions> = {
+    threshold: number,
+    alwaysShow: boolean,
+    collideWith: collideWithOptionsDef,
+};
+
+export const crossLineLabelCollisionOptionsDef: OptionsDefs<AgCrossLineLabelCollisionOptions> = {
     threshold: number,
     alwaysShow: boolean,
     collideWith: collideWithOptionsDef,

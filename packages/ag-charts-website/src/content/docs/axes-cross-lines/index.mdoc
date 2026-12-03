@@ -167,6 +167,35 @@ In this example:
 - With Reserve Space off, the series area grows when the label leaves the view and shrinks when it returns.
 - With Reserve Space on, the series area stays the same size.
 
+### Collide With
+
+Cross Line labels avoid markers, series labels, axis labels, other Cross Line labels and [Background Region](./background-regions/) labels, moving to the next `placement` when they collide. Use `label.collision.collideWith` to let a label overlap any of these.
+
+```js format="snippet"
+{
+    axes: {
+        y: {
+            type: 'number',
+            crossLines: [
+                {
+                    type: 'line',
+                    value: 50,
+                    label: {
+                        text: 'Target',
+                        placement: ['inside', 'top-left'],
+                        collision: {
+                            collideWith: {
+                                labels: true,
+                            },
+                        },
+                    },
+                },
+            ],
+        },
+    },
+}
+```
+
 ## Polar Axes Cross Lines
 
 Cross Lines are also available for Polar Axes. They share the line and range options of Cartesian Cross Lines, but the label options differ by axis: radius axis labels are positioned with `positionAngle`, and angle axis labels support the common label options only.

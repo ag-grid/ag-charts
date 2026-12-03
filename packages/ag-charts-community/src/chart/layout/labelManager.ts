@@ -3,6 +3,7 @@ import {
     type BoxBounds,
     type CandidateStyleResolver,
     type DynamicContext,
+    type LabelAvoidance,
     type LabelObstacle,
     type NormalisedPaddingOptions,
     type PlacedLabel,
@@ -10,9 +11,11 @@ import {
     type PositionedCandidateResolver,
     type SeriesLabelDefaults,
     type SeriesLabels,
+    boxCollides,
     isPointLabelDatum,
     labelsAvoidAxisLabels,
     placeLabels,
+    placedLabelObstacle,
 } from 'ag-charts-core';
 
 import type { ChartRegistry } from '../../module/moduleContext';
@@ -69,6 +72,38 @@ function isImmovable(d: PointLabelDatum) {
 }
 
 const IMMOVABLE_SUFFIX = ':immovable';
+
+function otherLabelObstacles(placed: Map<string, PlacedLabel[]>, sourceId: string): LabelObstacle[] {
+    const obstacles: LabelObstacle[] = [];
+    for (const [id, labels] of placed) {
+        if (id === sourceId) continue;
+        for (const label of labels) {
+            if (label.datum.obstacle !== false) obstacles.push(placedLabelObstacle(label));
+        }
+    }
+    return obstacles;
+}
+
+function overlapsAvoidedLabel(
+    label: PlacedLabel,
+    placed: Map<string, PlacedLabel[]>,
+    sourceId: string,
+    defaultAvoid: LabelAvoidance | undefined
+): boolean {
+    const avoid = label.datum.avoid ?? defaultAvoid;
+    const { labelGroup } = label.datum;
+    for (const [id, others] of placed) {
+        if (id === sourceId) continue;
+        for (const other of others) {
+            const { datum } = other;
+            if (datum.obstacle === false || avoid?.[datum.obstacleCategory ?? 'label'] !== true) continue;
+            if (labelGroup != null && datum.labelGroup === labelGroup) continue;
+            const box = other.rotation == null ? other : placedLabelObstacle(other).box;
+            if (boxCollides(box, label.x, label.y, label.width, label.height)) return true;
+        }
+    }
+    return false;
+}
 
 function seriesLabels(source: PlacedLabelSource, datums: PointLabelDatum[]): SeriesLabels {
     return {
@@ -275,6 +310,34 @@ export class LabelManager {
             const id = immovableId.slice(0, -IMMOVABLE_SUFFIX.length);
             placed.set(id, [...labels, ...(placed.get(id) ?? [])]);
         }
+        this.resolveAgainstLaterLabels(placedLabelSources, placed, bounds, gatherObstacles, paintOrder, pixelRatio);
         return placed;
+    }
+
+    /**
+     * Registered sources solve before series, so their labels chose without the labels placed after them.
+     * Re-solves each source with a label overlapping one it avoids, against every other label as placed.
+     */
+    private resolveAgainstLaterLabels(
+        placedLabelSources: PlacedLabelSource[],
+        placed: Map<string, PlacedLabel[]>,
+        bounds: BoxBounds,
+        gatherObstacles: () => LabelObstacle[],
+        paintOrder: PaintOrder | undefined,
+        pixelRatio: number
+    ) {
+        for (const source of placedLabelSources) {
+            if (this.sources.get(source.id) !== source) continue;
+            const labels = placed.get(source.id);
+            if (labels == null || labels.length === 0) continue;
+            const avoid = source.getLabelDefaults?.()?.avoid;
+            if (!labels.some((label) => overlapsAvoidedLabel(label, placed, source.id, avoid))) continue;
+
+            const datums = labels.map((label) => label.datum);
+            const obstacles = () => [...gatherObstacles(), ...otherLabelObstacles(placed, source.id)];
+            const data = new Map([[source.id, seriesLabels(source, datums)]]);
+            const resolved = placeLabels(data, bounds, 5, obstacles, paintOrder, pixelRatio).get(source.id);
+            if (resolved != null) placed.set(source.id, resolved);
+        }
     }
 }

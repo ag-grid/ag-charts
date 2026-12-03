@@ -335,8 +335,6 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
             ...resolveLabelAvoidance(collision ?? { alwaysShow: true }),
             seriesArea,
             axisLabel,
-            crossLineLabel: true,
-            regionLabel: true,
         };
 
         // A re-layout settles the placement already chosen rather than choosing again.

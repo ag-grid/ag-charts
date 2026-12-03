@@ -21,7 +21,7 @@ import type {
 import type { AgBandHighlightOptions } from './bandHighlightOptions';
 import type { Styler } from './callbackOptions';
 import type { AgBaseThemeableChartOptions, AgSeriesAreaOptions } from './chartOptions';
-import type { AgChartLabelCollisionOptions } from './collisionAvoidanceOptions';
+import type { AgCrossLineLabelCollisionOptions } from './collisionAvoidanceOptions';
 import type {
     AgBaseCrossLineLabelOptions,
     AgCrossLineThemeOptions,
@@ -762,7 +762,7 @@ export interface AgCartesianCrossLineLabelOptions
     /** The rotation of the Cross Line label in degrees. */
     rotation?: Degree;
     /** Configuration for how the Cross Line label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /**
      * Set to `true` to keep the space the label reserves outside the series area while the Cross Line is zoomed or panned out of view, so the series area does not move as it leaves and returns.
      *
@@ -807,7 +807,7 @@ export interface AgSeriesAreaBackgroundRegionLabel
      */
     placement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
     /** Configuration for how the Background Region label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /** The rotation of the Background Region label in degrees. */
     rotation?: Degree;
     /** The text to show in the label. */

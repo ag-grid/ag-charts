@@ -20,6 +20,7 @@ import type {
     AgCartesianCrossLineLabelPlacement,
     AgChartInstance,
     AgChartOptions,
+    AgCrossLineLabelCollideWithOptions,
     AgSeriesAreaBackgroundRegion,
     AgSeriesLabelCollideWithOptions,
 } from 'ag-charts-types';
@@ -1239,19 +1240,37 @@ describe('Background Region label avoidance', () => {
     });
 
     // Every datum shares a y value, so the series labels form one row across the region label.
-    function avoidanceChart({
-        seriesCollideWith,
-        crossLinePlacement,
-        regionPlacement = 'inside',
-    }: {
+    type AvoidanceOptions = {
         seriesCollideWith?: AgSeriesLabelCollideWithOptions;
+        crossLineCollideWith?: AgCrossLineLabelCollideWithOptions;
+        regionCollideWith?: AgCrossLineLabelCollideWithOptions;
         crossLinePlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
         regionPlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
-    }): AgCartesianChartOptions {
+        seriesLabels?: boolean;
+    };
+
+    function avoidanceChart({
+        seriesCollideWith,
+        crossLineCollideWith,
+        regionCollideWith,
+        crossLinePlacement,
+        regionPlacement = 'inside',
+        seriesLabels = crossLinePlacement == null,
+    }: AvoidanceOptions): AgCartesianChartOptions {
         const crossLines =
             crossLinePlacement == null
                 ? undefined
-                : [{ type: 'line' as const, value: 50, label: { text: 'CROSS LINE', placement: crossLinePlacement } }];
+                : [
+                      {
+                          type: 'line' as const,
+                          value: 50,
+                          label: {
+                              text: 'CROSS LINE',
+                              placement: crossLinePlacement,
+                              collision: { collideWith: crossLineCollideWith },
+                          },
+                      },
+                  ];
         return {
             data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: 50 })),
             series: [
@@ -1260,7 +1279,7 @@ describe('Background Region label avoidance', () => {
                     xKey: 'x',
                     yKey: 'y',
                     label: {
-                        enabled: crossLinePlacement == null,
+                        enabled: seriesLabels,
                         placement: ['bottom', 'top'],
                         collision: { collideWith: seriesCollideWith },
                     },
@@ -1271,7 +1290,16 @@ describe('Background Region label avoidance', () => {
                 y: { type: 'number', position: 'left', min: 0, max: 100, crossLines },
             },
             seriesArea: {
-                backgroundRegions: [{ label: { text: 'REGION LABEL', fontSize: 40, placement: regionPlacement } }],
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION LABEL',
+                            fontSize: 40,
+                            placement: regionPlacement,
+                            collision: { collideWith: regionCollideWith },
+                        },
+                    },
+                ],
             },
         };
     }
@@ -1349,6 +1377,43 @@ describe('Background Region label avoidance', () => {
         expect(crossLineLabelBox().collidesBBox(region)).toBe(false);
     });
 
+    const crossLineOverRegion = () => crossLineLabelBox().collidesBBox(regionLabelBox());
+    it.each([
+        [
+            'a cross line label overlap a region label',
+            { crossLinePlacement: ['inside', 'inside-left'] },
+            { crossLineCollideWith: { regionLabels: true } },
+            crossLineOverRegion,
+        ],
+        [
+            'a region label overlap a cross line label',
+            { crossLinePlacement: 'inside', regionPlacement: ['inside', 'inside-top'] },
+            { regionCollideWith: { crossLineLabels: true } },
+            crossLineOverRegion,
+        ],
+        [
+            'a region label overlap series labels',
+            {
+                seriesCollideWith: { regionLabels: true },
+                regionPlacement: ['inside', 'inside-top'],
+                regionCollideWith: { markers: true },
+            },
+            { regionCollideWith: { markers: true, labels: true } },
+            () => seriesLabelsOverlapping() > 0,
+        ],
+    ] satisfies [string, AvoidanceOptions, AvoidanceOptions, () => boolean][])(
+        'lets %s only when it may',
+        async (_name, avoiding, allowing, overlaps) => {
+            chart = await createEnterpriseChart(avoidanceChart({ ...avoiding, ...allowing }));
+            const allowed = overlaps();
+            await chart.update(prepareEnterpriseTestOptions(avoidanceChart(avoiding)));
+            await waitForChartStability(chart);
+
+            expect(allowed).toBe(true);
+            expect(overlaps()).toBe(false);
+        }
+    );
+
     it('moves the region label off a cross line label with a single placement', async () => {
         chart = await createEnterpriseChart(
             avoidanceChart({ crossLinePlacement: 'inside', regionPlacement: ['inside', 'inside-top'] })
@@ -1363,7 +1428,7 @@ describe('Background Region label avoidance', () => {
     });
 
     it('falls back to a placement clear of the axis labels unless it may overlap them', async () => {
-        const droughtRegion = (collideWith?: AgSeriesLabelCollideWithOptions): AgCartesianChartOptions => ({
+        const droughtRegion = (collideWith?: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
             data: [92, 95, 93, 88, 79, 67, 54, 42, 38, 49, 68, 86].map((capacity, month) => ({
                 date: new Date(2025, month, 1),
                 capacity,
@@ -1372,12 +1437,11 @@ describe('Background Region label avoidance', () => {
                 backgroundRegions: [
                     {
                         yRange: { start: 20, end: 60 },
-                        // `collideWith` is undocumented on region labels.
                         label: {
                             placement: ['right', 'left', 'bottom'],
                             text: 'Drought Risk',
                             collision: { collideWith },
-                        } as AgSeriesAreaBackgroundRegion['label'],
+                        },
                     },
                 ],
             },
