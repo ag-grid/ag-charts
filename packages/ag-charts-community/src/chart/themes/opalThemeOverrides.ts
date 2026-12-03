@@ -15,6 +15,7 @@ import type {
     AgChartPrivateThemeParams,
     AgChartTheme,
     AgChartThemePalette,
+    AgLineDashName,
     AgMarkerShape,
     AgPatternColor,
     AgPatternName,
@@ -34,6 +35,20 @@ const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'wye',
     'triangle-down',
     'hourglass',
+];
+
+// Lets Line, Area, Range Area and Radar series be told apart without colour.
+const OPAL_LINE_DASHES: AgLineDashName[] = [
+    'solid',
+    'dash',
+    'dot',
+    'dash-dot',
+    'long-dash',
+    'long-dash-dot-dot',
+    'dash-dot-dot',
+    'long-dash-dot',
+    'dash-long-dash',
+    'long-dash-dash-dash',
 ];
 
 const OPAL_PATTERNS: AgPatternName[] = [
@@ -89,6 +104,7 @@ function opalPalette(fills: Record<string, string>, strokes: Record<string, stri
     return {
         fills: opalPatternFills(fills, strokes),
         markerShapes: OPAL_MARKER_SHAPES,
+        lineDashes: OPAL_LINE_DASHES,
     };
 }
 
@@ -105,6 +121,8 @@ const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
 const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: MARKER_SIZE };
 
 const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
+// Dash patterns distinguish Line and Radar Line series; areas are told apart by their pattern fill instead.
+const SOLID_LINE_DASH = { lineDash: 'solid' as const };
 const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
 
 // A colour scale fills each marker by value at full opacity, so a tint would misrepresent it.
@@ -136,8 +154,10 @@ const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SI
 // Outlines each filled shape in its series colour, which meets 3:1 against the background.
 const STROKE = { strokeWidth: 1 };
 
-const GAUGE_BAR_STROKE: Operation = { $ref: 'foregroundColor' };
 const BACKGROUND_STROKE: Operation = { $ref: 'chartBackgroundColor' };
+export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
+const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
+const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 
 // Nightingale strokes in the background colour by default, which leaves no outline against it.
 const NIGHTINGALE_STROKE = { ...STROKE, stroke: { $palette: 'stroke' } satisfies Operation };
@@ -278,6 +298,7 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             series: {
                 ...STROKE,
                 ...OVERLAP_FILL,
+                ...SOLID_LINE_DASH,
                 marker: {
                     ...SOLID_MARKER,
                     size: MARKER_SIZE,
@@ -289,12 +310,12 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         scatter: { series: SCATTER_MARKER },
         bubble: { series: { ...OVERLAP_FILL, minSize: MARKER_SIZE } },
         'range-area': {
-            series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE },
+            series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
         'radar-line': { series: { marker: { ...SOLID_MARKER, size: SMALL_MARKER_SIZE } } },
         'radar-area': {
-            series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE },
+            series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
         bar: { series: STROKE },
@@ -336,10 +357,26 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         sankey: { series: { node: STROKE, link: STROKE } },
         chord: { series: { node: STROKE, link: STROKE } },
         funnel: { series: STROKE },
-        'cone-funnel': { series: STROKE },
+        'cone-funnel': {
+            series: {
+                strokeWidth: 2,
+                strokes: [{ $ref: 'chartBackgroundColor' }],
+                highlight: {
+                    highlightedItem: { strokeWidth: 2, stroke: { $ref: 'foregroundColor' } },
+                },
+            },
+        },
         pyramid: { series: STROKE },
-        'radial-gauge': { bar: { ...STROKE, stroke: GAUGE_BAR_STROKE } },
-        'linear-gauge': { bar: { ...STROKE, stroke: GAUGE_BAR_STROKE } },
+        'radial-gauge': {
+            bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
+            scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
+            targets: { $ref: 'fontSize' },
+        },
+        'linear-gauge': {
+            bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
+            scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
+            targets: { $ref: 'fontSize' },
+        },
         hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
         candlestick: {
@@ -374,9 +411,6 @@ export function mixHexColors(color: string, towards: string, ratio: number) {
     return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
 }
 
-export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
-const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
-const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 const CONTROL_BORDER_WIDTH = 2;
 
 // Shared by light and dark so an annotation textbox's border stays visible against either background,
@@ -416,6 +450,9 @@ export const OPAL_THEME_PARAMETERS = {
     buttonDisabledBorder: { color: { $foregroundBackgroundMix: 0.2 }, width: CONTROL_BORDER_WIDTH },
     buttonDisabledTextColor: SEPARATOR_SECONDARY,
     legendMarkerSize: 18,
+    // Keeps the legend item's hit area at or above the WCAG 2.5.8 minimum target size (24px).
+    legendLabelLineHeight: 1.79,
+    legendItemVerticalPadding: 2,
     scrollbarThickness: 24,
     scrollbarTrackBorderRadius: BORDER_RADIUS,
     scrollbarTrackBackgroundColor: { $ref: 'backgroundColor' },
