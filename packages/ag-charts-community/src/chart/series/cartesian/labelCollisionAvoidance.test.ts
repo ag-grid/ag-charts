@@ -818,6 +818,37 @@ describe('label collision avoidance', () => {
                 expect(placed.length).toBe(1);
             });
         }
+
+        // Only `left` fits an edge point near the top corner, and the neighbours there have no drawn markers.
+        it.each(['line', 'area'] as const)(
+            '%s: places an edge label beside neighbours whose markers are disabled',
+            async (type) => {
+                const data = Array.from({ length: 101 }, (_, x) => ({ x, y: 9 + (0.7 * x) / 100 }));
+                chart = await createChart({
+                    data,
+                    legend: { enabled: false },
+                    axes: {
+                        x: { position: 'bottom', type: 'number', min: 0, max: 100 },
+                        y: { position: 'left', type: 'number', min: 0, max: 10 },
+                    },
+                    series: [
+                        {
+                            type,
+                            xKey: 'x',
+                            yKey: 'y',
+                            marker: { enabled: false, size: 20 },
+                            label: {
+                                enabled: true,
+                                formatter: ({ datum }) => (datum.x === 100 ? 'Edge' : ''),
+                                placement: ['top', 'right', 'left'],
+                                collision: { alwaysShow: false },
+                            },
+                        },
+                    ],
+                });
+                expect(renderedLabelTexts()).toEqual(['Edge']);
+            }
+        );
     });
 
     describe('bar collideWith overrides', () => {
