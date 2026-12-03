@@ -976,7 +976,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
                         .filter(
                             (def) =>
                                 def.type === ModuleType.Series &&
-                                !def.undocumented &&
                                 (isEnterprise || !def.enterprise) &&
                                 (chartType == null || def.chartType === chartType)
                         )

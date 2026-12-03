@@ -648,6 +648,18 @@ describe('ChartOptions', () => {
             expect(message).toContain('ignoring.');
         });
 
+        it('does not suggest an undocumented axis type for a misspelt theme axis key', () => {
+            prepareOptions({
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                theme: { overrides: { common: { axes: { 'inset-numbr': {} } } } } as AgChartOptions['theme'],
+            });
+
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect((console.warn as Mock).mock.calls[0][0]).toBe(
+                'AG Charts - Unknown option `theme.overrides.common.axes.inset-numbr`, ignoring.'
+            );
+        });
+
         it('warns when an enterprise axis type is not registered', () => {
             const logger = new Logger();
             const instanceErrorOnce = vi.spyOn(logger, 'errorOnce');

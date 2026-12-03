@@ -533,12 +533,10 @@ describe('InsetNumberAxis', () => {
         `);
     });
 
-    it('should accept inset-number theme overrides without suggesting it for a misspelt axis type', async () => {
+    it('should not suggest inset-number for a misspelt theme axis key', async () => {
         chart = await createEnterpriseChart({
             ...volumeOptions({}),
-            theme: {
-                overrides: { common: { axes: { 'inset-number': { nice: true }, 'inset-numbr': {} } } },
-            } as AgChartTheme,
+            theme: { overrides: { common: { axes: { 'inset-numbr': {} } } } } as AgChartTheme,
         });
 
         expectWarningsCalls().toMatchInlineSnapshot(`
@@ -548,5 +546,14 @@ describe('InsetNumberAxis', () => {
             ],
           ]
         `);
+    });
+
+    it('should accept inset-number theme overrides', async () => {
+        chart = await createEnterpriseChart({
+            ...volumeOptions({}),
+            theme: { overrides: { common: { axes: { 'inset-number': { nice: true } } } } } as AgChartTheme,
+        });
+
+        expectWarningsCalls().toMatchInlineSnapshot(`[]`);
     });
 });

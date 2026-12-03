@@ -111,7 +111,7 @@ export interface ModuleDefinition<
     readonly enterprise?: boolean;
     readonly dependencies?: ModuleDefinition[];
     readonly placeholder?: boolean;
-    /** Leaves the module's name out of the types and keys that validation warnings list or suggest. */
+    /** Leaves an axis module's name out of the axis types and theme keys that validation warnings list or suggest. */
     readonly undocumented?: boolean;
     /** The one chart type an axis or series module belongs to. */
     readonly chartType?: string;
