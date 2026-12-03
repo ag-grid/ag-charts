@@ -1301,7 +1301,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
                 region: ctx.labelRegion,
                 placement: 'top',
                 // Markerless points still nudge their label clear of the area with a small fixed gap.
-                gap: ctx.markerSize > 0 ? ctx.markerSize / 2 : DEFAULT_MARKERLESS_LABEL_GAP,
+                gap: ctx.labelMarkerSize > 0 ? ctx.labelMarkerSize / 2 : DEFAULT_MARKERLESS_LABEL_GAP,
             });
         }
     }
