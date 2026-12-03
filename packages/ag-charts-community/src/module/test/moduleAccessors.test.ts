@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    fakeComputedStyle,
     functionAt,
     invalidOption,
     omitSeriesData,
@@ -118,18 +117,6 @@ describe('moduleAccessors', () => {
 
         it('fails for a path that is not a function', () => {
             expect(() => functionAt({ tooltip: {} }, 'tooltip.renderer')).toThrow();
-        });
-    });
-
-    describe('fakeComputedStyle', () => {
-        const style = fakeComputedStyle({ '--bad': 'not-a-color' });
-
-        it('answers a listed property', () => {
-            expect(style.getPropertyValue('--bad')).toBe('not-a-color');
-        });
-
-        it('answers an empty string for a property it does not list', () => {
-            expect(style.getPropertyValue('--other')).toBe('');
         });
     });
 });

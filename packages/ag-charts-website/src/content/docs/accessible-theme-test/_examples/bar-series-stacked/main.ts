@@ -12,7 +12,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Electricity Generation by Source',
     },

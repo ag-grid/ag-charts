@@ -1,0 +1,25 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <span class="gap-right">Reserve Space:</span>
+        <div class="button-group" role="group" aria-label="Reserve Space">
+            <input
+                type="radio"
+                id="reserve-space-off"
+                name="reserve-space"
+                value="false"
+                checked
+                onchange="reserveSpaceChange(event)"
+            />
+            <label for="reserve-space-off">Off (default)</label>
+            <input
+                type="radio"
+                id="reserve-space-on"
+                name="reserve-space"
+                value="true"
+                onchange="reserveSpaceChange(event)"
+            />
+            <label for="reserve-space-on">On</label>
+        </div>
+    </div>
+</div>
+<div id="myChart"></div>

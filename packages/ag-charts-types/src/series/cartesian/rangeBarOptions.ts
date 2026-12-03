@@ -78,6 +78,8 @@ export interface AgRangeBarSeriesLabelOptions<TDatum, TContext = ContextDefault>
     /**
      * Where to render series labels relative to the bars. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['inside', 'outside']`
      */
     placement?: AgRangeBarSeriesLabelPlacement | AgRangeBarSeriesLabelPlacement[];
     /** Spacing in pixels between the label and the edge of the bar. */

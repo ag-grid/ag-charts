@@ -10,11 +10,11 @@ export interface AgCrosshairOptions<LabelType = AgCrosshairLabel<string, Context
     /**
      * Whether to show the crosshair.
      *
-     * Default: `true` on number, log, time, unit-time and ordinal-time axes when the chart's first series is candlestick, OHLC or HLC, and on the price and date axes of the Financial Charts presets; `false` otherwise.
+     * Default: `false` except for candlestick, OHLC or HLC series and in Financial Charts.
      */
     enabled?: boolean;
     /**
-     * Whether the crosshair snaps to the highlighted data point. When unset, the crosshair snaps if the highlighted series has a single value on this axis or a `crosshairSnapTo` list, and follows the pointer otherwise.
+     * Whether the crosshair snaps to the active data point or to the pointer.
      */
     snap?: boolean;
     /** The colour of the stroke for the lines. A colour string, or a theme-colour reference object. */
@@ -35,7 +35,7 @@ export interface AgNumericAxisCrosshairOptions<
     LabelType = AgCrosshairLabel<string, ContextDefault>,
 > extends AgCrosshairOptions<LabelType> {
     /**
-     * Rounds the pointer position to the nearest multiple of this step, in the units of the axis, instead of snapping to the highlighted item. Turns snapping on when `snap` is unset.
+     * Rounds the pointer position to the nearest multiple of this step, in the units of the axis, instead of snapping to the active item. Turns snapping on when `snap` is unset.
      */
     snapInterval?: number;
 }
@@ -44,7 +44,7 @@ export interface AgTimeAxisCrosshairOptions<
     LabelType = AgCrosshairLabel<string, ContextDefault>,
 > extends AgCrosshairOptions<LabelType> {
     /**
-     * Rounds the pointer position to the nearest interval, aligned the same way as the axis `interval.step`, instead of snapping to the highlighted item. A unit keyword, an object describing the interval, or a number of milliseconds. Turns snapping on when `snap` is unset.
+     * Rounds the pointer position to the nearest interval, instead of snapping to the active item.
      */
     snapInterval?: AgTimeInterval | AgTimeIntervalUnit | number;
 }
@@ -71,7 +71,7 @@ export interface AgBaseCrosshairLabel<TContext = ContextDefault> {
     xOffset?: PixelSize;
     /** The vertical offset in pixels for the label. */
     yOffset?: PixelSize;
-    /** Function used to render crosshair labels. If `value` is a number, `fractionDigits` will also be provided, which indicates the number of fractional digits used in the step between ticks; for example, a tick step of `0.0005` would have `fractionDigits` set to `4`. The result is displayed as text. */
+    /** Function used to render crosshair labels. If `value` is a number, `fractionDigits` will also be provided. The result is displayed as text. */
     formatter?: Formatter<AgCrosshairLabelFormatterParams<TContext>>;
     /** Function used to create the content for the label. A returned string, or the `text` of a returned object, is inserted as HTML, so escape any values derived from chart data. */
     renderer?: Renderer<AgCrosshairLabelRendererParams, AgCrosshairLabelRendererResult>;

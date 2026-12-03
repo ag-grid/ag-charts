@@ -7,7 +7,6 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
-    type ItemLabelInsets,
     type Normalised,
     type NormalisedRadialColumnSeriesBaseOwnOptions,
     type PlacedLabel,
@@ -20,7 +19,6 @@ import {
     type Selection,
     isDefined,
     isGradientFill,
-    itemLabelInset,
     maxValue,
     minValue,
     normalizeAngle360,
@@ -29,7 +27,7 @@ import {
     writePlacedPolarLabels,
     zeroLike,
 } from 'ag-charts-core';
-import type { NormalisedLineDash } from 'ag-charts-core';
+import type { NormalisedLineDash, RestingItemStyles } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
@@ -473,8 +471,7 @@ export abstract class RadialColumnSeriesBase<
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -483,7 +480,10 @@ export abstract class RadialColumnSeriesBase<
                 const highlightState = this.getHighlightState(activeHighlight, isHighlight, nodeDatum.datumIndex);
                 const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                 const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
-                if (hasItemStylers) {
+                const restingStyle = selection.isGarbage(node) ? undefined : atRest?.of(nodeDatum);
+                if (restingStyle != null) {
+                    nodeDatum.style = restingStyle;
+                } else if (hasItemStylers) {
                     if (styleCache == null) {
                         nodeDatum.style = getItemStyle(
                             this,
@@ -515,7 +515,6 @@ export abstract class RadialColumnSeriesBase<
                 node.zIndex = bringToFront ? 1 : 0;
 
                 const style = nodeDatum.style ?? contextNodeData.styles[highlightState];
-                drawnStyles?.set(nodeDatum.datumIndex, style);
 
                 const fill = style.fill;
                 const itemBounds = isGradientFill(fill) && fill.bounds === 'item';
@@ -595,12 +594,12 @@ export abstract class RadialColumnSeriesBase<
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
         const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
-        // Both shapes draw their stroke centred on the outline.
-        const inset = itemLabelInset(itemPadding, stroke, strokeWidth, true);
-        const insets = this.labelItemInsets();
         const data: PointLabelDatum[] = [];
         for (const datum of this.nodeData) {
-            if (datum.label != null) data.push(this.itemLabelDatum(solve, datum.label, datum, inset, insets));
+            if (datum.label == null) continue;
+            // Both shapes draw their stroke centred on the outline.
+            const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth, true);
+            data.push(this.itemLabelDatum(solve, datum.label, datum, inset));
         }
         return data;
     }
@@ -610,30 +609,30 @@ export abstract class RadialColumnSeriesBase<
         solve: RadialLabelSolve,
         label: PolarLabelDatum,
         datum: RadialColumnNodeDatum,
-        inset: number,
-        insets: ItemLabelInsets | undefined
+        inset: number
     ): PointLabelDatum;
 
-    /** Whether each label keeps the room the solve placed it in, rather than one built before the solve. */
-    protected abstract keepsPlacedLabelRooms(): boolean;
-
-    private labelItemInsets() {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        return this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth, true);
-    }
-
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
-        writePlacedPolarLabels(
-            this.nodeData,
-            placed,
-            this.keepsPlacedLabelRooms() ? this.labelItemInsets() : undefined
-        );
+        writePlacedPolarLabels(this.nodeData, placed);
         this.updateLabels();
     }
 
-    drawnItemStroke(datum: RadialColumnNodeDatum, isHighlight: boolean) {
-        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function columnStyleAtRest(datum: RadialColumnNodeDatum) {
+            const { datumIndex } = datum;
+            return getItemStyle(
+                series,
+                datum,
+                false,
+                series.getHighlightState(undefined, false, datumIndex),
+                series.getDataSelectionState(datumIndex),
+                series.getDataCandidacyState(datumIndex)
+            );
+        };
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<RadialColumnNodeDatum, RadialSeriesStyleResult>;
 
     protected override hasItemLabels(): boolean {
         return this.options.label.enabled;

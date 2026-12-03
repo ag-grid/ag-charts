@@ -51,7 +51,7 @@ export function SpendSunburst({ tree, supplierColors }: SpendSunburstProps) {
             strokes: ['var(--pc-panel)'],
             strokeWidth: 1,
             strokeOpacity: 1,
-            padding: 4,
+            itemPadding: 4,
             label: { fontSize: 10, minimumFontSize: 9, spacing: 2 },
             secondaryLabel: {
                 fontSize: 11,

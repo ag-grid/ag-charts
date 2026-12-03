@@ -12,7 +12,7 @@ import {
 ModuleRegistry.registerModules([RadialGaugeModule, AnimationModule, CrosshairModule, LegendModule, ContextMenuModule]);
 const options: AgRadialGaugeOptions = {
     type: 'radial-gauge',
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     container: document.getElementById('myChart'),
     value: 50,
     scale: {

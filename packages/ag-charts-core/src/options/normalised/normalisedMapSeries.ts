@@ -74,7 +74,7 @@ export type NormalisedMapShapeSeriesOwnOptions = Normalised<
     | 'fill'
     | 'fillOpacity'
     | TopologyStrokeRequiredKeys
-    | 'padding'
+    | 'itemPadding'
     | 'label'
     | 'colorScale'
     | 'shadow',

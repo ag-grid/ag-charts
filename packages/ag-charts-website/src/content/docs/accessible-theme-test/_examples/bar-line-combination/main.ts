@@ -13,7 +13,7 @@ import { getData } from './data';
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, LineSeriesModule, NumberAxisModule]);
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Ad Campaign Impact',
     },

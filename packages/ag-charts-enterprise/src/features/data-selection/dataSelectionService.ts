@@ -296,6 +296,10 @@ export class DataSelectionService extends AbstractModuleInstance implements IDat
         return SelectionState.OtherSeries;
     }
 
+    getRestingSelectionState(series: SeriesLike): SelectionStateEnum | undefined {
+        return this.isSeriesSelectionEnabled(series) ? SelectionState.None : undefined;
+    }
+
     getDataCandidateState(series: SeriesLike, datumIndex: number | undefined): SelectionStateEnum | undefined {
         if (!this.candidacyInProgress || !this.isSeriesSelectionEnabled(series)) return undefined;
 

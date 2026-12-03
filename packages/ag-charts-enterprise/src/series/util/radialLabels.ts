@@ -14,15 +14,12 @@ import {
     insetItemSector,
     isFullSweep,
     itemLabelClearance,
-    itemLabelRoom,
     orientedRectFitRegion,
     polarLabelDatum,
     resolveLabelAvoidance,
     resolveLabelFit,
     sectorLabelPlacer,
-    withinShrunkRoom,
 } from 'ag-charts-core';
-import type { ItemLabelInsets } from 'ag-charts-core';
 
 const { expandLabelBoxExtent, labelHasBox } = _ModuleSupport;
 
@@ -94,40 +91,30 @@ export function forwardSector(
     };
 }
 
-/**
- * The label solve input for a label fitted to its `sector` held `inset` from its edges. With `insets`, the label
- * keeps the room it is fitted into, re-fitted to the sector at the inset its item's resting stroke resolves to.
- */
+/** The label solve input for a label fitted to its `sector` held `inset` from its edges. */
 export function radialSectorLabelDatum(
     solve: RadialLabelSolve,
     label: PolarLabelDatum,
     datumIndex: number,
     sector: SectorBoundaries,
     inset: number,
-    insets: ItemLabelInsets | undefined,
     centreX: number,
     centreY: number
 ): PointLabelDatum {
-    label.itemRoom = undefined;
     const { style, policy, drawnAsFitted } = solve;
     if (policy == null) return radialLabelDatum(solve, label, datumIndex, centreX, centreY);
 
-    const { font, boxPadding } = style;
     const anchor = { x: label.x, y: label.y };
-    const placerAt = (by: number, x: number, y: number) =>
-        sectorLabelPlacer(anchor, insetItemSector({ ...sector }, by), boxPadding, solve.label, x, y, drawnAsFitted);
-    if (insets != null) {
-        const room = itemLabelRoom(insets, label.text, policy, 0, 0);
-        // The node draws relative to the series centre, so the sector is placed about the origin.
-        room.refit = (by) =>
-            placerAt(
-                by,
-                0,
-                0
-            )({ text: label.text, policy: withinShrunkRoom(policy, room), font, boundByRegion: false });
-        label.itemRoom = room;
-    }
-    return radialLabelDatum(solve, label, datumIndex, centreX, centreY, { place: placerAt(inset, centreX, centreY) });
+    const place = sectorLabelPlacer(
+        anchor,
+        insetItemSector({ ...sector }, inset),
+        style.boxPadding,
+        solve.label,
+        centreX,
+        centreY,
+        drawnAsFitted
+    );
+    return radialLabelDatum(solve, label, datumIndex, centreX, centreY, { place });
 }
 
 /** The column a radial column series draws: a rect centred on its label's anchor, its length along `midAngle`. */
@@ -138,10 +125,7 @@ export interface RadialColumnBounds {
     readonly columnWidth: number;
 }
 
-/**
- * The label solve input for a label fitted to its `column` held `inset` from its edges. The room it is placed in
- * is kept after the solve, once the engine has fitted it.
- */
+/** The label solve input for a label fitted to its `column` held `inset` from its edges. */
 export function radialColumnLabelDatum(
     solve: RadialLabelSolve,
     label: PolarLabelDatum,
@@ -151,7 +135,6 @@ export function radialColumnLabelDatum(
     centreX: number,
     centreY: number
 ): PointLabelDatum {
-    label.itemRoom = undefined;
     if (solve.policy == null) return radialLabelDatum(solve, label, datumIndex, centreX, centreY);
 
     const { boxPadding } = solve.style;

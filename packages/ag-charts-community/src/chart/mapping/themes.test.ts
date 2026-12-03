@@ -140,7 +140,7 @@ describe('themes.ts', () => {
             expectWarningsCalls().toMatchInlineSnapshot(`
 [
   [
-    "AG Charts - Option \`theme\` cannot be set to \`true\`; expecting a keyword such as 'ag-default', 'ag-default-dark', 'ag-sheets', 'ag-sheets-dark', 'ag-polychroma', 'ag-polychroma-dark', 'ag-vivid', 'ag-vivid-dark', 'ag-material', 'ag-material-dark', 'ag-financial', 'ag-financial-dark', 'ag-accessible', 'ag-accessible-dark', 'ag-accessible-financial' or 'ag-accessible-financial-dark' or an object, ignoring.",
+    "AG Charts - Option \`theme\` cannot be set to \`true\`; expecting a keyword such as 'ag-default', 'ag-default-dark', 'ag-sheets', 'ag-sheets-dark', 'ag-polychroma', 'ag-polychroma-dark', 'ag-vivid', 'ag-vivid-dark', 'ag-material', 'ag-material-dark', 'ag-financial', 'ag-financial-dark', 'ag-opal', 'ag-opal-dark', 'ag-opal-financial' or 'ag-opal-financial-dark' or an object, ignoring.",
   ],
 ]
 `);
@@ -348,10 +348,10 @@ describe('themes.ts', () => {
         setupMockCanvas();
 
         const cycledMarkerThemes: AgChartThemeName[] = [
-            'ag-accessible',
-            'ag-accessible-dark',
-            'ag-accessible-financial',
-            'ag-accessible-financial-dark',
+            'ag-opal',
+            'ag-opal-dark',
+            'ag-opal-financial',
+            'ag-opal-financial-dark',
         ];
         const circleMarkerThemes = (Object.keys(themes) as AgChartThemeName[]).filter(
             (name) => !cycledMarkerThemes.includes(name)
@@ -402,17 +402,17 @@ describe('themes.ts', () => {
         );
     });
 
-    describe('accessible financial theme colours', () => {
+    describe('Opal financial theme colours', () => {
         it.each([
-            ['ag-accessible-financial', 'ag-accessible'],
-            ['ag-accessible-financial-dark', 'ag-accessible-dark'],
-        ] as const)('%s inherits %s palette colours rather than financial colours', (financialName, accessibleName) => {
+            ['ag-opal-financial', 'ag-opal'],
+            ['ag-opal-financial-dark', 'ag-opal-dark'],
+        ] as const)('%s inherits %s palette colours rather than financial colours', (financialName, opalName) => {
             const { up, down, neutral } = themes[financialName]!().palette;
-            const accessiblePalette = themes[accessibleName]!().palette;
+            const opalPalette = themes[opalName]!().palette;
             expect({ up, down, neutral }).toEqual({
-                up: accessiblePalette.up,
-                down: accessiblePalette.down,
-                neutral: accessiblePalette.neutral,
+                up: opalPalette.up,
+                down: opalPalette.down,
+                neutral: opalPalette.neutral,
             });
         });
     });
@@ -629,7 +629,7 @@ describe('themes.ts', () => {
             expectWarningsCalls().toMatchInlineSnapshot(`
               [
                 [
-                  "AG Charts - Option \`theme\` cannot be set to \`true\`; expecting a keyword such as 'ag-default', 'ag-default-dark', 'ag-sheets', 'ag-sheets-dark', 'ag-polychroma', 'ag-polychroma-dark', 'ag-vivid', 'ag-vivid-dark', 'ag-material', 'ag-material-dark', 'ag-financial', 'ag-financial-dark', 'ag-accessible', 'ag-accessible-dark', 'ag-accessible-financial' or 'ag-accessible-financial-dark' or an object, ignoring.",
+                  "AG Charts - Option \`theme\` cannot be set to \`true\`; expecting a keyword such as 'ag-default', 'ag-default-dark', 'ag-sheets', 'ag-sheets-dark', 'ag-polychroma', 'ag-polychroma-dark', 'ag-vivid', 'ag-vivid-dark', 'ag-material', 'ag-material-dark', 'ag-financial', 'ag-financial-dark', 'ag-opal', 'ag-opal-dark', 'ag-opal-financial' or 'ag-opal-financial-dark' or an object, ignoring.",
                 ],
               ]
             `);

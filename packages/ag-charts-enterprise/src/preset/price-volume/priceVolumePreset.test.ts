@@ -35,7 +35,7 @@ import type {
 
 import { openAnnotationSettings } from '../../features/annotations/test/fixture';
 import { setupEnterpriseModules } from '../../setup';
-import { getMiniChartSeriesOptions } from '../../test/featureAccessors';
+import { getMiniChartSeriesOptions, hasAnnotationAxisButton } from '../../test/featureAccessors';
 import { collectShapes } from '../../test/utils';
 import { getStockData } from '../test/stockData';
 import { totalSegmentBlocks, totalSegmentLabels } from '../test/totalSegment';
@@ -433,6 +433,33 @@ describe('priceVolumePreset', () => {
                 await compare();
             }
         );
+
+        // The volume bars follow the palette throughout; the profile bars keep whichever of the fill and stroke they set.
+        it.each<[string, Partial<AgFinancialChartOptions['volumeProfile']>]>([
+            ['the palette fills and strokes', {}],
+            [
+                'a palette stroke under an own fill, and a palette fill under an own stroke',
+                {
+                    up: { fill: '#1565c0' },
+                    down: { stroke: '#e65100' },
+                },
+            ],
+        ])('should draw the volume and profile bars with %s', async (_name, bars) => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData(),
+                    volumeProfile: { ...volumeProfile, ...bars },
+                    theme: {
+                        palette: {
+                            up: { fill: 'seagreen', stroke: 'gold' },
+                            down: { fill: 'tomato', stroke: 'navy' },
+                        },
+                        overrides: { bar: { series: { strokeWidth: 3 } } },
+                    },
+                })
+            );
+            await compare();
+        });
 
         it('should keep a single level centred on the price axis when it is zoomed', async () => {
             const extents = async (initialState?: AgFinancialChartOptions['initialState']) => {
@@ -1009,6 +1036,27 @@ describe('priceVolumePreset', () => {
             const continuous = await hoverLabels({});
             expect(snapped.map((l) => l.date)).toEqual(continuous.map((l) => l.date));
             expect(snapped.every((l) => l.date != null)).toBe(true);
+        });
+    });
+
+    describe('annotation axis button', () => {
+        it.each([
+            ['by default', {}, true],
+            ['with the toolbar', { toolbar: true }, true],
+            ['not without the toolbar', { toolbar: false }, false],
+            [
+                'not when a theme disables it',
+                { theme: { overrides: { common: { annotations: { axesButtons: { enabled: false } } } } } },
+                false,
+            ],
+        ] as const)('shows the y axis button %s', async (_name, options, y) => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({ data: getStockData().slice(0, 40), ...options })
+            );
+            await waitForChartStability(chart);
+
+            expect(hasAnnotationAxisButton(chart, 'y')).toBe(y);
+            expect(hasAnnotationAxisButton(chart, 'x')).toBe(false);
         });
     });
 

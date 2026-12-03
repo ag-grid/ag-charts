@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     type AgCartesianChartOptions,
+    type AgCartesianCrossLineOptions,
     type AgChartInstance,
     type AgChartOptions,
     type AgChartState,
@@ -23,7 +24,9 @@ import {
     getAxisLabelDatums,
     getAxisPickTickData,
     getCrossLinesPlugin,
+    getSeriesNodeData,
     getSeriesRect,
+    getSeriesSelectionNodes,
     getSwapChainText,
     hoverAction,
     hoverLegendItem,
@@ -41,11 +44,17 @@ import {
     twoFingerStart,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { ChartAxisDirection, type DeepReadonly, Transformable, type TransformableText } from 'ag-charts-core';
+import {
+    ChartAxisDirection,
+    type DeepReadonly,
+    type Shape,
+    Transformable,
+    type TransformableText,
+} from 'ag-charts-core';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, Caster, WheelDeltaMode, dispatchEvent, wheelEvent } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { createEnterpriseChart } from '../../test/utils';
+import { createEnterpriseChart, insetNumberAxis } from '../../test/utils';
 
 describe('Zoom', () => {
     setupMockConsole();
@@ -339,7 +348,7 @@ describe('Zoom', () => {
             axes: {
                 x: { type: 'number', position: 'bottom' },
                 y: { type: 'number', position: 'left' },
-                yInset: { type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset },
+                yInset: insetNumberAxis({ type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset }),
             },
         });
 
@@ -888,6 +897,42 @@ describe('Zoom', () => {
             // a window derived from the unreversed domain would mirror it onto the low end.
             expect(Math.min(...xValues)).toBeGreaterThan(150);
             expect(Math.max(...xValues)).toBeLessThan(270);
+        });
+
+        it('should draw styled bubbles at their re-aggregated size when zooming into individual markers', async () => {
+            chart = await createEnterpriseChart({
+                data: Array.from({ length: 600 }, (_, i) => ({ x: (i * 37) % 211, y: (i * 53) % 97, s: 1 + (i % 7) })),
+                series: [
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'y',
+                        sizeKey: 's',
+                        sizeDomain: [0, 8],
+                        maxRenderedItems: 80,
+                        labelKey: 's',
+                        itemStyler: () => ({ stroke: 'red' }),
+                        label: { enabled: true },
+                    },
+                ],
+                zoom: { enabled: true },
+                legend: { enabled: false },
+            });
+            const sizesAtFullView = getSeriesNodeData<{ point: { size: number } }>(chart).map((d) => d.point.size);
+
+            await clickAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)(chart);
+            for (let i = 0; i < 12; i++) {
+                await scrollAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, -1)(chart);
+            }
+            await hoverAction(1, 1)(chart);
+            await waitForChartStability(chart);
+
+            type BubbleMarker = Shape<{ point: { size: number } }> & { readonly size: number };
+            const markers = getSeriesSelectionNodes<BubbleMarker>(chart, 'datumSelection');
+            expect(markers.map((m) => m.size)).not.toEqual(sizesAtFullView);
+            for (const marker of markers) {
+                expect(marker.size).toBe(marker.datum?.point.size);
+            }
         });
     });
 
@@ -1985,6 +2030,54 @@ describe('Zoom', () => {
             expect(full.includes('\n')).toBe(true);
             expect(zoomed).toBe(full);
         });
+    });
+
+    describe('cross line label reserveSpace', () => {
+        const CROSS_LINES: Record<'line' | 'range', AgCartesianCrossLineOptions> = {
+            line: { type: 'line', value: 50 },
+            range: { type: 'range', range: [45, 55] },
+        };
+
+        async function seriesRectY(
+            type: keyof typeof CROSS_LINES,
+            reserveSpace: boolean | undefined,
+            ratioX: { start: number; end: number }
+        ) {
+            const options: AgCartesianChartOptions = {
+                data: Array.from({ length: 101 }, (_, i) => ({ x: i, y: i % 7 })),
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: {
+                        type: 'number',
+                        position: 'bottom',
+                        crossLines: [
+                            { ...CROSS_LINES[type], label: { text: 'Target', placement: 'top', reserveSpace } },
+                        ],
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+            };
+            await prepareChart({ axes: 'x' }, { ratioX }, options, false);
+            await waitForChartStability(chart);
+            const { y } = getSeriesRect(chart);
+            chart.destroy();
+            return y;
+        }
+
+        it.each([
+            ['line', true, true],
+            ['range', true, true],
+            ['line', undefined, false],
+            ['range', undefined, false],
+        ] as const)(
+            '%s label with reserveSpace %s keeps its space out of view: %s',
+            async (type, reserveSpace, keeps) => {
+                const inView = await seriesRectY(type, reserveSpace, { start: 0, end: 1 });
+                const outOfView = await seriesRectY(type, reserveSpace, { start: 0, end: 0.3 });
+
+                expect(outOfView === inView).toBe(keeps);
+            }
+        );
     });
 
     describe('keyboard navigation panning', () => {

@@ -1,8 +1,6 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
 import type { BoxBounds } from '../geometry/boxBounds';
-import { type ItemLabelInsets, keepItemLabelShrink, keepPlacedItemLabelRoom } from '../geometry/itemLabelRefit';
-import type { ItemLabelSource } from '../geometry/itemPadding';
 import {
     type CandidateFitTarget,
     type LabelAvoidance,
@@ -32,8 +30,6 @@ export interface PolarLabelDatum {
     offsetX?: number;
     offsetY?: number;
     placed?: boolean;
-    /** The room the label was fitted into inside its item, kept while a state can restroke the item. */
-    itemRoom?: ItemLabelSource;
 }
 
 /** How a polar label collides, from its series' `collision` options, and the item it sits in. */
@@ -135,14 +131,10 @@ export function polarLabelDatum(
     return datum;
 }
 
-/**
- * Records on each label whether the solve kept it, and the text and size it was fitted at. With `insets`, each
- * label fitted to its item's shape keeps the room it was placed in; otherwise a room built before the solve is kept.
- */
+/** Records on each label whether the solve kept it, and the text and size it was fitted at. */
 export function writePlacedPolarLabels(
     nodeData: Iterable<{ readonly label?: PolarLabelDatum }>,
-    placed: readonly PlacedLabel<unknown>[],
-    insets?: ItemLabelInsets
+    placed: readonly PlacedLabel<unknown>[]
 ) {
     for (const { label } of nodeData) {
         if (label != null) label.placed = false;
@@ -152,11 +144,6 @@ export function writePlacedPolarLabels(
         if (!isPolarPointLabelDatum(datum)) continue;
         const { target } = datum;
         target.placed = true;
-        if (insets != null) {
-            keepPlacedItemLabelRoom(target, insets, datum.fit, label, 0);
-        } else if (target.itemRoom != null) {
-            keepItemLabelShrink(target.itemRoom, label);
-        }
         target.fittedText = datum.fit == null ? undefined : text;
         target.fittedFontSize = fontSize;
         target.offsetX = offsetX;

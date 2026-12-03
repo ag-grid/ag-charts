@@ -18,6 +18,7 @@ import type {
     AgColorScale,
     AgColorType,
     FillOptions,
+    ItemPaddingOptions,
     StrokeOptions,
     TextOptions,
     TextOrSegments,
@@ -98,10 +99,8 @@ export interface AgSunburstSeriesSecondaryLabelOptions<TDatum, TContext = Contex
     collision?: AgChartLabelCollisionOptions;
 }
 
-export interface AgSunburstSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault> extends Omit<
-    AgBaseSeriesThemeableOptions<TDatum, TContext>,
-    'highlight' | 'showInLegend'
-> {
+export interface AgSunburstSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
+    extends Omit<AgBaseSeriesThemeableOptions<TDatum, TContext>, 'highlight' | 'showInLegend'>, ItemPaddingOptions {
     /** Options for the label in a sector. */
     label?: AgSunburstSeriesLabelOptions<TDatum, TContext>;
     /** Options for a secondary, smaller label in a sector - displayed under the primary label. */
@@ -126,13 +125,6 @@ export interface AgSunburstSeriesThemeableOptions<TDatum = DatumDefault, TContex
      * __Note:__ A sector that is narrower than its share of the gap is not drawn.
      */
     gap?: PixelSize;
-    /**
-     * Minimum distance between text and the edges of the sectors.
-     * A negative value moves the text into the stroke, but never past the edge.
-     *
-     * Default: `2`
-     */
-    padding?: PixelSize;
     /** The colours to cycle through for the fills of the sectors. An array of colour strings, or fill objects for gradients, patterns, or images. */
     fills?: AgColorType[];
     /** The colours to cycle through for the strokes of the sectors. */

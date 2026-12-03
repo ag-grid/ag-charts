@@ -1,7 +1,6 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type DynamicContext,
-    type ItemLabelInsets,
     type NormalisedNightingaleSeriesOwnOptions,
     type PolarLabelDatum,
     Sector,
@@ -116,17 +115,12 @@ export class NightingaleSeries extends RadialColumnSeriesBase<
         solve: RadialLabelSolve,
         label: PolarLabelDatum,
         datum: RadialColumnNodeDatum,
-        inset: number,
-        insets: ItemLabelInsets | undefined
+        inset: number
     ) {
         const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
         const sector = forwardSector(datum.startAngle, datum.endAngle, clipInnerRadius, clipOuterRadius);
         const { centerX, centerY } = this;
-        return radialSectorLabelDatum(solve, label, datum.datumIndex, sector, inset, insets, centerX, centerY);
-    }
-
-    protected override keepsPlacedLabelRooms() {
-        return false;
+        return radialSectorLabelDatum(solve, label, datum.datumIndex, sector, inset, centerX, centerY);
     }
 
     protected override getColumnTransitionFunctions() {

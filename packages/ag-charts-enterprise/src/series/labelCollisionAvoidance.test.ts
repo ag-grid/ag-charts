@@ -1218,6 +1218,48 @@ describe('label collision avoidance', () => {
             }
         );
 
+        // One datum's markers are styled apart: each label nearby clears the larger marker, not its sibling.
+        it.each([
+            { large: 'low', at: { x: 5.7, y: 5.7 }, placement: ['bottom-left', 'top-right'], expected: 'top-right' },
+            { large: 'high', at: { x: 4.3, y: 8.3 }, placement: ['top-right', 'bottom-left'], expected: 'bottom-left' },
+        ])('range-area: moves a label off the corner of a $large marker larger than its sibling', async (c) => {
+            chart = await createEnterpriseChart({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        data: [{ x: 5, low: 5, high: 9 }],
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        marker: { enabled: true, shape: 'square', size: 4, itemStyler: () => ({}) },
+                        item: { [c.large]: { marker: { size: 40 } } },
+                        label: { enabled: true, formatter: () => 'A' },
+                    },
+                    {
+                        type: 'scatter',
+                        data: [{ ...c.at, l: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'l',
+                        size: 4,
+                        label: {
+                            enabled: true,
+                            placement: c.placement,
+                            truncate: false,
+                            wrapping: 'never',
+                            collision: { alwaysShow: false },
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+            expect(getPlacedLabelData<{ placement?: string }>(chart, 1).map((l) => l.placement)).toEqual([c.expected]);
+        });
+
         // A diamond series whose `styler` draws squares: the label must clear the square, not the diamond.
         const DIAMOND = { shape: 'diamond', size: 40 } as const;
         const SQUARE = { shape: 'square', size: 40 } as const;
@@ -1326,7 +1368,7 @@ describe('label collision avoidance', () => {
             }
         );
 
-        // State restyles the marker after the first render, while node data and layout stay as they were.
+        // State restyles the marker after the first render, but labels are placed from the resting marker.
         describe('marker restyled by state', () => {
             const SERIES_TYPES = ['line', 'area', 'scatter', 'bubble', 'range-area'] as const;
             /** Options of a `type` series drawing `marker`, with any `itemStyler` set where that series takes it. */
@@ -1419,40 +1461,37 @@ describe('label collision avoidance', () => {
                 await waitForChartStability(chart);
             };
 
-            it.each(SERIES_TYPES)('%s: moves a label off the square a selection draws, and back', async (type) => {
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a selection draws a square', async (type) => {
                 await createRestyledChart({
                     ...markerSeries(type, { ...DIAMOND, itemStyler: bySelection }),
                     selection: { enabled: true },
                 });
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(true);
-                expect(neighbourPlacements()).toEqual(['top-right']);
+                expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(false);
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
             });
 
             // No styler or selection: the highlight `size` alone resizes the marker.
-            it.each(SERIES_TYPES)(
-                '%s: moves a label onto the square a highlight shrinks, and off again',
-                async (type) => {
-                    await createRestyledChart({
-                        ...markerSeries(type, SQUARE),
-                        highlight: { unhighlightedSeries: { size: 4 } },
-                    });
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                    await hoverNode(0, 0);
-                    expect(neighbourPlacements()).toEqual(['bottom-left']);
-                    await unhover();
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                }
-            );
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a highlight shrinks the square', async (type) => {
+                await createRestyledChart({
+                    ...markerSeries(type, SQUARE),
+                    highlight: { unhighlightedSeries: { size: 4 } },
+                });
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await hoverNode(0, 0);
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await unhover();
+                expect(neighbourPlacements()).toEqual(['top-right']);
+            });
 
             // A map marker's itemStyler result is cached per datum, so it is the highlight that restyles it here.
             it.each([
                 ['with', { itemStyler: () => ({ fill: 'red' }) }],
                 ['without', {}],
             ])(
-                'map-marker: shows a label once a highlight shrinks the square it reached over, and hides it again (%s an itemStyler)',
+                'map-marker: keeps a label hidden while a highlight shrinks the square it reaches over (%s an itemStyler)',
                 async (_styled, styler) => {
                     const site = { name: 'Site', lat: 52, lon: -1.5 };
                     const far = { name: 'Far', lat: 54, lon: -3 };
@@ -1489,7 +1528,7 @@ describe('label collision avoidance', () => {
                     } as AgChartOptions);
                     expect(visibleLabelCount(2)).toBe(0);
                     await hoverNode(1, 1);
-                    expect(visibleLabelCount(2)).toBe(1);
+                    expect(visibleLabelCount(2)).toBe(0);
                     await unhover();
                     expect(visibleLabelCount(2)).toBe(0);
                 }

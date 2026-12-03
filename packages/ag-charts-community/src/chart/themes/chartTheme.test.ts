@@ -522,10 +522,10 @@ describe('ChartTheme', () => {
             ['ag-default-dark', true, 'block', 'center'],
             ['ag-financial', false, 'overlay', 'left'],
             ['ag-financial-dark', true, 'overlay', 'left'],
-            ['ag-accessible', false, 'block', 'center'],
-            ['ag-accessible-dark', true, 'block', 'center'],
-            ['ag-accessible-financial', false, 'overlay', 'left'],
-            ['ag-accessible-financial-dark', true, 'overlay', 'left'],
+            ['ag-opal', false, 'block', 'center'],
+            ['ag-opal-dark', true, 'block', 'center'],
+            ['ag-opal-financial', false, 'overlay', 'left'],
+            ['ag-opal-financial-dark', true, 'overlay', 'left'],
         ] as const)(
             'resolves the dark styling scope and caption defaults for %s',
             async (theme, isDark, layoutStyle, textAlign) => {
@@ -1032,31 +1032,37 @@ describe('ChartTheme', () => {
         }));
         const wholeLabels = { rotation: 0, wrapping: 'never', truncate: false };
         const fittedLabels = { wrapping: 'on-space', truncate: true };
+        const truncatedLabels = { ...wholeLabels, truncate: true };
 
         it.each([
-            ['category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
-            ['grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
-            ['number', 'line', 'value', wholeLabels],
-            ['log', 'line', 'value', wholeLabels],
-            ['time', 'line', 'date', wholeLabels],
-            ['unit-time', 'bar', 'date', wholeLabels],
-        ])('resolves the %s axis label fit defaults', async (type, seriesType, xKey, expected, threshold?: number) => {
-            chart = deproxy(
-                AgCharts.create({
-                    data: fitData,
-                    axes: {
-                        x: { type, position: 'bottom', ...(type === 'unit-time' ? { unit: 'day' } : {}) },
-                        y: { type: 'number', position: 'left' },
-                    },
-                    series: [{ type: seriesType, xKey, yKey: 'v1' }],
-                } as AgCartesianChartOptions)
-            );
-            await waitForChartStability(chart);
+            ['bottom', 'category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
+            ['left', 'category', 'bar', 'label', { ...fittedLabels, rotation: 0 }, 0],
+            ['bottom', 'grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
+            ['bottom', 'number', 'line', 'value', wholeLabels],
+            ['bottom', 'log', 'line', 'value', wholeLabels],
+            ['bottom', 'time', 'line', 'date', truncatedLabels],
+            ['bottom', 'unit-time', 'bar', 'date', truncatedLabels],
+        ])(
+            'resolves the %s %s axis label fit defaults',
+            async (position, type, seriesType, xKey, expected, threshold?: number) => {
+                const vertical = position === 'left';
+                chart = deproxy(
+                    AgCharts.create({
+                        data: fitData,
+                        axes: {
+                            x: { type, position, ...(type === 'unit-time' ? { unit: 'day' } : {}) },
+                            y: { type: 'number', position: vertical ? 'bottom' : 'left' },
+                        },
+                        series: [{ type: seriesType, xKey, yKey: 'v1', ...(vertical && { direction: 'horizontal' }) }],
+                    } as AgCartesianChartOptions)
+                );
+                await waitForChartStability(chart);
 
-            const label = getResolvedAxisLabelOptions(chart, type);
-            expect(label).toMatchObject({ ...expected, collision: { alwaysShow: false } });
-            expect(label.collision.threshold).toBe(threshold);
-        });
+                const label = getResolvedAxisLabelOptions(chart, type);
+                expect(label).toMatchObject({ ...expected, collision: { alwaysShow: false } });
+                expect(label.collision.threshold).toBe(threshold);
+            }
+        );
     });
 
     describe('axis line strokeWidth', () => {
@@ -1355,7 +1361,7 @@ describe('ChartTheme', () => {
         });
     });
 
-    describe('accessible theme', () => {
+    describe('Opal theme', () => {
         interface ThemedSeriesOptions {
             fill?: unknown;
             fillOpacity?: number;
@@ -1374,8 +1380,8 @@ describe('ChartTheme', () => {
         };
 
         it.each([
-            ['ag-accessible', ['#4884cb', '#be6503', '#257a38']],
-            ['ag-accessible-dark', ['#56b4e9', '#e69f00', '#2fbf8f']],
+            ['ag-opal', ['#4884cb', '#be6503', '#257a38']],
+            ['ag-opal-dark', ['#56b4e9', '#e69f00', '#2fbf8f']],
         ] as const)(
             'fills each %s bar series with a pattern in its stroke colour over a tint of its fill',
             async (theme, fills) => {
@@ -1394,7 +1400,7 @@ describe('ChartTheme', () => {
             }
         );
 
-        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
+        it.each(['ag-opal', 'ag-opal-dark'] as const)(
             'draws each %s area series as a translucent pattern with a square legend marker',
             async (theme) => {
                 const series = await createThemedChart(theme, cartesianSeries('area'));
@@ -1411,7 +1417,7 @@ describe('ChartTheme', () => {
             }
         );
 
-        it.each(['ag-accessible', 'ag-accessible-dark'] as const)(
+        it.each(['ag-opal', 'ag-opal-dark'] as const)(
             'shows each %s line series with its own solid marker shape',
             async (theme) => {
                 const series = await createThemedChart(theme, cartesianSeries('line'));
@@ -1427,7 +1433,7 @@ describe('ChartTheme', () => {
 
         it('keeps user overrides above the built-in ones', async () => {
             const series = await createThemedChart(
-                { baseTheme: 'ag-accessible', overrides: { line: { series: { marker: { shape: 'pin' } } } } },
+                { baseTheme: 'ag-opal', overrides: { line: { series: { marker: { shape: 'pin' } } } } },
                 cartesianSeries('line')
             );
 
@@ -1436,7 +1442,7 @@ describe('ChartTheme', () => {
 
         it('keeps user palette entries above the built-in ones', async () => {
             const series = await createThemedChart(
-                { baseTheme: 'ag-accessible', palette: { fills: ['#111111', '#222222', '#333333'] } },
+                { baseTheme: 'ag-opal', palette: { fills: ['#111111', '#222222', '#333333'] } },
                 cartesianSeries('bar')
             );
 
@@ -1447,7 +1453,7 @@ describe('ChartTheme', () => {
             ['bar', cartesianSeries('bar')],
             ['pie', [{ type: 'pie', angleKey: 'v1', legendItemKey: 'label' }]],
         ])('outlines %s series with a stroke', async (_type, seriesOptions) => {
-            const [series] = await createThemedChart('ag-accessible', seriesOptions);
+            const [series] = await createThemedChart('ag-opal', seriesOptions);
 
             expect(series.strokeWidth).toBeGreaterThan(0);
         });

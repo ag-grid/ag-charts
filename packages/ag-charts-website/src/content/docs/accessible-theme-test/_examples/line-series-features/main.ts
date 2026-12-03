@@ -29,7 +29,7 @@ ModuleRegistry.registerModules([
 
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
-    theme: 'ag-accessible',
+    theme: 'ag-opal',
     title: {
         text: 'Daily Sales by Region',
     },

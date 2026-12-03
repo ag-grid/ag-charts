@@ -21,6 +21,7 @@ import {
     deproxy,
     doubleClickAction,
     expectWarningMessages,
+    mockCssColors,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -109,8 +110,7 @@ describe('CrossLine colour references', () => {
 
     it('re-resolves a var() fill when the CSS variable changes', async () => {
         const container = document.createElement('div');
-        const vars: Record<string, string> = { '--my-colour': 'rgb(0, 128, 0)' };
-        restoreCssVarColorSupport = mockCssVarColorSupport(container, vars);
+        restoreCssVarColorSupport = mockCssVarColorSupport(container, { '--my-colour': 'rgb(0, 128, 0)' });
 
         const options = cartesianOptions([{ type: 'range', range: [1, 3], fill: 'var(--my-colour)' }]);
         // Bespoke: the tests in this suite create the chart in their own detached container, which the CSS variable shim
@@ -120,11 +120,9 @@ describe('CrossLine colour references', () => {
 
         expect(crossLineFills(chart, 'y')).toEqual(['rgb(0, 128, 0)']);
 
-        vars['--my-colour'] = 'rgb(0, 0, 255)';
-        // `chart.update` with identical options diffs to `{}` and takes the fast path, which never
-        // re-runs processCSSVariables; only a refresh request rebuilds options with
-        // refreshCSSVariables set. In production the trigger is the DOMManager transition sensor,
-        // which jsdom cannot fire — the end-to-end path is covered by the website css-variables e2e.
+        mockCssColors({ 'var(--my-colour)': 'rgb(0, 0, 255)' });
+        // An update with identical options takes the fast path, which keeps the colours it has; only a refresh
+        // resolves them again. jsdom cannot fire the watcher that requests one; the css-variables e2e covers it.
         chart.ctx.eventsHub.emit('chart:request-refresh', null);
         await waitForChartStability(chart);
 

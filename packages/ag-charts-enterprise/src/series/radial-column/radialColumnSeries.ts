@@ -104,10 +104,6 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
         return radialColumnLabelDatum(solve, label, datum.datumIndex, datum, inset, centerX, centerY);
     }
 
-    protected override keepsPlacedLabelRooms() {
-        return true;
-    }
-
     protected override getColumnWidth(startAngle: number, endAngle: number) {
         const { columnWidthRatio, maxColumnWidthRatio } = this.options;
         return getRadialColumnWidth(startAngle, endAngle, this.radius, columnWidthRatio, maxColumnWidthRatio);

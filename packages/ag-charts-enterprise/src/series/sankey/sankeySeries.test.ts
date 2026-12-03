@@ -1006,8 +1006,8 @@ describe('SankeySeries', () => {
 
         it.each([
             ['a colour mixed with patterns', MIXED_PALETTE_THEME],
-            ['ag-accessible', 'ag-accessible'],
-            ['ag-accessible-dark', 'ag-accessible-dark'],
+            ['ag-opal', 'ag-opal'],
+            ['ag-opal-dark', 'ag-opal-dark'],
         ] as const)('should colour every node and link from the palette of %s', async (_name, theme) => {
             // `createEnterpriseChart` replaces a named theme with the test theme, so use the stock-theme helper, which
             // needs the font pinned: the default stack resolves per platform.

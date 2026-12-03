@@ -1,4 +1,10 @@
-import { type AgChartInstance, type AgChartOptions, AgCharts, type AgGaugeOptions } from 'ag-charts-community';
+import {
+    type AgCartesianAxisOptions,
+    type AgChartInstance,
+    type AgChartOptions,
+    AgCharts,
+    type AgGaugeOptions,
+} from 'ag-charts-community';
 import {
     type ChartOrProxy,
     type PhasedPropertyExpectation,
@@ -8,6 +14,7 @@ import {
     type TrajectoryExpectation,
     deproxy,
     extractImageData,
+    mockCssColors,
     prepareTestOptions,
     setupMockCanvas,
     waitForChartStability,
@@ -15,6 +22,7 @@ import {
 import { Group, Rect, Shape } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
+import type { InsetNumberAxisOptions } from '../axes/inset-number/insetNumberAxisTypes';
 import { DEFAULT_CONTEXT_MENU_CLASS } from '../features/context-menu/contextMenuStyles';
 import { HeatmapCellBatch } from '../series/heatmap/heatmapCellBatch';
 import { setupEnterpriseModules } from '../setup';
@@ -119,8 +127,9 @@ export async function renderEnterpriseChartImage(
  *    browsers accept the syntax and defer resolution to computed-style time. Options validation
  *    (`isColor` in ag-charts-core, via `Option().style.color`) relies on that leniency, so without it
  *    the raw `var()` string is rejected before CSS-variable resolution ever runs.
- * 2. `getComputedStyle(container).getPropertyValue('--x')` is how a `var(--x)` reference resolves to a
- *    concrete colour; `vars` supplies those values.
+ * 2. jsdom cannot compute what a `var(--x)` colour resolves to; `vars` supplies the colour of each variable.
+ *
+ * A detached `container` is attached for the duration, as a colour only resolves against an attached one.
  */
 export function mockCssVarColorSupport(container: HTMLElement, vars: Record<string, string>): () => void {
     const descriptor = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'color')!;
@@ -141,17 +150,19 @@ export function mockCssVarColorSupport(container: HTMLElement, vars: Record<stri
         },
     });
 
-    const view = container.ownerDocument.defaultView!;
-    const getComputedStyleDescriptor = Object.getOwnPropertyDescriptor(view, 'getComputedStyle')!;
-    Object.defineProperty(view, 'getComputedStyle', {
-        configurable: true,
-        writable: true,
-        value: () => ({ getPropertyValue: (key: string) => vars[key] ?? '' }) as unknown as CSSStyleDeclaration,
-    });
+    const attached = !container.isConnected;
+    if (attached) document.body.append(container);
+
+    const colors: Record<string, string> = {};
+    for (const name of Object.keys(vars)) {
+        colors[`var(${name})`] = vars[name];
+    }
+    const probe = mockCssColors(colors);
 
     return () => {
         Object.defineProperty(CSSStyleDeclaration.prototype, 'color', descriptor);
-        Object.defineProperty(view, 'getComputedStyle', getComputedStyleDescriptor);
+        probe.mockRestore();
+        if (attached) container.remove();
     };
 }
 
@@ -372,3 +383,8 @@ export const HIERARCHY_SHADOW_DATA = [
         ],
     },
 ];
+
+/** An `inset-number` axis typed as a public axis option, which the axis is not. */
+export function insetNumberAxis(options: InsetNumberAxisOptions): AgCartesianAxisOptions {
+    return options as unknown as AgCartesianAxisOptions;
+}

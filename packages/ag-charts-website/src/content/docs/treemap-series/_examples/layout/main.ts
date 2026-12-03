@@ -32,7 +32,7 @@ const options: AgChartOptions = {
                 gap: 5,
             },
             tile: {
-                padding: 10,
+                itemPadding: 10,
                 gap: 2,
             },
         },

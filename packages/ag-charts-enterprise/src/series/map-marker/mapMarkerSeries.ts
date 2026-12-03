@@ -26,7 +26,6 @@ import {
     Text,
     type ZIndex,
     applySizeMode,
-    applyStyledMarker,
     configureColorScale,
     datumKeyReader,
     drawnStrokeWidth,
@@ -37,14 +36,12 @@ import {
     insideMarkerPolicy,
     isSupportedMarkerShape,
     itemLabelClearance,
-    itemLabelInset,
     markerShapeAnalysis,
     measureLabelText,
     mergeDefaults,
-    placedInsideMarkerLabelRoom,
-    refitItemLabelNode,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
+    stampRestingMarker,
     toArray,
     withoutCasts,
 } from 'ag-charts-core';
@@ -52,9 +49,9 @@ import type {
     BBox,
     InsideMarkerFit,
     InsideMarkerPolicyScratch,
-    ItemLabelSource,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
+    RestingItemStyles,
 } from 'ag-charts-core';
 import {
     type AgDrawingMode,
@@ -90,7 +87,6 @@ const {
 export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
-    itemRoom?: ItemLabelSource;
 }
 
 export interface MapMarkerNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -133,6 +129,11 @@ type MapMarkerAnimationEvent = {
     skip: undefined;
 };
 
+type MapMarkerStyledItem = Pick<MapMarkerNodeDatum, 'datumIndex' | 'datum' | 'colorValue' | 'sizeValue'>;
+type MapMarkerStyles = RestingItemStyles<
+    MapMarkerStyledItem,
+    Required<NormalisedMapMarkerSeriesStyle> & AgItemShadowStyle
+>;
 export class MapMarkerSeries
     extends TopologySeries<
         MapMarkerNodeDatum,
@@ -169,7 +170,7 @@ export class MapMarkerSeries
     private readonly sizeScale = new LinearScale();
     /** How an `inside`-only label is fitted to its marker this pass, as scatter fits its own. */
     private labelInsideMarkerFit: InsideMarkerFit | undefined;
-    /** Whether state can resize or reshape markers, so the engine re-fits their labels to the marker drawn. */
+    /** Whether an item styler can resize or reshape markers, so the engine re-fits their labels to the resting marker. */
     private labelInsideMarkerRefits = false;
     private readonly labelInsideMarkerPolicy: InsideMarkerPolicyScratch = {
         policy: {},
@@ -433,7 +434,7 @@ export class MapMarkerSeries
             // The engine keeps a re-fitted label's policy, so only a label fitted once may share the scratch.
             const refits = this.labelInsideMarkerRefits;
             const scratch = refits ? undefined : this.labelInsideMarkerPolicy;
-            const policy = insideMarkerPolicy(insideMarkerFit, insideAnalysis, point.size, scratch);
+            const policy = insideMarkerPolicy(insideMarkerFit, insideAnalysis, point.size, undefined, scratch);
             // Like scatter, an `alwaysShow` label keeps its text on a marker too small to hold even an ellipsis.
             const fitOverflow = label.collision.alwaysShow ? insideMarkerFit.base : undefined;
             fittedText = fitLabelTextOrOverflow(labelText, policy, fitOverflow, labelStyle);
@@ -482,24 +483,26 @@ export class MapMarkerSeries
     }
 
     protected override hasItemLabels(): boolean {
-        return this.insideOnlyLabelFit() != null;
+        const { labelKey, label } = this.options;
+        return labelKey != null && label.enabled;
     }
 
     private resolveLabelInsideMarkerFit(labelStyle: NormalisedChartLabelStyleOptions) {
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         const base = this.insideOnlyLabelFit();
-        this.labelInsideMarkerRefits = base != null && (this.restylesMarkers() || this.itemLabelRefit.enabled);
+        this.labelInsideMarkerRefits = base != null && this.restingStyles.enabled;
         if (base == null) {
             this.labelInsideMarkerFit = undefined;
             return;
         }
         this.labelInsideMarkerPolicy.policy = { ...base };
-        const inset = itemLabelInset(itemPadding, stroke, strokeWidth, true);
         this.labelInsideMarkerFit = {
             base,
             threshold: label.collision.threshold ?? 0,
             masked: false,
-            clearance: itemLabelClearance(inset, expandLabelBoxExtent(labelStyle)),
+            padding: itemPadding,
+            strokeWidth: drawnStrokeWidth(stroke, strokeWidth),
+            box: itemLabelClearance(0, expandLabelBoxExtent(labelStyle)),
         };
     }
 
@@ -569,8 +572,10 @@ export class MapMarkerSeries
         datumIndex: number,
         index: number,
         point: SizedPoint,
-        dataValues: MarkerDataValues
+        dataValues: MarkerDataValues,
+        atRest: MapMarkerStyles | undefined
     ): MapMarkerNodeDatum {
+        const styledItem = { datumIndex, datum, colorValue: dataValues.colorValue, sizeValue: dataValues.sizeValue };
         return {
             series: this,
             datum,
@@ -580,10 +585,7 @@ export class MapMarkerSeries
             point,
             midPoint: { x: point.x, y: point.y },
             legendItemName: this.options.legendItemName,
-            style: this.getMarkerItemStyle(
-                { datumIndex, datum, colorValue: dataValues.colorValue, sizeValue: dataValues.sizeValue },
-                false
-            ),
+            style: atRest?.of(styledItem) ?? this.getMarkerItemStyle(styledItem, false),
             label: undefined,
         };
     }
@@ -597,7 +599,8 @@ export class MapMarkerSeries
         size: number,
         labelFit: LabelFit | undefined,
         labelStyle: NormalisedChartLabelStyleOptions & { fontSize: number },
-        labelRegion: BoxBounds | undefined
+        labelRegion: BoxBounds | undefined,
+        atRest: MapMarkerStyles | undefined
     ): { node: MapMarkerNodeDatum; label: MapMarkerNodeLabelDatum | undefined } {
         if (this.scale == null) {
             throw new Error('Scale is required for createNodeFromLatLon');
@@ -606,7 +609,7 @@ export class MapMarkerSeries
         const [x, y] = this.scale.convert([lonValue, latValue]);
         const point = { x, y, size };
 
-        const node = this.buildNodeDatum(datum, datumIndex, -1, point, dataValues);
+        const node = this.buildNodeDatum(datum, datumIndex, -1, point, dataValues, atRest);
 
         const label = this.getLabelDatum(node, dataValues.labelValue, labelFit, labelStyle, labelRegion) ?? undefined;
         node.label = label;
@@ -622,7 +625,8 @@ export class MapMarkerSeries
         size: number,
         labelFit: LabelFit | undefined,
         labelStyle: NormalisedChartLabelStyleOptions & { fontSize: number },
-        labelRegion: BoxBounds | undefined
+        labelRegion: BoxBounds | undefined,
+        atRest: MapMarkerStyles | undefined
     ): { nodes: MapMarkerNodeDatum[]; labels: MapMarkerNodeLabelDatum[] } {
         const nodes: MapMarkerNodeDatum[] = [];
         const labels: MapMarkerNodeLabelDatum[] = [];
@@ -630,7 +634,7 @@ export class MapMarkerSeries
         for (const [index, [x, y]] of markerPositions(geometry, 1).entries()) {
             const point = { x, y, size };
 
-            const node = this.buildNodeDatum(datum, datumIndex, index, point, dataValues);
+            const node = this.buildNodeDatum(datum, datumIndex, index, point, dataValues, atRest);
             nodes.push(node);
 
             const label = this.getLabelDatum(node, dataValues.labelValue, labelFit, labelStyle, labelRegion);
@@ -710,6 +714,7 @@ export class MapMarkerSeries
         const labelData: MapMarkerNodeLabelDatum[] = [];
         const missingGeometries: string[] = [];
         const rawData = processedData.dataSources.get(this.id)?.data ?? [];
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
 
         for (const [datumIndex, datum] of rawData.entries()) {
             const dataValues: MarkerDataValues = {
@@ -739,7 +744,8 @@ export class MapMarkerSeries
                     size,
                     labelFit,
                     labelStyle,
-                    labelRegion
+                    labelRegion,
+                    atRest
                 );
                 nodeData.push(result.node);
                 if (result.label) labelData.push(result.label);
@@ -752,7 +758,8 @@ export class MapMarkerSeries
                     size,
                     labelFit,
                     labelStyle,
-                    labelRegion
+                    labelRegion,
+                    atRest
                 );
                 nodeData.push(...result.nodes);
                 labelData.push(...result.labels);
@@ -760,6 +767,7 @@ export class MapMarkerSeries
         }
 
         this.warnMissingGeometries(missingGeometries);
+        this.stampLabelMarkers(nodeData);
 
         return {
             itemId: seriesId,
@@ -798,9 +806,7 @@ export class MapMarkerSeries
 
         const nodeData = this.contextNodeData?.nodeData ?? [];
 
-        this.markerSelection = this.updateMarkerSelection({ markerData: nodeData, markerSelection });
-        this.updateMarkerNodes({ markerSelection, isHighlight: false, highlightedDatum, drawingMode: 'overlay' });
-
+        // The highlight copy is drawn first, as the in-place copy compares its size with it.
         this.highlightMarkerSelection = this.updateMarkerSelection({
             markerData: highlightedDatum == null ? [] : [highlightedDatum],
             markerSelection: highlightMarkerSelection,
@@ -812,6 +818,9 @@ export class MapMarkerSeries
             drawingMode,
         });
 
+        this.markerSelection = this.updateMarkerSelection({ markerData: nodeData, markerSelection });
+        this.updateMarkerNodes({ markerSelection, isHighlight: false, highlightedDatum, drawingMode: 'overlay' });
+
         this.updateLabelNodes({ labelSelection: this.labelSelection, isHighlight: false });
         this.updateHighlightLabelSelection(highlightedDatum);
 
@@ -822,13 +831,6 @@ export class MapMarkerSeries
     }
 
     public override updatePlacedLabelData(labelData: PlacedLabel<MapMarkerNodeLabelDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth, true);
-        for (const placed of labelData) {
-            if (insets != null || placed.datum.itemRoom != null) {
-                placed.datum.itemRoom = placedInsideMarkerLabelRoom(insets, placed);
-            }
-        }
         this.placedLabelData = labelData;
         this.labelSelection = this.labelSelection.update(labelData, (text) => {
             text.pointerEvents = PointerEvents.None;
@@ -874,11 +876,6 @@ export class MapMarkerSeries
             label.lineHeight = lineHeight;
             label.textAlign = 'center';
             label.textBaseline = 'middle';
-            if (labelDatum?.itemRoom != null) {
-                const drawn = this.itemLabelRefit.drawn(isHighlight, labelDatum.datumIndex);
-                if (drawn != null)
-                    refitItemLabelNode(label, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style);
-            }
             const datumIndex = labelDatum?.datumIndex;
             label.fillOpacity = this.getHighlightStyle(isHighlight, datumIndex).opacity ?? 1;
             label.setBoxing(style);
@@ -930,6 +927,26 @@ export class MapMarkerSeries
             createDatumId(datum.index, datum.idValue, datum.lonValue, datum.latValue)
         );
     }
+
+    protected override itemStyleResolver() {
+        const series = this;
+        return function mapMarkerStyleAtRest(marker: MapMarkerStyledItem) {
+            return series.getMarkerItemStyle(marker, false);
+        };
+    }
+
+    /** Stamps each label with its marker's resting size, shape and stroke, which alone place it. */
+    private stampLabelMarkers(nodeData: readonly MapMarkerNodeDatum[]) {
+        const { restingStyles } = this;
+        if (!restingStyles.enabled) return;
+        const { shape, itemStyler } = this.options;
+        const itemStyled = itemStyler != null;
+        for (const node of nodeData) {
+            if (node.label != null) stampRestingMarker(node.label, restingStyles.of(node), shape, itemStyled);
+        }
+    }
+
+    declare protected readonly restingStyles: MapMarkerStyles;
 
     protected getMarkerItemStyle(
         { datumIndex, datum, colorValue, sizeValue }: Partial<MapMarkerNodeDatum>,
@@ -1058,26 +1075,25 @@ export class MapMarkerSeries
 
         const fillBBox = getTopologyShapeFillBBox(this.scale);
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        // State restyles markers without rebuilding node data, so labels are stamped from the marker as drawn.
-        const stampLabels = !isHighlight && this.restylesMarkers();
-        const { shape: seriesShape, itemStyler } = this.options;
-        const itemStyled = itemStyler != null;
-        let labelMarkersChanged = false;
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
+        const inPlaceHide = this.getInPlaceHide(isHighlight);
+
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
 
         markerSelection.each((marker, markerDatum) => {
-            const { datum, point, label } = markerDatum;
-            const style = this.getMarkerItemStyle(markerDatum, isHighlight);
-            drawnStyles?.set(markerDatum.datumIndex, style);
-            if (stampLabels && label != null) {
-                labelMarkersChanged = applyStyledMarker(label, style, seriesShape, itemStyled) || labelMarkersChanged;
-            }
+            const { datum, point } = markerDatum;
+            const style = atRest?.of(markerDatum) ?? this.getMarkerItemStyle(markerDatum, isHighlight);
 
             marker.shape = style.shape;
             marker.size = style.size;
 
             marker.setStyleProperties(style, fillBBox);
+            // Keyed on the node datum: the points of a multi-point geometry share a datum, and only this one is redrawn.
+            const hoveredInPlace = inPlaceHide != null && !isHighlight && markerDatum === highlightedDatum;
+            const hidden = hoveredInPlace && this.isDrawnSmallerInHighlight(point, style.size);
+            if (hidden) {
+                marker.fillOpacity = 0;
+                marker.strokeOpacity = 0;
+            }
             const castState = this.getItemCastState(activeHighlight, isHighlight, markerDatum.datumIndex);
             const shadow = this.resolveItemShadow(
                 this.options.shadow,
@@ -1098,8 +1114,14 @@ export class MapMarkerSeries
                 style.glow
             );
             const supported = isSupportedMarkerShape(style.shape);
-            marker.fillShadow = shadow?.enabled && supported ? shadow : undefined;
-            marker.fillGlow = glow?.enabled && supported ? glow : undefined;
+            const castShadow = shadow?.enabled && supported ? shadow : undefined;
+            if (hoveredInPlace) this.moveShadowToHighlightCopy(point, hidden ? castShadow : undefined);
+            if (inPlaceHide != null && isHighlight) {
+                marker.fillShadow = this.getHighlightCopyShadow(point, marker);
+            } else {
+                marker.fillShadow = hidden ? undefined : castShadow;
+            }
+            marker.fillGlow = glow?.enabled && supported && !hidden ? glow : undefined;
 
             marker.x = point.x;
             marker.y = point.y;
@@ -1110,7 +1132,6 @@ export class MapMarkerSeries
 
             marker.drawingMode = drawingMode;
         });
-        if (labelMarkersChanged) this.invalidateLabelPlacement();
     }
 
     override isProcessedDataAnimatable() {

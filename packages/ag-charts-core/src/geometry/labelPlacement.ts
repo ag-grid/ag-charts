@@ -629,10 +629,11 @@ function markerSizeOf(d: PointLabelDatum): number {
     return d.markerSize ?? d.point.size;
 }
 
-/** Series whose state restyles markers only, as others' cached style can carry a `hideWithSize0` zero; true on a change. */
-export function applyStyledMarker(
+/** Stamps a label datum with the marker its item is drawn with at rest, `style`, wherever that differs from the series'. */
+export function stampRestingMarker(
     datum: {
         readonly point: Readonly<SizedPoint>;
+        readonly markerStrokeWidth?: number;
         markerSize?: number;
         markerShape?: AgMarkerShape;
         markerRestyled?: boolean;
@@ -642,24 +643,20 @@ export function applyStyledMarker(
     style: { size?: number; shape?: AgMarkerShape; stroke?: unknown; strokeWidth?: number } | undefined,
     seriesShape: AgMarkerShape | undefined,
     itemStyled: boolean
-): boolean {
-    const { markerSize: previousSize, markerShape: previousShape, styledMarkerStrokeWidth: previousStroke } = datum;
+): void {
     // An itemStyler's size supersedes the gap baked from the configured size; any other style's only when it
-    // resizes the marker. Assigned even when undefined, so a size from an earlier update cannot linger.
+    // resizes the marker.
     const size = style?.size;
     datum.markerSize = itemStyled || size !== datum.point.size ? size : undefined;
     datum.markerShape = tracedShape(style?.shape, datum.markerSize ?? datum.point.size) ?? seriesShape;
     // The label and the marker obstacle both offset from the point by the anchor of the shape drawn there.
     datum.anchor = markerShapeAnchor(datum.markerShape);
+    const strokeWidth = style == null ? undefined : drawnStrokeWidth(style.stroke, style.strokeWidth);
+    datum.styledMarkerStrokeWidth = strokeWidth;
     datum.markerRestyled =
-        datum.markerShape !== seriesShape || (datum.markerSize != null && datum.markerSize !== datum.point.size);
-    datum.styledMarkerStrokeWidth =
-        itemStyled && style != null ? drawnStrokeWidth(style.stroke, style.strokeWidth) : undefined;
-    return (
-        datum.markerSize !== previousSize ||
-        datum.markerShape !== previousShape ||
-        datum.styledMarkerStrokeWidth !== previousStroke
-    );
+        datum.markerShape !== seriesShape ||
+        (datum.markerSize != null && datum.markerSize !== datum.point.size) ||
+        (strokeWidth != null && strokeWidth !== (datum.markerStrokeWidth ?? 0));
 }
 
 /** How far a drawn marker's stroke reaches past its outline. */
@@ -975,23 +972,9 @@ let styledSourceFamily: FontOptions['fontFamily'];
 let styledSourceLineHeight: FontOptions['lineHeight'];
 // Drawn-box centre of a positioned candidate whose box a re-fit resized.
 const boxCentre: Point = { x: 0, y: 0 };
+const resizeShift: Point = { x: 0, y: 0 };
 // Rotated axis-aligned footprint, written per candidate to keep the rotation loop allocation-free.
 const rotatedSize = { width: 0, height: 0 };
-
-// OPTIMIZATION: allocation-free variant of getMinOuterRectSize for the candidate hot loop, writing
-// into the shared `rotatedSize` scratch and short-circuiting the unrotated case.
-function rotatedSizeInto(rotationDeg: number, w: number, h: number) {
-    if (rotationDeg === 0) {
-        rotatedSize.width = w;
-        rotatedSize.height = h;
-        return;
-    }
-    const angle = (rotationDeg % 180) * (Math.PI / 180);
-    const sin = Math.abs(Math.sin(angle));
-    const cos = Math.abs(Math.cos(angle));
-    rotatedSize.width = w * cos + h * sin;
-    rotatedSize.height = w * sin + h * cos;
-}
 
 function inflateBoxInto(dest: BoxBounds, src: BoxBounds, inflate: number) {
     dest.x = src.x - inflate;
@@ -2461,7 +2444,7 @@ function drawnAnalysisOf(d: PointLabelDatum): MarkerShapeAnalysis {
     return drawnMarkerShapeAnalysis(d.markerShape, markerSizeOf(d), solvePixelRatio);
 }
 
-/** A restyled marker's `inside` label is fitted as the series fits its own marker, at the drawn shape and size. */
+/** A restyled marker's `inside` label is fitted as the series fits its own marker, at the drawn shape, size and stroke. */
 function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
     const { insideMarker } = fit;
     if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
@@ -2469,14 +2452,20 @@ function insideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit 
         restyledPolicyBase = insideMarker.base;
         restyledPolicy.policy = { ...insideMarker.base };
     }
-    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), restyledPolicy);
+    return insideMarkerPolicy(
+        insideMarker,
+        drawnAnalysisOf(d),
+        markerSizeOf(d),
+        d.styledMarkerStrokeWidth,
+        restyledPolicy
+    );
 }
 
 /** {@link insideFitPolicy} as a fresh object, for a caller that keeps it past the next placement. */
 export function placedInsideFitPolicy(d: PointLabelDatum, fit: LabelFitDescriptor): LabelFit {
     const { insideMarker } = fit;
     if (d.markerRestyled !== true || insideMarker == null) return fit.policy;
-    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d));
+    return insideMarkerPolicy(insideMarker, drawnAnalysisOf(d), markerSizeOf(d), d.styledMarkerStrokeWidth);
 }
 
 /** No text to place; a restyled marker's label is re-fitted from its source, not its series-bound measurement. */
@@ -3831,6 +3820,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             writeCandidateLabel(c.fitTo.padding, fit.font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
+            placedDX = resizeShift.x;
+            placedDY = resizeShift.y;
         } else if (fit != null && c.fitTo != null) {
             const font = candidateFontAt(c.fitTo.font ?? fit.font);
             const source = c.fitTo.font == null && !trial ? positionedFitSource : styledFitSource(fit, font);
@@ -3845,6 +3836,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             writeCandidateLabel(c.fitTo.padding, font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
+            placedDX = resizeShift.x;
+            placedDY = resizeShift.y;
         }
         // Region-bound candidates are slid flush inside their region; a collision-only region is not
         // flushed, so an overflowing box is left to fail containment below.
@@ -4255,6 +4248,8 @@ function fitByPlacer(fit: LabelFitDescriptor, place: (fit: LabelFitDescriptor) =
  */
 function resizeCandidateBox(c: PositionedLabelCandidate, boxWidth: number, boxHeight: number, at?: Point) {
     const { anchor, padding, centreFor } = c.fitTo!;
+    resizeShift.x = 0;
+    resizeShift.y = 0;
     if (at != null) {
         placedFitAnchor.x = at.x;
         placedFitAnchor.y = at.y;
@@ -4263,16 +4258,34 @@ function resizeCandidateBox(c: PositionedLabelCandidate, boxWidth: number, boxHe
         writeLabelBoxCentre(boxCentre, placedFitAnchor, boxWidth, boxHeight, padding);
     } else if (centreFor == null) {
         writeLabelBoxCentre(boxCentre, anchor, boxWidth, boxHeight, padding);
+        if ((c.rotation ?? 0) % 180 !== 0) pinTurnedBoxCentre(c, anchor, boxWidth, boxHeight);
     } else {
         const centre = centreFor(boxWidth, boxHeight);
         boxCentre.x = centre.x;
         boxCentre.y = centre.y;
     }
-    rotatedSizeInto(c.rotation ?? 0, boxWidth, boxHeight);
+    getMinOuterRectSizeInto(rotatedSize, c.rotation ?? 0, boxWidth, boxHeight);
     candidateBox.x = boxCentre.x - rotatedSize.width / 2;
     candidateBox.y = boxCentre.y - rotatedSize.height / 2;
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;
+}
+
+// A turned anchor's inset is taken from the configured glyph, so a refit keeps the configured box's facing edges instead.
+function pinTurnedBoxCentre(
+    c: PositionedLabelCandidate,
+    anchor: OrientationAnchor,
+    boxWidth: number,
+    boxHeight: number
+) {
+    getMinOuterRectSizeInto(rotatedSize, c.rotation!, boxWidth, boxHeight);
+    const { box } = c;
+    const x = box.x + box.width / 2 - (anchorPinX(anchor) * (box.width - rotatedSize.width)) / 2;
+    const y = box.y + box.height / 2 - (anchorPinY(anchor) * (box.height - rotatedSize.height)) / 2;
+    resizeShift.x = x - boxCentre.x;
+    resizeShift.y = y - boxCentre.y;
+    boxCentre.x = x;
+    boxCentre.y = y;
 }
 
 function orientationsOf(d: PointLabelDatum): AgChartLabelOrientation[] | undefined {
@@ -4351,7 +4364,7 @@ function positionCandidate(
     gap: number,
     spacing: number
 ) {
-    rotatedSizeInto(rotation, width, height);
+    getMinOuterRectSizeInto(rotatedSize, rotation, width, height);
     positionLabelBox(candidateBox, d, rotatedSize.width, rotatedSize.height, gap, spacing, placement);
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;

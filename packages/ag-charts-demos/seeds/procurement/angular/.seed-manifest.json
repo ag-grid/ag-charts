@@ -1,7 +1,7 @@
 {
     "demo": "procurement",
     "framework": "angular",
-    "sourceHash": "sha256-0ec4fbf256d002cc218748ae8ef69599005361e50863797d4e780d5fd618efd5",
+    "sourceHash": "sha256-7987aa5c63fc2bb79124bbfa59523a3ead1098a5fcc4cdb94910152e94871b1c",
     "sourceCommit": "91357426308dfceff313fc6276c442b318963d72",
     "pinnedVersion": "latest",
     "pinSource": "dist-tag",

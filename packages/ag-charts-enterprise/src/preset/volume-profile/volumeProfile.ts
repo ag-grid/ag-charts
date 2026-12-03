@@ -18,7 +18,6 @@ import {
 import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
-    AgInsetNumberAxisOptions,
     AgSelectionClickMode,
     AgVolumeProfileOptions,
     AgVolumeProfileSelectedBandOptions,
@@ -27,6 +26,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
+import type { InsetNumberAxisOptions } from '../../axes/inset-number/insetNumberAxisTypes';
 import {
     type VolumeProfileDatum,
     inferVolumeProfileTickSize,
@@ -97,10 +97,20 @@ function createBarStyleOptions(
     getTheme: () => ChartTheme
 ) {
     const strokeWidth = style?.stroke != null && style.strokeWidth == null ? { strokeWidth: 1 } : undefined;
-    const themeFill =
-        style?.fill == null ? { simpleItemStyler: () => ({ fill: getTheme().palette[paletteKey]?.fill }) } : undefined;
+    const options = { ...style, ...strokeWidth };
+    const useThemeFill = style?.fill == null;
+    const useThemeStroke = style?.stroke == null;
+    if (!useThemeFill && !useThemeStroke) return options;
 
-    return { ...style, ...strokeWidth, ...themeFill };
+    // Runs per datum: it returns only the colours the user left unset, and allocates nothing else.
+    const simpleItemStyler = () => {
+        const colours = getTheme().palette[paletteKey];
+        if (!useThemeStroke) return { fill: colours?.fill };
+        if (!useThemeFill) return { stroke: colours?.stroke };
+        return { fill: colours?.fill, stroke: colours?.stroke };
+    };
+
+    return { ...options, simpleItemStyler };
 }
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.
@@ -300,7 +310,7 @@ export function createSelectedBandAxisOptions(selection: AgVolumeProfileSelectio
 
 export function createVolumeProfileAxis(
     volumeProfile: AgVolumeProfileOptions | undefined
-): Record<string, AgInsetNumberAxisOptions> {
+): Record<string, InsetNumberAxisOptions> {
     if (!volumeProfile) return {};
 
     return {
@@ -309,6 +319,6 @@ export function createVolumeProfileAxis(
             position: 'top',
             reverse: volumeProfile.placement !== 'left',
             lengthRatio: volumeProfile.widthRatio ?? 0.5,
-        } satisfies AgInsetNumberAxisOptions,
+        } satisfies InsetNumberAxisOptions,
     };
 }

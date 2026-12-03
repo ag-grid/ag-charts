@@ -414,6 +414,16 @@ export function droppedLabelChars(ticks: TickDatum[]): number {
     return dropped;
 }
 
+/** Whether fitting hid every label, leaving the axis with nothing to show. */
+export function fitHidesEveryLabel(ticks: TickDatum[]): boolean {
+    let hidden = false;
+    for (const { tickLabel, fitSource } of ticks) {
+        if (toPlainText(tickLabel) !== '') return false;
+        hidden ||= fitSource != null && toPlainText(fitSource) !== '';
+    }
+    return hidden;
+}
+
 /** The label engine's fit policy for an axis label bounded to `maxWidth` by `maxHeight`. */
 function labelFitPolicy(
     label: { wrapping?: TextWrap; truncate?: boolean; minimumFontSize?: number },
@@ -845,21 +855,17 @@ export function getTextBaseline(
 export function getTextAlign(
     parallel: boolean,
     labelRotation: number,
-    labelAutoRotation: number,
     sideFlag: ChartAxisLabelFlipFlag,
     regularFlipFlag: ChartAxisLabelFlipFlag
 ): ResolvedTextAlign {
-    const labelRotated = labelRotation > 0 && labelRotation <= Math.PI;
-    const labelAutoRotated = labelAutoRotation > 0 && labelAutoRotation <= Math.PI;
-    const alignFlag = labelRotated || labelAutoRotated ? -1 : 1;
+    const alignFlag = labelRotation > 0 && labelRotation <= Math.PI ? -1 : 1;
 
     if (parallel) {
-        if (labelRotation !== 0 || labelAutoRotation !== 0) {
-            if (sideFlag * alignFlag === -1) {
-                return 'right';
-            }
-        } else {
+        if (labelRotation === 0) {
             return 'center';
+        }
+        if (sideFlag * alignFlag === -1) {
+            return 'right';
         }
     } else if (sideFlag * regularFlipFlag === -1) {
         return 'right';

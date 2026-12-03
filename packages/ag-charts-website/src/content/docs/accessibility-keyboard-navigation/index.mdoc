@@ -11,6 +11,7 @@ AG Charts fully supports keyboard navigation as an element of accessibility, all
 
 - Title, Subtitle
 - Series
+- Annotations
 - Footnote
 - Cross lines
 - Legend
@@ -61,7 +62,7 @@ In this example:
 
 ## Toolbars and Menus
 
-- {% kbd "←" /%}{% kbd "→" /%} move between the buttons in a toolbar, and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} presses the focused button.
+- The arrow keys move between the buttons in a toolbar, and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} presses the focused button.
 - {% kbd "→" /%} opens the menu of a toolbar button that has one.
 - In a menu, {% kbd "↑" /%}{% kbd "↓" /%} move between items and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} chooses one. {% kbd "→" /%} opens a submenu, and {% kbd "←" /%} or {% kbd "Esc" /%} closes it.
 - In Windows, {% kbd "⇧ Shift"/%}+{% kbd "F10"/%} or {% kbd "≡ Menu"/%} opens the [context menu](./context-menu/). On Mac this is done with {% kbd "⌃⌥⇧ M" /%} when Voiceover is enabled.
@@ -79,15 +80,7 @@ In this example:
 
 ## Org Chart
 
-In an [Org Chart](./org-chart/), the arrow keys follow the hierarchy:
-
-- {% kbd "↓" /%} moves to a node's first child, expanding the node if it is collapsed.
-- {% kbd "↑" /%} moves to a node's parent.
-- {% kbd "←" /%}{% kbd "→" /%} move between sibling nodes.
-- {% kbd "Alt" /%}+{% kbd "↓" /%} expands the focused node and {% kbd "Alt" /%}+{% kbd "↑" /%} collapses it.
-- {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} expands or collapses the focused node when `node.clickToExpand` is `true`.
-
-[Treemap](./treemap-series/) and [Sunburst](./sunburst-series/) series use the same arrow keys to move between parents, children and siblings.
+In an [Org Chart](./org-chart/), the arrow keys follow the hierarchy.
 
 {% chartExampleRunner title="Org Chart Keyboard Navigation" name="keyboard-org-chart" type="generated" /%}
 
@@ -111,33 +104,23 @@ No configuration is needed to navigate an Org Chart with the keyboard.
 
 In this example:
 
-- Focus the input box above the chart and press TAB to move focus to 'Ashley Rivers'.
-- Press DOWN to move to 'Julia Howe', then RIGHT to move between her siblings.
-- Press ALT+UP to collapse a node, and ALT+DOWN to expand it again.
+- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} to move focus to 'Ashley Rivers'.
+- Press {% kbd "↓" /%} to move to 'Julia Howe', then {% kbd "→" /%} to move between her siblings.
+- Press {% kbd "Alt" /%}+{% kbd "↑" /%} to collapse a node, and {% kbd "Alt" /%}+{% kbd "↓" /%} to expand it again.
+
+With a node focused:
+
+- {% kbd "↓" /%} moves to a node's first child, expanding the node if it is collapsed.
+- {% kbd "↑" /%} moves to a node's parent.
+- {% kbd "←" /%}{% kbd "→" /%} move between sibling nodes.
+- {% kbd "Alt" /%}+{% kbd "↓" /%} expands the focused node and {% kbd "Alt" /%}+{% kbd "↑" /%} collapses it, whether or not `node.clickToExpand` is `true`.
+- {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} expands or collapses the focused node when `node.clickToExpand` is `true`.
+
+[Treemap](./treemap-series/) and [Sunburst](./sunburst-series/) series use the same arrow keys to move between parents, children and siblings.
 
 ## Annotations
 
-Drawings and annotations can be created without a pointer:
-
-1. Use {% kbd "⇥ Tab" /%} to move to the toolbar, then {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to press a tool's button. Where a button opens a menu, use {% kbd "↑" /%} {% kbd "↓" /%} and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to choose a tool from it.
-2. The drawing or annotation is created in the centre of the chart straight away. It is selected and focus moves to the chart, so the arrow keys move it. Text annotations open their text input instead.
-
-With a drawing or annotation selected:
-
-- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) move it by 1 pixel. Hold {% kbd "⇧ Shift"/%} to move by 10 pixels.
-- {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} deletes it.
-- {% kbd "^ Ctrl"/%}+{% kbd "C"/%} copies it, {% kbd "^ Ctrl"/%}+{% kbd "X"/%} cuts it, and {% kbd "^ Ctrl"/%}+{% kbd "V"/%} pastes the copy.
-- {% kbd "Esc" /%} deselects it, or cancels a drawing in progress.
-
-In a text annotation's text input, {% kbd "↵ Enter" /%} saves the text, {% kbd "⇧ Shift"/%}+{% kbd "↵ Enter" /%} starts a new line and {% kbd "Esc" /%} cancels.
-
-At any time:
-
-- {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} undoes the last drawing or annotation action, and {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} redoes it.
-- Holding {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle snaps it to the nearest 45° angle.
-- Holding {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle inverts the [magnet](./annotations/#magnet).
-
-On Mac, use {% kbd "⌘ Cmd"/%} in place of {% kbd "^ Ctrl"/%}.
+Drawings and annotations can be created and edited without a pointer.
 
 {% chartExampleRunner title="Annotations Keyboard Navigation" name="keyboard-annotations" type="generated" /%}
 
@@ -153,9 +136,33 @@ Enable [annotations](./annotations/) to show the annotations toolbar.
 
 In this example:
 
-- Focus the input box above the chart and press TAB to move to the annotations toolbar.
-- Press ENTER on a tool to create an annotation in the centre of the chart, then use the arrow keys to move it.
-- Press DELETE to remove the selected annotation, then CTRL+Z to bring it back.
+- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} until focus reaches the annotations toolbar.
+- Press {% kbd "↵ Enter" /%} on a tool to create an annotation in the centre of the chart, then use the arrow keys to move it.
+- Press {% kbd "↵ Enter" /%} to finish moving it, which moves focus to the annotation's toolbar.
+- Use the arrow keys to move to 'Delete' on the annotation's toolbar and press {% kbd "↵ Enter" /%} to remove it, then press {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} to bring it back.
+
+To create a drawing or annotation:
+
+1. Use {% kbd "⇥ Tab" /%} to move to the toolbar, then {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to press a tool's button. Where a button opens a menu, use {% kbd "↑" /%} {% kbd "↓" /%} and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to choose a tool from it.
+2. The drawing or annotation is created in the centre of the chart straight away. It is selected and focus moves to the chart, so the arrow keys move it. Text annotations open their text input instead.
+
+With a drawing or annotation selected:
+
+- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) move it by 1 pixel. Hold {% kbd "⇧ Shift"/%} to move by 10 pixels.
+- {% kbd "↵ Enter" /%} finishes moving it and moves focus to its toolbar.
+- {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} deletes it.
+- {% kbd "^ Ctrl"/%}+{% kbd "C"/%} copies it, {% kbd "^ Ctrl"/%}+{% kbd "X"/%} cuts it, and {% kbd "^ Ctrl"/%}+{% kbd "V"/%} pastes the copy.
+- {% kbd "Esc" /%} deselects it, or cancels a drawing in progress.
+
+In a text annotation's text input, {% kbd "↵ Enter" /%} saves the text, {% kbd "⇧ Shift"/%}+{% kbd "↵ Enter" /%} starts a new line and {% kbd "Esc" /%} cancels.
+
+At any time:
+
+- {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} undoes the last drawing or annotation action, and {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} redoes it.
+- Holding {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle snaps it to the nearest 45° angle.
+- Holding {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle inverts the [magnet](./annotations/#magnet).
+
+On Mac, use {% kbd "⌘ Cmd"/%} in place of {% kbd "^ Ctrl"/%}.
 
 ## Series Focus Order
 

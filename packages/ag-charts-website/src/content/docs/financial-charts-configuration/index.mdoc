@@ -164,31 +164,26 @@ In this configuration:
 
 ### Last Price Line
 
-Set `lastPriceLine` to draw a horizontal line, with an axis label, at the close of the last bar of the price series. The line moves when the chart data is updated, and is hidden while the close is outside the visible range. It cannot be selected or dragged, and is not part of the annotations that users create or that the [Chart State API](./api-state/) saves and restores.
+Set `lastPriceLine.enabled` to `true` to show a line and axis label at the close of the last datum, which follow the price as the data updates.
 
-```ts
-const options: AgFinancialChartOptions = {
-    // ...
-    lastPriceLine: true,
-};
-```
+{% chartExampleRunner title="Last Price Line" name="last-price-line" type="generated" /%}
 
-By default the line and the fill of its axis label take the colour of the last bar: the up colour when its close is above its open, otherwise the down colour. A bar with no open is compared with the previous close.
-
-To style the line and its axis label, pass an object. It takes the line and `axisLabel` options of the [horizontal-line annotation](./financial-charts-toolbar/#lines), such as `stroke`, `strokeWidth`, `lineDash` and `axisLabel`.
-
-```ts
-const options: AgFinancialChartOptions = {
-    // ...
+```js format="snippet"
+{
     lastPriceLine: {
-        stroke: '#F3A93C',
+        enabled: true,
+        strokeWidth: 2,
         lineDash: 'dash',
-        axisLabel: { fill: '#F3A93C' },
     },
-};
+}
 ```
 
-The line does not depend on the `toolbar` option. Other values, such as the first, lowest or average price, can be shown by updating a horizontal-line annotation alongside the data.
+In this configuration:
+
+- Click 'Start Updates' to simulate a live price feed and watch the line follow the price and switch between the up and down colours.
+- The line is customised to be 2 pixels wide with a dashed pattern.
+- The line and its axis label take the up or down colour of the last bar. Set `stroke` and `axisLabel.fill` to use a fixed colour instead.
+- See the [API Reference](#reference-AgFinancialChartOptions-lastPriceLine-AgLastPriceLineOptions) for the available options.
 
 ### Chart Types
 

@@ -21,7 +21,6 @@ import {
     angleBetween,
     isDefined,
     isGradientFill,
-    itemLabelInset,
     maxValue,
     minValue,
     placedPolarLabel,
@@ -30,7 +29,14 @@ import {
     writePlacedPolarLabels,
     zeroLike,
 } from 'ag-charts-core';
-import type { BBox, GradientParams, NormalisedLineDash, PlacedLabel, Selection } from 'ag-charts-core';
+import type {
+    BBox,
+    GradientParams,
+    NormalisedLineDash,
+    PlacedLabel,
+    RestingItemStyles,
+    Selection,
+} from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxis';
@@ -425,8 +431,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
-        const drawnStyles = this.itemLabelRefit.drawnLayer(isHighlight);
-        drawnStyles?.clear();
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -434,7 +439,10 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                 if (datum == null) return;
 
                 const highlightState = this.getHighlightState(activeHighlight, isHighlight, nodeDatum.datumIndex);
-                if (hasItemStylers) {
+                const restingStyle = selection.isGarbage(node) ? undefined : atRest?.of(nodeDatum);
+                if (restingStyle != null) {
+                    nodeDatum.style = restingStyle;
+                } else if (hasItemStylers) {
                     const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                     const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
 
@@ -467,7 +475,6 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                 }
 
                 const style = nodeDatum.style ?? contextNodeData.styles[highlightState];
-                drawnStyles?.set(nodeDatum.datumIndex, style);
 
                 const cornerRadius = style.cornerRadius;
 
@@ -561,15 +568,15 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
         const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
-        const inset = itemLabelInset(itemPadding, stroke, strokeWidth);
-        const insets = this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth);
         const { centerX, centerY } = this;
         const data: PointLabelDatum[] = [];
-        for (const { label: labelDatum, clipSector, datumIndex } of this.nodeData) {
+        for (const datum of this.nodeData) {
+            const { label: labelDatum, clipSector, datumIndex } = datum;
             if (labelDatum == null) continue;
             const { startAngle, endAngle, innerRadius, outerRadius } = clipSector;
             const sector = forwardSector(startAngle, endAngle, innerRadius, outerRadius);
-            data.push(radialSectorLabelDatum(solve, labelDatum, datumIndex, sector, inset, insets, centerX, centerY));
+            const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth);
+            data.push(radialSectorLabelDatum(solve, labelDatum, datumIndex, sector, inset, centerX, centerY));
         }
         return data;
     }
@@ -582,9 +589,22 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         return polarSectorObstacles(sectors, this.centerX, this.centerY, this.id);
     }
 
-    drawnItemStroke(datum: RadialBarNodeDatum, isHighlight: boolean) {
-        return this.itemLabelRefit.drawn(isHighlight, datum.datumIndex);
+    protected override itemStyleResolver() {
+        const series = this;
+        return function barStyleAtRest(datum: RadialBarNodeDatum) {
+            const { datumIndex } = datum;
+            return getItemStyle(
+                series,
+                datum,
+                false,
+                series.getHighlightState(undefined, false, datumIndex),
+                series.getDataSelectionState(datumIndex),
+                series.getDataCandidacyState(datumIndex)
+            );
+        };
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<RadialBarNodeDatum, RadialSeriesStyleResult>;
 
     protected override hasItemLabels(): boolean {
         return this.options.label.enabled;

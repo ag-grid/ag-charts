@@ -60,22 +60,11 @@ In the above example:
 
 ## Magnet
 
-The magnet snaps the points of a drawing or annotation to the values of the nearest data point, such as the open, high, low and close of a candlestick, or the value of a line series. The cursor stays where it is, and the drawing is placed at the snapped point: the position of the nearest data point, and one of its values.
-
-The magnet is off by default. Set `magnet.enabled` to `true` to turn it on, and `magnet.range` to set how close the pointer must be for points to snap:
-
-- A number snaps only when the pointer is within that many pixels of a value of a data point. The range defaults to `20`.
-- `'nearest'` always snaps to the nearest value, from any distance.
-
-The magnet applies when creating a drawing and when dragging its handles, on any cartesian series type.
+The magnet snaps the points of a drawing to the nearest data point as it is created or dragged.
 
 {% chartExampleRunner title="Annotations Magnet" name="annotations-magnet" type="generated" /%}
 
-In the above example:
-
-- The magnet is on, with a `range` of `30` pixels. Draw a line, or any other drawing, near a data point, and its points snap to the position and value of the nearest data point.
-- The Range of 30px and Nearest buttons set `magnet.range`. When `'nearest'`, the points snap from any distance.
-- The magnet switch in the toolbar turns the magnet off and on. Its icon shows the magnet when it is on, and the magnet crossed out when it is off.
+Set `magnet.enabled` to `true` to turn the magnet on.
 
 ```js format="snippet"
 {
@@ -89,7 +78,15 @@ In the above example:
 }
 ```
 
-The Financial Charts preset adds a magnet switch to the toolbar, which turns the magnet on and off, and takes the `magnet` options as a [theme override](/themes-api/#reference-AgChartTheme-overrides-common-annotations). On other charts, add a switch button with the `'magnet'` value to the `toolbar.buttons` array. Its `icon` shows when the magnet is off, and `checkedOverrides` replaces properties, such as the icon, when the magnet is on:
+In this configuration:
+
+- The magnet is on, so the points of a drawing snap to the nearest data value, such as the open, high, low or close of a candlestick.
+- The `range` of `30` pixels means points only snap when the pointer is within 30 pixels of a value. Click 'Nearest' to set `range` to `'nearest'`, which snaps from any distance, and 'Range of 30px' to go back.
+- Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating or dragging inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
+
+### Magnet Switch
+
+The Financial Charts toolbar includes a switch button that turns the magnet on and off. On other charts, add a switch button with the `'magnet'` value to the `toolbar.buttons` array, as the example above does:
 
 ```js format="snippet"
 {
@@ -111,26 +108,56 @@ The Financial Charts preset adds a magnet switch to the toolbar, which turns the
 }
 ```
 
-Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
+In this configuration:
+
+- The switch button turns `magnet.enabled` on and off.
+- The `icon` shows when the magnet is off, and `checkedOverrides` replaces the icon with the magnet when it is on.
+
+For the Financial Charts toolbar, set the `magnet` options in a [theme override](/themes-api/#reference-AgChartTheme-overrides-common-annotations), and see [Financial Charts Toolbar](./financial-charts-toolbar/#magnet).
+
+## Axis Labels and Shading
+
+Annotations can label each of their points on the axes, and shade the axes between those points, to show the values they cover.
+
+{% chartExampleRunner title="Annotations Axis Labels and Shading" name="annotations-axis-labels" type="generated" /%}
+
+By default, axis labels and shading appear while an annotation is selected or being drawn. Set `annotations.axisLabel.visible` to `'always'` to show them for every annotation, or to `'never'` to hide them. Horizontal and vertical lines default to `'always'`.
+
+```js format="snippet"
+{
+    annotations: {
+        enabled: true,
+        axisLabel: {
+            visible: 'always',
+        },
+    },
+}
+```
+
+In this configuration:
+
+- `axisLabel.visible` is `'always'`, so the annotations show their axis labels and shading without being selected.
+- The `line` annotation has a label for each end on both axes, with shading between them.
+- The `comment` annotation has one point, so it has a label on each axis but no shading.
+- Draw another annotation from the toolbar to see its labels and shading.
+
+Use the `axisLabel` and `axisShading` options of an annotation type in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) to set `visible` for one type, or to style its labels and shading.
 
 ## Keyboard Shortcuts
 
-Drawings and annotations can be created without a pointer:
-
-1. Use {% kbd "⇥ Tab" /%} to move to the toolbar, then {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to press a tool's button. Where a button opens a menu, use {% kbd "↑" /%} {% kbd "↓" /%} and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to choose a tool from it.
-2. The drawing or annotation is created in the centre of the chart straight away. It is selected and focus moves to the chart, so the arrow keys move it. Text annotations open their text input instead.
-
-The following keyboard shortcuts can also be used.
+The following keyboard shortcuts can be used.
 
 - {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} will undo any drawing and annotation actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} will redo any undo actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "C"/%} will copy the selected drawing or annotation.
 - {% kbd "^ Ctrl"/%}+{% kbd "V"/%} will paste the copied drawing or annotation.
 - {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} will delete the selected item.
-- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.  
+- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.
   Use in combination with {% kbd "^ Ctrl"/%} or {% kbd "⇧ Shift"/%} to move by 10 pixels.
 - Holding down {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle will snap it to the nearest 45° angle.
 - Holding down {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
+
+Drawings and annotations can also be created, moved, copied and deleted without a mouse. See [Annotations Keyboard Navigation](./accessibility-keyboard-navigation/#annotations) for the full key sequence and an example.
 
 ## Save & Restore
 

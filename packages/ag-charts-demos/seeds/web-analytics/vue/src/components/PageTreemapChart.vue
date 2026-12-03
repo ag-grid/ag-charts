@@ -20,7 +20,7 @@ const options = computed<AgChartOptions>(() => {
         tile: {
             cornerRadius: 6,
             gap: 8,
-            padding: 8,
+            itemPadding: 8,
             fillOpacity: 0.85,
             label: {
                 textAlign: 'left',

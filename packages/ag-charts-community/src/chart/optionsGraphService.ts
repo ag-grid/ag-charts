@@ -18,14 +18,12 @@ export class OptionsGraphService {
     resolvePartial<T extends PlainObject>(
         path: Array<string>,
         partialOptions?: T,
-        resolveOptions?: OptionsGraphAccessorResolvePartialOptions,
-        cssVariables?: Record<string, string>
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
     ): Resolved<Partial<T>> | undefined {
         const resolve = this.resolvePartialCallback;
         if (resolve == null) return;
         if (partialOptions == null) {
-            return resolve(this.logger, path, partialOptions, resolveOptions, cssVariables) as
-                Resolved<Partial<T>> | undefined;
+            return resolve(this.logger, path, partialOptions, resolveOptions) as Resolved<Partial<T>> | undefined;
         }
 
         if (resolveOptions?.proxyPaths != null && ITEM_CAST_KEYS.some((key) => isPlainObject(partialOptions[key]))) {
@@ -38,16 +36,16 @@ export class OptionsGraphService {
                 delete rest[key];
             }
 
-            const resolvedRest = resolve(this.logger, path, rest, resolveOptions, cssVariables);
+            const resolvedRest = resolve(this.logger, path, rest, resolveOptions);
             if (resolvedRest == null) return;
 
             const noProxies = { ...resolveOptions, proxyPaths: undefined };
-            const resolvedCasts = resolve(this.logger, path, casts, noProxies, cssVariables);
+            const resolvedCasts = resolve(this.logger, path, casts, noProxies);
             const merged = { ...resolvedRest, ...resolvedCasts } as Resolved<Partial<T>>;
             return restoreItemCasts(partialOptions, merged);
         }
 
-        const resolved = resolve(this.logger, path, partialOptions, resolveOptions, cssVariables);
+        const resolved = resolve(this.logger, path, partialOptions, resolveOptions);
         return resolved == null ? resolved : restoreItemCasts(partialOptions, resolved);
     }
 }

@@ -33,6 +33,7 @@ interface Props {
     consoleBufferSize?: number;
     footerChildren?: ReactElement;
     initialLoadDeferred?: boolean;
+    reloadKey?: number;
 }
 
 export const DEFAULT_HEIGHT = 500;
@@ -58,6 +59,7 @@ export const ExampleRunner: FunctionComponent<Props> = ({
     consoleBufferSize,
     footerChildren,
     initialLoadDeferred = false,
+    reloadKey,
 }) => {
     const [deferred, setDeferred] = useState(initialLoadDeferred);
     const [showCode, setShowCode] = useState(initialShowCode);
@@ -91,6 +93,7 @@ export const ExampleRunner: FunctionComponent<Props> = ({
                             isHidden={showCode}
                             url={exampleRunnerExampleUrl}
                             loadingIFrameId={loadingIFrameId}
+                            reloadKey={reloadKey}
                         />
                     )}
                     {exampleFiles && !hideCode && (

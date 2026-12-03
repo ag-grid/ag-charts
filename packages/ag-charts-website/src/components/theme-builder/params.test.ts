@@ -105,10 +105,10 @@ describe('params with an inherited value', () => {
         // leave a control hidden that it alone needs shown.
         // The builder never seeds from the accessible themes, which fix several derived params as literals.
         const literalParamThemes: AgChartThemeName[] = [
-            'ag-accessible',
-            'ag-accessible-dark',
-            'ag-accessible-financial',
-            'ag-accessible-financial-dark',
+            'ag-opal',
+            'ag-opal-dark',
+            'ag-opal-financial',
+            'ag-opal-financial-dark',
         ];
         const names = (Object.keys(_Theme.themes) as AgChartThemeName[]).filter(
             (name) => !literalParamThemes.includes(name)
