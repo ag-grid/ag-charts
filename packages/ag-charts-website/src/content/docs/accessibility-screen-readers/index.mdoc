@@ -56,10 +56,10 @@ Set `ariaLabel` on a toolbar button that shows only an icon.
 ```
 
 - Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`.
-- The zoom buttons in this snippet show only an icon, so `ariaLabel` gives them a name.
+- The zoom buttons in this snippet show only an icon. Their `ariaLabel` overrides the default names, 'Zoom in' and 'Zoom out'.
 
 {% note %}
-Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any button that has none of these.
+Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any range or annotation toolbar button that has none of these.
 {% /note %}
 
 ## Announcing Updates
