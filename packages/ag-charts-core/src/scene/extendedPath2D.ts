@@ -35,6 +35,9 @@ export class ExtendedPath2D {
     private flattenedPath2Ds?: Map<number, Path2D>;
     private cachedMinCurveRadius = Number.NaN;
     private derivedLength = -1;
+    // A lower bound of minCurveRadius() known without sampling, valid only for the commands it was set against.
+    private curveRadiusFloor = -Infinity;
+    private curveRadiusFloorLength = -1;
 
     // The end segments (from x, y, to x, y) of the open runs of lines, found once per build of the path.
     // Only a path that has a gapped butt-end cut drawn allocates it.
@@ -461,6 +464,7 @@ export class ExtendedPath2D {
         this.openedPath = false;
         this.closedPath = false;
         this.derivedLength = -1;
+        this.curveRadiusFloorLength = -1;
         this.openEndsAt = -1;
     }
 
@@ -691,12 +695,25 @@ export class ExtendedPath2D {
         return polygons;
     }
 
+    /** Records a lower bound of {@link minCurveRadius} for the path as traced so far, so stroking can skip sampling. */
+    setCurveRadiusFloor(radius: number) {
+        this.curveRadiusFloor = radius;
+        this.curveRadiusFloorLength = this.commandsLength;
+    }
+
     /**
      * The Path2D to stroke at `lineWidth`. Some canvas curve strokers leave the centre unpainted where half the line
      * width exceeds a curve's radius of curvature, so such a stroke follows straight segments instead.
      */
     getStrokePath2D(lineWidth: number, deviceScale: number): Path2D {
         const halfWidth = lineWidth / 2;
+        // OPTIMIZATION: sampling the curvature dominates a marker path traced for each new size.
+        if (
+            this.curveRadiusFloorLength === this.commandsLength &&
+            halfWidth <= this.curveRadiusFloor * CURVATURE_MARGIN
+        ) {
+            return this.path2d;
+        }
         const minRadius = this.minCurveRadius();
         if (halfWidth <= minRadius * CURVATURE_MARGIN) return this.path2d;
         return this.getFlattenedPath2D((minRadius + halfWidth) * deviceScale);
