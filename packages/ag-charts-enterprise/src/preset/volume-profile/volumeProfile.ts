@@ -18,7 +18,6 @@ import {
 import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
-    AgInsetNumberAxisOptions,
     AgSelectionClickMode,
     AgVolumeProfileOptions,
     AgVolumeProfileSelectedBandOptions,
@@ -27,6 +26,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
+import type { InsetNumberAxisOptions } from '../../axes/inset-number/insetNumberAxisTypes';
 import {
     type VolumeProfileDatum,
     inferVolumeProfileTickSize,
@@ -300,7 +300,7 @@ export function createSelectedBandAxisOptions(selection: AgVolumeProfileSelectio
 
 export function createVolumeProfileAxis(
     volumeProfile: AgVolumeProfileOptions | undefined
-): Record<string, AgInsetNumberAxisOptions> {
+): Record<string, InsetNumberAxisOptions> {
     if (!volumeProfile) return {};
 
     return {
@@ -309,6 +309,6 @@ export function createVolumeProfileAxis(
             position: 'top',
             reverse: volumeProfile.placement !== 'left',
             lengthRatio: volumeProfile.widthRatio ?? 0.5,
-        } satisfies AgInsetNumberAxisOptions,
+        } satisfies InsetNumberAxisOptions,
     };
 }
