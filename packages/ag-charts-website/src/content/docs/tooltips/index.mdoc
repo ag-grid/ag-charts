@@ -210,14 +210,14 @@ The tooltip's content can be customised within the default template by using a `
 ```js format="snippet"
 {
     tooltip: {
-        renderer: function ({ datum, xKey, yKey, yName }) {
+        renderer: function ({ datum, yKey, yName }) {
             return {
                 heading: 'Clothing Production',
                 title: yName.toUpperCase(),
                 data: [
                     {
-                        label: datum[xKey],
-                        value: datum[yKey].toFixed(1),
+                        label: datum.month,
+                        value: Number(datum[yKey]).toFixed(1),
                     },
                 ],
             };
@@ -283,13 +283,14 @@ To use a completely custom tooltip instead of modifying the contents of the defa
             type: 'bar',
             tooltip: {
                 renderer: function (params) {
+                    const { datum, fill, yKey } = params;
                     return (
                         '<div class="my-tooltip" style="--color:' +
-                        params.fill +
+                        fill +
                         '">' +
-                        params.datum[params.xKey] +
+                        datum.month +
                         '&nbsp;&#10172;&nbsp;' +
-                        params.datum[params.yKey].toFixed(0) +
+                        Number(datum[yKey]).toFixed(0) +
                         '</div>'
                     );
                 },
@@ -304,8 +305,8 @@ In this configuration:
 - The `renderer` receives values associated with the highlighted data point. The actual type of the `params` object passed into the tooltip renderer will depend on the series type being used.
 - The `renderer` returns a single HTML string.
 - The text gets its colour from the `fill` property in the `params` object. This matches the colour of the series.
-- The label comes from `params.datum[params.xKey]` which is the name of the month.
-- The value comes from the `params.datum[params.yKey]`, which we then stringify as an integer via `toFixed(0)`.
+- The label comes from `datum.month`, which is the name of the month.
+- The value comes from `datum[yKey]`, which we then stringify as an integer via `toFixed(0)`.
 - We used a custom class names on the returned `div` element, so that we can apply custom styling.
 
 ## Tooltip Range
