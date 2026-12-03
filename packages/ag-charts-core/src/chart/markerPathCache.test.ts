@@ -90,13 +90,29 @@ describe('markerPathCache', () => {
         const isUnflattened = (path: ExtendedPath2D, lineWidth: number) =>
             path.getStrokePath2D(lineWidth, 1) === path.getPath2D();
 
+        /** The line width at which `path` starts to stroke flattened, found by bisection rather than from the margin. */
+        const flattenThreshold = (path: ExtendedPath2D) => {
+            let lo = 0;
+            let hi = 2 * path.minCurveRadius();
+            if (!Number.isFinite(hi)) return hi;
+            while (isUnflattened(path, hi)) {
+                lo = hi;
+                hi *= 2;
+            }
+            while (hi - lo > hi * 1e-12) {
+                const mid = (lo + hi) / 2;
+                if (isUnflattened(path, mid)) lo = mid;
+                else hi = mid;
+            }
+            return hi;
+        };
+
         it.each(Object.keys(MARKER_SHAPES) as Array<keyof typeof MARKER_SHAPES>)(
             'strokes %s as a freshly traced path does, either side of its tightest bend',
             (shape) => {
                 clearMarkerPathCache();
                 for (const size of [1, 1.37, 4, 7.3, 12, 33.3, 100, 517.7]) {
-                    const fresh = traceMarkerShape(shape, size);
-                    const threshold = 2 * fresh.minCurveRadius() * 0.9;
+                    const threshold = flattenThreshold(traceMarkerShape(shape, size));
                     const widths = [0.5, 1, 2, 8, threshold * (1 - 1e-9), threshold * (1 + 1e-9)];
                     for (const lineWidth of widths.filter(Number.isFinite)) {
                         expect(isUnflattened(getSharedMarkerPath(shape, size), lineWidth)).toBe(
