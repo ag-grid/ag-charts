@@ -1446,6 +1446,17 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
+/** The text the swap-chain's visible announcer is described by, read after its label; `undefined` when it has none. */
+export function getSwapChainDescription() {
+    const announcer = document.querySelector<HTMLElement>('.ag-charts-swapchain[aria-hidden="false"]');
+    expect(announcer).not.toBeNull();
+    const describedBy = announcer!.getAttribute('aria-describedby');
+    if (describedBy == null) return undefined;
+    const description = document.getElementById(describedBy);
+    expect(description, `aria-describedby references a missing element #${describedBy}`).not.toBeNull();
+    return description!.textContent;
+}
+
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
     return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');

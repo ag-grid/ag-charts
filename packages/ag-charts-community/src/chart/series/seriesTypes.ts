@@ -129,6 +129,7 @@ export interface ISeriesOptions {
     yKey?: string;
     context?: unknown;
     tooltip?: { enabled?: boolean };
+    ariaDescription?: string;
 }
 
 export interface ISeries<TDatum extends SeriesNodeDatum, TOptions extends ISeriesOptions, TLabel = TDatum> {

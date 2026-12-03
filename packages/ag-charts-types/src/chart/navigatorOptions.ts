@@ -75,6 +75,7 @@ export interface AgNavigatorMiniChartLabelOptions<TContext = ContextDefault> {
 }
 
 export type CommonIgnoredProperties =
+    | 'ariaDescription'
     | 'context'
     | 'cursor'
     | 'focusIndex'

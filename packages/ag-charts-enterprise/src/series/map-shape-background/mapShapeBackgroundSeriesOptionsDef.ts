@@ -21,7 +21,7 @@ export const mapShapeBackgroundSeriesThemeableOptionsDef: OptionsDefs<AgMapShape
 
 export const mapShapeBackgroundSeriesOptionsDef: OptionsDefs<AgMapShapeBackgroundOptions> = {
     ...mapShapeBackgroundSeriesThemeableOptionsDef,
-    ...without(commonSeriesOptionsDefs, ['focusIndex']),
+    ...without(commonSeriesOptionsDefs, ['focusIndex', 'ariaDescription']),
     type: required(constant('map-shape-background')),
     topology: geoJson,
 };
