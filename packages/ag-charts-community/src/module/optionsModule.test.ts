@@ -591,23 +591,25 @@ describe('ChartOptions', () => {
             expect(console.warn).not.toHaveBeenCalled();
         });
 
-        function prepareWithThemeAxes(themeAxes: unknown) {
-            return prepareOptions<AgCartesianChartOptions>({
+        it('ignores an ariaLabel from a theme override on an axis type', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
                 series: SERIES,
                 axes: { x: { type: 'category', position: 'bottom' } },
-                theme: { overrides: { common: { axes: invalidOption(themeAxes) } } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { ariaLabel: 'Months' } } } } },
             });
-        }
-
-        it('ignores an ariaLabel from a theme override on an axis type', () => {
-            const options = prepareWithThemeAxes({ category: { ariaLabel: 'Months' } });
             expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
             expect(console.warn).toHaveBeenCalledTimes(1);
             expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
         });
 
         it('ignores an ariaLabel from a theme override on an axis position', () => {
-            const options = prepareWithThemeAxes({ category: { bottom: { ariaLabel: 'Months' } } });
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom' } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { bottom: { ariaLabel: 'Months' } } } } } },
+            });
             expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
             expect(console.warn).toHaveBeenCalledTimes(1);
             expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
