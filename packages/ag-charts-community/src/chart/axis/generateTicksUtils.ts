@@ -6,6 +6,7 @@ import {
     type FontOptions,
     type ITextMeasurer,
     type LabelFit,
+    type LabelFitCache,
     type NormalisedTextOrSegments,
     OrdinalTimeScale,
     type OverflowStrategy,
@@ -86,6 +87,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     sizeLimit?: number;
     /** Room across the axis for labels, net of ticks and scrollbars. */
     labelRoom?: number;
+    /** The axis's fits of its labels, which it refits for every tick candidate and rotation on each layout. */
+    labelFitCache?: LabelFitCache;
     /** The chart's extent along the axis, which fitted labels are kept within. */
     alongBounds?: [number, number];
     /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
@@ -302,12 +305,12 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 labelStyle = options.labelStyle?.(tick, inputText);
                 const fitLabel = labelStyle ?? label;
                 const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
-                let fitted = fitLabelTextAutoSize(inputText, bounds.banded, fitLabel);
+                let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
                 // Labels overflowing their band even at `minimumFontSize` stay full width, so they still drive
                 // rotation and thinning; truncation only ever fits a label to the room.
                 const fitsBand =
                     maxBandwidth === Infinity || (hasRealChars(fitted.text) && !isLabelTruncated(fitted.text));
-                if (!fitsBand) fitted = fitLabelTextAutoSize(inputText, bounds.unbanded, fitLabel);
+                if (!fitsBand) fitted = fitAxisLabel(options, inputText, bounds.unbanded, fitLabel);
                 ({ text: wrappedLabel, fontSize } = fitted);
             } else {
                 const wrapped = wrapTextOrSegments(inputText, wrapOptions);
@@ -316,7 +319,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                     roomFit != null &&
                     exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, label, undefined, measurer))
                 ) {
-                    ({ text: wrappedLabel, fontSize } = fitLabelTextAutoSize(inputText, roomFit, label));
+                    ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, label));
                 } else if (wrappedLabel == null && oneLineFit != null) {
                     wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, label));
                 }
@@ -501,6 +504,15 @@ function labelFitOverflow(label: { truncate?: boolean }): OverflowStrategy {
     return label.truncate === false ? 'hide' : 'ellipsis';
 }
 
+function fitAxisLabel(
+    { labelFitCache }: { labelFitCache?: LabelFitCache },
+    text: NormalisedTextOrSegments,
+    fit: LabelFit | undefined,
+    font: ChartAxisLabel
+) {
+    return labelFitCache?.fit(text, fit, font) ?? fitLabelTextAutoSize(text, fit, font);
+}
+
 /** The rotations a label tries in order, in degrees; a single rotation is a list of one. */
 export function axisLabelRotations(rotation: number | number[] | undefined): number[] {
     if (rotation == null) return [0];
@@ -548,7 +560,8 @@ export function fitTickAtRotation<S extends Scale<D, number, TickInterval<S>>, D
     const label = tick.labelStyle ?? options.label;
     const source = tick.fitSource ?? tick.tickLabel!;
     const capped = maxWidth < (label.maxWidth ?? Infinity) ? { ...label, maxWidth } : label;
-    const { text, fontSize } = fitLabelTextAutoSize(
+    const { text, fontSize } = fitAxisLabel(
+        options,
         source,
         fit ?? axisLabelFitAt(options, capped, rotation, along, wrapping),
         label

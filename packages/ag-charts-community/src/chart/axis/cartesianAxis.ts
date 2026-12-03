@@ -15,6 +15,7 @@ import {
     ChartAxisDirection,
     ContinuousScale,
     DiscreteTimeScale,
+    LabelFitCache,
     Line,
     PointerEvents,
     Rect,
@@ -238,6 +239,7 @@ export abstract class CartesianAxis<
     protected gridLineGroupSelection = Selection.select<Line<AxisLineDatum>>(this.gridLineGroup, Line, false);
     protected gridFillGroupSelection = Selection.select<Rect<AxisFillDatum>>(this.gridFillGroup, Rect, false);
 
+    protected readonly labelFitCache = new LabelFitCache();
     private readonly tempText = new TransformableText({ debugDirty: false });
     readonly labelSource = new AxisLabelSource(`axisLabels:${this.id}`, (seriesRect) =>
         this.getTickLabelBoxes(seriesRect)
@@ -439,6 +441,7 @@ export abstract class CartesianAxis<
             sizeLimit: this.chartLayout?.sizeLimit,
             alongBounds: this.chartLayout?.alongBounds,
             labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
+            labelFitCache: this.labelFitCache,
             labelStyle:
                 isLabelFitEnabled(label) && label.itemStyler != null
                     ? (value, formattedValue) => ({
