@@ -1032,31 +1032,37 @@ describe('ChartTheme', () => {
         }));
         const wholeLabels = { rotation: 0, wrapping: 'never', truncate: false };
         const fittedLabels = { wrapping: 'on-space', truncate: true };
+        const truncatedLabels = { ...wholeLabels, truncate: true };
 
         it.each([
-            ['category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
-            ['grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
-            ['number', 'line', 'value', wholeLabels],
-            ['log', 'line', 'value', wholeLabels],
-            ['time', 'line', 'date', wholeLabels],
-            ['unit-time', 'bar', 'date', wholeLabels],
-        ])('resolves the %s axis label fit defaults', async (type, seriesType, xKey, expected, threshold?: number) => {
-            chart = deproxy(
-                AgCharts.create({
-                    data: fitData,
-                    axes: {
-                        x: { type, position: 'bottom', ...(type === 'unit-time' ? { unit: 'day' } : {}) },
-                        y: { type: 'number', position: 'left' },
-                    },
-                    series: [{ type: seriesType, xKey, yKey: 'v1' }],
-                } as AgCartesianChartOptions)
-            );
-            await waitForChartStability(chart);
+            ['bottom', 'category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
+            ['left', 'category', 'bar', 'label', { ...fittedLabels, rotation: 0 }, 0],
+            ['bottom', 'grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
+            ['bottom', 'number', 'line', 'value', wholeLabels],
+            ['bottom', 'log', 'line', 'value', wholeLabels],
+            ['bottom', 'time', 'line', 'date', truncatedLabels],
+            ['bottom', 'unit-time', 'bar', 'date', truncatedLabels],
+        ])(
+            'resolves the %s %s axis label fit defaults',
+            async (position, type, seriesType, xKey, expected, threshold?: number) => {
+                const vertical = position === 'left';
+                chart = deproxy(
+                    AgCharts.create({
+                        data: fitData,
+                        axes: {
+                            x: { type, position, ...(type === 'unit-time' ? { unit: 'day' } : {}) },
+                            y: { type: 'number', position: vertical ? 'bottom' : 'left' },
+                        },
+                        series: [{ type: seriesType, xKey, yKey: 'v1', ...(vertical && { direction: 'horizontal' }) }],
+                    } as AgCartesianChartOptions)
+                );
+                await waitForChartStability(chart);
 
-            const label = getResolvedAxisLabelOptions(chart, type);
-            expect(label).toMatchObject({ ...expected, collision: { alwaysShow: false } });
-            expect(label.collision.threshold).toBe(threshold);
-        });
+                const label = getResolvedAxisLabelOptions(chart, type);
+                expect(label).toMatchObject({ ...expected, collision: { alwaysShow: false } });
+                expect(label.collision.threshold).toBe(threshold);
+            }
+        );
     });
 
     describe('axis line strokeWidth', () => {

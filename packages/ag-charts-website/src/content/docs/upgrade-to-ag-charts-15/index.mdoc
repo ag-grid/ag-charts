@@ -113,7 +113,7 @@ This release includes the following behaviour changes:
 
 #### Axis Labels
 
-- `truncate` defaults to `true` on Category and Grouped Category axes, and to `false` on all other axes irrespective of other provided options.
+- `truncate` defaults to `true` on Category, Grouped Category, Time, Unit Time and Ordinal Time axes, and to `false` on all other axes irrespective of other provided options.
 - When `collision.alwaysShow: true`, labels still try each angle in the `rotation` array. Previously `avoidCollisions: false` also disabled `autoRotate`.
 - Ordinal Time axis labels now have a collision threshold of 10px gap instead of 40px, which allows more labels to be shown.
 

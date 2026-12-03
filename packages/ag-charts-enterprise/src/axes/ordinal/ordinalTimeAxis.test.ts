@@ -737,9 +737,23 @@ describe('Ordinal Time Axis Examples', () => {
         expect(getResolvedAxisLabelOptions(chart, 'ordinal-time')).toMatchObject({
             rotation: 0,
             wrapping: 'never',
-            truncate: false,
+            truncate: true,
             collision: { alwaysShow: false },
         });
+    });
+
+    it('thins crowded labels rather than truncating them to clear their neighbours', async () => {
+        const daily = Array.from({ length: 800 }, (_, i) => ({ date: new Date(2022, 0, 1 + i), open: i % 17 }));
+        chart = await createEnterpriseChart({
+            width: 300,
+            data: daily,
+            series: [{ type: 'line', xKey: 'date', yKey: 'open' }],
+            axes: { x: { type: 'ordinal-time', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+        });
+
+        const texts = getAxisLabelTexts(chart, 'bottom');
+        expect(texts.length).toBeGreaterThan(1);
+        for (const text of texts) expect(text.endsWith('…')).toBe(false);
     });
 
     it('accepts label.maxWidth and truncates a long formatted label', async () => {

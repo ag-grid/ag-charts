@@ -136,7 +136,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
     /**
      * The rotation of the axis labels in degrees. Given a list, each rotation is tried in order and the first at which every label on the axis fits is used.
      *
-     * Default: `[0, 335]` on `category` axes, `0` on all other axes.
+     * Default: `[0, 335]` on top and bottom `category` axes, `0` on all other axes.
      */
     rotation?: Degree | Degree[];
     /**
@@ -152,7 +152,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
     /**
      * Whether to truncate labels that still do not fit at the last rotation with an ellipsis (`...`). When `false`, those labels are hidden.
      *
-     * Default: `true` on `category` axes, `false` on all other axes.
+     * Default: `true` on `category`, `time`, `unit-time` and `ordinal-time` axes, `false` on all other axes.
      */
     truncate?: boolean;
     /**

@@ -17,7 +17,7 @@ In this example:
 - The first dropdown sets `label.collision.alwaysShow`.
 - The second dropdown allows changing the length of the labels. This more easily shows the [wrapping](#wrapping) and [skipping](#skipping) behaviour.
 - The [Rotation](#rotation), [Wrapping](#wrapping) and [Truncation](#truncation) controls enable exploration of their behaviour with all the available options.
-- Labels try [wrapping](#wrapping) and [font size reduction](#font-size-reduction), then [rotation](#rotation), [truncation](#truncation), and finally [skipping](#skipping) if needed.
+- Labels try [wrapping](#wrapping) and [font size reduction](#font-size-reduction) at each [rotation](#rotation) in turn. The first angle at which every label fits whole is used. If none does, the angle that keeps the most text is used, with [truncation](#truncation), then the one with the fewest collisions, and finally [skipping](#skipping) if needed. Ties go to the earlier angle.
 
 Labels that still collide are removed. Set `label.collision.alwaysShow` to `true` to keep them.
 
@@ -86,10 +86,10 @@ This ensures as much as possible of each label remains readable without reducing
 
 When truncation occurs, hovering over the truncated text will display a tooltip with the full label text.
 
-A label that still exceeds `maxWidth` or `maxHeight` after wrapping and font size reduction is truncated with an ellipsis when `truncate` is `true`, the default on Category and Grouped Category axes, and hidden otherwise.
+A label that still exceeds `maxWidth` or `maxHeight` after wrapping and font size reduction is truncated with an ellipsis when `truncate` is `true`, the default on Category, Grouped Category, Time, Unit Time and Ordinal Time axes, and hidden otherwise.
 
 {%note%}
-Truncation is only applied at the last rotation angle.
+When no angle in the `rotation` list fits every label whole, the angle that keeps the most text is used, then the one with the fewest collisions. Ties go to the earlier angle.
 {%/note%}
 
 ### Rotation
@@ -98,7 +98,7 @@ Rotating axis labels allows fitting more labels into a smaller area, at the expe
 
 {% chartExampleRunner title="Axis Label Rotation" name="axis-label-rotation" type="generated" /%}
 
-Set `label.rotation` to an angle to always rotate labels, or to a list of angles to try in order until the labels fit. Category axes default to `[0, 335]`, so labels rotate only when they do not fit horizontally.
+Set `label.rotation` to an angle to always rotate labels, or to a list of angles to try in order until the labels fit. Category axes at the top or bottom of the chart default to `[0, 335]`, so labels rotate only when they do not fit horizontally.
 
 ```js format="snippet"
 {
@@ -112,7 +112,7 @@ Set `label.rotation` to an angle to always rotate labels, or to a list of angles
 
 Label skipping is performed automatically when there is a high likelihood of collisions between labels. Labels that would collide are not displayed.
 
-A collision is defined as labels coming within 10 pixels of each other, or touching when rotated. Configure this gap with `label.collision.threshold`.
+A collision is defined as labels coming within 10 pixels of each other, or touching when rotated. On left and right Category and Time axes the default is `0`. Configure this gap with `label.collision.threshold`.
 
 ```js format="snippet"
 {

@@ -74,9 +74,14 @@ export const parentLevelAxisThemeTemplate = {
     },
 };
 
-/** Label fit defaults for cartesian axes other than `category` and `grouped-category`. */
+/** Label fit defaults for cartesian axes other than `category`, `grouped-category` and the time axes. */
 export const cartesianAxisLabelFitThemeTemplate = {
     label: { rotation: 0, wrapping: 'never', truncate: false },
+};
+
+/** Label fit defaults for `time`, `unit-time` and `ordinal-time` axes. */
+export const timeAxisLabelFitThemeTemplate = {
+    label: { rotation: 0, wrapping: 'never', truncate: true },
 };
 
 /** Labels stacked down a left or right category or time axis read as a list, so pack them edge to edge. */
