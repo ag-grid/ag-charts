@@ -76,8 +76,8 @@ const chart = AgCharts.create(options);
 function updateFontSize(event: any) {
     const value = Number(event.target.value);
 
-    (options.series![0] as AgBubbleSeriesOptions).label!.fontSize = value;
-    (options.series![1] as AgBubbleSeriesOptions).label!.fontSize = value;
+    (options.series![0] as AgBubbleSeriesOptions).label = { fontSize: value };
+    (options.series![1] as AgBubbleSeriesOptions).label = { fontSize: value };
     chart.update(options);
 
     document.getElementById('fontSizeSliderValue')!.innerHTML = String(value);
