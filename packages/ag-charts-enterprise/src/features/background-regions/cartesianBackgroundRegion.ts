@@ -180,9 +180,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             neverDrop: keep,
             obstacleCategory: 'regionLabel',
             avoid: {
-                ...resolveLabelAvoidance({ alwaysShow: true }),
+                ...resolveLabelAvoidance(collision ?? { alwaysShow: true }),
                 seriesArea: false,
-                axisLabel: false,
                 crossLineLabel: true,
                 regionLabel: true,
             },

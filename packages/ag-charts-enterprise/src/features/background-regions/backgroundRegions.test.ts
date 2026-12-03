@@ -1226,7 +1226,7 @@ describe('Background Region label fitting', () => {
 
 describe('Background Region label avoidance', () => {
     setupMockConsole();
-    setupMockCanvas();
+    const ctx = setupMockCanvas();
 
     let chart: AgChartInstance;
 
@@ -1360,6 +1360,43 @@ describe('Background Region label avoidance', () => {
         expect(crossLine.y + crossLine.height / 2).toBeCloseTo(seriesRect.y + seriesRect.height / 2, 0);
         expect(region.y).toBeCloseTo(seriesRect.y + UNBOXED_SPACING, 0);
         expect(crossLine.collidesBBox(region)).toBe(false);
+    });
+
+    it('falls back to a placement clear of the axis labels unless it may overlap them', async () => {
+        const droughtRegion = (collideWith?: AgSeriesLabelCollideWithOptions): AgCartesianChartOptions => ({
+            data: [92, 95, 93, 88, 79, 67, 54, 42, 38, 49, 68, 86].map((capacity, month) => ({
+                date: new Date(2025, month, 1),
+                capacity,
+            })),
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        yRange: { start: 20, end: 60 },
+                        // `collideWith` is undocumented on region labels.
+                        label: {
+                            placement: ['right', 'left', 'bottom'],
+                            text: 'Drought Risk',
+                            collision: { collideWith },
+                        } as AgSeriesAreaBackgroundRegion['label'],
+                    },
+                ],
+            },
+            series: [{ type: 'line', xKey: 'date', yKey: 'capacity', yName: 'Capacity' }],
+            axes: {
+                x: { type: 'unit-time' },
+                y: { type: 'number', title: { text: 'Capacity (%)' }, min: 0 },
+            },
+        });
+
+        chart = await createEnterpriseChart(droughtRegion());
+        const region = getBackgroundRegionBox(chart);
+        expect(regionLabelBox().y).toBeGreaterThanOrEqual(region.y + region.height);
+        await compareImageSnapshot(chart, ctx);
+
+        await chart.update(prepareEnterpriseTestOptions(droughtRegion({ axisLabels: true })));
+        await waitForChartStability(chart);
+        const left = regionLabelBox();
+        expect(left.x + left.width).toBeLessThanOrEqual(getSeriesRect(chart).x);
     });
 });
 

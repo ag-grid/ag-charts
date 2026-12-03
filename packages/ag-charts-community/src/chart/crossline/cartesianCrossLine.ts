@@ -330,11 +330,9 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         const keep = this.keepsLabel;
         // Not themed, as the cross-line theme also reaches polar axes; outer labels sit outside the series area.
         const seriesArea = collision?.collideWith?.seriesArea === false;
-        const axisLabel = collision?.collideWith?.axisLabels === false;
         const avoid = {
             ...resolveLabelAvoidance(collision ?? { alwaysShow: true }),
             seriesArea,
-            axisLabel,
             crossLineLabel: true,
             regionLabel: true,
         };
