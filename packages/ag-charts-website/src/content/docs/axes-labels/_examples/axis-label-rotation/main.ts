@@ -88,7 +88,7 @@ function longLabels() {
     chart.update(options);
 }
 
-function noCollisionDetection() {
+function alwaysShow() {
     const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
     const numberAxis = options.axes!.y! as AgNumberAxisOptions;
 
@@ -98,7 +98,7 @@ function noCollisionDetection() {
     chart.update(options);
 }
 
-function autoCollisionDetection() {
+function defaultCollision() {
     const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
     const numberAxis = options.axes!.y! as AgNumberAxisOptions;
 
