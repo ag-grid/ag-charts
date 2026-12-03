@@ -17,7 +17,7 @@ The `script-src` policy will work only with `'self'` rule.
 
 ### style-src
 
-The chart sets element styles, such as tooltip positions, through the CSSOM, which `style-src` doesn't govern. By default the chart also adds `<style>` elements to the page, and these need one of the following setups:
+Tooltip positions and other styles that the chart sets on its elements work under any `style-src` policy. By default the chart also adds `<style>` elements to the page, and these need one of the following setups:
 
 - Allow `'unsafe-inline'` in `style-src`.
 - Use a nonce with the `styleNonce` option.
@@ -62,7 +62,16 @@ Set the `injectStyles` chart option to `false` and load the AG Charts stylesheet
 }
 ```
 
-Link the stylesheet in your HTML, or import it in your application:
+Import the stylesheet in your application. When it's bundled and served from your own origin, `style-src 'self'` covers it:
+
+```js
+// AG Charts Community
+import 'ag-charts-community/css/ag-charts-community.css';
+// AG Charts Enterprise, includes the Community styles
+import 'ag-charts-enterprise/css/ag-charts-enterprise.css';
+```
+
+To load it from the CDN instead, add `https://cdn.jsdelivr.net` to `style-src`:
 
 ```html
 <!-- AG Charts Community -->
@@ -70,13 +79,6 @@ Link the stylesheet in your HTML, or import it in your application:
 
 <!-- AG Charts Enterprise, includes the Community styles -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-enterprise@{% chartsVersionPatch() %}/dist/css/ag-charts-enterprise.css" />
-```
-
-```js
-// AG Charts Community
-import 'ag-charts-community/css/ag-charts-community.css';
-// AG Charts Enterprise, includes the Community styles
-import 'ag-charts-enterprise/css/ag-charts-enterprise.css';
 ```
 
 When doing this ensure that you:
