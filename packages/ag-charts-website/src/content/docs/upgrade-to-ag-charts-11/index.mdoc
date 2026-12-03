@@ -8,7 +8,7 @@ migrationVersion: '11.0.0'
 
 See the [release post](https://www.ag-grid.com/blog/whats-new-in-ag-charts-11/) for feature highlights of what's new in this major version.
 
-Users of integrated charting on AG Grid, should refer to this migration guide when upgrading to AG Grid version {% gridVersion() %}.
+Users of integrated charting on AG Grid should refer to this migration guide when upgrading to AG Grid version {% gridVersion() %}.
 
 {% documentationArchiveSection version=migrationVersionPatch() /%}
 
@@ -52,7 +52,7 @@ The minimum version of Angular you can use with AG Charts is now Angular 17.
 ### Axes Changes
 
 - All `AgCrossLineLabelPosition` options are changed to kebab-case. For example, `topLeft` becomes `top-left`.
-- If `axes[].tick.enabled: false`, any provided `axis[].label.padding` is the distance between the label and the axis.
+- If `axes[].tick.enabled: false`, any provided `axes[].label.spacing` is the distance between the label and the axis.
 - On all axis labels, `padding` - removed, use `spacing` instead.
 - `axes[].crosshair.label.className` - removed, use the provided classes for adding custom styles or provide a custom HTML renderer instead.
 - `ag-crosshair-label*` CSS classes - removed, use `ag-charts-crosshair-label*` instead.
@@ -67,7 +67,7 @@ The minimum version of Angular you can use with AG Charts is now Angular 17.
 - The tooltips have an improved visual layout and now include more information about the hovered item.
 - The `tooltip.renderer` has changed:
     - It now takes `heading`, `title` and `data` properties instead of `title` and `content`.
-    - The `heading` and `title` properties are typed as `String` and the `data` property is typed as `String[]`. These no longer accept HTML.
+    - The `heading` and `title` properties are strings and the `data` property is an array of `{ label, value }` objects. These no longer accept HTML.
     - The `params` provided no longer return `color`. Use `fill` and `stroke` instead.
     - With the exception of `ohlc`, `candlestick`, and `waterfall` series types, `itemId` is no longer provided in the `params`.
 - The CSS classes have changed:
@@ -99,12 +99,12 @@ The minimum version of Angular you can use with AG Charts is now Angular 17.
 - `toolbar.annotations` - removed, use `annotations.toolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
 - `toolbar.ranges` - removed, use `chart.ranges` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
 - `toolbar.annotationsOptions` - removed, use `annotations.optionsToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, `buttons[].id`, and `buttons[].role` are removed.
-- `toolbar.seriesType` - removed, use `chart.chartToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, and `buttons` are
+- `toolbar.seriesType` - removed, use `chart.chartToolbar` instead. Unused options of `position`, `align`, `size`, `draggable`, and `buttons` are removed.
 - `ag-chart-context-menu*` CSS classes - removed, use `ag-charts-context-menu*` instead.
 - Overlay CSS classes have changed:
     - `ag-chart-loading-overlay` - removed, use `ag-charts-loading-overlay` instead.
     - `ag-chart-no-data-overlay` - removed, use `ag-charts-no-data-overlay` instead.
-    - `ag-chart-no-visible-series` - removed, use `ag-charts-o-visible-series` instead.
+    - `ag-chart-no-visible-series` - removed, use `ag-charts-no-visible-series` instead.
 
 {% /expandingSection %}
 
@@ -119,7 +119,7 @@ This release includes the following behaviour changes:
 ### Theme Defaults
 
 - If `axes[].tick.enabled: true`, the labels default to a padding of 5px away from the tick.
-- The Navigator - including its mask and handles - have updated height, fill and corner radius defaults.
+- The Navigator - including its mask and handles - has updated height, fill and corner radius defaults.
 
 ### Other Changes
 
