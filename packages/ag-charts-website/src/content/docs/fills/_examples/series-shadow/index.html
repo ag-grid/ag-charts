@@ -1,0 +1,64 @@
+<div class="example-controls">
+    <div class="controls-row">
+        Series:
+        <div class="button-group gap-right" role="group" aria-label="Series">
+            <input type="radio" id="series-bar" name="series" value="bar" checked onchange="setSeriesType(event)" />
+            <label for="series-bar">Grouped Bar</label>
+            <input type="radio" id="series-pie" name="series" value="pie" onchange="setSeriesType(event)" />
+            <label for="series-pie">Pie</label>
+        </div>
+        <button class="gap-right" onclick="changeColour()">Change Colour</button>
+        <button onclick="resetShadow()">Reset</button>
+    </div>
+    <div class="controls-row">
+        <label for="xOffset-input">xOffset:</label>
+        <input
+            type="range"
+            id="xOffset-input"
+            name="xOffset"
+            min="-10"
+            max="10"
+            value="3"
+            oninput="setShadow(event)"
+            onchange="setShadow(event)"
+        />
+        <span id="xOffset-value" class="slider-value gap-right">3</span>
+        <label for="yOffset-input">yOffset:</label>
+        <input
+            type="range"
+            id="yOffset-input"
+            name="yOffset"
+            min="-10"
+            max="10"
+            value="3"
+            oninput="setShadow(event)"
+            onchange="setShadow(event)"
+        />
+        <span id="yOffset-value" class="slider-value gap-right">3</span>
+        <label for="blur-input">blur:</label>
+        <input
+            type="range"
+            id="blur-input"
+            name="blur"
+            min="0"
+            max="20"
+            value="5"
+            oninput="setShadow(event)"
+            onchange="setShadow(event)"
+        />
+        <span id="blur-value" class="slider-value gap-right">5</span>
+        <label for="spread-input">spread:</label>
+        <input
+            type="range"
+            id="spread-input"
+            name="spread"
+            min="0"
+            max="10"
+            value="0"
+            oninput="setShadow(event)"
+            onchange="setShadow(event)"
+        />
+        <span id="spread-value" class="slider-value gap-right">0</span>
+    </div>
+</div>
+<div id="myChart"></div>

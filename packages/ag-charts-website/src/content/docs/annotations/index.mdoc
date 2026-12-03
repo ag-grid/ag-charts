@@ -64,7 +64,7 @@ The magnet snaps the points of a drawing to the nearest data point as it is crea
 
 {% chartExampleRunner title="Annotations Magnet" name="annotations-magnet" type="generated" /%}
 
-The magnet is off by default. Set `magnet.enabled` to `true` to turn it on, and `magnet.range` to set how close the pointer must be for points to snap. The range is a number of pixels, which defaults to `20`, or `'nearest'` to snap from any distance:
+Set `magnet.enabled` to `true` to turn the magnet on.
 
 ```js format="snippet"
 {
@@ -80,8 +80,8 @@ The magnet is off by default. Set `magnet.enabled` to `true` to turn it on, and 
 
 In this configuration:
 
-- The magnet is on, so the points of a drawing snap to the position and value of the nearest data point, such as the open, high, low and close of a candlestick, or the value of a line series. This applies when creating a drawing or dragging its handles, on any cartesian series type.
-- The `range` of `30` pixels means points only snap when the pointer is within 30 pixels of a value. In the example, the Nearest button sets the `range` to `'nearest'`.
+- The magnet is on, so the points of a drawing snap to the nearest data value, such as the open, high, low or close of a candlestick.
+- The `range` of `30` pixels means points only snap when the pointer is within 30 pixels of a value. Click 'Nearest' to set `range` to `'nearest'`, which snaps from any distance, and 'Range of 30px' to go back.
 - Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating or dragging inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
 
 ### Magnet Switch
@@ -145,22 +145,19 @@ Use the `axisLabel` and `axisShading` options of an annotation type in the [them
 
 ## Keyboard Shortcuts
 
-Drawings and annotations can be created without a pointer:
-
-1. Use {% kbd "⇥ Tab" /%} to move to the toolbar, then {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to press a tool's button. Where a button opens a menu, use {% kbd "↑" /%} {% kbd "↓" /%} and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to choose a tool from it.
-2. The drawing or annotation is created in the centre of the chart straight away. It is selected and focus moves to the chart, so the arrow keys move it. Text annotations open their text input instead.
-
-The following keyboard shortcuts can also be used.
+The following keyboard shortcuts can be used.
 
 - {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} will undo any drawing and annotation actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} will redo any undo actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "C"/%} will copy the selected drawing or annotation.
 - {% kbd "^ Ctrl"/%}+{% kbd "V"/%} will paste the copied drawing or annotation.
 - {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} will delete the selected item.
-- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.  
+- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.
   Use in combination with {% kbd "^ Ctrl"/%} or {% kbd "⇧ Shift"/%} to move by 10 pixels.
 - Holding down {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle will snap it to the nearest 45° angle.
 - Holding down {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
+
+Drawings and annotations can also be created, moved, copied and deleted without a mouse. See [Annotations Keyboard Navigation](./accessibility-keyboard-navigation/#annotations) for the full key sequence and an example.
 
 ## Save & Restore
 

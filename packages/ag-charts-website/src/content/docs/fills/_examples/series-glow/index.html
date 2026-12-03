@@ -1,0 +1,52 @@
+<div class="example-controls">
+    <div class="controls-row">
+        Series:
+        <div class="button-group gap-right" role="group" aria-label="Series">
+            <input type="radio" id="series-bar" name="series" value="bar" checked onchange="setSeriesType(event)" />
+            <label for="series-bar">Grouped Bar</label>
+            <input type="radio" id="series-pie" name="series" value="pie" onchange="setSeriesType(event)" />
+            <label for="series-pie">Pie</label>
+        </div>
+        <button class="gap-right" onclick="changeColour()">Change Colour</button>
+        <button onclick="resetGlow()">Reset</button>
+    </div>
+    <div class="controls-row">
+        <label for="blur-input">blur:</label>
+        <input
+            type="range"
+            id="blur-input"
+            name="blur"
+            min="0"
+            max="10"
+            value="1"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="blur-value" class="slider-value gap-right">1</span>
+        <label for="spread-input">spread:</label>
+        <input
+            type="range"
+            id="spread-input"
+            name="spread"
+            min="0"
+            max="10"
+            value="2"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="spread-value" class="slider-value gap-right">2</span>
+        <label for="gap-input">gap:</label>
+        <input
+            type="range"
+            id="gap-input"
+            name="gap"
+            min="0"
+            max="10"
+            value="1"
+            oninput="setGlow(event)"
+            onchange="setGlow(event)"
+        />
+        <span id="gap-value" class="slider-value gap-right">1</span>
+    </div>
+</div>
+<div id="myChart"></div>
