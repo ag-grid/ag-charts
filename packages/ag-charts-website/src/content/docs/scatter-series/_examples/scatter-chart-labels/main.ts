@@ -80,3 +80,13 @@ function updateFontSize(event: any) {
 
     document.getElementById('fontSizeSliderValue')!.innerHTML = String(value);
 }
+
+function updateMarkerSize(event: any) {
+    var value = +event.target.value;
+
+    (options.series![0] as AgScatterSeriesOptions).size = value;
+    (options.series![1] as AgScatterSeriesOptions).size = value;
+    chart.update(options);
+
+    document.getElementById('markerSizeSliderValue')!.innerHTML = String(value);
+}
