@@ -370,12 +370,12 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         'radial-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { $ref: 'fontSize' },
+            targets: { size: { $ref: 'fontSize' } },
         },
         'linear-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { $ref: 'fontSize' },
+            targets: { size: { $ref: 'fontSize' } },
         },
         hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
