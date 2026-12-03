@@ -55,9 +55,6 @@ const NONE = "'none'";
 // In script-src this is scope-specific ('examples' only; 'site' uses SITE_SCRIPT_HASHES);
 // in style-src it applies everywhere, as charts theming injects <style> at runtime.
 const UNSAFE_INLINE = "'unsafe-inline'";
-// Narrower than 'unsafe-eval'; needed on every page because Shiki's oniguruma engine
-// instantiates a WASM module to highlight docs snippets.
-const WASM_UNSAFE_EVAL = "'wasm-unsafe-eval'";
 // 'examples' scope only: Angular JIT, in-page TypeScript transpilation and archived
 // versions' SystemJS all eval. The chart library itself does not need it.
 const UNSAFE_EVAL = "'unsafe-eval'";
@@ -276,7 +273,6 @@ export function getCspDirectives(options: CspOptions): CspDirectives {
             'https://cdn.cookielaw.org', // OneTrust cookie-consent SDK (GTM-injected, prod-only)
             ENZUZO_APP_HOST, // Enzuzo cookie-consent banner (GTM-injected), replacing OneTrust
             'blob:', // ZoomInfo zi-tag.js bootstraps a blob: URL script
-            WASM_UNSAFE_EVAL,
             // 'unsafe-inline' (examples/dev) or SHA-256 hashes (site) added per scope below.
         ],
         // 'unsafe-inline' is unavoidable: charts theming injects <style> at runtime and
