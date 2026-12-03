@@ -30,13 +30,15 @@ const relatedHeading = relatedExamplesHeading({ seriesTitle: page.seriesTitle, r
 
 <Layout title={seo.title} description={seo.description} showSearchBar={true}>
     <div class="gallery-page-container layout-max-width-small text-base">
-        <div class="title-container">
-            <h1>{seo.h1}</h1>
-            {page.enterprise && (
-                <span class="enterpriseIcon">
-                    <Icon client:only="react" name="enterprise" />
-                </span>
-            )}
+        <div class="titleRow">
+            <div class="title-container">
+                <h1>{seo.h1}</h1>
+                {page.enterprise && (
+                    <span class="enterpriseIcon">
+                        <Icon client:only="react" name="enterprise" />
+                    </span>
+                )}
+            </div>
             <div class="themeDropdown">
                 <GalleryExampleThemeDropdown client:only="react" />
             </div>
@@ -91,16 +93,28 @@ const relatedHeading = relatedExamplesHeading({ seriesTitle: page.seriesTitle, r
         }
     }
 
-    .title-container {
+    // Doesn't wrap, so the title wraps beside the dropdown instead of dropping it to its own line.
+    .titleRow {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
         gap: $spacing-size-2;
         padding-bottom: $spacing-size-2;
     }
 
+    .title-container {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0 $spacing-size-2;
+    }
+
+    // Hidden at the same width as the gallery's dropdown.
     .themeDropdown {
         margin-left: auto;
+
+        @media screen and (max-width: 550px) {
+            display: none;
+        }
     }
 
     // Sits directly under the title, styled to match the intro below it.
