@@ -29,7 +29,7 @@ In the above example you can:
 - Double click (or double tap) an axis to reset the zoom on only that axis.
 
 {% note %}
-If `axis[].tick.maxSpacing` is provided, the axis ticks and labels will update with the zoom.
+If `axes.<key>.interval.maxSpacing` (for example `axes.x.interval.maxSpacing`) is provided, the axis ticks and labels will update with the zoom.
 {% /note %}
 
 ## Scrolling
@@ -197,7 +197,7 @@ The example below demonstrates setting `minVisibleItems` to `10`, preventing the
 ## Auto Scaling
 
 Auto Scaling dynamically adjusts the y-axis to fit the visible data whenever the x-axis is zoomed or panned.
-This is enabled by default when zooming the x-axis. To disable, use `autoScaling: false`.
+This is enabled by default when zooming the x-axis. To disable, use `autoScaling.enabled: false`.
 
 {% chartExampleRunner title="Auto Scaling" name="auto-scaling" type="generated" /%}
 

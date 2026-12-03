@@ -13,7 +13,7 @@ A Legend aids in matching visual elements in the chart to their corresponding se
 
 A Legend is made up of multiple 'items', each of which consists of a 'marker' and a 'label'.
 
-By default, a Legend is displayed below all charts containing more than one series. This can be changed by using the `legend.enabled` property.
+By default, a Legend is displayed below charts containing more than one series, and below pie and donut charts. This can be changed by using the `legend.enabled` property.
 
 ## Layout
 
@@ -21,7 +21,7 @@ The Legend is placed below the series area by default. Use the `position` proper
 
 ### Placement
 
-The `position` property accepts either a string specifying one of the [nine preset positions](#reference-AgChartLegendOptions-position), or an object for more control including [Floating](#floating), and [Offsets](#offset-and-spacing).
+The `position` property accepts either a string specifying one of the [twelve preset positions](#reference-AgChartLegendOptions-position), or an object for more control including [Floating](#floating), and [Offsets](#offset-and-spacing).
 
 ```js format="snippet"
 {
@@ -47,7 +47,7 @@ Notice that when you change the legend position in the example above:
 - The size and position of the Series Area changes to accommodate the Legend within the container.
 - The default `orientation` of the Legend changes.
     - A `vertical` orientation - with the items arranged in columns - when the Legend is positioned to the sides.
-    - A `horizontal` orientation - with the items arranged in rows - when the Legend is positioned to above or below.
+    - A `horizontal` orientation - with the items arranged in rows - when the Legend is positioned above or below.
 
 ### Floating
 
@@ -167,7 +167,7 @@ See the [API Reference](#reference-AgChartLegendOptions-pagination) for more det
 It is possible to customise the label style using the `legend.item.label` options,
 and the displayed text by using `legend.item.label.formatter` function.
 
-See the [API Reference](#reference-AgChartLegendOptions-item-label) and [Fills & Borders](./fills-borders) for more details.
+See the [API Reference](#reference-AgChartLegendOptions-item-label) for more details.
 
 ### Markers
 
@@ -201,6 +201,21 @@ It is possible to override this behaviour and set the `strokeWidth` and `length`
                 strokeWidth: 4,
                 length: 40, //20 for the marker and 10 on each side
             },
+        },
+    },
+}
+```
+
+### Fill and Border
+
+Use `legend.fill` and `legend.border` to style the Legend background. See [Fills & Borders](./fills-borders) for the available options.
+
+```js format="snippet"
+{
+    legend: {
+        fill: 'beige',
+        border: {
+            enabled: true,
         },
     },
 }

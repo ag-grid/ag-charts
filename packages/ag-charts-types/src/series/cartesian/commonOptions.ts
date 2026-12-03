@@ -171,13 +171,13 @@ export interface AgImageFill {
     type: 'image';
     /** URL of the image. */
     url: string;
-    /** The colour for filling the background in the pattern. */
+    /** The colour for filling the background behind the image. */
     backgroundFill?: CssColor;
-    /** The colour for filling the background in the pattern. */
+    /** The opacity of the background fill colour. */
     backgroundFillOpacity?: Opacity;
-    /** Height of the image. */
-    width?: number;
     /** Width of the image. */
+    width?: number;
+    /** Height of the image. */
     height?: number;
     /** A string indicating how to repeat the pattern's unit.*/
     repeat?: AgColorRepeat;

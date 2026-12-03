@@ -47,6 +47,10 @@ const options: AgCartesianChartOptions = {
         },
     ],
     legend: {
+        fill: 'beige',
+        border: {
+            enabled: true,
+        },
         item: {
             label: {
                 fontSize: 14,
