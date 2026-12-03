@@ -1175,6 +1175,38 @@ describe('Annotations', () => {
             expect(hasAnnotationAxisButton(chart, 'y')).toBe(true);
         });
 
+        describe('shared toolbar name (AG-19597)', () => {
+            const sharedToolbarName = () =>
+                deproxy(chart)
+                    .ctx.agDocument.body.querySelector('.ag-charts-shared-toolbar[role="toolbar"]')
+                    ?.getAttribute('aria-label');
+            const withChartToolbar = (enabled: boolean): AgCartesianChartOptions => ({
+                ...withAnnotations({ enabled: true }),
+                theme: { overrides: { common: { chartToolbar: { enabled } } } },
+            });
+
+            it.each([
+                [false, 'Annotations'],
+                [true, 'Financial Charts'],
+            ])('when the chart toolbar enabled is %s, is named %s', async (enabled, name) => {
+                await prepareChart(undefined, withChartToolbar(enabled));
+
+                expect(sharedToolbarName()).toBe(name);
+            });
+
+            it('follows the chart toolbar as it is shown and hidden', async () => {
+                await prepareChart(undefined, withChartToolbar(false));
+
+                await chart.update(prepareEnterpriseTestOptions(withChartToolbar(true)));
+                await waitForChartStability(chart);
+                expect(sharedToolbarName()).toBe('Financial Charts');
+
+                await chart.update(prepareEnterpriseTestOptions(withChartToolbar(false)));
+                await waitForChartStability(chart);
+                expect(sharedToolbarName()).toBe('Annotations');
+            });
+        });
+
         describe('buttonSize', () => {
             const sizeOf = (element: Element) =>
                 (element as HTMLElement).style.getPropertyValue('--toolbar-button-size');
