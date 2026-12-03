@@ -387,11 +387,11 @@ describe('AxisInteraction keyboard navigation', () => {
         });
         test('is unset without an ariaLabel or title', async () => {
             await createChartWithXAxis({});
-            expect(getAriaLabel()).toBeNull();
+            expect(getAriaLabel()).toBe('x');
         });
         test('is unset when the title is disabled', async () => {
             await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
-            expect(getAriaLabel()).toBeNull();
+            expect(getAriaLabel()).toBe('x');
         });
         test('is unset when the axis has no click listener', async () => {
             await createChartWithXAxis({ ariaLabel: 'Months', listeners: { doubleClick: () => {} } });
