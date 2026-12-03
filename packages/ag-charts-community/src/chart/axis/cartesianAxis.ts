@@ -20,6 +20,7 @@ import {
     Rect,
     Selection,
     StateMachine,
+    Text,
     Transformable,
     TransformableText,
     TranslatableGroup,
@@ -1256,6 +1257,14 @@ export abstract class CartesianAxis<
         return labels.map((l, i) => crossOffset(l) - before[i]);
     }
 
+    private measureUnrotatedLabel(datum: LabelNodeDatum): BBox | undefined {
+        // OPTIMIZATION: plain text is measured without the scene node, whose change detection costs more than the measuring.
+        if (typeof datum.text === 'string') return Text.measurePlainTextBBox(datum.text, datum.x, datum.y, datum);
+        const { tempText } = this;
+        tempText.setProperties(datum);
+        return tempText.computeBBoxWithoutTransforms();
+    }
+
     /**
      * Re-anchor labels across the axis line: a configured cross-axis alignment flushes each tier within
      * its reserved band, otherwise a rotated label's box is pinned to the anchor to keep the unrotated gap.
@@ -1280,7 +1289,7 @@ export abstract class CartesianAxis<
             return;
         }
 
-        const { horizontal, tempText } = this;
+        const { horizontal } = this;
         // `getTickLabelProps` negates the label offset on `y`, flipping outward on a horizontal axis.
         const outward = horizontal ? -getAxisLabelSideFlag(this.mirrored) : getAxisLabelSideFlag(this.mirrored);
         const primaryEnabled = primaryLabel?.enabled ?? false;
@@ -1303,13 +1312,11 @@ export abstract class CartesianAxis<
                 const datum = labels[i];
                 if (!datum.visible) continue;
 
-                tempText.setProperties(datum);
-                // The transformed box already carries the label's rotation, which the extents below
-                // apply themselves.
-                const box = tempText.computeBBoxWithoutTransforms();
+                // Unrotated, as the extents below apply the label's rotation themselves.
+                const box = this.measureUnrotatedLabel(datum);
                 if (box == null) continue;
 
-                // `tempText` measures unboxed glyphs, which is what the alignments anchor; the pin grows
+                // The glyphs are measured unboxed, which is what the alignments anchor; the pin grows
                 // them by the label's own resolved padding, which an `itemStyler` can set.
                 let measuredBox: LabelBox = box;
                 let innerPadding = 0;

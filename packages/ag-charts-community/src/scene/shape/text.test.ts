@@ -1128,6 +1128,23 @@ describe('Text', () => {
         });
     });
 
+    describe('measurePlainTextBBox', () => {
+        it.each<[string, string, Partial<typeof BASE_OPTIONS>]>([
+            ['one line', 'Testing testing', {}],
+            ['several lines with natural height', ' Testing\ntesting  \n123 ', { lineHeight: undefined }],
+            ['a set line height', 'Testing\ntesting', { lineHeight: 30 }],
+            ['a centred middle baseline', 'Testing testing', { textAlign: 'center', textBaseline: 'middle' }],
+            ['an end alphabetic baseline', 'Testing\ntesting', { textAlign: 'end', textBaseline: 'alphabetic' }],
+            ['a right bottom baseline', 'Testing', { textAlign: 'right', textBaseline: 'bottom', fontSize: 9 }],
+            ['empty text', '', {}],
+        ])('measures %s as a detached node does', (_name, text, change) => {
+            const props = { ...BASE_OPTIONS, ...change, fontWeight: 'bold' as const, x: 100, y: 60 };
+            const node = new Text().setProperties({ ...props, text });
+
+            expect(Text.measurePlainTextBBox(text, props.x, props.y, props)).toEqual(node.getBBox());
+        });
+    });
+
     describe('getTextMeasureBBox', () => {
         const mockScene = setUpMockScene(canvasCtx);
 
