@@ -28,9 +28,11 @@ import {
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
 import {
+    type CandidateFitTarget,
     type CandidateLabelStyle,
     type CandidateStyleResolver,
     type LabelAvoidance,
+    type LabelFitDescriptor,
     type LabelFitOptions,
     type LabelObstacle,
     type LabelPlacement,
@@ -3295,6 +3297,70 @@ describe('placeLabels per-candidate fit', () => {
             expect(placed.width).toBe(40);
             expect(placed.y).toBe(140);
         });
+
+        /** A one-candidate 'WW WW' label in a 60px container, with a label reaching 10px into its right. */
+        const placeBlocked = (
+            fitTo: Partial<CandidateFitTarget>,
+            blocker: LabelObstacle = { kind: 'rect', box: { x: 65, y: 40, width: 40, height: 20 }, category: 'label' }
+        ) => {
+            const text = 'WW WW';
+            const box = { x: 25, y: 40, width: 50, height: 20 };
+            const region = { x: 0, y: 0, width: 100, height: 100 };
+            // Clear of the blocker, so the label's own item does not excuse it.
+            const ownBox = { x: 25, y: 40, width: 30, height: 20 };
+            const candidate = {
+                box,
+                region,
+                fitTo: { container: { width: 60, height: 60 }, anchor, padding, ...fitTo },
+            };
+            const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis' } as const;
+            const datum = buildBarPositionedLabelDatum(text, 50, 20, [candidate], target(), ownBox, false, {}, 0, {
+                text,
+                policy,
+                font: FONT,
+            });
+            return placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0, [blocker]).get('s')![0];
+        };
+
+        it.each([
+            { name: 'its container', shape: undefined, expected: { text: 'WW\nWW', height: 40 } },
+            {
+                name: 'its shape',
+                shape: { spanAt: () => [-30, 30], extentAbove: 10, extentBelow: 10 } satisfies FitRegion,
+                expected: { text: 'WW…', height: 20 },
+            },
+        ])('re-fits a candidate shrinking clear of a neighbour within $name', ({ shape, expected }) => {
+            expect(placeBlocked({ shape })).toMatchObject(expected);
+        });
+
+        it('has the placer re-place a candidate shrinking clear of a neighbour, in the room it leaves', () => {
+            const place = vi.fn((fit: LabelFitDescriptor) =>
+                fit.policy.maxWidth == null ? { text: 'WW WW', x: 50, y: 50 } : { text: 'WW…', x: 40, y: 50 }
+            );
+            const placed = placeBlocked({ place });
+            expect(place).toHaveBeenLastCalledWith(
+                expect.objectContaining({ policy: expect.objectContaining({ maxWidth: 30 }) })
+            );
+            expect(placed).toMatchObject({ text: 'WW…', x: 25, width: 30 });
+        });
+
+        it.each([
+            { owner: 's', expected: 'WW WW' },
+            { owner: 'other', expected: 'WW…' },
+        ])(
+            'lets a placed label reach into the items of its own series only (item of $owner)',
+            ({ owner, expected }) => {
+                const place = (fit: LabelFitDescriptor) =>
+                    fit.policy.maxWidth == null ? { text: 'WW WW', x: 50, y: 50 } : { text: 'WW…', x: 40, y: 50 };
+                const item: LabelObstacle = {
+                    kind: 'rect',
+                    box: { x: 65, y: 40, width: 40, height: 20 },
+                    category: 'shape',
+                    sourceId: owner,
+                };
+                expect(placeBlocked({ place }, item)?.text).toBe(expected);
+            }
+        );
 
         it.each([undefined, 30])(
             'keeps one truncated line in a container shorter than it (lineHeight %s)',

@@ -855,6 +855,8 @@ let candidateSourceId: string | undefined;
 let candidateEntityIndex: number | undefined;
 // The stack of the candidate's bar, whose shapes all count as its own.
 let candidateStackId: number | undefined;
+// The candidate's placer holds it inside its own item, so its series' other items cannot overlap it.
+let candidatePlaced = false;
 // The drawn box of the candidate's own shape, looked up from the index on first need per label.
 let candidateOwnShape: BoxBounds | undefined;
 let candidateOwnShapeResolved = false;
@@ -1161,6 +1163,7 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     }
 
     if (isOwnOutlinedShape(o, category)) return true;
+    if (candidatePlaced && category === 'shape' && o.sourceId != null && o.sourceId === candidateSourceId) return true;
 
     // Another datum's bar blocks wherever it shows; the own bar hides it only where painted over it.
     if (isForeignShape(o, category)) {
@@ -2747,7 +2750,9 @@ function refitCandidateShrunk(
     boxPadding: Required<PaddingOptions> | undefined,
     reduceWidth: number,
     reduceHeight: number,
-    policy: LabelFit = fit.policy
+    policy: LabelFit,
+    shape?: FitRegion,
+    shapeAlign?: RegionAlign
 ): boolean {
     // Only the reduced axis is bound to what the glyph currently occupies: pinning the other to its current
     // extent as well would forbid the wrap that trades width for height.
@@ -2755,28 +2760,48 @@ function refitCandidateShrunk(
     shrunkContainer.height = reduceAxis(candidateLabel.maxHeight, candidateLabel.glyphHeight, reduceHeight);
     // The obstacle re-fit answers a collision with text, never with a smaller font: reducing the size is
     // the ladder's job, which runs once per label over every candidate rather than per candidate.
-    if (!(tradeReplaying ? refitRemembered(fit, font, source, policy) : refitText(fit, font, source, policy))) {
+    const refit = tradeReplaying ? refitRemembered : refitText;
+    if (!refit(fit, font, source, policy, shape, shapeAlign)) {
         return false;
     }
     writeCandidateLabel(boxPadding, font);
     return true;
 }
 
+/** {@link fitByPlacer} with the policy's size caps lowered to the room {@link shrinkReduction} leaves. */
+function refitPlacerShrunk(
+    fit: LabelFitDescriptor,
+    place: (fit: LabelFitDescriptor) => PlacedFit | undefined,
+    reduceWidth: number,
+    reduceHeight: number
+): boolean {
+    const width = reduceAxis(candidateLabel.maxWidth, candidateLabel.glyphWidth, reduceWidth);
+    const height = reduceAxis(candidateLabel.maxHeight, candidateLabel.glyphHeight, reduceHeight);
+    shrunkContainer.width = width;
+    shrunkContainer.height = height;
+    const { policy } = fit;
+    const maxWidth = Number.isFinite(width) ? Math.min(policy.maxWidth ?? Infinity, width) : policy.maxWidth;
+    const maxHeight = Number.isFinite(height) ? Math.min(policy.maxHeight ?? Infinity, height) : policy.maxHeight;
+    return fitByPlacer({ ...fit, policy: { ...policy, maxWidth, maxHeight } }, place) && hasRealChars(fittedLabel.text);
+}
+
 function refitText(
     fit: LabelFitDescriptor,
     font: FontOptions,
     source: { width: number; height: number } | undefined,
-    policy: LabelFit
+    policy: LabelFit,
+    shape: FitRegion | undefined,
+    shapeAlign: RegionAlign | undefined
 ): boolean {
     return (
-        fitLabelToCandidate(fit, font, source, shrunkContainer, false, undefined, undefined, policy) &&
+        fitLabelToCandidate(fit, font, source, shrunkContainer, false, shape, shapeAlign, policy) &&
         hasRealChars(fittedLabel.text)
     );
 }
 
 // Shrink re-fits of the label a trade is re-resolving: a pure function of these inputs, so a repeat is read back.
 const REFIT_STRIDE = 13;
-const REFIT_REF_STRIDE = 7;
+const REFIT_REF_STRIDE = 9;
 const REFIT_CAPACITY = 16;
 const refitNumbers: number[] = [];
 const refitRefs: unknown[] = [];
@@ -2786,7 +2811,9 @@ function refitRemembered(
     fit: LabelFitDescriptor,
     font: FontOptions,
     source: { width: number; height: number } | undefined,
-    policy: LabelFit
+    policy: LabelFit,
+    shape: FitRegion | undefined,
+    shapeAlign: RegionAlign | undefined
 ): boolean {
     const sw = source?.width ?? Number.NaN;
     const sh = source?.height ?? Number.NaN;
@@ -2797,6 +2824,8 @@ function refitRemembered(
         if (
             refitRefs[r] !== fit ||
             refitRefs[r + 6] !== policy ||
+            refitRefs[r + 7] !== shape ||
+            refitRefs[r + 8] !== shapeAlign ||
             refitRefs[r + 1] !== font.fontFamily ||
             refitRefs[r + 2] !== font.fontStyle ||
             refitRefs[r + 3] !== font.fontWeight ||
@@ -2820,7 +2849,7 @@ function refitRemembered(
         fittedLabel.maxHeight = refitNumbers[o + 12];
         return true;
     }
-    const ok = refitText(fit, font, source, policy);
+    const ok = refitText(fit, font, source, policy, shape, shapeAlign);
     if (refitCount === REFIT_CAPACITY) return ok;
     const i = refitCount++;
     const o = i * REFIT_STRIDE;
@@ -2832,6 +2861,8 @@ function refitRemembered(
     refitRefs[r + 4] = fittedLabel.text;
     refitRefs[r + 5] = fittedLabel.fontSize;
     refitRefs[r + 6] = policy;
+    refitRefs[r + 7] = shape;
+    refitRefs[r + 8] = shapeAlign;
     refitNumbers[o] = font.fontSize;
     refitNumbers[o + 1] = font.lineHeight ?? Number.NaN;
     refitNumbers[o + 2] = sw;
@@ -3080,13 +3111,23 @@ function shrinkPositionedCandidate(
         return false;
     }
     const { width, height } = shrinkReduction;
+    if (fitTo.place != null) {
+        // The placer chose where the label sits in its item, so it places the shrunk label too.
+        if (!refitPlacerShrunk(fit, fitTo.place, width, height)) return false;
+        writeCandidateLabel(fitTo.padding, fit.font);
+        resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, placedFitPoint);
+        slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
+        shrunkOffset.x += placedFitPoint.x - fitTo.anchor.x;
+        shrunkOffset.y += placedFitPoint.y - fitTo.anchor.y;
+        return shrunkCandidateIsClear(region, inflate);
+    }
     if (stack != null) {
         if (!fitShrunkStack(stack, fitTo, fit.font, width, height)) return false;
         resizeCandidateBox(c, candidateLabel.width, candidateLabel.height);
         slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
         return shrunkCandidateIsClear(region, inflate);
     }
-    const styledFont = fitTo.font;
+    const { font: styledFont, padding, shape, shapeAlign } = fitTo;
     // Truncated at the floor size, never above it: a label only gives up text once it can shrink no further.
     const font = styledFont ?? fit.font;
     const floor =
@@ -3096,13 +3137,17 @@ function shrinkPositionedCandidate(
     if (floor < font.fontSize) {
         const floorFont = fontWithSize(font, floor);
         const floorFit = { ...fit, text: labelTextAtShrinkRatio(fit.text, fit.policy.minimumFontSize, font, 0).text };
-        if (!refitCandidateShrunk(floorFit, floorFont, undefined, fitTo.padding, width, height)) {
+        if (
+            !refitCandidateShrunk(floorFit, floorFont, undefined, padding, width, height, fit.policy, shape, shapeAlign)
+        ) {
             return false;
         }
         candidateFontSize = floor;
     } else {
         const source = styledFont == null ? fitSource : styledFitSource(fit, styledFont);
-        if (!refitCandidateShrunk(fit, font, source, fitTo.padding, width, height)) return false;
+        if (!refitCandidateShrunk(fit, font, source, padding, width, height, fit.policy, shape, shapeAlign)) {
+            return false;
+        }
     }
     resizeCandidateBox(c, candidateLabel.width, candidateLabel.height);
     slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
@@ -3673,6 +3718,7 @@ function placeAvoidingLabel(
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
+    candidatePlaced = false;
     candidateStackId = d.stackId;
     candidateOwnShapeResolved = false;
     candidateYields = d.yields === true;
@@ -3740,6 +3786,7 @@ function placeFromPositionedCandidates(
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
+    candidatePlaced = false;
     candidateStackId = d.stackId;
     candidateOwnShapeResolved = false;
     candidateYields = d.yields === true;
@@ -3788,6 +3835,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         // A candidate the styler disabled is skipped, so a label disabled at every candidate is dropped.
         if (c.hidden === true) continue;
         if (trial && (fit == null || c.fitTo == null)) continue;
+        candidatePlaced = c.fitTo?.place != null;
         const rawRegion = c.region ?? positionedBounds;
         const region = deflateRegion(deflatedRegionBox, rawRegion, containThreshold);
         let { text } = d.label;

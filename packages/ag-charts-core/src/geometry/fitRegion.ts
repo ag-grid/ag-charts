@@ -61,40 +61,42 @@ export function trapezoidFitRegion(trapezoid: TrapezoidBounds, anchorSpan: numbe
 }
 
 /**
- * The room a rect centred on the label's anchor offers it, its length running along `angle`. The rect is
- * convex, so a band's narrowest rows are its two edges.
+ * The room a rect offers a label, its length running along `angle` and its centre `offset` from the anchor
+ * along that length. The rect is convex, so a band's narrowest rows are its two edges.
  */
-export function orientedRectFitRegion(halfLength: number, halfWidth: number, angle: number): FitRegion {
+export function orientedRectFitRegion(halfLength: number, halfWidth: number, angle: number, offset = 0): FitRegion {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const halfHeight = halfLength * Math.abs(sin) + halfWidth * Math.abs(cos);
     return {
         spanAt: (top, bottom) => {
-            const [topLeft, topRight] = orientedRectRow(halfLength, halfWidth, cos, sin, top);
-            const [bottomLeft, bottomRight] = orientedRectRow(halfLength, halfWidth, cos, sin, bottom);
-            const left = Math.max(topLeft, bottomLeft);
-            const right = Math.min(topRight, bottomRight);
-            return left <= right ? [left, right] : [0, 0];
+            // OPTIMIZATION: each slab bound narrows the running span in place, as this runs per wrap attempt.
+            spanLeft = -Infinity;
+            spanRight = Infinity;
+            narrowToSlab(cos, offset - top * sin, halfLength);
+            narrowToSlab(-sin, -top * cos, halfWidth);
+            narrowToSlab(cos, offset - bottom * sin, halfLength);
+            narrowToSlab(-sin, -bottom * cos, halfWidth);
+            return spanLeft <= spanRight ? [spanLeft, spanRight] : [0, 0];
         },
-        extentAbove: halfHeight,
-        extentBelow: halfHeight,
+        extentAbove: halfHeight - offset * sin,
+        extentBelow: halfHeight + offset * sin,
     };
 }
 
-/** Row `y` of an {@link orientedRectFitRegion} as `[left, right]`, reversed when the row misses the rect. */
-function orientedRectRow(halfLength: number, halfWidth: number, cos: number, sin: number, y: number): Span {
-    // Inside means within `halfLength` along the rect and `halfWidth` across it.
-    const [alongLeft, alongRight] = rowWithin(cos, -y * sin, halfLength);
-    const [acrossLeft, acrossRight] = rowWithin(-sin, -y * cos, halfWidth);
-    return [Math.max(alongLeft, acrossLeft), Math.min(alongRight, acrossRight)];
-}
+let spanLeft = 0;
+let spanRight = 0;
 
-/** The `x` where `|x * slope - offset| <= half`, as `[left, right]`; reversed when no `x` is. */
-function rowWithin(slope: number, offset: number, half: number): Span {
-    if (Math.abs(slope) < 1e-9) return Math.abs(offset) <= half ? [-Infinity, Infinity] : [Infinity, -Infinity];
+/** Narrows the running span to the `x` where `|x * slope - offset| <= half`. */
+function narrowToSlab(slope: number, offset: number, half: number) {
+    if (Math.abs(slope) < 1e-9) {
+        if (Math.abs(offset) > half) spanLeft = Infinity;
+        return;
+    }
     const a = (offset - half) / slope;
     const b = (offset + half) / slope;
-    return a < b ? [a, b] : [b, a];
+    spanLeft = Math.max(spanLeft, Math.min(a, b));
+    spanRight = Math.min(spanRight, Math.max(a, b));
 }
 
 /**

@@ -9,7 +9,7 @@ import {
     getRadialColumnWidth,
 } from 'ag-charts-core';
 
-import { type RadialLabelSolve, radialColumnLabelDatum } from '../util/radialLabels';
+import { type RadialLabelSolve, radialColumnLabelDatum, radialColumnLength } from '../util/radialLabels';
 import type { RadialColumnNodeDatum } from './radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from './radialColumnSeriesBase';
 import { prepareRadialColumnAnimationFunctions, resetRadialColumnSelectionFn } from './radialColumnUtil';
@@ -66,12 +66,14 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
 
     getLabelObstacles(): LabelObstacle[] {
         const { centerX, centerY } = this;
+        const bevelRadius = this.columnBevelRadius();
         const obstacles: LabelObstacle[] = [];
-        for (const { innerRadius, outerRadius, midAngle, columnWidth, datumIndex } of this.nodeData) {
-            const midRadius = (innerRadius + outerRadius) / 2;
+        for (const datum of this.nodeData) {
+            const { innerRadius, outerRadius, midAngle, columnWidth, datumIndex } = datum;
+            const { halfLength, offset } = radialColumnLength(datum, bevelRadius);
+            const midRadius = (innerRadius + outerRadius) / 2 + offset;
             const cos = Math.cos(midAngle);
             const sin = Math.sin(midAngle);
-            const halfLength = Math.abs(outerRadius - innerRadius) / 2;
             const halfWidth = columnWidth / 2;
             const halfBoxWidth = halfLength * Math.abs(cos) + halfWidth * Math.abs(sin);
             const halfBoxHeight = halfLength * Math.abs(sin) + halfWidth * Math.abs(cos);
@@ -101,7 +103,13 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
         inset: number
     ) {
         const { centerX, centerY } = this;
-        return radialColumnLabelDatum(solve, label, datum.datumIndex, datum, inset, centerX, centerY);
+        const bevelRadius = this.columnBevelRadius();
+        return radialColumnLabelDatum(solve, label, datum.datumIndex, datum, bevelRadius, inset, centerX, centerY);
+    }
+
+    /** The circle a circular radius axis cuts the columns' outer corners to, as `RadialColumnShape` draws them. */
+    private columnBevelRadius() {
+        return this.isRadiusAxisCircle() ? this.radius : undefined;
     }
 
     protected override getColumnWidth(startAngle: number, endAngle: number) {

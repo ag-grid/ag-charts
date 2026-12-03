@@ -71,6 +71,15 @@ describe('orientedRectFitRegion', () => {
         expect(upright.extentBelow).toBeCloseTo(50);
     });
 
+    test('measures a rect whose centre sits off the anchor along its length', () => {
+        // Flat, 100px long and centred 30px right of the anchor: it reaches 20px left of it and 80px right.
+        const offset = orientedRectFitRegion(50, 10, 0, 30);
+        expect(offset.spanAt(-10, 10)).toEqual([-20, 80]);
+        // Upright, the same offset moves its room below the anchor.
+        const upright = orientedRectFitRegion(50, 10, Math.PI / 2, 30);
+        expect([upright.extentAbove, upright.extentBelow]).toEqual([20, 80]);
+    });
+
     test('measures a band of a turned rect by its narrow end', () => {
         // A square turned 45 degrees is a diamond 20√2 across at its middle, narrowing by 2px per px off it.
         const diamond = orientedRectFitRegion(10, 10, Math.PI / 4);

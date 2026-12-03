@@ -117,12 +117,31 @@ export function radialSectorLabelDatum(
     return radialLabelDatum(solve, label, datumIndex, centreX, centreY, { place });
 }
 
-/** The column a radial column series draws: a rect centred on its label's anchor, its length along `midAngle`. */
+/** The column a radial column series draws: a rect whose middle is its label's anchor, its length along `midAngle`. */
 export interface RadialColumnBounds {
     readonly innerRadius: number;
     readonly outerRadius: number;
     readonly midAngle: number;
     readonly columnWidth: number;
+}
+
+const columnLength = { halfLength: 0, offset: 0 };
+
+/**
+ * The column's length as drawn, cut short of the corners a circle of `bevelRadius` bevels off, with its
+ * centre's `offset` outward from the anchor. Shared and overwritten by the next call.
+ */
+export function radialColumnLength(column: RadialColumnBounds, bevelRadius: number | undefined) {
+    const { innerRadius, outerRadius, columnWidth } = column;
+    const lo = Math.min(innerRadius, outerRadius);
+    let hi = Math.max(innerRadius, outerRadius);
+    if (bevelRadius != null) {
+        const cornerReach = Math.sqrt(Math.max(0, bevelRadius * bevelRadius - (columnWidth * columnWidth) / 4));
+        hi = Math.max(lo, Math.min(hi, cornerReach));
+    }
+    columnLength.halfLength = (hi - lo) / 2;
+    columnLength.offset = (lo + hi - innerRadius - outerRadius) / 2;
+    return columnLength;
 }
 
 /** The label solve input for a label fitted to its `column` held `inset` from its edges. */
@@ -131,6 +150,7 @@ export function radialColumnLabelDatum(
     label: PolarLabelDatum,
     datumIndex: number,
     column: RadialColumnBounds,
+    bevelRadius: number | undefined,
     inset: number,
     centreX: number,
     centreY: number
@@ -138,11 +158,11 @@ export function radialColumnLabelDatum(
     if (solve.policy == null) return radialLabelDatum(solve, label, datumIndex, centreX, centreY);
 
     const { boxPadding } = solve.style;
-    const { innerRadius, outerRadius, midAngle, columnWidth } = column;
-    const halfLength = Math.abs(outerRadius - innerRadius) / 2;
+    const { midAngle, columnWidth } = column;
+    const { halfLength, offset } = radialColumnLength(column, bevelRadius);
     const halfWidth = columnWidth / 2;
     const clearance = itemLabelClearance(inset, boxPadding);
-    const shape = insetItemRegion(orientedRectFitRegion(halfLength, halfWidth, midAngle), clearance);
+    const shape = insetItemRegion(orientedRectFitRegion(halfLength, halfWidth, midAngle, offset), clearance);
     const cos = Math.abs(Math.cos(midAngle));
     const sin = Math.abs(Math.sin(midAngle));
     const insetLength = Math.max(0, halfLength - inset);
