@@ -232,6 +232,57 @@ describe('Group shadow compositor', () => {
             expect(at(65, 70)[0]).toBeGreaterThan(0);
             expect(at(65, 70)).not.toEqual(BLACK);
         });
+
+        it('should still batch the shadows when the group is drawn again after an item moves', () => {
+            const nodes = leftShadowed();
+            const group = renderNodes(nodes);
+
+            nodes[1].x = 101;
+            renderGroup(group);
+
+            expect(at(65, 70)).toEqual(BLACK);
+            expect(isHalfRed(at(90, 70))).toBe(true);
+        });
+
+        describe('a shadow gained after the group is drawn without one', () => {
+            const expectBatched = () => {
+                expect(at(65, 70)).toEqual(BLACK);
+                expect(isHalfRed(at(90, 70))).toBe(true);
+            };
+
+            it('should batch a shadow set on each item', () => {
+                const nodes = [box(20, 40, 60, 60), box(100, 40, 60, 60)];
+                const group = renderNodes(nodes);
+
+                for (const node of nodes) node.fillShadow = LEFT_SHADOW;
+                renderGroup(group);
+
+                expectBatched();
+            });
+
+            it('should batch a shadow set with the static properties of each item', () => {
+                const nodes = [box(20, 40, 60, 60), box(100, 40, 60, 60)];
+                const group = renderNodes(nodes);
+
+                for (const node of nodes) {
+                    node.setStaticProperties(node.drawingMode, 0, 0, 0, 0, true, node.crisp, LEFT_SHADOW, undefined);
+                }
+                renderGroup(group);
+
+                expectBatched();
+            });
+
+            it('should batch the shadows of items appended with them', () => {
+                const plain = box(20, 40, 60, 60);
+                const group = renderNodes([plain]);
+
+                plain.remove();
+                group.append(leftShadowed());
+                renderGroup(group);
+
+                expectBatched();
+            });
+        });
     });
 
     describe('segmented group', () => {

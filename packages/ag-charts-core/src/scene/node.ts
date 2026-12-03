@@ -473,6 +473,11 @@ export abstract class Node<TDatum = unknown> {
         this.cachedBBox = undefined;
     }
 
+    /** Called by a child shape as it gains a shadow or glow, for a group that skips classifying casters while none has one. */
+    noteChildMayCast(): void {
+        // For override by Group.
+    }
+
     markDirty(property?: string) {
         if (this.batchLevel > 0) {
             this.batchDirty = true;

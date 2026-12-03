@@ -63,6 +63,7 @@ export class OhlcBaseNode<D = unknown> extends Path<D> implements DistantObject 
         this.__crisp = crisp;
         this.__fillShadow = fillShadow;
         this.__fillGlow = fillGlow;
+        this.onCastChange();
 
         // Mark path as dirty since crisp affects path rendering
         this.dirtyPath = true;
