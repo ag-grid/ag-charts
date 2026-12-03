@@ -43,7 +43,7 @@ export const CategoryAxisModule: AxisModuleDefinition<
             spacing: 15,
             label: {
                 rotation: { $if: [IS_VERTICAL, 0, [0, 335]] },
-                wrapping: { $if: [IS_VERTICAL, 'never', 'on-space'] },
+                wrapping: 'on-space',
                 truncate: true,
             },
             gridLine: { enabled: false },

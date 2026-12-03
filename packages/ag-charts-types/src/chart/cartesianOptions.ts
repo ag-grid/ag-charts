@@ -146,7 +146,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
      * - `'on-space'` will only wrap on white space: spaces, tabs and zero-width spaces (`\u200B`), but not on a non-breaking space (`\u00A0`).
      * - `'never'` disables text wrapping.
      *
-     * Default: `'on-space'` on top and bottom `category` axes, `'never'` on all other axes.
+     * Default: `'on-space'` on `category` axes, `'never'` on all other axes.
      */
     wrapping?: TextWrap;
     /**

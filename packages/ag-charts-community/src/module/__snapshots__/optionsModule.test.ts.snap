@@ -7017,7 +7017,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_EXAMPLE it should prepar
         "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -7492,7 +7492,7 @@ exports[`ChartOptions > #prepareOptions > for BAR_CHART_WITH_LABELS_EXAMPLE it s
         "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -7976,7 +7976,7 @@ exports[`ChartOptions > #prepareOptions > for BUBBLE_GRAPH_WITH_CATEGORIES_EXAMP
         "rotation": 0,
         "spacing": 5,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -9528,7 +9528,7 @@ exports[`ChartOptions > #prepareOptions > for GROUPED_BAR_CHART_EXAMPLE it shoul
         "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -16014,7 +16014,7 @@ exports[`ChartOptions > #prepareOptions > for ONE_HUNDRED_PERCENT_STACKED_BAR_EX
         "rotation": -30,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -22754,7 +22754,7 @@ exports[`ChartOptions > #prepareOptions > for STACKED_BAR_CHART_EXAMPLE it shoul
         "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": true,
@@ -25735,7 +25735,7 @@ exports[`ChartOptions > #prepareOptions > sparkline preset > resolves a horizont
         "rotation": 0,
         "spacing": 11,
         "truncate": true,
-        "wrapping": "never",
+        "wrapping": "on-space",
       },
       "line": {
         "enabled": false,

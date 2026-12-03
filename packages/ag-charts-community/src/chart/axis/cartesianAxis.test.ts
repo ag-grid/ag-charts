@@ -2183,7 +2183,7 @@ describe('CartesianAxis', () => {
                 data: regions.map((category, i) => ({ category, value: i + 1 })),
                 axes: {
                     x: { type: 'number', position: 'bottom' },
-                    y: { type: 'category', position: 'left', label: { maxWidth: 60, wrapping: 'on-space' } },
+                    y: { type: 'category', position: 'left', label: { maxWidth: 60 } },
                 },
                 series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
             });

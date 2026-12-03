@@ -1036,7 +1036,7 @@ describe('ChartTheme', () => {
 
         it.each([
             ['bottom', 'category', 'bar', 'label', { ...fittedLabels, rotation: [0, 335] }],
-            ['left', 'category', 'bar', 'label', truncatedLabels, 0],
+            ['left', 'category', 'bar', 'label', { ...fittedLabels, rotation: 0 }, 0],
             ['bottom', 'grouped-category', 'bar', 'group', { ...fittedLabels, rotation: 270 }, 0],
             ['bottom', 'number', 'line', 'value', wholeLabels],
             ['bottom', 'log', 'line', 'value', wholeLabels],
