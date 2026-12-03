@@ -43,8 +43,7 @@ function tick() {
         data = [...data.slice(0, -1), bar];
     }
 
-    options.data = data;
-    chart.update(options);
+    chart.updateDelta({ data });
 }
 
 /** inScope */
