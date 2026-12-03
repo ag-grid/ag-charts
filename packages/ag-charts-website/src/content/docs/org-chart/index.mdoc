@@ -418,15 +418,9 @@ In this example:
 
 ## Accessibility
 
-Organisation Charts support full keyboard navigation and screen readers.
+Organisation Charts support keyboard navigation and screen readers. The arrow keys follow the hierarchy, and {% kbd "Alt" /%}+{% kbd "↓" /%} and {% kbd "Alt" /%}+{% kbd "↑" /%} expand and collapse the focused node whether or not `node.clickToExpand` is `true`.
 
-The following keys are available:
-
-- {% kbd "←" /%}{% kbd "→" /%}{% kbd "↑" /%}{% kbd "↓" /%} moves focus between nodes. {% kbd "↓" /%} on a collapsed node also expands it before moving focus to its first child.
-- {% kbd "Alt" /%}+{% kbd "↓" /%} and {% kbd "Alt" /%}+{% kbd "↑" /%} expand and collapse the focused node.
-- {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} trigger any click listeners, and also toggle the focused node when `clickToExpand` is enabled.
-
-See [Accessibility](./accessibility/) for more details.
+See [Org Chart Keyboard Navigation](./accessibility-keyboard-navigation/#org-chart) for every key and an example.
 
 ## Org Chart Examples
 
