@@ -804,20 +804,13 @@ describe('Annotation datum lifecycle', () => {
                 const at = (month: number, y: number) => ({ x: firstOfMonth(month), y });
                 await prepareChart(
                     [
-                        { type: 'line', start: at(1, 20), end: at(3, 60) },
+                        { type: 'line', start: at(1, 20), end: at(3, 60), axisLabel: { visible: 'always' } },
                         { type: 'comment', ...at(1, 85), text: 'Comment' },
-                        { type: 'quick-date-price-range', start: at(4, 30), end: at(6, 70) },
-                        { type: 'quick-date-price-range', start: at(7, 70), end: at(9, 30) },
+                        { type: 'quick-date-price-range', start: at(4, 30), end: at(5, 70) },
+                        { type: 'quick-date-price-range', start: at(6, 70), end: at(7, 30) },
                         { type: 'fibonacci-retracement', start: at(10, 20), end: at(12, 80) },
                     ],
-                    {
-                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
-                        theme: {
-                            baseTheme,
-                            params: {},
-                            overrides: { common: { annotations: { axisLabel: { visible: 'always' } } } },
-                        },
-                    }
+                    { ...ANNOTATIONS_EXAMPLE_OPTIONS, theme: { baseTheme, params: {} } }
                 );
                 await compare();
             }
