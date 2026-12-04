@@ -114,7 +114,7 @@ Labels placed inside an item, such as a bar or a sector, stay at least `itemPadd
 Series label collision avoidance is separate from [axis label collision avoidance](./axes-labels/#collision-avoidance), which is configured independently on each axis.
 {% /note %}
 
-As well as using [fallback placement](#placement) and [fallback orientation](#orientation) options, labels can also wrap, truncate, shrink to a smaller font size or be hidden when they collide with other elements or don't fit within provided `maxWidth`/`maxHeight` values. See [Text Fitting & Collisions](./text-fitting/) for how these options work together.
+As well as using [fallback placement](#placement) and [fallback orientation](#orientation) options, labels can also wrap, truncate, shrink to a smaller font size or be hidden when they collide with other elements or don't fit within provided `maxWidth`/`maxHeight` values.
 
 {% chartExampleRunner title="Label Fitting" name="label-fitting" type="generated" /%}
 
@@ -141,7 +141,7 @@ In this example:
 
 - `maxWidth` and `maxHeight` specify the maximum label size.
 - Supplying a `minimumFontSize` lets the label shrink in conjunction with wrapping, attempting these methods before truncating or hiding.
-- `wrapping` (`'on-space'`, `'always'`, `'hyphenate'`, `'never'`) controls how overflowing text wraps within the provided size or bar boundary. See [Wrapping](./text-fitting/#wrapping) to control where a label can break.
+- `wrapping` (`'on-space'`, `'always'`, `'hyphenate'`, `'never'`) controls how overflowing text wraps within the provided size or bar boundary. See [Wrapping](./axes-labels/#wrapping) to control where a label can break.
 - `truncate` truncates whatever still doesn't fit, appending an ellipsis.
 
 **Pie and Donut**
@@ -184,9 +184,71 @@ In this example:
 
 ### Hiding Labels
 
-A label that collides with another element moves to its next [fallback placement](#placement). When no placement is clear, the label is hidden.
+When any of these strategies are used but fail to find a satisfactory resolution, the label is hidden by default.
 
-See [Collisions](./text-fitting/#collisions) to change how close labels can come to other elements, which elements they avoid, and how to keep colliding labels visible.
+Use `collision.alwaysShow: true` to force the label to remain visible.
+
+{% chartExampleRunner title="Label Collision" name="label-threshold" type="generated" /%}
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                enabled: true,
+                collision: {
+                    alwaysShow: true,
+                },
+            },
+        },
+    ],
+}
+```
+
+### Threshold
+
+Collisions are defined as the edge of one label hitting the edge of another element.
+
+Use a `collision.threshold` value to ensure labels are a minimum pixel distance from obstacles, or a negative value to allow labels to overlap somewhat. The default is `4` on bar-family, funnel-family and Sankey series, and `0` on other series.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                enabled: true,
+                collision: {
+                    threshold: 4,
+                },
+            },
+        },
+    ],
+}
+```
+
+### Collide With
+
+Labels avoid markers, other series labels, axis labels, [cross line](./axes-cross-lines/) and [background region](./background-regions/) labels, [error bars](./error-bars/) and the edge of the series area. On bar-family, funnel, pyramid and Sankey series they also avoid the series shapes. Use `collision.collideWith` to let labels overlap any of these.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                enabled: true,
+                collision: {
+                    collideWith: {
+                        crossLineLabels: true,
+                    },
+                },
+            },
+        },
+    ],
+}
+```
 
 ## API Reference
 
@@ -194,6 +256,18 @@ See [Collisions](./text-fitting/#collisions) to change how close labels can come
 
 {% tabItem id="AgChartLabelOptions" label="Label Options" %}
 {% apiReference id="AgChartLabelOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgChartLabelCollisionFitOptions" label="Collision Avoidance" %}
+{% apiReference id="AgChartLabelCollisionFitOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgSeriesLabelCollideWithOptions" label="Collide With" %}
+{% apiReference id="AgSeriesLabelCollideWithOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgChartLabelAutoFontSizeOptions" label="Font Reduction" %}
+{% apiReference id="AgChartLabelAutoFontSizeOptions" /%}
 {% /tabItem %}
 
 {% tabItem id="AgSeriesLabelPlacementStyleOptions" label="Placement Styles" %}

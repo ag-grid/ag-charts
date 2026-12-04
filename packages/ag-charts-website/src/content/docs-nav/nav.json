@@ -420,11 +420,6 @@
                         },
                         {
                             "type": "item",
-                            "title": "Text Fitting & Collisions",
-                            "path": "text-fitting"
-                        },
-                        {
-                            "type": "item",
                             "title": "Themes",
                             "path": "themes"
                         },
