@@ -1592,12 +1592,7 @@ const OBSTACLE_CATEGORIES: readonly ObstacleCategory[] = [
     'regionLabel',
 ];
 
-/** The categories `d`'s placed label takes as an obstacle, as a bit per {@link OBSTACLE_CATEGORIES} entry. */
-function producedCategoryBits(d: PointLabelDatum): number {
-    return d.obstacle === false ? 0 : 1 << OBSTACLE_CATEGORIES.indexOf(d.obstacleCategory ?? 'label');
-}
-
-/** The categories `avoid` keeps a label clear of, as {@link producedCategoryBits} does. */
+/** The categories `avoid` keeps a label clear of, a bit per {@link OBSTACLE_CATEGORIES} entry. */
 function avoidedCategoryBits(avoid: LabelAvoidance | undefined): number {
     let bits = 0;
     for (let i = 0; i < OBSTACLE_CATEGORIES.length; i++) {
@@ -1622,9 +1617,14 @@ function orderSeriesForSolve(data: Map<string, SeriesLabels>): [string, SeriesLa
         let producedBits = 0;
         let avoidedBits = 0;
         let lastAvoid: LabelAvoidance | undefined | null = null;
+        let lastCategory: ObstacleCategory | undefined | null = null;
         for (const d of datums) {
             if (isUnlabelled(d)) continue;
-            producedBits |= producedCategoryBits(d);
+            const category = d.obstacle === false ? undefined : (d.obstacleCategory ?? 'label');
+            if (category !== lastCategory && category != null) {
+                producedBits |= 1 << OBSTACLE_CATEGORIES.indexOf(category);
+            }
+            lastCategory = category;
             const avoid = d.avoid ?? defaults?.avoid;
             if (avoid !== lastAvoid) avoidedBits |= avoidedCategoryBits(avoid);
             lastAvoid = avoid;
