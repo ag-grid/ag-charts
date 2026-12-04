@@ -2,6 +2,7 @@ import type {
     BoxBounds,
     CandidateStyleResolver,
     InsideMarkerFit,
+    LabelMarkers,
     LabelMeasureContext,
     MeasuredLabel,
     NormalisedPlacedSeriesLabelOptions,
@@ -12,6 +13,7 @@ import type {
     PointLabelDatum,
     RestingItemStyle,
     SeriesLabelDefaults,
+    SizedPoint,
     Text,
     Writeable,
 } from 'ag-charts-core';
@@ -21,6 +23,7 @@ import {
     drawnStrokeWidth,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelMarkers,
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
@@ -101,7 +104,10 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
  */
 export interface PlacedLabelSeriesTypes extends CartesianSeriesTypes {
     readonly labelParams: object;
-    readonly datum: CartesianSeriesNodeDatum & { readonly style?: NormalisedSeriesMarkerStyle };
+    readonly datum: CartesianSeriesNodeDatum & {
+        readonly point: Readonly<SizedPoint>;
+        readonly style?: NormalisedSeriesMarkerStyle;
+    };
     readonly label: SeriesNodeDatum &
         PointLabelDatum &
         MutablePlacedLabelFields & {
@@ -227,6 +233,24 @@ export abstract class PlacedLabelCartesianSeries<
     override getLabelData(): (LabelOf<TTypes> & PointLabelDatum)[] {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
+    }
+
+    protected override hasLabelMarkers(): boolean {
+        return this.labelMarker.enabled;
+    }
+
+    getLabelMarkers(): LabelMarkers<DatumOf<TTypes>> | undefined {
+        const { enabled, shape, stroke, strokeWidth, itemStyler } = this.labelMarker;
+        const datums = this.contextNodeData?.nodeData;
+        if (!enabled || this.isLabelEnabled() || datums == null) return;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        const { restingStyles } = this;
+        return labelMarkers(
+            datums,
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
     }
 
     protected override stampLabelMarkers(): void {

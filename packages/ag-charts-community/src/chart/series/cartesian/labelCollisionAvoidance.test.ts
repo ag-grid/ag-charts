@@ -1769,6 +1769,105 @@ describe('label collision avoidance', () => {
         });
     });
 
+    describe('markers of series without labels', () => {
+        const markerPoint = [{ x: 'C', y: 5.6 }];
+        const markerCases: [string, string, object, string][] = [
+            ['moves', 'scatter', { type: 'scatter', size: 30 }, 'bottom'],
+            ['moves', 'line', { type: 'line', marker: { size: 30 } }, 'bottom'],
+            [
+                'moves',
+                'scatter itemStyler-enlarged',
+                { type: 'scatter', size: 2, itemStyler: () => ({ size: 30 }) },
+                'bottom',
+            ],
+            [
+                'moves',
+                'line itemStyler-enlarged',
+                { type: 'line', marker: { size: 2, itemStyler: () => ({ size: 30 }) } },
+                'bottom',
+            ],
+            [
+                'keeps',
+                'scatter itemStyler-hidden',
+                { type: 'scatter', size: 30, itemStyler: () => ({ size: 0 }) },
+                'top',
+            ],
+        ];
+        it.each(markerCases)('%s a label by a %s marker', async (_moves, _name, markerSeries, placement) => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { ...markerSeries, data: markerPoint, xKey: 'x', yKey: 'y' },
+                    {
+                        type: 'scatter',
+                        data: [{ x: 'C', value: 5, label: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual([placement]);
+        });
+
+        it('renders labels around the markers of each case', async () => {
+            const xs = markerCases.map(([, name]) => name);
+            await renderAndSnapshot({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    ...markerCases.map(([, , markerSeries], index) => ({
+                        ...markerSeries,
+                        data: [{ x: xs[index], [`y${index}`]: 5.6 }],
+                        xKey: 'x',
+                        yKey: `y${index}`,
+                    })),
+                    {
+                        type: 'scatter',
+                        data: xs.map((x) => ({ x, value: 5, label: 'Label' })),
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            });
+        });
+
+        it('drops a bar label colliding with a line marker', async () => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { type: 'line', data: markerPoint, xKey: 'x', yKey: 'y', marker: { size: 30 } },
+                    {
+                        type: 'bar',
+                        data: [{ x: 'C', value: 5 }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        label: {
+                            enabled: true,
+                            placement: 'outside-end',
+                            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                        },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getVisibleLabelNodes(chart, 1)).toHaveLength(0);
+        });
+    });
+
     describe('scatter series', () => {
         const data = markerData;
 

@@ -1235,6 +1235,57 @@ describe('MapMarkerSeries', () => {
         });
     });
 
+    describe('markers of a series without labels', () => {
+        it.each([
+            ['moves a label of another series off them', [7.6], 'bottom'],
+            ['keeps a label they leave no room for, placed as if they were not drawn', [7.6, 6.4], 'top'],
+        ])('%s', async (_, blockerLatitudes, placement) => {
+            const area = {
+                type: 'Feature' as const,
+                properties: { name: 'Area' },
+                geometry: {
+                    type: 'Polygon' as const,
+                    coordinates: [
+                        [
+                            [-1, -1],
+                            [23, -1],
+                            [23, 15],
+                            [-1, 15],
+                            [-1, -1],
+                        ],
+                    ],
+                },
+            };
+            chart = await createEnterpriseChart({
+                animation: { enabled: false },
+                topology: { type: 'FeatureCollection', features: [area] },
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        data: [{ name: 'Labelled', lon: 11, lat: 7 }],
+                        labelKey: 'name',
+                        latitudeKey: 'lat',
+                        longitudeKey: 'lon',
+                        size: 6,
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                    {
+                        type: 'map-marker',
+                        data: blockerLatitudes.map((lat) => ({ lon: 11, lat })),
+                        latitudeKey: 'lat',
+                        longitudeKey: 'lon',
+                        size: 30,
+                    },
+                ],
+            });
+
+            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((label) => label.placement)).toEqual([
+                placement,
+            ]);
+        });
+    });
+
     describe('inside labels', () => {
         it.each([
             { drawn: 'at rest', stroke: {}, hover: false },

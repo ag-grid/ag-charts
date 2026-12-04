@@ -1247,6 +1247,7 @@ describe('Background Region label avoidance', () => {
         crossLinePlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
         regionPlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
         seriesLabels?: boolean;
+        markers?: boolean;
     };
 
     function avoidanceChart({
@@ -1256,6 +1257,7 @@ describe('Background Region label avoidance', () => {
         crossLinePlacement,
         regionPlacement = 'inside',
         seriesLabels = crossLinePlacement == null,
+        markers = seriesLabels,
     }: AvoidanceOptions): AgCartesianChartOptions {
         const crossLines =
             crossLinePlacement == null
@@ -1278,6 +1280,7 @@ describe('Background Region label avoidance', () => {
                     type: 'line',
                     xKey: 'x',
                     yKey: 'y',
+                    marker: { enabled: markers },
                     label: {
                         enabled: seriesLabels,
                         placement: ['bottom', 'top'],
@@ -1413,6 +1416,73 @@ describe('Background Region label avoidance', () => {
             expect(overlaps()).toBe(false);
         }
     );
+
+    it('moves the label off the markers of a series without labels unless it may overlap them', async () => {
+        const regionCentred = () => {
+            const region = regionLabelBox();
+            const seriesRect = getSeriesRect(chart);
+            return Math.abs(region.y + region.height / 2 - (seriesRect.y + seriesRect.height / 2)) < 1;
+        };
+        const options = (regionCollideWith?: AgCrossLineLabelCollideWithOptions) =>
+            avoidanceChart({
+                seriesLabels: false,
+                markers: true,
+                regionPlacement: ['inside', 'inside-top'],
+                regionCollideWith,
+            });
+
+        chart = await createEnterpriseChart(options({ markers: true }));
+        const allowed = regionCentred();
+        await chart.update(prepareEnterpriseTestOptions(options()));
+        await waitForChartStability(chart);
+
+        expect(allowed).toBe(true);
+        expect(regionCentred()).toBe(false);
+    });
+
+    it('keeps the label off the markers of a series without labels when a later label moves it', async () => {
+        const chartOptions: AgCartesianChartOptions = {
+            series: [
+                {
+                    type: 'line',
+                    data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: 50 })),
+                    xKey: 'x',
+                    yKey: 'y',
+                },
+                {
+                    type: 'scatter',
+                    data: [{ x: 5, y: 92, label: 'SERIES LABEL' }],
+                    xKey: 'x',
+                    yKey: 'y',
+                    labelKey: 'label',
+                    size: 0,
+                    label: { placement: 'bottom', collision: { alwaysShow: true } },
+                },
+            ],
+            legend: { enabled: false },
+            axes: {
+                x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                y: { type: 'number', position: 'left', min: 0, max: 100 },
+            },
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION LABEL',
+                            fontSize: 40,
+                            placement: ['inside', 'inside-top', 'inside-bottom'],
+                        },
+                    },
+                ],
+            },
+        };
+        chart = await createEnterpriseChart(chartOptions);
+
+        const region = regionLabelBox();
+        const seriesRect = getSeriesRect(chart);
+        // Clear of the series label at the top and the markers across the middle.
+        expect(region.y).toBeGreaterThan(seriesRect.y + seriesRect.height * 0.6);
+    });
 
     it('keeps the label inside the series area only when it may not extend outside it', async () => {
         const topRegion = (seriesArea: boolean): AgCartesianChartOptions => ({
