@@ -15,6 +15,7 @@ import {
     forEachOutlinePoint,
     forEachOutlineSpot,
 } from './itemOutline';
+import { PolygonOutline } from './polygonOutline';
 
 stubPath2D();
 
@@ -101,6 +102,12 @@ function columnCase(
     return { name, outline, drawn: drawnPath(column.svgPathData(), cx, cy) };
 }
 
+/** Rings wound so the holes run against the outer rings, which fills them alike by either fill rule. */
+function polygonCase(name: string, rings: [number, number][][]): Case {
+    const svg = rings.map((ring) => 'M' + ring.map((point) => point.join(',')).join('L') + 'Z').join('');
+    return { name, outline: new PolygonOutline().set(rings), drawn: drawnPath(svg) };
+}
+
 const CASES: readonly Case[] = [
     sectorCase('a pie slice', 200, 150, 0.3, 1.4, 0, 120),
     sectorCase('a donut sector', 200, 150, -2.6, -1.2, 50, 120),
@@ -114,6 +121,43 @@ const CASES: readonly Case[] = [
     columnCase('a column reaching the outer circle', 200, 200, 2.5, 3.1, 50, 70, 150, 20, 150),
     columnCase('a column whose corners breach the axis', 200, 200, 4, 4.6, 60, 60, 145, 20, 150),
     columnCase('a column wider than the inner circle', 200, 200, 5, 5.9, 90, 30, 120, 30, 150),
+    polygonCase('a concave polygon', [
+        [
+            [40, 30],
+            [220, 50],
+            [180, 110],
+            [110, 100],
+            [130, 210],
+            [50, 190],
+        ],
+    ]),
+    polygonCase('a polygon with a hole', [
+        [
+            [30, 30],
+            [250, 40],
+            [240, 200],
+            [40, 220],
+        ],
+        [
+            [100, 90],
+            [110, 160],
+            [180, 150],
+            [170, 80],
+        ],
+    ]),
+    polygonCase('two islands', [
+        [
+            [20, 20],
+            [120, 30],
+            [90, 140],
+        ],
+        [
+            [150, 60],
+            [260, 70],
+            [240, 180],
+            [160, 170],
+        ],
+    ]),
 ];
 
 /** Whether the drawn shape holds every point of a grid laid over `box`. */
