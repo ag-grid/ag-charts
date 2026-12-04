@@ -6,6 +6,7 @@ import { CleanupRegistry } from '../state/cleanupRegistry';
 import { EventEmitter } from '../structures/eventEmitter';
 import type { BBox } from './bbox';
 import { type CanvasOptions, HdpiCanvas } from './canvas/hdpiCanvas';
+import { HdpiOffscreenCanvas } from './canvas/hdpiOffscreenCanvas';
 import { Group } from './group';
 import { ImageLoader } from './image/imageLoader';
 import { LayersManager } from './layersManager';
@@ -34,6 +35,9 @@ export class Scene extends EventEmitter<EventMap> {
     readonly id = createId(this);
     readonly canvas: HdpiCanvas;
     readonly layersManager: LayersManager;
+    // The root renders here and is copied to `canvas`. The in-document context then never resolves a font, which after
+    // a resize forces a style recalc (and, in a size container, a layout) when the canvas element's style is dirty.
+    private readonly rootLayer: HdpiOffscreenCanvas;
     readonly imageLoader = new ImageLoader();
 
     private root: Group | null = null;
@@ -58,6 +62,9 @@ export class Scene extends EventEmitter<EventMap> {
         this.updateDebugFlags();
         this.canvas = new HdpiCanvas(canvasOptions);
         this.layersManager = new LayersManager(this.canvas);
+        const { width, height, pixelRatio } = this.canvas;
+        this.rootLayer = new HdpiOffscreenCanvas({ width, height, pixelRatio });
+        this.rootLayer.context.direction = this.direction;
 
         this.cleanup.register(
             this.imageLoader.on('image-loaded', () => {
@@ -173,6 +180,7 @@ export class Scene extends EventEmitter<EventMap> {
     setDirection(isRtl: boolean) {
         this.direction = isRtl ? 'rtl' : 'ltr';
         this.canvas.setDirection(isRtl);
+        this.rootLayer.context.direction = this.direction;
     }
 
     updateBaseFont() {
@@ -181,18 +189,20 @@ export class Scene extends EventEmitter<EventMap> {
         this._baseFont = baseFont;
         // Pending resize will reset the context and re-apply _baseFont — skip redundant write.
         if (this.pendingSize) return;
-        this.canvas.context.font = baseFont;
+        this.rootLayer.context.font = baseFont;
         this._contextFont = baseFont;
     }
 
     applyPendingResize(): boolean {
         if (this.pendingSize) {
             this.layersManager.resize(...this.pendingSize);
+            this.rootLayer.resize(...this.pendingSize);
             this.pendingSize = null;
-            // Resize resets canvas context state — re-apply the cached base font if one was established.
+            // Resize resets canvas context state — re-apply the direction and the cached base font if one was established.
+            this.rootLayer.context.direction = this.direction;
             this._contextFont = undefined;
             if (this._baseFont != null) {
-                this.canvas.context.font = this._baseFont;
+                this.rootLayer.context.font = this._baseFont;
                 this._contextFont = this._baseFont;
             }
             return true;
@@ -207,9 +217,18 @@ export class Scene extends EventEmitter<EventMap> {
         debugColors?: { background?: string; foreground?: string };
     }) {
         const { debugSplitTimes = { start: performance.now() }, extraDebugStats, seriesRect, debugColors } = opts ?? {};
-        const { canvas, canvas: { context: ctx } = {}, root, width, height, pixelRatio: devicePixelRatio } = this;
+        const {
+            canvas,
+            canvas: { context: canvasCtx } = {},
+            rootLayer,
+            rootLayer: { context: ctx } = {},
+            root,
+            width,
+            height,
+            pixelRatio: devicePixelRatio,
+        } = this;
 
-        if (!ctx) {
+        if (!canvasCtx || !ctx) {
             // Scene.destroy() has dereferenced the HdpiCanvas instance, just abort silently.
             return;
         }
@@ -243,7 +262,7 @@ export class Scene extends EventEmitter<EventMap> {
                 debugStats(
                     this.layersManager,
                     debugSplitTimes,
-                    ctx,
+                    canvas.context,
                     undefined,
                     extraDebugStats,
                     seriesRect,
@@ -286,7 +305,7 @@ export class Scene extends EventEmitter<EventMap> {
         if (rootDirty !== false || resized) {
             // start with a blank canvas, clear previous drawing
             canvasCleared = true;
-            canvas.clear();
+            rootLayer.clear();
         }
 
         if (root && Debug.check(DebugSelectors.SCENE_DIRTY_TREE)) {
@@ -318,7 +337,7 @@ export class Scene extends EventEmitter<EventMap> {
                 } catch (e) {
                     // AG-14976 - make sure to reset canvas state on error.
                     // This is not bullet proof, but does at least give a chance for an application to recover.
-                    this.canvas.reset();
+                    this.resetRootLayer();
 
                     throw e;
                 }
@@ -332,18 +351,22 @@ export class Scene extends EventEmitter<EventMap> {
 
         this.isDirty = false;
 
+        if (canvasCleared) {
+            this.copyRootLayer();
+        }
+
         if (statsEnabled) {
             debugStats(
                 this.layersManager,
                 debugSplitTimes,
-                ctx,
+                canvas.context,
                 renderCtx.stats,
                 extraDebugStats,
                 seriesRect,
                 debugColors
             );
         }
-        debugSceneNodeHighlight(ctx, renderCtx.debugNodes);
+        debugSceneNodeHighlight(canvas.context, renderCtx.debugNodes);
 
         if (root && this.debug.check()) {
             this.debug('Scene.render() - after', {
@@ -351,6 +374,23 @@ export class Scene extends EventEmitter<EventMap> {
                 canvasCleared,
             });
         }
+    }
+
+    private resetRootLayer() {
+        const { context, pixelRatio } = this.rootLayer;
+        context.reset();
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        context.direction = this.direction;
+        this._contextFont = undefined;
+    }
+
+    private copyRootLayer() {
+        const { context } = this.canvas;
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.globalCompositeOperation = 'copy';
+        this.rootLayer.drawImage(context);
+        context.restore();
     }
 
     private ensureDebugStatsRegistration() {
@@ -391,9 +431,10 @@ export class Scene extends EventEmitter<EventMap> {
         this.strip();
 
         this.canvas.destroy();
+        this.rootLayer.destroy();
         this.imageLoader.destroy();
         this.cleanup.flush();
         cleanupDebugStats();
-        Object.assign(this, { canvas: undefined });
+        Object.assign(this, { canvas: undefined, rootLayer: undefined });
     }
 }
