@@ -1003,7 +1003,33 @@ describe('label collision avoidance', () => {
                 expect(await render({ alwaysShow: false, collideWith: { seriesArea: true, labels: true } })).toBe(1);
             });
 
+            const barWithLabels = (data: object[], labelsMayOverlap: boolean, yKey = 'y') => ({
+                type: 'bar',
+                grouped: false,
+                data,
+                xKey: 'x',
+                yKey,
+                label: {
+                    placement: ['outside-end', 'inside-end'],
+                    formatter: () => 'Bar label',
+                    collision: { collideWith: { labels: labelsMayOverlap } },
+                },
+            });
             // The scatter label may overlap anything, and sits where the bar label's first placement would go.
+            const scatterOverBarLabels = (xs: string[], yKey = 'y') => ({
+                type: 'scatter',
+                data: xs.map((x) => ({ x, [yKey]: 5.3, label: 'Scatter label' })),
+                xKey: 'x',
+                yKey,
+                labelKey: 'label',
+                size: 0,
+                label: {
+                    placement: 'inside',
+                    color: 'black',
+                    collision: { alwaysShow: true, collideWith: { labels: true, markers: true, shapes: true } },
+                },
+            });
+
             it.each([
                 ['moves off', 'after', false, false],
                 ['moves off', 'before', false, false],
@@ -1011,29 +1037,8 @@ describe('label collision avoidance', () => {
             ])(
                 'the bar label %s a label that may overlap it, of a series declared %s it, unless labels may overlap',
                 async (_moves, order, barLabelsMayOverlap, overlapping) => {
-                    const bar = {
-                        type: 'bar',
-                        data: [{ x: 'C', y: 5 }],
-                        xKey: 'x',
-                        yKey: 'y',
-                        label: {
-                            placement: ['outside-end', 'inside-end'],
-                            formatter: () => 'Bar label',
-                            collision: { collideWith: { labels: barLabelsMayOverlap } },
-                        },
-                    };
-                    const scatter = {
-                        type: 'scatter',
-                        data: [{ x: 'C', y: 5.3, label: 'Scatter label' }],
-                        xKey: 'x',
-                        yKey: 'y',
-                        labelKey: 'label',
-                        size: 0,
-                        label: {
-                            placement: 'inside',
-                            collision: { alwaysShow: true, collideWith: { labels: true, markers: true, shapes: true } },
-                        },
-                    };
+                    const bar = barWithLabels([{ x: 'C', y: 5 }], barLabelsMayOverlap);
+                    const scatter = scatterOverBarLabels(['C']);
                     chart = await createChart({
                         legend: { enabled: false },
                         axes: barAxes,
@@ -1048,6 +1053,26 @@ describe('label collision avoidance', () => {
                     expect(barLabel.collidesBBox(scatterLabel)).toBe(overlapping);
                 }
             );
+
+            // A: scatter declared before the bar, B: after, both move off; C: labels may overlap, so it stays over.
+            it('renders bar labels around labels that may overlap them', async () => {
+                await renderAndSnapshot({
+                    legend: { enabled: false },
+                    axes: barAxes,
+                    series: [
+                        scatterOverBarLabels(['A'], 's1'),
+                        barWithLabels(
+                            [
+                                { x: 'A', y: 5 },
+                                { x: 'B', y: 5 },
+                            ],
+                            false
+                        ),
+                        barWithLabels([{ x: 'C', y2: 5 }], true, 'y2'),
+                        scatterOverBarLabels(['B', 'C'], 's2'),
+                    ],
+                });
+            });
         });
     });
 
