@@ -7,11 +7,15 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
+    type ItemOutline,
+    type LabelObstacle,
     type Normalised,
     type NormalisedRadialColumnSeriesBaseOwnOptions,
     type PlacedLabel,
     type Point,
+    type PointLabelDatum,
     type PolarLabelDatum,
+    type PositionedCandidateResolver,
     type RadialColumnShape,
     type RequireOptional,
     type Sector,
@@ -22,15 +26,16 @@ import {
     minValue,
     normalizeAngle360,
     placedPolarLabel,
-    polarLabelData,
+    polarOutlineObstacle,
     withoutCasts,
     writePlacedPolarLabels,
     zeroLike,
 } from 'ag-charts-core';
-import type { NormalisedLineDash } from 'ag-charts-core';
+import type { NormalisedLineDash, RestingItemStyles } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
+import { radialLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
 
 const {
@@ -51,7 +56,6 @@ const {
     SeriesNodePickMode,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -471,6 +475,7 @@ export abstract class RadialColumnSeriesBase<
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -479,7 +484,10 @@ export abstract class RadialColumnSeriesBase<
                 const highlightState = this.getHighlightState(activeHighlight, isHighlight, nodeDatum.datumIndex);
                 const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                 const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
-                if (hasItemStylers) {
+                const restingStyle = selection.isGarbage(node) ? undefined : atRest?.of(nodeDatum);
+                if (restingStyle != null) {
+                    nodeDatum.style = restingStyle;
+                } else if (hasItemStylers) {
                     if (styleCache == null) {
                         nodeDatum.style = getItemStyle(
                             this,
@@ -587,15 +595,64 @@ export abstract class RadialColumnSeriesBase<
     }
 
     override getLabelData() {
-        const { label } = this.options;
+        const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
+        const { nodeData, centerX, centerY } = this;
+        const data: PointLabelDatum[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
+            if (datum.label == null) continue;
+            // Both shapes draw their stroke centred on the outline.
+            const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth, true);
+            const outline = this.itemOutline(datum, i);
+            data.push(radialLabelDatum(solve, datum.label, datum, outline, inset, centerX, centerY));
+        }
+        return data;
     }
+
+    getLabelObstacles(): LabelObstacle[] {
+        const { nodeData, id } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            obstacles.push(polarOutlineObstacle(this.itemOutline(nodeData[i], i), id, nodeData[i].datumIndex));
+        }
+        return obstacles;
+    }
+
+    override getLabelCandidateResolver(): PositionedCandidateResolver | undefined {
+        const { label } = this.options;
+        if (!label.enabled) return undefined;
+        return this.polarCandidateResolver(label, this.makeLabelFormatterParams());
+    }
+
+    /** The outline of the item `datum` draws, the series' `index`th, re-aimed in place. */
+    protected abstract itemOutline(datum: RadialColumnNodeDatum, index: number): ItemOutline;
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
         writePlacedPolarLabels(this.nodeData, placed);
         this.updateLabels();
+    }
+
+    protected override itemStyleResolver() {
+        const series = this;
+        return function columnStyleAtRest(datum: RadialColumnNodeDatum) {
+            const { datumIndex } = datum;
+            return getItemStyle(
+                series,
+                datum,
+                false,
+                series.getHighlightState(undefined, false, datumIndex),
+                series.getDataSelectionState(datumIndex),
+                series.getDataCandidacyState(datumIndex)
+            );
+        };
+    }
+
+    declare protected readonly restingStyles: RestingItemStyles<RadialColumnNodeDatum, RadialSeriesStyleResult>;
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     protected abstract getColumnTransitionFunctions(): {

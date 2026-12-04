@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { type LabelFit, type NormalisedTextOrSegments, fitLabelText, resolveLabelFit } from 'ag-charts-core';
+import {
+    type LabelFit,
+    type NormalisedTextOrSegments,
+    PolygonOutline,
+    fitLabelText,
+    resolveLabelFit,
+} from 'ag-charts-core';
 import type { TextWrap } from 'ag-charts-types';
 
 import { setupMockCanvas } from '../util/test/mockCanvas';
@@ -175,31 +181,6 @@ describe('buildBarLabelCandidates', () => {
         expect(outside.box.height).toBeCloseTo(50);
     });
 
-    it('holds a candidate shape clear of the box drawn around the glyph', () => {
-        // A shape reports the room the mark offers, which the drawn box eats into: a taper's full width at
-        // a band is not the text's to use when 6px of padding is drawn around it.
-        const shape = { spanAt: () => [-50, 50] as const, extentAbove: 50, extentBelow: 50 };
-        const label = makeLabel({ fill: 'red', padding: 6 });
-        const [inside] = build(['inside-center'], ['horizontal'], label, {
-            fitted: true,
-            shapeAt: () => shape,
-        });
-        expect(inside.fitTo?.shape?.spanAt(0, 10)).toEqual([-44, 44]);
-        expect(inside.fitTo?.shape?.extentAbove).toBe(44);
-    });
-
-    it('holds a candidate shape itemPadding clear of the item beyond the drawn box', () => {
-        const shape = { spanAt: () => [-50, 50] as const, extentAbove: 50, extentBelow: 50 };
-        const label = makeLabel({ fill: 'red', padding: 6 });
-        const [inside] = build(['inside-center'], ['horizontal'], label, {
-            fitted: true,
-            itemPadding: 3,
-            shapeAt: () => shape,
-        });
-        expect(inside.fitTo?.shape?.spanAt(0, 10)).toEqual([-41, 41]);
-        expect(inside.fitTo?.shape?.extentAbove).toBe(41);
-    });
-
     it.each([
         { placement: 'inside-center' as const, itemPadding: 6, expected: { width: 88, height: 28 } },
         // The anchored end keeps the larger of `spacing` (5) and `itemPadding`.
@@ -213,13 +194,15 @@ describe('buildBarLabelCandidates', () => {
         expect(inside.fitTo?.container).toEqual(c.expected);
     });
 
-    it('leaves a candidate shape as it is for a label with no box to draw', () => {
-        const shape = { spanAt: () => [-50, 50] as const, extentAbove: 50, extentBelow: 50 };
-        const [inside] = build(['inside-center'], ['horizontal'], makeLabel(), {
+    it('fits an inside candidate to the outline it is given, itemPadding inside it', () => {
+        const outline = new PolygonOutline();
+        const [inside, outside] = build(['inside-center', 'outside-end'], ['horizontal'], makeLabel(), {
             fitted: true,
-            shapeAt: () => shape,
+            itemPadding: 3,
+            outline,
         });
-        expect(inside.fitTo?.shape).toBe(shape);
+        expect(inside.fitTo).toMatchObject({ outline, inset: 3 });
+        expect(outside.fitTo?.outline).toBeUndefined();
     });
 
     it('emits no candidate when a hideable label has every placement rejected', () => {

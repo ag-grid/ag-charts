@@ -1,14 +1,15 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type DynamicContext,
+    ItemOutlines,
     type NormalisedNightingaleSeriesOwnOptions,
     Sector,
     SectorBox,
     SectorGlowRing,
+    SectorOutline,
     SeriesContentZIndexMap,
     SeriesZIndexMap,
     type ZIndex,
-    polarSectorObstacles,
 } from 'ag-charts-core';
 import type { Selection } from 'ag-charts-core';
 
@@ -95,17 +96,13 @@ export class NightingaleSeries extends RadialColumnSeriesBase<
         );
     }
 
-    getLabelObstacles() {
-        const sectors = this.nodeData.map((datum) => {
-            const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
-            return {
-                startAngle: datum.startAngle,
-                endAngle: datum.endAngle,
-                innerRadius: Math.min(clipInnerRadius, clipOuterRadius),
-                outerRadius: Math.max(clipInnerRadius, clipOuterRadius),
-            };
-        });
-        return polarSectorObstacles(sectors, this.centerX, this.centerY);
+    private readonly outlines = new ItemOutlines(() => new SectorOutline());
+
+    protected override itemOutline(datum: RadialColumnNodeDatum, index: number) {
+        const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
+        const { startAngle, endAngle } = datum;
+        const sector = { startAngle, endAngle, innerRadius: clipInnerRadius, outerRadius: clipOuterRadius };
+        return this.outlines.at(index).set(this.centerX, this.centerY, sector);
     }
 
     protected override getColumnTransitionFunctions() {

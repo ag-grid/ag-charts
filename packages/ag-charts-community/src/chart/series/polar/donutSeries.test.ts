@@ -1457,7 +1457,10 @@ describe('DonutSeries', () => {
         test('shrinks labels toward minimumFontSize until their lineHeight fits the wedge', async () => {
             const labels = await drawnLabels({ fontSize: 12, lineHeight: 60, minimumFontSize: 6 });
             expect(labels).toHaveLength(6);
-            expect(Math.max(...labels.map((node) => node.fontSize))).toBeLessThanOrEqual(8);
+            // The line height shrinks with the font, and only as far as each label's own wedge needs.
+            for (const node of labels) expect(node.lineHeight).toBeCloseTo(5 * node.fontSize);
+            expect(Math.min(...labels.map((node) => node.fontSize))).toBeLessThan(12);
+            expect(Math.max(...labels.map((node) => node.fontSize))).toBe(12);
         });
     });
 
@@ -1477,33 +1480,30 @@ describe('DonutSeries', () => {
             return nodes.find((node) => node.datum?.datumIndex === 0)!;
         };
 
-        it('places nothing for a label always drawn in the style it is fitted in', async () => {
-            const node = await sliverLabelNode({ fontSize: 12 });
+        it.each([
+            { case: 'plain text', sectorLabel: { fontSize: 12 } },
+            {
+                case: 'a label a highlight would redraw smaller',
+                sectorLabel: {
+                    fontSize: 12,
+                    itemStyler: ({ highlightState }: { highlightState?: string }) =>
+                        highlightState === 'highlighted-item' ? { fontSize: 4 } : {},
+                },
+            },
+            {
+                case: 'rich text',
+                sectorLabel: {
+                    fontSize: 12,
+                    formatter: () => [{ text: 'Sliver ' }, { text: 'label', fontSize: 10, fontWeight: 'bold' }],
+                },
+            },
+        ])('places nothing for $case', async ({ sectorLabel }) => {
+            const node = await sliverLabelNode(sectorLabel);
             expect(node.visible).toBe(false);
             expect(node.text).toBeUndefined();
         });
 
-        // The highlight redraws the label in its restyled font without a re-fit, so it needs the placement to judge.
-        it('places a label a state-dependent style may redraw smaller, for the visibility gate to judge', async () => {
-            const node = await sliverLabelNode({
-                fontSize: 12,
-                itemStyler: ({ highlightState }: { highlightState?: string }) =>
-                    highlightState === 'highlighted-item' ? { fontSize: 4 } : {},
-            });
-            expect(node.visible).toBe(false);
-            expect(node.text).toBe('Sliver label');
-        });
-
-        it('places nothing for rich text always drawn in the style it is fitted in', async () => {
-            const node = await sliverLabelNode({
-                fontSize: 12,
-                formatter: () => [{ text: 'Sliver ' }, { text: 'label', fontSize: 10, fontWeight: 'bold' }],
-            });
-            expect(node.visible).toBe(false);
-            expect(node.text).toBeUndefined();
-        });
-
-        // The four thinnest slivers lie flat at 3 o'clock, shorter than any line, so their labels are never laid out.
+        // The five thinnest slivers lie flat at 3 o'clock, shorter than any line, so their labels are never laid out.
         it('lays out no rich text label in the slivers too thin for any of its lines', async () => {
             chart = deproxy(
                 await createChart({
@@ -1540,12 +1540,12 @@ describe('DonutSeries', () => {
             const nodes = getSeriesSelectionNodes<Text<{ datumIndex: number }>>(chart, 'labelSelection');
             const placed = nodes.filter((node) => node.text != null).map((node) => node.datum?.datumIndex);
             const shown = nodes.filter((node) => node.visible).map((node) => node.datum?.datumIndex);
-            expect(placed).toEqual([0, 1, 2, 3, 4]);
-            expect(shown).toEqual([1, 2, 3]);
+            expect(placed).toEqual([0, 1, 2, 3]);
+            expect(shown).toEqual([0, 1, 2, 3]);
         });
 
-        // A 3° sliver holds no 12px line, but the label drawn 4px tall on highlight fits where the full fit put it.
-        it('shows a label once a highlight restyles it to fit a wedge that holds none of its lines as fitted', async () => {
+        // A 3° sliver holds no 12px line, and labels stay put on a state change, so restyling it smaller shows nothing.
+        it('keeps hidden a label a highlight restyles to fit a wedge that holds none of its lines', async () => {
             chart = deproxy(
                 await createChart({
                     data: [
@@ -1581,7 +1581,7 @@ describe('DonutSeries', () => {
             chart.ctx.highlightManager.updateHighlight(chart.id, sliver);
             await waitForChartStability(chart);
 
-            expect(sliverLabels()).toEqual([true]);
+            expect(sliverLabels()).toEqual([false]);
         });
     });
 
@@ -1763,7 +1763,7 @@ describe('DonutSeries', () => {
             await compare();
         });
 
-        test('centres a label too tall for its wedge where hanging it would hide it', async () => {
+        test('keeps a label too tall for the room about its anchor whole where its wedge holds it', async () => {
             chart = deproxy(
                 await createChart({
                     ...options,
@@ -1786,8 +1786,6 @@ describe('DonutSeries', () => {
             );
             const label = getVisibleLabelTextNodes(chart).find((node) => String(node.text).startsWith('One two'));
             expect(String(label?.text).replaceAll('\n', ' ')).toBe('One two three four five six seven eight nine ten');
-            // Centred on the wedge's widest band, through the series centre; hung, it would drop to its room's top.
-            expect(label!.y).toBeCloseTo(0, 3);
             await compare();
         });
     });

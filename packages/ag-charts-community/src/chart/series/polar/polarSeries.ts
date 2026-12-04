@@ -5,6 +5,7 @@ import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import type { AnimationValue } from '../../../motion/animation';
 import { resetMotion } from '../../../motion/resetMotion';
+import { type PlacementStyledLabel, createPolarCandidateResolver } from '../../labelUtil';
 import {
     DataModelSeries,
     type DataModelSeriesConstructorOpts,
@@ -201,6 +202,11 @@ export abstract class PolarSeries<
     }
 
     protected abstract nodeFactory(): TNode;
+
+    /** Fits `label` in the style its `itemStyler` resolves at rest; `undefined` when it has no `itemStyler`. */
+    protected polarCandidateResolver<TParams>(label: PlacementStyledLabel<TParams>, params: TParams) {
+        return createPolarCandidateResolver(this, label, params);
+    }
 
     protected labelFactory(): Text<TDatum> {
         const text = new Text<TDatum>();

@@ -12,6 +12,7 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     Group,
+    ItemOutlines,
     type LabelFit,
     type LabelObstacle,
     type NormalisedPyramidSeriesOwnOptions,
@@ -22,12 +23,15 @@ import {
     type Point,
     type PointLabelDatum,
     PointerEvents,
+    PolygonOutline,
+    type Position,
     type PositionedCandidateResolver,
     type RequireOptional,
     type RestingItemStyles,
     Selection,
     StateMachine,
     Text,
+    type TrapezoidBounds,
     type Writeable,
     applyBarLabelOrientation,
     applyPlacedBarLabelVisibility,
@@ -189,6 +193,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     );
     private readonly itemLabelGroup = this.contentGroup.appendChild(new Group({ name: 'itemLabelGroup' }));
     private readonly stageLabelGroup = this.contentGroup.appendChild(new Group({ name: 'stageLabelGroup' }));
+    private readonly labelOutlines = new ItemOutlines(() => new PolygonOutline());
 
     public datumSelection = Selection.select<FunnelConnector<PyramidNodeDatum>>(this.itemGroup, () =>
         this.nodeFactory()
@@ -615,6 +620,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         if (!label.enabled) return labelDatum;
 
         const itemInset = this.labelItemInset(labelDatum);
+        const outline = this.labelOutlines.at(datumIndex).set(trapezoidRings(trapezoid));
         const measured = measureLabelText(text, label);
         const spanOf = (size: { width: number; height: number }) => (trapezoid.vertical ? size.height : size.width);
         const buildCandidates = (index: number, rect: BoxBounds) =>
@@ -632,7 +638,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                 plotRegion: labelContext.plotRegion,
                 fitted: labelContext.labelFit != null,
                 itemPadding: itemInset,
-                shapeAt: (anchor) => trapezoidFitRegion(trapezoid, trapezoid.vertical ? anchor.y : anchor.x),
+                outline,
                 text,
             });
         // An inside label is bound by the stage width across the band its own text occupies; an outside one
@@ -1268,4 +1274,26 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     protected override hasItemStylers(): boolean {
         return this.isSelectionEnabled() || this.options.itemStyler != null || this.options.label.itemStyler != null;
     }
+}
+
+// The four corners of a stage, reused by every stage: an outline copies them in.
+const trapezoidRing: Position[] = [
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+];
+const trapezoidRingList = [trapezoidRing];
+
+function trapezoidRings(t: TrapezoidBounds): readonly (readonly Position[])[] {
+    const { spanLo, spanHi, extentLo, extentHi, crossCentre, vertical } = t;
+    const corner = (i: number, span: number, cross: number) => {
+        trapezoidRing[i][0] = vertical ? cross : span;
+        trapezoidRing[i][1] = vertical ? span : cross;
+    };
+    corner(0, spanLo, crossCentre - extentLo / 2);
+    corner(1, spanLo, crossCentre + extentLo / 2);
+    corner(2, spanHi, crossCentre + extentHi / 2);
+    corner(3, spanHi, crossCentre - extentHi / 2);
+    return trapezoidRingList;
 }

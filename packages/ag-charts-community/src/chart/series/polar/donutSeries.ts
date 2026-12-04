@@ -2,6 +2,7 @@ import type {
     DynamicContext,
     GradientParams,
     LabelFitDescriptor,
+    LabelObstacle,
     NormalisedCollisionFreeSeriesLabelOptions,
     NormalisedColorType,
     NormalisedDonutInnerLabelOptions,
@@ -12,10 +13,10 @@ import type {
     PlacedLabel,
     PointLabelDatum,
     PolarFitTarget,
+    PolarLabelCollision,
     PolarLabelDatum,
     PolarLabelStyle,
     RestingItemStyles,
-    SectorBoundaries,
 } from 'ag-charts-core';
 import {
     BBox,
@@ -26,6 +27,7 @@ import {
     Group,
     type Has,
     type InternalAgColorType,
+    ItemOutlines,
     Line,
     LinearScale,
     type Point,
@@ -35,13 +37,13 @@ import {
     Sector,
     type SectorCornerRadii,
     SectorGlowRing,
+    SectorOutline,
     Selection,
     SpatialIndex,
     Text,
     TranslatableGroup,
     type WrapOptions,
     addSectorDatum,
-    areLineBoxesInSector,
     boxCrossesSegment,
     boxOverlapsSector,
     canRenderTextOffscreen,
@@ -56,7 +58,6 @@ import {
     formatValue,
     gridCellSize,
     insetChord,
-    insetItemSector,
     insetItemSpan,
     isFullSweep,
     isGradientFill,
@@ -68,13 +69,12 @@ import {
     normalizeAngle360,
     placedPolarLabel,
     polarLabelDatum,
-    polarSectorObstacles,
+    polarOutlineObstacle,
     resolveAlwaysLabelFit,
     resolveLabelFit,
     sectorBox,
     sectorEdgeInset,
     sectorEdges,
-    sectorLabelPlacer,
     toNumber,
     toPlainText,
     toRadians,
@@ -1303,16 +1303,6 @@ export class DonutSeries extends PolarSeries<
         return this.restingStyles.labelInset(datum, itemPadding, cycledValue(strokes, datum.datumIndex), strokeWidth);
     }
 
-    /** The wedge a sector label is fitted to and shown in. */
-    private sectorLabelBounds(datum: PieDonutNodeDatum, innerRadius: number) {
-        const { startAngle, endAngle, outerRadius } = datum;
-        const radialEdgeInset = this.getSideInset(datum, 0);
-        return insetItemSector(
-            { startAngle, endAngle, innerRadius, outerRadius, radialEdgeInset },
-            this.sectorLabelInset(datum)
-        );
-    }
-
     // Only the sides face a neighbouring sector, and a lone sector's sides meet each other.
     private getSideInset({ startAngle, endAngle }: PieDonutNodeDatum, strokeInset: number) {
         return sectorEdgeInset(this.options.gap, strokeInset, !isFullSweep(startAngle, endAngle));
@@ -2284,9 +2274,10 @@ export class DonutSeries extends PolarSeries<
         label: PolarLabelDatum,
         style: PolarLabelStyle,
         fitTarget?: PolarFitTarget,
-        fit?: LabelFitDescriptor
+        fit?: LabelFitDescriptor,
+        collision?: PolarLabelCollision
     ) {
-        data.push(polarLabelDatum(label, style, this.centerX, this.centerY, undefined, fitTarget, fit));
+        data.push(polarLabelDatum(label, style, this.centerX, this.centerY, undefined, fitTarget, fit, collision));
         this.labelTargets.push({ label });
     }
 
@@ -2312,17 +2303,18 @@ export class DonutSeries extends PolarSeries<
 
         const { positionOffset, positionRatio } = sectorLabel;
         const policy = resolveAlwaysLabelFit(sectorLabel);
-        const boxedPolicy = { ...policy, boxed: true };
-        const unboxedPolicy = { ...policy, boxed: false };
+        // A wedge label is never drawn past its wedge, so text the wedge cannot hold is hidden rather than kept.
+        const wedgePolicy = resolveAlwaysLabelFit(sectorLabel, true);
+        const boxedPolicy = { ...wedgePolicy, boxed: true };
+        const unboxedPolicy = { ...wedgePolicy, boxed: false };
         // The wedge holds the drawn box, not the glyphs, so the region owes the box its own extent.
         const boxPadding = expandLabelBoxExtent(sectorLabel);
         const innerRadius = this.radiusScale.convert(0);
         const centred = innerRadius <= 0 && this.visibleSectorCount() === 1;
-        // Only an itemStyler restyles a label by highlight or selection state, which redraws it without a re-fit.
-        const drawnAsFitted = sectorLabel.itemStyler == null;
-        const { centerX, centerY } = this;
+        const { nodeData } = this;
 
-        for (const datum of this.nodeData) {
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
             const { outerRadius } = datum;
             if (datum.sectorLabel == null || outerRadius === 0) continue;
 
@@ -2337,10 +2329,9 @@ export class DonutSeries extends PolarSeries<
                 const holeExtent = insetItemSpan(2 * outerRadius, this.sectorLabelInset(datum)) * Math.SQRT1_2;
                 fitTarget = { container: { width: holeExtent, height: holeExtent } };
             } else {
-                const sector = this.sectorLabelBounds(datum, innerRadius);
-                const place = sectorLabelPlacer({ x, y }, sector, boxPadding, font, centerX, centerY, drawnAsFitted);
+                const outline = this.sectorOutline(datum, i);
                 fitPolicy = labelHasBox(font) ? boxedPolicy : unboxedPolicy;
-                fitTarget = { place };
+                fitTarget = { outline, inset: this.sectorLabelInset(datum) };
             }
 
             const label: PolarLabelDatum = {
@@ -2352,7 +2343,9 @@ export class DonutSeries extends PolarSeries<
             };
             sectorLabels.set(datum.datumIndex, label);
             const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boundByRegion: true };
-            this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit);
+            // A label its wedge cannot hold is dropped, never kept drawn past the wedge.
+            const collision = { alwaysShow: false, entityIndex: datum.datumIndex };
+            this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit, collision);
         }
     }
 
@@ -2402,11 +2395,50 @@ export class DonutSeries extends PolarSeries<
     }
 
     getLabelObstacles() {
-        const sectors: SectorBoundaries[] = [];
-        for (const { enabled, startAngle, endAngle, innerRadius, outerRadius } of this.nodeData) {
-            if (enabled && outerRadius > 0) sectors.push({ startAngle, endAngle, innerRadius, outerRadius });
+        const { nodeData, id } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
+            if (!datum.enabled || datum.outerRadius <= 0) continue;
+            obstacles.push(polarOutlineObstacle(this.sectorOutline(datum, i), id, datum.datumIndex));
         }
-        return polarSectorObstacles(sectors, this.centerX, this.centerY);
+        return obstacles;
+    }
+
+    private readonly sectorOutlines = new ItemOutlines(() => new SectorOutline());
+    // The outline a drawn label is held to, re-aimed per label, as a highlight selection has no pool index.
+    private readonly drawnOutline = new SectorOutline();
+    private readonly outlineSector = { startAngle: 0, endAngle: 0, innerRadius: 0, outerRadius: 0, radialEdgeInset: 0 };
+    private readonly drawnLineBox = { x: 0, y: 0, width: 0, height: 0 };
+
+    /** The outline of the wedge `datum` draws, the series' `index`th, re-aimed in place. */
+    private sectorOutline(datum: PieDonutNodeDatum, index: number) {
+        return this.aimSectorOutline(this.sectorOutlines.at(index), datum);
+    }
+
+    private aimSectorOutline(outline: SectorOutline, datum: PieDonutNodeDatum) {
+        const { outlineSector } = this;
+        outlineSector.startAngle = datum.startAngle;
+        outlineSector.endAngle = datum.endAngle;
+        outlineSector.innerRadius = datum.innerRadius;
+        outlineSector.outerRadius = datum.outerRadius;
+        outlineSector.radialEdgeInset = this.getSideInset(datum, 0);
+        return outline.set(this.centerX, this.centerY, outlineSector);
+    }
+
+    /** Whether the wedge holds each line of the drawn label, or a boxed label's whole box, as it was fitted to. */
+    private isDrawnInWedge(text: Text, datum: PieDonutNodeDatum) {
+        const outline = this.aimSectorOutline(this.drawnOutline, datum);
+        const inset = this.sectorLabelInset(datum);
+        const { drawnLineBox, centerX, centerY } = this;
+        for (const { x, y, width, height } of text.getDrawnBoxes()) {
+            drawnLineBox.x = x + centerX;
+            drawnLineBox.y = y + centerY;
+            drawnLineBox.width = width;
+            drawnLineBox.height = height;
+            if (!outline.contains(drawnLineBox, inset)) return false;
+        }
+        return true;
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[], seriesRect?: BBox) {
@@ -2427,7 +2459,6 @@ export class DonutSeries extends PolarSeries<
         const { options, sectorLabels } = this;
         const highlightedDatum = this.ctx.highlightManager?.getActiveHighlight();
         const seriesHighlighted = this.isSeriesHighlighted(highlightedDatum, legendItemValues);
-        const innerRadius = this.radiusScale.convert(0);
 
         const updateSelection = (selection: Selection<PieDonutNodeDatum, Text<PieDonutNodeDatum>>) =>
             selection.each((text, datum) => {
@@ -2446,13 +2477,12 @@ export class DonutSeries extends PolarSeries<
                     this.getHighlightStyle(isDatumHighlighted, datum.datumIndex, undefined, legendItemValues).opacity ??
                     1;
                 text.text = label.fittedText ?? label.text;
-                text.x = label.placedX ?? label.x;
-                text.y = label.placedY ?? label.y;
+                text.x = label.x + (label.offsetX ?? 0);
+                text.y = label.y + (label.offsetY ?? 0);
                 text.setFont(fontWithSize(style, label.fittedFontSize));
                 text.setAlign(label);
                 text.setBoxing(style);
-                // Each line answers for itself, or a boxed label's whole background, held to the wedge it was fitted to.
-                text.visible = areLineBoxesInSector(text.getDrawnBoxes(), this.sectorLabelBounds(datum, innerRadius));
+                text.visible = this.isDrawnInWedge(text, datum);
             });
 
         updateSelection(this.labelSelection);

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { trapezoidFitRegion } from './fitRegion';
 import {
     insetItemRect,
-    insetItemRegion,
     insetItemSector,
     insetItemSpan,
     itemContentInset,
@@ -90,23 +88,6 @@ describe('itemPadding', () => {
 
         it('is itemPadding alone for a label with no box', () => {
             expect(itemLabelClearance(2)).toEqual({ x: 2, y: 2 });
-        });
-    });
-
-    describe('insetItemRegion', () => {
-        const stage = { spanLo: 0, spanHi: 100, extentLo: 40, extentHi: 200, crossCentre: 0, vertical: true };
-        const region = trapezoidFitRegion(stage, 50);
-
-        it('narrows every band and shortens the extents by the clearance', () => {
-            const inset = insetItemRegion(region, { x: 4, y: 6 });
-            const [left, right] = region.spanAt(-16, 16);
-            expect(inset.spanAt(-10, 10)).toEqual([left + 4, right - 4]);
-            expect(inset.extentAbove).toBe(region.extentAbove - 6);
-            expect(inset.extentBelow).toBe(region.extentBelow - 6);
-        });
-
-        it('returns the region itself when there is no clearance', () => {
-            expect(insetItemRegion(region, { x: 0, y: 0 })).toBe(region);
         });
     });
 

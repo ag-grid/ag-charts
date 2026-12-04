@@ -28,7 +28,9 @@ import {
 } from './barLabelGeometry';
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
+import { ColumnOutline, type ItemOutline, SectorOutline } from './itemOutline';
 import {
+    type CandidateFitTarget,
     type CandidateLabelStyle,
     type CandidateStyleResolver,
     type LabelAvoidance,
@@ -50,8 +52,9 @@ import {
     stampRestingMarker,
     writeLabelBoxCentre,
 } from './labelPlacement';
-import type { LabelStack } from './labelStack';
+import { type LabelStack, fitLabelStack } from './labelStack';
 import { markerOutline, placeMarkerOutline } from './markerOutline';
+import { PolygonOutline } from './polygonOutline';
 import { getMinOuterRectSize } from './shapeUtil';
 import { SpatialIndex } from './spatialIndex';
 
@@ -2805,10 +2808,22 @@ describe('placeLabels rotated labels', () => {
     const bounds: BoxBounds = { x: 0, y: 0, width: 200, height: 200 };
     const FONT = { fontSize: 12, fontFamily: 'sans-serif' };
     const padding = { top: 0, right: 0, bottom: 0, left: 0 };
-    const unbounded: FitRegion = { spanAt: () => [-1000, 1000], extentAbove: Infinity, extentBelow: Infinity };
+    const unbounded = new PolygonOutline().set([
+        [
+            [-1000, -1000],
+            [1000, -1000],
+            [1000, 1000],
+            [-1000, 1000],
+        ],
+    ]);
 
-    /** A 50×20 'WWWWW' label rotated 45° about `(cx, cy)`, fitted to `shape` when one is given. */
-    const rotatedLabel = (cx: number, cy: number, shape?: FitRegion, orientedCollision?: boolean): PointLabelDatum => {
+    /** A 50×20 'WWWWW' label rotated 45° about `(cx, cy)`, fitted inside `outline` when one is given. */
+    const rotatedLabel = (
+        cx: number,
+        cy: number,
+        outline?: ItemOutline,
+        orientedCollision?: boolean
+    ): PointLabelDatum => {
         const footprint = (50 + 20) * Math.SQRT1_2;
         return {
             point: { x: cx, y: cy, size: 0 },
@@ -2821,21 +2836,21 @@ describe('placeLabels rotated labels', () => {
                     box: { x: cx - footprint / 2, y: cy - footprint / 2, width: footprint, height: footprint },
                     rotation: 45,
                     orientedCollision,
-                    fitTo: { shape, anchor: { x: cx, y: cy, textAlign: 'center', textBaseline: 'middle' }, padding },
+                    fitTo: { outline, anchor: { x: cx, y: cy, textAlign: 'center', textBaseline: 'middle' }, padding },
                 },
             ],
         };
     };
 
     // Side by side across their 20px height, 24px apart: the rotated boxes clear, their footprints overlap.
-    const place = (shape?: FitRegion, orientedCollision?: boolean) =>
+    const place = (outline?: ItemOutline, orientedCollision?: boolean) =>
         placeLabels(
             new Map([
-                ['a', seriesLabels([rotatedLabel(100, 100, shape, orientedCollision)])],
+                ['a', seriesLabels([rotatedLabel(100, 100, outline, orientedCollision)])],
                 [
                     'b',
                     seriesLabels(
-                        [rotatedLabel(100 - 24 * Math.SQRT1_2, 100 + 24 * Math.SQRT1_2, shape, orientedCollision)],
+                        [rotatedLabel(100 - 24 * Math.SQRT1_2, 100 + 24 * Math.SQRT1_2, outline, orientedCollision)],
                         {
                             alwaysShow: false,
                         }
@@ -2846,7 +2861,7 @@ describe('placeLabels rotated labels', () => {
             0
         ).get('b');
 
-    it('collides by the rotated box when fitted inside a shape', () => {
+    it('collides by the rotated box when fitted inside an outline', () => {
         expect(place(unbounded)).toHaveLength(1);
     });
 
@@ -2861,8 +2876,8 @@ describe('placeLabels rotated labels', () => {
     it('still collides when the rotated boxes overlap', () => {
         const placed = placeLabels(
             new Map([
-                ['a', seriesLabels([rotatedLabel(100, 100, unbounded)])],
-                ['b', seriesLabels([rotatedLabel(110, 110, unbounded)], { alwaysShow: false })],
+                ['a', seriesLabels([rotatedLabel(100, 100, undefined, true)])],
+                ['b', seriesLabels([rotatedLabel(110, 110, undefined, true)], { alwaysShow: false })],
             ]),
             bounds,
             0
@@ -2871,21 +2886,33 @@ describe('placeLabels rotated labels', () => {
     });
 });
 
-describe('placeLabels shape-fitted stacks', () => {
+describe('fitLabelStack in a shape', () => {
+    it('finds the largest size a shape holds when it holds only a middle band of sizes', () => {
+        const fit = {
+            text: 'AB',
+            policy: { overflowStrategy: 'ellipsis' as const, minimumFontSize: 8 },
+            font: { fontSize: 16, fontFamily: 'sans-serif' },
+        };
+        // Line heights of about 21.7px and 23.3px: only the 13px and 14px sizes.
+        const band: FitRegion = {
+            spanAt: (top, bottom) => (bottom - top >= 21 && bottom - top <= 24 ? [-500, 500] : [0, 0]),
+            extentAbove: Infinity,
+            extentBelow: Infinity,
+        };
+        expect(fitLabelStack({ blocks: [{ fit }], spacing: 0 }, undefined, band)?.blocks[0]?.fontSize).toBe(14);
+    });
+});
+
+describe('placeLabels outline-fitted stacks', () => {
     const bounds: BoxBounds = { x: 0, y: 0, width: 200, height: 200 };
     const padding = { top: 0, right: 0, bottom: 0, left: 0 };
     const anchor: OrientationAnchor = { x: 100, y: 100, textAlign: 'center', textBaseline: 'middle' };
-    const bandRegion = (fits: (height: number) => boolean): FitRegion => ({
-        spanAt: (top, bottom) => (fits(bottom - top) ? [-500, 500] : [0, 0]),
-        extentAbove: Infinity,
-        extentBelow: Infinity,
-    });
 
     const stackDatum = (
         text: string,
         fontSize: number,
         minimumFontSize: number,
-        shapes: FitRegion[],
+        outlines: ItemOutline[],
         neverDrop = false
     ): PointLabelDatum => {
         const fit = {
@@ -2902,9 +2929,9 @@ describe('placeLabels shape-fitted stacks', () => {
             anchor: undefined,
             placement: undefined,
             neverDrop,
-            positionedCandidates: shapes.map((shape) => ({
+            positionedCandidates: outlines.map((outline) => ({
                 box: { x: 95, y: 95, width: 10, height: 10 },
-                fitTo: { shape, anchor, padding },
+                fitTo: { outline, anchor, padding },
             })),
         };
     };
@@ -2912,15 +2939,16 @@ describe('placeLabels shape-fitted stacks', () => {
     const placeOne = (datum: PointLabelDatum) =>
         placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0).get('s')!;
 
-    it('finds the largest size a shape holds when it holds only a middle band of sizes', () => {
-        // Line heights of about 21.7px and 23.3px: only the 13px and 14px sizes.
-        const [placed] = placeOne(stackDatum('AB', 16, 8, [bandRegion((height) => height >= 21 && height <= 24)]));
-        expect(placed?.stack?.blocks[0]?.fontSize).toBe(14);
-    });
-
-    it('prefers a truncated fit to an always-shown overflow from a shape with no room', () => {
-        const narrow: FitRegion = { spanAt: () => [-25, 25], extentAbove: Infinity, extentBelow: Infinity };
-        const datum = stackDatum('ABCDEFGHIJ', 12, 12, [narrow, bandRegion(() => false)], true);
+    it('prefers a truncated fit to an always-shown overflow from an outline with no room', () => {
+        const narrow = new PolygonOutline().set([
+            [
+                [75, 0],
+                [125, 0],
+                [125, 200],
+                [75, 200],
+            ],
+        ]);
+        const datum = stackDatum('ABCDEFGHIJ', 12, 12, [narrow, new PolygonOutline()], true);
         const [placed] = placeOne(datum);
         expect(placed?.candidate).toBe(datum.positionedCandidates![0]);
     });
@@ -3336,43 +3364,6 @@ describe('placeLabels per-candidate fit', () => {
             expect(placed.y).toBe(140);
         });
 
-        it("draws a placer's text where it says, after one that turned its candidate away", () => {
-            const box = { x: 25, y: 40, width: 50, height: 20 };
-            const placed = placeLabels(
-                new Map([
-                    [
-                        's',
-                        seriesLabels([
-                            buildBarPositionedLabelDatum(
-                                TEXT,
-                                50,
-                                20,
-                                [
-                                    { box, unbounded: true, fitTo: { anchor, padding, place: () => undefined } },
-                                    {
-                                        box,
-                                        unbounded: true,
-                                        fitTo: { anchor, padding, place: () => ({ text: 'WW…', x: 60, y: 70 }) },
-                                    },
-                                ],
-                                target(),
-                                { x: 20, y: 20, width: 60, height: 60 },
-                                true,
-                                {},
-                                0,
-                                { text: TEXT, policy: { overflowStrategy: 'ellipsis' }, font: FONT }
-                            ),
-                        ]),
-                    ],
-                ]),
-                bounds,
-                0
-            ).get('s')![0];
-            expect(placed.text).toBe('WW…');
-            expect([placed.offsetX, placed.offsetY]).toEqual([10, 20]);
-            expect([placed.x + placed.width / 2, placed.y + placed.height / 2]).toEqual([60, 70]);
-        });
-
         it('shrinks a floating candidate to the room a neighbouring label leaves', () => {
             // The fallback candidate offers no container, so only an obstacle can bound its text. Shrinking
             // clear of the neighbour costs it one character, where truncating into the first candidate's
@@ -3409,6 +3400,72 @@ describe('placeLabels per-candidate fit', () => {
             expect(placed.text).toBe('WWW…');
             expect(placed.width).toBe(40);
             expect(placed.y).toBe(140);
+        });
+
+        /** A one-candidate 'WW WW' label in a 60px container, with a label reaching 10px into its right. */
+        const placeBlocked = (
+            fitTo: Partial<CandidateFitTarget>,
+            blocker: LabelObstacle = { kind: 'rect', box: { x: 65, y: 40, width: 40, height: 20 }, category: 'label' }
+        ) => {
+            const text = 'WW WW';
+            const box = { x: 25, y: 40, width: 50, height: 20 };
+            const region = { x: 0, y: 0, width: 100, height: 100 };
+            // Clear of the blocker, so the label's own item does not excuse it.
+            const ownBox = { x: 25, y: 40, width: 30, height: 20 };
+            const candidate = {
+                box,
+                region,
+                fitTo: { container: { width: 60, height: 60 }, anchor, padding, ...fitTo },
+            };
+            const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis' } as const;
+            const datum = buildBarPositionedLabelDatum(text, 50, 20, [candidate], target(), ownBox, false, {}, 0, {
+                text,
+                policy,
+                font: FONT,
+            });
+            return placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0, [blocker]).get('s')![0];
+        };
+
+        it.each([
+            { name: 'its container', outline: undefined, expected: { text: 'WW\nWW', height: 40 } },
+            {
+                name: 'its outline',
+                outline: new PolygonOutline().set([
+                    [
+                        [20, 40],
+                        [80, 40],
+                        [80, 60],
+                        [20, 60],
+                    ],
+                ]),
+                expected: { text: 'WW…', height: 20 },
+            },
+        ])('re-fits a candidate shrinking clear of a neighbour within $name', ({ outline, expected }) => {
+            expect(placeBlocked({ outline })).toMatchObject(expected);
+        });
+
+        it('keeps a boxless block wrapped to a tapering outline where each of its lines fits', () => {
+            // The two lines fit the rows of the taper they sit in, though the box round both reaches past its top.
+            const text = 'WW WWWW';
+            const triangle = new PolygonOutline().set([
+                [
+                    [50, 0],
+                    [100, 100],
+                    [0, 100],
+                ],
+            ]);
+            const candidate = {
+                box: { x: 15, y: 40, width: 70, height: 20 },
+                fitTo: { anchor, padding, outline: triangle },
+            };
+            const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis' } as const;
+            const datum = buildBarPositionedLabelDatum(text, 70, 20, [candidate], target(), undefined, false, {}, 0, {
+                text,
+                policy,
+                font: FONT,
+            });
+            const placed = placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0).get('s')![0];
+            expect(placed).toMatchObject({ text: 'WW\nWWWW', x: 30, y: 30, width: 40, height: 40 });
         });
 
         it.each([undefined, 30])(
@@ -3690,6 +3747,63 @@ describe('placeLabels obstacle-driven shrink', () => {
         };
         // Its box intrudes 20px into the label and would leave 'WW…'; the diamond is 10px wide at the label's
         // bottom edge, so it reaches only 10px in.
+        expect(placeOne(shrinkableLabel(), [diamond]).text).toBe('WWW…');
+    });
+
+    it('measures an item outline at its true width across the label, not by its bounds', () => {
+        // A 30px square turned 45°, as the oriented rect.
+        const turn = Math.PI / 4;
+        const cx = TOP_BOX.x + TOP_BOX.width + 10 - 15 * Math.cos(turn);
+        const cy = TOP_BOX.y + TOP_BOX.height + 10 - 15 * Math.sin(turn);
+        const diamond = new ColumnOutline().set(cx, cy, turn, turn, 30, 0, 30, 0, 30, false);
+        const obstacle: LabelObstacle = { kind: 'outline', box: diamond.bounds, outline: diamond, category: 'label' };
+        const byBounds: LabelObstacle = { kind: 'rect', box: diamond.bounds, category: 'label' };
+        expect(placeOne(shrinkableLabel(), [byBounds]).text).toBe('WW…');
+        expect(placeOne(shrinkableLabel(), [obstacle]).text).toBe('WWW…');
+    });
+
+    it('measures a custom obstacle by its own overlap test, not by its box', () => {
+        const reach = TOP_BOX.x + TOP_BOX.width - 9;
+        // Its box covers the whole label, which no retreat could clear; its outline reaches only 9px in.
+        const wedge: LabelObstacle = {
+            kind: 'custom',
+            box: { x: 0, y: 0, width: 400, height: 400 },
+            overlaps: (box) => box.x + box.width > reach && boxCollides(TOP_BOX, box.x, box.y, box.width, box.height),
+            category: 'label',
+        };
+        expect(placeOne(shrinkableLabel(), [wedge]).text).toBe('WWW…');
+    });
+
+    // A label inside its own sector or column overlaps that item's outline wherever it sits, so only another
+    // item's outline is in its way.
+    it.each([
+        { owner: 'its own item', entityIndex: 0, text: TEXT },
+        { owner: 'another item', entityIndex: 1, text: undefined },
+    ])('avoids an outlined shape only when it belongs to $owner', ({ entityIndex, text }) => {
+        const sector: LabelObstacle = {
+            kind: 'custom',
+            box: { x: 0, y: 0, width: 400, height: 400 },
+            overlaps: () => true,
+            category: 'shape',
+            sourceId: 's',
+            entityIndex,
+        };
+        const placed = placeOne(shrinkableLabel({ avoid: { shape: true }, entityIndex: 0 }), [sector]);
+        expect(placed?.text).toBe(text);
+    });
+
+    it('measures an oriented rect at its true width across the label, not by its box', () => {
+        const cx = TOP_BOX.x + TOP_BOX.width + 10;
+        const cy = TOP_BOX.y + TOP_BOX.height + 10;
+        const halfSide = 30 / Math.SQRT2;
+        const diamond: LabelObstacle = {
+            kind: 'orientedRect',
+            rect: { cx, cy, halfWidth: halfSide, halfHeight: halfSide, cos: Math.SQRT1_2, sin: Math.SQRT1_2 },
+            box: { x: cx - 30, y: cy - 30, width: 60, height: 60 },
+            category: 'label',
+        };
+        // Its box intrudes 20px into the label and would leave 'WW…'; the rotated square is 10px in at the
+        // label's bottom edge.
         expect(placeOne(shrinkableLabel(), [diamond]).text).toBe('WWW…');
     });
 
@@ -5414,6 +5528,15 @@ describe('placeLabels solve references', () => {
 
     const boundsOf = (track: Track) => track('bounds', { x: 0, y: 0, width: 400, height: 400 });
     const wideShape = (): FitRegion => ({ spanAt: () => [-500, 500], extentAbove: Infinity, extentBelow: Infinity });
+    const wideOutline = () =>
+        new PolygonOutline().set([
+            [
+                [-1000, -1000],
+                [2000, -1000],
+                [2000, 2000],
+                [-1000, 2000],
+            ],
+        ]);
     // Covers every candidate around the centre, so a label it blocks walks its shrink ladder before it settles.
     const wall = (track: Track): LabelObstacle =>
         track('obstacle', {
@@ -5527,7 +5650,7 @@ describe('placeLabels solve references', () => {
             region: track('candidate region', { x: 0, y: 0, width: 400, height: 400 }),
             fitTo: track('fit target', {
                 container: { width: 60, height: 30 },
-                shape: track('candidate shape', wideShape()),
+                outline: track('candidate outline', wideOutline()),
                 anchor: CENTRE,
                 padding: NO_PADDING,
             }),
@@ -5566,7 +5689,7 @@ describe('placeLabels solve references', () => {
                 positionedCandidates: [
                     {
                         box: { x: 175, y: 190, width: 50, height: 20 },
-                        fitTo: { shape: track('stack shape', wideShape()), anchor: CENTRE, padding: NO_PADDING },
+                        fitTo: { outline: track('stack outline', wideOutline()), anchor: CENTRE, padding: NO_PADDING },
                     },
                 ],
                 neverDrop: true,
@@ -5769,5 +5892,133 @@ describe('placeLabels marker outlines', () => {
         stampRestingMarker(datum, { size, shape }, 'pin', true);
         expect(datum.markerShape).toBe('pin');
         expect(datum.anchor).toBe(markerShapeAnchor('pin'));
+    });
+});
+
+describe('placeLabels outline candidates', () => {
+    const bounds: BoxBounds = { x: 0, y: 0, width: 400, height: 400 };
+    const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+    const FONT = { fontSize: 12, fontFamily: 'sans-serif' };
+    const UP = -Math.PI / 2;
+
+    /** A column pointing straight up from `(cx, cy)`, `width` across and running from `inner` to `outer` above it. */
+    const upright = (cx: number, cy: number, width: number, inner: number, outer: number) =>
+        new ColumnOutline().set(cx, cy, UP - 0.01, UP + 0.01, width, inner, outer, 0, 1000);
+
+    // 60px across, from y = 50 to y = 250.
+    const item = upright(100, 300, 60, 50, 250);
+
+    const outlineDatum = (text: string, x: number, y: number, outline: ItemOutline): PointLabelDatum => {
+        const width = text.length * 10;
+        return {
+            point: { x, y, size: 0 },
+            label: { text, width, height: 20 },
+            fit: { text, policy: { overflowStrategy: 'ellipsis' }, font: FONT },
+            anchor: undefined,
+            placement: undefined,
+            entityIndex: 0,
+            positionedCandidates: [
+                {
+                    box: { x: x - width / 2, y: y - 10, width, height: 20 },
+                    unbounded: true,
+                    fitTo: { anchor: { x, y, textAlign: 'center', textBaseline: 'middle' }, padding, outline },
+                },
+            ],
+        };
+    };
+
+    const placeOne = (datum: PointLabelDatum, obstacles: LabelObstacle[] = []) =>
+        placeLabels(new Map([['s', seriesLabels([datum], { alwaysShow: false })]]), bounds, 0, obstacles).get('s')!;
+
+    const outlineObstacle = (outline: ItemOutline, sourceId: string, entityIndex: number): LabelObstacle => ({
+        kind: 'outline',
+        box: outline.bounds,
+        outline,
+        category: 'shape',
+        sourceId,
+        entityIndex,
+    });
+
+    it('fits the text to the room its item has at the anchor', () => {
+        const [placed] = placeOne(outlineDatum('WWWWWWWWWW', 100, 150, item));
+        expect(placed.text).toBe('WWWWW…');
+        expect(placed.x).toBeGreaterThanOrEqual(70);
+        expect(placed.x + placed.width).toBeLessThanOrEqual(130);
+    });
+
+    it('moves the whole text to the clear spot in its item nearest the anchor', () => {
+        const blocker: LabelObstacle = { kind: 'rect', box: { x: 85, y: 140, width: 30, height: 20 } };
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [blocker]);
+        expect(placed).toMatchObject({ text: 'WWW', x: 85, y: 120, offsetX: 0, offsetY: -20 });
+    });
+
+    it('moves no more of the text than its maxWidth allows', () => {
+        const blocker: LabelObstacle = { kind: 'rect', box: { x: 85, y: 140, width: 30, height: 20 } };
+        const datum = outlineDatum('WWW', 100, 150, item);
+        const policy = { overflowStrategy: 'ellipsis', maxWidth: 20 } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } }, [blocker]);
+        expect(placed.width).toBeLessThanOrEqual(20);
+    });
+
+    it('moves a box its item does not hold inside it', () => {
+        const [placed] = placeOne(outlineDatum('WW', 100, 55, item));
+        expect(placed).toMatchObject({ text: 'WW', y: 50, offsetY: 5 });
+    });
+
+    it('is never blocked by its own item', () => {
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [outlineObstacle(item, 's', 0)]);
+        expect(placed).toMatchObject({ text: 'WWW', offsetX: 0, offsetY: 0 });
+    });
+
+    it('collides with another item by its drawn shape, not its bounds', () => {
+        // A column leaning across the label's bounds, whose drawn shape passes to one side of it.
+        const leaning = new ColumnOutline().set(100, 300, -1.88, -1.78, 10, 50, 250, 0, 1000);
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [outlineObstacle(leaning, 'other', 0)]);
+        expect(boxCollides(leaning.bounds, placed.x, placed.y, placed.width, placed.height)).toBe(true);
+        expect(placed).toMatchObject({ offsetX: 0, offsetY: 0 });
+    });
+
+    it('fits a boxed block to the narrowest band it spans, so the box it draws fits too', () => {
+        // Each line fits the band it sits in, but the box round the block reaches past the disc unless every
+        // line is held to the block's narrowest band, as only that whole block fits.
+        const disc = new SectorOutline().set(200, 200, {
+            startAngle: 0,
+            endAngle: 2 * Math.PI,
+            innerRadius: 0,
+            outerRadius: 42,
+        });
+        const datum = outlineDatum('WW WWWWW WW', 200, 200, disc);
+        const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis', boxed: true } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } });
+        expect(placed.text).toBe('WW\nWWWWW\nWW');
+        expect(disc.contains(placed, 0)).toBe(true);
+    });
+
+    // 30px across, from y = 50 to y = 250.
+    const narrow = upright(100, 300, 30, 50, 250);
+
+    it('moves the wrapped text whole to the spot in its item nearest the anchor that holds it', () => {
+        // Too narrow for 'WW WW' on one line anywhere, and 5px from the end at the anchor, too short for any line.
+        const datum = outlineDatum('WW WW', 100, 245, narrow);
+        const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis' } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } });
+        expect(placed).toMatchObject({ text: 'WW\nWW', y: 200, height: 40, offsetX: 0, offsetY: -25 });
+        expect(narrow.contains(placed, 0)).toBe(true);
+    });
+
+    it('keeps preserved text its item holds nowhere, overflowing the item but clear of other items', () => {
+        const datum = outlineDatum('WWWWWW', 100, 150, narrow);
+        const preserved = { ...datum, fit: { ...datum.fit!, policy: {} } };
+        expect(placeOne(preserved)).toMatchObject([{ text: 'WWWWWW', x: 70, width: 60, offsetY: 0 }]);
+        const beside = upright(125, 300, 20, 50, 250);
+        expect(placeOne(preserved, [outlineObstacle(beside, 'other', 0)])).toEqual([]);
+    });
+
+    it('gives up text to clear another item it cannot move away from', () => {
+        // A strip covering the right of the item along its whole height.
+        const strip = upright(130, 400, 20, 100, 400);
+        const [placed] = placeOne(outlineDatum('WWWWWW', 100, 150, item), [outlineObstacle(strip, 'other', 0)]);
+        expect(placed.text).toMatch(/…$/);
+        expect(placed.x + placed.width).toBeLessThanOrEqual(120);
     });
 });

@@ -9,14 +9,12 @@ import type {
     ItemLabelClearance,
     LabelAvoidance,
     LabelFit,
-    LabelFitDescriptor,
     Node,
     NormalisedMapShapeSeriesLabelOptions,
     NormalisedMapShapeSeriesOwnOptions,
     NormalisedMapShapeSeriesStyle,
     NormalisedTextOrSegments,
     Path,
-    PlacedFit,
     PlacedLabel,
     Point,
     PointLabelDatum,
@@ -27,27 +25,23 @@ import type {
 import {
     ColorScale,
     Group,
+    ItemOutlines,
     PointerEvents,
+    PolygonOutline,
     Selection,
     Text,
     configureColorScale,
     datumKeyReader,
     findDiscreteColorBinLabel,
-    fitLabelTextToRegionAutoSize,
     formatValue,
-    hasRealChars,
-    insetItemRegion,
     isArray,
     itemLabelClearance,
     itemLabelInset,
-    keptCharacters,
     lineHeightAtSize,
     measureLabelText,
     measureTextSegments,
     mergeDefaults,
     resolveLabelFit,
-    toPlainText,
-    withFitRegion,
     withoutCasts,
 } from 'ag-charts-core';
 import type {
@@ -65,7 +59,7 @@ import { findFocusedGeoGeometry } from '../map-util/mapUtil';
 import { MapZIndexMap } from '../map-util/mapZIndexMap';
 import { polygonMarkerCenter } from '../map-util/markerUtil';
 import { MercatorScale } from '../map-util/mercatorScale';
-import { polygonFitRegion, preferredLabelCenter } from '../map-util/polygonLabelUtil';
+import { preferredLabelCenter } from '../map-util/polygonLabelUtil';
 import { polygonCentroid } from '../map-util/polygonUtil';
 import { getTopologyShapeFillBBox } from '../map-util/shapeFillBBox';
 import { TopologySeries } from '../map-util/topologySeries';
@@ -124,8 +118,6 @@ interface MapShapeLabelTarget {
     readonly datum: unknown;
     readonly colorValue: number | undefined;
     readonly idValue: string;
-    /** Solves that other sources trigger reuse the last fit while the inputs match. */
-    lastFit?: { readonly input: LabelFitDescriptor; readonly placed: PlacedFit | undefined };
 }
 
 interface MapShapePlacedLabelDatum extends PointLabelDatum {
@@ -162,15 +154,14 @@ interface LabelLayout {
     /** Centre of the widest rect with the single-line text's own aspect ratio. */
     x: number;
     y: number;
-    /** Centre of a squarer rect for wrapped text, as the single-line one may hug a strip. `null` once found wanting. */
-    wrapAnchor?: { x: number; y: number } | null;
+    /** The shape's centroid, which the label is anchored on instead when the shape holds it. */
     centroid: Position | undefined;
 }
 
-/** Bisection steps from the anchor towards the centroid when the label does not fit at the centroid itself. */
-const CENTRING_STEPS = 3;
-
 /** What one render's label fitting shares across every shape. */
+// A centroid as an empty box, to ask an outline whether it holds the point.
+const centroidBox = { x: 0, y: 0, width: 0, height: 0 };
+
 interface LabelFitting {
     fit: LabelFit;
     font: FontOptions;
@@ -432,53 +423,8 @@ export class MapShapeSeries
         if (labelPlacement == null) return;
 
         const { x, y } = labelPlacement;
-
         const centroid = polygonCentroid(fixedPolygon[0]);
         return { geometry, labelText, aspectRatio, fixedPolygon, x, y, centroid };
-    }
-
-    private getWrapAnchor(labelLayout: LabelLayout) {
-        if (labelLayout.wrapAnchor === undefined) {
-            const aspectRatio = Math.max(1, Math.sqrt(labelLayout.aspectRatio));
-            const found = preferredLabelCenter(labelLayout.fixedPolygon, { aspectRatio, precision: 1e-3 });
-            labelLayout.wrapAnchor = found == null ? null : { x: found.x, y: found.y };
-        }
-        return labelLayout.wrapAnchor;
-    }
-
-    // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
-    // keeps the single-line anchor; anything else is also tried at the squarer one and the fuller result wins.
-    // The winner then moves as near the centroid as it can while still fitting as well.
-    private placeLabel(
-        { layout: labelLayout, polygon }: MapShapeLabelTarget,
-        { text: labelText, policy: fit, font }: LabelFitDescriptor,
-        inset: LabelFitting['inset']
-    ): PlacedFit | undefined {
-        const { scale } = this;
-        if (scale == null) return;
-
-        const fitAt = (fixedX: number, fixedY: number) => {
-            const [x, y] = scale.convert(fixedScale.invert([fixedX, fixedY]));
-            const region = insetItemRegion(polygonFitRegion(polygon, x, y), inset);
-            const fitted = fitLabelTextToRegionAutoSize(labelText, withFitRegion(fit, region), font);
-            const kept = keptCharacters(fitted.text);
-            return { fixedX, fixedY, x: x + fitted.offsetX, y: y + fitted.offsetY, fitted, kept };
-        };
-
-        let placed = fitAt(labelLayout.x, labelLayout.y);
-        const wholeSingleLine =
-            placed.kept >= keptCharacters(labelText) && !toPlainText(placed.fitted.text).includes('\n');
-        if (!wholeSingleLine) {
-            const wrapAnchor = this.getWrapAnchor(labelLayout);
-            const wrapped = wrapAnchor == null ? undefined : fitAt(wrapAnchor.x, wrapAnchor.y);
-            if (wrapped != null && wrapped.kept >= placed.kept) {
-                placed = wrapped;
-            }
-        }
-        if (!hasRealChars(placed.fitted.text)) return;
-        placed = centreLabel(placed, labelLayout.centroid, fitAt, font.fontSize);
-
-        return { text: placed.fitted.text, x: placed.x, y: placed.y, fontSize: placed.fitted.fontSize };
     }
 
     private resolveColumn<T>(
@@ -619,14 +565,21 @@ export class MapShapeSeries
         const { fit: policy, font } = labelFitting;
         const padding = expandLabelBoxExtent(this.options.label);
         const data: MapShapePlacedLabelDatum[] = [];
+        let outlineCount = 0;
         for (const target of labelTargets) {
             const text = target.layout.labelText;
-            const [x, y] = scale.convert(fixedScale.invert([target.layout.x, target.layout.y]));
+            const outline = this.labelOutlines.at(outlineCount++).set(target.polygon);
+            const [x, y] = this.labelAnchor(target.layout, outline);
             const measured = measureLabelText(text, font);
             const width = measured.width + padding.left + padding.right;
             const height = measured.height + padding.top + padding.bottom;
             const anchor = { x, y, textAlign: 'center', textBaseline: 'middle' } as const;
-            const inset = this.labelItemClearance(target, labelFitting, padding);
+            const clearance = this.labelItemClearance(target, labelFitting, padding);
+            // The engine holds the label box clear of the edge by its padding; the outline is inset by the rest.
+            const inset = Math.min(
+                clearance.x - Math.max(padding.left, padding.right),
+                clearance.y - Math.max(padding.top, padding.bottom)
+            );
             data.push({
                 point: { x, y, size: 0 },
                 label: { text, width, height },
@@ -640,13 +593,31 @@ export class MapShapeSeries
                     {
                         box: { x: x - width / 2, y: y - height / 2, width, height },
                         unbounded: true,
-                        fitTo: { anchor, padding, place: (fit) => this.fitLabel(target, fit, inset) },
+                        fitTo: { anchor, padding, outline, inset },
                     },
                 ],
                 target,
             });
         }
         return data;
+    }
+
+    // The outline each shape's label is fitted to, one per label target of the current solve.
+    private readonly labelOutlines = new ItemOutlines(() => new PolygonOutline());
+
+    /**
+     * Where a shape's label is anchored: its centroid where the shape holds it, so the label sits as near the
+     * middle as it fits, else the centre of the widest rect for its text.
+     */
+    private labelAnchor({ x, y, centroid }: LabelLayout, outline: PolygonOutline): Position {
+        const { scale } = this;
+        if (centroid != null) {
+            const at = scale!.convert(fixedScale.invert(centroid));
+            centroidBox.x = at[0];
+            centroidBox.y = at[1];
+            if (outline.contains(centroidBox, 0)) return at;
+        }
+        return scale!.convert(fixedScale.invert([x, y]));
     }
 
     /** The clearance `target`'s label keeps from its shape's edge at rest; the series' unless a styler restyles shapes. */
@@ -659,20 +630,6 @@ export class MapShapeSeries
         if (!restingStyles.enabled) return fitting.inset;
         const { itemPadding, stroke, strokeWidth } = this.options;
         return itemLabelClearance(restingStyles.labelInset(target, itemPadding, stroke, strokeWidth, true), boxPadding);
-    }
-
-    private fitLabel(target: MapShapeLabelTarget, fit: LabelFitDescriptor, inset: LabelFitting['inset']) {
-        const { lastFit } = target;
-        if (
-            lastFit?.input.text === fit.text &&
-            lastFit.input.policy === fit.policy &&
-            lastFit.input.font === fit.font
-        ) {
-            return lastFit.placed;
-        }
-        const placed = this.placeLabel(target, fit, inset);
-        target.lastFit = { input: fit, placed };
-        return placed;
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
@@ -1227,47 +1184,4 @@ export class MapShapeSeries
     protected override hasItemStylers(): boolean {
         return this.isSelectionEnabled() || this.options.itemStyler != null || this.options.label.itemStyler != null;
     }
-}
-
-interface FitAttempt {
-    fixedX: number;
-    fixedY: number;
-    fitted: { text: NormalisedTextOrSegments; fontSize?: number };
-    kept: number;
-}
-
-function lineCount(placed: FitAttempt) {
-    return toPlainText(placed.fitted.text).split('\n').length;
-}
-
-function centreLabel<T extends FitAttempt>(
-    placed: T,
-    centroid: Position | undefined,
-    fitAt: (fixedX: number, fixedY: number) => T,
-    fontSize: number
-): T {
-    if (centroid == null) return placed;
-    const fitsAsWell = (candidate: T) =>
-        candidate.kept >= placed.kept &&
-        (candidate.fitted.fontSize ?? fontSize) >= (placed.fitted.fontSize ?? fontSize) &&
-        lineCount(candidate) <= lineCount(placed);
-
-    const [cx, cy] = centroid;
-    const atCentroid = fitAt(cx, cy);
-    if (fitsAsWell(atCentroid)) return atCentroid;
-
-    let best = placed;
-    let fromCentroid = 0;
-    let fromAnchor = 1;
-    for (let step = 0; step < CENTRING_STEPS; step += 1) {
-        const t = (fromCentroid + fromAnchor) / 2;
-        const candidate = fitAt(cx + (placed.fixedX - cx) * t, cy + (placed.fixedY - cy) * t);
-        if (fitsAsWell(candidate)) {
-            best = candidate;
-            fromAnchor = t;
-        } else {
-            fromCentroid = t;
-        }
-    }
-    return best;
 }

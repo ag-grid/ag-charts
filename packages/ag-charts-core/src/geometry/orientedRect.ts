@@ -1,4 +1,5 @@
 import type { BoxBounds } from './boxBounds';
+import { type AxisSpan, addEdgeSpans, resetSpans } from './polygonSpans';
 
 /** A rectangle rotated about its centre: `cos`/`sin` give the direction of its width axis. */
 export interface OrientedRect {
@@ -68,4 +69,26 @@ export function orientedRectOverlapsCircle(r: OrientedRect, cx: number, cy: numb
     const nearestAlong = Math.max(-r.halfWidth, Math.min(r.halfWidth, along));
     const nearestAcross = Math.max(-r.halfHeight, Math.min(r.halfHeight, across));
     return (along - nearestAlong) ** 2 + (across - nearestAcross) ** 2 < radius * radius;
+}
+
+/** The rectangle's extent along each axis across a box's span on the other, as {@link addEdgeSpans} measures it. */
+export function orientedRectSpans(
+    outX: AxisSpan,
+    outY: AxisSpan,
+    rect: OrientedRect,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number
+): void {
+    const { cx, cy, halfWidth, halfHeight, cos, sin } = rect;
+    const wx = halfWidth * cos;
+    const wy = halfWidth * sin;
+    const hx = -halfHeight * sin;
+    const hy = halfHeight * cos;
+    resetSpans(outX, outY);
+    addEdgeSpans(outX, outY, cx - wx - hx, cy - wy - hy, cx + wx - hx, cy + wy - hy, left, top, right, bottom);
+    addEdgeSpans(outX, outY, cx + wx - hx, cy + wy - hy, cx + wx + hx, cy + wy + hy, left, top, right, bottom);
+    addEdgeSpans(outX, outY, cx + wx + hx, cy + wy + hy, cx - wx + hx, cy - wy + hy, left, top, right, bottom);
+    addEdgeSpans(outX, outY, cx - wx + hx, cy - wy + hy, cx - wx - hx, cy - wy - hy, left, top, right, bottom);
 }

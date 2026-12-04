@@ -1,5 +1,5 @@
-import { isNumberEqual } from '../../data/numbers';
 import { angleBetween, normalizeAngle360 } from '../../geometry/angle';
+import { type RadialColumnBevel, radialColumnBevel } from '../../geometry/itemOutline';
 import { SceneChangeDetection } from '../../rendering/changeDetectable';
 import { BBox } from '../bbox';
 import { Path } from './path';
@@ -26,6 +26,8 @@ interface BevelGeometry {
     bottom: number;
     rotation: number;
 }
+
+const bevel: RadialColumnBevel = { innerArc: false, outer: 'none' };
 
 export class RadialColumnShape<D = any> extends Path<D> {
     static override readonly className = 'RadialColumnShape';
@@ -230,23 +232,14 @@ export class RadialColumnShape<D = any> extends Path<D> {
         const bottom = -innerRadius;
         const rotation = this.getRotation();
 
-        const isTouchingInner = isNumberEqual(innerRadius, axisInnerRadius);
-        const isTouchingOuter = isNumberEqual(outerRadius, axisOuterRadius);
-        const topCornersBreach = Math.hypot(left, top) > axisOuterRadius || Math.hypot(right, top) > axisOuterRadius;
+        // Shared with the label outline, so a label fits the column as drawn.
+        radialColumnBevel(bevel, columnWidth, innerRadius, outerRadius, axisInnerRadius, axisOuterRadius);
+        const inner = bevel.innerArc ? this.calculateBothIntersections(left, right, innerRadius) : null;
+        const outer = bevel.outer === 'arc' ? this.calculateBothIntersections(left, right, outerRadius) : null;
+        const axisOuter =
+            bevel.outer === 'clip' ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null;
 
-        // Early exit if no bevelling needed
-        if (!isTouchingInner && !isTouchingOuter && !topCornersBreach) {
-            this.updateRectangularPath();
-            return;
-        }
-
-        // Calculate only the intersections we need
-        const inner = isTouchingInner ? this.calculateBothIntersections(left, right, innerRadius) : null;
-        const outer = isTouchingOuter ? this.calculateBothIntersections(left, right, outerRadius) : null;
-        const axisOuter = topCornersBreach ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null;
-
-        // Single validation point: if expected intersections are missing, fall back
-        if ((isTouchingInner && !inner) || (isTouchingOuter && !outer) || (topCornersBreach && !axisOuter)) {
+        if (!inner && !outer && !axisOuter) {
             this.updateRectangularPath();
             return;
         }

@@ -2,6 +2,7 @@ import type {
     AgItemShadowStyle,
     AgRadialColumnSeriesOptions,
     AgRadialColumnSeriesThemeableOptions,
+    AgRadialSeriesLabelOptions,
     AgRadialSeriesStyle,
 } from 'ag-charts-community';
 import {
@@ -14,7 +15,10 @@ import {
     constant,
     fillOptionsDef,
     glowOptionsDefs,
+    itemPaddingOptionsDef,
     itemStylerCastDefs,
+    labelAutoFontSizeOptionsDefs,
+    labelCollisionFitOptionsDefs,
     lineDashOptionsDef,
     multiSeriesGlowHighlightOptionsDef,
     number,
@@ -41,13 +45,20 @@ export const radialSeriesItemStylerDef = callbackDefs<AgRadialSeriesStyle & AgIt
     ...itemStylerCastDefs,
 });
 
+export const radialSeriesLabelOptionsDef: OptionsDefs<AgRadialSeriesLabelOptions> = {
+    ...seriesLabelOptionsDefs,
+    ...labelCollisionFitOptionsDefs,
+    ...labelAutoFontSizeOptionsDefs,
+};
+
 export const radialColumnSeriesThemeableOptionsDef: OptionsDefs<AgRadialColumnSeriesThemeableOptions> = {
     cornerRadius: positiveNumber,
     columnWidthRatio: ratio,
     maxColumnWidthRatio: ratio,
     styler: radialSeriesStylerDef,
     itemStyler: radialSeriesItemStylerDef,
-    label: seriesLabelOptionsDefs,
+    label: radialSeriesLabelOptionsDef,
+    ...itemPaddingOptionsDef,
     tooltip: tooltipOptionsDefs,
     shadow: shadowOptionsDefs,
     glow: glowOptionsDefs,

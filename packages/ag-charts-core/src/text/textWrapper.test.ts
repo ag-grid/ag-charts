@@ -392,11 +392,12 @@ describe('wrapLines', () => {
         });
 
         it.each([undefined, LINE_HEIGHT])(
-            'refills with a line the wrap ellipsised for a narrower band, keeping one ellipsis (line height %s)',
+            'refills from the whole text a narrower band ellipsised, keeping one ellipsis (line height %s)',
             (lineHeight) => {
                 const maxWidthAt = (top: number) => (top < LINE_HEIGHT ? 90 : 40);
                 const options = { font, maxWidth: 90, maxWidthAt, maxHeight: LINE_HEIGHT, lineHeight };
-                expect(wrapLines('A WWWWWWWWWWWW', options)).toEqual([`A WWW${E}`]);
+                // The band below held only 'WWW…', but the wider band above holds more of the word.
+                expect(wrapLines('A WWWWWWWWWWWW', options)).toEqual([`A WWWWWW${E}`]);
             }
         );
 
@@ -962,10 +963,13 @@ describe('wrapTextSegments — clipping', () => {
         expect(textOf(result)).toBe(expected);
     });
 
-    it('refills with a line the wrap ellipsised for a narrower band, keeping one ellipsis', () => {
+    it.each([
+        ['in one segment', [text('A WWWWWWWWWWWW')]],
+        ['in a later segment', [text('A '), text('WWWWWWWWWWWW', { fontWeight: 'bold' })]],
+    ])('refills from the whole text a narrower band ellipsised %s, keeping one ellipsis', (_, segments) => {
         const maxWidthAt = (top: number) => (top < LINE_HEIGHT ? 90 : 40);
         const options = { font: baseFont, maxWidth: 90, maxWidthAt, maxHeight: LINE_HEIGHT };
-        expect(textOf(wrapTextSegments([text('A WWWWWWWWWWWW')], options))).toBe(`A WWW${E}`);
+        expect(textOf(wrapTextSegments(segments, options))).toBe(`A WWWWWW${E}`);
     });
 
     it('does not refill from a line taller than the one it fills', () => {
