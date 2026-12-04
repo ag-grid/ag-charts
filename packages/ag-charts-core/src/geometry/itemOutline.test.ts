@@ -6,7 +6,15 @@ import { Sector } from '../scene/shape/sector';
 import { seedRandom } from '../test/random';
 import { stubPath2D } from '../test/stubPath2D';
 import type { BoxBounds } from './boxBounds';
-import { ColumnOutline, type ItemOutline, OutlineFitRegion, SectorOutline, forEachOutlineSpot } from './itemOutline';
+import {
+    ColumnOutline,
+    type ItemOutline,
+    OutlineFitRegion,
+    SectorOutline,
+    forEachOutlineBlock,
+    forEachOutlinePoint,
+    forEachOutlineSpot,
+} from './itemOutline';
 
 stubPath2D();
 
@@ -273,11 +281,59 @@ describe('forEachOutlineSpot', () => {
     it('keeps the anchor when the box already fits there', () => {
         const visit = vi.fn(() => true);
         forEachOutlineSpot(sector, 20, 10, 70, 60, 0, visit);
-        expect(visit).toHaveBeenCalledWith(70, 60);
+        expect(visit).toHaveBeenCalledWith(70, 60, Infinity);
     });
 
     it('finds nothing for a box too big for the outline', () => {
         expect(forEachOutlineSpot(sector, 400, 14, 60, 60, 0, () => true)).toBe(false);
+    });
+});
+
+describe('forEachOutlineBlock', () => {
+    const sector = new SectorOutline().set(0, 0, { startAngle: 0.3, endAngle: 1.6, innerRadius: 30, outerRadius: 140 });
+
+    it('visits one room the outline holds for each block height, with how far it reaches', () => {
+        const rooms: [number, number, number][] = [];
+        forEachOutlineBlock(sector, 14, 0, 60, 60, 2, (x, y, reach) => {
+            rooms.push([x, y, reach]);
+            return false;
+        });
+        const reaches = rooms.map(([, , reach]) => reach).sort((a, b) => a - b);
+        expect(reaches.length).toBeGreaterThan(3);
+        expect(reaches).toEqual(reaches.map((_, i) => 7 * (i + 1)));
+        for (const [x, y, reach] of rooms) {
+            expect(sector.contains({ x: x - 0.5, y: y - reach, width: 1, height: 2 * reach }, 2)).toBe(true);
+        }
+    });
+
+    it.each([0, Number.NaN])('visits nothing for a line height of %s', (lineHeight) => {
+        const away = new SectorOutline().set(0, 0, {
+            startAngle: 0.3,
+            endAngle: 0.31,
+            innerRadius: 30,
+            outerRadius: 31,
+        });
+        expect(forEachOutlineBlock(away, lineHeight, 0, 60, 60, 2, () => true)).toBe(false);
+    });
+});
+
+describe('an outline of a datum with no angle', () => {
+    it.each([
+        {
+            name: 'sector',
+            outline: new SectorOutline().set(0, 0, {
+                startAngle: Number.NaN,
+                endAngle: Number.NaN,
+                innerRadius: 30,
+                outerRadius: 140,
+            }),
+        },
+        { name: 'column', outline: new ColumnOutline().set(0, 0, Number.NaN, Number.NaN, 40, 50, 150, 20, 200) },
+    ])('holds nothing and gives every search nothing to visit, for a $name', ({ outline }) => {
+        expect(outline.contains({ x: 0, y: 0, width: 1, height: 1 }, 0)).toBe(false);
+        expect(forEachOutlineSpot(outline, 1, 1, 0, 0, 0, () => true)).toBe(false);
+        expect(forEachOutlinePoint(outline, 14, 0, 0, 0, () => true)).toBe(false);
+        expect(forEachOutlineBlock(outline, 14, 0, 0, 0, 0, () => true)).toBe(false);
     });
 });
 
@@ -292,6 +348,12 @@ describe('OutlineFitRegion', () => {
         const [left, right] = region.spanAt(-5, 5);
         expect(left).toBeCloseTo(-20 + 3 + 1);
         expect(right).toBeCloseTo(20 - 3 - 1);
+    });
+
+    it('offers no more room above and below than its reach', () => {
+        const region = new OutlineFitRegion().set(column, 0, -100, 3, 2, 1, true, 10);
+        expect(region.extentAbove).toBeCloseTo(10);
+        expect(region.extentBelow).toBeCloseTo(10);
     });
 
     it('offers no width across a band outside the outline', () => {

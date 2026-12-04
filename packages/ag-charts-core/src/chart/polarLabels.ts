@@ -17,7 +17,6 @@ import {
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { BBox } from '../scene/bbox';
 import { Text } from '../scene/shape/text';
-import { type SectorBoundaries, boxOverlapsSector, sectorBox } from '../scene/util/sector';
 import type { SizedPoint } from '../types/scene';
 import type { FontOptions } from '../types/text';
 
@@ -38,7 +37,8 @@ export interface PolarLabelDatum {
 
 /** How a polar label collides, from its series' `collision` options, and the item it sits in. */
 export interface PolarLabelCollision {
-    readonly avoid: LabelAvoidance;
+    /** What the label avoids; nothing when unset, so it holds its position. */
+    readonly avoid?: LabelAvoidance;
     readonly alwaysShow: boolean;
     readonly threshold?: number;
     /** The datum whose sector or column holds the label, which it never avoids. */
@@ -49,8 +49,8 @@ export interface PolarLabelCollision {
     readonly styleDatum?: unknown;
 }
 
-/** The room a fitted polar label fits to, or the placer that fits and positions it. */
-export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'place' | 'outline' | 'inset'>;
+/** The room a fitted polar label fits to: a container, or the outline of its item. */
+export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'outline' | 'inset'>;
 
 export interface PolarLabelStyle {
     readonly font: FontOptions;
@@ -209,27 +209,4 @@ export function polarLabelsBBox(
 ): BBox | null {
     if (placed.length === 0) return null;
     return BBox.merge(placed.map(({ x, y, width, height }) => new BBox(x - centreX, y - centreY, width, height)));
-}
-
-/** Centre-relative sectors as `shape` obstacles in the label solve's space, each owned by its `datumIndex` when given. */
-export function polarSectorObstacles(
-    sectors: Iterable<SectorBoundaries & { readonly datumIndex?: number }>,
-    centreX: number,
-    centreY: number,
-    sourceId?: string
-): LabelObstacle[] {
-    const obstacles: LabelObstacle[] = [];
-    for (const sector of sectors) {
-        const box = sectorBox(sector).translate(centreX, centreY);
-        obstacles.push({
-            kind: 'custom',
-            box,
-            overlaps: ({ x, y, width, height }) =>
-                boxOverlapsSector({ x: x - centreX, y: y - centreY, width, height }, sector),
-            category: 'shape',
-            sourceId,
-            entityIndex: sector.datumIndex,
-        });
-    }
-    return obstacles;
 }

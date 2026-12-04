@@ -458,7 +458,14 @@ function paintedBoxes(label: Text): BBox[] {
  * Points `grow` from a box `label` paints, in canvas coordinates: along each side, and round each corner, where
  * the nearest point of the box is the corner itself rather than a side.
  */
-function boxOutline(label: Text, { x, y, width, height }: BBox, grow: number) {
+function boxOutline(label: Text, box: BBox, grow: number) {
+    // A negative grow shrinks the box itself, as the rounded corners only reach outwards.
+    const shrink = Math.max(0, -grow);
+    const x = box.x + shrink;
+    const y = box.y + shrink;
+    const width = Math.max(0, box.width - 2 * shrink);
+    const height = Math.max(0, box.height - 2 * shrink);
+    grow = Math.max(0, grow);
     const steps = 8;
     const points: { x: number; y: number }[] = [];
     const push = (px: number, py: number) => {
@@ -495,7 +502,7 @@ function labelsTooCloseToTheirItem(chart: ChartOrProxy, items: Item[], padding: 
     for (const label of drawnLabels(chart)) {
         const block = label.getTextMeasureBBox();
         const centre = Transformable.toCanvasPoint(label, block.x + block.width / 2, block.y + block.height / 2);
-        const points = paintedBoxes(label).flatMap((box) => boxOutline(label, box, Math.max(0, padding - tolerance)));
+        const points = paintedBoxes(label).flatMap((box) => boxOutline(label, box, padding - tolerance));
         const owner = items
             .filter((item) => item.contains(centre.canvasX, centre.canvasY))
             .sort((a, b) => a.area - b.area)

@@ -1165,10 +1165,11 @@ export function fitLabelTextToRegionAutoSize(
     text: NormalisedTextOrSegments,
     fit: LabelFit | undefined,
     font: FontOptions,
-    anchored = false
+    anchored = false,
+    overflowPlacement: OverflowPlacement = 'centre'
 ): AutoSizedRegionText {
     const driver = fit == null ? undefined : autoSizeDriver(text, fit, font);
-    if (fit == null || driver == null) return fitLabelTextToRegion(text, fit, font, anchored);
+    if (fit == null || driver == null) return fitLabelTextToRegion(text, fit, font, anchored, overflowPlacement);
     const { minimumFontSize } = fit;
     // Above the floor the text must fit whole; 'hide' erases it otherwise so the search steps down.
     const wholeTextFit: LabelFit = { ...fit, overflowStrategy: 'hide' };
@@ -1179,7 +1180,8 @@ export function fitLabelTextToRegionAutoSize(
             sized.text,
             atFloor ? fit : wholeTextFit,
             fontWithSize(font, sized.fontSize),
-            anchored
+            anchored,
+            overflowPlacement
         );
         if (isErased(fitted.text)) return undefined;
         return { ...fitted, fontSize: sized.fontSize === font.fontSize ? undefined : sized.fontSize };
@@ -1187,7 +1189,7 @@ export function fitLabelTextToRegionAutoSize(
     // Not even the floor holds anything, so the label is whatever its overflow strategy leaves: nothing.
     if (found) return found;
     const floor = labelTextAtShrinkRatio(text, minimumFontSize, font, 0);
-    return fitLabelTextToRegion(floor.text, fit, fontWithSize(font, floor.fontSize), anchored);
+    return fitLabelTextToRegion(floor.text, fit, fontWithSize(font, floor.fontSize), anchored, overflowPlacement);
 }
 
 /** {@link fitLabelTextAutoSize} with the never-erase fallback of {@link fitLabelTextOrOverflow}. */
@@ -1323,6 +1325,7 @@ function textWrap(text: string, options: WrapOptions, widthOffset = 0, blockTop 
     const wrapOnSpace = options.textWrap == null || options.textWrap === 'on-space';
     // The break spaces consumed ahead of each line, which moving an orphan back onto it restores.
     const breaksBefore = breaksOut ?? [];
+    cutRests.length = 0;
 
     for (const untrimmedLine of lines) {
         // A separator left by a continuation the wrap dropped must not attach to this source line's first row.
@@ -1386,15 +1389,14 @@ function textWrap(text: string, options: WrapOptions, widthOffset = 0, blockTop 
                     // label narrows band by band, so that is the width it answers to.
                     breakAtSpace(lastSpaceIndex);
                     const remainderWidth = maxWidth();
-                    result.push(
-                        measurer.textWidth(line) <= remainderWidth
-                            ? line
-                            : truncateLine(line, measurer, remainderWidth, true)
-                    );
+                    const fitsRemainder = measurer.textWidth(line) <= remainderWidth;
+                    if (!fitsRemainder) cutRests[result.length] = line;
+                    result.push(fitsRemainder ? line : truncateLine(line, measurer, remainderWidth, true));
                 }
             } else if (wrapOnSpace) {
                 const newLine = truncateLine(line, measurer, maxWidth() - offset, true);
                 if (newLine !== '') {
+                    cutRests[result.length] = line;
                     result.push(newLine);
                 }
             }
@@ -1429,7 +1431,7 @@ function textWrap(text: string, options: WrapOptions, widthOffset = 0, blockTop 
         }
     }
 
-    const clippedResult = clipLines(result, measurer, options, breaksBefore);
+    const clippedResult = clipLines(result, measurer, options, breaksBefore, cutRests);
     markLostText(clippedResult, text, measurer, options, blockTop, lineHeight);
     return settleOrphan(clippedResult, breaksBefore, measurer, options, text, clippedResult !== result);
 }
@@ -1459,12 +1461,19 @@ function getWordAt(text: string, position: number) {
 
 const NO_SOFT_BREAKS: readonly (string | undefined)[] = [];
 
-/** `breaksBefore[i]` is the break space wrapping consumed ahead of line `i`, unset after an explicit or mid-word break. */
+// OPTIMIZATION: scratch for textWrap's lines ellipsised for a narrower band, the whole text each was cut from.
+const cutRests: (string | undefined)[] = [];
+
+/**
+ * `breaksBefore[i]` is the break space wrapping consumed ahead of line `i`, unset after an explicit or mid-word break.
+ * `cutFrom[i]` is the whole text line `i` was ellipsised from, for a narrower band, where it was.
+ */
 export function clipLines(
     lines: string[],
     measurer: ITextMeasurer,
     options: WrapOptions,
-    breaksBefore: readonly (string | undefined)[] = NO_SOFT_BREAKS
+    breaksBefore: readonly (string | undefined)[] = NO_SOFT_BREAKS,
+    cutFrom: readonly (string | undefined)[] = NO_SOFT_BREAKS
 ) {
     if (!isFiniteNumber(options.maxHeight)) {
         return lines;
@@ -1492,9 +1501,10 @@ export function clipLines(
             let refilled = lastLine;
             let width = measured?.lineMetrics[i - 1].width ?? measurer.textWidth(lastLine);
             for (let j = i; j < lines.length && width <= maxWidth && rejoinsBreak(breaksBefore[j]); j++) {
-                // A line the wrap ellipsised for a narrower band ends the refill, its ellipsis redrawn once.
+                // A line the wrap ellipsised for a narrower band ends the refill with the whole text it was cut
+                // from, as this wider band may hold more of it, its ellipsis redrawn once.
                 if (isTextTruncated(lines[j])) {
-                    refilled += breaksBefore[j] + lines[j].slice(0, -EllipsisChar.length);
+                    refilled += breaksBefore[j] + (cutFrom[j] ?? lines[j].slice(0, -EllipsisChar.length));
                     break;
                 }
                 refilled += breaksBefore[j] + lines[j];

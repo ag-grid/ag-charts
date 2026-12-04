@@ -78,6 +78,8 @@ const ROW_LIMIT = 256;
 const spotX = new Float64Array(ROW_LIMIT);
 const spotY = new Float64Array(ROW_LIMIT);
 const spotDistance = new Float64Array(ROW_LIMIT);
+// How far above and below each spot its room reaches, `Infinity` where only the outline bounds it.
+const spotReach = new Float64Array(ROW_LIMIT);
 const rowSpan: [number, number] = [0, 0];
 
 /**
@@ -344,6 +346,11 @@ abstract class RadialOutline implements ItemOutline {
     }
 
     protected setBounds(x0: number, y0: number, x1: number, y1: number) {
+        // A NaN or infinite centre, angle or radius leaves no room to search.
+        if (!Number.isFinite(x0 + y0 + x1 + y1)) {
+            this.empty = true;
+            x0 = y0 = x1 = y1 = 0;
+        }
         const { bounds } = this;
         bounds.x = x0;
         bounds.y = y0;
@@ -579,7 +586,8 @@ export function forEachOutlineSpot(
     visit: (x: number, y: number) => boolean
 ): boolean {
     const { bounds } = outline;
-    const step = Math.max(1, height / 4);
+    // Fine enough to find a box that fits within a few pixels of one height, in no more than ROW_LIMIT rows.
+    const step = Math.max(1, bounds.height / ROW_LIMIT);
     const firstTop = bounds.y;
     const lastTop = bounds.y + bounds.height - height;
     if (lastTop < firstTop) return false;
@@ -598,8 +606,91 @@ export function forEachOutlineSpot(
         spotX[count] = x;
         spotY[count] = y;
         spotDistance[count] = Math.hypot(x - nearX, y - nearY);
+        spotReach[count] = Infinity;
         count++;
     }
+    return visitNearest(count, visit);
+}
+
+/**
+ * Visits the middle of the outline's span across each band `step` tall, inset by `inset`, nearest `(nearX, nearY)`
+ * first, until `visit` accepts one. `false` when none is accepted.
+ */
+export function forEachOutlinePoint(
+    outline: ItemOutline,
+    step: number,
+    nearX: number,
+    nearY: number,
+    inset: number,
+    visit: (x: number, y: number) => boolean
+): boolean {
+    const { bounds } = outline;
+    step = Math.max(1, step, bounds.height / ROW_LIMIT);
+    let count = 0;
+    for (let top = bounds.y; top + step <= bounds.y + bounds.height + EPSILON && count < ROW_LIMIT; top += step) {
+        if (!outline.spanAcross(top, top + step, nearX, inset, rowSpan)) continue;
+        const x = (rowSpan[0] + rowSpan[1]) / 2;
+        const y = top + step / 2;
+        spotX[count] = x;
+        spotY[count] = y;
+        spotDistance[count] = Math.hypot(x - nearX, y - nearY);
+        spotReach[count] = Infinity;
+        count++;
+    }
+    return visitNearest(count, visit);
+}
+
+// Rooms this much narrower than the widest still count as wide, so the nearest of them is taken.
+const ROOM_WIDTH_TOLERANCE = 2;
+
+/**
+ * For each block height of whole lines, visits the centre of the widest room the inset outline has for it, nearest
+ * `(nearX, nearY)` first, with how far that room reaches either way, until `visit` accepts one.
+ */
+export function forEachOutlineBlock(
+    outline: ItemOutline,
+    lineHeight: number,
+    padY: number,
+    nearX: number,
+    nearY: number,
+    inset: number,
+    visit: (x: number, y: number, reach: number) => boolean
+): boolean {
+    const { bounds } = outline;
+    // A block that never grows, or bounds it can never outgrow, would never end the search.
+    if (lineHeight <= 0 || !Number.isFinite(lineHeight + bounds.y + bounds.height)) return false;
+    const bottom = bounds.y + bounds.height + EPSILON;
+    const step = Math.max(1, bounds.height / ROW_LIMIT);
+    let count = 0;
+    let lines = 0;
+    while (count < ROW_LIMIT) {
+        lines++;
+        const height = lines * lineHeight + 2 * padY;
+        if (bounds.y + height > bottom) break;
+        let widest = 0;
+        let nearest = Infinity;
+        for (let top = bounds.y; top + height <= bottom; top += step) {
+            if (!outline.spanAcross(top, top + height, nearX, inset, rowSpan)) continue;
+            const width = rowSpan[1] - rowSpan[0];
+            if (width < widest - ROOM_WIDTH_TOLERANCE) continue;
+            const x = (rowSpan[0] + rowSpan[1]) / 2;
+            const y = top + height / 2;
+            const distance = Math.hypot(x - nearX, y - nearY);
+            if (width <= widest + ROOM_WIDTH_TOLERANCE && distance >= nearest) continue;
+            widest = Math.max(widest, width);
+            nearest = distance;
+            spotX[count] = x;
+            spotY[count] = y;
+            spotDistance[count] = distance;
+            spotReach[count] = (lines * lineHeight) / 2;
+        }
+        if (widest > 0) count++;
+    }
+    return visitNearest(count, visit);
+}
+
+/** Visits the first `count` spots in order of distance, until `visit` accepts one. */
+function visitNearest(count: number, visit: (x: number, y: number, reach: number) => boolean): boolean {
     // Selected in order rather than sorted, as the first spot is usually taken.
     for (let visited = 0; visited < count; visited++) {
         let best = -1;
@@ -607,7 +698,7 @@ export function forEachOutlineSpot(
             if (spotDistance[i] !== Infinity && (best < 0 || spotDistance[i] < spotDistance[best])) best = i;
         }
         spotDistance[best] = Infinity;
-        if (visit(spotX[best], spotY[best])) return true;
+        if (visit(spotX[best], spotY[best], spotReach[best])) return true;
     }
     return false;
 }
@@ -624,7 +715,21 @@ export class OutlineFitRegion implements FitRegion {
     private inset = 0;
     private readonly span: [number, number] = [0, 0];
 
-    set(outline: ItemOutline, x: number, y: number, padX: number, padY: number, inset: number): this {
+    /**
+     * `centred` holds the block centred on `(x, y)`, so it is drawn in the bands it was wrapped to; otherwise
+     * the region offers all the room above and below, for a block hung from the outline's top. No more than
+     * `reach` is offered either way.
+     */
+    set(
+        outline: ItemOutline,
+        x: number,
+        y: number,
+        padX: number,
+        padY: number,
+        inset: number,
+        centred = true,
+        reach = Infinity
+    ): this {
         this.outline = outline;
         this.x = x;
         this.y = y;
@@ -634,8 +739,14 @@ export class OutlineFitRegion implements FitRegion {
         const { span } = this;
         const found = outline.extentAlong(x, y, inset, span);
         // Allow the same rounding slack `contains` does, so a box the region offers is one the outline holds.
-        this.extentAbove = found ? Math.max(0, y - span[0] - padY + EPSILON) : 0;
-        this.extentBelow = found ? Math.max(0, span[1] - y - padY + EPSILON) : 0;
+        let above = found ? Math.max(0, y - span[0] - padY + EPSILON) : 0;
+        let below = found ? Math.max(0, span[1] - y - padY + EPSILON) : 0;
+        if (centred) {
+            above = Math.min(above, below);
+            below = above;
+        }
+        this.extentAbove = Math.min(above, reach + EPSILON);
+        this.extentBelow = Math.min(below, reach + EPSILON);
         return this;
     }
 

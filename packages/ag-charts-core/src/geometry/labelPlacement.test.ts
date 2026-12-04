@@ -3645,6 +3645,18 @@ describe('placeLabels obstacle-driven shrink', () => {
         expect(placeOne(shrinkableLabel(), [diamond]).text).toBe('WWW…');
     });
 
+    it('measures an item outline at its true width across the label, not by its bounds', () => {
+        // A 30px square turned 45°, as the oriented rect.
+        const turn = Math.PI / 4;
+        const cx = TOP_BOX.x + TOP_BOX.width + 10 - 15 * Math.cos(turn);
+        const cy = TOP_BOX.y + TOP_BOX.height + 10 - 15 * Math.sin(turn);
+        const diamond = new ColumnOutline().set(cx, cy, turn, turn, 30, 0, 30, 0, 30, false);
+        const obstacle: LabelObstacle = { kind: 'outline', box: diamond.bounds, outline: diamond, category: 'label' };
+        const byBounds: LabelObstacle = { kind: 'rect', box: diamond.bounds, category: 'label' };
+        expect(placeOne(shrinkableLabel(), [byBounds]).text).toBe('WW…');
+        expect(placeOne(shrinkableLabel(), [obstacle]).text).toBe('WWW…');
+    });
+
     it('measures a custom obstacle by its own overlap test, not by its box', () => {
         const reach = TOP_BOX.x + TOP_BOX.width - 9;
         // Its box covers the whole label, which no retreat could clear; its outline reaches only 9px in.
@@ -5826,6 +5838,14 @@ describe('placeLabels outline candidates', () => {
         expect(placed).toMatchObject({ text: 'WWW', x: 85, y: 120, offsetX: 0, offsetY: -20 });
     });
 
+    it('moves no more of the text than its maxWidth allows', () => {
+        const blocker: LabelObstacle = { kind: 'rect', box: { x: 85, y: 140, width: 30, height: 20 } };
+        const datum = outlineDatum('WWW', 100, 150, item);
+        const policy = { overflowStrategy: 'ellipsis', maxWidth: 20 } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } }, [blocker]);
+        expect(placed.width).toBeLessThanOrEqual(20);
+    });
+
     it('moves a box its item does not hold inside it', () => {
         const [placed] = placeOne(outlineDatum('WW', 100, 55, item));
         expect(placed).toMatchObject({ text: 'WW', y: 50, offsetY: 5 });
@@ -5858,6 +5878,26 @@ describe('placeLabels outline candidates', () => {
         const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } });
         expect(placed.text).toBe('WW\nWWWWW\nWW');
         expect(disc.contains(placed, 0)).toBe(true);
+    });
+
+    // 30px across, from y = 50 to y = 250.
+    const narrow = upright(100, 300, 30, 50, 250);
+
+    it('moves the wrapped text whole to the spot in its item nearest the anchor that holds it', () => {
+        // Too narrow for 'WW WW' on one line anywhere, and 5px from the end at the anchor, too short for any line.
+        const datum = outlineDatum('WW WW', 100, 245, narrow);
+        const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis' } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } });
+        expect(placed).toMatchObject({ text: 'WW\nWW', y: 200, height: 40, offsetX: 0, offsetY: -25 });
+        expect(narrow.contains(placed, 0)).toBe(true);
+    });
+
+    it('keeps preserved text its item holds nowhere, overflowing the item but clear of other items', () => {
+        const datum = outlineDatum('WWWWWW', 100, 150, narrow);
+        const preserved = { ...datum, fit: { ...datum.fit!, policy: {} } };
+        expect(placeOne(preserved)).toMatchObject([{ text: 'WWWWWW', x: 70, width: 60, offsetY: 0 }]);
+        const beside = upright(125, 300, 20, 50, 250);
+        expect(placeOne(preserved, [outlineObstacle(beside, 'other', 0)])).toEqual([]);
     });
 
     it('gives up text to clear another item it cannot move away from', () => {

@@ -21,19 +21,16 @@ describe('DonutSeries sector labels in wedges too thin for a line', () => {
     const render = async (data: object[], series: AgPieSeriesOptions) => {
         chart?.destroy();
         chart = deproxy(await createChart({ data, series: [series], legend: { enabled: false } }));
-        const labels = getSeriesSelectionNodes<Text<{ datumIndex: number }>>(chart, 'labelSelection').map((node) => ({
-            placed: node.text != null,
-            drawn: node.visible ? { text: node.text, x: node.x, y: node.y, font: node.font } : undefined,
-        }));
+        const labels = getSeriesSelectionNodes<Text<{ datumIndex: number }>>(chart, 'labelSelection').map((node) =>
+            node.visible ? { text: node.text, x: node.x, y: node.y, font: node.font } : undefined
+        );
         return { image: extractImageData(ctx), labels };
     };
 
-    // A state-dependent style turns the fast path off, and a styler restyling nothing draws the style it is fitted in, so
-    // the two charts differ only in the placements the fast path leaves out, which the visibility gate hides.
-    it('draws the same chart as the full fit, across random slivers and rich text', async () => {
+    // Each candidate is fitted in the style its styler gives it, so a styler restyling nothing changes nothing.
+    it('draws the same chart with a styler that restyles nothing, across random slivers and rich text', async () => {
         const random = seedRandom(18765);
         const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
-        let richSkipped = 0;
         for (let i = 0; i < 24; i += 1) {
             // A few large sectors leave the rest as slivers of up to a few degrees.
             const data = Array.from({ length: 12 + Math.floor(random() * 40) }, (_, id) => ({
@@ -69,17 +66,13 @@ describe('DonutSeries sector labels in wedges too thin for a line', () => {
                 },
             } as AgPieSeriesOptions;
 
-            const fast = await render(data, series);
-            const full = await render(data, {
+            const unstyled = await render(data, series);
+            const styled = await render(data, {
                 ...series,
                 sectorLabel: { ...series.sectorLabel, itemStyler: () => ({}) },
             });
-            expect(fast.labels.map(({ drawn }) => drawn)).toEqual(full.labels.map(({ drawn }) => drawn));
-            expect(fast.image.equals(full.image)).toBe(true);
-            if (rich) {
-                richSkipped += fast.labels.filter(({ placed }, index) => !placed && full.labels[index].placed).length;
-            }
+            expect(unstyled.labels).toEqual(styled.labels);
+            expect(unstyled.image.equals(styled.image)).toBe(true);
         }
-        expect(richSkipped).toBeGreaterThan(100);
     });
 });

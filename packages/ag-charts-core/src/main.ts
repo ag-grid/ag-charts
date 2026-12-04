@@ -316,7 +316,6 @@ export * from './chart/markerUtil';
 export * from './chart/numberAxisUtil';
 export * from './chart/polarAxisLayout';
 export * from './chart/polarLabels';
-export * from './chart/sectorLabelFit';
 export * from './chart/scale/abstractScale';
 export * from './chart/scale/bandScale';
 export * from './chart/scale/categoryScale';
