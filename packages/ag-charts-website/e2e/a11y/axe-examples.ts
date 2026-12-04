@@ -106,7 +106,9 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 const MAX_HTML_LENGTH = 300;
 
 export async function runAxeScan(page: Page) {
-    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    // A page opts out of rules with an `<!-- axe-disable rule-a rule-b. Reason -->` comment.
+    const disabled = (await page.content()).match(/<!-- axe-disable ([\w -]+)\./)?.[1].split(' ') ?? [];
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(disabled).analyze();
 
     const violations: CompactViolation[] = [];
     for (const violation of results.violations) {
