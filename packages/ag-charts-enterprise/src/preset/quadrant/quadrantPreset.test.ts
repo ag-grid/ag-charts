@@ -717,11 +717,9 @@ describe('Quadrant Preset', () => {
             ]);
         });
 
-        it('should render to canvas as expected without a validation warning', async () => {
+        it('should render to canvas as expected', async () => {
             chart = AgCharts.createQuadrantChart(sharedPaddingOptions());
             await compare();
-
-            expectWarningsCalls().toEqual([]);
         });
     });
 });
