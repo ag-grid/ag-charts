@@ -3,6 +3,7 @@ import { debounce } from './functions';
 const BURST_WAIT_MS = 100;
 const BURST_MAX_WAIT_MS = 500;
 const WHEEL_END_MS = 150;
+const RESIZE_END_MS = 300;
 
 /**
  * Defers a costly refresh, such as rewriting DOM proxies, through bursts of updates and pointer gestures.
@@ -13,6 +14,7 @@ export class GestureDeferredRefresh {
     private inBurst = false;
     private dragging = false;
     private wheeling = false;
+    private resizing = false;
 
     private readonly endBurst = debounce(
         () => {
@@ -28,6 +30,13 @@ export class GestureDeferredRefresh {
         this.wheeling = false;
         this.flushUnlessGesture();
     }, WHEEL_END_MS);
+
+    // A container resize doesn't signal its end either. Dragging a panel edge resizes in steps that can be further
+    // apart than wheel events, more so on a slow device, so a longer pause ends it.
+    private readonly endResize = debounce(() => {
+        this.resizing = false;
+        this.flushUnlessGesture();
+    }, RESIZE_END_MS);
 
     constructor(private readonly flush: () => void) {}
 
@@ -67,13 +76,19 @@ export class GestureDeferredRefresh {
         this.endWheel();
     }
 
+    resize() {
+        this.resizing = true;
+        this.endResize();
+    }
+
     destroy() {
         this.endBurst.cancel();
         this.endWheel.cancel();
+        this.endResize.cancel();
     }
 
     private isGestureActive() {
-        return this.dragging || this.wheeling;
+        return this.dragging || this.wheeling || this.resizing;
     }
 
     private flushUnlessGesture() {

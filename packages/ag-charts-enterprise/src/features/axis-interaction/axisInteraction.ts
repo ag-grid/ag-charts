@@ -105,7 +105,8 @@ export class AxisInteraction extends AbstractModuleInstance {
         }
         this.cleanup.register(
             ctx.widgets.seriesWidget.addListener('wheel', () => this.tickRefresh.wheel()),
-            ctx.eventsHub.on('scrollbar:wheel', () => this.tickRefresh.wheel())
+            ctx.eventsHub.on('scrollbar:wheel', () => this.tickRefresh.wheel()),
+            ctx.eventsHub.on('dom:resize', () => this.onResize())
         );
 
         this.cleanup.register(
@@ -125,6 +126,11 @@ export class AxisInteraction extends AbstractModuleInstance {
             a.div.releaseInteractions();
         }
         this.axes.length = 0;
+    }
+
+    // Each step of a resize moves every tick button, so they follow once it pauses. The first layout writes them at once.
+    private onResize() {
+        if (this.axes.length > 0) this.tickRefresh.resize();
     }
 
     private onLayoutComplete(event: LayoutCompleteEvent) {

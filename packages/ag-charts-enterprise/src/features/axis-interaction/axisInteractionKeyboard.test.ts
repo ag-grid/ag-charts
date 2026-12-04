@@ -1,12 +1,13 @@
 import { vi } from 'vitest';
 
-import type { AgCartesianChartOptions } from 'ag-charts-community';
+import { type AgCartesianChartOptions, AgCharts } from 'ag-charts-community';
 import {
     type AxisLabelNode,
     deproxy,
     getAxisLabelNodes,
     getLabelText,
     getSwapChainText,
+    resizeChartContainer,
     setupMockCanvas,
     spyOnAnimationFrames,
     waitForChartStability,
@@ -514,6 +515,91 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
 
         expectProxiesMatchSettledLayout('x');
         expectProxiesMatchSettledLayout('y');
+    });
+});
+
+// A resize moves every tick button on each step, so they follow it once it pauses, unless one has focus.
+describe('AxisInteraction tick buttons across a container resize', () => {
+    setupMockCanvas();
+    setupMockConsole();
+    const charts: AgChartInstance[] = [];
+
+    afterEach(() => {
+        for (const c of charts.splice(0)) c.destroy();
+    });
+
+    const RESIZE_PAUSE_MS = 400;
+    const pause = () => new Promise((resolve) => setTimeout(resolve, RESIZE_PAUSE_MS));
+    const SIZE = { height: 300, pixelRatio: 1 };
+
+    async function createAutoSizedChart(width: number) {
+        const container = document.createElement('div');
+        document.body.append(container);
+        const options = prepareEnterpriseTestOptions(monthsOptions({ listeners: { click: () => {} } }), container);
+        delete options.width;
+        delete options.height;
+        const chart = AgCharts.create(options);
+        charts.push(chart);
+        await resizeChartContainer(chart, { width, ...SIZE });
+        await pause();
+        return { chart, container };
+    }
+
+    // What a screen reader and the focus indicator read from each tick button.
+    function tickButtons(container: HTMLElement) {
+        return Array.from(container.querySelectorAll<HTMLElement>('[role="listitem"]'), (item) => ({
+            style: item.getAttribute('style'),
+            text: item.textContent,
+        }));
+    }
+
+    async function settledTickButtons(width: number) {
+        const { container } = await createAutoSizedChart(width);
+        return tickButtons(container);
+    }
+
+    test('match a chart created at the final size once the resize pauses', async () => {
+        const expected = await settledTickButtons(500);
+        const { chart, container } = await createAutoSizedChart(700);
+        expect(tickButtons(container)).not.toEqual(expected);
+
+        for (const width of [650, 600, 550, 500]) {
+            await resizeChartContainer(chart, { width, ...SIZE });
+        }
+        await pause();
+
+        expect(tickButtons(container)).toEqual(expected);
+    });
+
+    test('are not rewritten while the resize continues', async () => {
+        const { chart, container } = await createAutoSizedChart(700);
+        const before = tickButtons(container);
+        const mutations: MutationRecord[] = [];
+        const observer = new MutationObserver((records) => mutations.push(...records));
+        for (const list of Array.from(container.querySelectorAll('.ag-charts-proxy-axis [role="list"]'))) {
+            observer.observe(list, { subtree: true, attributes: true, childList: true, characterData: true });
+        }
+
+        for (const width of [650, 600, 550, 500]) {
+            await resizeChartContainer(chart, { width, ...SIZE });
+        }
+        mutations.push(...observer.takeRecords());
+        expect(container.querySelectorAll('.ag-charts-proxy-axis [role="list"]').length).toBeGreaterThan(0);
+        expect(mutations).toHaveLength(0);
+
+        await pause();
+        observer.disconnect();
+        expect(tickButtons(container)).not.toEqual(before);
+    });
+
+    test('follow each step at once while one has focus', async () => {
+        const expected = await settledTickButtons(500);
+        const { chart, container } = await createAutoSizedChart(700);
+        container.querySelector<HTMLElement>('[role="listitem"] > button')!.focus();
+
+        await resizeChartContainer(chart, { width: 500, ...SIZE });
+
+        expect(tickButtons(container)).toEqual(expected);
     });
 });
 
