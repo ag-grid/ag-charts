@@ -1816,7 +1816,7 @@ describe('label collision avoidance', () => {
         });
 
         it('renders labels around the markers of each case', async () => {
-            const xs = markerCases.map((_, index) => `${index}`);
+            const xs = markerCases.map(([, name]) => name);
             await renderAndSnapshot({
                 legend: { enabled: false },
                 axes: {
