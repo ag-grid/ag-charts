@@ -10,9 +10,9 @@ import {
     CUT_ONLY_GLOW,
     type CallbackParamRules,
     type DynamicContext,
-    type FitRegion,
     type FittedLabelStack,
     Group,
+    ItemOutlines,
     type LabelStackBlock,
     type NormalisedSunburstInnerLabelOptions,
     type NormalisedSunburstSeriesOwnOptions,
@@ -29,6 +29,7 @@ import {
     ScalableGroup,
     Sector,
     SectorGlowRing,
+    SectorOutline,
     Selection,
     Text,
     TransformableText,
@@ -129,108 +130,95 @@ const SUNBURST_SLOT = 0;
 
 const NO_PADDING: Required<PaddingOptions> = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** A region whose width depends only on the height of the stack it holds. */
-function heightBoundRegion(widthFor: (height: number) => number): FitRegion {
-    return {
-        spanAt(top, bottom) {
-            const half = widthFor(bottom - top) / 2;
-            return half > 0 ? [-half, half] : [0, 0];
-        },
-        extentAbove: Infinity,
-        extentBelow: Infinity,
-    };
-}
-
-/** How far along the bisector the drawn straight edges of a sector narrower than half a turn are `width` apart. */
-function edgeSpanRadius({ sweep, radialEdgeInset }: SunburstLabelRing, width: number) {
-    return (width + (2 * radialEdgeInset) / Math.cos(sweep * 0.5)) / (2 * Math.tan(sweep * 0.5));
-}
-
-/**
- * How far along the bisector a label `width` across must start to clear a wedge's drawn straight edges. From half a
- * turn up, the cut-out lies behind the centre, so only the label's near side has to clear it.
- */
-function wedgeApexRadius(ring: SunburstLabelRing, width: number) {
-    return ring.sweep < Math.PI ? edgeSpanRadius(ring, width) : ring.radialEdgeInset;
-}
-
 /** How far out the near side of a parallel label may sit: from half a turn up, the drawn straight edges sit in front of the centre. */
 function parallelNearSide({ sweep, innerRadius, radialEdgeInset }: SunburstLabelRing) {
     return sweep < Math.PI ? innerRadius : Math.max(innerRadius, radialEdgeInset);
 }
 
-/** How far out the near side of a perpendicular label `width` across may sit, clear of the drawn straight edges. */
-function perpendicularNearSide(ring: SunburstLabelRing, width: number) {
-    return ring.wedge ? wedgeApexRadius(ring, width) : Math.max(ring.innerRadius, edgeSpanRadius(ring, width));
-}
-
-/** How far apart the drawn straight edges of a sector narrower than half a turn are at `radius`. */
-function edgeSpanAt({ sweep, radialEdgeInset }: SunburstLabelRing, radius: number) {
-    return 2 * (radius * Math.tan(sweep * 0.5) - radialEdgeInset / Math.cos(sweep * 0.5));
-}
-
-/** How far from the centre a sector's labels are drawn, for a stack of the given size. */
-function sectorLabelRadius(
+/** How far from the centre the middle of a stack of the given size sits, in the form it is drawn in. */
+function sectorLabelCentreRadius(
     ring: SunburstLabelRing,
     labelPlacement: LabelPlacement,
     width: number,
-    height: number
-): number {
-    const { innerRadius, outerRadius, fullOuterRadius, radiusScale, wedge } = ring;
+    height: number,
+    fitted: boolean
+) {
     switch (labelPlacement) {
         case LabelPlacement.CenterCircle:
             return 0;
-        case LabelPlacement.Parallel: {
-            const opticalCentering = 0.58; // Between 0 and 1 - there's no maths behind this, just what visually looks good
-            const idealRadius = fullOuterRadius - (radiusScale - height) * opticalCentering;
-            const minimumRadius = parallelNearSide(ring) + height;
-            // A label kept by `collision.alwaysShow` can be wider than the sector's outer chord.
-            const maximumRadius = Math.sqrt(Math.max(0, outerRadius ** 2 - (width / 2) ** 2));
-            return Math.min(Math.max(idealRadius, minimumRadius), maximumRadius);
-        }
-        case LabelPlacement.Perpendicular: {
-            const minimumRadius = perpendicularNearSide(ring, height) + width * 0.5;
-            const maximumRadius = Math.sqrt(Math.max(0, outerRadius ** 2 - (height * 0.5) ** 2)) - width * 0.5;
-            if (wedge) return (minimumRadius + maximumRadius) * 0.5;
-            const middle = (innerRadius + outerRadius) * 0.5;
-            if (minimumRadius > maximumRadius) return middle;
-            // A sector too thin at its middle holds the label against the outer arc.
-            return minimumRadius > middle ? maximumRadius : Math.min(middle, maximumRadius);
-        }
-    }
-}
-
-const chordIn =
-    ({ outerRadius }: SunburstLabelRing) =>
-    (offset: number) =>
-        Math.sqrt(Math.max(0, outerRadius ** 2 - offset ** 2));
-
-/** How wide a parallel stack `height` tall can be in the ring. */
-function parallelWidthIn(ring: SunburstLabelRing) {
-    const chordAt = chordIn(ring);
-    const straightEdges = ring.sweep < Math.PI ? edgeSpanAt(ring, ring.innerRadius) : Infinity;
-    const nearSide = parallelNearSide(ring);
-    return (height: number) => Math.min(2 * chordAt(nearSide + height), straightEdges);
-}
-
-/** How wide a perpendicular stack `height` tall can be in the ring. */
-function perpendicularWidthIn(ring: SunburstLabelRing) {
-    const chordAt = chordIn(ring);
-    return (height: number) => chordAt(height * 0.5) - perpendicularNearSide(ring, height);
-}
-
-/** The whole room the ring offers a stack in one form, whichever form it favours at each height. */
-function sectorFormShape(ring: SunburstLabelRing, labelPlacement: LabelPlacement): FitRegion {
-    switch (labelPlacement) {
-        case LabelPlacement.CenterCircle: {
-            const chordAt = chordIn(ring);
-            return heightBoundRegion((height) => 2 * chordAt(height * 0.5));
-        }
         case LabelPlacement.Parallel:
-            return heightBoundRegion(parallelWidthIn(ring));
+            // A stack is fitted from the middle of the ring, where it has most room either side, then drawn optically centred.
+            return fitted ? parallelCentreRadius(ring, width, height) : (parallelNearSide(ring) + ring.outerRadius) / 2;
         case LabelPlacement.Perpendicular:
-            return heightBoundRegion(perpendicularWidthIn(ring));
+            return perpendicularCentreRadius(ring, width, height, fitted);
     }
+}
+
+function parallelCentreRadius(ring: SunburstLabelRing, width: number, height: number) {
+    const { outerRadius, fullOuterRadius, radiusScale } = ring;
+    const opticalCentering = 0.58; // Between 0 and 1 - there's no maths behind this, just what visually looks good
+    const idealRadius = fullOuterRadius - (radiusScale - height) * opticalCentering;
+    const minimumRadius = parallelNearSide(ring) + height;
+    // A label kept by `collision.alwaysShow` can be wider than the sector's outer chord.
+    const maximumRadius = Math.sqrt(Math.max(0, outerRadius ** 2 - (width / 2) ** 2));
+    // The stack is drawn inwards from its far side.
+    return Math.min(Math.max(idealRadius, minimumRadius), maximumRadius) - height / 2;
+}
+
+// OPTIMIZATION: scratch for the sector geometry each candidate, and each re-aim of one in a solve, reads.
+const radialOutline = new SectorOutline();
+const radialSpan: [number, number] = [0, 0];
+
+/**
+ * How far out the middle of a perpendicular stack sits: at the ring's middle where the sector holds it there, else
+ * against the outer arc. A stack too big for the sector is fitted from where the sector has most room, so it can be
+ * cut to that room; once `fitted`, it is still too big, and overflows the ring's middle evenly.
+ */
+function perpendicularCentreRadius(ring: SunburstLabelRing, width: number, height: number, fitted: boolean) {
+    const { innerRadius, outerRadius, radialEdgeInset, sweep } = ring;
+    // The sector turned so its bisector runs out along the x-axis.
+    radialOutline.set(0, 0, { startAngle: -sweep / 2, endAngle: sweep / 2, innerRadius, outerRadius, radialEdgeInset });
+    const middle = (innerRadius + outerRadius) / 2;
+    if (!radialOutline.spanAcross(-height / 2, height / 2, middle, 0, radialSpan)) {
+        return fitted ? middle : Math.max(middle, outerRadius - width / 2);
+    }
+    const [near, far] = radialSpan;
+    if (ring.wedge) return (near + far) / 2;
+    if (width >= far - near) return fitted ? middle : (near + far) / 2;
+    return near + width / 2 > middle ? far - width / 2 : Math.min(middle, far - width / 2);
+}
+
+/** How wide a stack's widest block is at its natural size. */
+function naturalStackWidth(blocks: readonly LabelStackBlock[]) {
+    let width = 0;
+    for (const { fit } of blocks) {
+        const padding = fit.boxPadding ?? NO_PADDING;
+        width = Math.max(width, measureLabelText(fit.text, fit.font).width + padding.left + padding.right);
+    }
+    return width;
+}
+
+/**
+ * How wide the widest `height` tall stack the sector holds can be in a form: across the sector for a perpendicular
+ * stack, and for a parallel one as near the centre as it may sit, where the outer arc is widest.
+ */
+function sectorFormRoom(ring: SunburstLabelRing, labelPlacement: LabelPlacement, height: number) {
+    const { innerRadius, outerRadius, radialEdgeInset, sweep } = ring;
+    const parallel = labelPlacement === LabelPlacement.Parallel;
+    // The sector turned so its bisector runs out along the x-axis for a perpendicular stack, or up for a parallel one.
+    const bisector = parallel ? -Math.PI / 2 : 0;
+    radialOutline.set(0, 0, {
+        startAngle: bisector - sweep / 2,
+        endAngle: bisector + sweep / 2,
+        innerRadius,
+        outerRadius,
+        radialEdgeInset,
+    });
+    const nearSide = parallelNearSide(ring);
+    const found = parallel
+        ? radialOutline.spanAcross(-nearSide - height, -nearSide, 0, 0, radialSpan)
+        : radialOutline.spanAcross(-height / 2, height / 2, (innerRadius + outerRadius) / 2, 0, radialSpan);
+    return found ? radialSpan[1] - radialSpan[0] : 0;
 }
 
 function naturalStackHeight(blocks: readonly LabelStackBlock[], spacing: number) {
@@ -865,6 +853,7 @@ export class SunburstSeries extends HierarchySeries<
 
     override getLabelData(): PointLabelDatum[] {
         if (!this.usesPlacedLabels) return [];
+        this.labelOutlineCount = 0;
         const data: SunburstPlacedLabelDatum[] = [];
         this.rootNode?.walk((node) => {
             const datum = this.sectorLabelDatum(node);
@@ -891,63 +880,85 @@ export class SunburstSeries extends HierarchySeries<
         if (secondary != null) tags.push(TextNodeTag.Secondary);
 
         const { width, height } = measureLabelText(fit.text, fit.font);
+        const spacing = label.spacing ?? 0;
         return {
             point: { x: 0, y: 0, size: 0 },
             label: { text: fit.text, width, height },
             fit,
-            stack: { blocks, spacing: label.spacing ?? 0 },
+            stack: { blocks, spacing },
             anchor: undefined,
             placement: undefined,
             neverDrop: blocks.some((block) => block.fit.fitOverflow != null),
-            positionedCandidates: this.sectorLabelCandidates(ring, naturalStackHeight(blocks, label.spacing ?? 0)),
+            positionedCandidates: this.sectorLabelCandidates(
+                ring,
+                naturalStackWidth(blocks),
+                naturalStackHeight(blocks, spacing)
+            ),
             node,
             tags,
         };
     }
 
+    // The outline each node's labels are fitted to, one per label datum of the current solve.
+    private readonly labelOutlines = new ItemOutlines(() => new SectorOutline());
+    private labelOutlineCount = 0;
+
     /**
-     * The forms a sector's labels can take. Each holds only the heights at which it is the wider, so a stack
-     * takes the form the sector favours at the size it is fitted at; the form favoured at full size is first.
+     * The forms a sector's labels can take, each centred where a stack of the natural size is drawn in it,
+     * the form whose sector holds a wider stack of that height first.
      */
-    private sectorLabelCandidates(ring: SunburstLabelRing, naturalHeight: number): SunburstLabelCandidate[] {
-        const { sweep, wedge } = ring;
-        if (ring.centreCircle) {
-            const shape = sectorFormShape(ring, LabelPlacement.CenterCircle);
-            return [this.sectorLabelCandidate(ring, LabelPlacement.CenterCircle, shape)];
-        }
+    private sectorLabelCandidates(
+        ring: SunburstLabelRing,
+        naturalWidth: number,
+        naturalHeight: number
+    ): SunburstLabelCandidate[] {
+        const outline = this.sectorLabelOutline(ring);
+        const candidate = (labelPlacement: LabelPlacement) =>
+            this.sectorLabelCandidate(ring, labelPlacement, outline, naturalWidth, naturalHeight);
+        if (ring.centreCircle) return [candidate(LabelPlacement.CenterCircle)];
 
-        const parallelWidth = parallelWidthIn(ring);
-        if (!wedge && sweep >= Math.PI / 4) {
-            return [this.sectorLabelCandidate(ring, LabelPlacement.Parallel, heightBoundRegion(parallelWidth))];
-        }
+        const parallel = candidate(LabelPlacement.Parallel);
+        if (!ring.wedge && ring.sweep >= Math.PI / 4) return [parallel];
 
-        const widthAcross = perpendicularWidthIn(ring);
-        const parallelWins = (height: number) => parallelWidth(height) >= widthAcross(height);
-        const parallel = heightBoundRegion((height) => (parallelWins(height) ? parallelWidth(height) : 0));
-        const perpendicular = heightBoundRegion((height) => (parallelWins(height) ? 0 : widthAcross(height)));
-        const candidates = [
-            this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel),
-            this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular),
-        ];
-        return parallelWins(naturalHeight) ? candidates : candidates.reverse();
+        const perpendicular = candidate(LabelPlacement.Perpendicular);
+        const parallelRoom = sectorFormRoom(ring, LabelPlacement.Parallel, naturalHeight);
+        return parallelRoom >= sectorFormRoom(ring, LabelPlacement.Perpendicular, naturalHeight)
+            ? [parallel, perpendicular]
+            : [perpendicular, parallel];
+    }
+
+    private sectorLabelOutline(ring: SunburstLabelRing): SectorOutline {
+        const { translationX: centreX, translationY: centreY } = this.contentGroup;
+        // The ring's angles are the node's; drawn sectors are turned so the first starts at 12 o'clock.
+        const angleOffset = ring.theta - (ring.startAngle + ring.endAngle) / 2;
+        return this.labelOutlines.at(this.labelOutlineCount++).set(centreX, centreY, {
+            startAngle: ring.startAngle + angleOffset,
+            endAngle: ring.endAngle + angleOffset,
+            innerRadius: ring.innerRadius,
+            outerRadius: ring.outerRadius,
+            radialEdgeInset: ring.radialEdgeInset,
+        });
     }
 
     private sectorLabelCandidate(
         ring: SunburstLabelRing,
         labelPlacement: LabelPlacement,
-        shape: FitRegion
+        outline: SectorOutline,
+        naturalWidth: number,
+        naturalHeight: number
     ): SunburstLabelCandidate {
         const { translationX: centreX, translationY: centreY } = this.contentGroup;
         const { theta } = ring;
         const cos = Math.cos(theta);
         const sin = Math.sin(theta);
+        // The stack is re-aimed where the form draws a stack of its fitted size.
         const centreFor = (width: number, height: number) => {
-            // A parallel stack is drawn inwards from this radius, so its centre lies half its height further in.
-            const edge = sectorLabelRadius(ring, labelPlacement, width, height);
-            const radius = labelPlacement === LabelPlacement.Parallel ? edge - height / 2 : edge;
+            const radius = sectorLabelCentreRadius(ring, labelPlacement, width, height, true);
             return { x: centreX + cos * radius, y: centreY + sin * radius };
         };
-        const { x, y } = centreFor(0, 0);
+        const radius = sectorLabelCentreRadius(ring, labelPlacement, naturalWidth, naturalHeight, false);
+        const x = centreX + cos * radius;
+        const y = centreY + sin * radius;
         const anchor: OrientationAnchor = { x, y, textAlign: 'center', textBaseline: 'middle' };
         let rotation = 0;
         if (labelPlacement === LabelPlacement.Parallel) {
@@ -958,8 +969,11 @@ export class SunburstSeries extends HierarchySeries<
         return {
             box: { x, y, width: 0, height: 0 },
             region: { x: 0, y: 0, width: 2 * centreX, height: 2 * centreY },
+            // A label is drawn on its sector's bisector, so it is neither slid off it nor dropped for leaving the series area.
+            flushToRegion: false,
+            unbounded: true,
             rotation: (rotation * 180) / Math.PI,
-            fitTo: { shape, anchor, centreFor, padding: NO_PADDING },
+            fitTo: { outline, anchor, centreFor, padding: NO_PADDING },
             labelPlacement,
         };
     }
@@ -972,20 +986,29 @@ export class SunburstSeries extends HierarchySeries<
         });
         for (const placedLabel of placed as PlacedLabel<unknown>[]) {
             if (placedLabel.stack == null) continue;
-            const { labelPlacement } = placedLabel.candidate as SunburstLabelCandidate;
-            this.writeSectorLabels(placedLabel.datum as SunburstPlacedLabelDatum, labelPlacement, placedLabel.stack);
+            const candidate = placedLabel.candidate as SunburstLabelCandidate;
+            this.writeSectorLabels(placedLabel.datum as SunburstPlacedLabelDatum, candidate, placedLabel);
         }
         this.updateLabelNodes();
     }
 
     private writeSectorLabels(
         { node, tags, stack: labelStack }: SunburstPlacedLabelDatum,
-        labelPlacement: LabelPlacement,
-        stack: FittedLabelStack
+        candidate: SunburstLabelCandidate,
+        placed: PlacedLabel<unknown>
     ) {
         const { ring } = node;
-        if (ring == null) return;
-        const layouts = this.sectorLabelLayouts(ring, tags, labelStack, labelPlacement, stack);
+        const stack = placed.stack;
+        if (ring == null || stack == null) return;
+        const { labelPlacement } = candidate;
+        // How far out the stack's middle was placed, along the sector's bisector.
+        const { anchor } = candidate.fitTo!;
+        const { translationX: centreX, translationY: centreY } = this.contentGroup;
+        const dx = anchor.x + (placed.offsetX ?? 0) - centreX;
+        const dy = anchor.y + (placed.offsetY ?? 0) - centreY;
+        const centreRadius = dx * Math.cos(ring.theta) + dy * Math.sin(ring.theta);
+        const radius = labelPlacement === LabelPlacement.Parallel ? centreRadius + stack.height / 2 : centreRadius;
+        const layouts = this.sectorLabelLayouts(ring, tags, labelStack, labelPlacement, stack, radius);
         for (let index = 0; index < tags.length; index++) {
             if (tags[index] === TextNodeTag.Primary) {
                 node.label = layouts[index];
@@ -1002,17 +1025,15 @@ export class SunburstSeries extends HierarchySeries<
         tags: readonly TextNodeTag[],
         labelStack: SunburstPlacedLabelDatum['stack'],
         labelPlacement: LabelPlacement,
-        stack: FittedLabelStack
+        stack: FittedLabelStack,
+        labelRadius: number
     ): (LabelLayout | undefined)[] {
         const { theta } = ring;
-        const { width: labelWidth, height: labelHeight } = stack;
 
         const top = Math.sin(theta) >= 0;
         const right = Math.cos(theta) >= 0;
         const circleQuarter =
             (top ? CircleQuarter.Top : CircleQuarter.Bottom) & (right ? CircleQuarter.Right : CircleQuarter.Left);
-
-        const labelRadius = sectorLabelRadius(ring, labelPlacement, labelWidth, labelHeight);
 
         return tags.map((tag, index) => {
             const fitted = stack.blocks[index];

@@ -173,6 +173,31 @@ describe.each(CASES)('the outline of $name', ({ outline, drawn }) => {
         expect(held).toBeGreaterThan(0);
     });
 
+    it('turned about a point, holds a box only where the drawn shape holds it turned back', () => {
+        const angle = 0.7;
+        const px = outline.bounds.x + 13;
+        const py = outline.bounds.y - 9;
+        const turned = outline.turned(px, py, angle);
+        const turnedBack: Inside = (x, y) => {
+            const dx = x - px;
+            const dy = y - py;
+            return drawn(
+                px + Math.cos(angle) * dx + Math.sin(angle) * dy,
+                py - Math.sin(angle) * dx + Math.cos(angle) * dy
+            );
+        };
+        let held = 0;
+        for (const box of randomBoxes(turned, 400, 13)) {
+            if (turned.contains(box, 0)) {
+                held++;
+                expect(drawnHolds(turnedBack, grow(box, -0.01))).toBe(true);
+            } else {
+                expect(drawnHolds(turnedBack, grow(box, 0.25))).toBe(false);
+            }
+        }
+        expect(held).toBeGreaterThan(0);
+    });
+
     it('overlaps a box only where the drawn shape reaches it', () => {
         let overlapping = 0;
         for (const box of boxes) {

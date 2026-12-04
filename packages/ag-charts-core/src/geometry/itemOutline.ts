@@ -21,6 +21,24 @@ export interface ItemOutline {
     contains(box: BoxBounds, inset: number): boolean;
     /** Whether `box` overlaps the item as drawn. */
     overlaps(box: BoxBounds): boolean;
+    /**
+     * This outline seen from a frame turned by `angle` radians about `(px, py)`, so a label drawn turned by
+     * `-angle` there is fitted axis-aligned. The result is a scratch twin the next call overwrites.
+     */
+    turned(px: number, py: number, angle: number): ItemOutline;
+}
+
+// OPTIMIZATION: scratch for `turned`, as it runs per turned candidate in each label solve.
+const turnedCentre = { x: 0, y: 0 };
+const turnedSector = { startAngle: 0, endAngle: 0, innerRadius: 0, outerRadius: 0, radialEdgeInset: 0 };
+
+function turnCentre(cx: number, cy: number, px: number, py: number, angle: number) {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const dx = cx - px;
+    const dy = cy - py;
+    turnedCentre.x = px + cos * dx - sin * dy;
+    turnedCentre.y = py + sin * dx + cos * dy;
 }
 
 /** How a radial column's ends follow the axis circles, as `RadialColumnShape` draws them. */
@@ -102,6 +120,8 @@ abstract class RadialOutline implements ItemOutline {
     protected excludedCount = 0;
     // The radius the excluded region's apex is rounded to; growing the outline past it leaves a sharp apex.
     protected excludedRounding = 0;
+
+    abstract turned(px: number, py: number, angle: number): ItemOutline;
 
     spanAcross(top: number, bottom: number, nearX: number, inset: number, out: [number, number]): boolean {
         return this.solve(false, top, bottom, nearX, inset, out);
@@ -419,8 +439,17 @@ function nearestPiece(min: number, max: number, cuts: number, near: number, out:
 
 /** An annulus sector, matching a drawn `Sector` about `(cx, cy)`, including its straight edges' inset. */
 export class SectorOutline extends RadialOutline {
+    private readonly sector = { startAngle: 0, endAngle: 0, innerRadius: 0, outerRadius: 0, radialEdgeInset: 0 };
+    private twin: SectorOutline | undefined = undefined;
+
     set(cx: number, cy: number, sector: SectorBoundaries): this {
         const { startAngle, endAngle } = sector;
+        const own = this.sector;
+        own.startAngle = startAngle;
+        own.endAngle = endAngle;
+        own.innerRadius = sector.innerRadius;
+        own.outerRadius = sector.outerRadius;
+        own.radialEdgeInset = sector.radialEdgeInset ?? 0;
         const innerRadius = Math.min(sector.innerRadius, sector.outerRadius);
         const outerRadius = Math.max(sector.innerRadius, sector.outerRadius);
         const edgeInset = sector.radialEdgeInset ?? 0;
@@ -437,6 +466,18 @@ export class SectorOutline extends RadialOutline {
         if (!full) this.addEdges(startAngle, endAngle, sweep, edgeInset);
         this.writeSectorBounds(startAngle, endAngle, full);
         return this;
+    }
+
+    turned(px: number, py: number, angle: number): SectorOutline {
+        this.twin ??= new SectorOutline();
+        const { sector } = this;
+        turnCentre(this.cx, this.cy, px, py, angle);
+        turnedSector.startAngle = sector.startAngle + angle;
+        turnedSector.endAngle = sector.endAngle + angle;
+        turnedSector.innerRadius = sector.innerRadius;
+        turnedSector.outerRadius = sector.outerRadius;
+        turnedSector.radialEdgeInset = sector.radialEdgeInset;
+        return this.twin.set(turnedCentre.x, turnedCentre.y, turnedSector);
     }
 
     private addEdges(startAngle: number, endAngle: number, sweep: number, edgeInset: number) {
@@ -508,6 +549,18 @@ export class ItemOutlines<T extends ItemOutline> {
 
 /** A radial column, matching a drawn `RadialColumnShape` about `(cx, cy)`, bevels included. */
 export class ColumnOutline extends RadialOutline {
+    private readonly column = {
+        startAngle: 0,
+        endAngle: 0,
+        columnWidth: 0,
+        innerRadius: 0,
+        outerRadius: 0,
+        axisInnerRadius: 0,
+        axisOuterRadius: 0,
+        isBeveled: true,
+    };
+    private twin: ColumnOutline | undefined = undefined;
+
     set(
         cx: number,
         cy: number,
@@ -520,6 +573,15 @@ export class ColumnOutline extends RadialOutline {
         axisOuterRadius: number,
         isBeveled = true
     ): this {
+        const { column } = this;
+        column.startAngle = startAngle;
+        column.endAngle = endAngle;
+        column.columnWidth = columnWidth;
+        column.innerRadius = innerRadius;
+        column.outerRadius = outerRadius;
+        column.axisInnerRadius = axisInnerRadius;
+        column.axisOuterRadius = axisOuterRadius;
+        column.isBeveled = isBeveled;
         if (innerRadius > outerRadius) [innerRadius, outerRadius] = [outerRadius, innerRadius];
         this.reset(cx, cy);
         const half = columnWidth / 2;
@@ -569,6 +631,24 @@ export class ColumnOutline extends RadialOutline {
         }
         this.setBounds(x0, y0, x1, y1);
         return this;
+    }
+
+    turned(px: number, py: number, angle: number): ColumnOutline {
+        this.twin ??= new ColumnOutline();
+        const c = this.column;
+        turnCentre(this.cx, this.cy, px, py, angle);
+        return this.twin.set(
+            turnedCentre.x,
+            turnedCentre.y,
+            c.startAngle + angle,
+            c.endAngle + angle,
+            c.columnWidth,
+            c.innerRadius,
+            c.outerRadius,
+            c.axisInnerRadius,
+            c.axisOuterRadius,
+            c.isBeveled
+        );
     }
 }
 

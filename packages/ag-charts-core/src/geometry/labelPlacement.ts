@@ -33,6 +33,7 @@ import {
 import type { Point, SizedPoint } from '../types/scene';
 import type { FontOptions } from '../types/text';
 import { LineSplitter } from '../types/text';
+import { toRadians } from './angle';
 import { type BoxBounds, boxCollides, boxContains, isFiniteBox } from './boxBounds';
 import { type FitRegion, InsetMaskFitRegion } from './fitRegion';
 import {
@@ -899,6 +900,52 @@ let candidateYields = false;
 let candidateOutline: ItemOutline | undefined;
 let candidateOutlineInset = 0;
 const outlineRegion = new OutlineFitRegion();
+
+// A turned candidate's outline is read in the label's own frame: the world turned by the label's rotation about its anchor.
+let turnCos = 1;
+let turnSin = 0;
+let turnPivotX = 0;
+let turnPivotY = 0;
+const turnedPoint: Point = { x: 0, y: 0 };
+const frameBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+function aimCandidateFrame(c: PositionedLabelCandidate, outline: ItemOutline): ItemOutline {
+    const { anchor } = c.fitTo!;
+    const angle = toRadians(c.rotation ?? 0);
+    turnCos = Math.cos(angle);
+    turnSin = Math.sin(angle);
+    turnPivotX = anchor.x;
+    turnPivotY = anchor.y;
+    return angle === 0 ? outline : outline.turned(anchor.x, anchor.y, -angle);
+}
+
+/** The world point at `(x, y)` in the candidate's own frame, written into {@link turnedPoint}. */
+function frameToWorld(x: number, y: number): Point {
+    const dx = x - turnPivotX;
+    const dy = y - turnPivotY;
+    turnedPoint.x = turnPivotX + turnCos * dx - turnSin * dy;
+    turnedPoint.y = turnPivotY + turnSin * dx + turnCos * dy;
+    return turnedPoint;
+}
+
+/** Whether the candidate's outline holds its `width` × `height` box, centred where {@link candidateBox} is. */
+function outlineHoldsCandidate(width: number, height: number): boolean {
+    const dx = candidateBox.x + candidateBox.width / 2 - turnPivotX;
+    const dy = candidateBox.y + candidateBox.height / 2 - turnPivotY;
+    frameBox.x = turnPivotX + turnCos * dx + turnSin * dy - width / 2;
+    frameBox.y = turnPivotY - turnSin * dx + turnCos * dy - height / 2;
+    frameBox.width = width;
+    frameBox.height = height;
+    return candidateOutline!.contains(frameBox, candidateOutlineInset);
+}
+
+/** Re-aims the rotated rect a turned candidate collides by on {@link candidateBox}'s centre. */
+function syncCandidateRect(c: PositionedLabelCandidate, width: number, height: number) {
+    if (!candidateOriented) return;
+    const { x, y, width: cw, height: ch } = candidateBox;
+    const grow = 2 * candidateThreshold;
+    writeOrientedRect(candidateRect, x + cw / 2, y + ch / 2, width + grow, height + grow, c.rotation ?? 0);
+}
 // The label's text/box after the fit step, reused per candidate to keep the hot path allocation-free.
 // `dropped` is how many characters truncation removed and `shrink` how much of the source text's area the
 // glyph gave up, ranking candidates when none holds the full text at full size; `fontSize` is the
@@ -1287,7 +1334,8 @@ function obstacleOverlapsCandidateRect(o: LabelObstacle, testBox: BoxBounds): bo
 /** A rotated label fitted inside its own shape, or opting in, collides by its rotated rectangle, not its axis-aligned box. */
 function collidesByRotatedRect(candidate: PositionedLabelCandidate | undefined, rotation: number | undefined) {
     if (rotation == null || rotation % 90 === 0) return false;
-    return candidate?.orientedCollision === true || candidate?.fitTo?.shape != null;
+    const fitTo = candidate?.fitTo;
+    return candidate?.orientedCollision === true || fitTo?.shape != null || fitTo?.outline != null;
 }
 
 function obstacleOverlapsCandidate(o: LabelObstacle): boolean {
@@ -3905,8 +3953,11 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         candidateBox.width = c.box.width;
         candidateBox.height = c.box.height;
         candidateStack = undefined;
-        candidateOutline = fit == null || (c.rotation ?? 0) % 360 !== 0 ? undefined : c.fitTo?.outline;
+        const outline = fit == null ? undefined : c.fitTo?.outline;
+        candidateOutline = outline == null ? undefined : aimCandidateFrame(c, outline);
         candidateOutlineInset = containThreshold + (c.fitTo?.inset ?? 0);
+        // Set before any fit, as a spot search tests a turned candidate by its rotated rect.
+        candidateOriented = collidesByRotatedRect(c, c.rotation);
         let overflowing = false;
         let placedDX = 0;
         let placedDY = 0;
@@ -3922,12 +3973,11 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             placedDY = placedFitPoint.y - c.fitTo.anchor.y;
         } else if (d.stack != null && fit != null && c.fitTo != null) {
             // A stack steps through its own sizes, so a trial size has nothing to add.
-            if (trial || !fitStackToCandidate(d.stack, c.fitTo, spillContainer(c.fitTo.container, threshold))) continue;
+            if (trial || !fitStackWhereDrawn(d.stack, c, fit.font, spillContainer(c.fitTo.container, threshold)))
+                continue;
             ({ text, dropped, shrink } = fittedLabel);
             overflowing = candidateStack!.overflows;
-            writeCandidateLabel(c.fitTo.padding, fit.font);
             ({ width, height } = candidateLabel);
-            resizeCandidateBox(c, width, height);
             placedDX = resizeShift.x;
             placedDY = resizeShift.y;
         } else if (fit != null && c.fitTo != null) {
@@ -3969,7 +4019,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             writeOrientedRect(candidateRect, x + cw / 2, y + ch / 2, width + grow, height + grow, rotation);
         }
         const inRegion = c.unbounded === true || boxContains(region, x, y, cw, ch);
-        const inOutline = candidateOutline == null || candidateOutline.contains(candidateBox, candidateOutlineInset);
+        const inOutline = candidateOutline == null || outlineHoldsCandidate(width, height);
         const contained = inRegion && inOutline;
         // An overflowing stack ranks with the overflowing candidates, below any that fit truncated.
         const placeable = contained && !overflowing;
@@ -3985,6 +4035,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         if (
             !atSpot &&
             candidateOutline != null &&
+            candidateStack == null &&
             (dropped > 0 || !placeable || !clear) &&
             seekOutline(d, c, fit!, region, inflate, threshold, placeable && clear ? dropped : Infinity)
         ) {
@@ -3996,6 +4047,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             !atSpot &&
             !trial &&
             candidateOutline != null &&
+            candidateStack == null &&
             inRegion &&
             (fit!.policy.overflowStrategy == null ? dropped === 0 && !inOutline : !placeable) &&
             placeInRoom(c, fit!, region, inflate)
@@ -4050,7 +4102,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         positionedBlocked = true;
         if (!recordBest) continue;
         if (d.neverDrop === true) {
-            const overflow = regionOverflow(region, x, y, cw, ch);
+            // An unbounded candidate is not held to its region, so leaving it costs nothing.
+            const overflow = c.unbounded === true ? 0 : regionOverflow(region, x, y, cw, ch);
             const clipped = c.visibleRegion == null ? 0 : regionOverflow(c.visibleRegion, x, y, cw, ch);
             let tier = clipped > 0 ? TIER_CLIPPED : TIER_OVERFLOWING;
             let score = clipped > 0 ? clipped : overflow;
@@ -4241,7 +4294,8 @@ function storeTrialFit(font: FontOptions, fitTo: CandidateFitTarget, fitted: boo
 
 /** The shape a candidate's text is fitted to: its item's room about the anchor, or the shape it carries. */
 function candidateShape(fitTo: CandidateFitTarget): FitRegion | undefined {
-    const { outline, anchor, padding } = fitTo;
+    const { anchor, padding } = fitTo;
+    const outline = fitTo.outline == null ? undefined : candidateOutline;
     if (outline == null) return fitTo.shape;
     const padX = Math.max(padding.left, padding.right);
     const padY = Math.max(padding.top, padding.bottom);
@@ -4357,13 +4411,62 @@ function fitShrunkStack(
     return true;
 }
 
+// How many times a re-aimed stack is refitted, before it is left to the containment test.
+const STACK_REFITS = 3;
+const stackFitAt: Point = { x: 0, y: 0 };
+const stackRowSpan: [number, number] = [0, 0];
+
+/**
+ * Fits a stack into {@link candidateStack}, {@link candidateLabel} and {@link candidateBox}. A stack its candidate
+ * re-aims at the size it fits is refitted across the middle of the room its rows have, then where it is drawn,
+ * until its outline holds it there.
+ */
+function fitStackWhereDrawn(
+    stack: LabelStack,
+    c: PositionedLabelCandidate,
+    font: FontOptions,
+    container: { width: number; height: number } | undefined
+): boolean {
+    const fitTo = c.fitTo!;
+    const refit = fitTo.centreFor != null && candidateOutline != null;
+    stackFitAt.x = fitTo.anchor.x;
+    stackFitAt.y = fitTo.anchor.y;
+    let fitted = false;
+    for (let pass = 0; ; pass++) {
+        fitted = fitStackToCandidate(stack, fitTo, container);
+        if (!fitted) break;
+        writeCandidateLabel(fitTo.padding, font);
+        const { width, height } = candidateLabel;
+        if (refit && pass < STACK_REFITS && !candidateStack!.overflows) {
+            const { y } = stackFitAt;
+            const found = candidateOutline!.spanAcross(y - height / 2, y + height / 2, stackFitAt.x, 0, stackRowSpan);
+            const middle = (stackRowSpan[0] + stackRowSpan[1]) / 2;
+            if (found && Math.abs(middle - stackFitAt.x) > 0.5) {
+                stackFitAt.x = middle;
+                outlineFitAt = stackFitAt;
+                continue;
+            }
+        }
+        resizeCandidateBox(c, width, height);
+        if (!refit || candidateStack!.overflows || pass >= STACK_REFITS) break;
+        if (outlineHoldsCandidate(width, height)) break;
+        // `outlineHoldsCandidate` left the drawn box in the candidate's frame.
+        stackFitAt.x = frameBox.x + width / 2;
+        stackFitAt.y = frameBox.y + height / 2;
+        outlineFitAt = stackFitAt;
+    }
+    outlineFitAt = undefined;
+    return fitted;
+}
+
 /** Fits a stack into {@link candidateStack}. */
 function fitStackToCandidate(
     stack: LabelStack,
     fitTo: CandidateFitTarget,
     container: { width: number; height: number } | undefined
 ): boolean {
-    const fitted = fitLabelStack(stack, container, fitTo.shape, fitTo.shapeAlign);
+    const shape = candidateShape(fitTo);
+    const fitted = fitLabelStack(stack, container, shape, shape === fitTo.shape ? fitTo.shapeAlign : undefined);
     if (fitted == null) return false;
     const first = fitted.blocks.find((block) => block != null);
     candidateStack = fitted;
@@ -4490,9 +4593,10 @@ function seekOutlineFit(
         outlineFitAt = undefined;
         outlineFitReach = Infinity;
         writeCandidateLabel(fitTo.padding, font);
-        resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, bestOutlineFit);
-        spotOffset.x = bestOutlineFit.x - anchor.x;
-        spotOffset.y = bestOutlineFit.y - anchor.y;
+        const at = frameToWorld(bestOutlineFit.x, bestOutlineFit.y);
+        resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, at);
+        spotOffset.x = at.x - anchor.x;
+        spotOffset.y = at.y - anchor.y;
     } else {
         restoreUnsoughtBox();
     }
@@ -4525,8 +4629,8 @@ function visitOutlineFit(x: number, y: number, reach = Infinity): boolean {
     outlineFitReach = Infinity;
     if (!fitted || fittedLabel.dropped >= outlineFitBest) return false;
     writeCandidateLabel(fitTo.padding, outlineFitFont!);
-    resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, outlineFitPoint);
-    if (!candidateClearAt(spotRegion, spotUnbounded, spotInflate)) return false;
+    resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, frameToWorld(x, y));
+    if (!candidateClearAt(c, spotRegion, spotUnbounded, spotInflate)) return false;
     outlineFitBest = fittedLabel.dropped;
     bestOutlineFit.x = x;
     bestOutlineFit.y = y;
@@ -4535,10 +4639,16 @@ function visitOutlineFit(x: number, y: number, reach = Infinity): boolean {
 }
 
 /** Whether {@link candidateBox} lies in `region` and its item, clear of every obstacle; writes {@link queryBox}. */
-function candidateClearAt(region: BoxBounds, unbounded: boolean, inflate: number): boolean {
+function candidateClearAt(
+    c: PositionedLabelCandidate,
+    region: BoxBounds,
+    unbounded: boolean,
+    inflate: number
+): boolean {
     const { x, y, width, height } = candidateBox;
     if (!unbounded && !boxContains(region, x, y, width, height)) return false;
-    if (candidateOutline != null && !candidateOutline.contains(candidateBox, candidateOutlineInset)) return false;
+    if (candidateOutline != null && !outlineHoldsCandidate(candidateLabel.width, candidateLabel.height)) return false;
+    syncCandidateRect(c, candidateLabel.width, candidateLabel.height);
     inflateBoxInto(queryBox, candidateBox, inflate);
     return !obstacleIndex.query(queryBox, obstacleOverlapsCandidate);
 }
@@ -4560,7 +4670,7 @@ function placeInRoom(
     const font = fitTo.font ?? fit.font;
     const padX = Math.max(padding.left, padding.right);
     const padY = Math.max(padding.top, padding.bottom);
-    const room = outlineRegion.set(fitTo.outline!, anchor.x, anchor.y, padX, padY, candidateOutlineInset, false);
+    const room = outlineRegion.set(candidateOutline!, anchor.x, anchor.y, padX, padY, candidateOutlineInset, false);
     const roomFit = { ...fit.policy, region: room };
     const overflows = fit.policy.overflowStrategy == null;
     const outline = candidateOutline;
@@ -4579,13 +4689,14 @@ function placeInRoom(
         fittedLabel.maxWidth = Infinity;
         fittedLabel.maxHeight = Infinity;
         writeCandidateLabel(padding, sized);
-        roomAt.x = anchor.x + placed.offsetX;
-        roomAt.y = anchor.y + placed.offsetY;
+        const at = frameToWorld(anchor.x + placed.offsetX, anchor.y + placed.offsetY);
+        roomAt.x = at.x;
+        roomAt.y = at.y;
         resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, roomAt);
-        spotOffset.x = placed.offsetX;
-        spotOffset.y = placed.offsetY;
+        spotOffset.x = roomAt.x - anchor.x;
+        spotOffset.y = roomAt.y - anchor.y;
         if (overflows) candidateOutline = undefined;
-        const clear = candidateClearAt(region, c.unbounded === true, inflate);
+        const clear = candidateClearAt(c, region, c.unbounded === true, inflate);
         candidateOutline = outline;
         if (clear) return true;
     }
@@ -4638,6 +4749,7 @@ function seekOutlineSpot(
     spotInflate = inflate;
     spotWidth = width;
     spotHeight = height;
+    spotCandidate = c;
     const found = forEachOutlineSpot(
         candidateOutline!,
         width,
@@ -4665,17 +4777,25 @@ function seekOutlineSpot(
     fittedLabel.maxWidth = Infinity;
     fittedLabel.maxHeight = Infinity;
     writeCandidateLabel(fitTo.padding, font);
-    spotOffset.x = candidateBox.x + width / 2 - nearX;
-    spotOffset.y = candidateBox.y + height / 2 - nearY;
+    const near = frameToWorld(nearX, nearY);
+    spotOffset.x = candidateBox.x + candidateBox.width / 2 - near.x;
+    spotOffset.y = candidateBox.y + candidateBox.height / 2 - near.y;
     return true;
 }
 
+let spotCandidate: PositionedLabelCandidate | undefined;
+
 function visitOutlineSpot(x: number, y: number): boolean {
-    candidateBox.x = x - spotWidth / 2;
-    candidateBox.y = y - spotHeight / 2;
-    candidateBox.width = spotWidth;
-    candidateBox.height = spotHeight;
-    if (!spotUnbounded && !boxContains(spotRegion, candidateBox.x, candidateBox.y, spotWidth, spotHeight)) return false;
+    const c = spotCandidate!;
+    const at = frameToWorld(x, y);
+    getMinOuterRectSizeInto(rotatedSize, c.rotation ?? 0, spotWidth, spotHeight);
+    const { width, height } = rotatedSize;
+    candidateBox.x = at.x - width / 2;
+    candidateBox.y = at.y - height / 2;
+    candidateBox.width = width;
+    candidateBox.height = height;
+    if (!spotUnbounded && !boxContains(spotRegion, candidateBox.x, candidateBox.y, width, height)) return false;
+    syncCandidateRect(c, spotWidth, spotHeight);
     inflateBoxInto(queryBox, candidateBox, spotInflate);
     return !obstacleIndex.query(queryBox, obstacleOverlapsCandidate);
 }
@@ -4698,7 +4818,11 @@ function resizeCandidateBox(c: PositionedLabelCandidate, boxWidth: number, boxHe
         writeLabelBoxCentre(boxCentre, anchor, boxWidth, boxHeight, padding);
         if ((c.rotation ?? 0) % 180 !== 0) pinTurnedBoxCentre(c, anchor, boxWidth, boxHeight);
     } else {
+        // The shift is from where the anchor alone would centre the box, so a placed label reports how far it moved.
+        writeLabelBoxCentre(boxCentre, anchor, boxWidth, boxHeight, padding);
         const centre = centreFor(boxWidth, boxHeight);
+        resizeShift.x = centre.x - boxCentre.x;
+        resizeShift.y = centre.y - boxCentre.y;
         boxCentre.x = centre.x;
         boxCentre.y = centre.y;
     }
