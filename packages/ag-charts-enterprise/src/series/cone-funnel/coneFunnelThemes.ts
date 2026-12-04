@@ -63,7 +63,7 @@ export const CONE_FUNNEL_SERIES_THEME: ExtensibleSeriesTheme<'cone-funnel'> = {
                 threshold: 4,
                 alwaysShow: false,
             },
-            placement: 'start-center',
+            placement: ['start-center', 'end-center'],
             spacing: 4,
         },
         tooltip: NEAREST_TOOLTIP_THEME,
