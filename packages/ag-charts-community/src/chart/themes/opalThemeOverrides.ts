@@ -113,12 +113,6 @@ const FONT_SIZE = 14;
 const TOOLBAR_BUTTON_SIZE = 34;
 const BORDER_RADIUS = 0;
 const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
-// Squares off the axis-label box and keeps its text readable: some presets (e.g. price-volume) pin
-// axisLabel.color to a literal 'white', which collides with a fill that resolves to white in a dark theme.
-const AXIS_LABEL: { cornerRadius: number; color: Operation } = {
-    ...CORNER_RADIUS,
-    color: { $ref: 'chartBackgroundColor' },
-};
 
 // 2px larger than each series' default marker size.
 const MARKER_SIZE = 9;
@@ -272,31 +266,28 @@ function opalThemeOverrides(
             annotations: {
                 // The chart and annotations toolbars share one widget but size each section independently.
                 toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
-                line: { axisLabel: AXIS_LABEL },
-                'horizontal-line': { axisLabel: AXIS_LABEL },
-                'vertical-line': { axisLabel: AXIS_LABEL },
-                'disjoint-channel': { axisLabel: AXIS_LABEL },
-                'parallel-channel': { axisLabel: AXIS_LABEL },
-                'fibonacci-retracement': { axisLabel: AXIS_LABEL, strokes: fibonacciStrokes },
+                line: { axisLabel: CORNER_RADIUS },
+                'horizontal-line': { axisLabel: CORNER_RADIUS },
+                'vertical-line': { axisLabel: CORNER_RADIUS },
+                'disjoint-channel': { axisLabel: CORNER_RADIUS },
+                'parallel-channel': { axisLabel: CORNER_RADIUS },
+                'fibonacci-retracement': { axisLabel: CORNER_RADIUS, strokes: fibonacciStrokes },
                 'fibonacci-retracement-trend-based': {
-                    axisLabel: AXIS_LABEL,
+                    axisLabel: CORNER_RADIUS,
                     strokes: fibonacciStrokes,
                 },
-                callout: { axisLabel: AXIS_LABEL },
-                comment: { axisLabel: AXIS_LABEL },
-                note: { axisLabel: AXIS_LABEL },
-                text: { axisLabel: AXIS_LABEL },
-                arrow: { axisLabel: AXIS_LABEL },
-                'arrow-up': { axisLabel: AXIS_LABEL },
-                'arrow-down': { axisLabel: AXIS_LABEL },
-                'date-range': { axisLabel: AXIS_LABEL },
-                'price-range': { axisLabel: AXIS_LABEL },
-                'date-price-range': { axisLabel: AXIS_LABEL },
+                callout: { axisLabel: CORNER_RADIUS },
+                comment: { axisLabel: CORNER_RADIUS },
+                note: { axisLabel: CORNER_RADIUS },
+                text: { axisLabel: CORNER_RADIUS },
+                arrow: { axisLabel: CORNER_RADIUS },
+                'arrow-up': { axisLabel: CORNER_RADIUS },
+                'arrow-down': { axisLabel: CORNER_RADIUS },
+                'date-range': { axisLabel: CORNER_RADIUS },
+                'price-range': { axisLabel: CORNER_RADIUS },
+                'date-price-range': { axisLabel: CORNER_RADIUS },
                 'quick-date-price-range': {
-                    axisLabel: AXIS_LABEL,
-                    up: {
-                        statistics: { color: { $ref: 'chartBackgroundColor' } },
-                    },
+                    axisLabel: CORNER_RADIUS,
                     down: {
                         stroke: { $palette: 'down.stroke' },
                         fill: { $palette: 'down.fill' },

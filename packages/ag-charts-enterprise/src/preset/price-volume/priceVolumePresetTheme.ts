@@ -151,7 +151,6 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     text: {
         ...font,
         ...axes,
-        color: { $ref: 'textColor' },
         handle: { ...handle },
     },
 
