@@ -798,7 +798,7 @@ describe('Annotation datum lifecycle', () => {
         });
 
         // Empty params keep the theme's own colours instead of the test colours.
-        it.each(['ag-opal', 'ag-opal-dark'] as const)(
+        it.each(['ag-default-dark', 'ag-opal', 'ag-opal-dark'] as const)(
             'draws the text of the annotations against their fills in %s',
             async (baseTheme) => {
                 const at = (month: number, y: number) => ({ x: firstOfMonth(month), y });
