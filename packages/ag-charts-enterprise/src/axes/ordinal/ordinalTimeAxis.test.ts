@@ -578,41 +578,55 @@ describe('Ordinal Time Axis Examples', () => {
             await compareAxisSnapshots(chart, ctx, { types: ['ordinal-time'] });
         });
 
-        it.each([{ reverse: false }, { reverse: true }])(
-            'labels weekday data by month when a day step only reaches month starts (reverse: $reverse)',
-            async ({ reverse }) => {
-                const weekdays = Array.from({ length: 367 }, (_, i) => new Date(2023, 3, 25 + i)).filter(
-                    (date) => date.getDay() !== 0 && date.getDay() !== 6
-                );
-
-                chart = await createEnterpriseChart<AgCartesianChartOptions>({
-                    data: weekdays.map((date) => ({ date, price: 1 })),
-                    series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
-                    axes: {
-                        y: { type: 'number', position: 'left' },
-                        x: { type: 'ordinal-time', position: 'bottom', reverse, parentLevel: { enabled: true } },
-                    },
-                });
-                // Wider than the test canvas, so the day step is the first candidate tried.
-                await chart.updateDelta({ width: 1150 });
-                await waitForChartStability(chart);
-
-                expect(getAxisLabelTexts(chart, 'bottom')).toEqual([
-                    'May',
-                    'Jun',
-                    'Jul',
-                    'Aug',
-                    'Sep',
-                    'Oct',
-                    'Nov',
-                    'Dec',
-                    '2024',
-                    'Feb',
-                    'Mar',
-                    'Apr',
-                ]);
-            }
+        const weekdays = (start: Date, days: number) =>
+            Array.from(
+                { length: days },
+                (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+            ).filter((date) => date.getDay() !== 0 && date.getDay() !== 6);
+        const yearOfWeekdays = weekdays(new Date(2023, 3, 25), 367);
+        const twoWeeksOfHalfHours = weekdays(new Date(2024, 2, 4), 12).flatMap((day) =>
+            Array.from(
+                { length: 13 },
+                (_, slot) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30 + slot * 30)
+            )
         );
+
+        it.each(
+            [
+                {
+                    name: 'weekday data by month when a day step only reaches month starts',
+                    dates: yearOfWeekdays,
+                    width: 1150,
+                    labels: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', '2024', 'Feb', 'Mar', 'Apr'],
+                },
+                {
+                    name: 'weekday data by fewer months on a narrow chart',
+                    dates: yearOfWeekdays,
+                    width: 500,
+                    labels: ['May', 'Jul', 'Sep', 'Nov', '2024', 'Mar'],
+                },
+                {
+                    name: 'half-hourly data by day',
+                    dates: twoWeeksOfHalfHours,
+                    width: 800,
+                    labels: [' 5', ' 6', ' 7', ' 8', '11', '12', '13', '14', '15'],
+                },
+            ].flatMap((row) => [false, true].map((reverse) => ({ ...row, reverse })))
+        )('labels $name (reverse: $reverse)', async ({ dates, width, labels, reverse }) => {
+            chart = await createEnterpriseChart<AgCartesianChartOptions>({
+                data: dates.map((date) => ({ date, price: 1 })),
+                series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
+                axes: {
+                    y: { type: 'number', position: 'left' },
+                    x: { type: 'ordinal-time', position: 'bottom', reverse, parentLevel: { enabled: true } },
+                },
+            });
+            // The test harness fixes the canvas width, so resize after creation.
+            await chart.updateDelta({ width });
+            await waitForChartStability(chart);
+
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(labels);
+        });
     });
 
     it('renders only the parent tier when base labels are disabled', async () => {
