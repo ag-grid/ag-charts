@@ -61,45 +61,6 @@ export function trapezoidFitRegion(trapezoid: TrapezoidBounds, anchorSpan: numbe
 }
 
 /**
- * The room a rect offers a label, its length running along `angle` and its centre `offset` from the anchor
- * along that length. The rect is convex, so a band's narrowest rows are its two edges.
- */
-export function orientedRectFitRegion(halfLength: number, halfWidth: number, angle: number, offset = 0): FitRegion {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const halfHeight = halfLength * Math.abs(sin) + halfWidth * Math.abs(cos);
-    return {
-        spanAt: (top, bottom) => {
-            // OPTIMIZATION: each slab bound narrows the running span in place, as this runs per wrap attempt.
-            spanLeft = -Infinity;
-            spanRight = Infinity;
-            narrowToSlab(cos, offset - top * sin, halfLength);
-            narrowToSlab(-sin, -top * cos, halfWidth);
-            narrowToSlab(cos, offset - bottom * sin, halfLength);
-            narrowToSlab(-sin, -bottom * cos, halfWidth);
-            return spanLeft <= spanRight ? [spanLeft, spanRight] : [0, 0];
-        },
-        extentAbove: halfHeight - offset * sin,
-        extentBelow: halfHeight + offset * sin,
-    };
-}
-
-let spanLeft = 0;
-let spanRight = 0;
-
-/** Narrows the running span to the `x` where `|x * slope - offset| <= half`. */
-function narrowToSlab(slope: number, offset: number, half: number) {
-    if (Math.abs(slope) < 1e-9) {
-        if (Math.abs(offset) > half) spanLeft = Infinity;
-        return;
-    }
-    const a = (offset - half) / slope;
-    const b = (offset + half) / slope;
-    spanLeft = Math.max(spanLeft, Math.min(a, b));
-    spanRight = Math.min(spanRight, Math.max(a, b));
-}
-
-/**
  * A region probed from a containment test, for shapes with no closed form: at each band the horizontal
  * reach is scanned outward from the anchor on both sides, and the two are reported as they are, so a
  * caller can use the wider side rather than folding it away.

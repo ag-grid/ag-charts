@@ -137,6 +137,7 @@ export * from './geometry/distance';
 export * from './geometry/fill';
 export * from './geometry/fitRegion';
 export * from './geometry/restingItemStyles';
+export * from './geometry/itemOutline';
 export * from './geometry/itemPadding';
 export * from './geometry/labelPlacement';
 export * from './geometry/labelRoom';

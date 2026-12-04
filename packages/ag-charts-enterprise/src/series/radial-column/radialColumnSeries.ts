@@ -1,15 +1,14 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     ChartAxisDirection,
+    ColumnOutline,
     type DynamicContext,
-    type LabelObstacle,
+    ItemOutlines,
     type NormalisedRadialColumnSeriesOwnOptions,
-    type PolarLabelDatum,
     RadialColumnShape,
     getRadialColumnWidth,
 } from 'ag-charts-core';
 
-import { type RadialLabelSolve, radialColumnLabelDatum, radialColumnReach } from '../util/radialLabels';
 import type { RadialColumnNodeDatum } from './radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from './radialColumnSeriesBase';
 import { prepareRadialColumnAnimationFunctions, resetRadialColumnSelectionFn } from './radialColumnUtil';
@@ -64,52 +63,24 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
         }
     }
 
-    getLabelObstacles(): LabelObstacle[] {
-        const { centerX, centerY } = this;
-        const bevelled = this.isRadiusAxisCircle();
-        const obstacles: LabelObstacle[] = [];
-        for (const datum of this.nodeData) {
-            const { innerRadius, outerRadius, midAngle, columnWidth, datumIndex } = datum;
-            const { halfLength, offset } = radialColumnReach(datum, bevelled);
-            const midRadius = (innerRadius + outerRadius) / 2 + offset;
-            const cos = Math.cos(midAngle);
-            const sin = Math.sin(midAngle);
-            const halfWidth = columnWidth / 2;
-            const halfBoxWidth = halfLength * Math.abs(cos) + halfWidth * Math.abs(sin);
-            const halfBoxHeight = halfLength * Math.abs(sin) + halfWidth * Math.abs(cos);
-            const cx = centerX + cos * midRadius;
-            const cy = centerY + sin * midRadius;
-            obstacles.push({
-                kind: 'orientedRect',
-                box: {
-                    x: cx - halfBoxWidth,
-                    y: cy - halfBoxHeight,
-                    width: 2 * halfBoxWidth,
-                    height: 2 * halfBoxHeight,
-                },
-                rect: { cx, cy, halfWidth: halfLength, halfHeight: halfWidth, cos, sin },
-                category: 'shape',
-                sourceId: this.id,
-                entityIndex: datumIndex,
-            });
-        }
-        return obstacles;
-    }
+    private readonly outlines = new ItemOutlines(() => new ColumnOutline());
 
-    protected override itemLabelDatum(
-        solve: RadialLabelSolve,
-        label: PolarLabelDatum,
-        datum: RadialColumnNodeDatum,
-        inset: number
-    ) {
-        const { centerX, centerY } = this;
-        const bevelRadius = this.columnBevelRadius();
-        return radialColumnLabelDatum(solve, label, datum.datumIndex, datum, bevelRadius, inset, centerX, centerY);
-    }
-
-    /** The circle a circular radius axis cuts the columns' outer corners to, as `RadialColumnShape` draws them. */
-    private columnBevelRadius() {
-        return this.isRadiusAxisCircle() ? this.radius : undefined;
+    protected override itemOutline(datum: RadialColumnNodeDatum, index: number) {
+        const { startAngle, endAngle, columnWidth, innerRadius, outerRadius, axisInnerRadius, axisOuterRadius } = datum;
+        return this.outlines
+            .at(index)
+            .set(
+                this.centerX,
+                this.centerY,
+                startAngle,
+                endAngle,
+                columnWidth,
+                innerRadius,
+                outerRadius,
+                axisInnerRadius,
+                axisOuterRadius,
+                this.isRadiusAxisCircle()
+            );
     }
 
     protected override getColumnWidth(startAngle: number, endAngle: number) {

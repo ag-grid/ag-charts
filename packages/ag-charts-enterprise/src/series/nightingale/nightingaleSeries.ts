@@ -1,21 +1,20 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type DynamicContext,
+    ItemOutlines,
     type NormalisedNightingaleSeriesOwnOptions,
-    type PolarLabelDatum,
     Sector,
     SectorBox,
     SectorGlowRing,
+    SectorOutline,
     SeriesContentZIndexMap,
     SeriesZIndexMap,
     type ZIndex,
-    polarSectorObstacles,
 } from 'ag-charts-core';
 import type { Selection } from 'ag-charts-core';
 
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
 import { RadialColumnSeriesBase } from '../radial-column/radialColumnSeriesBase';
-import { type RadialLabelSolve, forwardSector, radialSectorLabelDatum } from '../util/radialLabels';
 import {
     getInnerRadius,
     getOuterRadius,
@@ -97,30 +96,13 @@ export class NightingaleSeries extends RadialColumnSeriesBase<
         );
     }
 
-    getLabelObstacles() {
-        const sectors = this.nodeData.map((datum) => {
-            const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
-            return {
-                startAngle: datum.startAngle,
-                endAngle: datum.endAngle,
-                innerRadius: Math.min(clipInnerRadius, clipOuterRadius),
-                outerRadius: Math.max(clipInnerRadius, clipOuterRadius),
-                datumIndex: datum.datumIndex,
-            };
-        });
-        return polarSectorObstacles(sectors, this.centerX, this.centerY, this.id);
-    }
+    private readonly outlines = new ItemOutlines(() => new SectorOutline());
 
-    protected override itemLabelDatum(
-        solve: RadialLabelSolve,
-        label: PolarLabelDatum,
-        datum: RadialColumnNodeDatum,
-        inset: number
-    ) {
+    protected override itemOutline(datum: RadialColumnNodeDatum, index: number) {
         const { clipInnerRadius, clipOuterRadius } = getRadii(datum);
-        const sector = forwardSector(datum.startAngle, datum.endAngle, clipInnerRadius, clipOuterRadius);
-        const { centerX, centerY } = this;
-        return radialSectorLabelDatum(solve, label, datum.datumIndex, sector, inset, centerX, centerY);
+        const { startAngle, endAngle } = datum;
+        const sector = { startAngle, endAngle, innerRadius: clipInnerRadius, outerRadius: clipOuterRadius };
+        return this.outlines.at(index).set(this.centerX, this.centerY, sector);
     }
 
     protected override getColumnTransitionFunctions() {

@@ -51,8 +51,10 @@ import {
     measureLabelText,
     mergeDefaults,
     orientationAngles,
+    polarLabelStyleDatum,
     resolveLabelAvoidance,
     resolveLabelFitDescriptors,
+    restylePolarCandidate,
     rotatedLabelInset,
     stylerLineHeightOverrides,
     toRadians,
@@ -254,7 +256,7 @@ function toResolvedCompassPlacement(placement: LabelPlacement | undefined): Reso
 }
 
 /** A label surface carrying the placement-reactive style overrides a candidate style resolves against. */
-type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
+export type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
     insideStyle?: NormalisedChartLabelPlacementStyleOptions;
     outsideStyle?: NormalisedChartLabelPlacementStyleOptions;
 };
@@ -1205,5 +1207,25 @@ export function createBarPositionedCandidateResolver<TParams>(
             deferred.orientation
         );
         return restyleBarLabelCandidate(deferred, style);
+    };
+}
+
+/**
+ * The hook the placement engine resolves a polar label's candidates through, so the label is fitted in the
+ * style its `itemStyler` resolves at rest; `undefined` when the label has no `itemStyler`.
+ */
+export function createPolarCandidateResolver<TParams>(
+    series: SeriesLike,
+    label: PlacementStyledLabel<TParams>,
+    params: TParams
+): PositionedCandidateResolver | undefined {
+    if (label.itemStyler == null) return undefined;
+    // A polar label takes no compass placement, so the styler sees the placement of one given none.
+    const placement: CandidatePlacement = { style: toResolvedCompassPlacement(undefined), reported: undefined };
+    return function resolvePolarCandidate(datum, candidate) {
+        const styleDatum = polarLabelStyleDatum(datum) as SeriesNodeDatum | undefined;
+        if (styleDatum == null) return candidate;
+        const style = resolveCandidateLabelStyle(series, label, params, undefined, styleDatum, placement, undefined);
+        return restylePolarCandidate(datum, candidate, style);
     };
 }

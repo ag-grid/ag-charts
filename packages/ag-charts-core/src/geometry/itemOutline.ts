@@ -413,7 +413,9 @@ function nearestPiece(min: number, max: number, cuts: number, near: number, out:
 /** An annulus sector, matching a drawn `Sector` about `(cx, cy)`, including its straight edges' inset. */
 export class SectorOutline extends RadialOutline {
     set(cx: number, cy: number, sector: SectorBoundaries): this {
-        const { startAngle, endAngle, innerRadius, outerRadius } = sector;
+        const { startAngle, endAngle } = sector;
+        const innerRadius = Math.min(sector.innerRadius, sector.outerRadius);
+        const outerRadius = Math.max(sector.innerRadius, sector.outerRadius);
         const edgeInset = sector.radialEdgeInset ?? 0;
         this.reset(cx, cy);
         this.outerRadius = outerRadius;
@@ -480,6 +482,22 @@ export class SectorOutline extends RadialOutline {
 }
 
 const columnBevel: RadialColumnBevel = { innerArc: false, outer: 'none' };
+
+/** One outline per item of a series, kept across label solves so re-aiming them allocates nothing. */
+export class ItemOutlines<T extends ItemOutline> {
+    private readonly outlines: T[] = [];
+
+    constructor(private readonly create: () => T) {}
+
+    at(index: number): T {
+        let outline = this.outlines[index];
+        if (outline == null) {
+            outline = this.create();
+            this.outlines[index] = outline;
+        }
+        return outline;
+    }
+}
 
 /** A radial column, matching a drawn `RadialColumnShape` about `(cx, cy)`, bevels included. */
 export class ColumnOutline extends RadialOutline {

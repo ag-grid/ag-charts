@@ -197,6 +197,8 @@ export interface CandidateFitTarget {
      * a search for a clear spot elsewhere in the item all read this one shape, in place of {@link shape}.
      */
     readonly outline?: ItemOutline;
+    /** How far the block keeps inside {@link outline}'s edge, such as the item's padding and stroke. */
+    readonly inset?: number;
 }
 
 /** What a {@link CandidateFitTarget.place} fitted: the text, the point it is drawn at, and any reduced size. */
@@ -921,6 +923,7 @@ const boundedFit: {
     minimumFontSize?: number;
     region?: FitRegion;
     regionAlign?: RegionAlign;
+    boxed?: boolean;
 } = {};
 // Reduced font size the candidate being tested was fitted at, `undefined` at the configured size. Read
 // by `recordBestChoice` rather than threaded through it as one more positional argument.
@@ -2576,6 +2579,7 @@ function fitLabelToCandidate(
     boundedFit.minimumFontSize = fontSearch ? policy.minimumFontSize : undefined;
     boundedFit.region = region;
     boundedFit.regionAlign = regionAlign;
+    boundedFit.boxed = policy.boxed;
     const { text: fitted, fontSize } = fitLabelTextOrOverflowAutoSize(text, boundedFit, fit.fitOverflow, font);
     // `overflowStrategy: 'hide'` empties the text rather than truncating it; the candidate cannot show
     // this label at all, so the cascade must move on rather than place an empty box.
@@ -3827,7 +3831,6 @@ function placeFromPositionedCandidates(
     candidateOwnMarkerCy = Number.NaN;
     candidateOwnMarkerR = -1;
     candidateContainSlack = -containmentThreshold(threshold);
-    candidateOutlineInset = containmentThreshold(threshold);
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
@@ -3894,6 +3897,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         candidateBox.height = c.box.height;
         candidateStack = undefined;
         candidateOutline = fit == null || (c.rotation ?? 0) % 360 !== 0 ? undefined : c.fitTo?.outline;
+        candidateOutlineInset = containThreshold + (c.fitTo?.inset ?? 0);
         let overflowing = false;
         let placedDX = 0;
         let placedDY = 0;

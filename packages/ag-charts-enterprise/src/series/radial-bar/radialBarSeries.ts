@@ -10,21 +10,25 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
+    ItemOutlines,
+    type LabelObstacle,
     type Normalised,
     type NormalisedRadialBarSeriesOwnOptions,
     type Point,
     type PointLabelDatum,
     type PolarLabelDatum,
+    type PositionedCandidateResolver,
     type RequireOptional,
     Sector,
     SectorBox,
+    SectorOutline,
     angleBetween,
     isDefined,
     isGradientFill,
     maxValue,
     minValue,
     placedPolarLabel,
-    polarSectorObstacles,
+    polarOutlineObstacle,
     withoutCasts,
     writePlacedPolarLabels,
     zeroLike,
@@ -42,7 +46,7 @@ import type { AgNumericValue, CssColor } from 'ag-charts-types';
 import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxis';
 import { readDatum } from '../../utils/datum';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
-import { forwardSector, radialSectorLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
+import { radialLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
 import { prepareRadialBarSeriesAnimationFunctions, resetRadialBarSelectionsFn } from './radialBarUtil';
 
@@ -568,25 +572,38 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
         const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
-        const { centerX, centerY } = this;
+        const { nodeData, centerX, centerY } = this;
         const data: PointLabelDatum[] = [];
-        for (const datum of this.nodeData) {
-            const { label: labelDatum, clipSector, datumIndex } = datum;
-            if (labelDatum == null) continue;
-            const { startAngle, endAngle, innerRadius, outerRadius } = clipSector;
-            const sector = forwardSector(startAngle, endAngle, innerRadius, outerRadius);
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
+            if (datum.label == null) continue;
             const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth);
-            data.push(radialSectorLabelDatum(solve, labelDatum, datumIndex, sector, inset, centerX, centerY));
+            const outline = this.itemOutline(datum, i);
+            data.push(radialLabelDatum(solve, datum.label, datum, outline, inset, centerX, centerY));
         }
         return data;
     }
 
-    getLabelObstacles() {
-        const sectors = this.nodeData.map(({ clipSector, datumIndex }) => {
-            const { startAngle, endAngle, innerRadius, outerRadius } = clipSector;
-            return { startAngle, endAngle, innerRadius, outerRadius, datumIndex };
-        });
-        return polarSectorObstacles(sectors, this.centerX, this.centerY, this.id);
+    getLabelObstacles(): LabelObstacle[] {
+        const { nodeData, id } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            obstacles.push(polarOutlineObstacle(this.itemOutline(nodeData[i], i), id, nodeData[i].datumIndex));
+        }
+        return obstacles;
+    }
+
+    override getLabelCandidateResolver(): PositionedCandidateResolver | undefined {
+        const { label } = this.options;
+        if (!label.enabled) return undefined;
+        return this.polarCandidateResolver(label, this.makeLabelFormatterParams());
+    }
+
+    private readonly outlines = new ItemOutlines(() => new SectorOutline());
+
+    /** The outline of the sector `datum` draws, the series' `index`th, re-aimed in place. */
+    private itemOutline(datum: RadialBarNodeDatum, index: number) {
+        return this.outlines.at(index).set(this.centerX, this.centerY, datum.clipSector);
     }
 
     protected override itemStyleResolver() {

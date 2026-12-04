@@ -7,12 +7,15 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
+    type ItemOutline,
+    type LabelObstacle,
     type Normalised,
     type NormalisedRadialColumnSeriesBaseOwnOptions,
     type PlacedLabel,
     type Point,
     type PointLabelDatum,
     type PolarLabelDatum,
+    type PositionedCandidateResolver,
     type RadialColumnShape,
     type RequireOptional,
     type Sector,
@@ -23,6 +26,7 @@ import {
     minValue,
     normalizeAngle360,
     placedPolarLabel,
+    polarOutlineObstacle,
     withoutCasts,
     writePlacedPolarLabels,
     zeroLike,
@@ -31,7 +35,7 @@ import type { NormalisedLineDash, RestingItemStyles } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
-import { type RadialLabelSolve, resolveRadialLabelSolve } from '../util/radialLabels';
+import { radialLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
 
 const {
@@ -594,23 +598,36 @@ export abstract class RadialColumnSeriesBase<
         const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
         const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
+        const { nodeData, centerX, centerY } = this;
         const data: PointLabelDatum[] = [];
-        for (const datum of this.nodeData) {
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
             if (datum.label == null) continue;
             // Both shapes draw their stroke centred on the outline.
             const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth, true);
-            data.push(this.itemLabelDatum(solve, datum.label, datum, inset));
+            const outline = this.itemOutline(datum, i);
+            data.push(radialLabelDatum(solve, datum.label, datum, outline, inset, centerX, centerY));
         }
         return data;
     }
 
-    /** The label solve input for `label`, fitted to its item held `inset` from the item's edges. */
-    protected abstract itemLabelDatum(
-        solve: RadialLabelSolve,
-        label: PolarLabelDatum,
-        datum: RadialColumnNodeDatum,
-        inset: number
-    ): PointLabelDatum;
+    getLabelObstacles(): LabelObstacle[] {
+        const { nodeData, id } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            obstacles.push(polarOutlineObstacle(this.itemOutline(nodeData[i], i), id, nodeData[i].datumIndex));
+        }
+        return obstacles;
+    }
+
+    override getLabelCandidateResolver(): PositionedCandidateResolver | undefined {
+        const { label } = this.options;
+        if (!label.enabled) return undefined;
+        return this.polarCandidateResolver(label, this.makeLabelFormatterParams());
+    }
+
+    /** The outline of the item `datum` draws, the series' `index`th, re-aimed in place. */
+    protected abstract itemOutline(datum: RadialColumnNodeDatum, index: number): ItemOutline;
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
         writePlacedPolarLabels(this.nodeData, placed);

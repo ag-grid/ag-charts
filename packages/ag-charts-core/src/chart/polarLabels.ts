@@ -1,13 +1,17 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
 import type { BoxBounds } from '../geometry/boxBounds';
+import type { ItemOutline } from '../geometry/itemOutline';
 import {
     type CandidateFitTarget,
+    type CandidateLabelStyle,
     type LabelAvoidance,
     type LabelFitDescriptor,
     type LabelObstacle,
+    type OrientationAnchor,
     type PlacedLabel,
     type PointLabelDatum,
+    type PositionedLabelCandidate,
     isPointLabelDatum,
 } from '../geometry/labelPlacement';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
@@ -41,10 +45,12 @@ export interface PolarLabelCollision {
     readonly entityIndex: number;
     /** The series area, when the label must stay inside it. */
     readonly region?: BoxBounds;
+    /** The node the label's `itemStyler` is resolved for. */
+    readonly styleDatum?: unknown;
 }
 
 /** The room a fitted polar label fits to, or the placer that fits and positions it. */
-export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'shape' | 'place'>;
+export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'place' | 'outline' | 'inset'>;
 
 export interface PolarLabelStyle {
     readonly font: FontOptions;
@@ -54,6 +60,9 @@ export interface PolarLabelStyle {
 
 interface PolarPointLabelDatum extends PointLabelDatum {
     readonly target: PolarLabelDatum;
+    /** Where the label is anchored, absolute. */
+    readonly origin: OrientationAnchor;
+    readonly styleDatum?: unknown;
 }
 
 function isPolarPointLabelDatum(datum: unknown): datum is PolarPointLabelDatum {
@@ -100,17 +109,13 @@ export function polarLabelDatum(
     const { font, boxPadding: padding } = style;
     const { text, textAlign, textBaseline } = label;
     const anchor = { x: centreX + label.x, y: centreY + label.y, textAlign, textBaseline };
-    const glyph = Text.measureBBox(text, anchor.x, anchor.y, { font, textAlign, textBaseline });
-    const box = {
-        x: glyph.x - padding.left,
-        y: glyph.y - padding.top,
-        width: glyph.width + padding.left + padding.right,
-        height: glyph.height + padding.top + padding.bottom,
-    };
+    const box = polarLabelBox(text, anchor, font, padding);
     const labelFit = fit ?? style.fit?.(text);
     const fitTo = labelFit && { ...fitTarget, anchor, padding };
     const datum: PolarPointLabelDatum = {
         target: label,
+        origin: anchor,
+        styleDatum: collision?.styleDatum,
         point: { x: centreX + (point?.x ?? label.x), y: centreY + (point?.y ?? label.y), size: point?.size ?? 0 },
         label: { text, width: box.width, height: box.height },
         fit: labelFit,
@@ -129,6 +134,46 @@ export function polarLabelDatum(
         ],
     };
     return datum;
+}
+
+function polarLabelBox(
+    text: NormalisedTextOrSegments,
+    anchor: OrientationAnchor,
+    font: FontOptions,
+    padding: Required<PaddingOptions>
+): BoxBounds {
+    const { textAlign, textBaseline } = anchor;
+    const glyph = Text.measureBBox(text, anchor.x, anchor.y, { font, textAlign, textBaseline });
+    return {
+        x: glyph.x - padding.left,
+        y: glyph.y - padding.top,
+        width: glyph.width + padding.left + padding.right,
+        height: glyph.height + padding.top + padding.bottom,
+    };
+}
+
+/** The node a polar label's `itemStyler` is resolved for, when its series gave one. */
+export function polarLabelStyleDatum(datum: PointLabelDatum): unknown {
+    return isPolarPointLabelDatum(datum) ? datum.styleDatum : undefined;
+}
+
+/** `candidate` measured and fitted in the `style` its label's `itemStyler` resolved, or as it is without one. */
+export function restylePolarCandidate(
+    datum: PointLabelDatum,
+    candidate: PositionedLabelCandidate,
+    style: CandidateLabelStyle | undefined
+): PositionedLabelCandidate {
+    if (style == null || !isPolarPointLabelDatum(datum)) return candidate;
+    if (style.hidden === true) return { ...candidate, hidden: true };
+    const { font, boxPadding: padding } = style;
+    const box = polarLabelBox(datum.target.text, datum.origin, font, padding);
+    const fitTo = candidate.fitTo && { ...candidate.fitTo, font, padding };
+    return { ...candidate, box, size: box, fitTo };
+}
+
+/** A polar item's outline as a `shape` obstacle, owned by the datum it draws. */
+export function polarOutlineObstacle(outline: ItemOutline, sourceId: string, entityIndex: number): LabelObstacle {
+    return { kind: 'outline', box: outline.bounds, outline, category: 'shape', sourceId, entityIndex };
 }
 
 /** Records on each label whether the solve kept it, and the text and size it was fitted at. */

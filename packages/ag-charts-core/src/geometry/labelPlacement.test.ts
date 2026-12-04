@@ -27,7 +27,7 @@ import {
 } from './barLabelGeometry';
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
-import { ColumnOutline, type ItemOutline } from './itemOutline';
+import { ColumnOutline, type ItemOutline, SectorOutline } from './itemOutline';
 import {
     type CandidateFitTarget,
     type CandidateLabelStyle,
@@ -5842,6 +5842,22 @@ describe('placeLabels outline candidates', () => {
         const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [outlineObstacle(leaning, 'other', 0)]);
         expect(boxCollides(leaning.bounds, placed.x, placed.y, placed.width, placed.height)).toBe(true);
         expect(placed).toMatchObject({ offsetX: 0, offsetY: 0 });
+    });
+
+    it('fits a boxed block to the narrowest band it spans, so the box it draws fits too', () => {
+        // Each line fits the band it sits in, but the box round the block reaches past the disc unless every
+        // line is held to the block's narrowest band, as only that whole block fits.
+        const disc = new SectorOutline().set(200, 200, {
+            startAngle: 0,
+            endAngle: 2 * Math.PI,
+            innerRadius: 0,
+            outerRadius: 42,
+        });
+        const datum = outlineDatum('WW WWWWW WW', 200, 200, disc);
+        const policy = { wrapping: 'on-space', overflowStrategy: 'ellipsis', boxed: true } as const;
+        const [placed] = placeOne({ ...datum, fit: { ...datum.fit!, policy } });
+        expect(placed.text).toBe('WW\nWWWWW\nWW');
+        expect(disc.contains(placed, 0)).toBe(true);
     });
 
     it('gives up text to clear another item it cannot move away from', () => {
