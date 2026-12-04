@@ -1441,7 +1441,7 @@ export abstract class CartesianAxis<
         if (ariaLabel != null && ariaLabel !== '') return ariaLabel;
 
         const { caption } = this;
-        const title = caption.enabled && caption.text != null ? toPlainText(caption.text) : '';
+        const title = caption.enabled && caption.text != null ? toPlainText(caption.text) : this.userKey;
         return title === '' ? undefined : title;
     }
 
