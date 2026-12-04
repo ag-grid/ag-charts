@@ -42,6 +42,7 @@
         "multi-series": 112,
         "pie-donut-labels": 70,
         "resize": 44,
+        "resize-dashboard": 150,
         "series-labels-collision": 40,
         "shadow-glow-heatmap": 51,
         "shadow-root": 348,

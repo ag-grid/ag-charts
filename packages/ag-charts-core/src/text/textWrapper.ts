@@ -1151,6 +1151,59 @@ export function fitLabelTextAutoSize(
     return { text: fitted, fontSize };
 }
 
+/**
+ * {@link fitLabelTextAutoSize} for a caller that refits the same plain-text labels over its lifetime, as an axis
+ * does for each tick candidate and rotation on every layout. Region fits and rich text are not cached.
+ */
+export class LabelFitCache {
+    // Kept per measurer, so a font load that replaces the measurers drops the fits made with the old ones.
+    private readonly fitsByMeasurer = new WeakMap<object, Map<string, AutoSizedLabelText>>();
+
+    fit(text: NormalisedTextOrSegments, fit: LabelFit | undefined, font: FontOptions): AutoSizedLabelText {
+        if (typeof text !== 'string' || fit == null || fit.region != null) return fitLabelTextAutoSize(text, fit, font);
+        const measurer = cachedTextMeasurer(font);
+        let fits = this.fitsByMeasurer.get(measurer);
+        if (fits == null) {
+            fits = new Map();
+            this.fitsByMeasurer.set(measurer, fits);
+        }
+        const key = labelFitKey(text, fit, font.lineHeight);
+        let fitted = fits.get(key);
+        if (fitted == null) {
+            if (fits.size >= MAX_CACHED_FITS) fits.clear();
+            fitted = fitLabelTextAutoSize(text, fit, font);
+            fits.set(key, fitted);
+        }
+        return fitted;
+    }
+}
+
+const MAX_CACHED_FITS = 5_000;
+
+// Every `LabelFit` and `TurnedBounds` field must be in the key below or excluded here, or `labelFitKey` fails
+// to compile. `region` fits are not cached, and `regionAlign` is read only with a region.
+type UnkeyedFitField = Exclude<keyof LabelFit, KeyedFitField | 'region' | 'regionAlign'>;
+type UnkeyedTurnedField = Exclude<keyof TurnedBounds, 'rotation' | 'width' | 'height'>;
+type KeyedFitField =
+    | 'maxWidth'
+    | 'maxHeight'
+    | 'wrapping'
+    | 'overflowStrategy'
+    | 'minimumFontSize'
+    | 'boxed'
+    | 'clipLineBreaks'
+    | 'hideOverflowingEllipsis'
+    | 'rotated';
+
+function labelFitKey(
+    text: string,
+    fit: [UnkeyedFitField, UnkeyedTurnedField] extends [never, never] ? LabelFit : never,
+    lineHeight: number | undefined
+) {
+    const { rotated } = fit;
+    return `${lineHeight}|${fit.maxWidth}|${fit.maxHeight}|${fit.wrapping}|${fit.overflowStrategy}|${fit.minimumFontSize}|${fit.boxed}|${fit.clipLineBreaks}|${fit.hideOverflowingEllipsis}|${rotated?.rotation}|${rotated?.width}|${rotated?.height}|${text}`;
+}
+
 /** A region-fitted label that may also have shrunk: {@link FittedRegionText} with {@link AutoSizedLabelText.fontSize}. */
 export interface AutoSizedRegionText extends FittedRegionText {
     readonly fontSize?: number;

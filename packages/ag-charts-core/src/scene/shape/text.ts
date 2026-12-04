@@ -124,8 +124,7 @@ export class Text<D = unknown> extends Shape<D> {
                 this.richText.setScene();
                 this.richText = undefined;
             }
-            const lines = toTextString(this.text).split(LineSplitter);
-            this.lines = this.trimText ? lines.map((line) => line.trim()) : lines;
+            this.lines = Text.toLines(toTextString(this.text), this.trimText);
         }
     }
 
@@ -219,6 +218,18 @@ export class Text<D = unknown> extends Shape<D> {
             const lineHeight = options.lineHeight ?? options.font.lineHeight;
             return Text.computeBBox(toTextString(text).split(LineSplitter), x, y, { ...options, lineHeight });
         }
+    }
+
+    private static toLines(text: string, trimText: boolean) {
+        const lines = text.split(LineSplitter);
+        return trimText ? lines.map((line) => line.trim()) : lines;
+    }
+
+    /** The box a detached `Text` holding plain `text` with `props` measures before its transforms, without the node. */
+    static measurePlainTextBBox(text: string, x: number, y: number, props: TextSizeProperties): BBox {
+        if (text === '') return new BBox(x, y, 0, 0);
+        const { lineHeight, textAlign, textBaseline } = props;
+        return Text.computeBBox(Text.toLines(text, true), x, y, { font: props, lineHeight, textAlign, textBaseline });
     }
 
     private static computeBBox(

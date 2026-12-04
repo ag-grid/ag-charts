@@ -16,7 +16,6 @@ import {
     createIdsGenerator,
     extent,
     extractDomain,
-    fitLabelTextAutoSize,
     getMaxInnerRectSize,
     hasRealChars,
     inRange,
@@ -306,7 +305,7 @@ export class GroupedCategoryAxis extends CategoryAxis<
                 depthOptions[depth]?.label
             );
             const fitToRoom = (along: number) =>
-                fitLabelTextAutoSize(
+                this.labelFitCache.fit(
                     inputText,
                     axisLabelFit(
                         { ...baseStyles, ...depthOptionsAt },
