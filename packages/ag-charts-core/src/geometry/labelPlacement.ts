@@ -1161,8 +1161,13 @@ function obstacleExcluded(o: LabelObstacle): boolean {
         return true;
     }
 
-    const enabled = candidateAvoid?.[category];
-    return category === 'axisLabel' ? enabled !== true : enabled === false;
+    return !avoidsCategory(candidateAvoid, category);
+}
+
+/** Whether `avoid` keeps a label clear of `category`; axis labels are opt-in, every other category opt-out. */
+function avoidsCategory(avoid: LabelAvoidance | undefined, category: ObstacleCategory): boolean {
+    const enabled = avoid?.[category];
+    return category === 'axisLabel' ? enabled === true : enabled !== false;
 }
 
 /**
@@ -1596,9 +1601,7 @@ const OBSTACLE_CATEGORIES: readonly ObstacleCategory[] = [
 function avoidedCategoryBits(avoid: LabelAvoidance | undefined): number {
     let bits = 0;
     for (let i = 0; i < OBSTACLE_CATEGORIES.length; i++) {
-        const category = OBSTACLE_CATEGORIES[i];
-        const enabled = avoid?.[category];
-        if (category === 'axisLabel' ? enabled === true : enabled !== false) bits |= 1 << i;
+        if (avoidsCategory(avoid, OBSTACLE_CATEGORIES[i])) bits |= 1 << i;
     }
     return bits;
 }
