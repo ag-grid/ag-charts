@@ -1112,8 +1112,7 @@ export class Annotations extends AbstractModuleInstance {
         annotationManager?.updateData(annotationData.map(serialiseAnnotation) as AgAnnotation[]);
 
         const showAnnotations = this.showAnnotations();
-        this.toolbar.refreshButtonsEnabled(showAnnotations);
-        this.toolbar.toggleClearButtonEnabled(annotationData.length > 0 && showAnnotations);
+        this.toolbar.refreshButtonsEnabled(showAnnotations, annotationData.length > 0);
 
         annotations
             .update(annotationData ?? [], undefined, (datum) => datum.id)
