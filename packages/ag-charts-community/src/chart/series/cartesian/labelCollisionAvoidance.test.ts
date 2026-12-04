@@ -3269,6 +3269,86 @@ describe('label collision avoidance', () => {
         });
     });
 
+    // Each threshold sits between the gap from a label to the neighbouring bar and the gap to the
+    // neighbouring label, so only the bar can collide.
+    describe('collision.threshold ignores neighbouring bars an inside label sits clear of', () => {
+        const groupedData = [
+            { q: 'Q1', a: 40, b: 40, c: 40, d: 40 },
+            { q: 'Q2', a: 65, b: 65, c: 65, d: 65 },
+            { q: 'Q3', a: 50, b: 50, c: 50, d: 50 },
+            { q: 'Q4', a: 30, b: 30, c: 30, d: 30 },
+        ];
+        const horizontalBars = (yKeys: string[], threshold: number, extra: object = {}) =>
+            yKeys.map((yKey) => ({
+                type: 'bar',
+                direction: 'horizontal',
+                xKey: 'q',
+                yKey,
+                itemPadding: 0,
+                ...extra,
+                label: { enabled: true, placement: 'inside-end', collision: { threshold } },
+            }));
+        const visibleLabelCounts = (seriesCount: number) =>
+            Array.from({ length: seriesCount }, (_, index) => getVisibleLabelTextNodes(chart, index).length);
+
+        it.each([
+            {
+                name: 'bars of other series in the same group',
+                options: { data: groupedData, series: horizontalBars(['a', 'b', 'c', 'd'], 5) },
+                expected: [4, 4, 4, 4],
+            },
+            {
+                name: 'stack groups side by side',
+                options: {
+                    data: groupedData,
+                    series: horizontalBars(['a', 'b', 'c', 'd'], 5, { stacked: true }).map((series, index) => ({
+                        ...series,
+                        stackGroup: `group${index}`,
+                    })),
+                },
+                expected: [4, 4, 4, 4],
+            },
+            {
+                name: 'adjacent bars of the same series',
+                options: {
+                    data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, a: 40 + (index % 3) * 10 })),
+                    axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
+                    series: horizontalBars(['a'], 12),
+                },
+                expected: [16],
+            },
+            {
+                name: 'adjacent histogram bins',
+                options: {
+                    data: Array.from({ length: 200 }, (_, index) => ({ v: index % 40 })),
+                    series: [
+                        {
+                            type: 'histogram',
+                            xKey: 'v',
+                            bins: Array.from({ length: 40 }, (_, index) => [index, index + 1]),
+                            label: { enabled: true, placement: 'inside-end', collision: { threshold: 7 } },
+                        },
+                    ],
+                },
+                expected: [40],
+            },
+            {
+                name: 'a bar painted over the label still hides it',
+                options: { data: groupedData, series: horizontalBars(['a', 'b'], 5, { grouped: false }) },
+                expected: [0, 4],
+            },
+        ])('$name', async ({ options, expected }) => {
+            chart = await createChart({
+                width: 460,
+                height: 600,
+                title: { text: 'Inside labels' },
+                ...options,
+            } as AgCartesianChartOptions);
+            expect(visibleLabelCounts(expected.length)).toEqual(expected);
+            await compareImageSnapshot(chart, ctx, IMAGE_SNAPSHOT_DEFAULTS);
+        });
+    });
+
     // `label.spacing` is the gap in px between a marker-based label and its anchor point; a larger value
     // pushes the label further from the marker along its placement direction.
     describe('label.spacing (acceptance criteria)', () => {

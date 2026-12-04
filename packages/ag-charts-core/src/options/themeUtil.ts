@@ -582,7 +582,7 @@ export const LABEL_PLACEMENT_STYLE_DEFAULTS = (
 
 /** `label.collision` for bar-like series, whose labels must also avoid other series' bars. */
 export const BAR_LABEL_COLLISION_THEME = {
-    threshold: 2,
+    threshold: 4,
     alwaysShow: false,
     collideWith: { shapes: false },
 };

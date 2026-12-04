@@ -32,6 +32,7 @@ import {
     getSeriesContextNodeData,
     getSeriesLabelObstacles,
     getSeriesSelectionNodes,
+    getVisibleLabelNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -2629,5 +2630,76 @@ describe('label collision avoidance', () => {
                 expect(ownShapes).toEqual(labels.map(() => ({ owned: 1, onOwnBar: true })));
             }
         );
+    });
+
+    // Each threshold sits between the gap from a label to the neighbouring shape and the gap to the
+    // neighbouring label, so only the shape can collide.
+    describe('collision.threshold ignores neighbouring shapes an inside label sits clear of', () => {
+        const rangeData = ['Q1', 'Q2', 'Q3', 'Q4'].map((q, index) => {
+            const high = 40 + index * 8;
+            return { q, al: 5, ah: high, bl: 5, bh: high, cl: 5, ch: high, dl: 5, dh: high };
+        });
+
+        it.each([
+            {
+                name: 'range bars of other series in the same group',
+                options: {
+                    data: rangeData,
+                    series: ['a', 'b', 'c', 'd'].map((key) => ({
+                        type: 'range-bar',
+                        direction: 'horizontal',
+                        xKey: 'q',
+                        yLowKey: `${key}l`,
+                        yHighKey: `${key}h`,
+                        itemPadding: 0,
+                        label: { enabled: true, placement: 'inside', collision: { threshold: 5 } },
+                    })),
+                },
+                expected: [8, 8, 8, 8],
+            },
+            {
+                name: 'adjacent waterfall bars',
+                options: {
+                    data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, v: index % 2 === 0 ? 20 : -8 })),
+                    axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
+                    series: [
+                        {
+                            type: 'waterfall',
+                            direction: 'horizontal',
+                            xKey: 'q',
+                            yKey: 'v',
+                            label: { enabled: true, placement: 'inside-center', collision: { threshold: 12 } },
+                        },
+                    ],
+                },
+                expected: [16],
+            },
+            {
+                name: 'adjacent funnel stages',
+                options: {
+                    data: Array.from({ length: 10 }, (_, index) => ({ s: `S${index}`, v: 100 - index * 8 })),
+                    series: [
+                        {
+                            type: 'funnel',
+                            stageKey: 's',
+                            valueKey: 'v',
+                            spacingRatio: 0.02,
+                            label: { enabled: true, placement: 'inside-center', collision: { threshold: 20 } },
+                        },
+                    ],
+                },
+                expected: [10],
+            },
+        ])('$name', async ({ options, expected }) => {
+            chart = await createEnterpriseChart({
+                width: 460,
+                height: 600,
+                title: { text: 'Inside labels' },
+                ...options,
+            } as AgChartOptions);
+            const counts = expected.map((_, index) => getVisibleLabelNodes(chart, index).length);
+            expect(counts).toEqual(expected);
+            await compareImageSnapshot(chart, ctx);
+        });
     });
 });
