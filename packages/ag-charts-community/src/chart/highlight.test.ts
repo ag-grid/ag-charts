@@ -5,11 +5,13 @@ import type { AgCartesianChartOptions, AgChartOptions, AgStandaloneChartOptions 
 
 import type { HighlightNodeDatum } from '../core/eventsHub';
 import type { Chart } from './chart';
+import { hoverDatum } from './test/glowRender';
 import { getSeriesNodeData, getSeriesOptions, getSeriesSelectionNodes } from './test/seriesAccessors';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     deproxy,
     hoverAction,
@@ -1188,6 +1190,56 @@ describe('Chart highlighting', () => {
             const afterQ3 = baseLayerFillOpacities(chart, 2);
             expect(afterQ3[2]).toBeGreaterThan(afterQ3[0]);
             expect(afterQ3[1]).toBe(afterQ3[0]);
+        });
+
+        describe('two line series with markers', () => {
+            const BLUE = [0, 0, 255, 255];
+            const RED = [255, 0, 0, 255];
+
+            const lineOptions = (mode: 'single' | 'shared') =>
+                prepareTestOptions<AgCartesianChartOptions>({
+                    data: [
+                        { category: 'Q1', high: 8, low: 1 },
+                        { category: 'Q2', high: 9, low: 2 },
+                        { category: 'Q3', high: 8, low: 1 },
+                        { category: 'Q4', high: 9, low: 2 },
+                    ],
+                    axes: {
+                        x: { position: 'bottom', type: 'category' },
+                        y: { position: 'left', type: 'number' },
+                    },
+                    legend: { enabled: false },
+                    highlight: { mode },
+                    series: [
+                        {
+                            type: 'line',
+                            xKey: 'category',
+                            yKey: 'high',
+                            stroke: '#0000ff',
+                            marker: { fill: '#0000ff' },
+                        },
+                        { type: 'line', xKey: 'category', yKey: 'low', stroke: '#ff0000', marker: { fill: '#ff0000' } },
+                    ],
+                });
+
+            const hoveredPixels = async (mode: 'single' | 'shared') => {
+                chart = deproxy(await createChart(lineOptions(mode)));
+                const unhovered = countChartPixels(chart, RED);
+                await hoverDatum(chart, 0, 1);
+                const pixels = { blue: countChartPixels(chart, BLUE), red: countChartPixels(chart, RED), unhovered };
+                chart.destroy();
+                (chart as unknown) = undefined;
+                return pixels;
+            };
+
+            it('draws the markers of the hovered line at its opacity, as in single mode, and dims the other line', async () => {
+                const single = await hoveredPixels('single');
+                const shared = await hoveredPixels('shared');
+
+                expect(shared.blue).toBeGreaterThan(0);
+                expect(shared.blue).toBe(single.blue);
+                expect(shared.red).toBeLessThan(shared.unhovered);
+            });
         });
 
         describe('visual regression', () => {
