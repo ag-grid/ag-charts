@@ -120,7 +120,11 @@ export const MEASURER_STATISTICS_THEME: WithThemeParams<AgMeasurerAnnotationStat
     },
 };
 
-export const QUICK_MEASURER_DIVIDER_THEME = { stroke: '#fff', strokeWidth: 1, strokeOpacity: 0.5 };
+export const QUICK_MEASURER_DIVIDER_THEME: WithThemeParams<StrokeOptions> = {
+    stroke: { $ref: 'chartBackgroundColor' },
+    strokeWidth: 1,
+    strokeOpacity: 0.5,
+};
 
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
@@ -374,7 +378,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
             },
             statistics: {
                 ...MEASURER_STATISTICS_THEME,
-                color: '#fff',
+                color: { $ref: 'chartBackgroundColor' },
                 fill: '#e35c5c',
                 strokeWidth: 0,
                 divider: { ...QUICK_MEASURER_DIVIDER_THEME },
