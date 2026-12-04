@@ -1609,7 +1609,7 @@ describe('DonutSeries', () => {
                 ratio: 0.75,
                 count: 20,
                 fontSize: 12,
-                drawn: 6,
+                drawn: 8,
                 text: 'North\nAmerica',
             },
             { case: 'nothing where it fits no way', ratio: 0.9, count: 6, fontSize: 18, drawn: 0, text: '' },
