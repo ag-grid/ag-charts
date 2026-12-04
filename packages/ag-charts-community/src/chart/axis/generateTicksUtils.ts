@@ -643,6 +643,7 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
     const dv0 = Math.min(scale.domain[0].valueOf() as number, scale.domain.at(-1)!.valueOf() as number);
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const dv1 = Math.max(scale.domain[0].valueOf() as number, scale.domain.at(-1)!.valueOf() as number);
+    const domainReversed = dv0 !== scale.domain[0].valueOf();
 
     // Generate at least one tick outside the range on each side
     let [dp0, dp1] = intervalExtent(new Date(dv0), new Date(dv1), visibleRange);
@@ -665,6 +666,8 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
     let parentLevelMode: ParentLevelMode;
     let alignment: ScaleAlignment | undefined;
     let ordinalTickStep = 0;
+    let interiorPeriods = 0;
+    let interiorStepTicks = false;
 
     if (OrdinalTimeScale.is(scale)) {
         const timeIntervalGranularity = intervalUnit(timeInterval);
@@ -715,10 +718,11 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
                 break;
             }
             case ParentLevelMode.OrdinalTimeScaleTicks: {
+                // ticks() flips the visible range of a reversed domain, but this one is already in date order.
                 const ordinalTicks = (scale as unknown as OrdinalTimeScale).ticks(
                     intervalTickParams,
                     [p0, p1],
-                    pVisibleRange,
+                    domainReversed ? [1 - pVisibleRange[1], 1 - pVisibleRange[0]] : pVisibleRange,
                     { extend: true, dropInitial: true }
                 );
                 intervalTicks = ordinalTicks?.ticks ?? [];
@@ -751,6 +755,11 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
 
         if (intervalTicks.length === 0) continue;
 
+        if (!first && !last) {
+            interiorPeriods++;
+            interiorStepTicks ||= intervalTicks.length > 1;
+        }
+
         const firstTick = intervalTicks[0];
         const firstTickDiff = compareDates(firstTick, p0);
         const firstPrimary =
@@ -771,7 +780,13 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
         primaryTicksIndices = undefined;
     }
 
-    return { ticks, primaryTicksIndices, alignment };
+    // Step ticks that only mark each whole period's start are the parent interval's ticks, labelled one level too fine.
+    const collapsedToParent =
+        parentLevelMode === ParentLevelMode.OrdinalTimeStepTicks && interiorPeriods > 0 && !interiorStepTicks;
+    const promotedInterval =
+        collapsedToParent && intervalHierarchy(parentInterval) != null ? parentInterval : undefined;
+
+    return { ticks, primaryTicksIndices, alignment, promotedInterval };
 }
 
 export function timeIntervalMaxLabelSize(
