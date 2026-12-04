@@ -1,6 +1,5 @@
 import {
     AgCartesianChartOptions,
-    AgChartInstance,
     AgCharts,
     BackgroundRegionsModule,
     BandHighlightModule,
@@ -33,6 +32,20 @@ ModuleRegistry.registerModules([
     ScrollbarModule,
     SelectionModule,
 ]);
+
+const backgroundRegions = [
+    {
+        yRange: { start: 60 },
+        label: {
+            text: 'Stretch Target',
+        },
+    },
+];
+
+const errorBars = [
+    { yLowerKey: 'revenueLower', yUpperKey: 'revenueUpper' },
+    { yLowerKey: 'costsLower', yUpperKey: 'costsUpper' },
+];
 
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
@@ -86,14 +99,7 @@ const options: AgCartesianChartOptions = {
         enableDrag: true,
     },
     seriesArea: {
-        backgroundRegions: [
-            {
-                yRange: { start: 60 },
-                label: {
-                    text: 'Stretch Target',
-                },
-            },
-        ],
+        backgroundRegions,
     },
     series: [
         {
@@ -102,10 +108,7 @@ const options: AgCartesianChartOptions = {
             yKey: 'revenue',
             yName: 'Revenue',
             width: 24,
-            errorBar: {
-                yLowerKey: 'revenueLower',
-                yUpperKey: 'revenueUpper',
-            },
+            errorBar: errorBars[0],
         },
         {
             type: 'bar',
@@ -113,10 +116,7 @@ const options: AgCartesianChartOptions = {
             yKey: 'costs',
             yName: 'Costs',
             width: 24,
-            errorBar: {
-                yLowerKey: 'costsLower',
-                yUpperKey: 'costsUpper',
-            },
+            errorBar: errorBars[1],
         },
     ],
     axes: {
@@ -153,10 +153,7 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-const chart: AgChartInstance = AgCharts.create(options);
-
-const backgroundRegions = options.seriesArea?.backgroundRegions;
-const errorBars = options.series?.map((series) => (series.type === 'bar' ? series.errorBar : undefined));
+const chart = AgCharts.create(options);
 
 let labelsEnabled = false;
 let crossLinesEnabled = true;
@@ -165,10 +162,11 @@ let errorBarsEnabled = true;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) => ({
-        ...series,
-        label: { enabled: labelsEnabled },
-    })) as typeof options.series;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }
@@ -197,7 +195,7 @@ function toggleErrorBars() {
     errorBarsEnabled = !errorBarsEnabled;
     options.series?.forEach((series, index) => {
         if (series.type === 'bar') {
-            series.errorBar = errorBarsEnabled ? errorBars?.[index] : undefined;
+            series.errorBar = errorBarsEnabled ? errorBars[index] : undefined;
         }
     });
     chart.update(options);

@@ -1,10 +1,4 @@
-import {
-    AgChartInstance,
-    AgCharts,
-    AgFinancialChartOptions,
-    FinancialChartModule,
-    ModuleRegistry,
-} from 'ag-charts-enterprise';
+import { AgCharts, AgFinancialChartOptions, FinancialChartModule, ModuleRegistry } from 'ag-charts-enterprise';
 
 import { getData, getVolumeProfile } from './data';
 

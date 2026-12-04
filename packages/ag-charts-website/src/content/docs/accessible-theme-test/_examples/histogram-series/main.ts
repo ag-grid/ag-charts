@@ -1,6 +1,5 @@
 import {
-    AgChartInstance,
-    AgChartOptions,
+    AgCartesianChartOptions,
     AgCharts,
     AnimationModule,
     ContextMenuModule,
@@ -21,7 +20,7 @@ ModuleRegistry.registerModules([
     NumberAxisModule,
     ContextMenuModule,
 ]);
-const options: AgChartOptions = {
+const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     title: {
@@ -56,16 +55,17 @@ const options: AgChartOptions = {
     },
 };
 
-const chart: AgChartInstance = AgCharts.create(options);
+const chart = AgCharts.create(options);
 
 let labelsEnabled = false;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) => ({
-        ...series,
-        label: { enabled: labelsEnabled },
-    })) as typeof options.series;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }

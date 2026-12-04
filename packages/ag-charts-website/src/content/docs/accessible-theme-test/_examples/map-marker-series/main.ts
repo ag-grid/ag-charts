@@ -1,7 +1,6 @@
 import {
-    AgChartInstance,
-    AgChartOptions,
     AgCharts,
+    AgTopologyChartOptions,
     AnimationModule,
     ContextMenuModule,
     CrosshairModule,
@@ -22,7 +21,7 @@ ModuleRegistry.registerModules([
     MapShapeBackgroundSeriesModule,
     ContextMenuModule,
 ]);
-const options: AgChartOptions = {
+const options: AgTopologyChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     title: {
@@ -65,15 +64,17 @@ const options: AgChartOptions = {
     ],
 };
 
-const chart: AgChartInstance = AgCharts.create(options);
+const chart = AgCharts.create(options);
 
 let labelsEnabled = true;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) =>
-        series.type === 'map-marker' ? { ...series, label: { enabled: labelsEnabled } } : series
-    ) as typeof options.series;
+    options.series?.forEach((series) => {
+        if (series.type === 'map-marker') {
+            series.label = { enabled: labelsEnabled };
+        }
+    });
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }

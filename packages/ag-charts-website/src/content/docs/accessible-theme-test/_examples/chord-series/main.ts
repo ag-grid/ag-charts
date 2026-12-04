@@ -1,8 +1,7 @@
 // https://www.un.org/development/desa/pd/content/international-migrant-stock
 import {
-    AgChartInstance,
-    AgChartOptions,
     AgCharts,
+    AgStandaloneChartOptions,
     AnimationModule,
     ChordSeriesModule,
     ContextMenuModule,
@@ -12,7 +11,7 @@ import {
 } from 'ag-charts-enterprise';
 
 ModuleRegistry.registerModules([AnimationModule, ChordSeriesModule, CrosshairModule, LegendModule, ContextMenuModule]);
-const options: AgChartOptions = {
+const options: AgStandaloneChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     title: {
@@ -52,16 +51,17 @@ const options: AgChartOptions = {
     ],
 };
 
-const chart: AgChartInstance = AgCharts.create(options);
+const chart = AgCharts.create(options);
 
 let labelsEnabled = true;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) => ({
-        ...series,
-        label: { enabled: labelsEnabled },
-    })) as typeof options.series;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }

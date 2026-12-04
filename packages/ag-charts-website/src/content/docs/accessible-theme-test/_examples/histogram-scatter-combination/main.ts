@@ -1,6 +1,5 @@
 import {
     AgCartesianChartOptions,
-    AgChartInstance,
     AgCharts,
     HistogramSeriesModule,
     LegendModule,
@@ -51,17 +50,18 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-const chart: AgChartInstance = AgCharts.create(options);
+const chart = AgCharts.create(options);
 
 let labelsEnabled = false;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) =>
-        series.type === 'scatter'
-            ? { ...series, labelKey: 'highway-mpg', label: { enabled: labelsEnabled } }
-            : { ...series, label: { enabled: labelsEnabled } }
-    ) as typeof options.series;
+    options.series?.forEach((series) => {
+        if (series.type === 'scatter') {
+            series.labelKey = 'highway-mpg';
+        }
+        Object.assign(series, { label: { enabled: labelsEnabled } });
+    });
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }
