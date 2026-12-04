@@ -2270,6 +2270,7 @@ describe('placeLabels positioned candidates', () => {
             const over = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'over');
             const shorter = { x: 40, y: 70, width: 30, height: 90 };
             const containing = { x: 38, y: 55, width: 34, height: 30 };
+            const neighbour = { x: 72, y: 60, width: 30, height: 100 };
 
             it.each<
                 [
@@ -2506,6 +2507,34 @@ describe('placeLabels positioned candidates', () => {
                     other({ x: 40, y: 50, width: 30, height: 110 }, 7, 'under', 1),
                     {},
                     0,
+                    undefined,
+                    elsewhere,
+                ],
+                // The neighbouring bar sits 6px clear of the label, inside a threshold of 8.
+                [
+                    'stays rotated wholly inside its bar within the threshold of a neighbouring bar',
+                    rotated,
+                    other(neighbour),
+                    {},
+                    8,
+                    undefined,
+                    rotated,
+                ],
+                [
+                    'falls through rotated poking out of its bar within the threshold of a neighbouring bar',
+                    rotatedEnd,
+                    other(neighbour),
+                    {},
+                    8,
+                    undefined,
+                    elsewhere,
+                ],
+                [
+                    'falls through poking out of its bar within the threshold of a neighbouring bar',
+                    poking,
+                    other(neighbour),
+                    {},
+                    8,
                     undefined,
                     elsewhere,
                 ],
