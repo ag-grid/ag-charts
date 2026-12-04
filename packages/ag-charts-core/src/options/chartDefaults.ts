@@ -696,6 +696,7 @@ export const commonSeriesOptionsDefs: OptionsDefs<AgBaseSeriesOptions<any>> = {
     context: () => true,
     data: array,
     focusIndex: number,
+    ariaDescription: string,
     ...undocumentedDefs({
         seriesGrouping: defined,
     }),

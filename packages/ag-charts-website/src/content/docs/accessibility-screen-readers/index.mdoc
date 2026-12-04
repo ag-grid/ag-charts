@@ -38,6 +38,35 @@ Set `ariaLabel` to replace the name the chart builds from its title.
 - Screen readers announce this name when focus enters the chart, in place of the name built from the title.
 - The subtitle and footnote are still announced as the chart's description.
 
+### Series Description
+
+Set `ariaDescription` on a series to add text to what screen readers announce for its data items, such as units, scale or a summary of the series.
+
+{% chartExampleRunner title="Series Description" name="series-description" type="generated" /%}
+
+```js format="snippet"
+{
+    series: [
+        {
+            type: 'line',
+            xKey: 'quarter',
+            yKey: 'petrol',
+            yName: 'Petrol',
+            ariaDescription: 'Spending on petrol, in thousands of pounds, doubling over the year',
+        },
+        // ...
+    ],
+}
+```
+
+In this example:
+
+- Focus the chart and use the arrow keys to move between data items.
+- Screen readers announce each data item as usual, with its quarter, series name and value, then the description of its series.
+- The units appear only in the axis title, so the description adds them to the announcement.
+- The description is added after the announcement and never replaces it.
+- The announcement takes the series name from `yName`, so set `yName` to change the name itself.
+
 ### Toolbar Buttons
 
 Set `ariaLabel` on a toolbar button that shows only an icon.
@@ -123,3 +152,5 @@ Screen readers explore the chart one data point at a time. For large datasets, c
 {% apiReference id="AgBaseChartOptions" include=["ariaLabel"] /%}
 
 {% apiReference id="AgCategoryAxisOptions" include=["ariaLabel"] /%}
+
+{% apiReference id="AgLineSeriesOptions" include=["ariaDescription"] /%}

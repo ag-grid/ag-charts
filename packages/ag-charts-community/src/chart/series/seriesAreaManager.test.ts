@@ -8,6 +8,7 @@ import {
     createChart,
     deproxy,
     getCursor,
+    getSwapChainDescription,
     getSwapChainText,
     hoverAction,
     isTooltipVisible,
@@ -272,5 +273,56 @@ describe('focusIndex', () => {
         await waitForChartStability(chart);
 
         expect(await readFocusOrder()).toEqual(['Delta', 'Alpha', 'Bravo', 'Charlie']);
+    });
+});
+
+describe('ariaDescription', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance;
+
+    afterEach(() => {
+        chart?.destroy();
+    });
+
+    async function readAnnouncements(descriptions: Array<string | undefined>) {
+        chart?.destroy();
+        chart = await createChart({
+            data,
+            series: [
+                { type: 'bar', xKey: 'month', yKey: 'sales', yName: 'Sales', ariaDescription: descriptions[0] },
+                { type: 'bar', xKey: 'month', yKey: 'expenses', yName: 'Expenses', ariaDescription: descriptions[1] },
+            ],
+        });
+        await tabIntoChart(chart);
+        await pressKey(chart, 'ArrowRight');
+        const sales = { text: getSwapChainText(), description: getSwapChainDescription() };
+        await pressKey(chart, 'ArrowDown');
+        const expenses = { text: getSwapChainText(), description: getSwapChainDescription() };
+        return [sales, expenses];
+    }
+
+    it('describes only the series that sets it, after the generated announcement', async () => {
+        const [sales, expenses] = await readAnnouncements([undefined, 'Operating costs, USD']);
+        const [plainSales, plainExpenses] = await readAnnouncements([undefined, undefined]);
+
+        expect(sales).toEqual({ text: plainSales.text, description: undefined });
+        expect(expenses).toEqual({ text: plainExpenses.text, description: 'Operating costs, USD' });
+    });
+
+    it('drops the description when focus moves to a series without one', async () => {
+        const [, expenses] = await readAnnouncements(['Sales, USD', undefined]);
+
+        expect(expenses.description).toBeUndefined();
+    });
+
+    it.each([
+        ['unset', undefined],
+        ['empty', ''],
+    ])('adds no description when %s', async (_name, ariaDescription) => {
+        const [sales] = await readAnnouncements([ariaDescription, ariaDescription]);
+
+        expect(sales.description).toBeUndefined();
     });
 });
