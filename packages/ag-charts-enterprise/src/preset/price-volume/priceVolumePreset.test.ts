@@ -1087,6 +1087,33 @@ describe('priceVolumePreset', () => {
 
             await compare();
         });
+
+        // In a dark Opal theme the annotation colour resolves to white, so the axis label and
+        // comment box text must take a contrasting colour rather than matching it.
+        it('keeps the axis label and comment box text readable in a dark theme', async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data,
+                    theme: {
+                        baseTheme: 'ag-opal-dark',
+                        overrides: {
+                            common: {
+                                annotations: { axisLabel: { visible: 'always' } },
+                            },
+                        },
+                    },
+                    initialState: {
+                        annotations: [
+                            { type: 'line', start, end },
+                            { type: 'comment', x: start.x, y: 134, text: 'Comment' },
+                        ],
+                    },
+                })
+            );
+            await waitForChartStability(chart);
+
+            await compare();
+        });
     });
 
     describe('lastPriceLine', () => {
