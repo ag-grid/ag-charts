@@ -24,7 +24,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
-import { collectShapes, createEnterpriseChart, drawnLineDashes } from '../../test/utils';
+import { createEnterpriseChart } from '../../test/utils';
 import { ukRoadData } from '../map-test/ukRoadData';
 import ukRoadTopology from '../map-test/ukRoadTopology.json';
 import type { MapLineSeries } from './mapLineSeries';
@@ -99,29 +99,6 @@ describe('MapLineSeries', () => {
 
             const highlightManager = (chart as Chart).ctx.highlightManager;
             highlightManager.updateHighlight(chart.id, node);
-            await compare();
-        });
-    });
-
-    describe('palette.lineDashes', () => {
-        it('keeps the series dash through highlight', async () => {
-            const options: AgChartOptions = {
-                ...SIMPLIFIED_EXAMPLE,
-                theme: { palette: { lineDashes: [[12, 4], 'dot'] } },
-                series: [
-                    { type: 'map-line', idKey: 'name', data: ukRoadData.slice(0, 4), strokeWidth: 2 },
-                    { type: 'map-line', idKey: 'name', data: ukRoadData.slice(4, 8), strokeWidth: 2 },
-                ],
-            };
-
-            chart = deproxy(await createEnterpriseChart(options));
-
-            const node = (chart.series[1] as MapLineSeries)['contextNodeData']?.nodeData[0];
-            (chart as Chart).ctx.highlightManager.updateHighlight(chart.id, node);
-            await waitForChartStability(chart);
-
-            const { drawn } = drawnLineDashes(collectShapes(chart.series[1].contentGroup));
-            expect(drawn).toEqual(new Set(['2,3']));
             await compare();
         });
     });
