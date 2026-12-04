@@ -847,7 +847,7 @@ const seriesLabelCollisionOptionsDef: OptionsDefs<AgSeriesLabelCollisionOptions>
 export const crossLineLabelCollisionOptionsDef: OptionsDefs<AgCrossLineLabelCollisionOptions> = {
     threshold: number,
     alwaysShow: boolean,
-    collideWith: collideWithOptionsDef,
+    collideWith: { ...collideWithOptionsDef, errorBars: boolean },
 };
 
 const errorBarSeriesCollideWithOptionsDef: OptionsDefs<AgErrorBarSeriesLabelCollideWithOptions> = {
