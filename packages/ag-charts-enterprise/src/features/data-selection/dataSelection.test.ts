@@ -16,6 +16,7 @@ import {
     AgSelectionItem,
     AgSelectionItemIds,
     type AgStandaloneChartOptions,
+    _ModuleSupport,
 } from 'ag-charts-community';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -1114,6 +1115,49 @@ describe('DataSelection', () => {
             await clearChartSelection();
             expect(lineLabels()).toEqual(['A', 'B']);
         });
+    });
+
+    describe('labelled markers too dense to draw', () => {
+        // Under a pixel per point at this width, so each marker stays hidden until it is selected.
+        const data = Array.from({ length: 990 }, (_, i) => ({
+            x: i,
+            low: 10,
+            high: 15,
+            name: i % 300 === 150 ? `Item ${i}` : '',
+        }));
+        const seriesOptions = {
+            area: { type: 'area', xKey: 'x', yKey: 'low' },
+            'range-area': { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high' },
+        } as const;
+
+        const markerNodes = () => getSeriesSelectionNodes<_ModuleSupport.Marker>(chart, 'datumSelection', 0);
+        const drawnMarkerCount = () => markerNodes().filter((node) => node.visible && node.size > 0).length;
+
+        it.each(Object.keys(seriesOptions) as (keyof typeof seriesOptions)[])(
+            '%s draws its markers only once they are spaced apart',
+            async (type) => {
+                chart = await createEnterpriseChart({
+                    width: 598,
+                    height: 398,
+                    data,
+                    series: [
+                        {
+                            ...seriesOptions[type],
+                            selection: { enabled: true },
+                            marker: { enabled: true, shape: 'square', size: 14 },
+                            label: { enabled: true, formatter: ({ datum }: { datum: { name: string } }) => datum.name },
+                        },
+                    ],
+                } as AgCartesianChartOptions);
+                expect(markerNodes().length).toBeGreaterThan(0);
+                expect(drawnMarkerCount()).toBe(0);
+
+                await chart.updateDelta({ data: data.filter((_, i) => i % 50 === 0) });
+                await waitForChartStability(chart);
+                expect(markerNodes().length).toBeGreaterThan(0);
+                expect(drawnMarkerCount()).toBe(markerNodes().length);
+            }
+        );
     });
 
     describe('AG-17577 pie series selection are not shown in legend', () => {
