@@ -19,6 +19,7 @@ import {
     type OverflowPlacement,
     type OverflowStrategy,
     type RegionAlign,
+    type TurnedBounds,
     drawnLineHeight,
     findLargestFontSizeDescending,
     fitLabelTextOrOverflowAutoSize,
@@ -927,33 +928,59 @@ function outlineHoldsCandidate(width: number, height: number): boolean {
 // The font and any reduced size the candidate's text was last fitted at, so a boxless block can be tested line by line.
 let candidateLabelFont: FontOptions | undefined;
 let candidateLabelFontSize: number | undefined;
+// The last font {@link sizedCandidateFont} resized, kept so repeat tests of one fit build it once.
+let sizedFontBase: FontOptions | undefined;
+let sizedFontSize: number | undefined;
+let sizedFont: FontOptions | undefined;
+const lineBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+function sizedCandidateFont(font: FontOptions, fontSize: number | undefined): FontOptions {
+    if (fontSize == null) return font;
+    if (sizedFontBase !== font || sizedFontSize !== fontSize) {
+        sizedFontBase = font;
+        sizedFontSize = fontSize;
+        sizedFont = fontWithSize(font, fontSize);
+    }
+    return sizedFont!;
+}
 
 /**
  * Whether the outline holds each line of the candidate's boxless plain text, laid out in {@link frameBox}: text
- * wrapped to a tapering item is held line by line where the box round the whole block is not.
+ * wrapped to a tapering item is held line by line where the box round the whole block is not. A stack's text is
+ * only its first block, so a stack is held by its box alone.
  */
 function outlineHoldsLines(width: number, height: number): boolean {
     const { text } = candidateLabel;
     const boxless = width === candidateLabel.glyphWidth && height === candidateLabel.glyphHeight;
-    if (candidateLabelFont == null || !boxless || width !== candidateLabel.width || typeof text !== 'string') {
+    if (
+        candidateLabelFont == null ||
+        candidateStack != null ||
+        !boxless ||
+        width !== candidateLabel.width ||
+        typeof text !== 'string'
+    ) {
         return false;
     }
-    const lines = text.split('\n');
-    if (lines.length < 2) return false;
-    const font =
-        candidateLabelFontSize == null ? candidateLabelFont : fontWithSize(candidateLabelFont, candidateLabelFontSize);
-    const lineHeight = height / lines.length;
+    let lines = 1;
+    for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) lines++;
+    if (lines < 2) return false;
+    const font = sizedCandidateFont(candidateLabelFont, candidateLabelFontSize);
+    const lineHeight = height / lines;
     const { x, y } = frameBox;
-    for (let i = 0; i < lines.length; i++) {
-        const lineWidth = measureLabelText(lines[i], font).width;
+    let start = 0;
+    for (let i = 0; i < lines; i++) {
+        const end = text.indexOf('\n', start);
+        const line = end === -1 ? text.slice(start) : text.slice(start, end);
+        start = end + 1;
+        const lineWidth = measureLabelText(line, font).width;
         let left = x + (width - lineWidth) / 2;
         if (candidateTextAlign === 'left' || candidateTextAlign === 'start') left = x;
         else if (candidateTextAlign === 'right' || candidateTextAlign === 'end') left = x + width - lineWidth;
-        frameBox.x = left;
-        frameBox.y = y + i * lineHeight;
-        frameBox.width = lineWidth;
-        frameBox.height = lineHeight;
-        if (!candidateOutline!.contains(frameBox, candidateOutlineInset)) return false;
+        lineBox.x = left;
+        lineBox.y = y + i * lineHeight;
+        lineBox.width = lineWidth;
+        lineBox.height = lineHeight;
+        if (!candidateOutline!.contains(lineBox, candidateOutlineInset)) return false;
     }
     return true;
 }
@@ -1993,6 +2020,8 @@ function releaseSolveReferences() {
     fittedLabel.text = '';
     candidateLabel.text = '';
     candidateLabelFont = undefined;
+    sizedFontBase = undefined;
+    sizedFont = undefined;
     boundedFit.region = undefined;
     candidateOutline = undefined;
     outlineRegion.release();
@@ -2872,8 +2901,8 @@ function refitCandidateShrunk(
     reduceWidth: number,
     reduceHeight: number,
     policy: LabelFit,
-    shape?: FitRegion,
-    shapeAlign?: RegionAlign
+    room?: FitRegion,
+    align?: RegionAlign
 ): boolean {
     // Only the reduced axis is bound to what the glyph currently occupies: pinning the other to its current
     // extent as well would forbid the wrap that trades width for height.
@@ -2882,7 +2911,7 @@ function refitCandidateShrunk(
     // The obstacle re-fit answers a collision with text, never with a smaller font: reducing the size is
     // the ladder's job, which runs once per label over every candidate rather than per candidate.
     const refit = tradeReplaying ? refitRemembered : refitText;
-    if (!refit(fit, font, source, policy, shape, shapeAlign)) {
+    if (!refit(fit, font, source, policy, room, align)) {
         return false;
     }
     writeCandidateLabel(boxPadding, font);
@@ -2894,11 +2923,11 @@ function refitText(
     font: FontOptions,
     source: { width: number; height: number } | undefined,
     policy: LabelFit,
-    shape: FitRegion | undefined,
-    shapeAlign: RegionAlign | undefined
+    room: FitRegion | undefined,
+    align: RegionAlign | undefined
 ): boolean {
     return (
-        fitLabelToCandidate(fit, font, source, shrunkContainer, false, shape, shapeAlign, policy) &&
+        fitLabelToCandidate(fit, font, source, shrunkContainer, false, room, align, policy) &&
         hasRealChars(fittedLabel.text)
     );
 }
@@ -2916,14 +2945,14 @@ function refitRemembered(
     font: FontOptions,
     source: { width: number; height: number } | undefined,
     policy: LabelFit,
-    shape: FitRegion | undefined,
-    shapeAlign: RegionAlign | undefined
+    room: FitRegion | undefined,
+    align: RegionAlign | undefined
 ): boolean {
     const sw = source?.width ?? Number.NaN;
     const sh = source?.height ?? Number.NaN;
     const { width: cw, height: ch } = shrunkContainer;
     // An outline's room is a scratch region re-aimed per candidate, so its re-fits are not remembered.
-    if (shape != null) return refitText(fit, font, source, policy, shape, shapeAlign);
+    if (room != null) return refitText(fit, font, source, policy, room, align);
     for (let i = 0; i < refitCount; i++) {
         const o = i * REFIT_STRIDE;
         const r = i * REFIT_REF_STRIDE;
@@ -2953,7 +2982,7 @@ function refitRemembered(
         fittedLabel.maxHeight = refitNumbers[o + 12];
         return true;
     }
-    const ok = refitText(fit, font, source, policy, shape, shapeAlign);
+    const ok = refitText(fit, font, source, policy, room, align);
     if (refitCount === REFIT_CAPACITY) return ok;
     const i = refitCount++;
     const o = i * REFIT_STRIDE;
@@ -3221,8 +3250,8 @@ function shrinkPositionedCandidate(
         return shrunkCandidateIsClear(region, inflate);
     }
     const { font: styledFont, padding } = fitTo;
-    const shape = candidateShape(fitTo);
-    const shapeAlign = candidateAlign;
+    const room = candidateShape(fitTo);
+    const align = candidateAlign;
     // Truncated at the floor size, never above it: a label only gives up text once it can shrink no further.
     const font = styledFont ?? fit.font;
     const floor =
@@ -3232,15 +3261,13 @@ function shrinkPositionedCandidate(
     if (floor < font.fontSize) {
         const floorFont = fontWithSize(font, floor);
         const floorFit = { ...fit, text: labelTextAtShrinkRatio(fit.text, fit.policy.minimumFontSize, font, 0).text };
-        if (
-            !refitCandidateShrunk(floorFit, floorFont, undefined, padding, width, height, fit.policy, shape, shapeAlign)
-        ) {
+        if (!refitCandidateShrunk(floorFit, floorFont, undefined, padding, width, height, fit.policy, room, align)) {
             return false;
         }
         candidateFontSize = floor;
     } else {
         const source = styledFont == null ? fitSource : styledFitSource(fit, styledFont);
-        if (!refitCandidateShrunk(fit, font, source, padding, width, height, fit.policy, shape, shapeAlign)) {
+        if (!refitCandidateShrunk(fit, font, source, padding, width, height, fit.policy, room, align)) {
             return false;
         }
     }
@@ -4620,6 +4647,34 @@ function candidateClearAt(
 }
 
 const ROOM_PLACEMENTS: readonly OverflowPlacement[] = ['hang', 'centre'];
+// The label's policy held to the room round its anchor, refilled per call.
+const roomFit: {
+    maxWidth?: number;
+    maxHeight?: number;
+    wrapping?: TextWrap;
+    overflowStrategy?: OverflowStrategy;
+    minimumFontSize?: number;
+    region?: FitRegion;
+    regionAlign?: RegionAlign;
+    boxed?: boolean;
+    clipLineBreaks?: boolean;
+    hideOverflowingEllipsis?: boolean;
+    rotated?: TurnedBounds;
+} = {};
+
+function fillRoomFit(policy: LabelFit, region: FitRegion | undefined) {
+    roomFit.maxWidth = policy.maxWidth;
+    roomFit.maxHeight = policy.maxHeight;
+    roomFit.wrapping = policy.wrapping;
+    roomFit.overflowStrategy = policy.overflowStrategy;
+    roomFit.minimumFontSize = policy.minimumFontSize;
+    roomFit.region = region;
+    roomFit.regionAlign = policy.regionAlign;
+    roomFit.boxed = policy.boxed;
+    roomFit.clipLineBreaks = policy.clipLineBreaks;
+    roomFit.hideOverflowingEllipsis = policy.hideOverflowingEllipsis;
+    roomFit.rotated = policy.rotated;
+}
 
 /**
  * Lays out the block in all the room its item has round the anchor, hung from the top, else centred; preserved
@@ -4637,14 +4692,14 @@ function placeInRoom(
     const padX = Math.max(padding.left, padding.right);
     const padY = Math.max(padding.top, padding.bottom);
     const room = outlineRegion.set(candidateOutline!, anchor.x, anchor.y, padX, padY, candidateOutlineInset, false);
-    const roomFit = { ...fit.policy, region: room };
+    fillRoomFit(fit.policy, room);
     const overflows = fit.policy.overflowStrategy == null;
     const outline = candidateOutline;
     keepUnsoughtBox();
     for (const placement of ROOM_PLACEMENTS) {
         const placed = fitLabelTextToRegionAutoSize(fit.text, roomFit, font, true, placement);
         if (!showsContent(placed.text)) continue;
-        const sized = fontWithSize(font, placed.fontSize);
+        const sized = sizedCandidateFont(font, placed.fontSize);
         const size = measureLabelText(placed.text, sized);
         fittedLabel.text = placed.text;
         fittedLabel.width = size.width;
@@ -4664,8 +4719,12 @@ function placeInRoom(
         if (overflows) candidateOutline = undefined;
         const clear = candidateClearAt(c, region, c.unbounded === true, inflate);
         candidateOutline = outline;
-        if (clear) return true;
+        if (clear) {
+            fillRoomFit(releasedPolicy, undefined);
+            return true;
+        }
     }
+    fillRoomFit(releasedPolicy, undefined);
     restoreUnsoughtBox();
     inflateBoxInto(queryBox, candidateBox, inflate);
     return false;
