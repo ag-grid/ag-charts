@@ -124,8 +124,6 @@ export interface AgQuadrantRegionsOptions {
     /**
      * Minimum distance between a label inside a region and every edge of that region, shared across every region.
      * A region's own `padding` overrides it.
-     *
-     * Default: `2`
      */
     padding?: PixelSize;
     /** Configuration for the top left region. */
