@@ -3271,7 +3271,7 @@ describe('label collision avoidance', () => {
 
     // Each threshold sits between the gap from a label to the neighbouring bar and the gap to the
     // neighbouring label, so only the bar can collide.
-    describe('collision.threshold ignores neighbouring bars an inside label sits clear of', () => {
+    describe('neighbouring-bar threshold', () => {
         const groupedData = [
             { q: 'Q1', a: 40, b: 40, c: 40, d: 40 },
             { q: 'Q2', a: 65, b: 65, c: 65, d: 65 },
@@ -3293,12 +3293,12 @@ describe('label collision avoidance', () => {
 
         it.each([
             {
-                name: 'bars of other series in the same group',
+                name: 'ignored inside, beside its group',
                 options: { data: groupedData, series: horizontalBars(['a', 'b', 'c', 'd'], 5) },
                 expected: [4, 4, 4, 4],
             },
             {
-                name: 'stack groups side by side',
+                name: 'ignored inside, beside another stack',
                 options: {
                     data: groupedData,
                     series: horizontalBars(['a', 'b', 'c', 'd'], 5, { stacked: true }).map((series, index) => ({
@@ -3309,7 +3309,7 @@ describe('label collision avoidance', () => {
                 expected: [4, 4, 4, 4],
             },
             {
-                name: 'adjacent bars of the same series',
+                name: 'ignored inside, beside its next bar',
                 options: {
                     data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, a: 40 + (index % 3) * 10 })),
                     axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
@@ -3318,7 +3318,7 @@ describe('label collision avoidance', () => {
                 expected: [16],
             },
             {
-                name: 'adjacent histogram bins',
+                name: 'ignored inside a histogram bin',
                 options: {
                     data: Array.from({ length: 200 }, (_, index) => ({ v: index % 40 })),
                     series: [
@@ -3333,7 +3333,8 @@ describe('label collision avoidance', () => {
                 expected: [40],
             },
             {
-                name: 'a label outside its bar still keeps clear of a longer bar beside it',
+                name: 'kept outside, beside a longer bar',
+                title: 'Outside labels',
                 options: {
                     data: groupedData.map(({ q, b }) => ({ q, a: b / 2, b, c: b, d: b })),
                     series: horizontalBars(['a', 'b', 'c', 'd'], 5).map((series) => ({
@@ -3344,15 +3345,15 @@ describe('label collision avoidance', () => {
                 expected: [0, 4, 4, 4],
             },
             {
-                name: 'a bar painted over the label still hides it',
+                name: 'hidden under a bar painted over it',
                 options: { data: groupedData, series: horizontalBars(['a', 'b'], 5, { grouped: false }) },
                 expected: [0, 4],
             },
-        ])('$name', async ({ options, expected }) => {
+        ])('$name', async ({ options, expected, title = 'Inside labels' }) => {
             chart = await createChart({
                 width: 460,
                 height: 600,
-                title: { text: 'Inside labels' },
+                title: { text: title },
                 ...options,
             } as AgCartesianChartOptions);
             expect(visibleLabelCounts(expected.length)).toEqual(expected);

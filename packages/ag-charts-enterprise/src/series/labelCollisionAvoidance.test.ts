@@ -2634,7 +2634,7 @@ describe('label collision avoidance', () => {
 
     // Each threshold sits between the gap from a label to the neighbouring shape and the gap to the
     // neighbouring label, so only the shape can collide.
-    describe('collision.threshold ignores neighbouring shapes an inside label sits clear of', () => {
+    describe('neighbouring-shape threshold', () => {
         const rangeData = ['Q1', 'Q2', 'Q3', 'Q4'].map((q, index) => {
             const high = 40 + index * 8;
             return { q, al: 5, ah: high, bl: 5, bh: high, cl: 5, ch: high, dl: 5, dh: high };
@@ -2642,7 +2642,7 @@ describe('label collision avoidance', () => {
 
         it.each([
             {
-                name: 'range bars of other series in the same group',
+                name: 'ignored inside a grouped range bar',
                 options: {
                     data: rangeData,
                     series: ['a', 'b', 'c', 'd'].map((key) => ({
@@ -2658,7 +2658,7 @@ describe('label collision avoidance', () => {
                 expected: [8, 8, 8, 8],
             },
             {
-                name: 'adjacent waterfall bars',
+                name: 'ignored inside a waterfall bar',
                 options: {
                     data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, v: index % 2 === 0 ? 20 : -8 })),
                     axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
@@ -2675,7 +2675,7 @@ describe('label collision avoidance', () => {
                 expected: [16],
             },
             {
-                name: 'adjacent funnel stages',
+                name: 'ignored inside a funnel stage',
                 options: {
                     data: Array.from({ length: 10 }, (_, index) => ({ s: `S${index}`, v: 100 - index * 8 })),
                     series: [
