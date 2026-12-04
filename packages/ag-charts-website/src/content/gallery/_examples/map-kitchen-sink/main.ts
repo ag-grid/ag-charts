@@ -197,6 +197,7 @@ const options: AgTopologyChartOptions = {
                 fill: '#888',
                 fillOpacity: 0.7,
                 cornerRadius: 3,
+                collision: { collideWith: { markers: true } },
             },
             shape: 'pin',
             size: 35,

@@ -1237,9 +1237,10 @@ describe('MapMarkerSeries', () => {
 
     describe('markers of a series without labels', () => {
         it.each([
-            ['moves a label of another series off them', [7.6], 'bottom'],
-            ['keeps a label they leave no room for, placed as if they were not drawn', [7.6, 6.4], 'top'],
-        ])('%s', async (_, blockerLatitudes, placement) => {
+            ['moves a label of another series off them', [7.6], {}, ['bottom']],
+            ['hides a label they leave no room for', [7.6, 6.4], {}, []],
+            ['keeps a label that may overlap them in place', [7.6, 6.4], { collideWith: { markers: true } }, ['top']],
+        ])('%s', async (_, blockerLatitudes, collision, placements) => {
             const area = {
                 type: 'Feature' as const,
                 properties: { name: 'Area' },
@@ -1268,7 +1269,7 @@ describe('MapMarkerSeries', () => {
                         latitudeKey: 'lat',
                         longitudeKey: 'lon',
                         size: 6,
-                        label: { enabled: true, placement: ['top', 'bottom'] },
+                        label: { enabled: true, placement: ['top', 'bottom'], collision },
                     },
                     {
                         type: 'map-marker',
@@ -1280,9 +1281,9 @@ describe('MapMarkerSeries', () => {
                 ],
             });
 
-            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((label) => label.placement)).toEqual([
-                placement,
-            ]);
+            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((label) => label.placement)).toEqual(
+                placements
+            );
         });
     });
 
