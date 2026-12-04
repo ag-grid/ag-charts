@@ -797,6 +797,32 @@ describe('Annotation datum lifecycle', () => {
             await compare();
         });
 
+        // Empty params keep the theme's own colours instead of the test colours.
+        it.each(['ag-opal', 'ag-opal-dark'] as const)(
+            'draws the text of the annotations against their fills in %s',
+            async (baseTheme) => {
+                const at = (month: number, y: number) => ({ x: firstOfMonth(month), y });
+                await prepareChart(
+                    [
+                        { type: 'line', start: at(1, 20), end: at(3, 60) },
+                        { type: 'comment', ...at(1, 85), text: 'Comment' },
+                        { type: 'quick-date-price-range', start: at(4, 30), end: at(6, 70) },
+                        { type: 'quick-date-price-range', start: at(7, 70), end: at(9, 30) },
+                        { type: 'fibonacci-retracement', start: at(10, 20), end: at(12, 80) },
+                    ],
+                    {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: {
+                            baseTheme,
+                            params: {},
+                            overrides: { common: { annotations: { axisLabel: { visible: 'always' } } } },
+                        },
+                    }
+                );
+                await compare();
+            }
+        );
+
         it('shows the summed volume of the dates inside a date range', async () => {
             const data = [
                 { x: new Date('2024-01-05'), y: 5, volume: 100 },
