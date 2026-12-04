@@ -77,8 +77,6 @@ interface SeriesCase {
     glow: GlowDefaults;
     /** Whether the glow takes the neutral colour of the theme, not the colour of the item it surrounds. */
     neutralFill?: true;
-    /** Set where the hovered item glows only when the glow is enabled, not by default. */
-    glowOnHover?: false;
 }
 
 interface GlowDefaults {
@@ -265,7 +263,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'sankey nodes',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: Rect,
         hover: FLOW_NODE,
@@ -283,7 +280,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'chord nodes',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: Sector,
         hover: FLOW_NODE,
@@ -301,7 +297,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'sankey links',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: SankeyLink,
         hover: FLOW_LINK,
@@ -319,7 +314,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'chord links',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: ChordLink,
         hover: FLOW_LINK,
@@ -970,14 +964,7 @@ describe('highlight glow (enterprise series)', () => {
             vi.mocked(console.warn).mockClear();
         });
 
-        it.runIf(testCase.glowOnHover === false)('casts no glow unless it is enabled', async () => {
-            const { highlighted } = await hoverItem(testCase, undefined);
-
-            expect(highlighted.length).toBeGreaterThan(0);
-            expect(highlighted.filter(casts)).toHaveLength(0);
-        });
-
-        it.runIf(testCase.glowOnHover !== false)('casts the theme glow from the hovered item by default', async () => {
+        it('casts the theme glow from the hovered item by default', async () => {
             const { highlighted } = await hoverItem(testCase, undefined);
 
             expect(highlighted.filter(casts)).toHaveLength(copies);
@@ -1374,7 +1361,7 @@ describe('highlight glow (enterprise series)', () => {
         );
     });
 
-    // Configuring one part must neither strip the other of its effect on a hover nor give it a default one.
+    // Configuring one part must neither strip the other of its effect on a hover nor give it one, bar the default hover glow.
     describe.each(['sankey', 'chord'])('%s: the highlightedItem bucket follows the hovered part', (type) => {
         const EFFECTS = {
             glow: {
@@ -1405,7 +1392,7 @@ describe('highlight glow (enterprise series)', () => {
                     expect(links).toHaveLength(4);
                     for (const shape of links) expect(of(shape)).toMatchObject(resolved(link as never));
                     expect(casting([...layers.nodes, ...layers.focusNodes, ...layers.highlightNodes], of)).toHaveLength(
-                        0
+                        effect === 'glow' && part === 'node' ? 1 : 0
                     );
                 });
 
@@ -1416,7 +1403,7 @@ describe('highlight glow (enterprise series)', () => {
                     expect(nodes).toHaveLength(4);
                     for (const shape of nodes) expect(of(shape)).toMatchObject(resolved(node as never));
                     expect(casting([...layers.links, ...layers.focusLinks, ...layers.highlightLinks], of)).toHaveLength(
-                        0
+                        effect === 'glow' && part === 'link' ? 1 : 0
                     );
                 });
             });
