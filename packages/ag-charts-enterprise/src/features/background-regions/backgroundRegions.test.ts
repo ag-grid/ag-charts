@@ -1440,6 +1440,50 @@ describe('Background Region label avoidance', () => {
         expect(regionCentred()).toBe(false);
     });
 
+    it('keeps the label off the markers of a series without labels when a later label moves it', async () => {
+        const chartOptions: AgCartesianChartOptions = {
+            series: [
+                {
+                    type: 'line',
+                    data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: 50 })),
+                    xKey: 'x',
+                    yKey: 'y',
+                },
+                {
+                    type: 'scatter',
+                    data: [{ x: 5, y: 92, label: 'SERIES LABEL' }],
+                    xKey: 'x',
+                    yKey: 'y',
+                    labelKey: 'label',
+                    size: 0,
+                    label: { placement: 'bottom', collision: { alwaysShow: true } },
+                },
+            ],
+            legend: { enabled: false },
+            axes: {
+                x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                y: { type: 'number', position: 'left', min: 0, max: 100 },
+            },
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION LABEL',
+                            fontSize: 40,
+                            placement: ['inside', 'inside-top', 'inside-bottom'],
+                        },
+                    },
+                ],
+            },
+        };
+        chart = await createEnterpriseChart(chartOptions);
+
+        const region = regionLabelBox();
+        const seriesRect = getSeriesRect(chart);
+        // Clear of the series label at the top and the markers across the middle.
+        expect(region.y).toBeGreaterThan(seriesRect.y + seriesRect.height * 0.6);
+    });
+
     it('keeps the label inside the series area only when it may not extend outside it', async () => {
         const topRegion = (seriesArea: boolean): AgCartesianChartOptions => ({
             padding: { top: 60 },

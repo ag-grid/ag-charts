@@ -23,6 +23,7 @@ import {
     drawnStrokeWidth,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelMarkers,
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
@@ -234,18 +235,22 @@ export abstract class PlacedLabelCartesianSeries<
         return this.contextNodeData?.labelData ?? [];
     }
 
+    protected override hasLabelMarkers(): boolean {
+        return this.labelMarker.enabled;
+    }
+
     getLabelMarkers(): LabelMarkers<DatumOf<TTypes>> | undefined {
-        const { enabled, shape, stroke, strokeWidth } = this.labelMarker;
+        const { enabled, shape, stroke, strokeWidth, itemStyler } = this.labelMarker;
         const datums = this.contextNodeData?.nodeData;
         if (!enabled || this.isLabelEnabled() || datums == null) return;
         const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
-        return {
+        const { restingStyles } = this;
+        return labelMarkers(
             datums,
-            styles: [style],
-            styleOf() {
-                return style;
-            },
-        };
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
     }
 
     protected override stampLabelMarkers(): void {

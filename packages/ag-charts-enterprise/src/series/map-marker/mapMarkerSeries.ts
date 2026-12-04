@@ -36,6 +36,7 @@ import {
     insideMarkerPolicy,
     isSupportedMarkerShape,
     itemLabelClearance,
+    labelMarkers,
     markerShapeAnalysis,
     measureLabelText,
     mergeDefaults,
@@ -1171,18 +1172,24 @@ export class MapMarkerSeries
         return this.contextNodeData?.labelData ?? [];
     }
 
+    protected override hasLabelMarkers(): boolean {
+        return true;
+    }
+
     getLabelMarkers(): LabelMarkers<MapMarkerNodeDatum> | undefined {
         const datums = this.contextNodeData?.nodeData;
         if (this.isLabelEnabled() || datums == null) return;
-        const { shape, stroke, strokeWidth } = this.options;
+        const { shape, stroke, strokeWidth, itemStyler } = this.options;
         const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
-        return {
+        const { restingStyles } = this;
+        const markers = labelMarkers(
             datums,
-            styles: [style],
-            styleOf() {
-                return style;
-            },
-        };
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
+        // Map markers are often dense enough to leave a label no room clear of them.
+        return { ...markers, soft: true };
     }
 
     override getLabelDefaults() {

@@ -1772,9 +1772,27 @@ describe('label collision avoidance', () => {
     describe('markers of series without labels', () => {
         const markerPoint = [{ x: 'C', y: 5.6 }];
         it.each([
-            ['scatter', { type: 'scatter', size: 30 }],
-            ['line', { type: 'line', marker: { size: 30 } }],
-        ])('moves a label off a %s marker', async (_, markerSeries) => {
+            ['moves', 'scatter', { type: 'scatter', size: 30 }, 'bottom'],
+            ['moves', 'line', { type: 'line', marker: { size: 30 } }, 'bottom'],
+            [
+                'moves',
+                'scatter itemStyler-enlarged',
+                { type: 'scatter', size: 2, itemStyler: () => ({ size: 30 }) },
+                'bottom',
+            ],
+            [
+                'moves',
+                'line itemStyler-enlarged',
+                { type: 'line', marker: { size: 2, itemStyler: () => ({ size: 30 }) } },
+                'bottom',
+            ],
+            [
+                'keeps',
+                'scatter itemStyler-hidden',
+                { type: 'scatter', size: 30, itemStyler: () => ({ size: 0 }) },
+                'top',
+            ],
+        ])('%s a label by a %s marker', async (_moves, _name, markerSeries, placement) => {
             chart = await createChart({
                 axes: {
                     x: { type: 'category', position: 'bottom' },
@@ -1793,7 +1811,7 @@ describe('label collision avoidance', () => {
                 ],
             } as AgCartesianChartOptions);
 
-            expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual(['bottom']);
+            expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual([placement]);
         });
 
         it('drops a bar label colliding with a line marker', async () => {

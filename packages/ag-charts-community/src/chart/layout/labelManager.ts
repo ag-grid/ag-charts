@@ -345,6 +345,11 @@ export class LabelManager {
             const datums = labels.map((label) => label.datum);
             const obstacles = () => [...gatherObstacles(), ...otherLabelObstacles(placed, source.id)];
             const data = new Map([[source.id, seriesLabels(source, datums)]]);
+            // The other sources' markers drawn without labels block the re-solve as they did the solve.
+            for (const other of placedLabelSources) {
+                if (other === source || other.getLabelMarkers == null) continue;
+                data.set(other.id, { datums: [], markers: () => other.getLabelMarkers?.() });
+            }
             const resolved = placeLabels(data, bounds, 5, obstacles, paintOrder, pixelRatio).get(source.id);
             if (resolved != null) placed.set(source.id, resolved);
         }

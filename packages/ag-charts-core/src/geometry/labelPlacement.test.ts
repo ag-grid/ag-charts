@@ -6,6 +6,7 @@ import { markerShapeAnchor } from '../chart/markerShapes';
 import { toPlainText } from '../data/strings';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { measureLabelText } from '../rendering/textMeasurer';
+import { seedLcgRandom } from '../test/random';
 import { stubPath2D } from '../test/stubPath2D';
 import type { Point, SizedPoint } from '../types/scene';
 import {
@@ -276,26 +277,25 @@ describe('placeLabels', () => {
 
     describe('markers of a series without labels', () => {
         const SHAPES: (AgMarkerShape | undefined)[] = [undefined, 'square', 'diamond', 'pin'];
-        const markerSeries = (seed0: number) => {
-            let seed = seed0;
-            const next = () => {
-                seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-                return seed / 0x7fffffff;
-            };
-            const styles = SHAPES.map((shape) => ({ shape, strokeWidth: next() * 6 }));
-            const datums = Array.from({ length: 200 }, () => ({
-                point: {
+        const markerSeries = (seed: number) => {
+            const next = seedLcgRandom(seed);
+            return Array.from({ length: 200 }, () => {
+                const point = {
                     x: bounds.x + next() * bounds.width * 1.1,
                     y: bounds.y + next() * bounds.height * 1.1,
                     size: next() < 0.1 ? 0 : next() * 30,
-                },
-                style: styles[Math.floor(next() * styles.length)],
-            }));
-            return { datums, styles };
+                };
+                // Some markers are resized as an item styler would, down to not drawn at all.
+                const styledSize = next();
+                let size: number | undefined;
+                if (styledSize < 0.3) size = styledSize < 0.1 ? 0 : styledSize * 100;
+                const shape = SHAPES[Math.floor(next() * SHAPES.length)];
+                return { point, style: { shape, strokeWidth: next() * 6, size } };
+            });
         };
         const placedWith = (seed: number, markers: 'none' | 'labelled' | 'unlabelled') => {
             const data = makeFixture(2, 40, bounds, seed * 7919);
-            const { datums, styles } = markerSeries(seed);
+            const datums = markerSeries(seed);
             if (markers === 'labelled') {
                 const asDatums = datums.map(({ point, style }) => ({
                     point,
@@ -303,11 +303,12 @@ describe('placeLabels', () => {
                     anchor: markerShapeAnchor(style.shape),
                     markerShape: style.shape,
                     markerStrokeWidth: style.strokeWidth,
+                    markerSize: style.size,
                     placement: undefined,
                 }));
                 data.set('markers', seriesLabels(asDatums));
             } else if (markers === 'unlabelled') {
-                data.set('markers', { datums: [], markers: () => ({ datums, styles, styleOf: (d) => d.style }) });
+                data.set('markers', { datums: [], markers: () => ({ datums, styleOf: (d) => d.style }) });
             }
             const result = placeLabels(data, bounds, 5);
             result.delete('markers');
@@ -321,6 +322,41 @@ describe('placeLabels', () => {
                 expect(unlabelled).toEqual(placedWith(seed, 'labelled'));
                 expect(unlabelled).not.toEqual(placedWith(seed, 'none'));
             }
+        });
+
+        describe('when soft', () => {
+            const label: PointLabelDatum = {
+                point: { x: 200, y: 200, size: 10 },
+                label: { text: 'Label', width: 40, height: 12 },
+                anchor: undefined,
+                placement: undefined,
+                placements: ['top', 'bottom', 'right', 'left'],
+                alwaysShow: false,
+            };
+            const style = { shape: undefined, strokeWidth: 0 };
+            // A marker over each candidate but `right`, unless every candidate is covered.
+            const placedAmong = (soft: boolean | undefined, coverRight: boolean) => {
+                const at = [[200, 182], [200, 218], [170, 200], ...(coverRight ? [[230, 200]] : [])];
+                const datums = at.map(([x, y]) => ({ point: { x, y, size: 16 } }));
+                const markers = soft == null ? undefined : () => ({ datums, styleOf: () => style, soft });
+                const data = new Map([
+                    ['labels', seriesLabels([label])],
+                    ['markers', { datums: [], markers }],
+                ]);
+                return placeLabels(data, bounds, 5)
+                    .get('labels')!
+                    .map((l) => l.placement);
+            };
+
+            it('steers a label clear of them where it can', () => {
+                expect(placedAmong(true, false)).toEqual(['right']);
+            });
+
+            it('keeps a label they leave no room for, placed as if they were not drawn', () => {
+                expect(placedAmong(false, true)).toEqual([]);
+                expect(placedAmong(true, true)).toEqual(placedAmong(undefined, true));
+                expect(placedAmong(true, true)).toHaveLength(1);
+            });
         });
     });
 

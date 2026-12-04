@@ -46,6 +46,7 @@ import {
     extent,
     findMinMax,
     isContinuous,
+    labelMarkers,
     markerRebuildNeeded,
     measurePlacedLabel,
     mergeDefaults,
@@ -1507,19 +1508,24 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         return this.contextNodeData?.labelData ?? [];
     }
 
+    protected override hasLabelMarkers(): boolean {
+        const { high, low } = this.options.item;
+        return high.marker.enabled || low.marker.enabled;
+    }
+
     getLabelMarkers(): LabelMarkers<RangeAreaMarkerDatum> | undefined {
         const datums = this.contextNodeData?.nodeData;
         if (this.isLabelEnabled() || datums == null) return;
         const { high, low } = this.options.item;
         const highStyle = labelMarkerStyle(high.marker);
         const lowStyle = labelMarkerStyle(low.marker);
-        return {
+        const { restingStyles } = this;
+        return labelMarkers(
             datums,
-            styles: [highStyle, lowStyle].filter((style) => style != null),
-            styleOf(datum) {
-                return datum.itemType === 'high' ? highStyle : lowStyle;
-            },
-        };
+            (datum) => (datum.itemType === 'high' ? highStyle : lowStyle),
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            this.options.marker.itemStyler != null
+        );
     }
 
     protected override stampLabelMarkers(): void {

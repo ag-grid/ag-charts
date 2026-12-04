@@ -1999,7 +1999,7 @@ export abstract class Series<
 
     /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */
     protected readonly restingStyles = new RestingItemStyles<TDatum, RestingItemStyle>(
-        () => this.hasItemLabels() && this.hasItemStylers(),
+        () => (this.hasItemLabels() || this.hasLabelMarkers()) && this.hasItemStylers(),
         () => this.restingStyleResolver(),
         (item) => this.restingStyleKey(item)
     );
@@ -2054,6 +2054,11 @@ export abstract class Series<
 
     /** Whether the series draws labels inside its items that fit to their item's edges. */
     protected hasItemLabels(): boolean {
+        return false;
+    }
+
+    /** Whether the series draws markers without labels, which other labels avoid as drawn at rest. */
+    protected hasLabelMarkers(): boolean {
         return false;
     }
 

@@ -1236,7 +1236,10 @@ describe('MapMarkerSeries', () => {
     });
 
     describe('markers of a series without labels', () => {
-        it('moves a label of another series off them', async () => {
+        it.each([
+            ['moves a label of another series off them', [7.6], 'bottom'],
+            ['keeps a label they leave no room for, placed as if they were not drawn', [7.6, 6.4], 'top'],
+        ])('%s', async (_, blockerLatitudes, placement) => {
             const area = {
                 type: 'Feature' as const,
                 properties: { name: 'Area' },
@@ -1269,7 +1272,7 @@ describe('MapMarkerSeries', () => {
                     },
                     {
                         type: 'map-marker',
-                        data: [{ lon: 11, lat: 7.6 }],
+                        data: blockerLatitudes.map((lat) => ({ lon: 11, lat })),
                         latitudeKey: 'lat',
                         longitudeKey: 'lon',
                         size: 30,
@@ -1278,7 +1281,7 @@ describe('MapMarkerSeries', () => {
             });
 
             expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((label) => label.placement)).toEqual([
-                'bottom',
+                placement,
             ]);
         });
     });

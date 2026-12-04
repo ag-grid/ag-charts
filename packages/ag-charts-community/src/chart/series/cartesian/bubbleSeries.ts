@@ -45,6 +45,7 @@ import {
     formatValue,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelMarkers,
     lineHeightAtSize,
     markerLabelRect,
     markerShapeAnalysis,
@@ -1226,18 +1227,22 @@ export abstract class BubbleScatterSeries<
         return this.contextNodeData?.labelData ?? [];
     }
 
+    protected override hasLabelMarkers(): boolean {
+        return true;
+    }
+
     getLabelMarkers(): LabelMarkers<BubbleScatterNodeDatum> | undefined {
         const datums = this.contextNodeData?.nodeData;
         if (this.isLabelEnabled() || datums == null) return;
-        const { shape, stroke, strokeWidth } = this.marker;
+        const { shape, stroke, strokeWidth, itemStyler } = this.marker;
         const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
-        return {
+        const { restingStyles } = this;
+        return labelMarkers(
             datums,
-            styles: [style],
-            styleOf() {
-                return style;
-            },
-        };
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
     }
 
     protected override stampLabelMarkers(): void {

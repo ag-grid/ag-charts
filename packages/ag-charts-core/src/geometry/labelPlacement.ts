@@ -57,6 +57,7 @@ import {
     orientedRectsOverlap,
     writeOrientedRect,
 } from './orientedRect';
+import type { RestingItemStyle } from './restingItemStyles';
 import { getMinOuterRectSizeInto } from './shapeUtil';
 import { SpatialIndex, gridCellSize } from './spatialIndex';
 
@@ -462,6 +463,8 @@ export interface SeriesLabels {
 export interface LabelMarkerStyle {
     readonly shape: AgMarkerShape | undefined;
     readonly strokeWidth: number;
+    /** The drawn diameter, when an item styler resizes the marker from its `point.size`. */
+    readonly size?: number;
 }
 
 /** Markers drawn without labels of their own, which other labels avoid. */
@@ -469,10 +472,10 @@ export interface LabelMarkers<
     TDatum extends { readonly point: Readonly<SizedPoint> } = { readonly point: Readonly<SizedPoint> },
 > {
     readonly datums: readonly TDatum[];
-    /** Every style {@link styleOf} returns. */
-    readonly styles: readonly LabelMarkerStyle[];
-    /** `undefined` when no marker is drawn at the datum. */
+    /** `undefined` when no marker is drawn at the datum; the result may be reused by the next call. */
     styleOf(datum: TDatum): LabelMarkerStyle | undefined;
+    /** Labels steer clear of these markers where they can, but are never dropped for want of room clear of them. */
+    readonly soft?: boolean;
 }
 
 /** Whether any label opts in to avoiding axis labels, so a solve without one can skip gathering them. */
@@ -681,6 +684,34 @@ export function stampRestingMarker(
         datum.markerShape !== seriesShape ||
         (datum.markerSize != null && datum.markerSize !== datum.point.size) ||
         (strokeWidth != null && strokeWidth !== (datum.markerStrokeWidth ?? 0));
+}
+
+/**
+ * Markers drawn without labels in the style `seriesStyleOf` gives, or, when the series restyles items, as each is
+ * drawn at rest: `restingOf` gives the resting style and `itemStyled` says whether an item styler sized it.
+ */
+export function labelMarkers<TDatum extends { readonly point: Readonly<SizedPoint> }>(
+    datums: readonly TDatum[],
+    seriesStyleOf: (datum: TDatum) => LabelMarkerStyle | undefined,
+    restingOf?: (datum: TDatum) => RestingItemStyle | undefined,
+    itemStyled = false
+): LabelMarkers<TDatum> {
+    if (restingOf == null) return { datums, styleOf: seriesStyleOf };
+    const out: Writeable<LabelMarkerStyle> = { shape: undefined, strokeWidth: 0 };
+    return {
+        datums,
+        styleOf(datum) {
+            const series = seriesStyleOf(datum);
+            if (series == null) return;
+            const style = restingOf(datum);
+            if (style == null) return series;
+            // As stampRestingMarker resolves a labelled marker.
+            out.size = itemStyled || style.size !== datum.point.size ? style.size : undefined;
+            out.shape = style.shape ?? series.shape;
+            out.strokeWidth = drawnStrokeWidth(style.stroke, style.strokeWidth);
+            return out;
+        },
+    };
 }
 
 /** How far a drawn marker's stroke reaches past its outline. */
@@ -1158,6 +1189,7 @@ function foreignShapeHidden(o: LabelObstacle): boolean {
 /** True when `o` is one of the obstacles the candidate is allowed to sit on, so no test applies to it. */
 function obstacleExcluded(o: LabelObstacle): boolean {
     if (tradeHolderOrder !== Infinity && insertedAfterHolder(o)) return false;
+    if (ignoringSoftMarkers && o.category === 'marker' && isSoftMarkerSource(o.sourceId)) return true;
     if (candidateLabelGroup != null && o.kind === 'rect' && o.labelGroup === candidateLabelGroup) {
         return true;
     }
@@ -1534,6 +1566,7 @@ const unlabelledMarkers: [string, LabelMarkers][] = [];
 // The geometry of one unlabelled marker, refilled per marker.
 const unlabelledMarker: Writeable<MarkerGeometry> = {
     point: { x: 0, y: 0, size: 0 },
+    markerSize: undefined,
     markerShape: undefined,
     markerStrokeWidth: 0,
     anchor: undefined,
@@ -1551,10 +1584,23 @@ let lazyMarkerCells = new Int32Array(0);
 let lazyCellStart = new Int32Array(0);
 let lazyCellLoaded = new Uint8Array(0);
 
+// Set while a label is re-placed as if the {@link LabelMarkers.soft} markers were not drawn.
+let ignoringSoftMarkers = false;
+let hasSoftMarkers = false;
+
+function isSoftMarkerSource(sourceId: string | undefined): boolean {
+    for (const [seriesId, { soft }] of unlabelledMarkers) {
+        if (seriesId === sourceId) return soft === true;
+    }
+    return false;
+}
+
 function resolveUnlabelledMarkers(data: Map<string, SeriesLabels>) {
     for (const [seriesId, { markers }] of data) {
         const resolved = markers?.();
-        if (resolved != null && resolved.datums.length > 0) unlabelledMarkers.push([seriesId, resolved]);
+        if (resolved == null || resolved.datums.length === 0) continue;
+        unlabelledMarkers.push([seriesId, resolved]);
+        hasSoftMarkers ||= resolved.soft === true;
     }
 }
 
@@ -1566,13 +1612,14 @@ function readUnlabelledMarker(markers: LabelMarkers, datum: LabelMarkers['datums
     return true;
 }
 
-function isDrawnPoint(point: Readonly<SizedPoint>): boolean {
-    return point.size > 0 && Number.isFinite(point.x) && Number.isFinite(point.y);
+function isDrawnAt(point: Readonly<SizedPoint>, size: number): boolean {
+    return size > 0 && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
 function writeUnlabelledMarker(point: Readonly<SizedPoint>, style: LabelMarkerStyle) {
     unlabelledMarker.point = point;
-    unlabelledMarker.markerShape = tracedShape(style.shape, point.size);
+    unlabelledMarker.markerSize = style.size;
+    unlabelledMarker.markerShape = tracedShape(style.shape, style.size ?? point.size);
     unlabelledMarker.markerStrokeWidth = style.strokeWidth;
     unlabelledMarker.anchor = markerShapeAnchor(unlabelledMarker.markerShape);
 }
@@ -1616,20 +1663,14 @@ function writeMarkerBox(box: BoxBounds, size: number, outline: MarkerOutline | u
     box.height = (outline.maxY - outline.minY) * size + outline.maxOffsetY - outline.minOffsetY;
 }
 
-/** The furthest any obstacle box reaches from its marker's point, across every style at the largest size. */
-function unlabelledMarkerReach(maxSize: number): number {
-    let reach = 0;
-    reachPoint.size = maxSize;
-    for (const [, { styles }] of unlabelledMarkers) {
-        for (const style of styles) {
-            writeUnlabelledMarker(reachPoint, style);
-            markerCentreOf(unlabelledMarker);
-            writeMarkerBox(reachBox, maxSize + 2 * markerStrokeOutset(unlabelledMarker), markerCentre.outline);
-            const { x, y, width, height } = reachBox;
-            reach = Math.max(reach, -x, -y, x + width, y + height);
-        }
-    }
-    return reach;
+/** The furthest the obstacle box of a marker drawn `size` across in `style` reaches from its point. */
+function unlabelledMarkerReach(style: LabelMarkerStyle, size: number): number {
+    reachPoint.size = size;
+    writeUnlabelledMarker(reachPoint, style);
+    markerCentreOf(unlabelledMarker);
+    writeMarkerBox(reachBox, size + 2 * markerStrokeOutset(unlabelledMarker), markerCentre.outline);
+    const { x, y, width, height } = reachBox;
+    return Math.max(-x, -y, x + width, y + height);
 }
 
 /** Buckets every drawn unlabelled marker by the index cell holding its point, for {@link loadMarkersNear}. */
@@ -1649,19 +1690,31 @@ function bucketUnlabelledMarkers() {
     lazyCellLoaded.fill(0, 0, cellCount);
 
     const cols = obstacleIndex.columnCount;
-    let maxSize = 0;
+    let reach = 0;
+    // The reach is re-measured only for a marker that could reach further than the last one measured.
+    let reachShape: AgMarkerShape | undefined | null = null;
+    let reachStrokeWidth = 0;
+    let reachSize = 0;
     let id = 0;
-    for (const [, { datums }] of unlabelledMarkers) {
+    for (const [, markers] of unlabelledMarkers) {
+        const { datums } = markers;
         for (let i = 0, ln = datums.length; i < ln; i++, id++) {
-            const { point } = datums[i];
-            if (!isDrawnPoint(point)) {
+            const datum = datums[i];
+            const style = markers.styleOf(datum);
+            const size = style?.size ?? datum.point.size;
+            if (style == null || !isDrawnAt(datum.point, size)) {
                 lazyMarkerCells[id] = -1;
                 continue;
             }
-            const cell = obstacleIndex.clampRow(point.y) * cols + obstacleIndex.clampCol(point.x);
+            const cell = obstacleIndex.clampRow(datum.point.y) * cols + obstacleIndex.clampCol(datum.point.x);
             lazyMarkerCells[id] = cell;
             lazyCellStart[cell]++;
-            if (point.size > maxSize) maxSize = point.size;
+            if (style.shape !== reachShape || style.strokeWidth !== reachStrokeWidth || size > reachSize) {
+                reach = Math.max(reach, unlabelledMarkerReach(style, size));
+                reachShape = style.shape;
+                reachStrokeWidth = style.strokeWidth;
+                reachSize = size;
+            }
         }
     }
     // Counts become each cell's end, then filling backwards walks each down to its start.
@@ -1676,7 +1729,7 @@ function bucketUnlabelledMarkers() {
         if (cell >= 0) lazyMarkerIds[--lazyCellStart[cell]] = m;
     }
 
-    lazyMarkerReach = Math.ceil((unlabelledMarkerReach(maxSize) + 1) * obstacleIndex.cellsPerPixel);
+    lazyMarkerReach = Math.ceil((reach + 1) * obstacleIndex.cellsPerPixel);
     lazyMarkersPending = drawn > 0;
 }
 
@@ -1714,13 +1767,13 @@ function insertUnlabelledMarker(id: number) {
 
 /** {@link SpatialIndex.query} on the obstacle index, first inserting the unlabelled markers it could meet. */
 function queryObstacles(box: BoxBounds, visitor: (o: LabelObstacle) => boolean | void): boolean {
-    if (lazyMarkersPending && candidateAvoid?.marker !== false) loadMarkersNear(box);
+    if (lazyMarkersPending && !ignoringSoftMarkers && candidateAvoid?.marker !== false) loadMarkersNear(box);
     return obstacleIndex.query(box, visitor);
 }
 
 /** {@link SpatialIndex.queryDistinct} counterpart of {@link queryObstacles}. */
 function queryObstaclesDistinct(box: BoxBounds, visitor: (o: LabelObstacle) => boolean | void): boolean {
-    if (lazyMarkersPending && candidateAvoid?.marker !== false) loadMarkersNear(box);
+    if (lazyMarkersPending && !ignoringSoftMarkers && candidateAvoid?.marker !== false) loadMarkersNear(box);
     return obstacleIndex.queryDistinct(box, visitor);
 }
 
@@ -1940,6 +1993,17 @@ export function placeLabels(
                         resolveCandidate
                     );
                 }
+                if (placed == null && hasSoftMarkers && (d.avoid ?? defaults?.avoid)?.marker !== false) {
+                    placed = placeOverSoftMarkers(
+                        d,
+                        defaults,
+                        index,
+                        padding,
+                        bounds,
+                        resolveCandidateStyle,
+                        resolveCandidate
+                    );
+                }
                 if (placed != null) {
                     labels.push(placed);
                     if (obstacle) {
@@ -1958,6 +2022,27 @@ export function placeLabels(
     }
 
     return result;
+}
+
+/** Places a label that found no room clear of the {@link LabelMarkers.soft} markers as if they were not drawn. */
+function placeOverSoftMarkers(
+    d: PointLabelDatum,
+    defaults: SeriesLabelDefaults | undefined,
+    index: number,
+    padding: number,
+    bounds: BoxBounds,
+    resolveCandidateStyle: CandidateStyleResolver | undefined,
+    resolveCandidate: PositionedCandidateResolver | undefined
+): PlacedLabel | undefined {
+    ignoringSoftMarkers = true;
+    // Not tradable: a trade would re-resolve it against the soft markers again.
+    labelTracksBaseline = false;
+    tradeHolder = undefined;
+    try {
+        return tryPlaceLabel(d, defaults, index, padding, bounds, resolveCandidateStyle, resolveCandidate);
+    } finally {
+        ignoringSoftMarkers = false;
+    }
 }
 
 // Stands in for a released region, so the scratch keeps no caller's box between solves.
@@ -1990,6 +2075,7 @@ function releaseSolveReferences() {
     markerCentre.outline = undefined;
     unlabelledMarkers.length = 0;
     lazyMarkersPending = false;
+    hasSoftMarkers = false;
     unlabelledMarker.point = releasedPoint;
     unlabelledMarker.markerShape = undefined;
     for (let i = 0; i < placedOutlineCount; i++) {
