@@ -1,4 +1,4 @@
-import { AgChartOptions, AgCharts } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgCharts } from 'ag-charts-community';
 import {
     BarSeriesModule,
     CategoryAxisModule,
@@ -10,7 +10,7 @@ import {
 import { getData } from './data';
 
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
-const options: AgChartOptions = {
+const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     title: {
@@ -60,4 +60,17 @@ const options: AgChartOptions = {
     ],
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+let labelsEnabled = false;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

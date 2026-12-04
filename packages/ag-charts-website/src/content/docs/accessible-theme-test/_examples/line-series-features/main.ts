@@ -90,4 +90,54 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+let labelsEnabled = false;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}
+
+function toggleAnnotations() {
+    options.annotations = { ...options.annotations, enabled: !options.annotations?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-annotations')?.setAttribute('aria-pressed', String(!!options.annotations?.enabled));
+}
+
+function toggleCrosshairs() {
+    const { x, y } = options.axes ?? {};
+    if (x?.type === 'unit-time' && y?.type === 'number') {
+        const enabled = !x.crosshair?.enabled;
+        x.crosshair = { ...x.crosshair, enabled };
+        y.crosshair = { ...y.crosshair, enabled };
+    }
+    chart.update(options);
+    document
+        .getElementById('toggle-crosshairs')
+        ?.setAttribute('aria-pressed', String(!!options.axes?.x?.crosshair?.enabled));
+}
+
+function toggleNavigator() {
+    options.navigator = { ...options.navigator, enabled: !options.navigator?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-navigator')?.setAttribute('aria-pressed', String(!!options.navigator?.enabled));
+}
+
+function toggleRanges() {
+    options.ranges = { ...options.ranges, enabled: !options.ranges?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-ranges')?.setAttribute('aria-pressed', String(!!options.ranges?.enabled));
+}
+
+function toggleZoom() {
+    options.zoom = { ...options.zoom, enabled: !options.zoom?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-zoom')?.setAttribute('aria-pressed', String(!!options.zoom?.enabled));
+}
