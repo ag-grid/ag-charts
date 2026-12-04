@@ -1771,7 +1771,7 @@ describe('label collision avoidance', () => {
 
     describe('markers of series without labels', () => {
         const markerPoint = [{ x: 'C', y: 5.6 }];
-        it.each([
+        const markerCases: [string, string, object, string][] = [
             ['moves', 'scatter', { type: 'scatter', size: 30 }, 'bottom'],
             ['moves', 'line', { type: 'line', marker: { size: 30 } }, 'bottom'],
             [
@@ -1792,7 +1792,8 @@ describe('label collision avoidance', () => {
                 { type: 'scatter', size: 30, itemStyler: () => ({ size: 0 }) },
                 'top',
             ],
-        ])('%s a label by a %s marker', async (_moves, _name, markerSeries, placement) => {
+        ];
+        it.each(markerCases)('%s a label by a %s marker', async (_moves, _name, markerSeries, placement) => {
             chart = await createChart({
                 axes: {
                     x: { type: 'category', position: 'bottom' },
@@ -1812,6 +1813,33 @@ describe('label collision avoidance', () => {
             } as AgCartesianChartOptions);
 
             expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual([placement]);
+        });
+
+        it('renders labels around the markers of each case', async () => {
+            const xs = markerCases.map((_, index) => `${index}`);
+            await renderAndSnapshot({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    ...markerCases.map(([, , markerSeries], index) => ({
+                        ...markerSeries,
+                        data: [{ x: xs[index], [`y${index}`]: 5.6 }],
+                        xKey: 'x',
+                        yKey: `y${index}`,
+                    })),
+                    {
+                        type: 'scatter',
+                        data: xs.map((x) => ({ x, value: 5, label: 'Label' })),
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            });
         });
 
         it('drops a bar label colliding with a line marker', async () => {
