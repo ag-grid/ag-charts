@@ -92,7 +92,7 @@ export interface AgChartThemePalette {
      */
     markerShapes?: AgMarkerShape[];
     /**
-     * The array of line dash patterns to be used by Line, Area, Range Area, Radar Line and Radar Area Series.
+     * The array of line dash patterns to be used by Line, Area, Range Area, Radar Line, Radar Area and Map Line Series.
      *
      * Default: `['solid']`
      */
