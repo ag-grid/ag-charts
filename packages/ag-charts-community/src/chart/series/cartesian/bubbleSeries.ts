@@ -9,6 +9,7 @@ import type {
     InsideMarkerFit,
     LabelFit,
     LabelFitDescriptor,
+    LabelMarkers,
     LabelPlacement,
     MeasuredLabel,
     Mutable,
@@ -1223,6 +1224,20 @@ export abstract class BubbleScatterSeries<
     override getLabelData() {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
+    }
+
+    getLabelMarkers(): LabelMarkers<BubbleScatterNodeDatum> | undefined {
+        const datums = this.contextNodeData?.nodeData;
+        if (this.isLabelEnabled() || datums == null) return;
+        const { shape, stroke, strokeWidth } = this.marker;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        return {
+            datums,
+            styles: [style],
+            styleOf() {
+                return style;
+            },
+        };
     }
 
     protected override stampLabelMarkers(): void {

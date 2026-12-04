@@ -1168,6 +1168,40 @@ describe('label collision avoidance', () => {
         });
     });
 
+    describe('markers of range-area series without labels', () => {
+        it.each([
+            ['moves a label off', true, 'bottom'],
+            ['keeps a label over the hidden marker of', false, 'top'],
+        ])('%s the high item', async (_, highMarker, placement) => {
+            chart = await createEnterpriseChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        data: [{ x: 'C', low: 1, high: 5.6 }],
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        item: { high: { marker: { enabled: highMarker, size: 30 } } },
+                    },
+                    {
+                        type: 'scatter',
+                        data: [{ x: 'C', value: 5, label: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            });
+
+            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((p) => p.placement)).toEqual([placement]);
+        });
+    });
+
     // Labels reaching over the corner of a large square marker, where its nominal circle leaves room.
     describe('marker outlines', () => {
         // Styled, a small circle series draws its marker through the itemStyler.

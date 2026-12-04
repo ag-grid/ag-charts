@@ -1769,6 +1769,34 @@ describe('label collision avoidance', () => {
         });
     });
 
+    describe('markers of series without labels', () => {
+        const markerPoint = [{ x: 'C', y: 5.6 }];
+        it.each([
+            ['scatter', { type: 'scatter', size: 30 }],
+            ['line', { type: 'line', marker: { size: 30 } }],
+        ])('moves a label off a %s marker', async (_, markerSeries) => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { ...markerSeries, data: markerPoint, xKey: 'x', yKey: 'y' },
+                    {
+                        type: 'scatter',
+                        data: [{ x: 'C', value: 5, label: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual(['bottom']);
+        });
+    });
+
     describe('scatter series', () => {
         const data = markerData;
 

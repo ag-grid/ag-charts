@@ -274,6 +274,56 @@ describe('placeLabels', () => {
         }
     });
 
+    describe('markers of a series without labels', () => {
+        const SHAPES: (AgMarkerShape | undefined)[] = [undefined, 'square', 'diamond', 'pin'];
+        const markerSeries = (seed0: number) => {
+            let seed = seed0;
+            const next = () => {
+                seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                return seed / 0x7fffffff;
+            };
+            const styles = SHAPES.map((shape) => ({ shape, strokeWidth: next() * 6 }));
+            const datums = Array.from({ length: 200 }, () => ({
+                point: {
+                    x: bounds.x + next() * bounds.width * 1.1,
+                    y: bounds.y + next() * bounds.height * 1.1,
+                    size: next() < 0.1 ? 0 : next() * 30,
+                },
+                style: styles[Math.floor(next() * styles.length)],
+            }));
+            return { datums, styles };
+        };
+        const placedWith = (seed: number, markers: 'none' | 'labelled' | 'unlabelled') => {
+            const data = makeFixture(2, 40, bounds, seed * 7919);
+            const { datums, styles } = markerSeries(seed);
+            if (markers === 'labelled') {
+                const asDatums = datums.map(({ point, style }) => ({
+                    point,
+                    label: { text: '', width: 0, height: 0 },
+                    anchor: markerShapeAnchor(style.shape),
+                    markerShape: style.shape,
+                    markerStrokeWidth: style.strokeWidth,
+                    placement: undefined,
+                }));
+                data.set('markers', seriesLabels(asDatums));
+            } else if (markers === 'unlabelled') {
+                data.set('markers', { datums: [], markers: () => ({ datums, styles, styleOf: (d) => d.style }) });
+            }
+            const result = placeLabels(data, bounds, 5);
+            result.delete('markers');
+            return normalise(result);
+        };
+
+        it('blocks labels as the same markers drawn by a labelled series do', () => {
+            for (let seed = 1; seed <= 5; seed++) {
+                const unlabelled = placedWith(seed, 'unlabelled');
+                for (const [, labels] of unlabelled) expect(labels.length).toBeGreaterThan(0);
+                expect(unlabelled).toEqual(placedWith(seed, 'labelled'));
+                expect(unlabelled).not.toEqual(placedWith(seed, 'none'));
+            }
+        });
+    });
+
     it('produces identical results across consecutive calls (scratch reuse)', () => {
         const data = makeFixture(2, 60, bounds, 12345);
         const first = normalise(placeLabels(structuredClone(data), bounds, 5));

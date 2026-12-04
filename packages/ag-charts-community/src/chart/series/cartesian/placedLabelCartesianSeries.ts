@@ -2,6 +2,7 @@ import type {
     BoxBounds,
     CandidateStyleResolver,
     InsideMarkerFit,
+    LabelMarkers,
     LabelMeasureContext,
     MeasuredLabel,
     NormalisedPlacedSeriesLabelOptions,
@@ -12,6 +13,7 @@ import type {
     PointLabelDatum,
     RestingItemStyle,
     SeriesLabelDefaults,
+    SizedPoint,
     Text,
     Writeable,
 } from 'ag-charts-core';
@@ -101,7 +103,10 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
  */
 export interface PlacedLabelSeriesTypes extends CartesianSeriesTypes {
     readonly labelParams: object;
-    readonly datum: CartesianSeriesNodeDatum & { readonly style?: NormalisedSeriesMarkerStyle };
+    readonly datum: CartesianSeriesNodeDatum & {
+        readonly point: Readonly<SizedPoint>;
+        readonly style?: NormalisedSeriesMarkerStyle;
+    };
     readonly label: SeriesNodeDatum &
         PointLabelDatum &
         MutablePlacedLabelFields & {
@@ -227,6 +232,20 @@ export abstract class PlacedLabelCartesianSeries<
     override getLabelData(): (LabelOf<TTypes> & PointLabelDatum)[] {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
+    }
+
+    getLabelMarkers(): LabelMarkers<DatumOf<TTypes>> | undefined {
+        const { enabled, shape, stroke, strokeWidth } = this.labelMarker;
+        const datums = this.contextNodeData?.nodeData;
+        if (!enabled || this.isLabelEnabled() || datums == null) return;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        return {
+            datums,
+            styles: [style],
+            styleOf() {
+                return style;
+            },
+        };
     }
 
     protected override stampLabelMarkers(): void {

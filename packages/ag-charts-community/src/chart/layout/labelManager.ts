@@ -3,6 +3,7 @@ import {
     type BoxBounds,
     type CandidateStyleResolver,
     type DynamicContext,
+    type LabelMarkers,
     type LabelObstacle,
     type NormalisedPaddingOptions,
     type PlacedLabel,
@@ -49,6 +50,8 @@ export interface PlacedLabelSource<TLabel = unknown> extends LabelSource {
     getLabelDefaults?(): SeriesLabelDefaults | undefined;
     getLabelCandidateStyler?(): CandidateStyleResolver | undefined;
     getLabelCandidateResolver?(): PositionedCandidateResolver | undefined;
+    /** Markers drawn without labels of their own, which other labels avoid. */
+    getLabelMarkers?(): LabelMarkers | undefined;
     /**
      * Returns `true` when the placement invalidates the layout it was solved in. Labels arrive out of
      * `getLabelData` order (single-placement kept labels solve first), so match them by `datum`.
@@ -116,6 +119,7 @@ function seriesLabels(source: PlacedLabelSource, datums: PointLabelDatum[]): Ser
         defaults: source.getLabelDefaults?.(),
         resolveCandidateStyle: source.getLabelCandidateStyler?.(),
         resolveCandidate: source.getLabelCandidateResolver?.(),
+        markers: source.getLabelMarkers == null ? undefined : () => source.getLabelMarkers?.(),
     };
 }
 

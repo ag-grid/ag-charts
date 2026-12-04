@@ -59,6 +59,8 @@ import {
 } from 'ag-charts-core';
 import type {
     BoxBounds,
+    LabelMarkerStyle,
+    LabelMarkers,
     NormalisedLineDash,
     Path,
     RestingItemStyles,
@@ -297,6 +299,16 @@ type RangeAreaStylerApply = _ModuleSupport.MarkerStyleApply<
 >;
 
 const RANGE_AREA_VALUE_KEYS = ['yLowKey', 'yHighKey'] as const;
+
+function labelMarkerStyle(marker: {
+    readonly enabled: boolean;
+    readonly shape: AgMarkerShape;
+    readonly stroke?: unknown;
+    readonly strokeWidth?: number;
+}): LabelMarkerStyle | undefined {
+    if (!marker.enabled) return;
+    return { shape: marker.shape, strokeWidth: drawnStrokeWidth(marker.stroke, marker.strokeWidth) };
+}
 
 function isRangeAreaMarkerDatum(nodeDatum: _ModuleSupport.SeriesNodeDatum): nodeDatum is RangeAreaMarkerDatum {
     return 'yLowValue' in nodeDatum && 'yHighValue' in nodeDatum;
@@ -1493,6 +1505,21 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
     override getLabelData(): RangeAreaLabelDatum[] {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
+    }
+
+    getLabelMarkers(): LabelMarkers<RangeAreaMarkerDatum> | undefined {
+        const datums = this.contextNodeData?.nodeData;
+        if (this.isLabelEnabled() || datums == null) return;
+        const { high, low } = this.options.item;
+        const highStyle = labelMarkerStyle(high.marker);
+        const lowStyle = labelMarkerStyle(low.marker);
+        return {
+            datums,
+            styles: [highStyle, lowStyle].filter((style) => style != null),
+            styleOf(datum) {
+                return datum.itemType === 'high' ? highStyle : lowStyle;
+            },
+        };
     }
 
     protected override stampLabelMarkers(): void {
