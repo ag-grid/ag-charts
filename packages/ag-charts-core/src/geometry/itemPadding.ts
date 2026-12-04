@@ -2,7 +2,6 @@ import type { PaddingOptions } from 'ag-charts-types';
 
 import { type SectorBoundaries, isFullSweep } from '../scene/util/sector';
 import type { BoxBounds } from './boxBounds';
-import { type FitRegion, insetFitRegion } from './fitRegion';
 
 // The `itemPadding` parameters here take the inset {@link itemContentInset} merges from the option and the stroke.
 
@@ -89,12 +88,6 @@ export function itemLabelClearance(itemPadding: number, box?: Required<PaddingOp
         x: itemPadding + Math.max(box.left, box.right),
         y: itemPadding + Math.max(box.top, box.bottom),
     };
-}
-
-/** The room a shaped item offers a label's glyphs, held {@link itemLabelClearance} clear of the item's edge. */
-export function insetItemRegion(region: FitRegion, clearance: ItemLabelClearance): FitRegion {
-    if (clearance.x === 0 && clearance.y === 0) return region;
-    return insetFitRegion(region, clearance.x, clearance.y);
 }
 
 /**

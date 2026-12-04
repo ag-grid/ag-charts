@@ -9,9 +9,9 @@ import type {
     CandidateLabelStyle,
     CandidateStyleResolver,
     DynamicContext,
-    FitRegion,
     FontOptions,
     IsAny,
+    ItemOutline,
     LabelAvoidance,
     LabelFit,
     LabelFitDescriptor,
@@ -25,7 +25,6 @@ import type {
     PositionedCandidateResolver,
     PositionedLabelCandidate,
     RectObstacleSource,
-    RegionAlign,
     Text,
 } from 'ag-charts-core';
 import {
@@ -40,11 +39,9 @@ import {
     fontWithSize,
     getMinOuterRectSize,
     insetItemRect,
-    insetItemRegion,
     insideBarContainer,
     insideBarValueInsets,
     isRotatable,
-    itemLabelClearance,
     labelBoxCentreOffset,
     lineHeightAtSize,
     markerLabelRect,
@@ -893,7 +890,7 @@ interface BarCandidateSpec {
     /** Source text, re-measured under a candidate's styled font; unset leaves the candidate unstyled. */
     readonly text?: NormalisedTextOrSegments;
     readonly fitted?: boolean;
-    readonly shapeAt?: (anchor: OrientationAnchor) => FitRegion | undefined;
+    readonly outline?: ItemOutline;
     readonly itemPadding: number;
 }
 
@@ -910,13 +907,6 @@ export interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacem
     readonly region: BoxBounds | undefined;
     /** Drawn-box extent of the configured style at this placement, used when nothing restyles it. */
     readonly placementBox: Required<PaddingOptions>;
-}
-
-/** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
-function regionAlignOf(textBaseline: CanvasTextBaseline): RegionAlign {
-    if (textBaseline === 'top' || textBaseline === 'hanging') return 'start';
-    if (textBaseline === 'bottom' || textBaseline === 'alphabetic') return 'end';
-    return 'center';
 }
 
 /**
@@ -970,10 +960,10 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
     /** Attach the per-candidate fit inputs the engine needs to re-fit the text to each candidate. */
     fitted?: boolean;
     /**
-     * The shape an inside candidate's text is fitted to, for a series whose rect is only the bounding box
-     * of a non-rectangular mark. Each line is then wrapped to the width the shape offers where it lands.
+     * The item an inside candidate's text is fitted to, for a series whose rect is only the bounding box of a
+     * non-rectangular mark. Each line is then wrapped to the width the item offers where it lands.
      */
-    shapeAt?: (anchor: OrientationAnchor) => FitRegion | undefined;
+    outline?: ItemOutline;
     /** Source text, re-measured under a candidate's styled font; unset leaves every candidate unstyled. */
     text?: NormalisedTextOrSegments;
     /** Least distance an inside label's drawn box keeps from every edge of its bar; see `itemPadding`. */
@@ -1088,7 +1078,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { text, shapeAt, itemPadding } = spec;
+    const { text, itemPadding } = spec;
     const isInside = placement.startsWith('inside');
     const boxPadding = style?.boxPadding ?? placementBox;
     const glyph = style == null || text == null ? undefined : measureLabelText(text, style.font);
@@ -1111,7 +1101,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
         crossReversed: spec.crossReversed ?? false,
     });
     const centre = writeLabelBoxCentre({ x: 0, y: 0 }, anchor, width, height, boxPadding);
-    const shape = spec.fitted && isInside ? shapeAt?.(anchor) : undefined;
+    const outline = spec.fitted && isInside ? spec.outline : undefined;
     const { width: fw, height: fh } = getMinOuterRectSize(rotationDeg, width, height);
     return {
         box: { x: centre.x - fw / 2, y: centre.y - fh / 2, width: fw, height: fh },
@@ -1128,10 +1118,9 @@ function positionBarLabelCandidate<TPlacement extends string>(
         fitTo: spec.fitted
             ? {
                   container: insideRegion && orientedBarContainer(insideRegion, rotationDeg, boxPadding),
-                  // The shape is held clear by the drawn box and `itemPadding`, as the container is, or a
-                  // line wrapped to the full width of a taper draws its box outside the mark.
-                  shape: shape && insetItemRegion(shape, itemLabelClearance(itemPadding, boxPadding)),
-                  shapeAlign: regionAlignOf(anchor.textBaseline),
+                  // The engine holds the drawn box clear of the outline; `itemPadding` keeps it further in.
+                  outline,
+                  inset: itemPadding,
                   anchor,
                   padding: boxPadding,
                   font: style?.font,

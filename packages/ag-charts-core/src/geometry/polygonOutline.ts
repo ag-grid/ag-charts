@@ -197,6 +197,8 @@ export class PolygonOutline implements ItemOutline {
         const bMin = Math.min(b0, b1);
         const bMax = Math.max(b0, b1);
         if (bMax < lo || bMin > hi) return;
+        // An edge that only meets a band along its boundary, such as the side a flush label rests on, does not enter it.
+        if (hi - lo > 2 * EPSILON && (bMax <= lo + EPSILON || bMin >= hi - EPSILON)) return;
         if (b0 > middle !== b1 > middle) crossings.push(a0 + ((middle - b0) * (a1 - a0)) / (b1 - b0));
         let from = a0;
         let to = a1;

@@ -185,10 +185,6 @@ export interface CandidateFitTarget {
     readonly container?: { readonly width: number; readonly height: number };
     /** Whether {@link container} is the label's own shape, which a negative collision threshold lets it spill past. Defaults to `true`. */
     readonly ownShape?: boolean;
-    /** Shape the text is fitted to, when the candidate's container is only its bounding box. */
-    readonly shape?: FitRegion;
-    /** Where the block sits against {@link anchor} within that shape; defaults to centred on it. */
-    readonly shapeAlign?: RegionAlign;
     /** Anchor the drawn box hangs off, so its centre can be re-derived when the fitted glyph resizes it. */
     readonly anchor: OrientationAnchor;
     /** Centre of a fitted box for a label whose position depends on its size; replaces {@link anchor} once fitted. */
@@ -198,25 +194,13 @@ export interface CandidateFitTarget {
     /** Font the text is fitted and measured with; defaults to the descriptor's own when unset. */
     readonly font?: FontOptions;
     /**
-     * Fits and positions the text itself, for a shape whose room depends on where the block lands. The
-     * candidate is drawn where it says, aligned as {@link anchor} is; `undefined` turns the candidate away.
-     */
-    readonly place?: (fit: LabelFitDescriptor) => PlacedFit | undefined;
-    /**
-     * The item the label is fitted inside, its block centred on {@link anchor}: the room, the containment and
-     * a search for a clear spot elsewhere in the item all read this one shape, in place of {@link shape}.
+     * The item the label is fitted inside: the room, the containment and a search for a clear spot elsewhere
+     * in the item all read this one shape. The block is centred on {@link anchor}, or hangs from or stands on
+     * it when the anchor's baseline is its top or bottom.
      */
     readonly outline?: ItemOutline;
     /** How far the block keeps inside {@link outline}'s edge, such as the item's padding and stroke. */
     readonly inset?: number;
-}
-
-/** What a {@link CandidateFitTarget.place} fitted: the text, the point it is drawn at, and any reduced size. */
-export interface PlacedFit {
-    readonly text: NormalisedTextOrSegments;
-    readonly x: number;
-    readonly y: number;
-    readonly fontSize?: number;
 }
 
 /**
@@ -882,8 +866,6 @@ let candidateSourceId: string | undefined;
 let candidateEntityIndex: number | undefined;
 // The stack of the candidate's bar, whose shapes all count as its own.
 let candidateStackId: number | undefined;
-// The candidate's placer holds it inside its own item, so its series' other items cannot overlap it.
-let candidatePlaced = false;
 // The drawn box of the candidate's own shape, looked up from the index on first need per label.
 let candidateOwnShape: BoxBounds | undefined;
 let candidateOwnShapeResolved = false;
@@ -906,6 +888,7 @@ let turnCos = 1;
 let turnSin = 0;
 let turnPivotX = 0;
 let turnPivotY = 0;
+let candidateTextAlign: CanvasTextAlign = 'center';
 const turnedPoint: Point = { x: 0, y: 0 };
 const frameBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -916,6 +899,7 @@ function aimCandidateFrame(c: PositionedLabelCandidate, outline: ItemOutline): I
     turnSin = Math.sin(angle);
     turnPivotX = anchor.x;
     turnPivotY = anchor.y;
+    candidateTextAlign = anchor.textAlign;
     return angle === 0 ? outline : outline.turned(anchor.x, anchor.y, -angle);
 }
 
@@ -936,7 +920,42 @@ function outlineHoldsCandidate(width: number, height: number): boolean {
     frameBox.y = turnPivotY - turnSin * dx + turnCos * dy - height / 2;
     frameBox.width = width;
     frameBox.height = height;
-    return candidateOutline!.contains(frameBox, candidateOutlineInset);
+    if (candidateOutline!.contains(frameBox, candidateOutlineInset)) return true;
+    return outlineHoldsLines(width, height);
+}
+
+// The font and any reduced size the candidate's text was last fitted at, so a boxless block can be tested line by line.
+let candidateLabelFont: FontOptions | undefined;
+let candidateLabelFontSize: number | undefined;
+
+/**
+ * Whether the outline holds each line of the candidate's boxless plain text, laid out in {@link frameBox}: text
+ * wrapped to a tapering item is held line by line where the box round the whole block is not.
+ */
+function outlineHoldsLines(width: number, height: number): boolean {
+    const { text } = candidateLabel;
+    const boxless = width === candidateLabel.glyphWidth && height === candidateLabel.glyphHeight;
+    if (candidateLabelFont == null || !boxless || width !== candidateLabel.width || typeof text !== 'string') {
+        return false;
+    }
+    const lines = text.split('\n');
+    if (lines.length < 2) return false;
+    const font =
+        candidateLabelFontSize == null ? candidateLabelFont : fontWithSize(candidateLabelFont, candidateLabelFontSize);
+    const lineHeight = height / lines.length;
+    const { x, y } = frameBox;
+    for (let i = 0; i < lines.length; i++) {
+        const lineWidth = measureLabelText(lines[i], font).width;
+        let left = x + (width - lineWidth) / 2;
+        if (candidateTextAlign === 'left' || candidateTextAlign === 'start') left = x;
+        else if (candidateTextAlign === 'right' || candidateTextAlign === 'end') left = x + width - lineWidth;
+        frameBox.x = left;
+        frameBox.y = y + i * lineHeight;
+        frameBox.width = lineWidth;
+        frameBox.height = lineHeight;
+        if (!candidateOutline!.contains(frameBox, candidateOutlineInset)) return false;
+    }
+    return true;
 }
 
 /** Re-aims the rotated rect a turned candidate collides by on {@link candidateBox}'s centre. */
@@ -1250,7 +1269,6 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     }
 
     if (isOwnOutlinedShape(o, category)) return true;
-    if (candidatePlaced && category === 'shape' && o.sourceId != null && o.sourceId === candidateSourceId) return true;
 
     // Another datum's bar blocks wherever it shows; the own bar hides it only where painted over it.
     if (isForeignShape(o, category)) {
@@ -1335,7 +1353,7 @@ function obstacleOverlapsCandidateRect(o: LabelObstacle, testBox: BoxBounds): bo
 function collidesByRotatedRect(candidate: PositionedLabelCandidate | undefined, rotation: number | undefined) {
     if (rotation == null || rotation % 90 === 0) return false;
     const fitTo = candidate?.fitTo;
-    return candidate?.orientedCollision === true || fitTo?.shape != null || fitTo?.outline != null;
+    return candidate?.orientedCollision === true || fitTo?.outline != null;
 }
 
 function obstacleOverlapsCandidate(o: LabelObstacle): boolean {
@@ -1974,6 +1992,7 @@ function releaseSolveReferences() {
     placedOutlineCount = 0;
     fittedLabel.text = '';
     candidateLabel.text = '';
+    candidateLabelFont = undefined;
     boundedFit.region = undefined;
     candidateOutline = undefined;
     outlineRegion.release();
@@ -2824,6 +2843,8 @@ function writeCandidateLabel(boxPadding: Required<PaddingOptions> | undefined, f
     candidateLabel.shrink = fittedLabel.shrink;
     candidateLabel.maxWidth = fittedLabel.maxWidth;
     candidateLabel.maxHeight = fittedLabel.maxHeight;
+    candidateLabelFont = font;
+    candidateLabelFontSize = fittedLabel.fontSize;
     // Text that already fits reports no size of its own, so a trial's size comes from the font it ran at
     // — which is the trial size, or the styler-resolved one when the trial was clamped back to it.
     candidateFontSize = fittedLabel.fontSize ?? (candidateTrialFontSize == null ? undefined : font.fontSize);
@@ -2868,23 +2889,6 @@ function refitCandidateShrunk(
     return true;
 }
 
-/** {@link fitByPlacer} with the policy's size caps lowered to the room {@link shrinkReduction} leaves. */
-function refitPlacerShrunk(
-    fit: LabelFitDescriptor,
-    place: (fit: LabelFitDescriptor) => PlacedFit | undefined,
-    reduceWidth: number,
-    reduceHeight: number
-): boolean {
-    const width = reduceAxis(candidateLabel.maxWidth, candidateLabel.glyphWidth, reduceWidth);
-    const height = reduceAxis(candidateLabel.maxHeight, candidateLabel.glyphHeight, reduceHeight);
-    shrunkContainer.width = width;
-    shrunkContainer.height = height;
-    const { policy } = fit;
-    const maxWidth = Number.isFinite(width) ? Math.min(policy.maxWidth ?? Infinity, width) : policy.maxWidth;
-    const maxHeight = Number.isFinite(height) ? Math.min(policy.maxHeight ?? Infinity, height) : policy.maxHeight;
-    return fitByPlacer({ ...fit, policy: { ...policy, maxWidth, maxHeight } }, place) && hasRealChars(fittedLabel.text);
-}
-
 function refitText(
     fit: LabelFitDescriptor,
     font: FontOptions,
@@ -2901,7 +2905,7 @@ function refitText(
 
 // Shrink re-fits of the label a trade is re-resolving: a pure function of these inputs, so a repeat is read back.
 const REFIT_STRIDE = 13;
-const REFIT_REF_STRIDE = 9;
+const REFIT_REF_STRIDE = 7;
 const REFIT_CAPACITY = 16;
 const refitNumbers: number[] = [];
 const refitRefs: unknown[] = [];
@@ -2919,15 +2923,13 @@ function refitRemembered(
     const sh = source?.height ?? Number.NaN;
     const { width: cw, height: ch } = shrunkContainer;
     // An outline's room is a scratch region re-aimed per candidate, so its re-fits are not remembered.
-    if (shape === outlineRegion) return refitText(fit, font, source, policy, shape, shapeAlign);
+    if (shape != null) return refitText(fit, font, source, policy, shape, shapeAlign);
     for (let i = 0; i < refitCount; i++) {
         const o = i * REFIT_STRIDE;
         const r = i * REFIT_REF_STRIDE;
         if (
             refitRefs[r] !== fit ||
             refitRefs[r + 6] !== policy ||
-            refitRefs[r + 7] !== shape ||
-            refitRefs[r + 8] !== shapeAlign ||
             refitRefs[r + 1] !== font.fontFamily ||
             refitRefs[r + 2] !== font.fontStyle ||
             refitRefs[r + 3] !== font.fontWeight ||
@@ -2963,8 +2965,6 @@ function refitRemembered(
     refitRefs[r + 4] = fittedLabel.text;
     refitRefs[r + 5] = fittedLabel.fontSize;
     refitRefs[r + 6] = policy;
-    refitRefs[r + 7] = shape;
-    refitRefs[r + 8] = shapeAlign;
     refitNumbers[o] = font.fontSize;
     refitNumbers[o + 1] = font.lineHeight ?? Number.NaN;
     refitNumbers[o + 2] = sw;
@@ -3214,16 +3214,6 @@ function shrinkPositionedCandidate(
         return false;
     }
     const { width, height } = shrinkReduction;
-    if (fitTo.place != null) {
-        // The placer chose where the label sits in its item, so it places the shrunk label too.
-        if (!refitPlacerShrunk(fit, fitTo.place, width, height)) return false;
-        writeCandidateLabel(fitTo.padding, fit.font);
-        resizeCandidateBox(c, candidateLabel.width, candidateLabel.height, placedFitPoint);
-        slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
-        shrunkOffset.x += placedFitPoint.x - fitTo.anchor.x;
-        shrunkOffset.y += placedFitPoint.y - fitTo.anchor.y;
-        return shrunkCandidateIsClear(region, inflate);
-    }
     if (stack != null) {
         if (!fitShrunkStack(stack, fitTo, fit.font, width, height)) return false;
         resizeCandidateBox(c, candidateLabel.width, candidateLabel.height);
@@ -3232,7 +3222,7 @@ function shrinkPositionedCandidate(
     }
     const { font: styledFont, padding } = fitTo;
     const shape = candidateShape(fitTo);
-    const shapeAlign = fitTo.outline == null ? fitTo.shapeAlign : undefined;
+    const shapeAlign = candidateAlign;
     // Truncated at the floor size, never above it: a label only gives up text once it can shrink no further.
     const font = styledFont ?? fit.font;
     const floor =
@@ -3823,7 +3813,6 @@ function placeAvoidingLabel(
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
-    candidatePlaced = false;
     candidateStackId = d.stackId;
     candidateOwnShapeResolved = false;
     candidateYields = d.yields === true;
@@ -3891,7 +3880,6 @@ function placeFromPositionedCandidates(
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
-    candidatePlaced = false;
     candidateStackId = d.stackId;
     candidateOwnShapeResolved = false;
     candidateYields = d.yields === true;
@@ -3940,7 +3928,6 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         // A candidate the styler disabled is skipped, so a label disabled at every candidate is dropped.
         if (c.hidden === true) continue;
         if (trial && (fit == null || c.fitTo == null)) continue;
-        candidatePlaced = c.fitTo?.place != null;
         const rawRegion = c.region ?? positionedBounds;
         const region = deflateRegion(deflatedRegionBox, rawRegion, containThreshold);
         let { text } = d.label;
@@ -3948,6 +3935,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         let dropped = 0;
         let shrink = 0;
         candidateFontSize = undefined;
+        candidateLabelFont = undefined;
         candidateBox.x = c.box.x;
         candidateBox.y = c.box.y;
         candidateBox.width = c.box.width;
@@ -3962,16 +3950,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         let placedDX = 0;
         let placedDY = 0;
         let atSpot = false;
-        if (fit != null && c.fitTo?.place != null) {
-            // The placer walks its own font sizes, so a trial size has nothing to add.
-            if (trial || !fitByPlacer(fit, c.fitTo.place)) continue;
-            ({ text, dropped, shrink } = fittedLabel);
-            writeCandidateLabel(c.fitTo.padding, fit.font);
-            ({ width, height } = candidateLabel);
-            resizeCandidateBox(c, width, height, placedFitPoint);
-            placedDX = placedFitPoint.x - c.fitTo.anchor.x;
-            placedDY = placedFitPoint.y - c.fitTo.anchor.y;
-        } else if (d.stack != null && fit != null && c.fitTo != null) {
+        if (d.stack != null && fit != null && c.fitTo != null) {
             // A stack steps through its own sizes, so a trial size has nothing to add.
             if (trial || !fitStackWhereDrawn(d.stack, c, fit.font, spillContainer(c.fitTo.container, threshold)))
                 continue;
@@ -4185,8 +4164,6 @@ interface TrialFit {
     containerWidth: number;
     containerHeight: number;
     ownShape: boolean;
-    shape: FitRegion | undefined;
-    shapeAlign: RegionAlign | undefined;
     fitted: boolean;
     text: NormalisedTextOrSegments;
     width: number;
@@ -4209,7 +4186,6 @@ function releaseTrialFits() {
     for (let i = 0; i < trialFits.length; i++) {
         const t = trialFits[i];
         t.text = '';
-        t.shape = undefined;
     }
     trialFitCount = 0;
 }
@@ -4225,8 +4201,6 @@ function newTrialFit(): TrialFit {
         containerWidth: 0,
         containerHeight: 0,
         ownShape: true,
-        shape: undefined,
-        shapeAlign: undefined,
         fitted: false,
         text: '',
         width: 0,
@@ -4240,7 +4214,7 @@ function newTrialFit(): TrialFit {
 }
 
 function findTrialFit(font: FontOptions, fitTo: CandidateFitTarget): TrialFit | undefined {
-    const { container, shape, shapeAlign } = fitTo;
+    const { container } = fitTo;
     const ownShape = fitTo.ownShape !== false;
     for (let i = 0; i < trialFitCount; i++) {
         const t = trialFits[i];
@@ -4253,9 +4227,7 @@ function findTrialFit(font: FontOptions, fitTo: CandidateFitTarget): TrialFit | 
             t.hasContainer === (container != null) &&
             t.containerWidth === (container?.width ?? 0) &&
             t.containerHeight === (container?.height ?? 0) &&
-            t.ownShape === ownShape &&
-            t.shape === shape &&
-            t.shapeAlign === shapeAlign
+            t.ownShape === ownShape
         ) {
             return t;
         }
@@ -4279,8 +4251,6 @@ function storeTrialFit(font: FontOptions, fitTo: CandidateFitTarget, fitted: boo
     t.containerWidth = container?.width ?? 0;
     t.containerHeight = container?.height ?? 0;
     t.ownShape = fitTo.ownShape !== false;
-    t.shape = fitTo.shape;
-    t.shapeAlign = fitTo.shapeAlign;
     t.fitted = fitted;
     t.text = fittedLabel.text;
     t.width = fittedLabel.width;
@@ -4292,14 +4262,29 @@ function storeTrialFit(font: FontOptions, fitTo: CandidateFitTarget, fitted: boo
     t.maxHeight = fittedLabel.maxHeight;
 }
 
-/** The shape a candidate's text is fitted to: its item's room about the anchor, or the shape it carries. */
+// Where the block sits against its anchor in the room {@link candidateShape} last offered.
+let candidateAlign: RegionAlign = 'center';
+
+/** Where a block hangs off its anchor, read from the baseline the anchor draws it on. */
+function regionAlignOf(textBaseline: CanvasTextBaseline): RegionAlign {
+    if (textBaseline === 'top' || textBaseline === 'hanging') return 'start';
+    if (textBaseline === 'bottom' || textBaseline === 'alphabetic') return 'end';
+    return 'center';
+}
+
+/** The room a candidate's text is fitted to: its item's, about the anchor, aligned as {@link candidateAlign} says. */
 function candidateShape(fitTo: CandidateFitTarget): FitRegion | undefined {
     const { anchor, padding } = fitTo;
     const outline = fitTo.outline == null ? undefined : candidateOutline;
-    if (outline == null) return fitTo.shape;
+    candidateAlign = 'center';
+    if (outline == null) return undefined;
     const padX = Math.max(padding.left, padding.right);
     const padY = Math.max(padding.top, padding.bottom);
-    if (outlineFitAt == null) return outlineRegion.set(outline, anchor.x, anchor.y, padX, padY, candidateOutlineInset);
+    if (outlineFitAt == null) {
+        candidateAlign = regionAlignOf(anchor.textBaseline);
+        const centred = candidateAlign === 'center';
+        return outlineRegion.set(outline, anchor.x, anchor.y, padX, padY, candidateOutlineInset, centred);
+    }
     const { x, y } = outlineFitAt;
     return outlineRegion.set(outline, x, y, padX, padY, candidateOutlineInset, true, outlineFitReach);
 }
@@ -4345,7 +4330,7 @@ function fitPositionedCandidateAt(
     const fontSearch = candidateTrialFontSize == null;
     const container = fitTo.ownShape === false ? fitTo.container : spillContainer(fitTo.container, threshold);
     const shape = candidateShape(fitTo);
-    const fitted = fitLabelToCandidate(fit, font, source, container, fontSearch, shape, fitTo.shapeAlign);
+    const fitted = fitLabelToCandidate(fit, font, source, container, fontSearch, shape, candidateAlign);
     if (fitted && (d.neverDrop !== true || hasRealChars(fittedLabel.text))) return true;
     if (d.neverDrop !== true || !fontSearch || fitTo.container == null) return false;
     const floor = resolveMinimumFontSize(fit.policy.minimumFontSize, font.fontSize);
@@ -4466,7 +4451,7 @@ function fitStackToCandidate(
     container: { width: number; height: number } | undefined
 ): boolean {
     const shape = candidateShape(fitTo);
-    const fitted = fitLabelStack(stack, container, shape, shape === fitTo.shape ? fitTo.shapeAlign : undefined);
+    const fitted = fitLabelStack(stack, container, shape, candidateAlign);
     if (fitted == null) return false;
     const first = fitted.blocks.find((block) => block != null);
     candidateStack = fitted;
@@ -4481,32 +4466,13 @@ function fitStackToCandidate(
     return true;
 }
 
-// Where the current candidate's placer drew its text, and that point carrying the candidate's alignment.
-const placedFitPoint: Point = { x: 0, y: 0 };
+// A point the candidate is fitted at in place of its anchor, carrying the anchor's alignment.
 const placedFitAnchor: { x: number; y: number; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline } = {
     x: 0,
     y: 0,
     textAlign: 'center',
     textBaseline: 'middle',
 };
-
-/** Fits into {@link fittedLabel} through the candidate's own placer; `false` when it turned the candidate away. */
-function fitByPlacer(fit: LabelFitDescriptor, place: (fit: LabelFitDescriptor) => PlacedFit | undefined): boolean {
-    const placed = place(fit);
-    if (placed == null || isErased(placed.text)) return false;
-    const size = measureLabelText(placed.text, fontWithSize(fit.font, placed.fontSize));
-    fittedLabel.text = placed.text;
-    fittedLabel.width = size.width;
-    fittedLabel.height = size.height;
-    fittedLabel.dropped = Math.max(0, textLength(fit.text) - textLength(placed.text));
-    fittedLabel.shrink = shrinkRatio(size, positionedFitSource ?? measureLabelText(fit.text, fit.font));
-    fittedLabel.fontSize = placed.fontSize;
-    fittedLabel.maxWidth = Infinity;
-    fittedLabel.maxHeight = Infinity;
-    placedFitPoint.x = placed.x;
-    placedFitPoint.y = placed.y;
-    return true;
-}
 
 // Where the outline candidate's whole text moved to, from where its anchor would put it.
 const spotOffset: Point = { x: 0, y: 0 };
@@ -4760,6 +4726,7 @@ function seekOutlineSpot(
         visitOutlineSpot
     );
     spotRegion = releasedRegion;
+    spotCandidate = undefined;
     if (!found) {
         candidateBox.x = unsoughtBox.x;
         candidateBox.y = unsoughtBox.y;

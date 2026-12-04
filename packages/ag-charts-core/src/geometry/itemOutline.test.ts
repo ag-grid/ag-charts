@@ -323,6 +323,27 @@ describe('an outline split by its hole', () => {
     });
 });
 
+describe('a polygon holding a box flush with its edges', () => {
+    const rect = new PolygonOutline().set([
+        [
+            [20, 40],
+            [80, 40],
+            [80, 60],
+            [20, 60],
+        ],
+    ]);
+
+    it('offers the whole width across a band its top and bottom edges bound', () => {
+        const span: [number, number] = [0, 0];
+        expect(rect.spanAcross(40, 60, 50, 0, span)).toBe(true);
+        expect(span).toEqual([20, 80]);
+    });
+
+    it('contains a box the size of the polygon', () => {
+        expect(rect.contains({ x: 20, y: 40, width: 60, height: 20 }, 0)).toBe(true);
+    });
+});
+
 describe('forEachOutlineSpot', () => {
     const sector = new SectorOutline().set(0, 0, { startAngle: 0.3, endAngle: 1.6, innerRadius: 30, outerRadius: 140 });
 
