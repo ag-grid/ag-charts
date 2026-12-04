@@ -2050,24 +2050,45 @@ describe('Annotations', () => {
             await compare();
         });
 
-        it.each(families.slice(0, 4).map(({ annotation, at }) => [annotation.type, annotation, at] as const))(
-            'saves the text of a %s annotation being edited in place when the chart is resized',
-            async (type, annotation, at) => {
-                await prepareChart({ annotations: [annotation] });
-                const point = pointOn(...at);
-                await clickAt(point);
-                await clickAt(point); // starts editing the text in place
-                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
-                textArea.innerText = `Typed ${type}`;
-                textArea.dispatchEvent(new Event('input'));
+        // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
+        const leaveEditor = {
+            'the chart is resized': () => resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 }),
+            'the chart is clicked elsewhere': () => clickAt(pointAt('2024-12-01', 20)),
+            'the chart is dragged elsewhere': async () => {
+                const from = pointAt('2024-12-01', 20);
+                await dragAction(from, { x: from.x + 40, y: from.y })(chart);
                 await waitForChartStability(chart);
+            },
+        };
+        it.each(
+            families
+                .slice(0, 4)
+                .flatMap(({ annotation, at }) =>
+                    Object.keys(leaveEditor).map(
+                        (how) => [annotation.type, how as keyof typeof leaveEditor, annotation, at] as const
+                    )
+                )
+        )('saves the text of a %s annotation being edited in place when %s', async (type, how, annotation, at) => {
+            await prepareChart({ annotations: [annotation] });
+            const point = pointOn(...at);
+            await clickAt(point);
+            await clickAt(point); // starts editing the text in place
+            const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+            // jsdom has no layout, so the text input reports the width a browser would lay it out at.
+            const textInput = textArea.closest<HTMLElement>('.ag-charts-text-input')!;
+            vi.spyOn(textInput, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+            textArea.innerText = `Typed ${type}`;
+            textArea.dispatchEvent(new Event('input'));
+            await waitForChartStability(chart);
 
-                await resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 });
+            await leaveEditor[how]();
 
-                expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
-                expect(chart.getState().annotations).toMatchObject([{ type, text: `Typed ${type}` }]);
-            }
-        );
+            expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+            const [saved] = chart.getState().annotations as Array<{ type: string; text: string }>;
+            expect(saved.type).toBe(type);
+            expect(saved.text).toContain('\n');
+            expect(saved.text.replaceAll(/\s/g, '')).toBe(`Typed${type}`);
+        });
 
         it('leaves the text annotations unchanged when the chart is resized while none is being edited', async () => {
             const annotations = families.slice(0, 4).map(({ annotation }) => annotation);

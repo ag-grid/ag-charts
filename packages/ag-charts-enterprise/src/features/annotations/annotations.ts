@@ -1303,8 +1303,7 @@ export class Annotations extends AbstractModuleInstance {
 
     private onResize() {
         const textInputValue = this.textInput.getValue();
-        // The text input is only read while it is open; measuring it otherwise forces a layout on every resize.
-        const bbox = textInputValue == null ? undefined : this.textInput.getBBox();
+        const bbox = this.textInput.getBBox();
 
         this.state.transition('resize', { textInputValue, bbox });
     }
