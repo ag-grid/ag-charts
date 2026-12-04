@@ -307,6 +307,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             let fontSize: number | undefined;
             const labelStyle = isPrimary ? undefined : options.labelStyle?.(tick, inputText);
             const fitLabel = labelStyle ?? label;
+            const labelMeasurer = labelStyle == null ? measurer : undefined;
             if (fitOptions != null && !isPrimary) {
                 const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
                 let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
@@ -327,10 +328,9 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                           });
                 const wrapped = wrapTextOrSegments(inputText, wrap);
                 wrappedLabel = toWrappedLabel(wrapped);
-                const fitMeasurer = labelStyle == null ? measurer : undefined;
                 if (
                     roomFit != null &&
-                    exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, fitMeasurer))
+                    exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
                 ) {
                     ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, fitLabel));
                 } else if (wrappedLabel == null && oneLineFit != null) {
@@ -361,12 +361,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 fitSource: tickLabel === inputText ? undefined : inputText,
                 fontSize,
                 labelStyle,
-                textMetrics: measureFittedLabel(
-                    tickLabel,
-                    fitLabel,
-                    fontSize,
-                    labelStyle == null ? measurer : undefined
-                ),
+                textMetrics: measureFittedLabel(tickLabel, fitLabel, fontSize, labelMeasurer),
                 translation: BandScale.is(scale) ? translation : Math.floor(translation),
             });
         }

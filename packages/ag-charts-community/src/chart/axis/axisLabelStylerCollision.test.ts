@@ -22,8 +22,7 @@ const BOX = { fill: 'lightsteelblue', padding: 24 };
 const BORDER = { border: { enabled: true, stroke: 'steelblue', strokeWidth: 2 } };
 const BIG_FONT = { fontSize: 28 };
 
-// Each label's box as drawn, in the frame its rotation is undone in. A boxed label's bounds already hold its
-// padding, but not the outer half of its border stroke.
+// Drawn boxes with their rotation undone; a boxed label's bounds hold its padding but not its border's outer half.
 function drawnBoxes(nodes: AxisLabelNode[]) {
     return nodes.map((node) => {
         const box = node.computeBBoxWithoutTransforms()!;

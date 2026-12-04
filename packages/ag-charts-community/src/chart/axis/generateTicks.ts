@@ -841,10 +841,7 @@ function tickLabelBoxExtent({ labelStyle }: TickDatum, axisExtent: Required<Padd
     return extent;
 }
 
-/**
- * How far along the axis a label's padded box reaches, as drawn turned by `rotation` from the horizontal. A label
- * styled by an `itemStyler` is padded as styled, others by `axisPadding`.
- */
+/** How far along the axis a label's padded box reaches, as drawn turned by `rotation` from the horizontal. */
 export function labelAlongExtent(
     tick: TickDatum,
     anchorOffset: number,

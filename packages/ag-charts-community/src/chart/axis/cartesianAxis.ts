@@ -1168,7 +1168,6 @@ export abstract class CartesianAxis<
         const sideFlag = getAxisLabelSideFlag(this.mirrored);
         // A fitted label was styled from its formatter output, so the styler sees that here too.
         const style = this.getLabelStyles({ value: datum.tick, formattedValue: fitSource ?? text }, undefined, label);
-        // Each label clears the axis line by its own box, which an `itemStyler` can add or change.
         let labelOffset =
             sideFlag *
             (this.getTickSize(tick) +
@@ -1244,8 +1243,7 @@ export abstract class CartesianAxis<
         const labels = ticks.map((d) => this.getTickLabelProps(d, tickGenerationResult, scrollbarThickness));
         // `getTickLabelProps` places the label offset at `-y` on a horizontal axis and at `x` on a vertical one.
         const crossOffset = this.horizontal ? (l: LabelNodeDatum) => -l.y : (l: LabelNodeDatum) => l.x;
-        // Collision avoidance anchors labels at the axis's box offset, so one its `itemStyler` boxes differently moves
-        // by the difference too.
+        // Collision avoidance anchors labels at the axis's box offset, so a differently styled box adds the difference.
         const sideFlag = getAxisLabelSideFlag(this.mirrored);
         const axisBoxOffset = this.labelBoxOffset(this.options.label);
         const before = labels.map((l, i) =>
