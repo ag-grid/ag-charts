@@ -1054,22 +1054,24 @@ describe('label collision avoidance', () => {
                 }
             );
 
-            // A: scatter declared before the bar, B: after, both move off; C: labels may overlap, so it stays over.
             it('renders bar labels around labels that may overlap them', async () => {
+                const before = 'Scatter declared before';
+                const after = 'Scatter declared after';
+                const control = 'Control: labels may overlap';
                 await renderAndSnapshot({
                     legend: { enabled: false },
                     axes: barAxes,
                     series: [
-                        scatterOverBarLabels(['A'], 's1'),
+                        scatterOverBarLabels([before], 's1'),
                         barWithLabels(
                             [
-                                { x: 'A', y: 5 },
-                                { x: 'B', y: 5 },
+                                { x: before, y: 5 },
+                                { x: after, y: 5 },
                             ],
                             false
                         ),
-                        barWithLabels([{ x: 'C', y2: 5 }], true, 'y2'),
-                        scatterOverBarLabels(['B', 'C'], 's2'),
+                        barWithLabels([{ x: control, y2: 5 }], true, 'y2'),
+                        scatterOverBarLabels([after, control], 's2'),
                     ],
                 });
             });
