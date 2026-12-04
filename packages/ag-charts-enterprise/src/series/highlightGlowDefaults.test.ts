@@ -886,6 +886,11 @@ describe('unhighlightedItem opacity by highlight mode', () => {
         { type: 'bar', xKey: 'category', yKey: 'low' },
     ];
     const PIE = [{ type: 'pie', angleKey: 'value' }];
+    const LINES = [
+        { type: 'line', xKey: 'category', yKey: 'value' },
+        { type: 'line', xKey: 'category', yKey: 'low' },
+    ];
+    const RADAR = [{ type: 'radar-line', angleKey: 'category', radiusKey: 'value' }];
 
     const itemOpacity = (series: object[], mode: 'shared' | 'single', extra: object = {}) => {
         const { processedOptions } = prepareProcessedOptions({
@@ -899,22 +904,16 @@ describe('unhighlightedItem opacity by highlight mode', () => {
 
     const withSeriesOpacity = (series: object[], highlight: object) => series.map((s) => ({ ...s, highlight }));
 
-    // In `shared` mode the other items of the hovered series dim with the other series, and in `single` mode keep their own default.
+    // A set unhighlightedSeries opacity differs from every row's unhighlightedItem default, so it shows through if mode leaks in.
     it.each([
-        ['bar', BARS, { shared: [0.5, 0.5], single: [1, 1] }],
-        ['pie', PIE, { shared: [0.5], single: [0.5] }],
-    ])('%s follows unhighlightedSeries in shared mode only', (_name, series, expected) => {
-        expect(itemOpacity(series, 'shared')).toEqual(expected.shared);
-        expect(itemOpacity(series, 'single')).toEqual(expected.single);
-    });
-
-    it.each([
-        ['bar', BARS, { shared: [0.2, 0.2], single: [1, 1] }],
-        ['pie', PIE, { shared: [0.2], single: [0.5] }],
-    ])('%s takes the unhighlightedSeries opacity that is set in shared mode', (_name, series, expected) => {
+        ['bar', BARS, 1],
+        ['pie', PIE, 0.5],
+        ['line', LINES, 1],
+        ['radar-line', RADAR, 1],
+    ])('%s keeps its unhighlightedItem default in both modes', (_name, series, itemDefault) => {
         const set = withSeriesOpacity(series, { unhighlightedSeries: { opacity: 0.2 } });
-        expect(itemOpacity(set, 'shared')).toEqual(expected.shared);
-        expect(itemOpacity(set, 'single')).toEqual(expected.single);
+        expect(itemOpacity(set, 'shared')).toEqual(series.map(() => itemDefault));
+        expect(itemOpacity(set, 'single')).toEqual(series.map(() => itemDefault));
     });
 
     describe.each(['shared', 'single'] as const)('in %s mode', (mode) => {

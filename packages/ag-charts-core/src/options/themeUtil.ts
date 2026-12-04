@@ -587,20 +587,9 @@ export const BAR_LABEL_COLLISION_THEME = {
     collideWith: { shapes: false },
 };
 
-/** The `unhighlightedItem` opacity of a series, which in `highlight.mode: 'shared'` is that of `unhighlightedSeries`. */
-function sharedModeOpacity(singleModeOpacity: number): Operation {
-    return {
-        $if: [
-            { $eq: [{ $circular: { $path: '/highlight/mode' } }, 'shared'] },
-            { $path: '/series/$index/highlight/unhighlightedSeries/opacity' },
-            singleModeOpacity,
-        ],
-    };
-}
-
 /**
- * The highlight style of a series with series states, whose other series dim to `unhighlightedSeries` opacity. The
- * other items of the hovered series dim to `unhighlightedItem` in `'single'` mode, and with the other series in `'shared'`.
+ * The highlight style of a series with series states, whose other series dim to `unhighlightedSeries` opacity, and
+ * whose other items dim to `unhighlightedItem` opacity.
  */
 export function multiSeriesHighlightStyle(
     unhighlightedSeries: number,
@@ -608,7 +597,7 @@ export function multiSeriesHighlightStyle(
 ): WithThemeParams<AgMultiSeriesHighlightOptions<AgHighlightStyleOptions>> {
     return {
         enabled: { $circular: { $path: '/highlight/enabled' } },
-        unhighlightedItem: { opacity: sharedModeOpacity(unhighlightedItem) },
+        unhighlightedItem: { opacity: unhighlightedItem },
         unhighlightedSeries: { opacity: unhighlightedSeries },
     };
 }
