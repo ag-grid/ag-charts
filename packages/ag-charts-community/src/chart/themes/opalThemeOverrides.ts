@@ -109,11 +109,16 @@ function opalPalette(fills: Record<string, string>, strokes: Record<string, stri
 }
 
 const CONTROL_TARGET_SIZE = 24;
-// Matches OPAL_THEME_PARAMETERS.fontSize.
-const GAUGE_TARGET_SIZE = 14;
+const FONT_SIZE = 14;
 const TOOLBAR_BUTTON_SIZE = 34;
 const BORDER_RADIUS = 0;
 const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
+// Squares off the axis-label box and keeps its text readable: some presets (e.g. price-volume) pin
+// axisLabel.color to a literal 'white', which collides with a fill that resolves to white in a dark theme.
+const AXIS_LABEL: { cornerRadius: number; color: Operation } = {
+    ...CORNER_RADIUS,
+    color: { $ref: 'chartBackgroundColor' },
+};
 
 // 2px larger than each series' default marker size.
 const MARKER_SIZE = 9;
@@ -224,6 +229,9 @@ export const FIBONACCI_STROKES_DARK = [
     '#d93e64',
 ];
 
+export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT = 0.1;
+export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK = 0.2;
+
 // Squares off every axis label and cross-line label box, matching `borderRadius`.
 function opalAxisCornerRadii() {
     const crossLineRadii = { label: CORNER_RADIUS, crossLines: { label: CORNER_RADIUS } };
@@ -232,7 +240,10 @@ function opalAxisCornerRadii() {
     return { ...cartesian, ...polar };
 }
 
-function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgThemeOverrides> {
+function opalThemeOverrides(
+    fibonacciStrokes: string[],
+    navigatorTrackFillOpacity: number
+): WithThemeParams<AgThemeOverrides> {
     return {
         common: {
             legend: {
@@ -244,7 +255,11 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
                     },
                 },
             },
-            navigator: { minHandle: NAVIGATOR_HANDLE, maxHandle: NAVIGATOR_HANDLE },
+            navigator: {
+                minHandle: NAVIGATOR_HANDLE,
+                maxHandle: NAVIGATOR_HANDLE,
+                track: { fillOpacity: navigatorTrackFillOpacity },
+            },
             scrollbar: { thumb: { minSize: CONTROL_TARGET_SIZE } },
             zoom: { buttons: { visible: 'always', buttonSize: CONTROL_TARGET_SIZE } },
             ranges: { buttonSize: CONTROL_TARGET_SIZE },
@@ -257,29 +272,31 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             annotations: {
                 // The chart and annotations toolbars share one widget but size each section independently.
                 toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
-                // Squares off each annotation's axis-label box, matching `borderRadius`.
-                line: { axisLabel: CORNER_RADIUS },
-                'horizontal-line': { axisLabel: CORNER_RADIUS },
-                'vertical-line': { axisLabel: CORNER_RADIUS },
-                'disjoint-channel': { axisLabel: CORNER_RADIUS },
-                'parallel-channel': { axisLabel: CORNER_RADIUS },
-                'fibonacci-retracement': { axisLabel: CORNER_RADIUS, strokes: fibonacciStrokes },
+                line: { axisLabel: AXIS_LABEL },
+                'horizontal-line': { axisLabel: AXIS_LABEL },
+                'vertical-line': { axisLabel: AXIS_LABEL },
+                'disjoint-channel': { axisLabel: AXIS_LABEL },
+                'parallel-channel': { axisLabel: AXIS_LABEL },
+                'fibonacci-retracement': { axisLabel: AXIS_LABEL, strokes: fibonacciStrokes },
                 'fibonacci-retracement-trend-based': {
-                    axisLabel: CORNER_RADIUS,
+                    axisLabel: AXIS_LABEL,
                     strokes: fibonacciStrokes,
                 },
-                callout: { axisLabel: CORNER_RADIUS },
-                comment: { axisLabel: CORNER_RADIUS },
-                note: { axisLabel: CORNER_RADIUS },
-                text: { axisLabel: CORNER_RADIUS },
-                arrow: { axisLabel: CORNER_RADIUS },
-                'arrow-up': { axisLabel: CORNER_RADIUS },
-                'arrow-down': { axisLabel: CORNER_RADIUS },
-                'date-range': { axisLabel: CORNER_RADIUS },
-                'price-range': { axisLabel: CORNER_RADIUS },
-                'date-price-range': { axisLabel: CORNER_RADIUS },
+                callout: { axisLabel: AXIS_LABEL },
+                comment: { axisLabel: AXIS_LABEL },
+                note: { axisLabel: AXIS_LABEL },
+                text: { axisLabel: AXIS_LABEL },
+                arrow: { axisLabel: AXIS_LABEL },
+                'arrow-up': { axisLabel: AXIS_LABEL },
+                'arrow-down': { axisLabel: AXIS_LABEL },
+                'date-range': { axisLabel: AXIS_LABEL },
+                'price-range': { axisLabel: AXIS_LABEL },
+                'date-price-range': { axisLabel: AXIS_LABEL },
                 'quick-date-price-range': {
-                    axisLabel: CORNER_RADIUS,
+                    axisLabel: AXIS_LABEL,
+                    up: {
+                        statistics: { color: { $ref: 'chartBackgroundColor' } },
+                    },
                     down: {
                         stroke: { $palette: 'down.stroke' },
                         fill: { $palette: 'down.fill' },
@@ -340,7 +357,12 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             },
         },
         nightingale: { series: NIGHTINGALE_STROKE },
-        'map-shape': { series: MAP_SERIES_STROKE },
+        'map-shape': {
+            series: {
+                ...MAP_SERIES_STROKE,
+                label: SERIES_LABEL_INSIDE_FILL,
+            },
+        },
         'map-marker': { series: MAP_MARKER },
         pie: { series: STROKE },
         donut: { series: STROKE },
@@ -372,13 +394,14 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         'radial-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            // `targets` is a user-supplied array validated per-item as literals, so it can't take an Operation like `$ref`.
-            targets: { size: GAUGE_TARGET_SIZE },
+            // `targets` is a user-supplied array validated per-item as literals, so it can't take an Operation
+            // like `$ref`. Sized to match `OPAL_THEME_PARAMETERS.fontSize`, not because it is text.
+            targets: { size: FONT_SIZE },
         },
         'linear-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: GAUGE_TARGET_SIZE },
+            targets: { size: FONT_SIZE },
         },
         hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
@@ -391,7 +414,37 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             },
         },
         organization: {
-            series: { node: CORNER_RADIUS, link: { interpolation: { type: 'step', ...CORNER_RADIUS } } },
+            series: {
+                node: {
+                    ...CORNER_RADIUS,
+                    stroke: SEPARATOR_PRIMARY,
+                    // Uniform: `getDirectionalPadding` already grows whichever edge the expander sits on.
+                    padding: 12,
+                    title: {
+                        fontSize: { $rem: (FONT_SIZE + 4) / FONT_SIZE },
+                    },
+                    subtitle: {
+                        fontSize: { $rem: (FONT_SIZE + 2) / FONT_SIZE },
+                    },
+                    labels: {
+                        $apply: {
+                            fontSize: { $rem: 1 },
+                        },
+                    },
+                },
+                link: {
+                    interpolation: { type: 'step', ...CORNER_RADIUS },
+                    stroke: SEPARATOR_SECONDARY,
+                },
+                expander: {
+                    padding: 8,
+                    strokeWidth: 2,
+                    stroke: SEPARATOR_PRIMARY,
+                    text: {
+                        fontSize: { $rem: 1 },
+                    },
+                },
+            },
         },
     };
 }
@@ -401,12 +454,16 @@ export function withOpalTheme(
     options: AgChartTheme,
     fills: Record<string, string>,
     strokes: Record<string, string>,
-    fibonacciStrokes: string[]
+    fibonacciStrokes: string[],
+    navigatorTrackFillOpacity: number
 ): AgChartTheme {
     return {
         ...options,
         palette: { ...opalPalette(fills, strokes), ...options.palette },
-        overrides: mergeDefaultsShallowOperations(options.overrides, opalThemeOverrides(fibonacciStrokes)),
+        overrides: mergeDefaultsShallowOperations(
+            options.overrides,
+            opalThemeOverrides(fibonacciStrokes, navigatorTrackFillOpacity)
+        ),
     };
 }
 
@@ -436,8 +493,8 @@ export const OPAL_THEME_PARAMETERS = {
         '"Helvetica Neue"',
         'sans-serif',
     ],
-    titleFontSize: 20,
-    fontSize: 14,
+    titleFontSize: FONT_SIZE + 6,
+    fontSize: FONT_SIZE,
     borderColor: SEPARATOR_SECONDARY,
     borderRadius: BORDER_RADIUS,
     chromeBackgroundColor: { $foregroundBackgroundMix: 0.025 },
@@ -467,7 +524,7 @@ export const OPAL_THEME_PARAMETERS = {
     scrollbarThumbHoverBorder: { color: SEPARATOR_SECONDARY, width: CONTROL_BORDER_WIDTH },
     seriesLabelInsideTextColor: { $ref: 'textColor' },
     seriesLabelInsideBackgroundColor: { $opacity: [{ $ref: 'chartBackgroundColor' }, 0.7] },
-    seriesLabelFontSize: 14,
+    seriesLabelFontSize: FONT_SIZE,
     seriesLabelPadding: 2,
     axisLabelColor: { $ref: 'subtleTextColor' },
     axisTitleColor: { $ref: 'subtleTextColor' },
