@@ -108,6 +108,10 @@ export class MeasurerStatisticsScene extends Group {
         const priceScenes = [priceRangeValueText, priceRangeDivider, priceRangePercentageText];
         const scenes: Array<PositionedScene | Array<PositionedScene>> = [];
 
+        // A row that is not laid out stays at the origin, where it would stretch the focus indicator to it.
+        for (const scene of priceScenes) scene.visible = stats.priceRange != null;
+        for (const scene of dateScenes) scene.visible = stats.dateRange != null;
+
         if (stats.priceRange) {
             priceRangeValueText.setProperties({
                 ...textStyles,
