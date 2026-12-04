@@ -1126,6 +1126,7 @@ describe('DataSelection', () => {
             name: i % 300 === 150 ? `Item ${i}` : '',
         }));
         const seriesOptions = {
+            line: { type: 'line', xKey: 'x', yKey: 'low' },
             area: { type: 'area', xKey: 'x', yKey: 'low' },
             'range-area': { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high' },
         } as const;
