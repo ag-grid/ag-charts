@@ -51,7 +51,7 @@ export interface AgGlowHighlightOptions<ItemHighlightStyleOptions = AgHighlightS
     /**
      * Options for the highlighted item.
      *
-     * Default: `{ glow: { enabled: true } }`. The item does not glow for cone funnel, sankey and chord
+     * Default: `{ glow: { enabled: true } }`. The item does not glow for cone funnel
      */
     highlightedItem?: ItemHighlightStyleOptions & AgGlowHighlightStyleOptions & AgShadowHighlightStyleOptions;
 }
@@ -67,7 +67,7 @@ export interface AgMultiSeriesGlowHighlightOptions<
     /**
      * Options for the highlighted item.
      *
-     * Default: `{ glow: { enabled: true } }`. The item does not glow for cone funnel, sankey and chord
+     * Default: `{ glow: { enabled: true } }`. The item does not glow for cone funnel
      */
     highlightedItem?: ItemHighlightStyleOptions & AgGlowHighlightStyleOptions & AgShadowHighlightStyleOptions;
 }

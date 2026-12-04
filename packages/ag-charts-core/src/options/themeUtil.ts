@@ -778,15 +778,14 @@ export const BRANCH_GLOW_BUCKETS = ['highlightedBranch', 'unhighlightedBranch'] 
 /**
  * Gives each of the `buckets` of a highlight theme, keeping what they hold, a `glow` whose `enabled` follows the series-level
  * `glow` at `seriesGlowPath`, so that its other options come from there. The `highlightedItem` glows unless the user sets
- * the `glow` of the `highlightedBranch`, if it is among `buckets`, or the series, which `glowOnHover: false` leaves to
- * follow it too. For a series whose highlight styles have no `lineDash` for {@link withGlowThemeDefaults} to default,
- * such as treemap and sunburst, whose `highlight` is beside the `glow`.
+ * the `glow` of the `highlightedBranch`, if it is among `buckets`, or the series. For a series whose highlight styles have
+ * no `lineDash` for {@link withGlowThemeDefaults} to default, such as treemap and sunburst, whose `highlight` is beside
+ * the `glow`.
  */
 export function withFollowedGlowThemeDefaults<T extends object>(
     highlight: T,
     buckets: readonly string[],
-    seriesGlowPath: string,
-    { glowOnHover = true }: Pick<GlowThemePaths, 'glowOnHover'> = {}
+    seriesGlowPath: string
 ): T {
     const result: Record<string, unknown> = { ...(highlight as Record<string, unknown>) };
     const seriesEnabled = { $path: `${seriesGlowPath}/enabled` };
@@ -794,18 +793,14 @@ export function withFollowedGlowThemeDefaults<T extends object>(
         result[bucket] = { ...(result[bucket] as object | undefined), glow: { enabled } };
     };
     for (const bucket of buckets) follow(bucket, seriesEnabled);
-    if (glowOnHover) {
-        const seriesOrDefault: Operation = { $isUserOption: [seriesEnabled.$path, seriesEnabled, true] };
-        const branchPath = buckets.includes('highlightedBranch')
-            ? `${seriesGlowPath.replace(/glow$/, 'highlight')}/highlightedBranch/glow/enabled`
-            : undefined;
-        follow(
-            'highlightedItem',
-            branchPath == null
-                ? seriesOrDefault
-                : { $isUserOption: [branchPath, { $path: branchPath }, seriesOrDefault] }
-        );
-    }
+    const seriesOrDefault: Operation = { $isUserOption: [seriesEnabled.$path, seriesEnabled, true] };
+    const branchPath = buckets.includes('highlightedBranch')
+        ? `${seriesGlowPath.replace(/glow$/, 'highlight')}/highlightedBranch/glow/enabled`
+        : undefined;
+    follow(
+        'highlightedItem',
+        branchPath == null ? seriesOrDefault : { $isUserOption: [branchPath, { $path: branchPath }, seriesOrDefault] }
+    );
     return result as T;
 }
 
@@ -827,13 +822,6 @@ export interface GlowThemePaths {
     readonly glow?: string | readonly string[];
     /** The `glow` that the parts of a multi-part `glow` inherit from, such as `marker.glow`. A user's `enabled` there turns off the default hover glow. */
     readonly inheritedGlow?: string;
-    /**
-     * Whether the highlighted item glows unless the user sets the series-level `glow`. Set to `false` for a series whose
-     * highlighted item glows only when the series does.
-     *
-     * Default: `true`
-     */
-    readonly glowOnHover?: boolean;
 }
 
 /**
@@ -850,7 +838,7 @@ export interface GlowThemePaths {
 export function withGlowThemeDefaults<T extends object>(
     highlight: T,
     buckets: readonly string[],
-    { glow = '/series/$index/glow', inheritedGlow, glowOnHover = true }: GlowThemePaths = {}
+    { glow = '/series/$index/glow', inheritedGlow }: GlowThemePaths = {}
 ): T {
     const result: Record<string, unknown> = { ...(highlight as Record<string, unknown>) };
     const glowPaths = typeof glow === 'string' ? [glow] : glow;
@@ -872,7 +860,7 @@ export function withGlowThemeDefaults<T extends object>(
         : undefined;
     const itemEnabled = seriesBucketPath == null ? seriesEnabled : { $path: seriesBucketPath };
     for (const bucket of ITEM_GLOW_BUCKETS) follow(bucket, itemEnabled);
-    if (glowOnHover && perPart) {
+    if (perPart) {
         // A part's hover default is lost where the user sets its `enabled`, or the `enabled` it inherits.
         const partDefault = (path: string): Operation => {
             const inherited: Operation | true =
@@ -883,7 +871,7 @@ export function withGlowThemeDefaults<T extends object>(
         result[HOVER_GLOW_PART_DEFAULTS] = Object.fromEntries(
             glowPaths.map((path, i) => [hoverGlowPartKey(i), partDefault(path)])
         );
-    } else if (glowOnHover) {
+    } else {
         const userSet: Operation =
             seriesBucketPath == null
                 ? { $isUserOption: enabledPaths[0].$path }
