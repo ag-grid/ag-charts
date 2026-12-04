@@ -638,6 +638,7 @@ describe('series-level glow (enterprise series)', () => {
             hovered: (c) => getFlowLinkData(c)[0] as HighlightNodeDatum,
             partOf: FLOW_PART,
             part: 'link',
+            litByTheme: true,
         })),
         {
             name: 'waterfall',
