@@ -12,7 +12,7 @@ This guide explains how default values work in AG Charts and how to find the act
 
 Understanding the default value hierarchy is critical for:
 
--   **Documentation accuracy**: Must document actual runtime defaults users experience
+-   **Documentation accuracy**: A documented default must be the runtime default users experience
 -   **Code reviews**: Verify changes don't unintentionally alter defaults
 -   **Testing**: Write tests against realistic default behaviour
 -   **Bug reports**: Understand what users see by default
@@ -195,6 +195,32 @@ spacing?: PixelSize;
 ```
 
 This applies to every option in `packages/ag-charts-types` regardless of description length — even a one-sentence description must promote the `Default:` marker to its own paragraph.
+
+### JSDoc wording: keep `Default:` short
+
+-   Give the literal value: `` Default: `20` ``.
+-   When the default differs by context, use one short clause, not a full enumeration.
+-   When there is no literal to give, such as a theme colour or a computed size, leave the `Default:` line out rather than describing how the value is worked out.
+
+```typescript
+// ✅ GOOD
+/**
+ * Whether to show the crosshair.
+ *
+ * Default: `false` except for candlestick, OHLC or HLC series and in Financial Charts.
+ */
+enabled?: boolean;
+
+// ❌ BAD — enumerates every axis type and preset
+/**
+ * Whether to show the crosshair.
+ *
+ * Default: `true` on number, log, time, unit-time and ordinal-time axes when the chart's first series is candlestick, OHLC or HLC, and on the price and date axes of the Financial Charts presets; `false` otherwise.
+ */
+enabled?: boolean;
+```
+
+The rest of the JSDoc wording follows the `docs-voice` rule.
 
 ---
 
