@@ -49,6 +49,7 @@ import type {
     BBox,
     InsideMarkerFit,
     InsideMarkerPolicyScratch,
+    LabelMarkers,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
     RestingItemStyles,
@@ -1168,6 +1169,20 @@ export class MapMarkerSeries
     override getLabelData() {
         if (!this.isLabelEnabled()) return [];
         return this.contextNodeData?.labelData ?? [];
+    }
+
+    getLabelMarkers(): LabelMarkers<MapMarkerNodeDatum> | undefined {
+        const datums = this.contextNodeData?.nodeData;
+        if (this.isLabelEnabled() || datums == null) return;
+        const { shape, stroke, strokeWidth } = this.options;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        return {
+            datums,
+            styles: [style],
+            styleOf() {
+                return style;
+            },
+        };
     }
 
     override getLabelDefaults() {

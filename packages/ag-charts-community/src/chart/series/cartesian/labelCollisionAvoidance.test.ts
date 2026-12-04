@@ -1795,6 +1795,31 @@ describe('label collision avoidance', () => {
 
             expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual(['bottom']);
         });
+
+        it('drops a bar label colliding with a line marker', async () => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { type: 'line', data: markerPoint, xKey: 'x', yKey: 'y', marker: { size: 30 } },
+                    {
+                        type: 'bar',
+                        data: [{ x: 'C', value: 5 }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        label: {
+                            enabled: true,
+                            placement: 'outside-end',
+                            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                        },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getVisibleLabelNodes(chart, 1)).toHaveLength(0);
+        });
     });
 
     describe('scatter series', () => {
