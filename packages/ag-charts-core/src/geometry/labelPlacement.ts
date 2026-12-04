@@ -1582,19 +1582,74 @@ function seriesHides(entry: SeriesLabels): boolean {
     return entry.datums.some((d) => d.alwaysShow === false);
 }
 
+const OBSTACLE_CATEGORIES: readonly ObstacleCategory[] = [
+    'marker',
+    'label',
+    'shape',
+    'axisLabel',
+    'errorBar',
+    'crossLineLabel',
+    'regionLabel',
+];
+
+/** The categories `d`'s placed label takes as an obstacle, as a bit per {@link OBSTACLE_CATEGORIES} entry. */
+function producedCategoryBits(d: PointLabelDatum): number {
+    return d.obstacle === false ? 0 : 1 << OBSTACLE_CATEGORIES.indexOf(d.obstacleCategory ?? 'label');
+}
+
+/** The categories `avoid` keeps a label clear of, as {@link producedCategoryBits} does. */
+function avoidedCategoryBits(avoid: LabelAvoidance | undefined): number {
+    let bits = 0;
+    for (let i = 0; i < OBSTACLE_CATEGORIES.length; i++) {
+        const category = OBSTACLE_CATEGORIES[i];
+        const enabled = avoid?.[category];
+        if (category === 'axisLabel' ? enabled === true : enabled !== false) bits |= 1 << i;
+    }
+    return bits;
+}
+
 /**
- * Series entries with all keep-series (never dropped) first, then droppable ones, both stable. Keep
- * labels seed the index as fixed obstacles before any droppable label resolves, so cross-series
- * precedence does not depend on declaration order. Single pass — `seriesHides` (an O(datums) scan) is
- * evaluated once per series rather than once per partition.
+ * Series entries in solve order, each group stable: series whose labels avoid no label the other series place
+ * first, then keep-series (never dropped), then droppable ones. Each group's labels become fixed obstacles for
+ * the groups after it, so labels that avoid others steer clear of them whatever the declaration order.
  */
-function orderKeepFirst(data: Map<string, SeriesLabels>): [string, SeriesLabels][] {
+function orderSeriesForSolve(data: Map<string, SeriesLabels>): [string, SeriesLabels][] {
+    const entries = Array.from(data.entries());
+    const produced: number[] = [];
+    const avoided: number[] = [];
+    const producerCount = new Array<number>(OBSTACLE_CATEGORIES.length).fill(0);
+    for (const [, { datums, defaults }] of entries) {
+        let producedBits = 0;
+        let avoidedBits = 0;
+        let lastAvoid: LabelAvoidance | undefined | null = null;
+        for (const d of datums) {
+            if (isUnlabelled(d)) continue;
+            producedBits |= producedCategoryBits(d);
+            const avoid = d.avoid ?? defaults?.avoid;
+            if (avoid !== lastAvoid) avoidedBits |= avoidedCategoryBits(avoid);
+            lastAvoid = avoid;
+        }
+        produced.push(producedBits);
+        avoided.push(avoidedBits);
+        for (let i = 0; i < OBSTACLE_CATEGORIES.length; i++) {
+            if ((producedBits & (1 << i)) !== 0) producerCount[i]++;
+        }
+    }
+
+    const overlap: [string, SeriesLabels][] = [];
     const keep: [string, SeriesLabels][] = [];
     const drop: [string, SeriesLabels][] = [];
-    for (const entry of data.entries()) {
-        (seriesHides(entry[1]) ? drop : keep).push(entry);
+    for (let e = 0; e < entries.length; e++) {
+        let othersProduce = 0;
+        for (let i = 0; i < OBSTACLE_CATEGORIES.length; i++) {
+            const own = (produced[e] >> i) & 1;
+            if (producerCount[i] - own > 0) othersProduce |= 1 << i;
+        }
+        const entry = entries[e];
+        if ((avoided[e] & othersProduce) === 0) overlap.push(entry);
+        else (seriesHides(entry[1]) ? drop : keep).push(entry);
     }
-    return keep.concat(drop);
+    return overlap.concat(keep, drop);
 }
 
 /**
@@ -1652,8 +1707,8 @@ function buildObstacleIndex(data: Map<string, SeriesLabels>, obstacleSource: Lab
 }
 
 /**
- * @param data Points and labels for one or more series. Keep-series (never dropped) resolve first as
- * fixed obstacles, then droppable series; within each group, larger markers claim their placement first.
+ * @param data Points and labels for one or more series, solved in the order {@link orderSeriesForSolve}
+ * sets; within each series, larger markers claim their placement first.
  * @param bounds Bounds to fit the labels into. If a label can't be fully contained, it doesn't fit.
  * @param padding
  * @param obstacles External obstacles (e.g. bar rects, pie sectors) every label must avoid, in
@@ -1700,7 +1755,7 @@ export function placeLabels(
             buildObstacleIndex(placementData, obstacles, bounds);
         }
         let labelObstacleCount = 0;
-        for (const [seriesId, { datums, defaults, resolveCandidateStyle, resolveCandidate }] of orderKeepFirst(
+        for (const [seriesId, { datums, defaults, resolveCandidateStyle, resolveCandidate }] of orderSeriesForSolve(
             placementData
         )) {
             const labels: PlacedLabel[] = [];

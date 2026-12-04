@@ -1002,6 +1002,52 @@ describe('label collision avoidance', () => {
             it('keeps the bar label when collideWith.labels is true', async () => {
                 expect(await render({ alwaysShow: false, collideWith: { seriesArea: true, labels: true } })).toBe(1);
             });
+
+            // The scatter label may overlap anything, and sits where the bar label's first placement would go.
+            it.each([
+                ['moves off', 'after', false, false],
+                ['moves off', 'before', false, false],
+                ['stays over', 'after', true, true],
+            ])(
+                'the bar label %s a label that may overlap it, of a series declared %s it, unless labels may overlap',
+                async (_moves, order, barLabelsMayOverlap, overlapping) => {
+                    const bar = {
+                        type: 'bar',
+                        data: [{ x: 'C', y: 5 }],
+                        xKey: 'x',
+                        yKey: 'y',
+                        label: {
+                            placement: ['outside-end', 'inside-end'],
+                            formatter: () => 'Bar label',
+                            collision: { collideWith: { labels: barLabelsMayOverlap } },
+                        },
+                    };
+                    const scatter = {
+                        type: 'scatter',
+                        data: [{ x: 'C', y: 5.3, label: 'Scatter label' }],
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'label',
+                        size: 0,
+                        label: {
+                            placement: 'inside',
+                            collision: { alwaysShow: true, collideWith: { labels: true, markers: true, shapes: true } },
+                        },
+                    };
+                    chart = await createChart({
+                        legend: { enabled: false },
+                        axes: barAxes,
+                        series: order === 'after' ? [bar, scatter] : [scatter, bar],
+                    } as AgCartesianChartOptions);
+
+                    const [barLabel, scatterLabel] = (order === 'after' ? [0, 1] : [1, 0]).map((index) => {
+                        const nodes = getVisibleLabelTextNodes(chart, index);
+                        expect(nodes).toHaveLength(1);
+                        return Transformable.toCanvas(nodes[0]);
+                    });
+                    expect(barLabel.collidesBBox(scatterLabel)).toBe(overlapping);
+                }
+            );
         });
     });
 
