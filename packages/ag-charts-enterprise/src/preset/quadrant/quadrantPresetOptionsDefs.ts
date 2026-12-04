@@ -86,6 +86,7 @@ export const quadrantOptionsDefs: OptionsDefs<AgQuadrantChartOptions> = {
     pivot: pivotOptionsDefs,
     regions: {
         label: regionLabelOptionsDefs,
+        padding: number,
         bottomLeft: regionOptionsDefs,
         bottomRight: regionOptionsDefs,
         topLeft: regionOptionsDefs,
