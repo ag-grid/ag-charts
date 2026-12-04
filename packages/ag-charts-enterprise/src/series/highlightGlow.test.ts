@@ -1361,7 +1361,7 @@ describe('highlight glow (enterprise series)', () => {
         );
     });
 
-    // Configuring one part must neither strip the other of its effect on a hover nor give it one, bar the default hover glow.
+    // Configuring one part must neither strip the other of its effect on a hover nor give it one beyond the hover glow.
     describe.each(['sankey', 'chord'])('%s: the highlightedItem bucket follows the hovered part', (type) => {
         const EFFECTS = {
             glow: {
@@ -1384,7 +1384,7 @@ describe('highlight glow (enterprise series)', () => {
             const { node, link, of, resolved } = EFFECTS[effect];
 
             describe.each(['node', 'link'] as const)('hovering a %s', (part) => {
-                it('keeps every link casting its own effect when only link is configured, and gives no node one', async () => {
+                it('keeps every link casting its own effect when only link is configured, and gives no node one but the hover glow', async () => {
                     const layers = await hover({ link: { [effect]: link } }, part);
 
                     // The hovered link casts from its highlight copy for a glow, and in place for a shadow.
@@ -1396,7 +1396,7 @@ describe('highlight glow (enterprise series)', () => {
                     );
                 });
 
-                it('keeps every node casting its own effect when only node is configured, and gives no link one', async () => {
+                it('keeps every node casting its own effect when only node is configured, and gives no link one but the hover glow', async () => {
                     const layers = await hover({ node: { [effect]: node } }, part);
 
                     const nodes = casting([...layers.nodes, ...layers.highlightNodes], of);

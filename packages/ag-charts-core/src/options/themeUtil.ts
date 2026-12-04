@@ -789,8 +789,9 @@ export const BRANCH_GLOW_BUCKETS = ['highlightedBranch', 'unhighlightedBranch'] 
 /**
  * Gives each of the `buckets` of a highlight theme, keeping what they hold, a `glow` whose `enabled` follows the series-level
  * `glow` at `seriesGlowPath`, so that its other options come from there. The `highlightedItem` glows unless the user sets
- * the `glow` of the `highlightedBranch`, if it is among `buckets`, or the series. For a series whose highlight styles have no `lineDash` for {@link withGlowThemeDefaults} to default,
- * such as treemap and sunburst, whose `highlight` is beside the `glow`.
+ * the `glow` of the `highlightedBranch`, if it is among `buckets`, or the series. For a series whose highlight styles have
+ * no `lineDash` for {@link withGlowThemeDefaults} to default, such as treemap and sunburst, whose `highlight` is beside
+ * the `glow`.
  */
 export function withFollowedGlowThemeDefaults<T extends object>(
     highlight: T,
