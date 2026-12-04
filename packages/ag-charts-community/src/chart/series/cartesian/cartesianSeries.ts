@@ -673,6 +673,7 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
 
             this.markQuadtreeDirty();
             this._contextNodeData = this.createNodeData();
+            if (this._contextNodeData) this.updateMarkerDrawMode();
             this.stampLabelMarkers();
             const animationValid = this.isProcessedDataAnimatable();
             if (this._contextNodeData) {
@@ -1526,6 +1527,11 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         datumSelection: Selection<DatumOf<TTypes>, NodeOf<TTypes>>;
         isHighlight: boolean;
     }): void {
+        // Override point for sub-classes.
+    }
+
+    /** Decides how markers are drawn, before {@link stampLabelMarkers} resolves their resting styles. */
+    protected updateMarkerDrawMode(): void {
         // Override point for sub-classes.
     }
 

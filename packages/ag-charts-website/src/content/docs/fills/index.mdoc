@@ -65,9 +65,9 @@ Series and markers can cast a shadow or a glow to make items stand out from the 
 
 ### Shadows
 
-{% chartExampleRunner title="Series Shadow" name="series-shadow" type="generated" /%}
-
 Set `shadow.enabled` to `true` to cast a shadow.
+
+{% chartExampleRunner title="Series Shadow" name="series-shadow" type="generated" /%}
 
 ```js format="snippet"
 {
@@ -93,21 +93,22 @@ In this example:
 - Click "Change Colour" to set the colour of the shadow with `fill`.
 - Select "Pie" to see the same shadow on a pie series.
 - Click "Reset" to return to the default shadow.
-
-Use `fillOpacity` to change the opacity of the shadow. See the [Shadow API reference](#reference-AgDropShadowOptions) for all the available options.
+- See the [Shadow API reference](#reference-AgDropShadowOptions) for all the available options.
 
 ### Glows
 
-{% chartExampleRunner title="Series Glow" name="series-glow" type="generated" /%}
+Set `glow.enabled` to show a glow around each item. This defaults to the same colour as the item.
 
-Setting `glow` turns it on, so `glow: {}` gives each item a glow in its own colour.
+{% chartExampleRunner title="Series Glow" name="series-glow" type="generated" /%}
 
 ```js format="snippet"
 {
     series: [
         {
             // ...
-            glow: {},
+            glow: {
+                enabled: true,
+            },
         },
     ],
 }
@@ -119,10 +120,9 @@ In this example:
 - Use the `spread` slider to set how far the glow extends.
 - Use the `gap` slider to set the space between the item and its glow.
 - Click "Change Colour" to set the colour of the glow with `fill`.
-- Select "Pie" to compare a series whose items sit against each other. Each grouped bar has space around it for its glow, while the pie sectors cover each other's glow, so it shows only around the outer edge.
+- Select "Pie" to compare a series whose items sit against each other.
 - Click "Reset" to return to the default glow.
-
-Use `fillOpacity` to change the opacity of the glow. See the [Glow API reference](#reference-AgGlowOptions) for all the available options.
+- See the [Glow API reference](#reference-AgGlowOptions) for all the available options.
 
 For most series, the hovered item glows by default. See [Series Highlighting](./series-highlighting/#customisation) to change this.
 

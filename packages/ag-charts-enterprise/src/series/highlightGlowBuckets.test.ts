@@ -485,26 +485,27 @@ describe.each(['sankey', 'chord'] as const)('highlight glow on %s focus copies',
 
         // Every link and every node but the hovered one casts in the content layer ...
         expect(content.glowing).toBe(4 + 3);
-        // ... the hovered node's own highlight copy casts none ...
-        expect(hovered).toBe(0);
+        // ... the hovered node's own highlight copy casts the default hover glow ...
+        expect(hovered).toBe(1);
         // ... and the focus layer, which redraws the connected items undimmed, casts none: their glow is cast already.
         expect(focus).toBe(0);
     });
 
-    it('casts nothing from the focus layer or the highlight copy for the hovered link', async () => {
+    it('casts nothing from the focus layer, and the default hover glow from the highlight copy, for the hovered link', async () => {
         const { content, hovered, focus } = await hover('link', { unhighlightedItem: { glow: HIGHLIGHT_GLOW } });
 
-        // The hovered link keeps no glow of its own in either layer; the other three links and every node do.
+        // The other three links and every node cast in the content layer; the hovered link casts from its copy alone.
         expect(content.glowing).toBe(3 + 4);
-        expect(hovered).toBe(0);
+        expect(hovered).toBe(1);
         expect(focus).toBe(0);
     });
 
-    it('casts no glow anywhere when unhighlightedItem.glow is disabled', async () => {
+    it('casts the hover glow alone when unhighlightedItem.glow is disabled', async () => {
         const { content, hovered, focus } = await hover('node', {
             unhighlightedItem: { glow: { ...HIGHLIGHT_GLOW, enabled: false } },
         });
 
-        expect(content.glowing + hovered + focus).toBe(0);
+        expect(content.glowing + focus).toBe(0);
+        expect(hovered).toBe(1);
     });
 });

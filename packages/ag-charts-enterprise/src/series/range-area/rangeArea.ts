@@ -362,6 +362,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
     private readonly aggregationManager = new AggregationManager<RangeAreaSeriesDataAggregationFilter>();
     private nodeDatumContext?: RangeAreaSeriesNodeDatumContext;
+    private markerDrawMode: _ModuleSupport.MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
+    private markersEnabled = { low: false, high: false };
     private hideWithSize0 = false;
     private markerNodesPickable = true;
 
@@ -1222,11 +1224,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         resetMarkerSelectionsDirect([data.datumSelection]);
     }
 
-    protected override updateDatumSelection(opts: {
-        nodeData: RangeAreaMarkerDatum[];
-        datumSelection: Selection<RangeAreaMarkerDatum, _ModuleSupport.Marker<RangeAreaMarkerDatum>>;
-    }) {
-        const { nodeData, datumSelection } = opts;
+    protected override updateMarkerDrawMode() {
         const { processedData, axes, options } = this;
 
         type LowHighRules = { [K in 'low' | 'high']: { marker: { enabled: boolean } } };
@@ -1242,10 +1240,20 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             undefined,
             this.chart?.isMiniChart
         );
+        this.markerDrawMode = markerDrawMode;
+        this.markersEnabled = { low: low.marker.enabled, high: high.marker.enabled };
         this.hideWithSize0 = markerDrawMode.hideWithSize0;
         // A disabled side's datums are filtered out of `resolvedNodeData`, so both must be drawn.
         this.markerNodesPickable =
             markerDrawMode.needsNodeData && !markerDrawMode.hideWithSize0 && low.marker.enabled && high.marker.enabled;
+    }
+
+    protected override updateDatumSelection(opts: {
+        nodeData: RangeAreaMarkerDatum[];
+        datumSelection: Selection<RangeAreaMarkerDatum, _ModuleSupport.Marker<RangeAreaMarkerDatum>>;
+    }) {
+        const { nodeData, datumSelection } = opts;
+        const { markerDrawMode, markersEnabled } = this;
 
         if (this.markerDirty) {
             datumSelection.clear();
@@ -1254,14 +1262,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
         let resolvedNodeData: typeof nodeData;
         if (markerDrawMode.needsNodeData) {
-            if (markerDrawMode.hideWithSize0 || (low.marker.enabled && high.marker.enabled)) {
+            if (markerDrawMode.hideWithSize0 || (markersEnabled.low && markersEnabled.high)) {
                 // All marker enables
                 resolvedNodeData = nodeData;
             } else {
                 // Markers only on 1 line (filter out the nodeDatums that we need).
                 resolvedNodeData = [];
                 for (const datum of nodeData) {
-                    if (rules[datum.itemType].marker.enabled) {
+                    if (markersEnabled[datum.itemType]) {
                         resolvedNodeData.push(datum);
                     }
                 }

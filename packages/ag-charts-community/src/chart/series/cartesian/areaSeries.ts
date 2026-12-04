@@ -102,6 +102,7 @@ import {
 import type { CartesianAnimationDataOf, CartesianMarkerLikeContext } from './cartesianSeriesTypes';
 import { type LinePathSpan, type LineSpanPointDatum, interpolatePoints, plotLinePathStroke } from './lineUtil';
 import {
+    type MarkerDrawMode,
     cartesianMarkerDrawMode,
     computeLineAreaFocusBounds,
     crossFilterHiddenKey,
@@ -279,6 +280,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
     private readonly aggregationManager = new AggregationManager<AreaSeriesDataAggregationFilter>();
     public nodeDatumContext: AreaSeriesCreateNodeDatumContext | undefined = undefined;
+    private markerDrawMode: MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
     private hideWithSize0 = false;
     private selectedOnly = false;
     private markerNodesPickable = true;
@@ -1499,11 +1501,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         stroke.markDirty('AreaSeries');
     }
 
-    protected override updateDatumSelection(opts: {
-        nodeData: MarkerSelectionDatum[];
-        datumSelection: Selection<MarkerSelectionDatum, Marker<MarkerSelectionDatum>>;
-    }) {
-        const { nodeData, datumSelection } = opts;
+    protected override updateMarkerDrawMode() {
         const { contextNodeData, processedData, axes, options } = this;
         const { marker, styler } = options;
 
@@ -1518,17 +1516,25 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             markerStyle,
             this.chart?.isMiniChart
         );
+        this.markerDrawMode = markerDrawMode;
         this.hideWithSize0 = markerDrawMode.hideWithSize0;
         this.selectedOnly = markerDrawMode.selectedOnly === true;
         // Under `selectedOnly` only the cross-filter-selected datums have a full-size marker, so the rest fall back to markerless picking.
         this.markerNodesPickable = markerDrawMode.needsNodeData && !markerDrawMode.hideWithSize0 && !this.selectedOnly;
+    }
+
+    protected override updateDatumSelection(opts: {
+        nodeData: MarkerSelectionDatum[];
+        datumSelection: Selection<MarkerSelectionDatum, Marker<MarkerSelectionDatum>>;
+    }) {
+        const { nodeData, datumSelection } = opts;
 
         if (this.markerDirty) {
             datumSelection.clear();
             datumSelection.cleanup();
         }
 
-        const data = filterMarkerNodeData(nodeData, markerDrawMode);
+        const data = filterMarkerNodeData(nodeData, this.markerDrawMode);
         if (!processedDataIsAnimatable(this.processedData!)) {
             // Optimised update path, no need to match nodes by id
             return datumSelection.update(data);

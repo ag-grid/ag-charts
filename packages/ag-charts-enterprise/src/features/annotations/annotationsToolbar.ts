@@ -98,11 +98,6 @@ export class AnnotationsToolbar {
         this.buttons = buttons.map((button) => this.withMagnetState(button));
     }
 
-    public toggleClearButtonEnabled(enabled: boolean) {
-        const index = this.buttons.findIndex((button) => button.value === 'clear');
-        this.toolbar.toggleButtonEnabledByIndex(index, enabled);
-    }
-
     /** Shows whether the magnet is on, as the switch's `checkedOverrides` say, which persists across drawing. */
     public setMagnetChecked(checked: boolean) {
         this.magnetChecked = checked;
@@ -160,10 +155,15 @@ export class AnnotationsToolbar {
         this.toolbar.layout(ctx.layoutBox, this.padding);
     }
 
-    public refreshButtonsEnabled(enabled: boolean) {
+    /**
+     * Sets each button once, the clear button only while there is something to clear. Enabling it and then disabling
+     * it again would force a style recalculation and restart its stacking-order transition on every update.
+     */
+    public refreshButtonsEnabled(enabled: boolean, hasAnnotations: boolean) {
+        const clearIndex = this.buttons.findIndex((button) => button.value === 'clear');
         for (const [index, button] of this.buttons.entries()) {
             if (button == null) continue;
-            this.toolbar.toggleButtonEnabledByIndex(index, enabled);
+            this.toolbar.toggleButtonEnabledByIndex(index, enabled && (index !== clearIndex || hasAnnotations));
         }
     }
 

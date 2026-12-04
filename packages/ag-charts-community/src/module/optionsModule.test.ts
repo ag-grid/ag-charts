@@ -1326,7 +1326,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1464,7 +1464,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1602,7 +1602,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -1740,7 +1740,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2167,7 +2167,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2305,7 +2305,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2443,7 +2443,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -2581,7 +2581,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3008,7 +3008,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3146,7 +3146,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3284,7 +3284,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,
@@ -3422,7 +3422,7 @@ describe('ChartOptions', () => {
                       "collideWith": {
                         "shapes": false,
                       },
-                      "threshold": 2,
+                      "threshold": 4,
                     },
                     "cornerRadius": 4,
                     "enabled": false,

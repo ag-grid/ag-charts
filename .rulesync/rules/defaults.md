@@ -24,6 +24,7 @@ Code fallback (`??` at the read site, or a datum factory)   (rarely what users e
 -   **Never document or test against a code fallback** without first checking the series/feature `*Module.ts` `themeTemplate` — the theme value almost always overrides it. Document what users actually see, not the internal fallback.
 -   **JSDoc `Default:` must be its own paragraph**, separated from the description by a blank `*` line. Inline (`/** Spacing. Default: \`20\` */`) renders as body text instead of a labelled default in the API reference. This applies to every option in `ag-charts-types`, however short the description.
 -   A `Default:` comment that disagrees with the theme template is **stale** — fix the comment, not the template.
+-   **Keep `Default:` short:** the literal value, or one short clause when it differs by context. Leave it out when there is no literal, such as a theme colour or a computed size. The rest of the JSDoc wording follows the `docs-voice` rule.
 
 For the full lookup procedure — locating the module file, the verification steps, and the module-path table covering series, axes, legend, annotations and shared theme parts — invoke the `/chart-defaults` skill.
 

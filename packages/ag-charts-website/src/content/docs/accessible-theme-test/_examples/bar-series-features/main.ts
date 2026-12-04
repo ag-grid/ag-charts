@@ -33,6 +33,20 @@ ModuleRegistry.registerModules([
     SelectionModule,
 ]);
 
+const backgroundRegions = [
+    {
+        yRange: { start: 60 },
+        label: {
+            text: 'Stretch Target',
+        },
+    },
+];
+
+const errorBars = [
+    { yLowerKey: 'revenueLower', yUpperKey: 'revenueUpper' },
+    { yLowerKey: 'costsLower', yUpperKey: 'costsUpper' },
+];
+
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
@@ -43,6 +57,37 @@ const options: AgCartesianChartOptions = {
         text: 'Cross lines, background regions, error bars, context menu, band highlight, data selection and horizontal scrollbar',
     },
     data: getData(),
+    contextMenu: {
+        items: [
+            'download',
+            {
+                showOn: 'legend-item',
+                label: 'Legend Controls',
+                items: ['toggle-series-visibility', 'toggle-other-series'],
+            },
+            'separator',
+            {
+                label: 'Chart Actions',
+                items: [
+                    {
+                        showOn: 'always',
+                        label: 'Log Title',
+                        action: () => console.log('Quarterly Revenue and Costs'),
+                    },
+                    {
+                        showOn: 'series-node',
+                        label: 'Log Datum',
+                        action: ({ datum, xKey, yKey }) => console.log(datum[xKey!], datum[yKey!]),
+                    },
+                    {
+                        showOn: 'legend-item',
+                        label: 'Log Legend Item',
+                        action: ({ itemId }) => console.log(itemId),
+                    },
+                ],
+            },
+        ],
+    },
     scrollbar: {
         enabled: true,
         vertical: {
@@ -54,14 +99,7 @@ const options: AgCartesianChartOptions = {
         enableDrag: true,
     },
     seriesArea: {
-        backgroundRegions: [
-            {
-                yRange: { start: 60 },
-                label: {
-                    text: 'Stretch Target',
-                },
-            },
-        ],
+        backgroundRegions,
     },
     series: [
         {
@@ -70,10 +108,7 @@ const options: AgCartesianChartOptions = {
             yKey: 'revenue',
             yName: 'Revenue',
             width: 24,
-            errorBar: {
-                yLowerKey: 'revenueLower',
-                yUpperKey: 'revenueUpper',
-            },
+            errorBar: errorBars[0],
         },
         {
             type: 'bar',
@@ -81,10 +116,7 @@ const options: AgCartesianChartOptions = {
             yKey: 'costs',
             yName: 'Costs',
             width: 24,
-            errorBar: {
-                yLowerKey: 'costsLower',
-                yUpperKey: 'costsUpper',
-            },
+            errorBar: errorBars[1],
         },
     ],
     axes: {
@@ -121,4 +153,85 @@ const options: AgCartesianChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+let labelsEnabled = false;
+let crossLinesEnabled = true;
+let backgroundRegionsEnabled = true;
+let errorBarsEnabled = true;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            label: { enabled: labelsEnabled },
+        })
+    );
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}
+
+function toggleCrossLines() {
+    crossLinesEnabled = !crossLinesEnabled;
+    options.axes?.x?.crossLines?.forEach((crossLine) => (crossLine.enabled = crossLinesEnabled));
+    options.axes?.y?.crossLines?.forEach((crossLine) => (crossLine.enabled = crossLinesEnabled));
+    chart.update(options);
+    document.getElementById('toggle-crossLines')?.setAttribute('aria-pressed', String(!!crossLinesEnabled));
+}
+
+function toggleBackgroundRegions() {
+    backgroundRegionsEnabled = !backgroundRegionsEnabled;
+    options.seriesArea = {
+        ...options.seriesArea,
+        backgroundRegions: backgroundRegionsEnabled ? backgroundRegions : [],
+    };
+    chart.update(options);
+    document
+        .getElementById('toggle-backgroundRegions')
+        ?.setAttribute('aria-pressed', String(!!backgroundRegionsEnabled));
+}
+
+function toggleErrorBars() {
+    errorBarsEnabled = !errorBarsEnabled;
+    options.series?.forEach((series, index) => {
+        if (series.type === 'bar') {
+            series.errorBar = errorBarsEnabled ? errorBars[index] : undefined;
+        }
+    });
+    chart.update(options);
+    document.getElementById('toggle-errorBars')?.setAttribute('aria-pressed', String(!!errorBarsEnabled));
+}
+
+function toggleContextMenu() {
+    options.contextMenu = { ...options.contextMenu, enabled: !(options.contextMenu?.enabled ?? true) };
+    chart.update(options);
+    document.getElementById('toggle-contextMenu')?.setAttribute('aria-pressed', String(!!options.contextMenu?.enabled));
+}
+
+function toggleBandHighlight() {
+    if (options.axes?.x?.type === 'category') {
+        options.axes.x.bandHighlight = {
+            ...options.axes.x.bandHighlight,
+            enabled: !options.axes.x.bandHighlight?.enabled,
+        };
+    }
+    chart.update(options);
+    document
+        .getElementById('toggle-bandHighlight')
+        ?.setAttribute(
+            'aria-pressed',
+            String(!!(options.axes?.x?.type === 'category' && options.axes.x.bandHighlight?.enabled))
+        );
+}
+
+function toggleSelection() {
+    options.selection = { ...options.selection, enabled: !options.selection?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-selection')?.setAttribute('aria-pressed', String(!!options.selection?.enabled));
+}
+
+function toggleScrollbar() {
+    options.scrollbar = { ...options.scrollbar, enabled: !options.scrollbar?.enabled };
+    chart.update(options);
+    document.getElementById('toggle-scrollbar')?.setAttribute('aria-pressed', String(!!options.scrollbar?.enabled));
+}
