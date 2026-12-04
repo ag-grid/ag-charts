@@ -211,7 +211,6 @@ describe('palette.lineDashes', () => {
         await compareImageSnapshot(chart!, ctx);
     });
 
-    // Index 0 is a background series, which `$mapPalette` skips so that the dash rotates in step with the colour.
     it('map-line rotates the palette past a background series, in the legend too', async () => {
         const roads = (names: string[]) => ukRoadData.filter(({ name }) => names.includes(name));
         const series = (title: string, names: string[], extra?: object) => ({

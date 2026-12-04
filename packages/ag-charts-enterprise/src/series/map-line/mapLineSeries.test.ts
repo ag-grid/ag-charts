@@ -62,6 +62,9 @@ const VARIABLE_STROKE_EXAMPLE: AgChartOptions = {
     ],
 };
 
+/** The stock `'dot'` at a `strokeWidth` of 2. */
+const DOT_AT_WIDTH_2 = [2, 3];
+
 describe('MapLineSeries', () => {
     setupMockConsole();
     let chart: any;
@@ -116,12 +119,12 @@ describe('MapLineSeries', () => {
 
             chart = deproxy(await createEnterpriseChart(options));
 
-            const node = (chart.series[1] as MapLineSeries)['contextNodeData']?.nodeData[0];
-            (chart as Chart).ctx.highlightManager.updateHighlight(chart.id, node);
+            // A road of the second series.
+            await hoverAction(544, 455)(chart);
             await waitForChartStability(chart);
 
             const { drawn } = drawnLineDashes(collectShapes(chart.series[1].contentGroup));
-            expect(drawn).toEqual(new Set(['2,3']));
+            expect(drawn).toEqual(new Set([DOT_AT_WIDTH_2.join()]));
             await compare();
         });
     });
