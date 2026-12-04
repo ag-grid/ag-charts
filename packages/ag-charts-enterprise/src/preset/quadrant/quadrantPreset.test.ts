@@ -721,6 +721,16 @@ describe('Quadrant Preset', () => {
             chart = AgCharts.createQuadrantChart(sharedPaddingOptions());
             await compare();
         });
+
+        it('rejects an invalid regions.padding once, at the path the user set', async () => {
+            const options = sharedPaddingOptions();
+            options.regions = { ...options.regions, padding: 'wide' as unknown as number };
+
+            chart = AgCharts.createQuadrantChart(options);
+            await waitForChartStability(chart);
+
+            expectWarningsCalls().toEqual([[expect.stringContaining('`regions.padding`')]]);
+        });
     });
 });
 
