@@ -6,6 +6,7 @@ import {
     getLegendItemNodes,
     getSeriesAt,
     getSeriesOptions,
+    hoverAction,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -239,6 +240,12 @@ describe('palette.lineDashes', () => {
         expect([1, 2, 3, 4].map(seriesDash)).toEqual(expected);
         expect([1, 2, 3, 4].map(drawnDashes)).toEqual(expected.map((dash) => new Set([dash.join()])));
         expect(getLegendItemNodes(chart!).map((node) => node.line?.lineDash)).toEqual(expected);
+        await compareImageSnapshot(chart!, ctx);
+
+        // Highlighting a road of the dotted series keeps its pattern.
+        await hoverAction(461, 475)(chart!);
+        await waitForChartStability(chart!);
+        expect([1, 2, 3, 4].map(drawnDashes)).toEqual(expected.map((dash) => new Set([dash.join()])));
         await compareImageSnapshot(chart!, ctx);
     });
 });

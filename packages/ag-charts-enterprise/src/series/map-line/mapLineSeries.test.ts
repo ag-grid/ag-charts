@@ -24,7 +24,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
-import { collectShapes, createEnterpriseChart, drawnLineDashes } from '../../test/utils';
+import { createEnterpriseChart } from '../../test/utils';
 import { ukRoadData } from '../map-test/ukRoadData';
 import ukRoadTopology from '../map-test/ukRoadTopology.json';
 import type { MapLineSeries } from './mapLineSeries';
@@ -61,9 +61,6 @@ const VARIABLE_STROKE_EXAMPLE: AgChartOptions = {
         },
     ],
 };
-
-/** The stock `'dot'` at a `strokeWidth` of 2. */
-const DOT_AT_WIDTH_2 = [2, 3];
 
 describe('MapLineSeries', () => {
     setupMockConsole();
@@ -102,29 +99,6 @@ describe('MapLineSeries', () => {
 
             const highlightManager = (chart as Chart).ctx.highlightManager;
             highlightManager.updateHighlight(chart.id, node);
-            await compare();
-        });
-    });
-
-    describe('palette.lineDashes', () => {
-        it('keeps the series dash through highlight', async () => {
-            const options: AgChartOptions = {
-                ...SIMPLIFIED_EXAMPLE,
-                theme: { palette: { lineDashes: [[12, 4], 'dot'] } },
-                series: [
-                    { type: 'map-line', idKey: 'name', data: ukRoadData.slice(0, 4), strokeWidth: 2 },
-                    { type: 'map-line', idKey: 'name', data: ukRoadData.slice(4, 8), strokeWidth: 2 },
-                ],
-            };
-
-            chart = deproxy(await createEnterpriseChart(options));
-
-            // A road of the second series.
-            await hoverAction(544, 455)(chart);
-            await waitForChartStability(chart);
-
-            const { drawn } = drawnLineDashes(collectShapes(chart.series[1].contentGroup));
-            expect(drawn).toEqual(new Set([DOT_AT_WIDTH_2.join()]));
             await compare();
         });
     });
