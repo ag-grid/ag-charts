@@ -32,6 +32,7 @@ import type { FontOptions } from '../types/text';
 import { LineSplitter } from '../types/text';
 import { type BoxBounds, boxCollides, boxContains, isFiniteBox } from './boxBounds';
 import { type FitRegion, InsetMaskFitRegion } from './fitRegion';
+import { type ItemOutline, OutlineFitRegion, forEachOutlineSpot } from './itemOutline';
 import { drawnStrokeWidth, itemContentInset } from './itemPadding';
 import { type FittedLabelStack, type LabelStack, fitLabelStack } from './labelStack';
 import {
@@ -191,6 +192,11 @@ export interface CandidateFitTarget {
      * candidate is drawn where it says, aligned as {@link anchor} is; `undefined` turns the candidate away.
      */
     readonly place?: (fit: LabelFitDescriptor) => PlacedFit | undefined;
+    /**
+     * The item the label is fitted inside, its block centred on {@link anchor}: the room, the containment and
+     * a search for a clear spot elsewhere in the item all read this one shape, in place of {@link shape}.
+     */
+    readonly outline?: ItemOutline;
 }
 
 /** What a {@link CandidateFitTarget.place} fitted: the text, the point it is drawn at, and any reduced size. */
@@ -591,6 +597,15 @@ export type LabelObstacle =
           readonly category?: ObstacleCategory;
           readonly sourceId?: string;
           readonly entityIndex?: number;
+      }
+    | {
+          /** An item colliding by its drawn shape; `box` is the outline's bounds. */
+          readonly kind: 'outline';
+          readonly box: BoxBounds;
+          readonly outline: ItemOutline;
+          readonly category?: ObstacleCategory;
+          readonly sourceId?: string;
+          readonly entityIndex?: number;
       };
 
 /** External obstacles, or a function producing them so a solve that never queries the index skips gathering. */
@@ -869,6 +884,10 @@ let solvePixelRatio = 1;
 let candidateLabelGroup: string | undefined;
 // The candidate datum gives way only to outranking obstacles.
 let candidateYields = false;
+// The item the candidate being tested is fitted inside, and how far its box is held clear of that item's edge.
+let candidateOutline: ItemOutline | undefined;
+let candidateOutlineInset = 0;
+const outlineRegion = new OutlineFitRegion();
 // The label's text/box after the fit step, reused per candidate to keep the hot path allocation-free.
 // `dropped` is how many characters truncation removed and `shrink` how much of the source text's area the
 // glyph gave up, ranking candidates when none holds the full text at full size; `fontSize` is the
@@ -1149,6 +1168,15 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     if (candidateLabelGroup != null && o.kind === 'rect' && o.labelGroup === candidateLabelGroup) {
         return true;
     }
+    // Its own item holds the label; how far it may leave that item is the outline's containment.
+    if (
+        o.kind === 'outline' &&
+        o.entityIndex != null &&
+        o.entityIndex === candidateEntityIndex &&
+        o.sourceId === candidateSourceId
+    ) {
+        return true;
+    }
     if (candidateYields && ((o.kind !== 'rect' && o.kind !== 'orientedRect') || o.outranks !== true)) {
         return true;
     }
@@ -1215,6 +1243,8 @@ function obstacleOverlapsBox(o: LabelObstacle, testBox: BoxBounds): boolean {
             return orientedRectOverlapsBox(o.rect, testBox);
         case 'custom':
             return o.overlaps(testBox);
+        case 'outline':
+            return o.outline.overlaps(testBox);
     }
 }
 
@@ -1237,6 +1267,8 @@ function obstacleOverlapsCandidateRect(o: LabelObstacle, testBox: BoxBounds): bo
             return orientedRectsOverlap(rect, o.rect);
         case 'custom':
             return o.overlaps(testBox);
+        case 'outline':
+            return o.outline.overlaps(testBox);
     }
 }
 
@@ -1305,6 +1337,10 @@ function writeObstacleSpans(o: LabelObstacle, left: number, top: number, right: 
         probeObstacleSpans(o, left, top, right, bottom);
         return;
     }
+    if (o.kind === 'outline') {
+        probeObstacleSpans(o.outline, left, top, right, bottom);
+        return;
+    }
     if (o.kind !== 'circle') {
         obstacleSpanX.min = o.box.x;
         obstacleSpanX.max = o.box.x + o.box.width;
@@ -1322,7 +1358,8 @@ function writeObstacleSpans(o: LabelObstacle, left: number, top: number, right: 
     obstacleSpanY.max = o.cy + halfHeight;
 }
 
-type CustomObstacle = Extract<LabelObstacle, { kind: 'custom' }>;
+/** Anything with an exact overlap test, such as a custom obstacle or an item outline. */
+type ProbedShape = { overlaps(box: BoxBounds): boolean };
 
 // Finest retreat the probe resolves; the shrunk box is re-tested against the obstacle either way.
 const PROBE_PRECISION = 1 / 16;
@@ -1330,10 +1367,10 @@ const PROBE_PRECISION = 1 / 16;
 const probeBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
 
 /**
- * Spans for a custom obstacle, such as a neighbouring sector, whose box overstates its outline: from the least
+ * Spans for an obstacle whose box overstates its shape, such as a neighbouring sector: from the least
  * retreat of each side that clears its own overlap test. A side no retreat clears gets the whole extent.
  */
-function probeObstacleSpans(o: CustomObstacle, left: number, top: number, right: number, bottom: number) {
+function probeObstacleSpans(o: ProbedShape, left: number, top: number, right: number, bottom: number) {
     obstacleSpanX.max = left + clearingRetreat(o, 'left', left, top, right, bottom);
     obstacleSpanX.min = right - clearingRetreat(o, 'right', left, top, right, bottom);
     obstacleSpanY.max = top + clearingRetreat(o, 'top', left, top, right, bottom);
@@ -1342,7 +1379,7 @@ function probeObstacleSpans(o: CustomObstacle, left: number, top: number, right:
 
 /** Binary search over a retreat of `side`: trimming a box never adds overlap, so the clear retreats are contiguous. */
 function clearingRetreat(
-    o: CustomObstacle,
+    o: ProbedShape,
     side: RetreatSide,
     left: number,
     top: number,
@@ -1365,7 +1402,7 @@ function clearingRetreat(
 }
 
 function overlapsTrimmed(
-    o: CustomObstacle,
+    o: ProbedShape,
     side: RetreatSide,
     retreat: number,
     left: number,
@@ -1878,6 +1915,8 @@ function releaseSolveReferences() {
     fittedLabel.text = '';
     candidateLabel.text = '';
     boundedFit.region = undefined;
+    candidateOutline = undefined;
+    outlineRegion.release();
     releaseChoice(bestChoice);
     releaseChoice(keptChoiceBackup);
     releaseMemo();
@@ -2818,6 +2857,8 @@ function refitRemembered(
     const sw = source?.width ?? Number.NaN;
     const sh = source?.height ?? Number.NaN;
     const { width: cw, height: ch } = shrunkContainer;
+    // An outline's room is a scratch region re-aimed per candidate, so its re-fits are not remembered.
+    if (shape === outlineRegion) return refitText(fit, font, source, policy, shape, shapeAlign);
     for (let i = 0; i < refitCount; i++) {
         const o = i * REFIT_STRIDE;
         const r = i * REFIT_REF_STRIDE;
@@ -2920,6 +2961,7 @@ function flushCandidateBox(rawRegion: BoxBounds, flush: boolean) {
 function shrunkCandidateIsClear(region: BoxBounds, inflate: number): boolean {
     const { x, y, width, height } = candidateBox;
     if (!boxContains(region, x, y, width, height)) return false;
+    if (candidateOutline != null && !candidateOutline.contains(candidateBox, candidateOutlineInset)) return false;
     inflateBoxInto(queryBox, candidateBox, inflate);
     return !obstacleIndex.query(queryBox, obstacleOverlapsCandidate);
 }
@@ -3127,7 +3169,9 @@ function shrinkPositionedCandidate(
         slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
         return shrunkCandidateIsClear(region, inflate);
     }
-    const { font: styledFont, padding, shape, shapeAlign } = fitTo;
+    const { font: styledFont, padding } = fitTo;
+    const shape = candidateShape(fitTo);
+    const shapeAlign = fitTo.outline == null ? fitTo.shapeAlign : undefined;
     // Truncated at the floor size, never above it: a label only gives up text once it can shrink no further.
     const font = styledFont ?? fit.font;
     const floor =
@@ -3783,6 +3827,7 @@ function placeFromPositionedCandidates(
     candidateOwnMarkerCy = Number.NaN;
     candidateOwnMarkerR = -1;
     candidateContainSlack = -containmentThreshold(threshold);
+    candidateOutlineInset = containmentThreshold(threshold);
     candidateOwnBox = d.ownBox;
     candidateLabelGroup = d.labelGroup;
     candidateEntityIndex = d.entityIndex;
@@ -3848,9 +3893,11 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         candidateBox.width = c.box.width;
         candidateBox.height = c.box.height;
         candidateStack = undefined;
+        candidateOutline = fit == null || (c.rotation ?? 0) % 360 !== 0 ? undefined : c.fitTo?.outline;
         let overflowing = false;
         let placedDX = 0;
         let placedDY = 0;
+        let atSpot = false;
         if (fit != null && c.fitTo?.place != null) {
             // The placer walks its own font sizes, so a trial size has nothing to add.
             if (trial || !fitByPlacer(fit, c.fitTo.place)) continue;
@@ -3873,19 +3920,22 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         } else if (fit != null && c.fitTo != null) {
             const font = candidateFontAt(c.fitTo.font ?? fit.font);
             const source = c.fitTo.font == null && !trial ? positionedFitSource : styledFitSource(fit, font);
-            if (!fitPositionedCandidate(d, fit, c.fitTo, font, source, threshold)) {
+            if (fitPositionedCandidate(d, fit, c.fitTo, font, source, threshold)) {
+                ({ text, dropped, shrink } = fittedLabel);
+                writeCandidateLabel(c.fitTo.padding, font);
+                ({ width, height } = candidateLabel);
+                resizeCandidateBox(c, width, height);
+                placedDX = resizeShift.x;
+                placedDY = resizeShift.y;
+            } else if (candidateOutline != null && seekOutlineSpot(c, fit, region, inflate)) {
+                atSpot = true;
+            } else {
                 // Segments are not recorded: a segment with its own `minimumFontSize` is held at that size by the
                 // configured-size fit, but a trial fits it at the trial size, which can be smaller than anything
                 // that fit tried, so an erasure there does not carry over to the trials.
-                if (!trial && !isArray(fit.text)) positionedFitFailed[ci] = true;
+                if (!trial && !isArray(fit.text) && candidateOutline == null) positionedFitFailed[ci] = true;
                 continue;
             }
-            ({ text, dropped, shrink } = fittedLabel);
-            writeCandidateLabel(c.fitTo.padding, font);
-            ({ width, height } = candidateLabel);
-            resizeCandidateBox(c, width, height);
-            placedDX = resizeShift.x;
-            placedDY = resizeShift.y;
         }
         // Region-bound candidates are slid flush inside their region; a collision-only region is not
         // flushed, so an overflowing box is left to fail containment below.
@@ -3901,7 +3951,9 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             const grow = 2 * threshold;
             writeOrientedRect(candidateRect, x + cw / 2, y + ch / 2, width + grow, height + grow, rotation);
         }
-        const contained = c.unbounded === true || boxContains(region, x, y, cw, ch);
+        const contained =
+            (c.unbounded === true || boxContains(region, x, y, cw, ch)) &&
+            (candidateOutline == null || candidateOutline.contains(candidateBox, candidateOutlineInset));
         // An overflowing stack ranks with the overflowing candidates, below any that fit truncated.
         const placeable = contained && !overflowing;
         let clear = placeable && !obstacleIndex.query(queryBox, obstacleOverlapsCandidate);
@@ -3912,9 +3964,27 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             offsetY += candidateBox.y - y;
             ({ x, y } = candidateBox);
         }
+        // Text the item cut short, or a box it does not hold or that collides, moves whole to a clear spot in it.
+        if (
+            !atSpot &&
+            candidateOutline != null &&
+            (dropped > 0 || !placeable || !clear) &&
+            seekOutlineSpot(c, fit!, region, inflate)
+        ) {
+            atSpot = true;
+        }
+        if (atSpot) {
+            ({ text, dropped, shrink } = fittedLabel);
+            ({ width, height } = candidateLabel);
+            ({ x, y } = candidateBox);
+            offsetX = spotOffset.x;
+            offsetY = spotOffset.y;
+            clear = true;
+        }
         if (clear) {
             if (dropped === 0) {
                 candidateOriented = false;
+                candidateOutline = undefined;
                 return {
                     index: positionedIndex,
                     text,
@@ -3971,6 +4041,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         }
     }
     candidateOriented = false;
+    candidateOutline = undefined;
     return undefined;
 }
 
@@ -4139,6 +4210,15 @@ function storeTrialFit(font: FontOptions, fitTo: CandidateFitTarget, fitted: boo
     t.maxHeight = fittedLabel.maxHeight;
 }
 
+/** The shape a candidate's text is fitted to: its item's room about the anchor, or the shape it carries. */
+function candidateShape(fitTo: CandidateFitTarget): FitRegion | undefined {
+    const { outline, anchor, padding } = fitTo;
+    if (outline == null) return fitTo.shape;
+    const padX = Math.max(padding.left, padding.right);
+    const padY = Math.max(padding.top, padding.bottom);
+    return outlineRegion.set(outline, anchor.x, anchor.y, padX, padY, candidateOutlineInset);
+}
+
 /** Fits into {@link fittedLabel}; `false` when nothing is left to draw, after a never-drop label's floor fallback. */
 function fitPositionedCandidate(
     d: PointLabelDatum,
@@ -4148,7 +4228,10 @@ function fitPositionedCandidate(
     source: { width: number; height: number } | undefined,
     threshold: number
 ): boolean {
-    if (candidateTrialFontSize == null) return fitPositionedCandidateAt(d, fit, fitTo, font, source, threshold);
+    // An outline's room depends on the anchor, which the trial cache does not key on.
+    if (candidateTrialFontSize == null || fitTo.outline != null) {
+        return fitPositionedCandidateAt(d, fit, fitTo, font, source, threshold);
+    }
     const hit = findTrialFit(font, fitTo);
     if (hit == null) {
         const fitted = fitPositionedCandidateAt(d, fit, fitTo, font, source, threshold);
@@ -4176,7 +4259,8 @@ function fitPositionedCandidateAt(
 ): boolean {
     const fontSearch = candidateTrialFontSize == null;
     const container = fitTo.ownShape === false ? fitTo.container : spillContainer(fitTo.container, threshold);
-    const fitted = fitLabelToCandidate(fit, font, source, container, fontSearch, fitTo.shape, fitTo.shapeAlign);
+    const shape = candidateShape(fitTo);
+    const fitted = fitLabelToCandidate(fit, font, source, container, fontSearch, shape, fitTo.shapeAlign);
     if (fitted && (d.neverDrop !== true || hasRealChars(fittedLabel.text))) return true;
     if (d.neverDrop !== true || !fontSearch || fitTo.container == null) return false;
     const floor = resolveMinimumFontSize(fit.policy.minimumFontSize, font.fontSize);
@@ -4288,6 +4372,86 @@ function fitByPlacer(fit: LabelFitDescriptor, place: (fit: LabelFitDescriptor) =
     placedFitPoint.x = placed.x;
     placedFitPoint.y = placed.y;
     return true;
+}
+
+// Where the outline candidate's whole text moved to, from where its anchor would put it.
+const spotOffset: Point = { x: 0, y: 0 };
+// The candidate's box before a spot search, restored when no spot is found.
+const unsoughtBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+let spotRegion: BoxBounds = releasedRegion;
+let spotUnbounded = false;
+let spotInflate = 0;
+let spotWidth = 0;
+let spotHeight = 0;
+
+/**
+ * Moves the candidate's whole text to the clear spot in its item nearest where the anchor puts it, writing
+ * {@link candidateBox}, {@link candidateLabel} and {@link spotOffset}. `false` leaves the box as it was.
+ */
+function seekOutlineSpot(
+    c: PositionedLabelCandidate,
+    fit: LabelFitDescriptor,
+    region: BoxBounds,
+    inflate: number
+): boolean {
+    const fitTo = c.fitTo!;
+    const font = candidateFontAt(fitTo.font ?? fit.font);
+    const unstyled = fitTo.font == null && candidateTrialFontSize == null && positionedFitSource != null;
+    const source = unstyled ? positionedFitSource! : styledFitSource(fit, font);
+    const width = source.width + boxWidthOf(fitTo.padding);
+    const height = source.height + boxHeightOf(fitTo.padding);
+    writeLabelBoxCentre(boxCentre, fitTo.anchor, width, height, fitTo.padding);
+    const nearX = boxCentre.x;
+    const nearY = boxCentre.y;
+    unsoughtBox.x = candidateBox.x;
+    unsoughtBox.y = candidateBox.y;
+    unsoughtBox.width = candidateBox.width;
+    unsoughtBox.height = candidateBox.height;
+    spotRegion = region;
+    spotUnbounded = c.unbounded === true;
+    spotInflate = inflate;
+    spotWidth = width;
+    spotHeight = height;
+    const found = forEachOutlineSpot(
+        candidateOutline!,
+        width,
+        height,
+        nearX,
+        nearY,
+        candidateOutlineInset,
+        visitOutlineSpot
+    );
+    spotRegion = releasedRegion;
+    if (!found) {
+        candidateBox.x = unsoughtBox.x;
+        candidateBox.y = unsoughtBox.y;
+        candidateBox.width = unsoughtBox.width;
+        candidateBox.height = unsoughtBox.height;
+        inflateBoxInto(queryBox, candidateBox, inflate);
+        return false;
+    }
+    fittedLabel.text = fit.text;
+    fittedLabel.width = source.width;
+    fittedLabel.height = source.height;
+    fittedLabel.dropped = 0;
+    fittedLabel.shrink = 0;
+    fittedLabel.fontSize = undefined;
+    fittedLabel.maxWidth = Infinity;
+    fittedLabel.maxHeight = Infinity;
+    writeCandidateLabel(fitTo.padding, font);
+    spotOffset.x = candidateBox.x + width / 2 - nearX;
+    spotOffset.y = candidateBox.y + height / 2 - nearY;
+    return true;
+}
+
+function visitOutlineSpot(x: number, y: number): boolean {
+    candidateBox.x = x - spotWidth / 2;
+    candidateBox.y = y - spotHeight / 2;
+    candidateBox.width = spotWidth;
+    candidateBox.height = spotHeight;
+    if (!spotUnbounded && !boxContains(spotRegion, candidateBox.x, candidateBox.y, spotWidth, spotHeight)) return false;
+    inflateBoxInto(queryBox, candidateBox, spotInflate);
+    return !obstacleIndex.query(queryBox, obstacleOverlapsCandidate);
 }
 
 /**

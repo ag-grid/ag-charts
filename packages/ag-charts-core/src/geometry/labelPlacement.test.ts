@@ -27,6 +27,7 @@ import {
 } from './barLabelGeometry';
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
+import { ColumnOutline, type ItemOutline } from './itemOutline';
 import {
     type CandidateFitTarget,
     type CandidateLabelStyle,
@@ -5765,5 +5766,89 @@ describe('placeLabels marker outlines', () => {
         stampRestingMarker(datum, { size, shape }, 'pin', true);
         expect(datum.markerShape).toBe('pin');
         expect(datum.anchor).toBe(markerShapeAnchor('pin'));
+    });
+});
+
+describe('placeLabels outline candidates', () => {
+    const bounds: BoxBounds = { x: 0, y: 0, width: 400, height: 400 };
+    const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+    const FONT = { fontSize: 12, fontFamily: 'sans-serif' };
+    const UP = -Math.PI / 2;
+
+    /** A column pointing straight up from `(cx, cy)`, `width` across and running from `inner` to `outer` above it. */
+    const upright = (cx: number, cy: number, width: number, inner: number, outer: number) =>
+        new ColumnOutline().set(cx, cy, UP - 0.01, UP + 0.01, width, inner, outer, 0, 1000);
+
+    // 60px across, from y = 50 to y = 250.
+    const item = upright(100, 300, 60, 50, 250);
+
+    const outlineDatum = (text: string, x: number, y: number, outline: ItemOutline): PointLabelDatum => {
+        const width = text.length * 10;
+        return {
+            point: { x, y, size: 0 },
+            label: { text, width, height: 20 },
+            fit: { text, policy: { overflowStrategy: 'ellipsis' }, font: FONT },
+            anchor: undefined,
+            placement: undefined,
+            entityIndex: 0,
+            positionedCandidates: [
+                {
+                    box: { x: x - width / 2, y: y - 10, width, height: 20 },
+                    unbounded: true,
+                    fitTo: { anchor: { x, y, textAlign: 'center', textBaseline: 'middle' }, padding, outline },
+                },
+            ],
+        };
+    };
+
+    const placeOne = (datum: PointLabelDatum, obstacles: LabelObstacle[] = []) =>
+        placeLabels(new Map([['s', seriesLabels([datum], { alwaysShow: false })]]), bounds, 0, obstacles).get('s')!;
+
+    const outlineObstacle = (outline: ItemOutline, sourceId: string, entityIndex: number): LabelObstacle => ({
+        kind: 'outline',
+        box: outline.bounds,
+        outline,
+        category: 'shape',
+        sourceId,
+        entityIndex,
+    });
+
+    it('fits the text to the room its item has at the anchor', () => {
+        const [placed] = placeOne(outlineDatum('WWWWWWWWWW', 100, 150, item));
+        expect(placed.text).toBe('WWWWW…');
+        expect(placed.x).toBeGreaterThanOrEqual(70);
+        expect(placed.x + placed.width).toBeLessThanOrEqual(130);
+    });
+
+    it('moves the whole text to the clear spot in its item nearest the anchor', () => {
+        const blocker: LabelObstacle = { kind: 'rect', box: { x: 85, y: 140, width: 30, height: 20 } };
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [blocker]);
+        expect(placed).toMatchObject({ text: 'WWW', x: 85, y: 120, offsetX: 0, offsetY: -20 });
+    });
+
+    it('moves a box its item does not hold inside it', () => {
+        const [placed] = placeOne(outlineDatum('WW', 100, 55, item));
+        expect(placed).toMatchObject({ text: 'WW', y: 50, offsetY: 5 });
+    });
+
+    it('is never blocked by its own item', () => {
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [outlineObstacle(item, 's', 0)]);
+        expect(placed).toMatchObject({ text: 'WWW', offsetX: 0, offsetY: 0 });
+    });
+
+    it('collides with another item by its drawn shape, not its bounds', () => {
+        // A column leaning across the label's bounds, whose drawn shape passes to one side of it.
+        const leaning = new ColumnOutline().set(100, 300, -1.88, -1.78, 10, 50, 250, 0, 1000);
+        const [placed] = placeOne(outlineDatum('WWW', 100, 150, item), [outlineObstacle(leaning, 'other', 0)]);
+        expect(boxCollides(leaning.bounds, placed.x, placed.y, placed.width, placed.height)).toBe(true);
+        expect(placed).toMatchObject({ offsetX: 0, offsetY: 0 });
+    });
+
+    it('gives up text to clear another item it cannot move away from', () => {
+        // A strip covering the right of the item along its whole height.
+        const strip = upright(130, 400, 20, 100, 400);
+        const [placed] = placeOne(outlineDatum('WWWWWW', 100, 150, item), [outlineObstacle(strip, 'other', 0)]);
+        expect(placed.text).toMatch(/…$/);
+        expect(placed.x + placed.width).toBeLessThanOrEqual(120);
     });
 });
