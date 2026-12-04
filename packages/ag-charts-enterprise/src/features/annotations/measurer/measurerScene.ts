@@ -125,8 +125,12 @@ export class MeasurerScene extends StartEndScene<MeasurerDatum> {
         return extended;
     }
 
+    // A line that the direction does not use is never positioned, so it must be hidden or its bounds, at the origin,
+    // would stretch the focus indicator to it.
     private updateVisibilities(datum: MeasurerDatum) {
         const {
+            horizontalLine,
+            verticalLine,
             horizontalStartLine,
             horizontalEndLine,
             horizontalEndCap,
@@ -136,13 +140,15 @@ export class MeasurerScene extends StartEndScene<MeasurerDatum> {
         } = this;
         const direction = getMeasurerDirection(datum);
 
-        verticalStartLine.visible = direction !== 'vertical';
-        verticalEndLine.visible = direction !== 'vertical';
+        horizontalLine.visible = direction !== 'vertical';
         horizontalEndCap.visible = direction !== 'vertical';
+        verticalStartLine.visible = direction === 'horizontal';
+        verticalEndLine.visible = direction === 'horizontal';
 
-        horizontalStartLine.visible = direction !== 'horizontal';
-        horizontalEndLine.visible = direction !== 'horizontal';
+        verticalLine.visible = direction !== 'horizontal';
         verticalEndCap.visible = direction !== 'horizontal';
+        horizontalStartLine.visible = direction === 'vertical';
+        horizontalEndLine.visible = direction === 'vertical';
     }
 
     private updateLines(datum: MeasurerDatum, coords: Bounds4) {

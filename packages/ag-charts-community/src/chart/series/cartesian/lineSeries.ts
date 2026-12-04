@@ -92,6 +92,7 @@ import {
     prepareLinePathAnimation,
 } from './lineUtil';
 import {
+    type MarkerDrawMode,
     cartesianMarkerDrawMode,
     computeLineAreaFocusBounds,
     crossFilterHiddenKey,
@@ -211,6 +212,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
      */
     private readonly spanPointPool: LineSpanPointDatum[] = [];
     private spanPointCount = 0;
+    private markerDrawMode: MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
     private hideWithSize0 = false;
     private selectedOnly = false;
     private markerNodesPickable = true;
@@ -910,12 +912,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         updateClipPath(this, lineNode);
     }
 
-    protected override updateDatumSelection(opts: {
-        nodeData: LineNodeDatum[];
-        datumSelection: Selection<LineNodeDatum, Marker<LineNodeDatum>>;
-    }) {
-        let { nodeData } = opts;
-        const { datumSelection } = opts;
+    protected override updateMarkerDrawMode() {
         const { contextNodeData, processedData, axes, options } = this;
         const { marker } = options;
 
@@ -928,11 +925,19 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             marker,
             this.chart?.isMiniChart
         );
+        this.markerDrawMode = markerDrawMode;
         this.hideWithSize0 = markerDrawMode.hideWithSize0;
         this.selectedOnly = markerDrawMode.selectedOnly === true;
         // Under `selectedOnly` only the cross-filter-selected datums have a full-size marker, so the rest fall back to markerless picking.
         this.markerNodesPickable = markerDrawMode.needsNodeData && !markerDrawMode.hideWithSize0 && !this.selectedOnly;
-        nodeData = filterMarkerNodeData(nodeData, markerDrawMode);
+    }
+
+    protected override updateDatumSelection(opts: {
+        nodeData: LineNodeDatum[];
+        datumSelection: Selection<LineNodeDatum, Marker<LineNodeDatum>>;
+    }) {
+        const { datumSelection } = opts;
+        const nodeData = filterMarkerNodeData(opts.nodeData, this.markerDrawMode);
 
         if (this.markerDirty) {
             datumSelection.clear();

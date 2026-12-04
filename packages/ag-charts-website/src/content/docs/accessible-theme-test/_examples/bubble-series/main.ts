@@ -1,10 +1,10 @@
-import { AgChartOptions, AgCharts, LegendModule } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgCharts, LegendModule } from 'ag-charts-community';
 import { BubbleSeriesModule, ModuleRegistry, NumberAxisModule } from 'ag-charts-community';
 
 import { femaleHeightWeight, maleHeightWeight, teenHeightWeight } from './height-weight-data';
 
 ModuleRegistry.registerModules([BubbleSeriesModule, LegendModule, NumberAxisModule]);
-const options: AgChartOptions = {
+const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     title: {
@@ -74,4 +74,18 @@ const options: AgChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+let labelsEnabled = false;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            labelKey: 'weight',
+            label: { enabled: labelsEnabled },
+        })
+    );
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

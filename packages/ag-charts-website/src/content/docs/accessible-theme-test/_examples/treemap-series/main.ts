@@ -1,6 +1,6 @@
 import {
-    AgChartOptions,
     AgCharts,
+    AgStandaloneChartOptions,
     AnimationModule,
     ContextMenuModule,
     CrosshairModule,
@@ -18,7 +18,7 @@ ModuleRegistry.registerModules([
     TreemapSeriesModule,
     ContextMenuModule,
 ]);
-const options: AgChartOptions = {
+const options: AgStandaloneChartOptions = {
     container: document.getElementById('myChart'),
     theme: 'ag-opal',
     data,
@@ -36,4 +36,18 @@ const options: AgChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+let labelsEnabled = true;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series?.forEach((series) =>
+        Object.assign(series, {
+            group: { label: { enabled: labelsEnabled } },
+            tile: { label: { enabled: labelsEnabled } },
+        })
+    );
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}
