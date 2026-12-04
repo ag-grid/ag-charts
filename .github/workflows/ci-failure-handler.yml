@@ -214,7 +214,8 @@ jobs:
             INTEGRATED_CHARTS_CONTEXT: >-
                 The failed run is the Integrated Charts Test, not CI. It builds ag-grid's `latest`,
                 cloned fresh and so not pinned to the failed commit, against tarballs of this repo's
-                packages at the failed commit (see .github/workflows/integrated-charts-test.yml).
+                packages at the failed commit, then runs ag-grid's Integrated Charts Vitest and
+                Playwright tests against them (see .github/workflows/integrated-charts-test.yml).
                 The break can come from either repo, so check ag-grid's recent commits as well as the
                 diff since last green. Never revert or weaken a deliberate ag-charts API change to
                 turn this job green. Your token only covers this repo: if the fix belongs in ag-grid,

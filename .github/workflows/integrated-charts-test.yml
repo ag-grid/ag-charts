@@ -81,11 +81,68 @@ jobs:
                   npm run bootstrap
 
             - name: Build ag-grid-enterprise
+              id: build_grid
               working-directory: /tmp/ag-grid
               env:
                   NODE_ENV: production
               run: |
                   yarn nx build ag-grid-enterprise
+
+            # ag-grid's own Integrated Charts tests. They alias the grid packages to source but resolve
+            # ag-charts from node_modules, so they run against the tarballs installed above. Each suite
+            # runs once the build passes, even if the other suite failed, so a red run names every break.
+            # Files are selected by location and content rather than listed, so new Grid tests are picked
+            # up unasked: every charts test, plus any other behavioural test that imports ag-charts.
+            - name: Test Integrated Charts (Vitest)
+              id: test_vitest
+              if: ${{ !cancelled() && steps.build_grid.outcome == 'success' }}
+              working-directory: /tmp/ag-grid
+              run: |
+                  mapfile -t FILES < <({
+                      git ls-files 'packages/ag-grid-enterprise/src/charts/*.test.ts' \
+                          'testing/behavioural/src/charts/*.test.ts' 'testing/behavioural/src/charts/*.test.tsx'
+                      git grep -lE "from 'ag-charts-(community|enterprise)'" -- \
+                          'testing/behavioural/src/*.test.ts' 'testing/behavioural/src/*.test.tsx'
+                  } | sort -u)
+                  if [[ ${#FILES[@]} -eq 0 ]]; then
+                      echo "::error::No Integrated Charts test files found in ag-grid; the selection needs updating."
+                      exit 1
+                  fi
+                  printf '%s\n' "${FILES[@]}"
+                  node_modules/.bin/vitest run \
+                      --project=ag-grid-enterprise --project=behavioural --project=behavioural-isolated \
+                      "${FILES[@]}"
+
+            - name: Install Playwright Chromium
+              id: playwright
+              if: ${{ !cancelled() && steps.build_grid.outcome == 'success' }}
+              working-directory: /tmp/ag-grid
+              run: |
+                  bash scripts/ci/install-playwright.sh full chromium
+
+            # Loads the ag-grid-enterprise UMD bundle built above and ag-charts-enterprise's UMD bundle
+            # from node_modules (the tarball) into a real browser.
+            - name: Test Integrated Charts (Playwright)
+              id: test_e2e
+              if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+              working-directory: /tmp/ag-grid
+              run: |
+                  mapfile -t SPECS < <(git grep -l 'integratedCharts: true' -- 'testing/e2e/e2e/*.spec.ts' | sed 's#^testing/e2e/##')
+                  if [[ ${#SPECS[@]} -eq 0 ]]; then
+                      echo "::error::No Integrated Charts Playwright specs found in ag-grid; the selection needs updating."
+                      exit 1
+                  fi
+                  cd testing/e2e
+                  npx playwright test --project=chromium "${SPECS[@]}"
+
+            - name: Upload Integrated Charts test reports
+              if: ${{ failure() && steps.build_grid.outcome == 'success' }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: integrated-charts-test-reports
+                  path: /tmp/ag-grid/reports/
+                  if-no-files-found: ignore
+                  retention-days: 7
 
             - name: Check previous run status
               id: prev_run
@@ -126,10 +183,27 @@ jobs:
                   SLACK_BOT_OAUTH_TOKEN: ${{ secrets.SLACK_BOT_OAUTH_TOKEN }}
                   SLACK_ALERT_CHANNEL: ${{ vars.CI_FAILURE_SLACK_CHANNEL }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+                  BUILD_OUTCOME: ${{ steps.build_grid.outcome }}
+                  VITEST_OUTCOME: ${{ steps.test_vitest.outcome }}
+                  PLAYWRIGHT_OUTCOME: ${{ steps.playwright.outcome }}
+                  E2E_OUTCOME: ${{ steps.test_e2e.outcome }}
               run: |
                   set -euo pipefail
+                  if [[ "$BUILD_OUTCOME" != "success" ]]; then
+                      DETAIL="*Stage: build.* The ag-grid integration build check failed. AG Charts changes on the \`latest\` branch are likely to break the next Charts Pre-Integration Build in TeamCity."
+                  elif [[ "$VITEST_OUTCOME" == "failure" || "$E2E_OUTCOME" == "failure" ]]; then
+                      FAILED=()
+                      [[ "$VITEST_OUTCOME" == "failure" ]] && FAILED+=("Vitest suites")
+                      [[ "$E2E_OUTCOME" == "failure" ]] && FAILED+=("Playwright specs")
+                      LIST=$(printf '%s, ' "${FAILED[@]}")
+                      DETAIL="*Stage: tests* (${LIST%, }). ag-grid-enterprise still builds against AG Charts \`latest\`, but ag-grid's Integrated Charts tests fail against it. Reports are attached to the run."
+                  elif [[ "$PLAYWRIGHT_OUTCOME" == "failure" ]]; then
+                      DETAIL="*Stage: test setup.* Installing Playwright Chromium failed, so the browser specs did not run. This is an environment problem, not a code break."
+                  else
+                      DETAIL="*Stage: unknown.* ag-grid-enterprise built and no test step failed; see the run for the failing step."
+                  fi
                   TEXT=":x: *Integrated Charts Pre-Integration Test failed*
-                  The ag-grid integration build check failed. AG Charts changes on the \`latest\` branch are likely to break the next Charts Pre-Integration Build in TeamCity.
+                  ${DETAIL}
                   <${RUN_URL}|Failed run>"
                   PAYLOAD=$(jq -nc --arg ch "$SLACK_ALERT_CHANNEL" --arg text "$TEXT" '{channel:$ch, text:$text}')
                   RESP=$(curl -sS -X POST https://slack.com/api/chat.postMessage \
@@ -159,6 +233,6 @@ jobs:
                   SLACK_COLOR: good
                   SLACK_TITLE: Integrated Charts Pre-Integration Test Recovered
                   SLACK_MESSAGE: >
-                      The ag-grid integration build check is passing again after a
-                      previous failure.
+                      The ag-grid integration build check and Integrated Charts tests
+                      are passing again after a previous failure.
                       ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
