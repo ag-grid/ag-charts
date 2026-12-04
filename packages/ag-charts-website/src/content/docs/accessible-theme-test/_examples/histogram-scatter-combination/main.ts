@@ -57,10 +57,11 @@ let labelsEnabled = false;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
-    options.series = options.series?.map((series) => ({
-        ...series,
-        label: { enabled: labelsEnabled },
-    })) as typeof options.series;
+    options.series = options.series?.map((series) =>
+        series.type === 'scatter'
+            ? { ...series, labelKey: 'highway-mpg', label: { enabled: labelsEnabled } }
+            : { ...series, label: { enabled: labelsEnabled } }
+    ) as typeof options.series;
     chart.update(options);
     document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
 }

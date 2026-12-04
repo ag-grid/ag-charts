@@ -29,6 +29,9 @@ const options: AgChartOptions = {
         text: 'Crime in Surrey',
     },
     data,
+    legend: {
+        enabled: true,
+    },
     series: [
         {
             type: 'map-shape-background',

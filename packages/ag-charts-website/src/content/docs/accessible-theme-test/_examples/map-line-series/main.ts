@@ -34,6 +34,9 @@ const options: AgChartOptions = {
     title: {
         text: 'Irish Rail Network',
     },
+    legend: {
+        enabled: true,
+    },
     series: [
         {
             type: 'map-shape-background',

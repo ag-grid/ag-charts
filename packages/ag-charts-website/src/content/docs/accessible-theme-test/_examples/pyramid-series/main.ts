@@ -30,7 +30,7 @@ const options: AgChartOptions = {
 
 const chart: AgChartInstance = AgCharts.create(options);
 
-let labelsEnabled = false;
+let labelsEnabled = true;
 
 function toggleLabels() {
     labelsEnabled = !labelsEnabled;
