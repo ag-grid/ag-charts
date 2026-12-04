@@ -121,6 +121,13 @@ export interface AgQuadrantPivotOptions {
 export interface AgQuadrantRegionsOptions {
     /** Configuration for labels shared across every region. */
     label?: AgQuadrantRegionsLabelOptions;
+    /**
+     * Minimum distance between a label inside a region and every edge of that region, shared across every region.
+     * A region's own `padding` overrides it.
+     *
+     * Default: `2`
+     */
+    padding?: PixelSize;
     /** Configuration for the top left region. */
     topLeft?: AgQuadrantRegionOptions;
     /** Configuration for the top right region. */

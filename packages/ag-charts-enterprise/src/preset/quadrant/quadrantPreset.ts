@@ -34,7 +34,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
-type Region = keyof Omit<NonNullable<AgQuadrantChartOptions['regions']>, 'label'>;
+type Region = keyof Omit<NonNullable<AgQuadrantChartOptions['regions']>, 'label' | 'padding'>;
 
 const DEFAULT_LABEL_POSITION: AgQuadrantRegionLabelPosition = 'inside-outer-outer';
 const DEFAULT_LABEL_SPACING = 10;
@@ -185,10 +185,11 @@ export function createQuadrant(
     const readY = datumKeyReader(options.yKey, suppressFieldDotNotation);
     const getRegionMeta = (datum: unknown) => getRegionMetaForValues(readX(datum), readY(datum), pivotX, pivotY);
 
-    const { marker: topLeftMarker, ...topLeft } = regions?.topLeft ?? {};
-    const { marker: topRightMarker, ...topRight } = regions?.topRight ?? {};
-    const { marker: bottomLeftMarker, ...bottomLeft } = regions?.bottomLeft ?? {};
-    const { marker: bottomRightMarker, ...bottomRight } = regions?.bottomRight ?? {};
+    const sharedRegion = regions?.padding == null ? undefined : { padding: regions.padding };
+    const { marker: topLeftMarker, ...topLeft } = mergeDefaults(regions?.topLeft, sharedRegion);
+    const { marker: topRightMarker, ...topRight } = mergeDefaults(regions?.topRight, sharedRegion);
+    const { marker: bottomLeftMarker, ...bottomLeft } = mergeDefaults(regions?.bottomLeft, sharedRegion);
+    const { marker: bottomRightMarker, ...bottomRight } = mergeDefaults(regions?.bottomRight, sharedRegion);
 
     const backgroundRegions: Record<Region, AgSeriesAreaBackgroundRegion> = {
         topLeft: {
