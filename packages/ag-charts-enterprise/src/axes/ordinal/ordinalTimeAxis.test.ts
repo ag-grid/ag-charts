@@ -577,6 +577,39 @@ describe('Ordinal Time Axis Examples', () => {
 
             await compareAxisSnapshots(chart, ctx, { types: ['ordinal-time'] });
         });
+
+        it('labels weekday data by month when a day step only reaches month starts', async () => {
+            const weekdays = Array.from({ length: 367 }, (_, i) => new Date(2023, 3, 25 + i)).filter(
+                (date) => date.getDay() !== 0 && date.getDay() !== 6
+            );
+
+            chart = await createEnterpriseChart<AgCartesianChartOptions>({
+                data: weekdays.map((date) => ({ date, price: 1 })),
+                series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
+                axes: {
+                    y: { type: 'number', position: 'left' },
+                    x: { type: 'ordinal-time', position: 'bottom', parentLevel: { enabled: true } },
+                },
+            });
+            // Wider than the test canvas, so the day step is the first candidate tried.
+            await chart.updateDelta({ width: 1150 });
+            await waitForChartStability(chart);
+
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual([
+                'May',
+                'Jun',
+                'Jul',
+                'Aug',
+                'Sep',
+                'Oct',
+                'Nov',
+                'Dec',
+                '2024',
+                'Feb',
+                'Mar',
+                'Apr',
+            ]);
+        });
     });
 
     it('renders only the parent tier when base labels are disabled', async () => {

@@ -665,6 +665,8 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
     let parentLevelMode: ParentLevelMode;
     let alignment: ScaleAlignment | undefined;
     let ordinalTickStep = 0;
+    let interiorPeriods = 0;
+    let interiorStepTicks = false;
 
     if (OrdinalTimeScale.is(scale)) {
         const timeIntervalGranularity = intervalUnit(timeInterval);
@@ -751,6 +753,11 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
 
         if (intervalTicks.length === 0) continue;
 
+        if (!first && !last) {
+            interiorPeriods++;
+            interiorStepTicks ||= intervalTicks.length > 1;
+        }
+
         const firstTick = intervalTicks[0];
         const firstTickDiff = compareDates(firstTick, p0);
         const firstPrimary =
@@ -771,7 +778,13 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
         primaryTicksIndices = undefined;
     }
 
-    return { ticks, primaryTicksIndices, alignment };
+    // Step ticks that only mark each whole period's start are the parent interval's ticks, labelled one level too fine.
+    const collapsedToParent =
+        parentLevelMode === ParentLevelMode.OrdinalTimeStepTicks && interiorPeriods > 0 && !interiorStepTicks;
+    const promotedInterval =
+        collapsedToParent && intervalHierarchy(parentInterval) != null ? parentInterval : undefined;
+
+    return { ticks, primaryTicksIndices, alignment, promotedInterval };
 }
 
 export function timeIntervalMaxLabelSize(

@@ -679,19 +679,22 @@ function calculateRawTicks<TScale extends Scale<TDatum, number, TickInterval<TSc
                     timeInterval = minTimeInterval;
                 }
 
-                const intervalTicks =
-                    timeInterval == null
-                        ? undefined
-                        : getTimeIntervalTicks(
-                              scale,
-                              visibleRange,
-                              tickCount,
-                              maxTickCount,
-                              tickParams,
-                              timeInterval,
-                              reverse,
-                              minimumTimeGranularity
-                          );
+                const intervalTicksFor = (tickInterval: AnyTimeInterval) =>
+                    getTimeIntervalTicks(
+                        scale,
+                        visibleRange,
+                        tickCount,
+                        maxTickCount,
+                        tickParams,
+                        tickInterval,
+                        reverse,
+                        minimumTimeGranularity
+                    );
+                let intervalTicks = timeInterval == null ? undefined : intervalTicksFor(timeInterval);
+                if (intervalTicks?.promotedInterval != null) {
+                    timeInterval = intervalTicks.promotedInterval;
+                    intervalTicks = intervalTicksFor(timeInterval);
+                }
                 if (intervalTicks) {
                     ({ ticks: rawTicks, primaryTicksIndices, alignment } = intervalTicks);
                 } else {
