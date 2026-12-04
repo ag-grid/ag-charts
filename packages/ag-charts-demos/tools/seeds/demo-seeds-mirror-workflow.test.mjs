@@ -430,17 +430,89 @@ describe('Sync the mirror', () => {
             expect(content('latest')).toBe('released 14.2.0');
         });
 
-        it('tags a commit on top of the release branch when it holds rewritten seeds, without moving the branch', () => {
+        it('tags a commit on top of the release branch when it holds rewritten seeds, and fast-forwards the branch to it', () => {
             seedMirror({ 'b14.2.0': 'archive build\n' });
             const branchHead = tip('b14.2.0');
 
             const result = sync({ branch: 'b14.2.0', tag: 'release-14.2.0', exported: 'released 14.2.0\n' });
 
             expect(result.status, result.stderr).toBe(0);
-            expect(tip('b14.2.0')).toBe(branchHead);
             expect(git(mirror, 'rev-parse', 'release-14.2.0^{commit}^')).toBe(branchHead);
+            expect(tip('b14.2.0')).toBe(tip('release-14.2.0^{commit}'));
             expect(content('release-14.2.0')).toBe('released 14.2.0');
             expect(content('latest')).toBe('released 14.2.0');
+        });
+
+        it("keeps the tag in the release branch's history when the branch syncs after it", () => {
+            seedMirror({ 'b14.2.0': 'archive build\n' });
+            sync({ branch: 'b14.2.0', tag: 'release-14.2.0', exported: 'released 14.2.0\n' });
+            const tagged = tip('release-14.2.0^{commit}');
+
+            const result = sync({ branch: 'b14.2.0', exported: 'archive build 2\n' });
+
+            expect(result.status, result.stderr).toBe(0);
+            expect(content('b14.2.0')).toBe('archive build 2');
+            expect(git(mirror, 'rev-parse', 'b14.2.0^')).toBe(tagged);
+        });
+
+        /** A commit holding `seeds`, made in the mirror ahead of time (a hook cannot write objects that outlive the push it rejects). */
+        function mirrorCommit(seeds) {
+            const racer = join(work, 'racer');
+            rmSync(racer, { recursive: true, force: true });
+            git(work, 'clone', '--quiet', mirror, racer);
+            git(racer, 'config', 'user.name', 'test');
+            git(racer, 'config', 'user.email', 'test@example.com');
+            git(racer, 'checkout', '--quiet', '-B', 'racer', 'origin/b14.2.0');
+            writeFileSync(join(racer, 'package.json'), seeds);
+            git(racer, 'commit', '--quiet', '-am', 'racer');
+            git(racer, 'push', '--quiet', 'origin', 'HEAD:refs/heads/racer');
+            return git(racer, 'rev-parse', 'HEAD');
+        }
+
+        /** Has the mirror reject the first push of the tag, after setting `ref` to `sha` as another run would. */
+        function raceFirstTagPush(ref, sha) {
+            const marker = join(work, 'raced');
+            const hook = join(mirror, 'hooks', 'pre-receive');
+            writeFileSync(
+                hook,
+                [
+                    '#!/bin/sh',
+                    'while read old new ref; do',
+                    `  if [ "$ref" = refs/tags/release-14.2.0 ] && [ ! -e '${marker}' ]; then`,
+                    `    touch '${marker}'`,
+                    `    env -u GIT_QUARANTINE_PATH git update-ref ${ref} ${sha}`,
+                    '    exit 1',
+                    '  fi',
+                    'done',
+                    '',
+                ].join('\n')
+            );
+            chmodSync(hook, 0o755);
+        }
+
+        it('rebuilds the tagged commit on the release branch when the branch moved before the push', () => {
+            seedMirror({ 'b14.2.0': 'archive build\n' });
+            const moved = mirrorCommit('archive build 2\n');
+            raceFirstTagPush('refs/heads/b14.2.0', moved);
+
+            const result = sync({ branch: 'b14.2.0', tag: 'release-14.2.0', exported: 'released 14.2.0\n' });
+
+            expect(result.status, result.stderr).toBe(0);
+            expect(result.stdout).toContain('Push rejected');
+            expect(git(mirror, 'rev-parse', 'release-14.2.0^{commit}^')).toBe(moved);
+            expect(tip('b14.2.0')).toBe(tip('release-14.2.0^{commit}'));
+        });
+
+        it('accepts the tag another run pushed with the same seeds while this one was pushing', () => {
+            seedMirror({ 'b14.2.0': 'archive build\n' });
+            const theirs = mirrorCommit('released 14.2.0\n');
+            raceFirstTagPush('refs/tags/release-14.2.0', theirs);
+
+            const result = sync({ branch: 'b14.2.0', tag: 'release-14.2.0', exported: 'released 14.2.0\n' });
+
+            expect(result.status, result.stderr).toBe(0);
+            expect(result.stdout).toContain('Tag release-14.2.0 already holds');
+            expect(tip('release-14.2.0')).toBe(theirs);
         });
 
         it('leaves the default branch alone for a release older than the newest one tagged', () => {
@@ -525,7 +597,7 @@ describe('Sync the mirror', () => {
                     '#!/bin/sh',
                     `'${realGit}' "$@"`,
                     'status=$?',
-                    `if [ "$1" = push ] && [ "$4" = refs/tags/release-14.2.1 ]; then touch '${tagged}'; fi`,
+                    `if [ "$1" = push ]; then case " $* " in *' refs/tags/release-14.2.1 '*) touch '${tagged}';; esac; fi`,
                     `if [ "$1" = fetch ] && [ -e '${tagged}' ] && [ ! -e '${marker}' ]; then`,
                     `    touch '${marker}'`,
                     `    '${realGit}' --git-dir '${mirror}' update-ref refs/tags/release-14.3.0 ${newer}`,
