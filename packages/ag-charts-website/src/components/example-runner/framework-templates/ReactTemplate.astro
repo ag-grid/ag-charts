@@ -56,12 +56,7 @@ const {
         <Fragment set:html={headFragment} />
     </head>
     <body>
-        <main style="display: contents">
-            <h1 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">
-                {title}
-            </h1>
-            <div id="root"></div>
-        </main>
+        <div id="root"></div>
         {scriptFiles && <Scripts baseUrl={appLocation} files={scriptFiles} />}
         {!ignoreModuleLoader && (
             <ExampleModules
