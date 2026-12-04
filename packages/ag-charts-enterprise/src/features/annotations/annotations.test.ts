@@ -17,6 +17,7 @@ import {
     mouseUpAction,
     pressKey,
     releaseKey,
+    resizeChartContainer,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -1129,6 +1130,37 @@ describe('Annotations', () => {
             ]);
         });
 
+        it.each([
+            ['disabled without annotations', [], 'true'],
+            ['enabled with an annotation', [{ type: 'horizontal-line', value: 50 }], 'false'],
+        ] as const)(
+            'keeps the clear button %s through an update, without toggling it',
+            async (_, annotations, disabled) => {
+                const options = withAnnotations({
+                    enabled: true,
+                    toolbar: {
+                        buttons: [
+                            { icon: 'delete', value: 'clear', ariaLabel: 'Clear' },
+                            { icon: 'text-annotation', value: 'text-menu', tooltip: 'Add text' },
+                        ],
+                    },
+                });
+                await prepareChart({ annotations: [...annotations] }, options);
+                const clear = chartBody().querySelector('.ag-charts-shared-toolbar button[aria-label="Clear"]')!;
+                const toggles: MutationRecord[] = [];
+                const observer = new MutationObserver((records) => toggles.push(...records));
+                observer.observe(clear, { attributeFilter: ['aria-disabled'] });
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+
+                toggles.push(...observer.takeRecords());
+                observer.disconnect();
+                expect(toggles).toHaveLength(0);
+                expect(clear.getAttribute('aria-disabled')).toBe(disabled);
+            }
+        );
+
         it('keeps the options toolbar enabled when only the toolbar is disabled', async () => {
             await prepareChart();
 
@@ -2016,6 +2048,35 @@ describe('Annotations', () => {
                 'callout',
             ]);
             await compare();
+        });
+
+        it.each(families.slice(0, 4).map(({ annotation, at }) => [annotation.type, annotation, at] as const))(
+            'saves the text of a %s annotation being edited in place when the chart is resized',
+            async (type, annotation, at) => {
+                await prepareChart({ annotations: [annotation] });
+                const point = pointOn(...at);
+                await clickAt(point);
+                await clickAt(point); // starts editing the text in place
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                textArea.innerText = `Typed ${type}`;
+                textArea.dispatchEvent(new Event('input'));
+                await waitForChartStability(chart);
+
+                await resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 });
+
+                expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+                expect(chart.getState().annotations).toMatchObject([{ type, text: `Typed ${type}` }]);
+            }
+        );
+
+        it('leaves the text annotations unchanged when the chart is resized while none is being edited', async () => {
+            const annotations = families.slice(0, 4).map(({ annotation }) => annotation);
+            await prepareChart({ annotations });
+            const before = chart.getState().annotations;
+
+            await resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 });
+
+            expect(chart.getState().annotations).toEqual(before);
         });
 
         it('keeps cleared text as a draft while the dialog is open and deletes the annotation when it closes empty', async () => {

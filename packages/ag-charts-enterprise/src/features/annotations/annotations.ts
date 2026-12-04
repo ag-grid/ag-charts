@@ -1112,8 +1112,7 @@ export class Annotations extends AbstractModuleInstance {
         annotationManager?.updateData(annotationData.map(serialiseAnnotation) as AgAnnotation[]);
 
         const showAnnotations = this.showAnnotations();
-        this.toolbar.refreshButtonsEnabled(showAnnotations);
-        this.toolbar.toggleClearButtonEnabled(annotationData.length > 0 && showAnnotations);
+        this.toolbar.refreshButtonsEnabled(showAnnotations, annotationData.length > 0);
 
         annotations
             .update(annotationData ?? [], undefined, (datum) => datum.id)
@@ -1304,7 +1303,8 @@ export class Annotations extends AbstractModuleInstance {
 
     private onResize() {
         const textInputValue = this.textInput.getValue();
-        const bbox = this.textInput.getBBox();
+        // The text input is only read while it is open; measuring it otherwise forces a layout on every resize.
+        const bbox = textInputValue == null ? undefined : this.textInput.getBBox();
 
         this.state.transition('resize', { textInputValue, bbox });
     }
