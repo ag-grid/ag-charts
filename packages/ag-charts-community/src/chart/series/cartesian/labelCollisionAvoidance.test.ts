@@ -3333,6 +3333,17 @@ describe('label collision avoidance', () => {
                 expected: [40],
             },
             {
+                name: 'a label outside its bar still keeps clear of a longer bar beside it',
+                options: {
+                    data: groupedData.map(({ q, b }) => ({ q, a: b / 2, b, c: b, d: b })),
+                    series: horizontalBars(['a', 'b', 'c', 'd'], 5).map((series) => ({
+                        ...series,
+                        label: { ...series.label, placement: 'outside-end' },
+                    })),
+                },
+                expected: [0, 4, 4, 4],
+            },
+            {
                 name: 'a bar painted over the label still hides it',
                 options: { data: groupedData, series: horizontalBars(['a', 'b'], 5, { grouped: false }) },
                 expected: [0, 4],
