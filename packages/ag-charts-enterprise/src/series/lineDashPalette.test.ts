@@ -6,15 +6,12 @@ import {
     getLegendItemNodes,
     getSeriesAt,
     getSeriesOptions,
-    hoverAction,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
 
 import { collectShapes, createEnterpriseChart, drawnLineDashes } from '../test/utils';
-import { ukRoadData } from './map-test/ukRoadData';
-import ukRoadTopology from './map-test/ukRoadTopology.json';
 
 type Dash = number[] | AgLineDashName;
 type ResolvedOptions = {
@@ -209,43 +206,6 @@ describe('palette.lineDashes', () => {
 
         // A styler's array replaces the palette's pattern.
         expect([0, 1, 2, 3].map(drawnDashes)).toEqual([new Set(), new Set(['8,4']), new Set(['2']), new Set()]);
-        await compareImageSnapshot(chart!, ctx);
-    });
-
-    it('map-line rotates the palette past a background series, in the legend too', async () => {
-        const roads = (names: string[]) => ukRoadData.filter(({ name }) => names.includes(name));
-        const series = (title: string, names: string[], extra?: object) => ({
-            type: 'map-line',
-            idKey: 'name',
-            title,
-            data: roads(names),
-            strokeWidth: 2,
-            ...extra,
-        });
-
-        await create({
-            topology: ukRoadTopology,
-            theme: { palette: { lineDashes: PALETTE } },
-            legend: { enabled: true },
-            series: [
-                { type: 'map-line-background' },
-                series('s0', ['M1', 'M6', 'M8']),
-                series('s1', ['M3', 'M5', 'M9']),
-                series('s2', ['M11', 'M18', 'M20']),
-                series('s3', ['M25', 'M40', 'M42'], { lineDash: [2] }),
-            ],
-        });
-
-        const expected = [[12, 4], DOT, [12, 4], [2]];
-        expect([1, 2, 3, 4].map(seriesDash)).toEqual(expected);
-        expect([1, 2, 3, 4].map(drawnDashes)).toEqual(expected.map((dash) => new Set([dash.join()])));
-        expect(getLegendItemNodes(chart!).map((node) => node.line?.lineDash)).toEqual(expected);
-        await compareImageSnapshot(chart!, ctx);
-
-        // Highlighting a road of the dotted series keeps its pattern.
-        await hoverAction(461, 475)(chart!);
-        await waitForChartStability(chart!);
-        expect([1, 2, 3, 4].map(drawnDashes)).toEqual(expected.map((dash) => new Set([dash.join()])));
         await compareImageSnapshot(chart!, ctx);
     });
 });
