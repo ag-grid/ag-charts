@@ -1648,13 +1648,15 @@ interface FitLines {
     metrics: SegmentsLineMetrics[] | undefined;
     /** Whether the fit cut the text short. */
     clipped: boolean;
+    /** By line index, the whole text a line was ellipsised from for a narrower band, where it was. */
+    cuts: (string | undefined)[];
 }
 
 const EXPLICIT_BREAK = '\n';
 const EDGE_BREAK = '';
 // Reused by every wrapTextSegments call, which passes them down explicitly: one per group, one for the last run.
-const groupFitLines: FitLines = { breaks: [], metrics: undefined, clipped: false };
-const runFitLines: FitLines = { breaks: [], metrics: undefined, clipped: false };
+const groupFitLines: FitLines = { breaks: [], metrics: undefined, clipped: false, cuts: [] };
+const runFitLines: FitLines = { breaks: [], metrics: undefined, clipped: false, cuts: [] };
 const segmentWrapBreaks: string[] = [];
 const TRUNCATED_LINE_END = `${EllipsisChar}\n`;
 
@@ -1675,6 +1677,7 @@ function resetFitLines(lines: FitLines) {
     lines.breaks[0] = undefined;
     lines.metrics = undefined;
     lines.clipped = false;
+    lines.cuts.length = 0;
 }
 
 function breakFitLineAfterLast(lines: FitLines, result: MeasuredSegment[], font: FontOptions, kind: string) {
@@ -2569,6 +2572,8 @@ function wrapMeasuredSegments(textSegments: NormalisedContentSegment[], options:
             }
             const textMetrics = measurer.measureText(cleanLine);
             const subSegment = { ...segment, text: cleanLine, textMetrics };
+            const cut = cutRests[i];
+            if (cut != null) lines.cuts[lines.breaks.length - 1] = unguardTextEdges(cut);
             if (i === lastIndex) {
                 lineWidth += textMetrics.width;
                 if (brokeInTrailingWs) trailingWsLine = subSegment;
@@ -2708,7 +2713,7 @@ function trimToMeasuredFit(segments: MeasuredSegment[], options: WrapOptions, li
     for (let line = lineMaxWidths.length - 1; line >= 0; line--) {
         const refills = cutByHeight && line === lineMaxWidths.length - 1;
         const through = refills ? refillThrough(lineMetrics, line, lineMaxWidths[line], lines.breaks) : line;
-        const { before, row } = splitAtLine(segments, line, through, lines.breaks);
+        const { before, row } = splitAtLine(segments, line, through, lines);
         const ellipsised = ellipsiseRow(row, lineMaxWidths[line]);
         if (ellipsised != null) return trimToMeasuredFit([...before, ...ellipsised], options, lines);
     }
@@ -2748,12 +2753,7 @@ function rejoinsBreak(kind: string | undefined) {
  * The segments of the lines above `line` with their breaks, and those on `line` through `through` without
  * them, each break between those rejoined by the spaces it consumed.
  */
-function splitAtLine(
-    segments: MeasuredSegment[],
-    line: number,
-    through: number,
-    breaks: readonly (string | undefined)[]
-) {
+function splitAtLine(segments: MeasuredSegment[], line: number, through: number, lines: FitLines) {
     const before: MeasuredSegment[] = [];
     const row: MeasuredSegment[] = [];
     let current = 0;
@@ -2765,7 +2765,7 @@ function splitAtLine(
             startsLine = false;
             continue;
         }
-        current = splitSegmentAtLine(segment, current, startsLine, line, through, breaks, before, row);
+        current = splitSegmentAtLine(segment, current, startsLine, line, through, lines, before, row);
         startsLine = segment.text.endsWith('\n');
     }
     return { before, row };
@@ -2781,7 +2781,7 @@ function splitSegmentAtLine(
     startsLine: boolean,
     line: number,
     through: number,
-    breaks: readonly (string | undefined)[],
+    { breaks, cuts }: FitLines,
     before: MeasuredSegment[],
     row: MeasuredSegment[]
 ) {
@@ -2796,9 +2796,10 @@ function splitSegmentAtLine(
         } else if (part !== '') {
             // The spaces a rejoined break consumed open its line, so an ellipsis that drops the line drops them too.
             if (current > line && (i > 0 || startsLine)) text += breaks[current] ?? '';
-            // A line the wrap ellipsised for a narrower band ends the refill, its ellipsis redrawn once.
+            // A line the wrap ellipsised for a narrower band ends the refill with the whole text it was cut
+            // from, as the wider band may hold more of it, its ellipsis redrawn once.
             if (current > line && isTextTruncated(part)) {
-                text += part.slice(0, -EllipsisChar.length);
+                text += cuts[current] ?? part.slice(0, -EllipsisChar.length);
                 current = through + 1;
                 break;
             }
