@@ -1,4 +1,5 @@
 import {
+    AgChartInstance,
     AgChartOptions,
     AgCharts,
     AnimationModule,
@@ -35,8 +36,17 @@ const options: AgChartOptions = {
         },
         {
             type: 'map-marker',
-            title: 'Crimes',
-            legendItemName: 'Crimes',
+            title: 'Low Crime Areas',
+            legendItemName: 'Low Crime Areas',
+            data: data.filter((d) => d.count < 10),
+            latitudeKey: 'lat',
+            longitudeKey: 'lon',
+        },
+        {
+            type: 'map-marker',
+            title: 'High Crime Areas',
+            legendItemName: 'High Crime Areas',
+            data: data.filter((d) => d.count >= 10),
             latitudeKey: 'lat',
             longitudeKey: 'lon',
         },
@@ -52,4 +62,15 @@ const options: AgChartOptions = {
     ],
 };
 
-AgCharts.create(options);
+const chart: AgChartInstance = AgCharts.create(options);
+
+let labelsEnabled = true;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series = options.series?.map((series) =>
+        series.type === 'map-marker' ? { ...series, label: { enabled: labelsEnabled } } : series
+    ) as typeof options.series;
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

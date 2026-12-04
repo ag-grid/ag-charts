@@ -1,4 +1,4 @@
-import { AgCartesianChartOptions, AgCharts, LegendModule } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgChartInstance, AgCharts, LegendModule } from 'ag-charts-community';
 import { AreaSeriesModule, CategoryAxisModule, ModuleRegistry, NumberAxisModule } from 'ag-charts-community';
 
 import { getData } from './data';
@@ -36,4 +36,16 @@ const options: AgCartesianChartOptions = {
     ],
 };
 
-AgCharts.create(options);
+const chart: AgChartInstance = AgCharts.create(options);
+
+let labelsEnabled = false;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series = options.series?.map((series) => ({
+        ...series,
+        label: { enabled: labelsEnabled },
+    })) as typeof options.series;
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

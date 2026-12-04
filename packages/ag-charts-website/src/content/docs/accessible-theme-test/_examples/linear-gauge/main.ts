@@ -28,4 +28,14 @@ const options: AgLinearGaugeOptions = {
     ],
 };
 
-AgCharts.createGauge(options);
+const chart = AgCharts.createGauge(options);
+
+let labelsEnabled = true;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.label = { ...options.label, enabled: labelsEnabled };
+    options.scale = { ...options.scale, label: { ...options.scale?.label, enabled: labelsEnabled } };
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

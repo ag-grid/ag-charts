@@ -197,7 +197,7 @@ export default defineConfig({
                     /\.github.dev/,
                 ],
             },
-            allowedHosts: [new URL(PUBLIC_SITE_URL).hostname],
+            allowedHosts: PUBLIC_SITE_URL ? [new URL(PUBLIC_SITE_URL).hostname] : undefined,
             headers: {
                 // Content-Security-Policy is served per request by agDevCsp so
                 // example paths can get a different policy from ordinary pages.

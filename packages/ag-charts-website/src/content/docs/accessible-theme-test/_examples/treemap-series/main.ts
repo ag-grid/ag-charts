@@ -1,4 +1,5 @@
 import {
+    AgChartInstance,
     AgChartOptions,
     AgCharts,
     AnimationModule,
@@ -36,4 +37,17 @@ const options: AgChartOptions = {
     },
 };
 
-AgCharts.create(options);
+const chart: AgChartInstance = AgCharts.create(options);
+
+let labelsEnabled = true;
+
+function toggleLabels() {
+    labelsEnabled = !labelsEnabled;
+    options.series = options.series?.map((series) => ({
+        ...series,
+        group: { label: { enabled: labelsEnabled } },
+        tile: { label: { enabled: labelsEnabled } },
+    })) as typeof options.series;
+    chart.update(options);
+    document.getElementById('toggle-labels')?.setAttribute('aria-pressed', String(labelsEnabled));
+}

@@ -3,11 +3,35 @@ title: 'Keyboard Navigation'
 description: 'Use every part of a $framework chart with the keyboard: data items, legend, toolbars, menus, navigator, annotations and org charts.'
 ---
 
-AG Charts fully supports keyboard navigation as an element of accessibility, allowing interaction with chart elements and navigation through the displayed data without using a mouse.
+Every part of a chart can be used with the keyboard.
 
 ## Moving Around the Chart
 
-{% kbd "⇥ Tab" /%} moves focus between chart components, in this order:
+{% kbd "⇥ Tab" /%} moves focus between chart components, and the arrow keys move between the items in a component.
+
+{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
+
+This example logs a message to the console when a bar is clicked.
+
+```js format="snippet"
+{
+    listeners: {
+        seriesNodeClick: (e) => {
+            console.log(e.type, e.seriesId, e.datum[e.xKey], e.datum[e.yKey]);
+        },
+    },
+}
+```
+
+In this example:
+
+- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} to move into the chart, then again to move through its components.
+- Use the arrow keys to move between bars and between series.
+- Press {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} on a bar to trigger the click listener, which logs a message to the console.
+- Press {% kbd "Esc" /%} on a bar to hide its tooltip while focus stays on the bar. Moving to another bar shows its tooltip again.
+- Press {% kbd "⇥ Tab" /%} after the last component to move focus below the chart, and {% kbd "⇧ Shift"/%}+{% kbd "⇥ Tab" /%} to move back through the chart in reverse order.
+
+Components are focused in this order:
 
 - Title, Subtitle
 - Series
@@ -35,30 +59,6 @@ When [zoom](./zoom/) is enabled:
 - {% kbd "PgUp" /%}{% kbd "PgDown" /%} pan the chart backward or forward by one page, and focus the first data item in view.
 
 Data items are traversed in the order they are declared, which may not match the visual display. Sort your data in display order so focus moves through the chart as it appears.
-
-{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
-
-This example logs a message to the console when a bar is clicked.
-
-```js format="snippet"
-{
-    listeners: {
-        seriesNodeClick: (e) => {
-            console.log(e.type, e.seriesId, e.datum[e.xKey], e.datum[e.yKey]);
-        },
-    },
-}
-```
-
-In this example:
-
-- Focusing on the top input box and pressing TAB will move focus into the chart.
-- Pressing TAB will move focus through the chart components.
-- The arrow keys move focus around within the chart components as described above.
-- Pressing ENTER or SPACE when a bar is focused will trigger a click listener which logs a message to the console.
-- Pressing ESC when a bar is focused hides its tooltip while focus stays on the bar. Moving to another bar shows its tooltip again.
-- Pressing TAB after all the chart components will move focus to the element below the chart.
-- SHIFT+TAB will move focus into, around and out of the chart in reverse order.
 
 ## Toolbars and Menus
 
