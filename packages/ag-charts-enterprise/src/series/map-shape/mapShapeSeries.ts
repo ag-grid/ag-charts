@@ -60,6 +60,7 @@ import { MapZIndexMap } from '../map-util/mapZIndexMap';
 import { polygonMarkerCenter } from '../map-util/markerUtil';
 import { MercatorScale } from '../map-util/mercatorScale';
 import { preferredLabelCenter } from '../map-util/polygonLabelUtil';
+import { polygonCentroid } from '../map-util/polygonUtil';
 import { getTopologyShapeFillBBox } from '../map-util/shapeFillBBox';
 import { TopologySeries } from '../map-util/topologySeries';
 import type { ITopology } from '../map-util/topologyTypes';
@@ -153,9 +154,14 @@ interface LabelLayout {
     /** Centre of the widest rect with the single-line text's own aspect ratio. */
     x: number;
     y: number;
+    /** The shape's centroid, which the label is anchored on instead when the shape holds it. */
+    centroid: Position | undefined;
 }
 
 /** What one render's label fitting shares across every shape. */
+// A centroid as an empty box, to ask an outline whether it holds the point.
+const centroidBox = { x: 0, y: 0, width: 0, height: 0 };
+
 interface LabelFitting {
     fit: LabelFit;
     font: FontOptions;
@@ -417,7 +423,8 @@ export class MapShapeSeries
         if (labelPlacement == null) return;
 
         const { x, y } = labelPlacement;
-        return { geometry, labelText, aspectRatio, fixedPolygon, x, y };
+        const centroid = polygonCentroid(fixedPolygon[0]);
+        return { geometry, labelText, aspectRatio, fixedPolygon, x, y, centroid };
     }
 
     private resolveColumn<T>(
@@ -561,7 +568,8 @@ export class MapShapeSeries
         let outlineCount = 0;
         for (const target of labelTargets) {
             const text = target.layout.labelText;
-            const [x, y] = scale.convert(fixedScale.invert([target.layout.x, target.layout.y]));
+            const outline = this.labelOutlines.at(outlineCount++).set(target.polygon);
+            const [x, y] = this.labelAnchor(target.layout, outline);
             const measured = measureLabelText(text, font);
             const width = measured.width + padding.left + padding.right;
             const height = measured.height + padding.top + padding.bottom;
@@ -572,7 +580,6 @@ export class MapShapeSeries
                 clearance.x - Math.max(padding.left, padding.right),
                 clearance.y - Math.max(padding.top, padding.bottom)
             );
-            const outline = this.labelOutlines.at(outlineCount++).set(target.polygon);
             data.push({
                 point: { x, y, size: 0 },
                 label: { text, width, height },
@@ -597,6 +604,21 @@ export class MapShapeSeries
 
     // The outline each shape's label is fitted to, one per label target of the current solve.
     private readonly labelOutlines = new ItemOutlines(() => new PolygonOutline());
+
+    /**
+     * Where a shape's label is anchored: its centroid where the shape holds it, so the label sits as near the
+     * middle as it fits, else the centre of the widest rect for its text.
+     */
+    private labelAnchor({ x, y, centroid }: LabelLayout, outline: PolygonOutline): Position {
+        const { scale } = this;
+        if (centroid != null) {
+            const at = scale!.convert(fixedScale.invert(centroid));
+            centroidBox.x = at[0];
+            centroidBox.y = at[1];
+            if (outline.contains(centroidBox, 0)) return at;
+        }
+        return scale!.convert(fixedScale.invert([x, y]));
+    }
 
     /** The clearance `target`'s label keeps from its shape's edge at rest; the series' unless a styler restyles shapes. */
     private labelItemClearance(
