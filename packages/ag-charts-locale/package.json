@@ -1,6 +1,6 @@
 {
   "name": "ag-charts-locale",
-  "version": "15.0.0-beta.20261205",
+  "version": "15.0.0-beta.20261205.855",
   "sideEffects": false,
   "main": "./dist/package/main.cjs.js",
   "types": "./dist/types/src/main.d.ts",
