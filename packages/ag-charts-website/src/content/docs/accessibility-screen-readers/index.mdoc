@@ -3,31 +3,38 @@ title: 'Screen Readers'
 description: 'How $framework charts work with screen readers: what is announced, how to customise ARIA labels and how to announce chart updates.'
 ---
 
-Users who are visually impaired will typically require the assistance of a screen reader to interpret and interact with web-based applications.
+Screen readers read web content aloud for users who are blind or visually impaired. AG Charts gives each part of the chart a name and description that screen readers announce as the user moves through it.
 
-Screen readers for Windows include
-{% link href="https://www.nvaccess.org/download/" isExternal=true %}NVDA{% /link %},
-{% link href="https://support.freedomscientific.com/Downloads/JAWS" isExternal=true %}JAWS{% /link %},
-{% link href="https://support.microsoft.com/en-us/windows/complete-guide-to-narrator-e4397a0d-ef4f-b386-d8ae-c172f109bdb1" isExternal=true %}Windows Narrator{% /link %},
-and Mac users have the built-in {% link href="https://support.apple.com/en-gb/guide/voiceover/welcome/10" isExternal=true %}VoiceOver{% /link %} screen reader.
-Our accessibility testing has focused on these screen readers.
+We test with the main screen readers for Windows and Mac:
+
+- {% link href="https://www.nvaccess.org/download/" isExternal=true %}NVDA{% /link %} (Windows)
+- {% link href="https://support.freedomscientific.com/Downloads/JAWS" isExternal=true %}JAWS{% /link %} (Windows)
+- {% link href="https://support.microsoft.com/en-us/windows/complete-guide-to-narrator-e4397a0d-ef4f-b386-d8ae-c172f109bdb1" isExternal=true %}Windows Narrator{% /link %} (Windows)
+- {% link href="https://support.apple.com/en-gb/guide/voiceover/welcome/10" isExternal=true %}VoiceOver{% /link %} (Mac)
 
 ## What Is Announced
 
-AG Charts generates announcements for screen readers via a standards-based accessibility implementation based on the currently focused chart element. Screen readers follow keyboard focus, so a user moves through the chart with the keys described in [Keyboard Navigation](./accessibility-keyboard-navigation/).
+Screen readers follow keyboard focus. The user moves through the chart with the keys described in [Keyboard Navigation](./accessibility-keyboard-navigation/), and the screen reader announces each element as it takes focus.
 
-- The chart is announced with a name built from its title and number of series, such as "chart, Fuel Expenditure by Quarter, 3 series".
-- The subtitle and footnote are announced as the chart's description.
-- Each data item, legend item and control has its own name, such as "Diesel, Legend item 2 of 3".
-- Instructions are announced where they are needed, such as "Press Space or Enter to toggle visibility" on a legend item.
-- The focus outline shows for keyboard focus but not for mouse clicks.
-- All announcement text can be translated or replaced. See [Localisation](./localisation/).
+| Element     | Announced as                                          | Example                                        |
+| ----------- | ----------------------------------------------------- | ---------------------------------------------- |
+| Chart       | Its name, built from the title and number of series   | "chart, Fuel Expenditure by Quarter, 3 series" |
+| Chart       | Its description, built from the subtitle and footnote |                                                |
+| Data item   | The text of its tooltip                               |                                                |
+| Legend item | Its label and position                                | "Diesel, Legend item 2 of 3"                   |
+| Control     | Its name, such as a toolbar button's label            | "Zoom in"                                      |
 
-## Customising ARIA Labels
+Instructions are added where they are needed, such as "Press Space or Enter to toggle visibility" on a legend item.
+
+All announcement text can be translated or replaced. See [Localisation](./localisation/).
+
+## Chart Name and Description
 
 ### Chart Name
 
-Set `ariaLabel` to replace the name the chart builds from its title.
+The chart's name is the first thing a screen reader announces when focus enters the chart. By default it is built from the title and the number of series.
+
+Set `ariaLabel` to give the chart a different name.
 
 ```js format="snippet"
 {
@@ -35,12 +42,36 @@ Set `ariaLabel` to replace the name the chart builds from its title.
 }
 ```
 
-- Screen readers announce this name when focus enters the chart, in place of the name built from the title.
-- The subtitle and footnote are still announced as the chart's description.
+- The `ariaLabel` replaces the whole generated name, including the number of series.
+- Use it when the title is missing or does not describe the chart on its own.
+
+### Chart Description
+
+The subtitle and footnote are announced as the chart's description, after its name. They are announced whether or not `ariaLabel` is set.
+
+```js format="snippet"
+{
+    title: { text: 'Fuel Expenditure by Quarter' },
+    subtitle: { text: 'Petrol, diesel and electric vehicles' },
+    footnote: { text: 'Source: Fleet Operations' },
+}
+```
+
+- A screen reader announces the name "chart, Fuel Expenditure by Quarter, 3 series", then the subtitle and footnote.
+
+## Data Items
+
+Each data item is announced with the text of its tooltip. Customise the tooltip content to change what is announced. See [Tooltips](./tooltips/).
+
+Data items are announced even when the tooltip is disabled.
+
+## Labelling Controls
+
+Controls such as toolbar buttons and legend items have default names. Give a control a name when it has none, or when the default does not fit your chart.
 
 ### Toolbar Buttons
 
-Set `ariaLabel` on a toolbar button that shows only an icon.
+A toolbar button that shows only an icon needs a name for screen readers. Set `ariaLabel` on the button.
 
 ```js format="snippet"
 {
@@ -55,16 +86,18 @@ Set `ariaLabel` on a toolbar button that shows only an icon.
 }
 ```
 
-- Toolbar buttons take their name from `ariaLabel`, then `tooltip`, then `label`.
-- The zoom buttons in this snippet show only an icon. Their `ariaLabel` overrides the default names, 'Zoom in' and 'Zoom out'.
+- A toolbar button takes its name from `ariaLabel`, then `tooltip`, then `label`.
+- These zoom buttons show only an icon, so `ariaLabel` gives them their names.
 
 {% note %}
-Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it. The chart logs a warning for any range or annotation toolbar button that has none of these.
+Give every custom toolbar button an `ariaLabel`, `tooltip` or `label`, or screen readers cannot name it.
 {% /note %}
 
-### Axis Tick Labels {% enterpriseIcon /%}
+### Axis Tick Labels
 
-Set `ariaLabel` on an axis to name its tick labels.
+An axis with a `click` listener, or a chart with an `axisClick` listener, adds the axis tick labels to keyboard navigation. See [Events](./events/#axisclick-and-axisdoubleclick-).
+
+Screen readers announce the axis name when focus enters its tick labels. Set `ariaLabel` on the axis to name it.
 
 ```js format="snippet"
 {
@@ -77,23 +110,21 @@ Set `ariaLabel` on an axis to name its tick labels.
                 click: (event) => console.log('[x axis click]', event),
             },
         },
-        // ...
+        // ... other axes
     },
 }
 ```
 
-- An axis with a `click` listener, or a chart with an `axisClick` listener, adds the axis tick labels to keyboard navigation. See [Events](./events/#axisclick-and-axisdoubleclick-).
-- Screen readers announce the axis name when focus enters its tick labels.
 - The tick labels take their name from `ariaLabel`, then the axis title text.
-- An axis with no `ariaLabel` and no title has no name, so give such an axis an `ariaLabel`.
+- Give an axis with no title an `ariaLabel`, or its tick labels have no name.
 
 ## Announcing Updates
 
-The chart announces loading and no-data messages. It does not announce data updates, since several charts on one page would interrupt each other. When your application changes the chart, including streaming data into it, announce the change from your application.
+The chart announces its loading and no-data messages. It does not announce data updates, since several charts on one page would interrupt each other.
+
+When your application changes the chart, including streaming data into it, announce the change from your application. Write a message to an `aria-live` region from a chart event, such as `seriesVisibilityChange`, `selectionChange` or `zoom`.
 
 {% chartExampleRunner title="Announcing Updates" name="live-announcements" type="generated" /%}
-
-Write a message to an `aria-live` region from a chart event, such as `seriesVisibilityChange`, `selectionChange` or `zoom`.
 
 ```js format="snippet"
 {
@@ -116,7 +147,7 @@ In this example:
 
 ## Large Datasets
 
-Screen readers explore the chart one data point at a time. For large datasets, consider also providing the data as a table.
+Screen readers explore the chart one data item at a time. For large datasets, consider also providing the data as a table.
 
 ## API Reference
 
