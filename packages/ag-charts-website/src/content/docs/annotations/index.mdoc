@@ -58,6 +58,33 @@ In the above example:
 - Only the Text Annotations and Delete button are available.
 - The order of these is switched.
 
+## Action Buttons
+
+Selecting an annotation shows an options toolbar for editing its colour, style and settings.
+
+Set `optionsToolbar.showActionButtons: true` to add 'Apply' and 'Cancel' buttons to the colour picker and settings dialogue opened from it.
+
+{% chartExampleRunner title="Annotations Action Buttons" name="annotations-action-buttons" type="generated" /%}
+
+```js format="snippet"
+{
+    annotations: {
+        enabled: true,
+        optionsToolbar: {
+            showActionButtons: true,
+        },
+    },
+}
+```
+
+In this example:
+
+- Click the horizontal line, then open the colour picker from the options toolbar to see the 'Apply' and 'Cancel' buttons.
+- Use the "Hide Action Buttons" button to remove them. Changes then apply as they are made, and clicking away will close the colour picker and settings dialogue.
+- {% kbd "↵ Enter" /%} always applies and {% kbd "Esc" /%} always cancels, whether the buttons are shown or not.
+
+See the [API Reference](#api-reference) for the available options.
+
 ## Magnet
 
 The magnet snaps the points of a drawing to the nearest data point as it is created or dragged.
