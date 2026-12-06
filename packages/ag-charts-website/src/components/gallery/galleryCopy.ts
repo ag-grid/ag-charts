@@ -123,7 +123,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Line Chart With Labels Example',
         description:
             'A line chart built with AG Charts comparing several series over time, labelling only the first and last point of each line so the endpoints read without a tooltip. Explore the live example.',
-        intro: 'This example shows a [line chart](/r/line-series/) built with AG Charts, comparing several series over time with [smooth interpolation](/r/line-series/#interpolation). [Series labels](/r/series-labels/#styling) are enabled but a formatter [hides all but the first and last point of each line](/r/series-labels/#hiding-labels), so start and end values read directly off the chart, and a [cross line](/r/axes-cross-lines/#adding-cross-lines) marks a reference value.',
+        intro: 'This example shows a [line chart](/r/line-series/) built with AG Charts, comparing several series over time with [smooth interpolation](/r/line-series/#interpolation). [Series labels](/r/series-labels/#styling) are enabled but a formatter [hides all but the first and last point of each line](/r/series-labels/#collision-avoidance), so start and end values read directly off the chart, and a [cross line](/r/axes-cross-lines/#adding-cross-lines) marks a reference value.',
     },
 
     // ── Area ─────────────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Area Chart With Labels Example',
         description:
             'An area chart built with AG Charts showing a cumulative total over time, with a three-stop gradient fill and series labels shown only at chosen milestone points. Explore the live example.',
-        intro: 'This example shows an [area chart](/r/area-series/) built with AG Charts, tracking a growing total over time. A [three-stop gradient fill](/r/fills-strokes/#gradients) fades the area from the axis upwards, and [series labels](/r/series-labels/#styling) are enabled with a formatter that [prints a value only at chosen milestone points](/r/series-labels/#hiding-labels) rather than at every one.',
+        intro: 'This example shows an [area chart](/r/area-series/) built with AG Charts, tracking a growing total over time. A [three-stop gradient fill](/r/fills-strokes/#gradients) fades the area from the axis upwards, and [series labels](/r/series-labels/#styling) are enabled with a formatter that [prints a value only at chosen milestone points](/r/series-labels/#collision-avoidance) rather than at every one.',
     },
     'stacked-area': {
         title: 'Stacked Area Chart Example - JavaScript Data Visualization | AG Charts',

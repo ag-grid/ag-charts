@@ -7,7 +7,7 @@ AG Charts accepts standard CSS colour strings, CSS variables, and theme paramete
 
 ## Colour Formats
 
-Any colour string accepted by CSS can be used wherever a colour is set, including series fills, strokes, text colours, and theme parameters.
+Hex, `rgb()`, `hsl()`, `oklch()` and named CSS colours can be used wherever a colour is set, including series fills, strokes, text colours, and theme parameters.
 
 {% chartExampleRunner title="Colour Formats" name="colour-formats" type="generated" /%}
 
@@ -17,6 +17,7 @@ Any colour string accepted by CSS can be used wherever a colour is set, includin
 | rgb / rgba   | `'rgb(72, 120, 208)'`, `'rgba(72, 120, 208, 0.8)'`                                                      |
 | hsl / hsla   | `'hsl(145, 63%, 42%)'`, `'hsl(145 63% 42% / 0.8)'`                                                      |
 | Named colour | `'mediumpurple'` (any [CSS named colour](https://developer.mozilla.org/en-US/docs/Web/CSS/named-color)) |
+| oklch        | `'oklch(0.6 0.15 250)'`                                                                                 |
 
 ## CSS Variables
 

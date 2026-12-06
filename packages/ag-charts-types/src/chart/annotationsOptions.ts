@@ -154,13 +154,17 @@ export interface AgQuickMeasurerAnnotationDirectionStyles extends FillOptions, S
 
 /**
  * How close the pointer must be to a value of a datum for annotation points to snap to it.
- * - A number is the distance in pixels, from a value of a datum at its position, within which points snap to it.
+ * - A number in pixels, from a value of a datum at its position, within which points snap to it.
  * - `'nearest'` always snaps to the nearest value, from any distance.
  */
 export type AgAnnotationMagnetRange = 'nearest' | PixelSize;
 
 export interface AgAnnotationMagnet extends Toggleable {
-    /** The range within which annotation points snap to the position and values of the nearest datum, such as the open, high, low and close of a candlestick. Holding Ctrl or Cmd while drawing or dragging inverts whether the magnet is enabled. Default: `20` */
+    /**
+     * The range at which annotation points snap to the nearest datum value. Holding Ctrl or Cmd inverts whether the magnet is enabled.
+     *
+     * Default: `20`
+     */
     range?: AgAnnotationMagnetRange;
 }
 
@@ -467,10 +471,7 @@ export interface AgAnnotationAxisLabelStyles extends FillOptions, StrokeOptions,
     /** Apply rounded corners to the axis label container. */
     cornerRadius?: PixelSize;
     /**
-     * Padding between the axis label text and the edge of its container. A number applies uniform
-     * padding to all sides; an object sets each side individually. The position of the label text
-     * itself is unaffected — increasing the padding on one side extends the container on that side,
-     * so padding on the side facing the axis extends the container towards the axis line.
+     * Padding between the axis label text and the edge of its container. A number applies uniform padding; an object sets each side.
      *
      * Default: `{ top: 4, right: 8, bottom: 4, left: 8 }`
      */
