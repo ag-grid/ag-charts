@@ -510,7 +510,7 @@
     },
     {
         "group": {
-            "name": "Interactivity"
+            "name": "Accessibility"
         },
         "items": [
             {
@@ -522,6 +522,40 @@
                 "enterprise": true,
                 "chartsGrid": true
             },
+            {
+                "label": {
+                    "name": "Keyboard Navigation",
+                    "link": "charts:./accessibility-keyboard-navigation/"
+                },
+                "community": true,
+                "enterprise": true,
+                "chartsGrid": true
+            },
+            {
+                "label": {
+                    "name": "Accessible Themes",
+                    "link": "charts:./accessibility-themes/"
+                },
+                "community": true,
+                "enterprise": true,
+                "chartsGrid": true
+            },
+            {
+                "label": {
+                    "name": "Screen Readers",
+                    "link": "charts:./accessibility-screen-readers/"
+                },
+                "community": true,
+                "enterprise": true,
+                "chartsGrid": true
+            }
+        ]
+    },
+    {
+        "group": {
+            "name": "Interactivity"
+        },
+        "items": [
             {
                 "label": {
                     "name": "Localisation",
