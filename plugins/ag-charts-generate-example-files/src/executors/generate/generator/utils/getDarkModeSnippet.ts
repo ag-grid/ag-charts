@@ -65,8 +65,11 @@ const canResolveVars = (container) =>
     container != null &&
     getComputedStyle(container).getPropertyValue('--ag-example-chart-background-color').trim() !== '';
 
+const getFinancialTheme = (theme) => (theme.startsWith('ag-opal-financial') ? 'ag-opal-financial' : 'ag-financial');
+
 const getDarkmodeTheme = (theme = 'ag-default', preset) => {
-    const baseTheme = preset === 'price-volume' || preset === 'volume-profile' ? 'ag-financial' : theme.replace(/-dark$/, '');
+    const isFinancialPreset = preset === 'price-volume' || preset === 'volume-profile';
+    const baseTheme = isFinancialPreset ? getFinancialTheme(theme) : theme.replace(/-dark$/, '');
     return isDarkmode() ? baseTheme + '-dark' : baseTheme;
 };
 
