@@ -533,7 +533,7 @@
             },
             {
                 "label": {
-                    "name": "Accessible Themes",
+                    "name": "Opal Theme",
                     "link": "charts:./accessible-theme/"
                 },
                 "community": true,
