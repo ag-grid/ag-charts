@@ -70,6 +70,7 @@ This release includes the following breaking changes:
 - Shadow `color` is removed. Use `fill` instead.
 - Background region `label.position` is removed. Use `label.placement` instead with the same values.
 - Funnel and Cone Funnel series `stageLabel.avoidCollisions` and `stageLabel.minSpacing` have been removed. Use `stageLabel.collision.alwaysShow` and `stageLabel.collision.threshold` instead.
+- Sunburst and Map Shape series `padding`, and Treemap series `tile.padding`, have been renamed to `itemPadding` and `tile.itemPadding`.
 
 ### Axis Labels
 
@@ -102,7 +103,7 @@ This release includes the following behaviour changes:
 - The default value of `crossAt.titlePlacement` has changed from `'crossing'` to `'edge'`.
 - The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` for most charts with 2 or 3 series, to `'single'` for every chart.
 - The default value of `crosshair.enabled` on number, log, time, unit-time and ordinal-time axes has changed from `true` to `false`. Crosshairs are still enabled by default for Candlestick, OHLC and HLC series, and in Financial Charts.
-- The default value of series `label.padding` has changed from `10` to `8` for Range Area series, and from `6` to `8` for Range Bar and Waterfall series.
+- The default values of series `label.spacing` and `label.padding` have changed from `10` to `8` for Range Area series, and from `6` to `8` for Range Bar and Waterfall series.
 - Heatmap, Map Shape, Map Marker and Map Line series using a `colorKey` will default to use the `colorScaleFills` palette instead of the `fills` one.
 - In the `-dark` themes, the default shadow is now opaque black instead of 50% black. Set `shadow.fillOpacity` to `0.5` to restore it.
 - The `cardShadow` theme parameter no longer defaults to `popupShadow`. Set `cardShadow` explicitly to keep cards matching a custom `popupShadow`.
@@ -166,7 +167,7 @@ This release includes the following behaviour changes:
 ### Series Highlighting
 
 - The hovered item now glows by default on most series. Set `highlight.highlightedItem.glow.enabled` to `false` on a series to turn it off.
-- Unhighlighted items no longer dim (previously 0.6 or 0.2). Set highlight.unhighlightedItem.opacity to restore the previous values.
+- Unhighlighted items no longer dim for most series (previously 0.6 or 0.2). Set highlight.unhighlightedItem.opacity to restore the previous values.
 - Unhighlighted series now dim to 0.5 (0.3 for marker series such as line and scatter) instead of 0.2. Set highlight.unhighlightedSeries.opacity to restore the previous value.
 - A selected item now stays at full opacity while another item is hovered.
 - Unselected items and series now dim to 0.5 (0.3 for marker series) instead of 0.6 and 0.2. Set selection.unselectedItem.opacity and selection.unselectedSeries.opacity to restore the previous values.
