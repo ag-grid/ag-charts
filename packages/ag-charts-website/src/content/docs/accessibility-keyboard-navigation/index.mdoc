@@ -3,21 +3,33 @@ title: 'Keyboard Navigation'
 description: 'Use every part of a $framework chart with the keyboard: data items, legend, toolbars, menus, navigator, annotations and org charts.'
 ---
 
-AG Charts fully supports keyboard navigation as an element of accessibility, allowing interaction with chart elements and navigation through the displayed data without using a mouse.
+Every part of a chart can be used with the keyboard. Keyboard navigation is enabled automatically, so no configuration is needed.
 
 ## Moving Around the Chart
 
-{% kbd "⇥ Tab" /%} moves focus between chart components, in this order:
+{% kbd "⇥ Tab" /%} moves focus between chart components, and the arrow keys move between the items in a component.
+
+{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
+
+In this example:
+
+- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} to move into the chart, then again to move through its components.
+- Use the arrow keys to move between bars and between series.
+- Press {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} on a bar to trigger the click listener, which logs a message to the console.
+- Press {% kbd "Esc" /%} on a bar to hide its tooltip while focus stays on the bar. Moving to another bar shows its tooltip again.
+- Press {% kbd "⇥ Tab" /%} after the last component to move focus below the chart, and {% kbd "⇧ Shift"/%}+{% kbd "⇥ Tab" /%} to move back through the chart in reverse order.
+
+Components are focused in this order:
 
 - Title, Subtitle
 - Series
-- Annotations
-- Footnote
-- Cross lines
-- Legend
-- Legend pagination control
-- Toolbars and Buttons
-- Navigator
+- [Annotations](./annotations/)
+- [Footnote](./layout/#footnote)
+- [Cross lines](./axes-cross-lines/)
+- [Legend](./legend/)
+- [Legend pagination control](./legend/#pagination)
+- Toolbars and buttons, such as the [zoom buttons](./zoom/#buttons) and the [Financial Charts toolbar](./financial-charts-toolbar/)
+- [Navigator](./navigator/)
 
 Captions and cross lines are only included when they have a `click` listener, set on the item itself or at a higher level. See [Events](./events/).
 
@@ -26,6 +38,48 @@ Within a component:
 - {% kbd "←" /%}{% kbd "→" /%} moves focus between items in a series, between legend items, or between cross lines.
 - {% kbd "↑" /%}{% kbd "↓" /%} moves focus between series in a chart.
 - {% kbd "Home" /%}{% kbd "End" /%} jumps to the first or last data item.
+
+### Series Focus Order
+
+Focus moves between series in the order they are declared. Use the `focusIndex` series property to change this order.
+
+```js format="snippet"
+{
+    series: [
+        { type: 'bar', xKey: 'month', yKey: 'volume' },
+        { type: 'line', xKey: 'month', yKey: 'price', focusIndex: 0 },
+    ],
+}
+```
+
+- The line series is focused first, even though the bar series is declared first.
+- Series with a lower `focusIndex` are focused first. Only the relative order matters, so values do not need to be consecutive.
+- Series without a `focusIndex` are focused after those with one, in the order they are declared.
+- Series with the same `focusIndex` are focused in the order they are declared.
+
+### Initial Focus
+
+Use `keyboard.initialFocus` to choose which data item receives focus when keyboard navigation first enters the chart. The default is `'data-start'`.
+
+```js format="snippet"
+{
+    keyboard: {
+        initialFocus: 'viewport-start',
+    },
+}
+```
+
+- `'data-start'` and `'data-end'` focus the first or last item in the full dataset.
+- `'viewport-start'` and `'viewport-end'` focus the first or last item in the initial visible zoom range.
+
+### Data Order
+
+Data items are traversed in the order they are declared, which may not match the visual display. Sort your data in display order so focus moves through the chart as it appears.
+
+## Actions and Interactivity
+
+With a data item or legend item focused:
+
 - {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} toggles legend items and triggers any click listeners for the focused item.
 - {% kbd "Esc" /%} hides the [tooltip](./tooltips/) for the focused data item without moving focus. Moving focus to another item shows its tooltip again.
 
@@ -33,58 +87,30 @@ When [zoom](./zoom/) is enabled:
 
 - {% kbd "+" /%} and {% kbd "-" /%} zoom in and out.
 - {% kbd "PgUp" /%}{% kbd "PgDown" /%} pan the chart backward or forward by one page, and focus the first data item in view.
+- {% kbd "Home" /%}{% kbd "End" /%} pan to the start or end of the data, and focus the first or last data item.
 
-Data items are traversed in the order they are declared, which may not match the visual display. Sort your data in display order so focus moves through the chart as it appears.
-
-{% chartExampleRunner title="Keyboard Navigation" name="keyboard-navigation" type="generated" /%}
-
-This example logs a message to the console when a bar is clicked.
-
-```js format="snippet"
-{
-    listeners: {
-        seriesNodeClick: (e) => {
-            console.log(e.type, e.seriesId, e.datum[e.xKey], e.datum[e.yKey]);
-        },
-    },
-}
-```
-
-In this example:
-
-- Focusing on the top input box and pressing TAB will move focus into the chart.
-- Pressing TAB will move focus through the chart components.
-- The arrow keys move focus around within the chart components as described above.
-- Pressing ENTER or SPACE when a bar is focused will trigger a click listener which logs a message to the console.
-- Pressing ESC when a bar is focused hides its tooltip while focus stays on the bar. Moving to another bar shows its tooltip again.
-- Pressing TAB after all the chart components will move focus to the element below the chart.
-- SHIFT+TAB will move focus into, around and out of the chart in reverse order.
-
-## Toolbars and Menus
+### Toolbars and Menus
 
 - The arrow keys move between the buttons in a toolbar, and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} presses the focused button.
 - {% kbd "→" /%} opens the menu of a toolbar button that has one.
 - In a menu, {% kbd "↑" /%}{% kbd "↓" /%} move between items and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} chooses one. {% kbd "→" /%} opens a submenu, and {% kbd "←" /%} or {% kbd "Esc" /%} closes it.
-- In Windows, {% kbd "⇧ Shift"/%}+{% kbd "F10"/%} or {% kbd "≡ Menu"/%} opens the [context menu](./context-menu/). On Mac this is done with {% kbd "⌃⌥⇧ M" /%} when Voiceover is enabled.
+- On Windows, {% kbd "⇧ Shift"/%}+{% kbd "F10"/%} or {% kbd "≡ Menu"/%} opens the [context menu](./context-menu/). On Mac this is done with {% kbd "⌃⌥⇧ M" /%} when VoiceOver is enabled.
 - {% kbd "Esc" /%} closes an open context menu or settings popup.
 
-## Navigator and Scrollbar
+### Navigator and Scrollbar
 
 - In the [navigator](./navigator/), {% kbd "↑" /%}{% kbd "↓" /%} move between the start handle, the range and the end handle, and {% kbd "←" /%}{% kbd "→" /%} move the focused part.
 - On a [scrollbar](./scrollbar/), the arrow keys along its direction move it.
 
-## Data Selection
+### Data Selection
 
-- {% kbd "^ Ctrl"/%}+{% kbd "↵ Enter" /%} or {% kbd "⌘ Cmd"/%}+{% kbd "↵ Enter" /%} adds the focused item to the [selection](./selection/), or removes it, without clearing the other selected items.
-- {% kbd "Esc" /%} cancels a drag selection in progress.
+- {% kbd "^ Ctrl"/%}+{% kbd "↵ Enter" /%} adds the focused item to the [selection](./selection/), or removes it, without clearing the other selected items.
 
 ## Org Chart
 
 In an [Org Chart](./org-chart/), the arrow keys follow the hierarchy.
 
 {% chartExampleRunner title="Org Chart Keyboard Navigation" name="keyboard-org-chart" type="generated" /%}
-
-No configuration is needed to navigate an Org Chart with the keyboard.
 
 ```js format="snippet"
 {
@@ -120,82 +146,40 @@ With a node focused:
 
 ## Annotations
 
-Drawings and annotations can be created and edited without a pointer.
+[Drawings and annotations](./annotations/) can be created and edited without a pointer.
 
 {% chartExampleRunner title="Annotations Keyboard Navigation" name="keyboard-annotations" type="generated" /%}
 
-Enable [annotations](./annotations/) to show the annotations toolbar.
+Set `optionsToolbar.showActionButtons` to add 'Apply' and 'Cancel' buttons to the colour picker.
 
 ```js format="snippet"
 {
     annotations: {
         enabled: true,
+        optionsToolbar: {
+            showActionButtons: true,
+        },
     },
 }
 ```
 
 In this example:
 
-- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} until focus reaches the annotations toolbar.
-- Press {% kbd "↵ Enter" /%} on a toolbar button to open its menu, then choose a tool with the arrow keys and {% kbd "↵ Enter" /%} to create an annotation in the centre of the chart. Use the arrow keys to move it.
-- Press {% kbd "↵ Enter" /%} to finish moving it, which moves focus to the annotation's toolbar.
-- Use the arrow keys to move to 'Delete' on the annotation's toolbar and press {% kbd "↵ Enter" /%} to remove it, then press {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} to bring it back.
+- Focus the input box above the chart and press {% kbd "⇥ Tab" /%} twice to focus the horizontal line at 72.
+- Press {% kbd "↵ Enter" /%} to open the annotation's toolbar, with focus on 'Line Color'.
+- Press {% kbd "↵ Enter" /%} again to open the colour picker. Use the arrow keys to change the colour and {% kbd "⇥ Tab" /%} to reach the other controls. Press {% kbd "↵ Enter" /%} or 'Apply' to keep the colour, or {% kbd "Esc" /%} or 'Cancel' to discard it.
+- Press {% kbd "⇥ Tab" /%} until focus reaches the annotations toolbar. Press {% kbd "↵ Enter" /%} on a toolbar button to open its menu, then choose a tool with the arrow keys and {% kbd "↵ Enter" /%} to create an annotation in the centre of the chart. Use the arrow keys to move it, and {% kbd "↵ Enter" /%} to finish.
 
 To create a drawing or annotation:
 
 1. Use {% kbd "⇥ Tab" /%} to move to the toolbar, then {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to press a tool's button. Where a button opens a menu, use {% kbd "↑" /%} {% kbd "↓" /%} and {% kbd "↵ Enter" /%} or {% kbd "␣ Space" /%} to choose a tool from it.
 2. The drawing or annotation is created in the centre of the chart straight away. It is selected and focus moves to the chart, so the arrow keys move it. Text annotations open their text input instead.
 
-With a drawing or annotation selected:
-
-- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) move it by 1 pixel. Hold {% kbd "⇧ Shift"/%} to move by 10 pixels.
-- {% kbd "↵ Enter" /%} finishes moving it and moves focus to its toolbar.
-- {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} deletes it.
-- {% kbd "^ Ctrl"/%}+{% kbd "C"/%} copies it, {% kbd "^ Ctrl"/%}+{% kbd "X"/%} cuts it, and {% kbd "^ Ctrl"/%}+{% kbd "V"/%} pastes the copy.
-- {% kbd "Esc" /%} deselects it, or cancels a drawing in progress.
+{% kbd "Esc" /%} deselects a drawing or annotation, or cancels a drawing in progress.
 
 In a text annotation's text input, {% kbd "↵ Enter" /%} saves the text, {% kbd "⇧ Shift"/%}+{% kbd "↵ Enter" /%} starts a new line and {% kbd "Esc" /%} cancels.
 
-At any time:
-
-- {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} undoes the last drawing or annotation action, and {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} redoes it.
-- Holding {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle snaps it to the nearest 45° angle.
-- Holding {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle inverts the [magnet](./annotations/#magnet).
-
-On Mac, use {% kbd "⌘ Cmd"/%} in place of {% kbd "^ Ctrl"/%}.
-
-## Series Focus Order
-
-Focus moves between series in the order they are declared. Use the `focusIndex` series property to change this order.
-
-```js format="snippet"
-{
-    series: [
-        { type: 'bar', xKey: 'month', yKey: 'volume' },
-        { type: 'line', xKey: 'month', yKey: 'price', focusIndex: 0 },
-    ],
-}
-```
-
-- The line series is focused first, even though the bar series is declared first.
-- Series with a lower `focusIndex` are focused first. Only the relative order matters, so values do not need to be consecutive.
-- Series without a `focusIndex` are focused after those with one, in the order they are declared.
-- Series with the same `focusIndex` are focused in the order they are declared.
-
-## Initial Focus
-
-Use `keyboard.initialFocus` to choose which data item receives focus when keyboard navigation first enters the chart. The default is `'data-start'`.
-
-```js format="snippet"
-{
-    keyboard: {
-        initialFocus: 'viewport-start',
-    },
-}
-```
-
-- `'data-start'` and `'data-end'` focus the first or last item in the full dataset.
-- `'viewport-start'` and `'viewport-end'` focus the first or last item in the initial visible zoom range.
+See [Annotations Keyboard Shortcuts](./annotations/#keyboard-shortcuts) for the keys that move, copy, delete and undo drawings and annotations.
 
 ## API Reference
 

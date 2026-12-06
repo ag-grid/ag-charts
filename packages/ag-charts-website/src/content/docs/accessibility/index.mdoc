@@ -1,29 +1,47 @@
 ---
 title: 'Accessibility'
-description: 'Make $framework charts accessible: keyboard navigation, accessible themes, screen reader support and reduced motion.'
+description: 'Make $framework charts accessible: the standards AG Charts targets, keyboard navigation, screen reader support, the Opal theme and reduced motion.'
 ---
 
-AG Charts supports keyboard navigation, screen readers and accessible themes.
+AG Charts are fully accessible, providing keyboard navigation, screen reader support and the Opal theme, which helps with accessibility.
+
+## Web Conformance Guidelines
+
+The most commonly encountered accessibility standards are:
+
+- {% link href="https://www.w3.org/WAI/standards-guidelines/wcag/" isExternal=true %}WCAG 2.2{% /link %} - the globally accepted standard, with three levels of conformance: A, AA and AAA.
+- {% link href="https://www.section508.gov/" isExternal=true %}Section 508{% /link %} - required of US federal agencies, and based on WCAG 2.0 level AA.
+- {% link href="https://www.ada.gov/" isExternal=true %}ADA{% /link %} - US Department of Justice regulations, which reference WCAG 2.1 level AA for state and local government websites.
+- EN 301 549 - the European standard, based on WCAG 2.1 level AA.
+
+**AG Charts targets WCAG 2.2 level AA.** WCAG 2.2 builds on WCAG 2.0 and 2.1, so this also covers the WCAG requirements of Section 508, the ADA and EN 301 549.
+
+### What We Test Against
+
+- WCAG 2.2 (levels A, AA and AAA), Revised Section 508 and EN 301 549.
+- The NVDA, JAWS and Windows Narrator screen readers on Windows, and VoiceOver on Mac.
+
+The AG Charts [Accessibility Conformance Report (VPAT)](./accessibility-vpat/) gives the result for each criterion, including any known gaps.
 
 ## Keyboard Navigation
 
-Every part of a chart can be reached and used with the keyboard, such as moving between data items with the arrow keys, toggling legend items with {% kbd "↵ Enter" /%}, and creating annotations or expanding Org Chart nodes.
+Every part of a chart can be reached and used with the keyboard, from the title and data items to the legend, toolbars and navigator.
 
 See [Keyboard Navigation](./accessibility-keyboard-navigation/) for every key and how to set the focus order.
 
-## Accessible Themes
-
-The `ag-opal` and `ag-opal-dark` themes make charts easier to use for people with low vision or colour blindness, such as by giving each series a pattern fill and a marker shape, raising text contrast and enlarging controls.
-
-See [Accessible Themes](./accessibility-themes/).
-
 ## Screen Readers
 
-Screen readers announce the chart and each part of it as it receives focus, such as data items, legend items and toolbar buttons. Set `ariaLabel` to replace the chart's name, and on custom toolbar buttons that show only an icon.
+Screen readers announce the chart and each part of it as it receives focus.
+
+See [Screen Readers](./accessibility-screen-readers/) for what is announced and how to customise it.
 
 The chart does not announce data updates. See [Announcing Updates](./accessibility-screen-readers/#announcing-updates) to announce them from your application.
 
-See [Screen Readers](./accessibility-screen-readers/).
+## Opal Theme
+
+The `ag-opal` theme helps with accessibility, making charts easier to use for people with low vision or colour blindness.
+
+See [Opal Theme](./accessible-theme/).
 
 ## Reduced Motion
 
@@ -36,21 +54,3 @@ The chart does not follow the user's reduced-motion setting. To respect it, disa
     },
 }
 ```
-
-- `animation.enabled` is `false` when the user has asked for reduced motion, so the chart does not animate.
-
-## Web Conformance Guidelines
-
-Even if you are not mandated to conform to any particular accessibility standard, it can be helpful to understand the guidelines outlined, as they are generally good practices worth incorporating into your web-based applications.
-
-Currently the most commonly encountered conformance guidelines are:
-
-- {% link href="https://www.ada.gov/" isExternal=true %}ADA{% /link %} - US Department of Justice.
-- {% link href="https://www.section508.gov/" isExternal=true %}Section 508{% /link %} - US federal agencies.
-- {% link href="https://www.w3.org/WAI/standards-guidelines/wcag/" isExternal=true %}WCAG 2.2{% /link %} - Globally accepted standard.
-
-WCAG 2.2 has 3 levels of conformance: A, AA and AAA (in order of conformance).
-
-Section 508 incorporates WCAG 2.0 level AA by reference, and WCAG 2.2 builds on WCAG 2.0, so it is likely that most organisations will want to target WCAG 2.2 level AA. Which ADA requirements apply depends on the organisation; for example, the US Department of Justice rule for state and local government websites references WCAG 2.1 level AA.
-
-The AG Charts Accessibility Conformance Report (VPAT) reports how the charts meet WCAG, Section 508 and EN 301 549. See [VPAT](./accessibility-vpat/).

@@ -1,0 +1,136 @@
+---
+title: 'Opal Theme'
+description: 'Use the Opal theme in a $framework chart to help with accessibility: series that are easier to tell apart, text that is easier to read and controls that are easier to use.'
+---
+
+Any theme can be made accessible by setting options such as colours, patterns and fonts yourself. The Opal theme sets them all for you, in a consistent design that is easier to read for people with low vision or colour blindness.
+
+The Opal theme is `ag-opal`, with `ag-opal-dark` for a dark background and [variants for financial charts](#financial-charts).
+
+## Using the Opal Theme
+
+Set `theme` to `'ag-opal'`, or to `'ag-opal-dark'` for a dark background.
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    loadGoogleFonts: true,
+}
+```
+
+{% chartExampleRunner title="Opal Theme" name="accessible-theme" type="generated" /%}
+
+In this example:
+
+- Each series has its own pattern as well as its own colour, and the legend shows the same patterns.
+- Text uses the Atkinson Hyperlegible Next font, which is designed to be easier to read for people with low vision.
+- Use the "Default Theme" button to compare the same chart without the Opal theme.
+
+<!-- cspell:ignore Hyperlegible -->
+
+{% note %}
+The Opal theme uses the Atkinson Hyperlegible Next font from Google Fonts. To avoid licensing and privacy implications, the chart only loads Google Fonts when `loadGoogleFonts` is `true`. Otherwise the theme falls back to the system font. See [Google Fonts](./text/#google-fonts) for other ways to load the font.
+{% /note %}
+
+## What the Theme Changes
+
+Compared with the default theme, the Opal theme helps in these ways:
+
+- Most series types use a [pattern fill](./fills-strokes/#patterns) as well as a colour, so series can be told apart without relying on colour alone.
+- [Line series](./line-series/) use a different [line dash](./fills-strokes/#line-dash) and [marker](./markers/) shape for each series.
+- Text uses a larger, more legible [font](./text/#fonts) with higher contrast against the background.
+- [Labels](./series-labels/) inside series shapes, such as bars, donut sectors and treemap tiles, have a background, so they stay readable over pattern fills.
+- The [keyboard focus](./accessibility-keyboard-navigation/) outline is more visible.
+- [Zoom buttons](./zoom/#buttons) are always shown, and [navigator](./navigator/) handles, [scrollbars](./scrollbar/) and [legend page buttons](./legend/#pagination) are larger, so they are easier to use.
+- [Financial Charts](./financial-charts/) show rises in blue and falls in red, in place of green and red.
+
+## Series Types and Labels
+
+The theme is applied to each series type, so every series stays distinct whichever way the data is shown. Labels inside series shapes have a background, so they stay readable over pattern fills.
+
+{% chartExampleRunner title="Series Types and Labels" name="accessible-theme-series-types" type="generated" /%}
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    series: [
+        { type: 'bar', xKey: 'quarter', yKey: 'mac', yName: 'Mac', label: { enabled: true } },
+        { type: 'bar', xKey: 'quarter', yKey: 'ipad', yName: 'iPad', label: { enabled: true } },
+        // ... other series
+    ],
+}
+```
+
+In this example:
+
+- Use the "Bar", "Line", "Area", "Donut", "Treemap" and "Heatmap" buttons to switch series type.
+- Bars, areas and donut sectors use a pattern fill for each series. In the treemap, each product group, such as 'Services', has its own pattern.
+- The labels inside the bars, donut sectors and treemap tiles have a background, so they stay readable over the patterns.
+- Lines use a different line dash and marker shape for each series, such as the solid line with circle markers for 'Mac'.
+- The heatmap colour scale runs from light orange to dark blue, so higher values are darker as well as a different hue, and can be read without relying on colour alone. The default theme's scale runs from orange through yellow to green, which is hard to read with red-green colour blindness.
+- Use the "Default Theme" button to compare each series type without the Opal theme.
+
+## Zoom and Navigator Controls
+
+The Opal theme makes chart controls easier to see and use. The [Zoom](./zoom/) buttons are shown at all times. The zoom buttons, [Navigator](./navigator/) handles, [Range Buttons](./range-buttons/) and [Toolbar](./financial-charts-toolbar/) buttons are all at least 24 by 24 pixels, the WCAG minimum target size.
+
+{% chartExampleRunner title="Zoom and Navigator Controls" name="accessible-theme-controls" type="generated" /%}
+
+```js format="snippet"
+{
+    theme: 'ag-opal',
+    zoom: {
+        enabled: true,
+    },
+    navigator: {
+        enabled: true,
+    },
+}
+```
+
+In this example:
+
+- The zoom buttons are always shown, so the chart can be zoomed and panned without a pinch or drag.
+- The navigator handles are larger, so they are easier to grab.
+- Use the "Default Theme" button to compare. The zoom buttons only appear when the mouse is over the chart.
+- To always show the zoom buttons in any theme, set `zoom.buttons.visible` to `'always'`.
+
+## Financial Charts
+
+For [Financial Charts](./financial-charts/), set `theme` to `'ag-opal-financial'`, or to `'ag-opal-financial-dark'` for a dark background.
+
+{% chartExampleRunner title="Financial Charts" name="accessible-theme-financial" type="generated" /%}
+
+```js format="snippet"
+{
+    theme: 'ag-opal-financial',
+    loadGoogleFonts: true,
+}
+```
+
+In this example:
+
+- Rising candles are blue and falling candles are red, so they can be told apart with red-green colour blindness.
+- The navigator handles are larger and the zoom buttons are always shown.
+- Use the "Default Theme" button to compare with the default financial theme.
+
+## Customising the Opal Theme
+
+Use the Opal theme as a base, then change other options on top of it.
+
+```js format="snippet"
+{
+    theme: {
+        baseTheme: 'ag-opal',
+        overrides: {
+            common: {
+                title: { fontSize: 24 },
+            },
+        },
+    },
+}
+```
+
+- `baseTheme` keeps the Opal theme's patterns, contrast and control sizes.
+- `overrides` change other options on top of the Opal theme.
+- See [Making Custom Themes](./themes/#making-custom-themes) for the other theme options.

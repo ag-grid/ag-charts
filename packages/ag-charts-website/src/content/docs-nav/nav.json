@@ -364,8 +364,8 @@
                         },
                         {
                             "type": "item",
-                            "title": "Accessible Themes",
-                            "path": "accessibility-themes"
+                            "title": "Opal Theme",
+                            "path": "accessible-theme"
                         },
                         {
                             "type": "item",
