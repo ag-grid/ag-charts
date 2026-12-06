@@ -471,10 +471,7 @@ export interface AgAnnotationAxisLabelStyles extends FillOptions, StrokeOptions,
     /** Apply rounded corners to the axis label container. */
     cornerRadius?: PixelSize;
     /**
-     * Padding between the axis label text and the edge of its container. A number applies uniform
-     * padding to all sides; an object sets each side individually. The position of the label text
-     * itself is unaffected — increasing the padding on one side extends the container on that side,
-     * so padding on the side facing the axis extends the container towards the axis line.
+     * Padding between the axis label text and the edge of its container. A number applies uniform padding; an object sets each side.
      *
      * Default: `{ top: 4, right: 8, bottom: 4, left: 8 }`
      */
