@@ -26,6 +26,7 @@ const options: AgCartesianChartOptions<DataType> = {
                 collision: {
                     threshold: 4,
                     alwaysShow: false,
+                    collideWith: { markers: false, labels: false },
                 },
             },
         },
@@ -50,4 +51,12 @@ function setAlwaysShow(value: string) {
     (options.series![0] as AgBubbleSeriesOptions<DataType>).label!.collision!.alwaysShow = alwaysShow;
     chart.update(options);
     (document.getElementById('thresholdGroup') as HTMLFieldSetElement).disabled = alwaysShow;
+}
+
+function setCollideWith(value: string) {
+    (options.series![0] as AgBubbleSeriesOptions<DataType>).label!.collision!.collideWith = {
+        markers: value === 'markers',
+        labels: value === 'labels',
+    };
+    chart.update(options);
 }

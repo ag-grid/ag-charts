@@ -3,14 +3,16 @@ import {
     AgCartesianChartOptions,
     AgCategoryAxisOptions,
     AgCharts,
-    AgNumberAxisOptions,
-    LegendModule,
+    BarSeriesModule,
+    CategoryAxisModule,
+    ModuleRegistry,
+    NumberAxisModule,
 } from 'ag-charts-community';
-import { BarSeriesModule, CategoryAxisModule, ModuleRegistry, NumberAxisModule } from 'ag-charts-community';
 
 import { getData } from './data';
 
-ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
+ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, NumberAxisModule]);
+
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     data: getData(),
@@ -24,86 +26,35 @@ const options: AgCartesianChartOptions = {
     axes: {
         x: {
             type: 'category',
-            label: {},
+            label: {
+                rotation: [0, 335],
+            },
         },
         y: {
             type: 'number',
-            label: {},
         },
     },
 };
 
 const chart = AgCharts.create(options);
 
-function reset() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
+/** inScope */
+function categoryLabel() {
+    return (options.axes!.x as AgCategoryAxisOptions).label!;
+}
 
-    delete categoryAxis.label!.rotation;
-    delete categoryAxis.label!.collision;
-    delete numberAxis.label!.rotation;
-    delete numberAxis.label!.collision;
-
-    (options.series![0] as AgBarSeriesOptions).xKey = 'year';
+function setRotation(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    categoryLabel().rotation = value === 'fallback' ? [0, 335] : Number(value);
     chart.update(options);
 }
 
-function disableRotation() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
-
-    categoryAxis.label!.rotation = 0;
-    numberAxis.label!.rotation = 0;
-
+function setLabels(event: Event) {
+    (options.series![0] as AgBarSeriesOptions).xKey = (event.target as HTMLInputElement).value;
     chart.update(options);
 }
 
-function fixedRotation() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
-
-    categoryAxis.label!.rotation = 45;
-    numberAxis.label!.rotation = 45;
-
-    chart.update(options);
-}
-
-function autoRotation() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
-
-    categoryAxis.label!.rotation = [0, 335];
-    numberAxis.label!.rotation = [0, 335];
-
-    chart.update(options);
-}
-
-function shortLabels() {
-    (options.series![0] as AgBarSeriesOptions).xKey = 'year';
-    chart.update(options);
-}
-
-function longLabels() {
-    (options.series![0] as AgBarSeriesOptions).xKey = 'country';
-    chart.update(options);
-}
-
-function alwaysShow() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
-
-    categoryAxis.label!.collision = { alwaysShow: true };
-    numberAxis.label!.collision = { alwaysShow: true };
-
-    chart.update(options);
-}
-
-function defaultCollision() {
-    const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
-    const numberAxis = options.axes!.y! as AgNumberAxisOptions;
-
-    delete categoryAxis.label!.collision;
-    delete numberAxis.label!.collision;
-
+function setAlwaysShow(event: Event) {
+    categoryLabel().collision = { alwaysShow: (event.target as HTMLInputElement).value === 'true' };
     chart.update(options);
 }

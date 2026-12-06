@@ -33,6 +33,7 @@ In this example:
 - The `insideStyle` and `outsideStyle` properties override these text and box styles for when the resolved label placement sits inside or outside the series node — used here to swap between a dark-on-light and light-on-dark treatment.
 - Bar-family labels can additionally be rotated with `orientation`. See [Orientation](#orientation) for more details.
 - Providing `placement` as an ordered array lets a label fall back to an alternative position. See [Placement](#placement) for more details.
+- Labels that don't fit or that collide with other elements can also wrap, shrink, truncate or hide. See [Collision Avoidance](#collision-avoidance) for more details.
 
 ## Placement
 
@@ -92,163 +93,21 @@ In this example:
     - This is affected by [Placement](#placement) and other [Collision Avoidance](#collision-avoidance) options.
     - Resize the example to see the fallback orientations in action.
 
-## Item Padding
-
-Labels placed inside an item, such as a bar or a sector, stay at least `itemPadding` pixels from the item's edge and never sit on its stroke. A negative value lets the label overlap the stroke. Sunburst and map-shape series use `padding`, and treemap series use `tile.padding`.
-
-```js format="snippet"
-{
-    series: [
-        {
-            type: 'bar',
-            // ...
-            itemPadding: 3,
-        },
-    ],
-}
-```
-
 ## Collision Avoidance
 
-{% note %}
-Series label collision avoidance is separate from [axis label collision avoidance](./axes-labels/#collision-avoidance), which is configured independently on each axis.
-{% /note %}
+A label that doesn't fit within `maxWidth` and `maxHeight`, or that collides with another element, is:
 
-As well as using [fallback placement](#placement) and [fallback orientation](#orientation) options, labels can also wrap, truncate, shrink to a smaller font size or be hidden when they collide with other elements or don't fit within provided `maxWidth`/`maxHeight` values.
+1. Wrapped onto multiple lines. See [Wrapping](./text-fitting/#wrapping).
+2. Shrunk towards `minimumFontSize`. See [Font Size Reduction](./text-fitting/#font-size-reduction).
+3. Moved to its next fallback [placement](#placement) or [orientation](#orientation).
+4. Truncated with an ellipsis. See [Truncation](./text-fitting/#truncation).
+5. Hidden, if it still does not fit or collides. See [Always Show](./text-fitting/#always-show) to keep it visible.
 
-{% chartExampleRunner title="Label Fitting" name="label-fitting" type="generated" /%}
+See [Text Fitting & Collisions](./text-fitting/) for how these options work together, and [Collide With](./text-fitting/#collide-with) to change which elements labels avoid.
 
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                placement: 'inside-end',
-                maxWidth: 70,
-                maxHeight: 54,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-        },
-    ],
-}
-```
+### Item Padding
 
-In this example:
-
-- `maxWidth` and `maxHeight` specify the maximum label size.
-- Supplying a `minimumFontSize` lets the label shrink in conjunction with wrapping, attempting these methods before truncating or hiding.
-- `wrapping` (`'on-space'`, `'always'`, `'hyphenate'`, `'never'`) controls how overflowing text wraps within the provided size or bar boundary. See [Wrapping](./axes-labels/#wrapping) to control where a label can break.
-- `truncate` truncates whatever still doesn't fit, appending an ellipsis.
-
-**Pie and Donut**
-
-These series configure the same fitting options on `calloutLabel` and `sectorLabel` rather than on `label`.
-
-{% chartExampleRunner title="Pie Chart with Fitted Labels" name="pie-label-fitting" type="generated" /%}
-
-```js format="snippet"
-{
-    series: [
-        {
-            type: 'pie',
-            angleKey: 'terawattHours',
-            calloutLabelKey: 'source',
-            sectorLabelKey: 'share',
-            calloutLabel: {
-                maxWidth: 70,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-            sectorLabel: {
-                maxWidth: 70,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-        },
-    ],
-}
-```
-
-In this example:
-
-- `maxWidth` and `maxHeight` cap the label size in pixels. A sector label is capped by its wedge as well.
-- Use the controls and resize the container to see how the labels wrap, truncate or are hidden when they don't fit.
-- `minimumFontSize` lets the label shrink to fit before it is truncated or hidden. Switch it on to see the labels render in full at a smaller size.
-- When a `calloutLabel` doesn't fit around the chart, the pie or donut shrinks to make room for it, rather than fitting the label around a fixed radius.
-
-### Hiding Labels
-
-When any of these strategies are used but fail to find a satisfactory resolution, the label is hidden by default.
-
-Use `collision.alwaysShow: true` to force the label to remain visible.
-
-{% chartExampleRunner title="Label Collision" name="label-threshold" type="generated" /%}
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    alwaysShow: true,
-                },
-            },
-        },
-    ],
-}
-```
-
-### Threshold
-
-Collisions are defined as the edge of one label hitting the edge of another element.
-
-Use a `collision.threshold` value to ensure labels are a minimum pixel distance from obstacles, or a negative value to allow labels to overlap somewhat. The default is `4` on bar-family, funnel-family and Sankey series, and `0` on other series.
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    threshold: 4,
-                },
-            },
-        },
-    ],
-}
-```
-
-### Collide With
-
-Labels avoid markers, other series labels, axis labels, [cross line](./axes-cross-lines/) and [background region](./background-regions/) labels, [error bars](./error-bars/) and the edge of the series area. On bar-family, funnel, pyramid and Sankey series they also avoid the series shapes. Use `collision.collideWith` to let labels overlap any of these.
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    collideWith: {
-                        crossLineLabels: true,
-                    },
-                },
-            },
-        },
-    ],
-}
-```
+Labels placed inside an item, such as a bar or a sector, keep a gap from the item's edge. See [Item Padding](./text-fitting/#item-padding) to change it.
 
 ## API Reference
 
@@ -256,18 +115,6 @@ Labels avoid markers, other series labels, axis labels, [cross line](./axes-cros
 
 {% tabItem id="AgChartLabelOptions" label="Label Options" %}
 {% apiReference id="AgChartLabelOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgChartLabelCollisionFitOptions" label="Collision Avoidance" %}
-{% apiReference id="AgChartLabelCollisionFitOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgSeriesLabelCollideWithOptions" label="Collide With" %}
-{% apiReference id="AgSeriesLabelCollideWithOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgChartLabelAutoFontSizeOptions" label="Font Reduction" %}
-{% apiReference id="AgChartLabelAutoFontSizeOptions" /%}
 {% /tabItem %}
 
 {% tabItem id="AgSeriesLabelPlacementStyleOptions" label="Placement Styles" %}

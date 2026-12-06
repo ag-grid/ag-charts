@@ -9,6 +9,10 @@
                 "path": "./accessibility/"
             },
             {
+                "text": "Text Fitting Enhancements",
+                "path": "./text-fitting/"
+            },
+            {
                 "text": "Annotation Magnet",
                 "path": "./annotations/#magnet"
             },

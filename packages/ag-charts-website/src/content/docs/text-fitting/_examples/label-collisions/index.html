@@ -1,0 +1,35 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <div>
+            <label for="alwaysShowSelect">Colliding labels:</label>
+            <select id="alwaysShowSelect" onchange="setAlwaysShow(event.target.value)">
+                <option value="hide" selected>Hide</option>
+                <option value="show">Keep visible</option>
+            </select>
+        </div>
+        <fieldset id="thresholdGroup" class="control-group">
+            <label for="thresholdSlider">Collision Threshold:</label>
+            <input
+                type="range"
+                id="thresholdSlider"
+                min="-10"
+                max="5"
+                value="4"
+                oninput="setThreshold(event)"
+                onchange="setThreshold(event)"
+            />
+            <span id="thresholdValue" style="display: inline-block; min-width: 3ch">4</span>
+        </fieldset>
+        <div>
+            <label for="collideWithSelect">Labels may overlap:</label>
+            <select id="collideWithSelect" onchange="setCollideWith(event.target.value)">
+                <option value="none" selected>Nothing</option>
+                <option value="markers">Bubbles</option>
+                <option value="labels">Other labels</option>
+            </select>
+        </div>
+    </div>
+</div>
+<div class="resizable-container">
+    <div id="myChart" class="resizable"></div>
+</div>

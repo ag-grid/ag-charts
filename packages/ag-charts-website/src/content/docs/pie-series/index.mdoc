@@ -58,7 +58,7 @@ By default, callout labels won't be displayed for sectors with a value of `0`. S
 It is possible to customise the text displayed in these labels by using the `calloutLabel.formatter` and `sectorLabel.formatter`.
 These functions receive a single object as a parameter containing the options and datum associated with a pie sector, and should return a string.
 
-See [Series Labels](./series-labels/#collision-avoidance) for how to constrain callout and sector labels to the space available.
+Callout and sector labels take the [text fitting](./text-fitting/) options, such as `maxWidth`, `wrapping` and `minimumFontSize`. When a callout label doesn't fit around the chart, the pie shrinks to make room for it.
 
 Also see the [API reference](#api-reference) for options to customise `calloutLabel`, `calloutLine` and `sectorLabel`, as well as other series customisations.
 
