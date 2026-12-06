@@ -1,0 +1,289 @@
+---
+title: 'Text Fitting & Collisions'
+description: 'Fit long text in a $framework chart by wrapping, shrinking or truncating it, and stop labels overlapping each other and other chart elements.'
+---
+
+Text in a chart adapts to the space available, so it stays readable as the chart resizes and its data changes. That space comes from the chart's layout and from nearby elements the text should not overlap. Choose whether text wraps, shrinks, moves or is truncated, and limit its space with `maxWidth` and `maxHeight`.
+
+## When Text Does Not Fit
+
+Text that does not fit is:
+
+1. Wrapped onto multiple lines. See [Wrapping](#wrapping).
+2. Shrunk towards `minimumFontSize`. See [Font Size Reduction](#font-size-reduction).
+3. Moved or rotated, if it would otherwise be truncated. Series labels move between their [placements](./series-labels/#placement) and [orientations](./series-labels/#orientation), and axis labels [rotate](./axes-labels/#rotation) and [skip](./axes-labels/#skipping).
+4. Truncated with an ellipsis. See [Truncation](#truncation).
+5. Hidden, if it still does not fit or overlaps other parts of the chart. See [Always Show](#always-show) to keep it visible.
+
+This applies to all text elements, including [series labels](./series-labels/), [axis labels](./axes-labels/), [Cross Line labels](./axes-cross-lines/), captions and [legend items](./legend/). Each takes `maxWidth` and `maxHeight`, except legend items, which use `item.maxWidth`.
+
+See [Supported Text](#supported-text) for the strategies and options that each supports.
+
+{% chartExampleRunner title="Text Fitting" name="text-fitting-overview" type="generated" /%}
+
+In this example:
+
+- The title and series labels wrap onto two lines.
+- The axis labels rotate to fit. 'Garden Furniture and Parasols' shrinks, and 'Home Office Desks and Ergonomic Chairs' is truncated at `maxWidth`.
+- The 'Bathroom Storage' series label shrinks to fit within the bar, and the 'Bedding and Linen' label moves above the bar.
+- Use the toggles to see the effect of each strategy. For example, turn off 'Shrink' to see the title truncated, or turn off 'Rotate' to keep the axis labels flat.
+- Drag the bottom-right corner to resize the chart and see the text refit.
+
+## Wrapping
+
+Wrapping breaks text across multiple lines to fit the available space.
+
+{% chartExampleRunner title="Label Wrapping" name="label-wrapping" type="generated" /%}
+
+```js format="snippet"
+{
+    axes: {
+        x: {
+            type: 'category',
+            label: {
+                wrapping: 'on-space',
+                maxWidth: 100,
+                maxHeight: 60,
+            },
+        },
+    },
+}
+```
+
+The available `wrapping` options are:
+
+- `'on-space'` - Wraps only on whitespace.
+- `'always'` - Forces wrapping to fit within the available space, including breaking words if needed.
+- `'hyphenate'` - Similar to `'always'`, but inserts a hyphen (`-`) when wrapping in the middle of a word.
+- `'never'` - Disables wrapping. Text remains on a single line.
+- Special spaces:
+    - A zero-width space (`\u200B`) adds a break point without a visible gap, allowing `on-space` wrapping to break a word at that point.
+    - A non-breaking space (`\u00A0`) looks like a space but will not be a break point with `on-space` wrapping.
+    - Other Unicode spaces and tabs act as ordinary spaces.
+
+In this example:
+
+- Use the 'Word Separator' dropdown to change the word separator used in the labels. This allows testing of the different wrapping options.
+- The 'Wrapping' dropdown allows choosing the `wrapping` option, and the sliders change the maximum label dimensions.
+- Drag the bottom-right corner to resize the chart and see the labels refit in each scenario.
+
+## Font Size Reduction
+
+Set a `minimumFontSize` to let text that does not fit shrink towards that size instead of being wrapped or truncated.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                enabled: true,
+                maxWidth: 70,
+                minimumFontSize: 10,
+            },
+        },
+    ],
+}
+```
+
+When using font size reduction:
+
+- Each label takes the largest font size between `fontSize` and `minimumFontSize` at which it fits after `wrapping`.
+  This means that labels within the one axis or series can end up at different sizes.
+- [Multi-Style text elements](./text/#multi-style-text-elements) will shrink all their styles proportionally, but will not shrink below `minimumFontSize`.
+
+## Truncation
+
+Set `truncate: true` to cut text that still does not fit and append an ellipsis.
+When `truncate` is `false`, a label that does not fit is hidden, unless [`collision.alwaysShow`](#always-show) is `true`.
+
+Hover over a truncated axis label, title or legend item to see its full text in a tooltip.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                enabled: true,
+                maxWidth: 70,
+                truncate: true,
+            },
+        },
+    ],
+}
+```
+
+## Collisions
+
+Labels use these methods to avoid other chart elements such as markers and other labels, and are hidden by default if no solution is found.
+
+{% chartExampleRunner title="Label Collisions" name="label-collisions" type="generated" /%}
+
+```js format="snippet"
+{
+    series: [
+        {
+            type: 'bubble',
+            // ...
+            label: {
+                enabled: true,
+                collision: {
+                    threshold: 4,
+                    alwaysShow: false,
+                    collideWith: { markers: false, labels: false },
+                },
+            },
+        },
+    ],
+}
+```
+
+In this example:
+
+- Use the 'Colliding labels' dropdown to keep labels visible. See [Always Show](#always-show).
+- Drag the 'Collision Threshold' slider to change how close labels can come to the bubbles and to each other. See [Threshold](#threshold).
+- Use the 'Labels may overlap' dropdown to let labels overlap the bubbles or each other. See [Collide With](#collide-with).
+
+### Always Show
+
+Set `collision.alwaysShow` to `true` to keep a label that collides in every position visible at its best position, rather than hiding it.
+
+### Threshold
+
+A label is considered 'colliding' when its edge comes within `collision.threshold` pixels of another element. Use a larger value to keep labels further from other elements, or a negative value to let them overlap a little.
+
+### Item Padding
+
+Labels placed inside an item, such as a bar or a sector, stay at least `itemPadding` pixels from the item's inner edge.
+
+{% chartExampleRunner title="Item Padding" name="item-padding" type="generated" /%}
+
+```js format="snippet"
+{
+    series: [
+        {
+            type: 'bar',
+            direction: 'horizontal',
+            // ...
+            width: 20,
+            itemPadding: 2,
+            label: {
+                enabled: true,
+                placement: 'inside-center',
+                minimumFontSize: 8,
+            },
+        },
+    ],
+}
+```
+
+In this example:
+
+- `width` fixes each bar at 20 pixels thick, leaving little room around the labels.
+- Drag the 'Item Padding' slider to widen the gap. From `4` the labels shrink towards `minimumFontSize`, and from `6` they no longer fit inside the bars and are hidden.
+
+### Collide With
+
+Labels avoid markers, other labels and the edge of the series area. Set a `collision.collideWith` key to `true` to let a label overlap that element.
+
+See [Elements Avoided](#elements-avoided) for every key and its default.
+
+```js format="snippet"
+{
+    series: [
+        {
+            // ...
+            label: {
+                collision: { collideWith: { crossLineLabels: true } },
+            },
+        },
+    ],
+}
+```
+
+## Supported Text
+
+| Text                                                  | Wrap | Shrink | Truncate | Move | Avoid Collisions |
+| ----------------------------------------------------- | :--: | :----: | :------: | :--: | :--------------: |
+| [Series Labels](./series-labels/#collision-avoidance) |  ✓   |   ✓    |    ✓     |  ✓   |        ✓         |
+| [Axis Labels](./axes-labels/#collision-avoidance)     |  ✓   |   ✓    |    ✓     |  ✓   |        ✓         |
+| [Cross Line Labels](./axes-cross-lines/)              |  ✓   |   ✓    |    ✓     |  ✓   |        ✓         |
+| [Background Region Labels](./background-regions/)     |  ✓   |   ✓    |    ✓     |  ✓   |        ✓         |
+| Axis Titles                                           |  ✓   |        |    ✓     |      |                  |
+| Titles, Subtitles and Footnotes                       |  ✓   |   ✓    |    ✓     |      |                  |
+| [Legend](./legend/) Items                             |      |        |    ✓     |      |                  |
+| [Tooltips](./tooltips/)                               |  ✓   |        |          |      |                  |
+
+Legend items limit their space with `item.maxWidth` and `label.maxLength` rather than `maxWidth` and `maxHeight`.
+
+## Default Options
+
+The fitting and collision options each type of text uses when none are set.
+
+### Wrapping and Truncation
+
+| Text                                         | `wrapping`    | `truncate` |
+| -------------------------------------------- | ------------- | ---------- |
+| Series Labels                                | `'on-space'`  | `false`    |
+| Treemap Tile Labels                          | `'on-space'`  | `true`     |
+| Treemap Group Labels                         | `'never'`     | `true`     |
+| Sunburst Labels                              | `'on-space'`  | `true`     |
+| Radial Gauge Secondary Labels                | `'on-space'`  | `true`     |
+| Cross Line Labels                            | `'on-space'`  | `true`     |
+| Category Axis Labels                         | `'on-space'`  | `true`     |
+| Grouped Category Axis Labels                 | `'on-space'`  | `true`     |
+| Time, Unit Time and Ordinal Time Axis Labels | `'never'`     | `true`     |
+| Other Axis Labels                            | `'never'`     | `false`    |
+| Axis Titles                                  | `'always'`    | `true`     |
+| Titles, Subtitles and Footnotes              | `'hyphenate'` | Always     |
+| Tooltips                                     | `'hyphenate'` | -          |
+
+### Collision Threshold
+
+| Text                                               | `collision.threshold`                   |
+| -------------------------------------------------- | --------------------------------------- |
+| Bar-family, funnel-family and Sankey series labels | `4`                                     |
+| Other series labels                                | `0`                                     |
+| Axis labels                                        | See [Skipping](./axes-labels/#skipping) |
+
+### Elements Avoided
+
+The `collision.collideWith` keys, and whether each type of label avoids or overlaps that element by default.
+
+| Element                                                    | Key               | Series Labels                                                                      | Cross Line and Background Region Labels |
+| ---------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
+| Series markers                                             | `markers`         | Avoided                                                                            | Avoided                                 |
+| Series shapes such as bars, funnel stages and Sankey nodes | `shapes`          | Avoided on bar, histogram, range-bar, waterfall, funnel, pyramid and Sankey series | Overlapped                              |
+| Series labels                                              | `labels`          | Avoided                                                                            | Avoided                                 |
+| The edge of the series area                                | `seriesArea`      | Avoided                                                                            | Overlapped                              |
+| Axis labels                                                | `axisLabels`      | Avoided                                                                            | Avoided                                 |
+| Cross Line labels                                          | `crossLineLabels` | Avoided                                                                            | Avoided                                 |
+| Background Region labels                                   | `regionLabels`    | Avoided                                                                            | Avoided                                 |
+| [Error Bars](./error-bars/)                                | `errorBars`       | Avoided                                                                            | -                                       |
+
+## API Reference
+
+{% tabs %}
+
+{% tabItem id="AgChartLabelCollisionFitOptions" label="Fitting" %}
+{% apiReference id="AgChartLabelCollisionFitOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgChartLabelAutoFontSizeOptions" label="Font Reduction" %}
+{% apiReference id="AgChartLabelAutoFontSizeOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgSeriesLabelCollideWithOptions" label="Series Collide With" %}
+{% apiReference id="AgSeriesLabelCollideWithOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgCrossLineLabelCollideWithOptions" label="Cross Line Collide With" %}
+{% apiReference id="AgCrossLineLabelCollideWithOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgAxisLabelCollisionOptions" label="Axis Label Collisions" %}
+{% apiReference id="AgAxisLabelCollisionOptions" /%}
+{% /tabItem %}
+
+{% /tabs %}

@@ -20,16 +20,16 @@
         <div class="gap-right">
             <label for="truncation-select">Truncation: </label>
             <select id="truncation-select" onchange="truncationChange(event)">
-                <option value="disabled">Disabled</option>
                 <option value="enabled">Enabled</option>
+                <option value="disabled">Disabled</option>
             </select>
         </div>
         <div class="gap-right">
             <label for="rotation-select">Rotation: </label>
             <select id="rotation-select" onchange="rotationChange(event)">
-                <option value="auto">Auto rotation</option>
-                <option value="disabled">No rotation</option>
-                <option value="fixed">Fixed rotation</option>
+                <option value="fallback">[0, 335] (default)</option>
+                <option value="disabled">0</option>
+                <option value="fixed">45</option>
             </select>
         </div>
         <div>
