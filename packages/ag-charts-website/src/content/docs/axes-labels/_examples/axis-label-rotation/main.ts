@@ -38,14 +38,10 @@ const options: AgCartesianChartOptions = {
 
 const chart = AgCharts.create(options);
 
-/** inScope */
-function categoryLabel() {
-    return (options.axes!.x as AgCategoryAxisOptions).label!;
-}
-
 function setRotation(event: Event) {
     const value = (event.target as HTMLInputElement).value;
-    categoryLabel().rotation = value === 'fallback' ? [0, 335] : Number(value);
+    const categoryAxis = options.axes!.x as AgCategoryAxisOptions;
+    categoryAxis.label!.rotation = value === 'fallback' ? [0, 335] : Number(value);
     chart.update(options);
 }
 
@@ -55,6 +51,7 @@ function setLabels(event: Event) {
 }
 
 function setAlwaysShow(event: Event) {
-    categoryLabel().collision = { alwaysShow: (event.target as HTMLInputElement).value === 'true' };
+    const categoryAxis = options.axes!.x as AgCategoryAxisOptions;
+    categoryAxis.label!.collision = { alwaysShow: (event.target as HTMLInputElement).value === 'true' };
     chart.update(options);
 }

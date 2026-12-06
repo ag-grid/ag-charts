@@ -55,44 +55,43 @@ const options: AgCartesianChartOptions<DataType> = {
 
 const chart = AgCharts.create(options);
 
-/** inScope */
-function seriesLabel() {
-    return (options.series![0] as AgBarSeriesOptions<DataType>).label!;
-}
-
-/** inScope */
-function axisLabel() {
-    return (options.axes!.x as AgCategoryAxisOptions).label!;
-}
-
 function setWrap(enabled: boolean) {
     const wrapping = enabled ? 'on-space' : 'never';
+    const series = options.series![0] as AgBarSeriesOptions<DataType>;
+    const xAxis = options.axes!.x as AgCategoryAxisOptions;
     options.title!.wrapping = wrapping;
-    seriesLabel().wrapping = wrapping;
-    axisLabel().wrapping = wrapping;
+    series.label!.wrapping = wrapping;
+    xAxis.label!.wrapping = wrapping;
     chart.update(options);
 }
 
 function setShrink(enabled: boolean) {
+    const series = options.series![0] as AgBarSeriesOptions<DataType>;
+    const xAxis = options.axes!.x as AgCategoryAxisOptions;
     options.title!.minimumFontSize = enabled ? 12 : undefined;
-    seriesLabel().minimumFontSize = enabled ? 9 : undefined;
-    axisLabel().minimumFontSize = enabled ? 9 : undefined;
+    series.label!.minimumFontSize = enabled ? 9 : undefined;
+    xAxis.label!.minimumFontSize = enabled ? 9 : undefined;
     chart.update(options);
 }
 
 function setRotate(enabled: boolean) {
-    seriesLabel().orientation = enabled ? ['horizontal', 'vertical'] : 'horizontal';
-    axisLabel().rotation = enabled ? [0, 335] : 0;
+    const series = options.series![0] as AgBarSeriesOptions<DataType>;
+    const xAxis = options.axes!.x as AgCategoryAxisOptions;
+    series.label!.orientation = enabled ? ['horizontal', 'vertical'] : 'horizontal';
+    xAxis.label!.rotation = enabled ? [0, 335] : 0;
     chart.update(options);
 }
 
 function setMove(enabled: boolean) {
-    seriesLabel().placement = enabled ? ['inside-end', 'outside-end'] : 'inside-end';
+    const series = options.series![0] as AgBarSeriesOptions<DataType>;
+    series.label!.placement = enabled ? ['inside-end', 'outside-end'] : 'inside-end';
     chart.update(options);
 }
 
 function setTruncate(enabled: boolean) {
-    seriesLabel().truncate = enabled;
-    axisLabel().truncate = enabled;
+    const series = options.series![0] as AgBarSeriesOptions<DataType>;
+    const xAxis = options.axes!.x as AgCategoryAxisOptions;
+    series.label!.truncate = enabled;
+    xAxis.label!.truncate = enabled;
     chart.update(options);
 }
