@@ -326,7 +326,7 @@
             },
             {
                 "text": "Axis Label Truncation",
-                "path": "./axes-labels/#truncation"
+                "path": "./text-fitting/#truncation"
             },
             {
                 "text": "Floating Legend Position",
