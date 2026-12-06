@@ -154,13 +154,17 @@ export interface AgQuickMeasurerAnnotationDirectionStyles extends FillOptions, S
 
 /**
  * How close the pointer must be to a value of a datum for annotation points to snap to it.
- * - A number is the distance in pixels, from a value of a datum at its position, within which points snap to it.
+ * - A number in pixels, from a value of a datum at its position, within which points snap to it.
  * - `'nearest'` always snaps to the nearest value, from any distance.
  */
 export type AgAnnotationMagnetRange = 'nearest' | PixelSize;
 
 export interface AgAnnotationMagnet extends Toggleable {
-    /** The range within which annotation points snap to the position and values of the nearest datum, such as the open, high, low and close of a candlestick. Holding Ctrl or Cmd while drawing or dragging inverts whether the magnet is enabled. Default: `20` */
+    /** The range at which annotation points snap the nearest datum value. Holding Ctrl or Cmd inverts whether the magnet is enabled.
+     *
+     *
+     * Default: `20`
+     */
     range?: AgAnnotationMagnetRange;
 }
 

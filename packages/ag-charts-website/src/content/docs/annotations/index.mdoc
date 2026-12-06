@@ -60,11 +60,11 @@ In the above example:
 
 ## Magnet
 
-The magnet snaps the points of a drawing to the nearest data point as it is created or dragged.
+The magnet option snaps the points of an annotation to the nearest data point as it is created or dragged.
 
 {% chartExampleRunner title="Annotations Magnet" name="annotations-magnet" type="generated" /%}
 
-Set `magnet.enabled` to `true` to turn the magnet on.
+Set `magnet.enabled` to `true` to turn the magnet on. Use `range` to determine the strength of the magnet, in pixels.
 
 ```js format="snippet"
 {
@@ -78,15 +78,16 @@ Set `magnet.enabled` to `true` to turn the magnet on.
 }
 ```
 
-In this configuration:
+In this example:
 
-- The magnet is on, so the points of a drawing snap to the nearest data value, such as the open, high, low or close of a candlestick.
-- The `range` of `30` pixels means points only snap when the pointer is within 30 pixels of a value. Click 'Nearest' to set `range` to `'nearest'`, which snaps from any distance, and 'Range of 30px' to go back.
-- Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating or dragging inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
+- The magnet is on, so when creating or dragging an annotation, its points will snap to data points within range.
+- With a `range` of `30`, annotations will only snap when the pointer is within 30 pixels of a value.
+- Click 'Nearest' to set `range` to `'nearest'`, which will snap to the nearest data point at any distance.
+- Holding {% kbd "^ Ctrl"/%} whilst creating or dragging will invert the magnet - snapping when the magnet is off and not snapping when it is on.
 
 ### Magnet Switch
 
-The Financial Charts toolbar includes a switch button that turns the magnet on and off. On other charts, add a switch button with the `'magnet'` value to the `toolbar.buttons` array, as the example above does:
+To add a switch button to the toolbar, add it to the `toolbar.buttons` array, as in the example above.
 
 ```js format="snippet"
 {
@@ -112,8 +113,6 @@ In this configuration:
 
 - The switch button turns `magnet.enabled` on and off.
 - The `icon` shows when the magnet is off, and `checkedOverrides` replaces the icon with the magnet when it is on.
-
-For the Financial Charts toolbar, set the `magnet` options in a [theme override](/themes-api/#reference-AgChartTheme-overrides-common-annotations), and see [Financial Charts Toolbar](./financial-charts-toolbar/#magnet).
 
 ## Axis Labels and Shading
 
