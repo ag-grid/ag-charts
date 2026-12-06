@@ -32,8 +32,9 @@ const options: AgCartesianChartOptions = {
             type: 'pattern',
             pattern: 'forward-slanted-lines',
             stroke: '#2c79d5',
-            strokeOpacity: 0.4,
-            backgroundFill: '#ffffff',
+            strokeOpacity: 0.25,
+            backgroundFill: '#2c79d5',
+            backgroundFillOpacity: 0.1,
         },
         border: {
             enabled: true,
@@ -45,10 +46,11 @@ const options: AgCartesianChartOptions = {
     },
     legend: {
         position: 'bottom',
-        fill: '#f0f4f9',
+        fill: '#2c79d5',
+        fillOpacity: 0.1,
         border: {
             enabled: true,
-            stroke: '#1e3a5f',
+            stroke: '#2c79d5',
             strokeWidth: 2,
         },
         cornerRadius: 6,
@@ -62,9 +64,9 @@ const options: AgCartesianChartOptions = {
             yName: 'London',
             fill: {
                 type: 'gradient',
-                colorStops: [{ color: '#70c1ff' }, { color: '#1e3a5f' }],
+                colorStops: [{ color: '#70c1ff' }, { color: '#2c79d5' }],
             },
-            stroke: '#1e3a5f',
+            stroke: '#2c79d5',
             strokeWidth: 1,
         },
         {
@@ -77,7 +79,8 @@ const options: AgCartesianChartOptions = {
                 pattern: 'forward-slanted-lines',
                 stroke: '#e8590c',
                 strokeWidth: 2,
-                backgroundFill: '#ffe8cc',
+                backgroundFill: '#e8590c',
+                backgroundFillOpacity: 0.15,
             },
             stroke: '#e8590c',
             strokeWidth: 1,
@@ -88,11 +91,12 @@ const options: AgCartesianChartOptions = {
             type: 'category',
             line: {
                 enabled: true,
-                stroke: '#1e3a5f',
+                stroke: '#2c79d5',
                 strokeWidth: 2,
             },
             label: {
-                fill: '#e3e8ef',
+                fill: '#2c79d5',
+                fillOpacity: 0.15,
                 cornerRadius: 10,
                 padding: { top: 2, right: 6, bottom: 2, left: 6 },
             },
@@ -107,7 +111,7 @@ const options: AgCartesianChartOptions = {
                     strokeWidth: 2,
                     lineDash: 'dash',
                     label: {
-                        text: 'Summer',
+                        text: '20°C',
                         placement: 'top-left',
                         color: '#ffffff',
                         fill: '#d9534f',
