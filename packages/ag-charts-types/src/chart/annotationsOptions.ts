@@ -160,8 +160,8 @@ export interface AgQuickMeasurerAnnotationDirectionStyles extends FillOptions, S
 export type AgAnnotationMagnetRange = 'nearest' | PixelSize;
 
 export interface AgAnnotationMagnet extends Toggleable {
-    /** The range at which annotation points snap the nearest datum value. Holding Ctrl or Cmd inverts whether the magnet is enabled.
-     *
+    /**
+     * The range at which annotation points snap to the nearest datum value. Holding Ctrl or Cmd inverts whether the magnet is enabled.
      *
      * Default: `20`
      */
