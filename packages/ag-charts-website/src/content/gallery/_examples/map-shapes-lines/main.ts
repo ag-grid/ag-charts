@@ -19,9 +19,8 @@ import { tubeTopology } from './tubeTopology';
 ModuleRegistry.registerModules([LegendModule, MapLineSeriesModule, MapShapeSeriesModule]);
 const sizeDomain = [0, 141537];
 
-// The darkest line colours follow the theme's foreground so they stay legible on dark backgrounds. Northern is the
-// foreground itself (black or white). Piccadilly and Metropolitan mix some foreground onto a brighter base, so light
-// themes still show the real line colour and dark themes lighten it.
+// The darkest lines mix in the theme foreground to stay legible on dark themes; their brighter bases keep the real
+// line colours on light themes.
 const tubeLineColours: Record<string, AgCssColorOrRef> = {
     Bakerloo: '#B26300',
     'Hammersmith & City': '#F589A6',
