@@ -91,6 +91,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     labelFitCache?: LabelFitCache;
     /** The chart's extent along the axis, which fitted labels are kept within. */
     alongBounds?: [number, number];
+    /** Slide labels running across the axis inside `alongBounds` too, rather than only those running along it. */
+    slideAcrossLabels?: boolean;
     /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
     labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
     /** Whether one label draws a background box with its `itemStyler` overrides; set only with a styler. */
