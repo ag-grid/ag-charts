@@ -1101,19 +1101,27 @@ function isOwnMarker(o: LabelObstacle): boolean {
  * another bar beside a label lying wholly inside its own bar, whose edge already keeps the two apart.
  */
 function obstacleTestBox(o: LabelObstacle): BoxBounds | undefined {
-    if (candidateThreshold > 0 && (isOwnMarker(o) || (isForeignShape(o) && candidateWithinOwnShape()))) {
+    if (candidateThreshold > 0 && (isOwnMarker(o) || (isOtherDatumShape(o) && candidateWithinOwnShape()))) {
         return candidateBox;
     }
     return candidateTestBox();
 }
 
-/** True when `o` is a shape owned by a datum other than the candidate's, outside the candidate's stack. */
-function isForeignShape(o: LabelObstacle): boolean {
+/** True when `o` is a shape owned by a datum other than the candidate's. */
+function isOtherDatumShape(o: LabelObstacle): boolean {
     if (o.kind !== 'rect' || (o.category ?? 'shape') !== 'shape') return false;
     if (o.entityIndex == null || candidateEntityIndex == null) return false;
-    if (o.entityIndex === candidateEntityIndex && o.sourceId === candidateSourceId) return false;
+    return o.entityIndex !== candidateEntityIndex || o.sourceId !== candidateSourceId;
+}
+
+/** True when `o` is a shape owned by a datum other than the candidate's, outside the candidate's stack. */
+function isForeignShape(o: LabelObstacle): boolean {
     // Stack siblings (and aggregated buckets) overlap one another, so the whole stack is its own.
-    return o.stackId == null || o.stackId !== candidateStackId;
+    return isOtherDatumShape(o) && !inCandidateStack(o);
+}
+
+function inCandidateStack(o: LabelObstacle): boolean {
+    return o.kind === 'rect' && o.stackId != null && o.stackId === candidateStackId;
 }
 
 function matchOwnShape(o: LabelObstacle): boolean {
