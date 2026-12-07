@@ -617,6 +617,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             alongBounds: horizontal
                 ? [-seriesRect.x, sceneWidth - seriesRect.x]
                 : [-seriesRect.y, sceneHeight - seriesRect.y],
+            slideAcrossLabels: true,
         });
 
         const isReversed = false; // Can this be removed?

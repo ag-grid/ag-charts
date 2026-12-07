@@ -156,7 +156,9 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const [start, end] = alongBounds;
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         const drawn = configuredRotation + rotation;
-        const slides = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
+        const slides =
+            options.slideAcrossLabels === true ||
+            Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
         const turned = Math.cos(drawn) < 1 - 1e-9;
         const extentOf = (tick: TickDatum) =>
             labelAlongExtent(

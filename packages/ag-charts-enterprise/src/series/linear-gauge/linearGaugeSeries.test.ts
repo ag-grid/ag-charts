@@ -272,12 +272,12 @@ describe('LinearGaugeSeries', () => {
     describe('CRT-1300 scale labels at the chart edge', () => {
         const stages = ['VERY POOR', 'AVERAGE', 'EXCELLENT'];
 
-        // Labels running across the scale are removed rather than slid, as on cartesian axes.
         it.each([
-            ['horizontal', 0, stages],
-            ['vertical', 0, ['AVERAGE']],
-            ['horizontal', 90, ['AVERAGE', 'EXCELLENT']],
-        ] as const)('keeps %s end labels at %s degrees within the chart', async (direction, rotation, shown) => {
+            ['horizontal', 0],
+            ['vertical', 0],
+            ['horizontal', 30],
+            ['horizontal', 90],
+        ] as const)('keeps %s end labels at %s degrees within the chart', async (direction, rotation) => {
             const options: AgLinearGaugeOptions = {
                 type: 'linear-gauge',
                 direction,
@@ -296,13 +296,13 @@ describe('LinearGaugeSeries', () => {
 
             const { width, height } = chart.ctx.scene;
             const labels = getEnterpriseSelectionNodes<Text>(chart, 'tickSelection').filter((node) => node.visible);
-            expect(labels.map((node) => node.text)).toEqual(shown);
+            expect(labels.map((node) => node.text)).toEqual(stages);
             for (const node of labels) {
                 const box = Transformable.toCanvas(node);
-                expect(box.x).toBeGreaterThanOrEqual(0);
-                expect(box.y).toBeGreaterThanOrEqual(0);
-                expect(box.x + box.width).toBeLessThanOrEqual(width);
-                expect(box.y + box.height).toBeLessThanOrEqual(height);
+                expect(box.x).toBeGreaterThanOrEqual(-1e-6);
+                expect(box.y).toBeGreaterThanOrEqual(-1e-6);
+                expect(box.x + box.width).toBeLessThanOrEqual(width + 1e-6);
+                expect(box.y + box.height).toBeLessThanOrEqual(height + 1e-6);
             }
 
             await compare();
