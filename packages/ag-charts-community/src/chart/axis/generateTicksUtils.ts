@@ -294,17 +294,17 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         // Always-shown labels are never thinned, so they keep their lines, a long word overhanging the band.
         const keepsWrap = label.collision.alwaysShow;
         const preserveWrapOptions: WrapOptions = { ...wrapOptions, maxHeight: undefined, overflow: 'preserve' };
-        const withinRoom = (text: NormalisedTextOrSegments | null, font: ChartAxisLabel, fontSize?: number) => {
+        // The kept lines may overhang the band, but not the room or the label's own size caps.
+        const keptWithinLimits = (text: NormalisedTextOrSegments | null, font: ChartAxisLabel, fontSize?: number) => {
             if (text == null) return null;
-            const fontMeasurer = font === label ? measurer : undefined;
-            return exceedsFiniteRoom?.(measureFittedLabel(text, font, fontSize, fontMeasurer)) ? null : text;
+            const size = measureFittedLabel(text, font, fontSize, font === label ? measurer : undefined);
+            const overCap = size.width > (font.maxWidth ?? Infinity) || size.height > (font.maxHeight ?? Infinity);
+            return overCap || exceedsFiniteRoom?.(size) ? null : text;
         };
         const keptBandFit = (text: NormalisedTextOrSegments, banded: LabelFit, fitLabel: ChartAxisLabel) => {
-            const fontSize = fitLabel.minimumFontSize;
-            const font = fontSize == null ? fitLabel : fontWithSize(fitLabel, fontSize);
-            const preserved = { ...banded, overflowStrategy: undefined };
-            const kept = withinRoom(toWrappedLabel(fitLabelText(text, preserved, font)), fitLabel, fontSize);
-            return kept == null ? undefined : { text: kept, fontSize };
+            const kept = fitAxisLabel(options, text, { ...banded, overflowStrategy: undefined }, fitLabel);
+            const keptText = keptWithinLimits(toWrappedLabel(kept.text), fitLabel, kept.fontSize);
+            return keptText == null ? undefined : { text: keptText, fontSize: kept.fontSize };
         };
 
         for (let i = 0; i < rawTicks.length; i++) {
@@ -344,7 +344,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                     ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, label));
                 } else if (wrappedLabel == null) {
                     if (keepsWrap) {
-                        wrappedLabel = withinRoom(
+                        wrappedLabel = keptWithinLimits(
                             toWrappedLabel(wrapTextOrSegments(inputText, preserveWrapOptions)),
                             label
                         );

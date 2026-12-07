@@ -1221,6 +1221,16 @@ describe('CartesianAxis', () => {
             }
         );
 
+        it.each([{ maxHeight: 20 }, { maxWidth: 30 }])('still keeps labels within %o', async (cap) => {
+            await renderChart(options(false, { ...cap, minimumFontSize: 12 }), 200);
+
+            for (const node of getAxisLabelNodes(chart, 'bottom')) {
+                const { width, height } = getLocalBox(node);
+                expect(width).toBeLessThanOrEqual(cap.maxWidth ?? Infinity);
+                expect(height).toBeLessThanOrEqual(cap.maxHeight ?? Infinity);
+            }
+        });
+
         it('truncates labels to clear their neighbours when truncate is true', async () => {
             await renderChart(options(true), 300);
 
