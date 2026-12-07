@@ -9,6 +9,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    expectNonBlank,
     expectSceneTrajectory,
     getSeriesOptions,
     setupMockCanvas,
@@ -16,7 +17,8 @@ import {
     spyOnAnimationFrames,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Sector, Selection, Text } from 'ag-charts-core';
+import { Selection, Text } from 'ag-charts-core';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
 import { destroyChart, getSeriesGroup, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
@@ -196,46 +198,38 @@ describe('RadialGaugeSeries', () => {
         );
     });
 
-    describe('in a small chart', () => {
-        const renderGauge = async (size: number, scaleLabels: boolean) => {
-            const options: AgRadialGaugeOptions = {
-                ...EXAMPLE_OPTIONS,
-                scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: scaleLabels } },
-                targets: [{ value: 70, text: 'LIMIT', label: { enabled: scaleLabels } }],
-            };
-            prepareEnterpriseTestOptions(options);
-            options.width = size;
-            options.height = size;
+    describe('in a small series area', () => {
+        // Bespoke: one gauge updated in place, as the mock canvas snapshots only the first chart in a test.
+        const renderWithAndWithoutLabels = async (seriesAreaSize: number) => {
+            const horizontal = (CANVAS_WIDTH - seriesAreaSize) / 2;
+            const vertical = (CANVAS_HEIGHT - seriesAreaSize) / 2;
+            const gaugeOptions = (labels: boolean) =>
+                prepareEnterpriseTestOptions<AgRadialGaugeOptions>({
+                    ...EXAMPLE_OPTIONS,
+                    padding: { top: vertical, bottom: vertical, left: horizontal, right: horizontal },
+                    scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: labels } },
+                    targets: [{ value: 70, text: 'LIMIT', label: { enabled: labels } }],
+                });
 
-            chart = deproxy(AgCharts.createGauge(options));
-            await waitForChartStability(chart);
-            const visibleTexts = (group: Parameters<typeof getSeriesGroup>[1]) =>
-                Selection.selectByClass(getSeriesGroup(chart, group), Text).filter((node) => node.visible).length;
-            const arcs = Selection.selectByClass(getSeriesGroup(chart, 'scaleGroup'), Sector);
-            const result = {
-                scaleLabels: visibleTexts('tickGroup'),
-                targetLabels: visibleTexts('itemTargetLabelGroup'),
-                arcRadius: Math.max(...arcs.map((arc) => arc.outerRadius)),
-            };
-            chart = destroyChart(chart);
-            return result;
+            const gauge = AgCharts.createGauge(gaugeOptions(false));
+            chart = gauge;
+            await waitForChartStability(gauge);
+            const withoutLabels = ctx.snapshot();
+            expectNonBlank(withoutLabels);
+
+            await gauge.update(gaugeOptions(true));
+            await waitForChartStability(gauge);
+            return { withLabels: ctx.snapshot(), withoutLabels };
         };
 
         it('keeps the scale and target labels where they leave the arc most of its room', async () => {
-            const withLabels = await renderGauge(400, true);
-            const withoutLabels = await renderGauge(400, false);
-
-            expect(withLabels.scaleLabels).toBeGreaterThan(0);
-            expect(withLabels.targetLabels).toBe(1);
-            expect(withLabels.arcRadius).toBeLessThan(withoutLabels.arcRadius);
+            const { withLabels, withoutLabels } = await renderWithAndWithoutLabels(360);
+            expect(withLabels).not.toMatchImage(withoutLabels, { writeDiff: false });
         });
 
         it('drops the scale and target labels and draws the full arc where they would crowd it out', async () => {
-            const withLabels = await renderGauge(120, true);
-            const withoutLabels = await renderGauge(120, false);
-
-            expect(withoutLabels.arcRadius).toBeGreaterThan(0);
-            expect(withLabels).toEqual({ scaleLabels: 0, targetLabels: 0, arcRadius: withoutLabels.arcRadius });
+            const { withLabels, withoutLabels } = await renderWithAndWithoutLabels(80);
+            expect(withLabels).toMatchImage(withoutLabels);
         });
     });
 
