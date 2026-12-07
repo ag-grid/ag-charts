@@ -35,7 +35,7 @@ import { parseSvg } from '../../rendering/svg';
 import { setSvgLineDashAttributes, setSvgStrokeAttributes } from '../../rendering/svgUtil';
 import type { SerializedNodeState, SerializedShapeProps } from '../../types/scene';
 import type { BBox } from '../bbox';
-import { getSpreadCanvas, tryGetSpreadCanvas } from '../canvas/spreadCanvas';
+import { getShadowSource, getSpreadCanvas, tryGetSpreadCanvas } from '../canvas/spreadCanvas';
 import { ConicGradient } from '../gradient/conicGradient';
 import { Gradient, type GradientParams } from '../gradient/gradient';
 import { LinearGradient } from '../gradient/linearGradient';
@@ -1537,7 +1537,17 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         this.applyShadow(ctx, slot);
         ctx.shadowOffsetX += distance;
         ctx.globalAlpha = strength;
-        ctx.drawImage(canvas, 0, 0, width, height, x - distance, y, width, height);
+        ctx.drawImage(
+            getShadowSource(canvas, 0, 0, width, height),
+            0,
+            0,
+            width,
+            height,
+            x - distance,
+            y,
+            width,
+            height
+        );
         ctx.restore();
     }
 
@@ -1571,7 +1581,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         this.applyShadow(land, slot);
         land.shadowOffsetX += distance;
         land.globalAlpha = strength;
-        land.drawImage(silhouette, 0, 0, width, height, x - distance - left, y - top, width, height);
+        const source = getShadowSource(silhouette, 0, 0, width, height);
+        land.drawImage(source, 0, 0, width, height, x - distance - left, y - top, width, height);
         land.restore();
 
         land.save();
