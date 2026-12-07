@@ -665,10 +665,20 @@ export class AxisInteraction extends AbstractModuleInstance {
             b.addListener('focus', () => this.tickRefresh.flushNow());
             return b;
         });
+        // Firefox draws the screen-reader cursor badly around a list with no size, so give it the union of its ticks.
+        const listBounds = BBox.merge(axis.a11yTickData.map((tick) => tick.focusBounds));
+        if (axis.a11yTickData.length > 0) {
+            tickButtonList.setBounds(listBounds);
+        }
         for (const button of tickButtonList.iterateChildren()) {
             const { ariaLabel, focusBounds, focusRotation } = axis.a11yTickData[button.index];
             button.setTextContent(ariaLabel);
-            button.setBounds(focusBounds);
+            button.setBounds({
+                x: focusBounds.x - listBounds.x,
+                y: focusBounds.y - listBounds.y,
+                width: focusBounds.width,
+                height: focusBounds.height,
+            });
             button.setRotation(
                 focusRotation?.angle,
                 (focusRotation?.originX ?? 0) - focusBounds.x,
