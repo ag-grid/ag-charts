@@ -152,7 +152,9 @@ export class ZoomOnDataChange {
                 for (const entry of desiredChanges.domains) {
                     const domainMinMax: DomainMinMax | undefined = this.computeDomainMinMax(entry.axisId);
                     if (domainMinMax) {
-                        changes[entry.axisId] = fromVisibleMinMax(domainMinMax, entry);
+                        const zoom = fromVisibleMinMax(domainMinMax, entry);
+                        // Clamping collapses a window that misses the new domain entirely; show all of it instead.
+                        changes[entry.axisId] = zoom.min < zoom.max ? zoom : { direction: 'x', min: 0, max: 1 };
                     }
                 }
                 for (const { axisId, range } of desiredChanges.ranges) {
