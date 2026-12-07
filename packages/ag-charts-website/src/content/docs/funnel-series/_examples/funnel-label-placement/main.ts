@@ -43,8 +43,8 @@ const options: AgCartesianChartOptions<DataType> = {
         padding: {
             top: 30,
             bottom: 30,
-            left: 60,
-            right: 60,
+            left: 40,
+            right: 40,
         },
     },
     series: [

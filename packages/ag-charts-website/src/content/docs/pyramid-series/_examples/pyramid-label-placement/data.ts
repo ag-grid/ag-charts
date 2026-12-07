@@ -5,9 +5,9 @@ export interface DataType {
 
 export function getData(): DataType[] {
     return [
-        { group: 'Qualify', value: 79 },
-        { group: 'Develop', value: 82 },
-        { group: 'Propose', value: 73 },
-        { group: 'Close', value: 45 },
+        { group: 'Qualify', value: 95 },
+        { group: 'Develop', value: 65 },
+        { group: 'Propose', value: 60 },
+        { group: 'Close', value: 90 },
     ];
 }
