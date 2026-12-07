@@ -147,6 +147,26 @@ test.describe('settings dialog', () => {
         await expect(page.getByRole('tablist', { name: 'Settings' })).toHaveCount(0);
     });
 
+    test('stays within a chart too short for its default position, opened and dragged', async ({ page }) => {
+        await page.setViewportSize({ width: 800, height: 300 });
+        await openTrendLineSettings(page, url);
+        const chart = (await page.locator(SELECTORS.wrapper).boundingBox())!;
+        const dialog = page.getByRole('dialog', { name: 'Annotation Settings' });
+
+        await expect.poll(async () => (await dialog.boundingBox())!.y).toBeGreaterThanOrEqual(chart.y);
+        const opened = (await dialog.boundingBox())!;
+        expect(opened.y + opened.height).toBeLessThanOrEqual(chart.y + chart.height);
+        expect(opened.x + opened.width).toBeLessThanOrEqual(chart.x + chart.width);
+
+        const handle = (await dialog.locator('.ag-charts-dialog__drag-handle').boundingBox())!;
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(0, 0, { steps: 5 });
+        await page.mouse.up();
+
+        await expect.poll(async () => (await dialog.boundingBox())!).toMatchObject({ x: chart.x, y: chart.y });
+    });
+
     test('coordinates: a price steps by the tick size from any value, and a daily date has no time', async ({
         page,
     }) => {
