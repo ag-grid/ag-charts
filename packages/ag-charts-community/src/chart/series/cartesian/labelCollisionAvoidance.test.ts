@@ -3309,6 +3309,21 @@ describe('label collision avoidance', () => {
                 expected: [4, 4, 4, 4],
             },
             {
+                name: 'ignored inside, beside its stack',
+                options: {
+                    data: groupedData.map(({ q }) => ({ q, a: 8.25, b: -50 })),
+                    axes: { y: { type: 'number', position: 'left', min: -100, max: 100 } },
+                    series: ['a', 'b'].map((yKey) => ({
+                        type: 'bar',
+                        xKey: 'q',
+                        yKey,
+                        stacked: true,
+                        label: { enabled: true },
+                    })),
+                },
+                expected: [4, 4],
+            },
+            {
                 name: 'ignored inside, beside its next bar',
                 options: {
                     data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, a: 40 + (index % 3) * 10 })),
