@@ -3311,6 +3311,7 @@ describe('label collision avoidance', () => {
             {
                 name: 'ignored inside, beside its stack',
                 options: {
+                    // Each `a` segment fits its label and itemPadding, but not the default threshold as well.
                     data: groupedData.map(({ q }) => ({ q, a: 8.25, b: -50 })),
                     axes: { y: { type: 'number', position: 'left', min: -100, max: 100 } },
                     series: ['a', 'b'].map((yKey) => ({
