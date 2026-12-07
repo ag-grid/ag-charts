@@ -171,4 +171,9 @@ export interface AgBaseSeriesOptions<
      *
      */
     focusIndex?: number;
+    /**
+     * Additional text that screen readers announce after the series' generated announcement when keyboard focus is
+     * on one of its items, such as units, scale or a summary of the series.
+     */
+    ariaDescription?: string;
 }

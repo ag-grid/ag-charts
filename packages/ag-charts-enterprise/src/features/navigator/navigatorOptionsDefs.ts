@@ -72,6 +72,7 @@ export const navigatorHandleOptionsDef: OptionsDefs<AgNavigatorHandleOptions> = 
 };
 
 export const commonIgnoredMiniChartProperties: CommonIgnoredProperties[] = [
+    'ariaDescription',
     'cursor',
     'focusIndex',
     'highlightStyle',

@@ -18,6 +18,8 @@ type SwapChainEventMap = { focus: FocusEvent; blur: FocusEvent; swap: HTMLElemen
 export class FocusSwapChain {
     private label1: StrictHTMLElement;
     private label2: StrictHTMLElement;
+    /** Created on the first description, so a swap chain that never has one keeps its element ids. */
+    private descriptions?: [StrictHTMLElement, StrictHTMLElement];
     private inactiveAnnouncer: HTMLElement & { tabIndex: 0 | -1 };
     private activeAnnouncer: HTMLElement & { tabIndex: 0 | -1 };
 
@@ -39,7 +41,7 @@ export class FocusSwapChain {
         return !this.skipDispatch && this.dispatch('focus', e);
     };
 
-    private createLabel(initialAltText: string) {
+    private createHiddenText(initialAltText: string) {
         const label = createElement('div');
         setAttribute(label, 'id', createElementId());
         setElementStyle(label, 'display', 'none');
@@ -57,8 +59,8 @@ export class FocusSwapChain {
     }
 
     constructor(parent: HTMLElement, announcerRole: BaseAttributeTypeMap['role'], initialAltText: string) {
-        this.label1 = this.createLabel(initialAltText);
-        this.label2 = this.createLabel(initialAltText);
+        this.label1 = this.createHiddenText(initialAltText);
+        this.label2 = this.createHiddenText(initialAltText);
         this.activeAnnouncer = this.createAnnouncer(announcerRole);
         this.inactiveAnnouncer = this.createAnnouncer(announcerRole);
 
@@ -81,9 +83,10 @@ export class FocusSwapChain {
         this.focusOptions = undefined;
     }
 
-    update(newLabel: string) {
+    /** `description` is announced after `newLabel`, through `aria-describedby`. */
+    update(newLabel: string, description?: string) {
         this.skipDispatch = true;
-        this.swap(newLabel);
+        this.swap(newLabel, description);
         if (this.hasFocus) {
             this.activeAnnouncer.focus(this.focusOptions);
         }
@@ -106,19 +109,32 @@ export class FocusSwapChain {
         }
     }
 
-    private swap(newLabel: string) {
+    private swap(newLabel: string, description?: string) {
         const userTabIndex = this.activeAnnouncer.tabIndex;
+        const hasDescription = description != null && description !== '';
         this.label2.textContent = newLabel;
+        if (hasDescription && this.descriptions == null) {
+            this.descriptions = [this.createHiddenText(''), this.createHiddenText('')];
+            this.label2.after(...this.descriptions);
+        }
+        if (this.descriptions != null) {
+            const [description1, description2] = this.descriptions;
+            description2.textContent = hasDescription ? description : '';
+            this.descriptions = [description2, description1];
+        }
+        const activeDescriptionId = hasDescription ? this.descriptions?.[0].id : undefined;
 
         [this.inactiveAnnouncer, this.activeAnnouncer] = [this.activeAnnouncer, this.inactiveAnnouncer];
         [this.label1, this.label2] = [this.label2, this.label1];
         setAttributes(this.inactiveAnnouncer, {
             'aria-labelledby': this.label1.id,
+            'aria-describedby': undefined,
             'aria-hidden': true,
             tabindex: undefined,
         });
         setAttributes(this.activeAnnouncer, {
             'aria-labelledby': this.label1.id,
+            'aria-describedby': activeDescriptionId,
             'aria-hidden': false,
             tabindex: userTabIndex,
         });

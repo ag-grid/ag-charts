@@ -1287,7 +1287,10 @@ export class SeriesAreaManager extends BaseManager {
         }
 
         if (mode === 'always') {
-            this.getSwapChain().update(this.getDatumAriaText('keynav', nodeDatum, tooltipContent));
+            this.getSwapChain().update(
+                this.getDatumAriaText('keynav', nodeDatum, tooltipContent),
+                nodeDatum.series.options.ariaDescription
+            );
         }
     }
 
@@ -1295,7 +1298,10 @@ export class SeriesAreaManager extends BaseManager {
         const datum = this.getFocusedNodeDatum();
         if (datum !== undefined) {
             const tooltipContent = this.getTooltipContent(datum, 'aria-label');
-            this.getSwapChain().update(this.getDatumAriaText('selectionChange', datum, tooltipContent));
+            this.getSwapChain().update(
+                this.getDatumAriaText('selectionChange', datum, tooltipContent),
+                datum.series.options.ariaDescription
+            );
         }
     }
 

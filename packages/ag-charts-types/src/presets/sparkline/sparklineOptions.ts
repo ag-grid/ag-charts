@@ -80,6 +80,7 @@ export interface AgSparklineDataKeysOptions<TDatum = DatumDefault> {
 }
 
 type AgSparklineSeriesOmit =
+    | 'ariaDescription'
     | 'context'
     | 'showInLegend'
     | 'showInMiniChart'

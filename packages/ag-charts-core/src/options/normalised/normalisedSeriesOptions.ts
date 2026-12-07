@@ -91,7 +91,8 @@ export type SeriesCommonOptionKey =
     | 'listeners'
     | 'context'
     | 'allowNullKeys'
-    | 'focusIndex';
+    | 'focusIndex'
+    | 'ariaDescription';
 
 /** The series-specific part of its options: everything the common block does not own. */
 export type NormalisedSeriesOwnOptions<T extends object> = Omit<T, SeriesCommonOptionKey>;
@@ -114,6 +115,8 @@ export interface NormalisedSeriesOptionsCommon<T extends object = object> {
     allowNullKeys?: boolean;
     /** Absent on series types whose public options omit it. */
     focusIndex?: number;
+    /** Absent on series types whose public options omit it. */
+    ariaDescription?: string;
 }
 
 /** The post-theme shape of a series' options; `T` is the public options type or a normalised alias of it. */
