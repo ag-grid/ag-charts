@@ -116,6 +116,12 @@ interface GaugeEdges {
     y1: number;
 }
 
+/** The side of the text to anchor so that it extends in the direction of `component`, or its centre when perpendicular. */
+function alignToward<T, C>(component: number, positive: T, negative: T, centre: C): T | C {
+    if (Math.abs(component) < 1e-9) return centre;
+    return component > 0 ? positive : negative;
+}
+
 function gaugeEdgesBBox({ x0, x1, y0, y1 }: GaugeEdges) {
     return new BBox(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
 }
@@ -1075,7 +1081,18 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
 
     private scaleLabelAlignment() {
         const { horizontal } = this;
-        const before = (this.options.scale.label.placement ?? (horizontal ? 'after' : 'before')) === 'before';
+        const { placement, rotation = 0 } = this.options.scale.label;
+        const before = (placement ?? (horizontal ? 'after' : 'before')) === 'before';
+        const angle = toRadians(rotation);
+        if (Math.cos(angle) < 1 - 1e-9) {
+            // A turned label hangs from its corner nearest the scale, so the whole label falls on the far side of it.
+            const outward = before ? -1 : 1;
+            const along = (horizontal ? Math.sin(angle) : Math.cos(angle)) * outward;
+            const across = (horizontal ? Math.cos(angle) : -Math.sin(angle)) * outward;
+            const textAlign = alignToward(along, 'left' as const, 'right' as const, 'center' as const);
+            const textBaseline = alignToward(across, 'top' as const, 'bottom' as const, 'middle' as const);
+            return { before, textAlign, fitTextAlign: textAlign, textBaseline };
+        }
         if (horizontal) {
             const textBaseline = before ? 'bottom' : 'top';
             return { before, textAlign: 'center', fitTextAlign: 'center', textBaseline } as const;
