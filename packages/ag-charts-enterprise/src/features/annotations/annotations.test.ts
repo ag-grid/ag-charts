@@ -2547,7 +2547,6 @@ describe('Annotations', () => {
 
         it('cancels and undoes back to the state that setState restored, not to one from before it', async () => {
             await prepareChart({ annotations: [] }, ACTION_BUTTONS_OPTIONS);
-            const { historyManager } = deproxy(chart).ctx;
             const restore = async (stroke: string) => {
                 const annotations = [{ type: 'horizontal-line' as const, value: 50, stroke, strokeWidth: 2 }];
                 await chart.setState({ ...chart.getState(), annotations });
@@ -2576,8 +2575,7 @@ describe('Annotations', () => {
             await press(LINE);
             await pickColor('#00ff00');
             await press(APPLY);
-            historyManager.undo();
-            await waitForChartStability(chart);
+            await pressKey(chart, 'z', { ctrlKey: true });
             expect(annotation().stroke).toBe('#ff00ff');
             await compare();
         });
