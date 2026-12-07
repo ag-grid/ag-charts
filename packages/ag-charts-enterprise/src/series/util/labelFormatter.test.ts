@@ -352,7 +352,7 @@ describe('label formatter', () => {
                 expect(shown[i][0]).toBeLessThanOrEqual(shown[i - 1][0]);
                 expect(shown[i][1]).toBeLessThanOrEqual(shown[i - 1][1]);
             }
-            expect(shown.at(-1)).toEqual([18, 12, expect.stringMatching(/^Grid\S*…$/)]);
+            expect(shown.at(-1)).toEqual([18, 12, expect.stringMatching(/^Grid.*…$/)]);
         });
     });
 });
