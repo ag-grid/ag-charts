@@ -31,6 +31,7 @@ import {
     Selection,
     Text,
     configureColorScale,
+    countLines,
     datumKeyReader,
     findDiscreteColorBinLabel,
     fitLabelTextToRegionAutoSize,
@@ -459,21 +460,25 @@ export class MapShapeSeries
 
         const sourceKept = keptCharacters(labelText);
         const sourceLines = lineCount(labelText);
+        // Rich text fits the same with or without an anchor, so it has no shifted fit to fall back on.
+        const canShift = !isArray(labelText);
         const fitAt = (fixedX: number, fixedY: number) => {
             const [x, y] = scale.convert(fixedScale.invert([fixedX, fixedY]));
             const regionFit = withFitRegion(fit, insetItemRegion(polygonFitRegion(polygon, x, y), inset));
             // The point stays put as the chart zooms, but where the shape is widest across the label's row does
             // not, so the label only moves off the point when that keeps more of it.
-            let attempt = fitAttempt(fixedX, fixedY, fitLabelTextToRegionAutoSize(labelText, regionFit, font, true));
-            const whole =
-                attempt.kept >= sourceKept &&
-                attempt.fitted.fontSize == null &&
-                lineCount(attempt.fitted.text) <= sourceLines;
-            if (!whole) {
-                const shifted = fitAttempt(fixedX, fixedY, fitLabelTextToRegionAutoSize(labelText, regionFit, font));
-                if (!fitsAsWell(attempt, shifted, font.fontSize)) attempt = shifted;
+            let fitted = fitLabelTextToRegionAutoSize(labelText, regionFit, font, true);
+            let kept = keptCharacters(fitted.text);
+            const whole = kept >= sourceKept && fitted.fontSize == null && lineCount(fitted.text) <= sourceLines;
+            if (canShift && !whole) {
+                const shifted = fitLabelTextToRegionAutoSize(labelText, regionFit, font);
+                const shiftedKept = keptCharacters(shifted.text);
+                if (!fitsAsWell(fitted, kept, shifted, shiftedKept, font.fontSize)) {
+                    fitted = shifted;
+                    kept = shiftedKept;
+                }
             }
-            return { ...attempt, x: x + attempt.fitted.offsetX, y: y + attempt.fitted.offsetY };
+            return { fixedX, fixedY, x: x + fitted.offsetX, y: y + fitted.offsetY, fitted, kept };
         };
 
         let placed = fitAt(labelLayout.x, labelLayout.y);
@@ -1247,20 +1252,22 @@ interface FitAttempt {
     kept: number;
 }
 
-function fitAttempt<F extends FitAttempt['fitted']>(fixedX: number, fixedY: number, fitted: F) {
-    return { fixedX, fixedY, fitted, kept: keptCharacters(fitted.text) };
-}
-
 function lineCount(text: NormalisedTextOrSegments) {
-    return toPlainText(text).split('\n').length;
+    return countLines(toPlainText(text));
 }
 
 /** Whether `candidate` keeps as much of the label as `reference`: its text, its font size and no more lines. */
-function fitsAsWell(candidate: FitAttempt, reference: FitAttempt, fontSize: number) {
+function fitsAsWell(
+    candidate: FitAttempt['fitted'],
+    candidateKept: number,
+    reference: FitAttempt['fitted'],
+    referenceKept: number,
+    fontSize: number
+) {
     return (
-        candidate.kept >= reference.kept &&
-        (candidate.fitted.fontSize ?? fontSize) >= (reference.fitted.fontSize ?? fontSize) &&
-        lineCount(candidate.fitted.text) <= lineCount(reference.fitted.text)
+        candidateKept >= referenceKept &&
+        (candidate.fontSize ?? fontSize) >= (reference.fontSize ?? fontSize) &&
+        lineCount(candidate.text) <= lineCount(reference.text)
     );
 }
 
@@ -1273,7 +1280,7 @@ function centreLabel<T extends FitAttempt>(
     if (centroid == null) return placed;
     const [cx, cy] = centroid;
     const atCentroid = fitAt(cx, cy);
-    if (fitsAsWell(atCentroid, placed, fontSize)) return atCentroid;
+    if (fitsAsWell(atCentroid.fitted, atCentroid.kept, placed.fitted, placed.kept, fontSize)) return atCentroid;
 
     let best = placed;
     let fromCentroid = 0;
@@ -1281,7 +1288,7 @@ function centreLabel<T extends FitAttempt>(
     for (let step = 0; step < CENTRING_STEPS; step += 1) {
         const t = (fromCentroid + fromAnchor) / 2;
         const candidate = fitAt(cx + (placed.fixedX - cx) * t, cy + (placed.fixedY - cy) * t);
-        if (fitsAsWell(candidate, placed, fontSize)) {
+        if (fitsAsWell(candidate.fitted, candidate.kept, placed.fitted, placed.kept, fontSize)) {
             best = candidate;
             fromAnchor = t;
         } else {
