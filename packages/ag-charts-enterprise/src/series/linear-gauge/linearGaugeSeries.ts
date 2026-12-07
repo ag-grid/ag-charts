@@ -586,11 +586,17 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         scale.range = horizontal ? [x0, x1] : [y0, y1];
 
         const { avoidCollisions, minSpacing, ...scaleLabel } = mergeDefaults(scaleOptions.label, defaultScale.label);
+        const { width: sceneWidth, height: sceneHeight } = this.ctx.scene;
         const {
             tickData: { ticks: tickData },
         } = generateTicks({
             scale,
-            label: { ...scaleLabel, collision: { alwaysShow: !avoidCollisions, threshold: minSpacing } },
+            // Fitting lets `alongBounds` slide end labels inside the chart, as it does for cartesian axes.
+            label: {
+                ...scaleLabel,
+                truncate: true,
+                collision: { alwaysShow: !avoidCollisions, threshold: minSpacing },
+            },
             parallel: horizontal,
             interval: { values: scaleOptions.interval?.values, step: toNumberOrUndefined(scaleOptions.interval?.step) },
             tickFormatter: (domain: AgNumericValue[], ticks: AgNumericValue[]) => this.tickFormatter(domain, ticks),
@@ -605,6 +611,9 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             axisRotation,
             isVertical: !horizontal,
             sideFlag,
+            alongBounds: horizontal
+                ? [-seriesRect.x, sceneWidth - seriesRect.x]
+                : [-seriesRect.y, sceneHeight - seriesRect.y],
         });
 
         const isReversed = false; // Can this be removed?
@@ -1100,8 +1109,9 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 return;
             }
 
-            const x = textX ?? datum.translation;
-            const y = textY ?? datum.translation;
+            const along = datum.translation + (datum.labelShift ?? 0);
+            const x = textX ?? along;
+            const y = textY ?? along;
             label.visible = true;
 
             label.text = datum.tickLabel;

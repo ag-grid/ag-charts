@@ -19,10 +19,15 @@ import {
     waitForChartStability,
     waitForUpdateQueueDrain,
 } from 'ag-charts-community-test';
-import { Transformable } from 'ag-charts-core';
+import { type Text, Transformable } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { destroyChart, getSeriesAreaFocusDatum, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
+import {
+    destroyChart,
+    getEnterpriseSelectionNodes,
+    getSeriesAreaFocusDatum,
+    getSeriesInstance,
+} from '../../test/enterpriseSeriesAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { LinearGaugeSeries } from './linearGaugeSeries';
 
@@ -260,6 +265,46 @@ describe('LinearGaugeSeries', () => {
             prepareEnterpriseTestOptions(options);
 
             chart = deproxy(AgCharts.createGauge(options));
+            await compare();
+        });
+    });
+
+    describe('CRT-1300 scale labels at the chart edge', () => {
+        const stages = ['VERY POOR', 'AVERAGE', 'EXCELLENT'];
+
+        // Horizontal labels run along the scale and slide inside; vertical ones run across it and are removed, as on
+        // cartesian axes.
+        it.each([
+            ['horizontal', stages],
+            ['vertical', ['AVERAGE']],
+        ] as const)('keeps %s end labels within the chart', async (direction, shown) => {
+            const options: AgLinearGaugeOptions = {
+                type: 'linear-gauge',
+                direction,
+                padding: { top: 4, right: 4, bottom: 4, left: 4 },
+                value: 55,
+                scale: {
+                    min: 0,
+                    max: 100,
+                    interval: { values: [0, 50, 100] },
+                    label: { formatter: ({ index }) => stages[index] },
+                },
+            };
+            prepareEnterpriseTestOptions(options);
+            chart = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(chart);
+
+            const { width, height } = chart.ctx.scene;
+            const labels = getEnterpriseSelectionNodes<Text>(chart, 'tickSelection').filter((node) => node.visible);
+            expect(labels.map((node) => node.text)).toEqual(shown);
+            for (const node of labels) {
+                const box = Transformable.toCanvas(node);
+                expect(box.x).toBeGreaterThanOrEqual(0);
+                expect(box.y).toBeGreaterThanOrEqual(0);
+                expect(box.x + box.width).toBeLessThanOrEqual(width);
+                expect(box.y + box.height).toBeLessThanOrEqual(height);
+            }
+
             await compare();
         });
     });
