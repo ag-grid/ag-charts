@@ -1,14 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { sectorLabelContainer } from '../geometry/barLabelGeometry';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { Text, type TextBoxingProperties } from '../scene/shape/text';
-import { areLineBoxesInSector, isBoxInSector, isPointInSector } from '../scene/util/sector';
+import { areLineBoxesInSector, isBoxInSector } from '../scene/util/sector';
 import { seedRandom } from '../test/random';
 import { stubPath2D } from '../test/stubPath2D';
 import { type OverflowStrategy, fontWithSize } from '../text/textWrapper';
 import type { FontOptions } from '../types/text';
-import { fitSectorLabelRect, sectorLabelPlacer, sectorLabelRoom } from './sectorLabelFit';
+import { sectorLabelPlacer, sectorLabelRoom } from './sectorLabelFit';
 
 vi.mock('../rendering/canvasUtil', async (importOriginal) =>
     (await import('../test/fixedWidthCanvas')).fixedWidthCanvasUtil(importOriginal)
@@ -30,94 +29,8 @@ interface HangCase {
     inner: number;
     outer: number;
     radius: number;
-    x: number;
-    y: number;
     min?: number;
 }
-
-describe('fitSectorLabelRect', () => {
-    const cornersInSector = (rect: ReturnType<typeof fitSectorLabelRect>, s: Parameters<typeof isPointInSector>[2]) => {
-        const hw = rect.width / 2;
-        const hh = rect.height / 2;
-        return [
-            [rect.centerX - hw, rect.centerY - hh],
-            [rect.centerX + hw, rect.centerY - hh],
-            [rect.centerX + hw, rect.centerY + hh],
-            [rect.centerX - hw, rect.centerY + hh],
-        ].every(([x, y]) => isPointInSector(x, y, s));
-    };
-
-    it('recentres a tilted-wedge label off the bisector while keeping the box in the sector', () => {
-        // A wedge whose bisector is neither horizontal nor vertical: a horizontal label is not symmetric about
-        // it, so the placement must shift off the anchor to sit evenly in the wedge.
-        const s = sector(-Math.PI / 3, Math.PI / 8, 40, 120);
-        const anchor = anchorAt(85, -Math.PI / 3);
-        const rect = fitSectorLabelRect(anchor, s, 14);
-        expect(Math.hypot(rect.centerX - anchor.x, rect.centerY - anchor.y)).toBeGreaterThan(1);
-        expect(cornersInSector(rect, s)).toBe(true);
-    });
-
-    it('keeps the size from sectorLabelContainer, only moving the centre', () => {
-        const s = sector(Math.PI / 2, Math.PI / 6, 40, 120);
-        const anchor = anchorAt(85, Math.PI / 2);
-        const rect = fitSectorLabelRect(anchor, s, 14);
-        const size = sectorLabelContainer(anchor, s, 14);
-        expect(rect.width).toBeCloseTo(size.width);
-        expect(rect.height).toBeCloseTo(size.height);
-    });
-
-    it('leaves an anchor at the centre unchanged', () => {
-        const rect = fitSectorLabelRect({ x: 0, y: 0 }, sector(0, Math.PI / 4, 0, 120), 14);
-        expect(rect).toMatchObject({ centerX: 0, centerY: 0, width: 0, height: 0 });
-    });
-
-    it('leaves a measured block on the anchor when the wedge holds it there', () => {
-        const s = sector(-Math.PI / 3, Math.PI / 8, 40, 120);
-        const anchor = anchorAt(85, -Math.PI / 3);
-        const rect = fitSectorLabelRect(anchor, s, 14, { width: 20, height: 14 });
-        expect(rect).toMatchObject({ centerX: anchor.x, centerY: anchor.y, anchored: true });
-    });
-
-    it('leaves a measured block on the anchor when it passes the wedge test there but not the arc clearance', () => {
-        const s = sector(Math.PI / 2, Math.PI / 4, 40, 100);
-        const anchor = anchorAt(90, Math.PI / 2);
-        const block = { width: 20, height: 18.2 };
-        const box = { x: anchor.x - block.width / 2, y: anchor.y - block.height / 2, ...block };
-        const clearOfArcs = { ...s, innerRadius: 40.75, outerRadius: 99.25 };
-        expect([isBoxInSector(box, s), isBoxInSector(box, clearOfArcs)]).toEqual([true, false]);
-        const rect = fitSectorLabelRect(anchor, s, 14, block);
-        expect(rect).toMatchObject({ centerX: anchor.x, centerY: anchor.y, anchored: true });
-    });
-
-    it('moves a measured block off the anchor only when the wedge cannot hold it there', () => {
-        const s = sector(-Math.PI / 3, Math.PI / 8, 40, 120);
-        const anchor = anchorAt(85, -Math.PI / 3);
-        const rect = fitSectorLabelRect(anchor, s, 14, { width: 70, height: 42 });
-        expect(rect.anchored).toBeUndefined();
-        expect(Math.hypot(rect.centerX - anchor.x, rect.centerY - anchor.y)).toBeGreaterThan(1);
-    });
-
-    it('fits a multi-line label to the widest band, filling the wedge further out than the bisector', () => {
-        // The closing sector's trailing radial edge is vertical, which caps a bisector-symmetric box, so a
-        // tall label must instead span the wedge's true width furthest out, where the wedge is widest.
-        const s = {
-            startAngle: -Math.PI / 2 + 0.86 * 2 * Math.PI,
-            endAngle: -Math.PI / 2 + 2 * Math.PI,
-            innerRadius: 0,
-            outerRadius: 280,
-        };
-        const mid = (s.startAngle + s.endAngle) / 2;
-        const anchor = anchorAt(140, mid);
-        const container = sectorLabelContainer(anchor, s, 16);
-        const rect = fitSectorLabelRect(anchor, s, 16);
-        // The box is multi-line (the branch under test), the placement spans more than the symmetric reach,
-        // sits further from the chart centre than the bisector anchor, and still fits the wedge.
-        expect(container.height).toBeGreaterThan(16 * 1.5);
-        expect(rect.width).toBeGreaterThan(container.width);
-        expect(Math.hypot(rect.centerX, rect.centerY)).toBeGreaterThan(Math.hypot(anchor.x, anchor.y));
-        expect(cornersInSector(rect, s)).toBe(true);
-    });
-});
 
 describe('sectorLabelRoom', () => {
     const s = sector(0, Math.PI / 6, 40, 160);
@@ -125,7 +38,7 @@ describe('sectorLabelRoom', () => {
 
     it('admits a block the wedge does hold, since a bound that refused one would drop a fitting label', () => {
         const block = { width: 60, height: 28 };
-        expect(fitSectorLabelRect(anchor, s, 14, block).anchored).toBe(true);
+        expect(isBoxInSector({ x: anchor.x - 30, y: anchor.y - 14, ...block }, s)).toBe(true);
         const room = sectorLabelRoom(anchor, s, 14);
         expect(room.capacityAt(14)).toBeGreaterThanOrEqual(block.width);
         expect(room.area).toBeGreaterThanOrEqual(block.width * block.height);
@@ -211,6 +124,26 @@ describe('sectorLabelPlacer', () => {
         );
     });
 
+    // The wedge narrows towards its tip, so a label there would find room further out: a position the user
+    // configured is kept instead, and the label wraps, truncates or overruns the wedge where it is.
+    describe.each<[string, OverflowStrategy | undefined]>([
+        ['without an overflow strategy', undefined],
+        ['with an ellipsis', 'ellipsis'],
+    ])('a label its anchor cannot hold, %s', (_name, overflowStrategy) => {
+        const wedge = sector(-Math.PI / 2, 0.08, 0, 300);
+        const anchor = anchorAt(100, -Math.PI / 2);
+
+        it.each([
+            ['a single word', '$3K'],
+            ['words it could wrap', 'Alpha Bravo'],
+        ])('keeps %s centred on the anchor', (_, text) => {
+            const placed = place(text, wedge, anchor, overflowStrategy);
+            if (placed == null) return;
+            expect(placed.x).toBeCloseTo(anchor.x);
+            expect(placed.y).toBeCloseTo(anchor.y);
+        });
+    });
+
     describe('an image-only label the wedge cannot hold', () => {
         const wedge = sector(Math.PI / 2, Math.PI / 16, 100, 120);
         const anchor = anchorAt(110, Math.PI / 2);
@@ -234,22 +167,6 @@ describe('sectorLabelPlacer', () => {
             const placed = place('Alpha', sector(Math.PI / 2, Math.PI / 3, 0, 300), anchor, undefined);
             expect(placed).toEqual({ text: 'Alpha', x: anchor.x, y: anchor.y, fontSize: undefined });
             expect(layouts).toHaveBeenCalledTimes(1);
-        });
-
-        it('fits a label in a wedge wider than a half turn in full, even where its anchor holds it', () => {
-            const layouts = vi.spyOn(Text.prototype, 'getLineBoxes');
-            place('Alpha', sector(Math.PI / 2, (3 * Math.PI) / 4, 0, 300), anchorAt(150, Math.PI / 2), undefined);
-            expect(layouts.mock.calls.length).toBeGreaterThan(1);
-        });
-
-        it.each([
-            ['its anchor cannot hold', undefined],
-            ['may shrink', 6],
-        ])('fits a label %s to the wedge in full', (_, minimumFontSize) => {
-            const layouts = vi.spyOn(Text.prototype, 'getLineBoxes');
-            const wedge = sector(Math.PI / 2, Math.PI / 10, 0, 200);
-            place('Alpha Bravo', wedge, anchorAt(100, Math.PI / 2), 'ellipsis', minimumFontSize);
-            expect(layouts.mock.calls.length).toBeGreaterThan(1);
         });
 
         it.each([
@@ -300,7 +217,7 @@ describe('sectorLabelPlacer', () => {
             return new Float64Array(bits.buffer)[0];
         };
 
-        it.each([0, 4])('is shown wherever its anchor holds it, to the ulp (padding %s)', (pad) => {
+        it.each([0, 4])('stays by its anchor, shown wherever the anchor holds it, to the ulp (padding %s)', (pad) => {
             const padding = { top: pad, right: pad, bottom: pad, left: pad };
             let heldOnRim = 0;
             for (let i = 0; i < 24; i += 1) {
@@ -324,9 +241,11 @@ describe('sectorLabelPlacer', () => {
                         0,
                         0
                     )({ text: 'Alpha', policy: {}, font });
-                    if (placed?.x !== anchor.x || placed.y !== anchor.y) continue;
-                    if (step === 0) heldOnRim += 1;
-                    expect(areLineBoxesInSector(drawnBoxes(placed.text, placed.x, placed.y), wedge)).toBe(true);
+                    // A block poking past the rim is nudged back inside it by no more than half its height.
+                    expect(placed!.x).toBe(anchor.x);
+                    expect(Math.abs(placed!.y - anchor.y)).toBeLessThanOrEqual(box.height / 2);
+                    const shown = areLineBoxesInSector(drawnBoxes(placed!.text, placed!.x, placed!.y), wedge);
+                    if (step === 0 && shown) heldOnRim += 1;
                 }
             }
             expect(heldOnRim).toBeGreaterThan(0);
@@ -346,30 +265,14 @@ describe('sectorLabelPlacer', () => {
             drawnAsFitted
         )({ text: hangText, policy: { minimumFontSize: min }, font: hangFont });
 
-    // `x` and `y` are where the overflow passes hang each label, a place the gate hides it at in its own style.
+    // Wedges too thin for a line of the label anywhere, so the gate hides it on its anchor in its own style.
     const linelessWedges: HangCase[] = [
-        { mid: 0, halfSpan: 0.005, inner: 0, outer: 250, radius: 125, x: 125, y: 10 },
-        { mid: 1, halfSpan: 0.005, inner: 0, outer: 250, radius: 125, x: 67.53778823351747, y: 115.18387310098706 },
-        {
-            mid: 2.6,
-            halfSpan: 0.01,
-            inner: 125,
-            outer: 250,
-            radius: 187.5,
-            x: -160.66664125667762,
-            y: 106.65650721652453,
-        },
-        {
-            mid: 0.3,
-            halfSpan: 0.01,
-            inner: 0,
-            outer: 250,
-            radius: 125,
-            x: 119.41706114070075,
-            y: 46.940025832667445,
-            min: 8,
-        },
+        { mid: 0, halfSpan: 0.005, inner: 0, outer: 250, radius: 125 },
+        { mid: 1, halfSpan: 0.005, inner: 0, outer: 250, radius: 125 },
+        { mid: 2.6, halfSpan: 0.01, inner: 125, outer: 250, radius: 187.5 },
+        { mid: 0.3, halfSpan: 0.01, inner: 0, outer: 250, radius: 125, min: 8 },
     ];
+    const onAnchor = (c: HangCase) => ({ text: hangText, ...anchorAt(c.radius, c.mid), fontSize: undefined });
 
     it.each(linelessWedges)(
         'places nothing, without laying it out, for a label drawn as fitted that the wedge at mid $mid holds no line of',
@@ -378,8 +281,9 @@ describe('sectorLabelPlacer', () => {
             node.setAlign({ textAlign: 'center', textBaseline: 'middle' });
             node.setBoxing({});
             node.text = hangText;
-            node.x = c.x;
-            node.y = c.y;
+            const anchor = anchorAt(c.radius, c.mid);
+            node.x = anchor.x;
+            node.y = anchor.y;
             node.setFont(hangFont);
             expect(areLineBoxesInSector(node.getLineBoxes(), sector(c.mid, c.halfSpan, c.inner, c.outer))).toBe(false);
 
@@ -389,39 +293,20 @@ describe('sectorLabelPlacer', () => {
         }
     );
 
-    // A state-dependent style can draw the label smaller than it is fitted, so it is hung for the gate to judge.
-    it.each(linelessWedges)('hangs a label a state may restyle at mid $mid where every overflow pass puts it', (c) => {
-        expect(placeHanging(c, false)).toEqual({ text: hangText, x: c.x, y: c.y, fontSize: undefined });
+    // A state-dependent style can draw the label smaller than it is fitted, so it is left whole for the gate to judge.
+    it.each(linelessWedges)('leaves a label a state may restyle whole on its anchor at mid $mid', (c) => {
+        expect(placeHanging(c, false)).toEqual(onAnchor(c));
     });
 
-    // A wedge near vertical can hold a line, so the label is hung where every overflow pass puts it.
+    // A wedge near vertical holds a line further out, but not on the anchor, so the label is left there whole.
     it.each(
         [
-            {
-                mid: 1.55,
-                halfSpan: 0.005,
-                inner: 0,
-                outer: 250,
-                radius: 125,
-                x: 2.5493898819035823,
-                y: 125.58570627196065,
-            },
-            {
-                mid: -1.5708,
-                halfSpan: 0.02,
-                inner: 0,
-                outer: 250,
-                radius: 125,
-                x: -0.00042934831553062644,
-                y: -182.4939548960836,
-            },
+            { mid: 1.55, halfSpan: 0.005, inner: 0, outer: 250, radius: 125 },
+            { mid: -1.5708, halfSpan: 0.02, inner: 0, outer: 250, radius: 125 },
         ].flatMap((c) => [true, false].map((drawnAsFitted) => ({ ...c, drawnAsFitted })))
-    )(
-        'hangs a label no wedge position holds at mid $mid where every overflow pass puts it (drawn as fitted $drawnAsFitted)',
-        (c) => {
-            expect(placeHanging(c, c.drawnAsFitted)).toEqual({ text: hangText, x: c.x, y: c.y, fontSize: undefined });
-        }
-    );
+    )('leaves a label its anchor cannot hold whole on the anchor at mid $mid (drawn as fitted $drawnAsFitted)', (c) => {
+        expect(placeHanging(c, c.drawnAsFitted)).toEqual(onAnchor(c));
+    });
 
     describe('rich text in a wedge too thin for any of its lines', () => {
         const placeRich = (c: HangCase, text: NormalisedTextOrSegments, drawnAsFitted = true) =>
@@ -537,26 +422,6 @@ describe('sectorLabelPlacer', () => {
         }
         expect(fastPath).toBeGreaterThan(100);
         expect(hiddenByGate).toBeGreaterThan(100);
-    });
-
-    it('places a preserved label that fits whole where a hiding one goes, as it did before overflow', () => {
-        // The first pass, against the estimated block, loses text that the re-placed pass fits whole.
-        const s = sector(0.3, 0.6, 0, 80);
-        const placeGolf = (overflowStrategy?: 'hide') =>
-            sectorLabelPlacer(
-                anchorAt(40, 0.3),
-                s,
-                { top: 6, bottom: 6, left: 6, right: 6 },
-                {},
-                0,
-                0
-            )({
-                text: 'Golf',
-                policy: { wrapping: 'always', overflowStrategy },
-                font: { fontSize: 14, fontFamily: 'sans-serif' },
-            });
-        expect(placeGolf()?.text).toBe('Golf');
-        expect(placeGolf()).toEqual(placeGolf('hide'));
     });
 
     // Synchronous, so no suspended async frame keeps the placed text alive across the await below.
