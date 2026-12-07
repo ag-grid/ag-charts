@@ -1,45 +1,55 @@
 <div class="example-controls">
     <div class="controls-row">
         <div class="gap-right">
-            <label for="always-show-select">Always Show:</label>
-            <select id="always-show-select" onchange="alwaysShowChange(event)">
-                <option value="false">false (default)</option>
-                <option value="true">true</option>
-            </select>
+            <label>
+                Always Show:
+                <select id="always-show-select" onchange="alwaysShowChange(event)">
+                    <option value="false">false (default)</option>
+                    <option value="true">true</option>
+                </select>
+            </label>
         </div>
         <div>
-            <label for="label-select">Labels: </label>
-            <select id="label-select" onchange="labelChange(event)">
-                <option value="year">Short</option>
-                <option value="sportStar">Long</option>
-            </select>
+            <label>
+                Labels:
+                <select id="label-select" onchange="labelChange(event)">
+                    <option value="year">Short</option>
+                    <option value="sportStar">Long</option>
+                </select>
+            </label>
         </div>
         <button class="push-right" onclick="reset()">Reset</button>
     </div>
     <div class="controls-row">
         <div class="gap-right">
-            <label for="truncation-select">Truncation: </label>
-            <select id="truncation-select" onchange="truncationChange(event)">
-                <option value="enabled">Enabled</option>
-                <option value="disabled">Disabled</option>
-            </select>
+            <label>
+                Truncation:
+                <select id="truncation-select" onchange="truncationChange(event)">
+                    <option value="enabled">Enabled</option>
+                    <option value="disabled">Disabled</option>
+                </select>
+            </label>
         </div>
         <div class="gap-right">
-            <label for="rotation-select">Rotation: </label>
-            <select id="rotation-select" onchange="rotationChange(event)">
-                <option value="fallback">[0, 335] (default)</option>
-                <option value="disabled">0</option>
-                <option value="fixed">45</option>
-            </select>
+            <label>
+                Rotation:
+                <select id="rotation-select" onchange="rotationChange(event)">
+                    <option value="fallback">[0, 335] (default)</option>
+                    <option value="disabled">0</option>
+                    <option value="fixed">45</option>
+                </select>
+            </label>
         </div>
         <div>
-            <label for="wrap-select">Wrapping: </label>
-            <select id="wrap-select" onchange="wrapChange(event)">
-                <option value="on-space">on-space</option>
-                <option value="always">always</option>
-                <option value="hyphenate">hyphenate</option>
-                <option value="never">never</option>
-            </select>
+            <label>
+                Wrapping:
+                <select id="wrap-select" onchange="wrapChange(event)">
+                    <option value="on-space">on-space</option>
+                    <option value="always">always</option>
+                    <option value="hyphenate">hyphenate</option>
+                    <option value="never">never</option>
+                </select>
+            </label>
         </div>
     </div>
 </div>

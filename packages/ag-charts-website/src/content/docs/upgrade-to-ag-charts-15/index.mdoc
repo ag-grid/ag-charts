@@ -61,7 +61,7 @@ This release includes the following breaking changes:
 - The `AgChartSubtitleOptions` and `AgChartFooterOptions` types have been removed. Use `AgChartCaptionOptions` instead.
 - Pie and Donut series are no longer supported by `AgPolarChartOptions`. Use `AgStandaloneChartOptions` instead.
 - `AgPieSeriesOptions` and `AgDonutSeriesOptions` are no longer part of `AgPolarSeriesOptions`. Use `AgStandaloneSeriesOptions` instead.
-- `_Key` options on Sankey, Chord, Organisation, Sunburst and Treemap series, such as `xKey` and `yKey`, are now typed as `DatumKey<TDatum>` instead of `string`. When `TDatum` is set explicitly, each key must be a property of that type.
+- `_Key` options on Sankey, Chord, Organisation, Sunburst and Treemap series, such as `fromKey`, `idKey`, `labelKey` and `sizeKey`, are now typed as `DatumKey<TDatum>` instead of `string`. When `TDatum` is set explicitly, each key must be a property of that type.
 
 ### Options
 
@@ -101,7 +101,7 @@ This release includes the following behaviour changes:
 - The default value of `title.orientation` on a right-hand y-axis has changed from `'vertical-reversed'` to `'vertical'`.
 - The default value of `gradientLegend.gradient.preferredLength` has changed from `100` to `240`.
 - The default value of `crossAt.titlePlacement` has changed from `'crossing'` to `'edge'`.
-- The default values of `tooltip.mode` and `highlight.mode` have changed from `'shared'` for most charts with 2 or 3 series, to `'single'` for every chart.
+- The default value of `tooltip.mode` has changed from `'shared'` for most charts with 2 or 3 series, to `'single'` for every chart.
 - The default value of `crosshair.enabled` on number, log, time, unit-time and ordinal-time axes has changed from `true` to `false`. Crosshairs are still enabled by default for Candlestick, OHLC and HLC series, and in Financial Charts.
 - The default values of series `label.spacing` and `label.padding` have changed from `10` to `8` for Range Area series, and from `6` to `8` for Range Bar and Waterfall series.
 - Heatmap, Map Shape, Map Marker and Map Line series using a `colorKey` will default to use the `colorScaleFills` palette instead of the `fills` one.
@@ -117,6 +117,7 @@ This release includes the following behaviour changes:
 - `truncate` defaults to `true` on Category, Grouped Category, Time, Unit Time and Ordinal Time axes, and to `false` on all other axes irrespective of other provided options.
 - When `collision.alwaysShow: true`, labels still try each angle in the `rotation` array. Previously `avoidCollisions: false` also disabled `autoRotate`.
 - Ordinal Time axis labels now have a collision threshold of 10px gap instead of 40px, which allows more labels to be shown.
+- Grouped Category axis leaf labels on a vertical axis are now horizontal by default, instead of rotated 270 degrees. Set `label.rotation: 270` to restore the previous look.
 
 #### Cross Lines
 
@@ -152,6 +153,7 @@ This release includes the following behaviour changes:
     - Range Area: `['outside', 'inside']`, previously `'outside'`.
     - Line, Area, Scatter and Bubble: `['top', 'bottom', 'right', 'left']`, previously `'top'`.
     - Map Marker: `['top', 'bottom', 'right', 'left']`, previously `'bottom'`.
+    - Cone Funnel: `['start-center', 'end-center']`, previously `'start-center'`.
 - Series labels now wrap at spaces when they do not fit. Labels that still do not fit are hidden on most series and truncated on others. Set `label.wrapping`, `label.truncate` or `label.collision.alwaysShow` to keep the previous behaviour.
     - Line, Area, Range Area, Bar, Histogram, Waterfall, Range Bar, Funnel, Pyramid and Cone Funnel: `wrapping: 'on-space'`, `truncate: false` and `collision.alwaysShow: false`, previously no wrapping or truncation and `collision.alwaysShow: true`.
     - Scatter, Bubble and Pie sector labels: `wrapping: 'on-space'` and `truncate: false`, previously no wrapping or truncation.
@@ -167,11 +169,11 @@ This release includes the following behaviour changes:
 ### Series Highlighting
 
 - The hovered item now glows by default on most series. Set `highlight.highlightedItem.glow.enabled` to `false` on a series to turn it off.
-- Unhighlighted items no longer dim for most series (previously 0.6 or 0.2). Set highlight.unhighlightedItem.opacity to restore the previous values.
-- Unhighlighted series now dim to 0.5 (0.3 for marker series such as line and scatter) instead of 0.2. Set highlight.unhighlightedSeries.opacity to restore the previous value.
+- Unhighlighted items no longer dim for most series (previously `0.6` or `0.2`). Set `highlight.unhighlightedItem.opacity` to restore the previous values.
+- Unhighlighted series now dim to `0.5` (`0.3` for marker series such as line and scatter) instead of `0.2`. Set `highlight.unhighlightedSeries.opacity` to restore the previous value.
 - A selected item now stays at full opacity while another item is hovered.
-- Unselected items and series now dim to 0.5 (0.3 for marker series) instead of 0.6 and 0.2. Set selection.unselectedItem.opacity and selection.unselectedSeries.opacity to restore the previous values.
-- Sunburst and Treemap unhighlighted branches now dim with unhighlightedBranch.opacity (0.5) instead of fillOpacity and strokeOpacity (0.2), and unhighlighted items no longer dim.
+- Unselected items and series now dim to `0.5` (`0.3` for marker series) instead of `0.6` and `0.2`. Set `selection.unselectedItem.opacity` and `selection.unselectedSeries.opacity` to restore the previous values.
+- Sunburst and Treemap unhighlighted branches now dim with `unhighlightedBranch.opacity` (`0.5`) instead of `fillOpacity` and `strokeOpacity` (`0.2`), and unhighlighted items no longer dim.
 - `highlight.bringToFront` is now `false` by default for Map Shape series.
 
 ### OHLC Series

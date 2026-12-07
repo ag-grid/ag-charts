@@ -169,9 +169,10 @@ The chart `textColor` is derived from the controls. With no `onto`, `mix` fades 
 ```js format="snippet"
 const myTheme = {
     params: {
-        accentColor: '#0d7680',
-        subtleTextColor: { ref: 'textColor', mix: 0.6 },
-        tooltipBackgroundColor: { ref: 'accentColor', mix: 0.1, onto: 'backgroundColor' },
+        accentColor: '#2f6df0',
+        backgroundColor: '#ffffff',
+        foregroundColor: '#1b2a4a',
+        textColor: { ref: 'accentColor', mix: 0.35 },
     },
 };
 ```

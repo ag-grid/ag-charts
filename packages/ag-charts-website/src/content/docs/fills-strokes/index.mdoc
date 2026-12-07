@@ -219,6 +219,7 @@ A solid fill can be an object with type `solid`. This is most useful when the pa
                 { type: 'pattern', pattern: 'forward-slanted-lines', stroke: '#2b5c95' },
                 { type: 'pattern', pattern: 'crosshatch', stroke: '#c84164' },
             ],
+            strokes: ['#2b5c95', '#c84164'],
         },
     },
     series: [
@@ -227,7 +228,8 @@ A solid fill can be an object with type `solid`. This is most useful when the pa
             type: 'line',
             // ...
             marker: {
-                size: 14,
+                size: 18,
+                strokeWidth: 2,
                 fill: { type: 'solid' },
             },
         },
@@ -317,7 +319,7 @@ The `lineDash` option sets the dash pattern of a stroke. It accepts either a nam
         {
             type: 'line',
             xKey: 'quarter',
-            yKey: 'revenue',
+            yKey: 'longDashDot',
             strokeWidth: 2,
             lineDash: 'long-dash-dot', // same as [14, 3, 2, 3] at a strokeWidth of 2
         },
