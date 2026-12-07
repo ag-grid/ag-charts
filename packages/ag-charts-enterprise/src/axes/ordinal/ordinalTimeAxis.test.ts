@@ -688,10 +688,26 @@ describe('Ordinal Time Axis Examples', () => {
         await chart.updateDelta({ width: 1400 });
         await waitForChartStability(chart);
 
-        const months = Array.from({ length: 18 }, (_, month) =>
-            new Date(2023, month).toLocaleString('en-US', { month: 'short', year: 'numeric' })
-        );
-        expect(getAxisLabelTexts(chart, 'bottom')).toEqual(months);
+        expect(getAxisLabelTexts(chart, 'bottom')).toEqual([
+            'Jan 2023',
+            'Feb 2023',
+            'Mar 2023',
+            'Apr 2023',
+            'May 2023',
+            'Jun 2023',
+            'Jul 2023',
+            'Aug 2023',
+            'Sep 2023',
+            'Oct 2023',
+            'Nov 2023',
+            'Dec 2023',
+            'Jan 2024',
+            'Feb 2024',
+            'Mar 2024',
+            'Apr 2024',
+            'May 2024',
+            'Jun 2024',
+        ]);
     });
 
     it('should render interval on as expected', async () => {
