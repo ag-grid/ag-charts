@@ -1231,6 +1231,39 @@ describe('CartesianAxis', () => {
             }
         });
 
+        it.each([false, true])('renders the docs example labels with truncate %s', async (truncate) => {
+            const sportStars = [
+                'Usain Bolt',
+                'Serena Williams',
+                'Michael Phelps',
+                'Simone Biles',
+                'Lionel Messi',
+                'Roger Federer',
+                'Katie Ledecky',
+                'Cristiano Ronaldo',
+                'Naomi Osaka',
+                'LeBron James',
+                'Max Verstappen',
+            ];
+            await renderChart(
+                {
+                    data: sportStars.map((sportStar, i) => ({ sportStar, value: ((i + 3) * 397) % 1000 })),
+                    axes: {
+                        x: {
+                            type: 'category',
+                            position: 'bottom',
+                            label: { rotation: 0, truncate, collision: { alwaysShow: true } },
+                        },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'sportStar', yKey: 'value' }],
+                },
+                600
+            );
+
+            await compare(`crt-1336-always-shown-labels-truncate-${truncate}`);
+        });
+
         it('truncates labels to clear their neighbours when truncate is true', async () => {
             await renderChart(options(true), 300);
 
