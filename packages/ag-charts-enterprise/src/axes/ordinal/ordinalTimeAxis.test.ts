@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgBaseChartOptions, AgCartesianAxisType, AgCartesianChartOptions } from 'ag-charts-community';
+import type {
+    AgBaseChartOptions,
+    AgCartesianAxisType,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import type { ChartOrProxy } from 'ag-charts-community-test';
 import {
     applyIntervalBetween,
@@ -901,5 +906,58 @@ describe('Ordinal Time Axis Examples', () => {
             expect(node.getBBox().width).toBeLessThanOrEqual(60.5);
         }
         expectWarningsCalls().toEqual([]);
+    });
+});
+
+describe('Ordinal Time Axis wide labels', () => {
+    setupMockConsole();
+    const ctx = setupMockCanvas({ width: 1400, height: 400 });
+    let chart: AgChartInstance | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    it('should render a reversed uniform axis and two ticks in one month as expected', async () => {
+        const hourly = Array.from({ length: 1489 }, (_, hour) => ({
+            hour: new Date(2023, 11, 31, 20 + hour),
+            price: 60 + 20 * Math.sin(hour / 120),
+        }));
+        const daily = Array.from({ length: 547 }, (_, day) => ({
+            day: new Date(2023, 0, 1 + day),
+            price: 40 + 20 * Math.sin(day / 45),
+        }));
+        chart = await createEnterpriseChart<AgCartesianChartOptions>({
+            series: [
+                {
+                    type: 'line',
+                    data: hourly,
+                    xKey: 'hour',
+                    yKey: 'price',
+                    xKeyAxis: 'hourly',
+                    yName: 'Hourly',
+                    marker: { enabled: false },
+                },
+                {
+                    type: 'line',
+                    data: daily,
+                    xKey: 'day',
+                    yKey: 'price',
+                    xKeyAxis: 'daily',
+                    yName: 'Daily',
+                    marker: { enabled: false },
+                },
+            ],
+            axes: {
+                y: { type: 'number', position: 'left' },
+                hourly: { type: 'ordinal-time', position: 'top', reverse: true, parentLevel: { enabled: true } },
+                daily: { type: 'ordinal-time', position: 'bottom' },
+            },
+        });
+        await chart.updateDelta({ width: 1400, height: 400 });
+        await waitForChartStability(chart);
+
+        await compareImageSnapshot(chart, ctx);
     });
 });
