@@ -146,6 +146,9 @@ type SizeFittingHeightFn<Meta> = (
     meta: Meta;
 };
 
+/** Float error from summing and subtracting line heights, so a stack exactly as tall as its room still fits. */
+const HEIGHT_EPSILON = 1e-6;
+
 export function formatStackedLabels<Meta>(
     labelValue: string,
     labelProps: AutoSizedLabelOptions,
@@ -158,6 +161,7 @@ export function formatStackedLabels<Meta>(
 
     const widthAdjust = 2 * padding;
     const heightAdjust = 2 * padding + spacing;
+    const roomFor = (height: number) => height - heightAdjust + HEIGHT_EPSILON;
 
     const fontSizeCandidates = generateLabelSecondaryLabelFontSizeCandidates(labelProps, secondaryLabelProps);
     const smallest = fontSizeCandidates[0];
@@ -165,7 +169,7 @@ export function formatStackedLabels<Meta>(
         (lineHeightAtSize(labelProps, smallest.labelFontSize) ?? smallest.labelFontSize) +
         (lineHeightAtSize(secondaryLabelProps, smallest.secondaryLabelFontSize) ?? smallest.secondaryLabelFontSize);
 
-    if (minimumHeight > sizeFittingHeight(minimumHeight + heightAdjust, false).height - heightAdjust) return;
+    if (minimumHeight > roomFor(sizeFittingHeight(minimumHeight + heightAdjust, false).height)) return;
 
     return findLargestFittingStep<StackedLabelFormatting<Meta>>(fontSizeCandidates.length, (index) => {
         const { labelFontSize, secondaryLabelFontSize } = fontSizeCandidates[index];
@@ -179,7 +183,7 @@ export function formatStackedLabels<Meta>(
             allowTruncation
         );
         const availableWidth = sizeFitting.width - widthAdjust;
-        const availableHeight = sizeFitting.height - heightAdjust;
+        const availableHeight = roomFor(sizeFitting.height);
 
         if (labelLineHeight + secondaryLabelLineHeight > availableHeight) return;
 

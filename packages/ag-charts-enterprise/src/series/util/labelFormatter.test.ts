@@ -225,6 +225,27 @@ describe('label formatter', () => {
             }));
             expect(format?.height).toBe(24);
         });
+
+        it('fits stacked labels exactly as tall as their fractional lineHeights', () => {
+            const [label, secondary] = [20.1, 12.2];
+            const props = {
+                enabled: true,
+                fontFamily: 'Verdana',
+                fontSize: 10,
+                minimumFontSize: 10,
+                wrapping: 'never',
+                truncate: false,
+            } as const;
+            const format = formatStackedLabels(
+                'A',
+                { ...props, lineHeight: label },
+                'B',
+                { ...props, lineHeight: secondary },
+                { padding: 0 },
+                (height) => ({ width: 1000, height, meta: undefined })
+            );
+            expect(format?.height).toBeCloseTo(label + secondary);
+        });
     });
 
     describe('formatStackedLabels', () => {
