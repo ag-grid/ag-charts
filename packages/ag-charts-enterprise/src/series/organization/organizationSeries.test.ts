@@ -1805,6 +1805,43 @@ describe('OrganizationSeries', () => {
             return restyled.mock.contexts.map((node) => ids.get(node as OrganizationNode));
         }
 
+        it('should toggle on every click at one point while toggling refits the viewport', async () => {
+            // Wide enough that collapsing a branch changes the fit, so the viewport moves after each toggle.
+            const rows: { id: string; name: string; job: string; parentId: string | null }[] = [
+                { id: 'ceo', name: 'CEO', job: 'Chief', parentId: null },
+            ];
+            for (const [i, leafCount] of [4, 8, 3].entries()) {
+                rows.push({ id: `vp-${i}`, name: `VP ${i}`, job: 'VP', parentId: 'ceo' });
+                for (let j = 0; j < leafCount; j++) {
+                    rows.push({ id: `lead-${i}-${j}`, name: `Lead ${i}.${j}`, job: 'Lead', parentId: `vp-${i}` });
+                }
+            }
+            chart = await createEnterpriseChart({
+                data: rows,
+                series: [
+                    {
+                        type: 'organization',
+                        idKey: 'id',
+                        parentIdKey: 'parentId',
+                        node: { title: { key: 'name' }, subtitle: { key: 'job' }, cornerRadius: 0 },
+                    },
+                ],
+            });
+
+            await clickItem('vp-1', OrganizationNodeTag.Expander);
+            await clickItem('vp-1', OrganizationNodeTag.Expander);
+
+            const { x, y } = centreOf('vp-1', OrganizationNodeTag.Expander);
+            const visibleCounts: number[] = [];
+            for (let i = 0; i < 5; i++) {
+                await clickAction(x, y)(chart);
+                await waitForChartStability(chart);
+                visibleCounts.push(visibleCardCount());
+            }
+
+            expect(visibleCounts).toEqual([11, 19, 11, 19, 11]);
+        });
+
         it('should restyle only the card whose collapsed state changed', async () => {
             chart = await createEnterpriseChart(buildOptions());
             const restyled = vi.spyOn(OrganizationNode.prototype, 'update');
