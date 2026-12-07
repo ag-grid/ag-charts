@@ -393,9 +393,9 @@ describe('AxisInteraction keyboard navigation', () => {
             await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
             expect(getAriaLabel()).toBe('x');
         });
-        test('is unset when the axis has no click listener', async () => {
+        test('uses the ariaLabel when the axis has no click listener', async () => {
             await createChartWithXAxis({ ariaLabel: 'Months', listeners: { doubleClick: () => {} } });
-            expect(getAriaLabel()).toBeNull();
+            expect(getAriaLabel()).toBe('Months');
         });
         test('uses the ariaLabel when only the chart has an axisClick listener', async () => {
             await createChart({

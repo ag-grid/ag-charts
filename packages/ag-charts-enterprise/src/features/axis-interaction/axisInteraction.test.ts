@@ -1025,7 +1025,7 @@ describe('AxisInteraction', () => {
             { type: 'line', xKey: 'x', yKey: 'y2', yKeyAxis: 'y2' },
         ];
 
-        test('axis elements are not landmarks and carry no accessible name', async () => {
+        test('axis elements are presentational and carry no accessible name', async () => {
             chart = await createEnterpriseChart(
                 lineOptions(
                     {
@@ -1040,9 +1040,7 @@ describe('AxisInteraction', () => {
             const elements = axisElements();
             expect(elements).toHaveLength(3);
             for (const el of elements) {
-                // jsdom does not reflect `role` to the attribute, so check both.
-                expect(el.role).toBeFalsy();
-                expect(el.getAttribute('role')).toBeNull();
+                expect(el.getAttribute('role')).toBe('presentation');
                 expect(el.getAttribute('aria-label')).toBeNull();
             }
         });

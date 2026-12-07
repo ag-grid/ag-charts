@@ -656,7 +656,7 @@ export class AxisInteraction extends AbstractModuleInstance {
         const tickButtonList = axis.div.acquireInteractions().tickButtons;
         const tabStop = needsTabStop(chartService, axisCtx);
         tickButtonList.setRovingTabIndex(tabStop ? 0 : -1);
-        tickButtonList.setAriaLabel(tabStop ? axisCtx.getA11YTickListLabel() : undefined);
+        tickButtonList.setAriaLabel(axisCtx.getA11YTickListLabel());
         tickButtonList.resize(axis.a11yTickData.length, (): ButtonWidget => {
             const b = new ButtonWidget();
             b.addClass('ag-charts-proxy-elem');
