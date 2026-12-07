@@ -291,11 +291,8 @@ export class Ranges extends AbstractModuleInstance {
     private updateCSSVariables() {
         const opts = this.opts;
         const gap = opts.gap;
-        if (gap > 0) {
-            this.buttonsToolbar?.addClass('ag-charts-range-buttons--gapped');
-        } else {
-            this.buttonsToolbar?.removeClass('ag-charts-range-buttons--gapped');
-        }
+        this.buttonsToolbar?.toggleClass('ag-charts-range-buttons--gapped', gap > 0);
+        this.buttonsToolbar?.toggleClass('ag-charts-toolbar--gapped', gap > 0);
 
         const numericKeys = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'strokeWidth', 'lineHeight'];
         const button = resolveStyles(opts.button);
