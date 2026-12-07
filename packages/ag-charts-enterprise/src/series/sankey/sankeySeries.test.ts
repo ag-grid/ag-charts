@@ -531,8 +531,8 @@ describe('SankeySeries', () => {
                 await waitForChartStability(chart);
             };
 
-            it.each([1, 4])(
-                'keeps the glow round the tip a %dpx stroked link leaves at a rounded node',
+            it.each([0.5, 1, 4])(
+                'keeps the glow round the tip a %spx stroked link leaves at a rounded node',
                 async (strokeWidth) => {
                     const cornerRadius = 8;
                     await hoverLink(glowOptions(cornerRadius, strokeWidth));
@@ -566,6 +566,30 @@ describe('SankeySeries', () => {
 
             it('casts the glow of a stroked link into square nodes', async () => {
                 await hoverLink(glowOptions(0, 4));
+                await compare();
+            });
+
+            it('casts the default glow of a link into rounded nodes styled as in the gallery', async () => {
+                await hoverLink({
+                    data: [{ from: 'A', to: 'B', size: 10 }],
+                    series: [
+                        {
+                            type: 'sankey',
+                            fromKey: 'from',
+                            toKey: 'to',
+                            sizeKey: 'size',
+                            node: {
+                                width: 40,
+                                strokeWidth: 3,
+                                strokeOpacity: 0.8,
+                                fillOpacity: 0.9,
+                                cornerRadius: 8,
+                            },
+                            link: { fillOpacity: 0.2, strokeWidth: 0.5 },
+                            label: { enabled: false },
+                        },
+                    ],
+                });
                 await compare();
             });
         });
