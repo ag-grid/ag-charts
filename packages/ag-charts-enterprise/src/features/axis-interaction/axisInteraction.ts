@@ -242,7 +242,10 @@ export class AxisInteraction extends AbstractModuleInstance {
         const focusedTick = this.findFocusedTick();
         for (const axis of this.axes) {
             const axisCtx = this.ctx.axisManager.getAxisIdContext(axis.axisId);
-            if (axisCtx != null) this.updateTickButtons(axis, axisCtx);
+            if (axisCtx == null) continue;
+            // Tick buttons are positioned relative to the axis bounds, so both must come from the same layout.
+            this.updateAxisInteraction(axis, axisCtx);
+            this.updateTickButtons(axis, axisCtx);
         }
         if (focusedTick != null) {
             this.restoreTickFocus(focusedTick, true);
