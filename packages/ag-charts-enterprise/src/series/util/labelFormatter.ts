@@ -167,10 +167,6 @@ export function formatStackedLabels<Meta>(
 
     if (minimumHeight > sizeFittingHeight(minimumHeight + heightAdjust, false).height - heightAdjust) return;
 
-    // The font size candidates will repeat some font sizes, so cache the results, so we don't do extra text measuring
-    let label: LabelFormatting | undefined;
-    let secondaryLabel: LabelFormatting | undefined;
-
     return findLargestFittingStep<StackedLabelFormatting<Meta>>(fontSizeCandidates.length, (index) => {
         const { labelFontSize, secondaryLabelFontSize } = fontSizeCandidates[index];
         const allowTruncation = index === 0;
@@ -189,31 +185,28 @@ export function formatStackedLabels<Meta>(
 
         const labelWidth = capWidth(labelProps, availableWidth);
         const labelHeight = capHeight(labelProps, availableHeight);
-        if (label?.fontSize !== labelFontSize) {
-            label = wrapLabel(
-                labelValue,
-                labelWidth,
-                labelHeight,
-                labelFont,
-                labelProps.wrapping,
-                allowTruncation ? overflowAtFloor(labelProps) : 'hide'
-            );
-        }
+        const label = wrapLabel(
+            labelValue,
+            labelWidth,
+            labelHeight,
+            labelFont,
+            labelProps.wrapping,
+            allowTruncation ? overflowAtFloor(labelProps) : 'hide'
+        );
 
         if (label == null || label.width > labelWidth || label.height > labelHeight) return;
 
         const secondaryLabelWidth = capWidth(secondaryLabelProps, availableWidth);
-        const secondaryLabelHeight = capHeight(secondaryLabelProps, availableHeight);
-        if (secondaryLabel?.fontSize !== secondaryLabelFontSize) {
-            secondaryLabel = wrapLabel(
-                secondaryLabelValue,
-                secondaryLabelWidth,
-                secondaryLabelHeight,
-                secondaryLabelFont,
-                secondaryLabelProps.wrapping,
-                allowTruncation ? overflowAtFloor(secondaryLabelProps) : 'hide'
-            );
-        }
+        // Wrapped into the height the label leaves, so at the floor it truncates rather than wrapping past it.
+        const secondaryLabelHeight = capHeight(secondaryLabelProps, availableHeight - label.height);
+        const secondaryLabel = wrapLabel(
+            secondaryLabelValue,
+            secondaryLabelWidth,
+            secondaryLabelHeight,
+            secondaryLabelFont,
+            secondaryLabelProps.wrapping,
+            allowTruncation ? overflowAtFloor(secondaryLabelProps) : 'hide'
+        );
 
         if (secondaryLabel == null) return;
 
