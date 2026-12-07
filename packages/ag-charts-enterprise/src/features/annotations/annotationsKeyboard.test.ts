@@ -183,6 +183,39 @@ describe('Annotations keyboard navigation', () => {
             expect(ratioX?.end).toBeGreaterThan(0.5);
         });
 
+        it.each<{ name: string; annotation: AgAnnotation; zoom: Partial<AgCartesianChartOptions['initialState']> }>([
+            {
+                name: 'a vertical line right of the viewport',
+                annotation: { type: 'vertical-line', value: { __type: 'date', value: '2024-12-01' } },
+                zoom: { zoom: { ratioX: { start: 0, end: 0.5 } } },
+            },
+            {
+                name: 'a horizontal line above the viewport',
+                annotation: { type: 'horizontal-line', value: 95 },
+                zoom: { zoom: { ratioX: { start: 0.25, end: 0.75 }, ratioY: { start: 0.4, end: 0.6 } } },
+            },
+            {
+                name: 'a line below and left of the viewport',
+                annotation: {
+                    type: 'line',
+                    start: { x: { __type: 'date', value: '2024-01-10' }, y: 8 },
+                    end: { x: { __type: 'date', value: '2024-02-10' }, y: 12 },
+                },
+                zoom: { zoom: { ratioX: { start: 0.5, end: 1 }, ratioY: { start: 0.4, end: 0.6 } } },
+            },
+        ])('keeps the list item of $name inside the series area', async ({ annotation, zoom }) => {
+            await prepareChart([annotation], { zoom: { enabled: true, axes: 'xy' }, initialState: zoom });
+
+            const { width, height } = getSeriesRect(chart);
+            // The list item, which wraps the button, carries its bounds.
+            const { style } = items()[0].parentElement!;
+            const [left, top] = [Number.parseFloat(style.left), Number.parseFloat(style.top)];
+            expect(left).toBeGreaterThanOrEqual(0);
+            expect(top).toBeGreaterThanOrEqual(0);
+            expect(left + Number.parseFloat(style.width)).toBeLessThanOrEqual(width);
+            expect(top + Number.parseFloat(style.height)).toBeLessThanOrEqual(height);
+        });
+
         it('keeps the focus on its annotation when an update lists another one before it', async () => {
             await prepareChart([
                 { type: 'horizontal-line', value: 30 },
