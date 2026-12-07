@@ -272,8 +272,7 @@ describe('LinearGaugeSeries', () => {
     describe('CRT-1300 scale labels at the chart edge', () => {
         const stages = ['VERY POOR', 'AVERAGE', 'EXCELLENT'];
 
-        // Horizontal labels run along the scale and slide inside; vertical ones run across it and are removed, as on
-        // cartesian axes.
+        // Vertical labels run across the scale, so like cartesian y-axis labels they are removed rather than slid.
         it.each([
             ['horizontal', stages],
             ['vertical', ['AVERAGE']],
