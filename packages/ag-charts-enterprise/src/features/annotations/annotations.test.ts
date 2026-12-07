@@ -2337,6 +2337,93 @@ describe('Annotations', () => {
             expect(annotation().strokeWidth).toBe(2);
         });
 
+        describe('opened by keyboard', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const PICKER_BUTTON = '.ag-charts-dialog__color-picker-button';
+            const hasPickerButtons = () => chartBody().querySelector('.ag-charts-color-picker__actions') != null;
+            const hasDialogButtons = () => chartBody().querySelector('.ag-charts-dialog__actions') != null;
+            const optionsWith = (showActionButtons?: boolean): AgCartesianChartOptions => ({
+                ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                annotations: {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                    ...(showActionButtons == null ? {} : { optionsToolbar: { showActionButtons } }),
+                },
+            });
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // The option, when set, always overrides; unset shows the buttons only for a keyboard open.
+            it.each([
+                { option: undefined, keyboard: true, pointer: false },
+                { option: false, keyboard: false, pointer: false },
+                { option: true, keyboard: true, pointer: true },
+            ])(
+                'with showActionButtons $option shows the buttons $keyboard by keyboard and $pointer by pointer',
+                async ({ option, keyboard, pointer }) => {
+                    await select([line], optionsWith(option));
+
+                    for (const [open, expected] of [
+                        [pressEnterOn, keyboard],
+                        [press, pointer],
+                    ] as const) {
+                        await open(LINE);
+                        expect(hasPicker()).toBe(true);
+                        expect(hasPickerButtons()).toBe(expected);
+                        await pressEscape();
+                        expect(hasPicker()).toBe(false);
+
+                        await open(SETTINGS);
+                        expect(hasDialog()).toBe(true);
+                        expect(hasDialogButtons()).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                        expect(hasDialog()).toBe(false);
+                    }
+                }
+            );
+
+            it("gives a colour picker in the dialog the dialog's setting, whichever way the picker opens", async () => {
+                await select([line], optionsWith());
+
+                await press(SETTINGS);
+                expect(hasDialogButtons()).toBe(false);
+                await pressEnterOn(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(false);
+                await pressEscape();
+                await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+
+                await pressEnterOn(SETTINGS);
+                expect(hasDialogButtons()).toBe(true);
+                await press(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(true);
+            });
+
+            it("discards the dialog's changes when it closes any way but Apply, as with the buttons set", async () => {
+                await select([line], optionsWith());
+                const { historyManager } = deproxy(chart).ctx;
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press('.ag-charts-dialog__close-button');
+                expect(hasDialog()).toBe(false);
+                expect(annotation().strokeWidth).toBe(2);
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press(DIALOG_APPLY);
+                expect(annotation().strokeWidth).toBe(8);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotation().strokeWidth).toBe(2);
+
+                // By pointer there are no buttons, so closing any way keeps the changes.
+                await press(SETTINGS);
+                await changeStrokeWidth('4');
+                await press('.ag-charts-dialog__close-button');
+                expect(annotation().strokeWidth).toBe(4);
+            });
+        });
+
         it('applies and cancels the settings dialog as a whole', async () => {
             await select([{ type: 'horizontal-line', value: 50, stroke: '#ff0000', strokeWidth: 2 }]);
             const { historyManager } = deproxy(chart).ctx;
