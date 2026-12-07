@@ -6,9 +6,11 @@ import { vi } from 'vitest';
 
 import type { AgCartesianChartOptions } from 'ag-charts-community';
 import {
+    CROSSING_TITLED_AXES_OPTIONS,
     clickAction,
     deproxy,
     doubleClickAction,
+    expectSeriesHoverOverCrossingAxes,
     setupMockCanvas,
     waitForChartStability,
 } from 'ag-charts-community-test';
@@ -951,6 +953,17 @@ describe('AxisInteraction', () => {
             expect(document.querySelectorAll('.ag-charts-proxy-axis').length).toBeGreaterThan(0);
             expect(chartClick).not.toHaveBeenCalled();
             expect(chartDoubleClick).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('titled crossing axes leave hover over their area to the series', () => {
+        it.each([
+            ['without axis features', { contextMenu: { enabled: false } }],
+            ['with the context menu', {}],
+            ['with axis dragging', { zoom: { enabled: true, enableAxisDragging: true } }],
+        ])('%s', async (_name, features: Partial<AgCartesianChartOptions>) => {
+            chart = await createEnterpriseChart({ ...CROSSING_TITLED_AXES_OPTIONS, ...features });
+            await expectSeriesHoverOverCrossingAxes(chart);
         });
     });
 
