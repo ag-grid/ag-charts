@@ -45,7 +45,7 @@ function stubBoundingClientRect(element: HTMLElement, bounds: () => BoxBounds) {
     };
 }
 
-export function axisRegionWidgets(widgetSet: WidgetSet): AxisWidget[] {
+function axisRegionWidgets(widgetSet: WidgetSet): AxisWidget[] {
     const axes = new Caster(widgetSet).accessProperty('axes').cast(Map).value;
     const result: AxisWidget[] = [];
     for (const ref of axes.values()) {

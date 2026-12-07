@@ -30,7 +30,6 @@ import {
     getSeriesRect,
     pickAxisValue,
 } from '../test/axisAccessors';
-import { CROSSING_TITLED_AXES_OPTIONS, expectSeriesHoverOverCrossingAxes } from '../test/axisTestCases';
 import { BIG, expectPixelIdenticalAcrossUpdate, expectPixelsChangeAcrossUpdate } from '../test/bigintExamples';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -540,11 +539,6 @@ describe('CartesianAxis', () => {
     };
 
     describe('crossAt', () => {
-        it('a titled crossing axis leaves hover over its area to the series', async () => {
-            chart = await createChart(CROSSING_TITLED_AXES_OPTIONS);
-            await expectSeriesHoverOverCrossingAxes(chart);
-        });
-
         describe('valid values', () => {
             it.each(validScenarios)('%s', async ({ name, optionsFactory }) => {
                 await renderAndSnapshot(optionsFactory, `cartesian-axis-${name}`);

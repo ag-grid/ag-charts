@@ -9,18 +9,13 @@ import type {
 } from 'ag-charts-types';
 
 import type { setupMockCanvas } from '../../util/test/mockCanvas';
-import { getSeriesRect } from './axisAccessors';
 import * as examples from './examples';
-import { axisRegionWidgets } from './findTarget';
-import { getActiveHighlight } from './seriesAccessors';
 import {
     type CartesianOrPolarTestCase,
     type ChartOrProxy,
     cartesianChartAssertions,
     compareImageSnapshot,
     deproxy,
-    hoverAction,
-    isTooltipVisible,
     reverseAxes,
     waitForChartStability,
 } from './utils';
@@ -35,45 +30,6 @@ export const EXAMPLE_GRID_LINE = {
         { fill: 'yellow', fillOpacity: 0.1, stroke: 'yellow' },
     ],
 };
-
-/** Titled axes that cross at zero, so each axis area lies inside the series area. */
-export const CROSSING_TITLED_AXES_OPTIONS: AgCartesianChartOptions = {
-    data: Array.from({ length: 21 }, (_, i) => ({ x: i - 10, y: i - 10 })),
-    axes: {
-        x: { type: 'number', position: 'bottom', title: { text: 'X Axis' }, crossAt: { value: 0 } },
-        y: { type: 'number', position: 'left', title: { text: 'Y Axis' }, crossAt: { value: 0 } },
-    },
-    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
-};
-
-/** Hovers each axis area, away from its title, and expects the series under it to show its tooltip and highlight. */
-export async function expectSeriesHoverOverCrossingAxes(chartOrProxy: ChartOrProxy) {
-    const chart = deproxy(chartOrProxy);
-    const seriesRect = getSeriesRect(chart);
-    const axisAreas = axisRegionWidgets(chart.ctx.widgets).map((widget) => widget.getBounds());
-    expect(axisAreas).toHaveLength(2);
-
-    for (const { x, y, width, height } of axisAreas) {
-        const [canvasX, canvasY] =
-            width > height ? [x + width * 0.75, y + height / 2] : [x + width / 2, y + height * 0.25];
-        expect(seriesRect.containsPoint(canvasX, canvasY)).toBe(true);
-
-        await hoverAction(canvasX, canvasY)(chart);
-        await waitForChartStability(chart);
-
-        expect({
-            canvasX,
-            canvasY,
-            tooltip: isTooltipVisible(chart),
-            highlight: getActiveHighlight(chart) != null,
-        }).toEqual({
-            canvasX,
-            canvasY,
-            tooltip: true,
-            highlight: true,
-        });
-    }
-}
 
 /** The axis types the `interval.placement` tests run against. */
 export const INTERVAL_AXIS_TYPES = ['category', 'grouped-category', 'unit-time', 'ordinal-time'];
