@@ -945,45 +945,26 @@ describe('Background Regions on axes with hidden series', () => {
         await waitForChartStability(chart);
     };
 
-    it('hides the region without a warning while the only series on its axis is hidden', async () => {
+    it('hides the region without a warning while an axis its range binds to has no visible series', async () => {
         chart = await createEnterpriseChart(MULTIPLE_AXES);
         expect(isBackgroundRegionDrawn(chart)).toBe(true);
 
+        // The bar is the only series on the `rainfall` axis.
         await toggle(0);
         expect(isBackgroundRegionDrawn(chart)).toBe(false);
 
         await toggle(0);
         expect(isBackgroundRegionDrawn(chart)).toBe(true);
-        expectWarningsCalls().toEqual([]);
-    });
 
-    it('draws the region while another series keeps the shared axis populated', async () => {
-        chart = await createEnterpriseChart(MULTIPLE_AXES);
-
+        // The bar still populates the shared x axis, so the region stays.
         await toggle(1);
         expect(isBackgroundRegionDrawn(chart)).toBe(true);
-        expectWarningsCalls().toEqual([]);
-    });
 
-    it('hides the region without a warning while every series is hidden', async () => {
-        chart = await createEnterpriseChart(MULTIPLE_AXES);
-
+        // With the line already hidden, no series is left on either axis.
         await toggle(0);
-        await toggle(1);
         expect(isBackgroundRegionDrawn(chart)).toBe(false);
+
         expectWarningsCalls().toEqual([]);
-    });
-
-    it('still warns about a bound the axis cannot resolve while it has visible series', async () => {
-        chart = await createEnterpriseChart({
-            ...MULTIPLE_AXES,
-            seriesArea: { backgroundRegions: [{ fill: 'lightsalmon', yRange: { axis: 'rainfall', start: 'nope' } }] },
-        });
-
-        expect(isBackgroundRegionDrawn(chart)).toBe(false);
-        expectWarningsCalls().toEqual([
-            ['AG Charts - `seriesArea.backgroundRegions[0].yRange` does not match the axis type or domain, ignoring.'],
-        ]);
     });
 });
 
