@@ -272,11 +272,12 @@ describe('LinearGaugeSeries', () => {
     describe('CRT-1300 scale labels at the chart edge', () => {
         const stages = ['VERY POOR', 'AVERAGE', 'EXCELLENT'];
 
-        // Vertical labels run across the scale, so like cartesian y-axis labels they are removed rather than slid.
+        // Labels running across the scale are removed rather than slid, as on cartesian axes.
         it.each([
-            ['horizontal', stages],
-            ['vertical', ['AVERAGE']],
-        ] as const)('keeps %s end labels within the chart', async (direction, shown) => {
+            ['horizontal', 0, stages],
+            ['vertical', 0, ['AVERAGE']],
+            ['horizontal', 90, ['AVERAGE', 'EXCELLENT']],
+        ] as const)('keeps %s end labels at %s degrees within the chart', async (direction, rotation, shown) => {
             const options: AgLinearGaugeOptions = {
                 type: 'linear-gauge',
                 direction,
@@ -286,7 +287,7 @@ describe('LinearGaugeSeries', () => {
                     min: 0,
                     max: 100,
                     interval: { values: [0, 50, 100] },
-                    label: { formatter: ({ index }) => stages[index] },
+                    label: { rotation, formatter: ({ index }) => stages[index] },
                 },
             };
             prepareEnterpriseTestOptions(options);

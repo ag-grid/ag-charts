@@ -587,6 +587,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
 
         const { avoidCollisions, minSpacing, ...scaleLabel } = mergeDefaults(scaleOptions.label, defaultScale.label);
         const { width: sceneWidth, height: sceneHeight } = this.ctx.scene;
+        const { fitTextAlign, textBaseline } = this.scaleLabelAlignment();
         const {
             tickData: { ticks: tickData },
         } = generateTicks({
@@ -611,6 +612,8 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             axisRotation,
             isVertical: !horizontal,
             sideFlag,
+            labelTextAlign: fitTextAlign,
+            labelBaseline: textBaseline,
             alongBounds: horizontal
                 ? [-seriesRect.x, sceneWidth - seriesRect.x]
                 : [-seriesRect.y, sceneHeight - seriesRect.y],
@@ -1069,6 +1072,19 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         return opts.tickSelection.update(opts.tickData, undefined, (datum) => datum.tickId);
     }
 
+    private scaleLabelAlignment() {
+        const { horizontal } = this;
+        const before = (this.options.scale.label.placement ?? (horizontal ? 'after' : 'before')) === 'before';
+        if (horizontal) {
+            const textBaseline = before ? 'bottom' : 'top';
+            return { before, textAlign: 'center', fitTextAlign: 'center', textBaseline } as const;
+        }
+        if (before) {
+            return { before, textAlign: 'end', fitTextAlign: 'right', textBaseline: 'middle' } as const;
+        }
+        return { before, textAlign: 'start', fitTextAlign: 'left', textBaseline: 'middle' } as const;
+    }
+
     private updateTickNodes(opts: {
         tickSelection: Selection<_ModuleSupport.TickDatum, TransformableText<_ModuleSupport.TickDatum>>;
     }) {
@@ -1084,23 +1100,15 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             lineHeight = lineHeightAtSize(defaultScale.label, fontSize),
             spacing,
         } = options.scale.label;
-        let { placement } = options.scale.label;
         const rotation = toRadians(options.scale.label.rotation ?? 0);
+        const { before, textAlign, textBaseline } = this.scaleLabelAlignment();
 
-        let textAlign: CanvasTextAlign;
-        let textBaseline: CanvasTextBaseline;
         let textX: number | undefined;
         let textY: number | undefined;
         if (this.horizontal) {
-            placement ??= 'after';
-            textAlign = 'center';
-            textBaseline = placement === 'before' ? 'bottom' : 'top';
-            textY = this.originY + gaugeRect.y + (placement === 'before' ? -spacing : gaugeRect.height + spacing);
+            textY = this.originY + gaugeRect.y + (before ? -spacing : gaugeRect.height + spacing);
         } else {
-            placement ??= 'before';
-            textAlign = placement === 'before' ? 'end' : 'start';
-            textBaseline = 'middle';
-            textX = this.originX + gaugeRect.x + (placement === 'before' ? -spacing : gaugeRect.width + spacing);
+            textX = this.originX + gaugeRect.x + (before ? -spacing : gaugeRect.width + spacing);
         }
 
         opts.tickSelection.each((label, datum) => {
