@@ -2337,6 +2337,42 @@ describe('Annotations', () => {
             expect(annotation().strokeWidth).toBe(2);
         });
 
+        describe('theme default', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // A chart option, when set, overrides the theme's, whichever way the picker or dialog is opened.
+            it.each([
+                { theme: true, option: undefined, expected: true },
+                { theme: true, option: false, expected: false },
+                { theme: false, option: true, expected: true },
+            ])(
+                'with showActionButtons $theme in the theme and $option in the options shows the buttons: $expected',
+                async ({ theme, option, expected }) => {
+                    await select([line], {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: {
+                            overrides: { common: { annotations: { optionsToolbar: { showActionButtons: theme } } } },
+                        },
+                        annotations: {
+                            ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                            ...(option == null ? {} : { optionsToolbar: { showActionButtons: option } }),
+                        },
+                    });
+
+                    for (const open of [press, pressEnterOn]) {
+                        await open(LINE);
+                        expect(chartBody().querySelector('.ag-charts-color-picker__actions') != null).toBe(expected);
+                        await pressEscape();
+
+                        await open(SETTINGS);
+                        expect(chartBody().querySelector('.ag-charts-dialog__actions') != null).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                    }
+                }
+            );
+        });
+
         describe('opened by keyboard', () => {
             const SETTINGS = 'button[title="Settings"]';
             const PICKER_BUTTON = '.ag-charts-dialog__color-picker-button';

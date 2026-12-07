@@ -266,6 +266,7 @@ function opalThemeOverrides(
             annotations: {
                 // The chart and annotations toolbars share one widget but size each section independently.
                 toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
+                optionsToolbar: { showActionButtons: true },
                 line: { axisLabel: CORNER_RADIUS },
                 'horizontal-line': { axisLabel: CORNER_RADIUS },
                 'vertical-line': { axisLabel: CORNER_RADIUS },
