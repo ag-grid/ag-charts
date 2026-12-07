@@ -54,6 +54,7 @@ import {
     getSeriesInstance,
 } from '../../test/enterpriseSeriesAccessors';
 import {
+    collectShapes,
     createEnterpriseChart,
     prepareEnterpriseTestOptions,
     renderEnterpriseChartImage,
@@ -168,6 +169,16 @@ describe('HlcSeries', () => {
         it('renders with markers enabled', async () => {
             await renderSeries(withSeries({ marker: { enabled: true } }));
             await compare();
+        });
+
+        it('dashes the close line under the opal theme so it stands apart from the solid high and low lines', async () => {
+            const series = await renderSeries({ ...HLC_OPTIONS, theme: 'ag-opal' });
+            const shapes = collectShapes(series.contentGroup);
+            const dashedItems = (['high', 'low', 'close'] as const).filter((itemType) => {
+                const stroke = shapes.find((shape) => shape.name?.endsWith(`${itemType}Stroke`));
+                return Array.isArray(stroke?.lineDash) && stroke.lineDash.some((length) => length > 0);
+            });
+            expect(dashedItems).toEqual(['close']);
         });
 
         it.each<[string, AgHlcSeriesOptions['interpolation']]>([
