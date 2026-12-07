@@ -519,10 +519,15 @@ describe('SankeySeries', () => {
                 ],
             });
 
-            const highlightLink = async (options: AgChartOptions) => {
+            const hoverLink = async (options: AgChartOptions) => {
                 chart = deproxy(await createEnterpriseChart(options));
-                await waitForChartStability(chart);
-                deproxy(chart).ctx.highlightManager.updateHighlight(chart.id, getFlowLinkData(chart)[0]);
+                const [from, to] = getFlowNodeData<SankeyNodeBox>(chart);
+                const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                    getSeriesAt(chart).contentGroup,
+                    (from.x + from.width + to.x) / 2,
+                    from.y + from.height / 2
+                );
+                await hoverAction(canvasX, canvasY)(chart);
                 await waitForChartStability(chart);
             };
 
@@ -530,7 +535,7 @@ describe('SankeySeries', () => {
                 'keeps the glow round the tip a %dpx stroked link leaves at a rounded node',
                 async (strokeWidth) => {
                     const cornerRadius = 8;
-                    await highlightLink(glowOptions(cornerRadius, strokeWidth));
+                    await hoverLink(glowOptions(cornerRadius, strokeWidth));
 
                     const { contentGroup } = getSeriesAt(chart);
                     const isGlow = (x: number, y: number) => {
@@ -560,7 +565,7 @@ describe('SankeySeries', () => {
             );
 
             it('casts the glow of a stroked link into square nodes', async () => {
-                await highlightLink(glowOptions(0, 4));
+                await hoverLink(glowOptions(0, 4));
                 await compare();
             });
         });
