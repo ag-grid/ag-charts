@@ -47,7 +47,7 @@ const options: AgCartesianChartOptions<BubbleDataType | BarDataType> = {
             maxSize: 60,
             label: {
                 enabled: true,
-                placement: 'top',
+                placement: ['top', 'bottom', 'right', 'left'],
                 spacing,
             },
         },

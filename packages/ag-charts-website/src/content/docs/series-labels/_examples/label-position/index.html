@@ -27,7 +27,10 @@
         <fieldset id="bubblePlacementGroup" class="control-group">
             <span>Bubble Placement:</span>
             <select id="bubblePlacementSelect" class="gap-right" onchange="setPlacement(event.target.value)">
-                <option value="top" selected>Top</option>
+                <option value="top, bottom, right, left" selected>Top + Bottom + Right + Left fallback</option>
+                <option value="left, right">Left + Right fallback</option>
+                <hr />
+                <option value="top">Top</option>
                 <option value="top-right">Top Right</option>
                 <option value="right">Right</option>
                 <option value="bottom-right">Bottom Right</option>
@@ -36,15 +39,16 @@
                 <option value="left">Left</option>
                 <option value="top-left">Top Left</option>
                 <option value="inside">Centre (Inside)</option>
-                <hr />
-                <option value="top, bottom, left, right">Top + Bottom + Left + Right fallback</option>
-                <option value="left, right">Left + Right fallback</option>
             </select>
         </fieldset>
         <fieldset id="barPlacementGroup" class="control-group" disabled>
             <span>Bar Placement:</span>
             <select id="barPlacementSelect" class="gap-right" onchange="setPlacement(event.target.value)">
-                <option value="outside-end" selected>Outside End</option>
+                <option value="inside-center, outside-end" selected>Inside Centre + Outside End fallback</option>
+                <option value="outside-end, inside-end">Outside End + Inside End fallback</option>
+                <option value="inside-center, beside-after-center">Inside Centre + Beside After Centre fallback</option>
+                <hr />
+                <option value="outside-end">Outside End</option>
                 <option value="outside-start">Outside Start</option>
                 <option value="inside-end">Inside End</option>
                 <option value="inside-start">Inside Start</option>
@@ -55,9 +59,6 @@
                 <option value="beside-after-start">Beside After Start</option>
                 <option value="beside-after-center">Beside After Centre</option>
                 <option value="beside-after-end">Beside After End</option>
-                <hr />
-                <option value="outside-end, inside-end">Outside End + Inside End fallback</option>
-                <option value="inside-center, beside-after-center">Inside Centre + Beside After Centre fallback</option>
             </select>
         </fieldset>
         <label for="spacingSlider">Spacing:</label>
