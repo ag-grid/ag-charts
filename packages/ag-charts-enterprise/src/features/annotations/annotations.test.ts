@@ -68,6 +68,13 @@ describe('Annotations', () => {
         });
     }
 
+    async function clickCentre() {
+        const { x, y, width, height } = getSeriesRect(chart);
+        await hoverAction(x + width / 2, y + height / 2)(chart);
+        await clickAction(x + width / 2, y + height / 2)(chart);
+        await waitForChartStability(chart);
+    }
+
     afterEach(() => {
         chart?.destroy();
         (chart as unknown) = undefined;
@@ -2192,10 +2199,7 @@ describe('Annotations', () => {
             options = ACTION_BUTTONS_OPTIONS
         ) {
             await prepareChart({ annotations }, options);
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
+            await clickCentre();
         }
 
         async function openLineSettings() {
@@ -2539,6 +2543,43 @@ describe('Annotations', () => {
             historyManager.redo();
             await waitForChartStability(chart);
             expect(annotation().strokeWidth).toBe(8);
+        });
+
+        it('cancels and undoes back to the state that setState restored, not to one from before it', async () => {
+            await prepareChart({ annotations: [] }, ACTION_BUTTONS_OPTIONS);
+            const { historyManager } = deproxy(chart).ctx;
+            const restore = async (stroke: string) => {
+                const annotations = [{ type: 'horizontal-line' as const, value: 50, stroke, strokeWidth: 2 }];
+                await chart.setState({ ...chart.getState(), annotations });
+                await clickCentre();
+            };
+
+            // With no history at all.
+            await restore('#0000ff');
+            await press(LINE);
+            await pickColor('#00ff00');
+            await pressEscape();
+            expect(annotation().stroke).toBe('#0000ff');
+            await compare();
+
+            // With a history record from before setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            await restore('#ff00ff');
+            await press('button[title="Settings"]');
+            await edit();
+            await press(DIALOG_CANCEL);
+            expect(annotation()).toMatchObject({ stroke: '#ff00ff', strokeWidth: 2 });
+
+            // An edit made after setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            historyManager.undo();
+            await waitForChartStability(chart);
+            expect(annotation().stroke).toBe('#ff00ff');
+            await compare();
         });
 
         it('applies the dialog before an action of its own, so the action is recorded rather than lost', async () => {
@@ -3468,15 +3509,8 @@ describe('Annotations', () => {
             return listener;
         }
 
-        async function selectAnnotation() {
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
-        }
-
         async function editSelectedValue(value: string) {
-            await selectAnnotation();
+            await clickCentre();
 
             const { body } = deproxy(chart).ctx.agDocument;
             body.querySelector<HTMLElement>('button[title="Settings"]')!.click();
@@ -3507,7 +3541,7 @@ describe('Annotations', () => {
 
         it('reports a delete as a user-interaction', async () => {
             const listener = await prepareChartWithListener();
-            await selectAnnotation();
+            await clickCentre();
             listener.mockClear();
 
             await pressKey(chart, 'Delete');
