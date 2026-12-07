@@ -2505,10 +2505,12 @@ describe('Annotations', () => {
             await waitForChartStability(chart);
             expect(annotation()).toMatchObject({ stroke: '#00ff00', strokeWidth: 8 });
 
-            // Enter is left to a button or select, and to a colour picker, which closes only itself.
+            // Enter is left to a button, select or field, and to a colour picker, which closes only itself.
             await press('button[title="Settings"]');
             await changeStrokeWidth('4');
             await pressEnterOn('select.ag-charts-dialog__select');
+            expect(hasDialog()).toBe(true);
+            await pressEnterOn('input.ag-charts-dialog__input');
             expect(hasDialog()).toBe(true);
             await pressEnterOn('.ag-charts-dialog__color-picker-button');
             expect(hasDialog()).toBe(true);
