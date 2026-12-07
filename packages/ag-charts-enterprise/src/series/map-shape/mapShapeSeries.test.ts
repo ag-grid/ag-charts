@@ -372,6 +372,51 @@ describe('MapShapeSeries', () => {
             });
         });
 
+        it('keeps a label on the same spot of its shape as the chart zooms', async () => {
+            chart = await createEnterpriseChart({
+                topology: {
+                    type: 'FeatureCollection',
+                    features: [
+                        {
+                            type: 'Feature',
+                            properties: { name: 'Area' },
+                            geometry: {
+                                type: 'Polygon',
+                                coordinates: [
+                                    [
+                                        [0, 0],
+                                        [30, 0],
+                                        [30, 4],
+                                        [8, 20],
+                                        [0, 20],
+                                        [0, 0],
+                                    ],
+                                ],
+                            },
+                        },
+                    ],
+                },
+                data: [{ name: 'Area', code: 'AR' }],
+                series: [{ type: 'map-shape', idKey: 'name', labelKey: 'code' }],
+                zoom: { enabled: true },
+            } as AgChartOptions);
+
+            const positions: Array<{ x: number; y: number }> = [];
+            for (const half of [0.5, 0.4, 0.3, 0.2, 0.1]) {
+                const ratio = { start: 0.5 - half, end: 0.5 + half };
+                await chart.setState({ ...chart.getState(), zoom: { ratioX: ratio, ratioY: ratio } });
+                await waitForChartStability(chart);
+                const shape = getSeriesSelectionNodes(chart, 'datumSelection')[0].getBBox();
+                const [label] = getVisibleLabelNodes(chart, 0);
+                positions.push({ x: (label.x - shape.x) / shape.width, y: (label.y - shape.y) / shape.height });
+            }
+
+            for (const position of positions) {
+                expect(position.x).toBeCloseTo(positions[0].x, 3);
+                expect(position.y).toBeCloseTo(positions[0].y, 3);
+            }
+        });
+
         describe('itemStyler font size', () => {
             const renderSizes = async (label: object) => {
                 const options: AgChartOptions = {
