@@ -18,7 +18,7 @@ export abstract class DraggablePopover<Options extends PopoverOptions = PopoverO
         dragHandle.addListener('drag-move', this.onDragMove.bind(this));
         dragHandle.addListener('drag-end', () => {
             dragHandle.removeClass(this.dragHandleDraggingClass);
-            this.onDragEnd.bind(this);
+            this.onDragEnd();
         });
     }
 
