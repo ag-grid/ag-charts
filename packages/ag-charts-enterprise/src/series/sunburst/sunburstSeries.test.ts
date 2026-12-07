@@ -1296,7 +1296,7 @@ describe('SunburstSeries', () => {
             } as AgChartOptions);
             const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
             const groups = getSeriesSelectionNodes<Group<{ datum?: { name: string } }>>(chart, 'labelSelection');
-            const gaps: Array<{ name?: string; gap: number }> = [];
+            const gaps: Array<{ name?: string; gap: number; texts: unknown[] }> = [];
             for (const group of groups) {
                 const sector = sectors.find((node) => node.datum === group.datum)!;
                 const texts = Selection.selectByClass(group, TransformableText).filter((text) => text.visible);
@@ -1312,20 +1312,28 @@ describe('SunburstSeries', () => {
                 gaps.push({
                     name: group.datum?.datum?.name,
                     gap: sector.outerRadius - sector.outerEdgeInset - farthest,
+                    texts: texts.map((text) => text.text),
                 });
             }
             expect(gaps.length).toBeGreaterThan(0);
-            expect(gaps).toEqual(gaps.map(({ name }) => ({ name, gap: expect.closeTo(padding) })));
+            // Each keeps more text towards the outer arc than centred; GOOGL fits whole nowhere.
+            const fullText = (name?: string) => (name === 'GOOGL' ? 'GOO…' : name);
+            expect(gaps).toEqual(
+                gaps.map(({ name }) => ({ name, gap: expect.closeTo(padding), texts: [fullText(name)] }))
+            );
         });
 
-        it('centres a perpendicular label stack on its ring when its full text fits there', async () => {
+        it('centres a perpendicular label stack on its ring unless moving outwards keeps more text', async () => {
+            // CSCO and ORCL fit whole centred; ACN, ADBE and CRM drop their secondary label wherever they go.
+            const centred = ['ACN', 'ADBE', 'CRM', 'CSCO', 'ORCL'];
             chart = await createEnterpriseChart(GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options);
             const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
             const groups = getSeriesSelectionNodes<Group>(chart, 'labelSelection');
             const offsets: Array<{ text: string; offset: number }> = [];
             for (const group of groups) {
                 const texts = Selection.selectByClass(group, TransformableText).filter((text) => text.visible);
-                if (texts[0]?.text !== 'CSCO' && texts[0]?.text !== 'ORCL') continue;
+                const text = String(texts[0]?.text);
+                if (!centred.includes(text)) continue;
                 const sector = sectors.find((node) => node.datum === group.datum)!;
                 expect(labelPlacementOf(sector, texts[0].rotation)).toMatch(/^perpendicular/);
                 const centre = Transformable.toCanvasPoint(sector, sector.centerX, sector.centerY);
@@ -1334,12 +1342,10 @@ describe('SunburstSeries', () => {
                     .map(({ canvasX, canvasY }) => Math.hypot(canvasX - centre.canvasX, canvasY - centre.canvasY));
                 const stackMiddle = (Math.min(...radii) + Math.max(...radii)) / 2;
                 const ringMiddle = (sector.innerRadius + sector.outerRadius) / 2;
-                offsets.push({ text: texts[0].text, offset: stackMiddle - ringMiddle });
+                offsets.push({ text, offset: stackMiddle - ringMiddle });
             }
-            expect(offsets).toEqual([
-                { text: 'CSCO', offset: expect.closeTo(0, 0) },
-                { text: 'ORCL', offset: expect.closeTo(0, 0) },
-            ]);
+            expect(offsets.map(({ text }) => text).sort((a, b) => a.localeCompare(b))).toEqual(centred);
+            expect(offsets).toEqual(offsets.map(({ text }) => ({ text, offset: expect.closeTo(0, 0) })));
         });
 
         it('centres an unclamped parallel label on the full ring, whatever the padding', async () => {

@@ -245,6 +245,8 @@ export interface PositionedLabelCandidate {
     readonly size?: { readonly width: number; readonly height: number };
     /** The styler disabled this label at this candidate, so the cascade skips it. */
     readonly hidden?: boolean;
+    /** Ranks a fit that drops text by the text dropped alone, so on equal loss it beats a later candidate's larger font. */
+    readonly rankByDroppedText?: boolean;
 }
 
 export interface PointLabelDatum {
@@ -4185,7 +4187,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             if (recordBest) {
                 recordBestChoice(
                     TIER_FIT,
-                    dropped + shrink,
+                    c.rankByDroppedText === true ? dropped : dropped + shrink,
                     text,
                     width,
                     height,

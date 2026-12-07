@@ -935,10 +935,12 @@ export class SunburstSeries extends HierarchySeries<
         const perpendicular = heightBoundRegion((height) => (parallelWins(height) ? 0 : widthAcross(height)));
         const perpendicularCandidates = [this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular)];
         if (!wedge) {
-            // Tried first so a label that fits whole on the middle radius stays there rather than moving outwards.
+            // Tried first and wins ties on dropped text: a label moves outwards only to keep more of it.
             const centredWidth = centredPerpendicularWidthIn(ring);
             const centred = heightBoundRegion((height) => (parallelWins(height) ? 0 : centredWidth(height)));
-            perpendicularCandidates.unshift(this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, centred));
+            perpendicularCandidates.unshift(
+                this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, centred, true)
+            );
         }
         const parallelCandidate = this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel);
         return parallelWins(naturalHeight)
@@ -949,7 +951,8 @@ export class SunburstSeries extends HierarchySeries<
     private sectorLabelCandidate(
         ring: SunburstLabelRing,
         labelPlacement: LabelPlacement,
-        shape: FitRegion
+        shape: FitRegion,
+        rankByDroppedText = false
     ): SunburstLabelCandidate {
         const { translationX: centreX, translationY: centreY } = this.contentGroup;
         const { theta } = ring;
@@ -975,6 +978,7 @@ export class SunburstSeries extends HierarchySeries<
             rotation: (rotation * 180) / Math.PI,
             fitTo: { shape, anchor, centreFor, padding: NO_PADDING },
             labelPlacement,
+            rankByDroppedText,
         };
     }
 
