@@ -154,7 +154,50 @@ run_cases() {
     STUB_SECONDS=1 AG_SETUP_WORKTREE_WAIT_SECONDS=10 "$SETUP" "$R" >"$T/b.log" 2>&1
     expect "$mode: a leftover daemon does not hold the lock" test $? -eq 0 -a $((SECONDS - start)) -lt 5
     kill "$(cat "$STUB_STATE/daemon")" 2>/dev/null
+
+    # 7. An install in a worktree nested inside this one (e.g. .claude/worktrees/<name>) is not waited for.
+    new_repo
+    local inner="$R/.claude/worktrees/inner" inner_state="$T/state${REPO}-inner"
+    mkdir -p "$inner" "$inner_state"
+    git -C "$inner" init -q
+    (cd "$inner" && STUB_STATE=$inner_state STUB_SECONDS=6 exec yarn install) &
+    a=$!
+    wait_running "$inner_state"
+    start=$SECONDS
+    STUB_SECONDS=1 "$SETUP" "$R" >"$T/b.log" 2>&1
+    expect "$mode: an install in a nested worktree is not waited for" test $((SECONDS - start)) -lt 4
+    wait $a
 }
+
+# Which command lines count as an install, through awk as the script uses it. y = must match, n = must not.
+INSTALL_RE=$(sed -n "s/^INSTALL_RE='\(.*\)'$/\1/p" "$SETUP")
+while IFS='|' read -r want cmd; do
+    awk -v re="$INSTALL_RE" 'BEGIN { exit !(ARGV[1] ~ re) }' "$cmd" && got=y || got=n
+    expect "install pattern: $want '$cmd'" test "$got" = "$want"
+done <<'EOF'
+y|yarn
+y|yarn install --immutable
+y|node /usr/local/bin/yarn install
+y|node /wt/.yarn/releases/yarn-4.9.2.cjs install
+y|node /wt/.yarn/releases/yarn-4.9.2.cjs
+y|/opt/homebrew/bin/node /usr/local/lib/node_modules/corepack/dist/yarn.js install
+y|/Users/x/.volta/bin/yarn
+y|bash /tmp/stub/bin/yarn install
+y|npm run bootstrap
+n|yarn run postinstall
+n|yarn dev
+n|yarn add
+n|yarn installer
+n|workspaces foreach install
+n|tail -f yarn.log
+n|less yarn.lock
+n|vim yarn.lock
+n|vim yarn
+n|cat yarn.lock
+n|/bin/bash /x/yarn-helper.sh
+n|bash -lc yarn install
+n|zsh -c cd /x && yarn install
+EOF
 
 export PATH="$T/bin:$PATH"
 if command -v flock >/dev/null; then

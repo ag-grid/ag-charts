@@ -49,8 +49,9 @@ cd "$REPO_ROOT"
 WAIT_SECONDS=${AG_SETUP_WORKTREE_WAIT_SECONDS:-1200}
 WAIT_DEADLINE=$((SECONDS + WAIT_SECONDS))
 REPO_REAL=$(pwd -P)
-# A bare `yarn`, `yarn install` or `npm run bootstrap`, run directly or by an interpreter.
-INSTALL_RE='^([^ ]+ )?([^ ]*/)?(yarn([-.][^ /]*)?( install( |$)|$)|npm run bootstrap( |$))'
+# A bare `yarn`, `yarn install` or `npm run bootstrap`, run directly or by node, bash or sh; the yarn file is
+# `yarn`, `yarn.js`, `yarn.cjs` or `yarn-<version>.cjs`, so `less yarn.lock` and `vim yarn` do not match.
+INSTALL_RE='^(([^ ]*/)?(node|bash|sh) )?([^ ]*/)?(yarn([.]c?js|-[0-9][^ /]*[.]cjs)?( install( |$)|$)|npm run bootstrap( |$))'
 
 wait_or_fail() {
     if ((SECONDS >= WAIT_DEADLINE)); then
@@ -91,6 +92,13 @@ process_cwd() {
     fi
 }
 
+# The worktree a directory belongs to, so an install in a worktree nested inside this one is not ours; this
+# one when git cannot tell.
+worktree_root() {
+    local top
+    top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) && cd -P "$top" 2>/dev/null && pwd || echo "$REPO_REAL"
+}
+
 # Installs running in this worktree that are not this script's own ancestors.
 foreign_install_pids() {
     local pid cwd
@@ -98,7 +106,9 @@ foreign_install_pids() {
         { parent[$1] = $2; args = $0; sub(/^ *[0-9]+ +[0-9]+ +/, "", args); if (args ~ re) hit[$1] = 1 }
         END { for (p = me; p > 1 && (p in parent); p = parent[p]) delete hit[p]; for (p in hit) print p }'); do
         cwd=$(process_cwd "$pid" 2>/dev/null) || continue
-        if [[ "$cwd" == "$REPO_REAL" || "$cwd" == "$REPO_REAL"/* ]]; then echo "$pid"; fi
+        if [[ "$cwd" == "$REPO_REAL" || "$cwd" == "$REPO_REAL"/* ]] && [[ "$(worktree_root "$cwd")" == "$REPO_REAL" ]]; then
+            echo "$pid"
+        fi
     done
 }
 
