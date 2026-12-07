@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ChartUpdateType, Rect, Sector, Shape, Transformable, overrideTintableShadows } from 'ag-charts-core';
+import {
+    ChartUpdateType,
+    Rect,
+    Sector,
+    Shape,
+    Transformable,
+    overrideShadowOfPart,
+    overrideTintableShadows,
+} from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 import type { AgBarSeriesOptions, AgChartOptions, AgDropShadowOptions, AgGlowOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
+import { differingBytes, expectSamePixels } from '../test/expectSamePixels';
+import { canvasImage } from '../test/glowRender';
 import {
     getSeriesAt,
     getSeriesHasChangesOnHighlight,
@@ -166,6 +176,67 @@ describe('highlight glow', () => {
             highlighted: shapesOf(series.highlightNodeGroup, testCase.kind).filter((shape) => shape.visible),
         };
     };
+
+    describe('on a canvas that clips a draw of part of an image to where it lands, shadow included, as Safari does', () => {
+        afterEach(() => {
+            overrideShadowOfPart();
+            overrideTintableShadows();
+        });
+
+        /** Draws as WebKit's CoreGraphics backend does: a part of an image, drawn at no more than its size, is clipped to its destination. */
+        const clipPartsToDestination = () => {
+            const prototype = Object.getPrototypeOf(new OffscreenCanvas(1, 1).getContext('2d')!);
+            const { drawImage } = prototype;
+            vi.spyOn(prototype, 'drawImage').mockImplementation(function clipPart(
+                this: OffscreenCanvasRenderingContext2D,
+                ...args: any[]
+            ) {
+                const [image, sx, sy, sw, sh, dx, dy, dw, dh] = args;
+                const { a, b, c, d } = this.getTransform();
+                const xScale = (dw * Math.hypot(a, b)) / sw;
+                const yScale = (dh * Math.hypot(c, d)) / sh;
+                const part = sx !== 0 || sy !== 0 || sw !== image.width || sh !== image.height;
+                if (args.length !== 9 || !part || b !== 0 || c !== 0 || xScale !== yScale || xScale > 1) {
+                    return drawImage.apply(this, args);
+                }
+                this.save();
+                const destination = new Path2D();
+                destination.rect(dx, dy, dw, dh);
+                this.clip(destination);
+                drawImage.apply(this, args);
+                this.restore();
+            });
+        };
+
+        const renderPixels = async (
+            clipsParts: boolean,
+            shadow: AgDropShadowOptions | undefined,
+            highlight: object
+        ) => {
+            // Safari has no canvas `filter`, so a glow that takes its items' colours casts one shadow for each colour.
+            overrideTintableShadows(false);
+            if (clipsParts) clipPartsToDestination();
+            overrideShadowOfPart();
+            await hoverFirstItem(SERIES[0], shadow, highlight);
+            const pixels = canvasImage(chart);
+            chart.destroy();
+            vi.restoreAllMocks();
+            return pixels;
+        };
+
+        it.each([
+            ['a series shadow', SERIES_SHADOW, {}],
+            ['a hovered glow with a fill', undefined, { highlightedItem: { glow: HIGHLIGHT_GLOW } }],
+            ['a hovered glow in the colour of the item', undefined, { highlightedItem: { glow: { enabled: true } } }],
+        ])('casts %s as other canvases do', async (_name, shadow, highlight) => {
+            const unclipped = await renderPixels(false, shadow, highlight);
+            const clipped = await renderPixels(true, shadow, highlight);
+            const uncast = await renderPixels(false, undefined, { highlightedItem: { glow: { enabled: false } } });
+
+            expect(differingBytes(unclipped, uncast)).toBeGreaterThan(0);
+            expectSamePixels(clipped, unclipped);
+        });
+    });
 
     describe.each(SERIES)('$name', (testCase) => {
         it('gives the itemStyler params the glow that the highlight state casts', async () => {
