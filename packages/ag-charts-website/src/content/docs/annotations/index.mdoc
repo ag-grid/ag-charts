@@ -87,7 +87,7 @@ See the [API Reference](#api-reference) for the available options.
 
 ## Magnet
 
-The magnet option snaps the points of an annotation to the nearest data point as it is created or dragged.
+The magnet option snaps the points of an annotation to the nearest data point as it is created or as a handle is dragged.
 
 {% chartExampleRunner title="Annotations Magnet" name="annotations-magnet" type="generated" /%}
 
@@ -107,10 +107,10 @@ Set `magnet.enabled` to `true` to turn the magnet on. Use `range` to determine t
 
 In this example:
 
-- The magnet is on, so when creating or dragging an annotation, its points will snap to data points within range.
+- The magnet is on, so when creating an annotation or dragging a handle, its points will snap to data points within range.
 - With a `range` of `30`, annotations will only snap when the pointer is within 30 pixels of a value.
 - Click 'Nearest' to set `range` to `'nearest'`, which will snap to the nearest data point at any distance.
-- Holding {% kbd "^ Ctrl"/%} whilst creating or dragging will invert the magnet - snapping when the magnet is off and not snapping when it is on.
+- Holding {% kbd "^ Ctrl"/%} whilst creating or dragging a handle will invert the magnet - snapping when the magnet is off and not snapping when it is on.
 
 ### Magnet Switch
 
@@ -193,6 +193,7 @@ The following keyboard shortcuts can be used.
 - {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} will delete the selected item.
 - Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel, or by one category on a category axis.
   Use in combination with {% kbd "^ Ctrl"/%} or {% kbd "⇧ Shift"/%} to move by 10 pixels.
+- For precise positioning, open the annotation's settings dialogue from the options toolbar and use the 'Coordinates' tab to type exact X and Y values for each point. This is an easy way for keyboard users to move a drawing or annotation without dragging it.
 - {% kbd "Esc" /%} will cancel a drawing in progress.
 - Holding down {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle will snap it to the nearest 45° angle.
 - Holding down {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).

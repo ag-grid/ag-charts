@@ -115,8 +115,8 @@ Screen readers announce the axis name when focus enters its tick labels. Set `ar
 }
 ```
 
-- The tick labels take their name from `ariaLabel`, then the axis title text.
-- Give an axis with no title an `ariaLabel`, or its tick labels have no name.
+- The tick labels take their name from `ariaLabel`, then the axis title text, then the axis key in `axes`, such as `x`.
+- Give an axis with no title an `ariaLabel`, or screen readers announce only its key.
 
 ## Announcing Updates
 
