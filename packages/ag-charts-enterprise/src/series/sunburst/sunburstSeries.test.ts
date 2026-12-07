@@ -1318,6 +1318,30 @@ describe('SunburstSeries', () => {
             expect(gaps).toEqual(gaps.map(({ name }) => ({ name, gap: expect.closeTo(padding) })));
         });
 
+        it('centres a perpendicular label stack on its ring when its full text fits there', async () => {
+            chart = await createEnterpriseChart(GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options);
+            const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
+            const groups = getSeriesSelectionNodes<Group>(chart, 'labelSelection');
+            const offsets: Array<{ text: string; offset: number }> = [];
+            for (const group of groups) {
+                const texts = Selection.selectByClass(group, TransformableText).filter((text) => text.visible);
+                if (texts[0]?.text !== 'CSCO' && texts[0]?.text !== 'ORCL') continue;
+                const sector = sectors.find((node) => node.datum === group.datum)!;
+                expect(labelPlacementOf(sector, texts[0].rotation)).toMatch(/^perpendicular/);
+                const centre = Transformable.toCanvasPoint(sector, sector.centerX, sector.centerY);
+                const radii = texts
+                    .flatMap(canvasCorners)
+                    .map(({ canvasX, canvasY }) => Math.hypot(canvasX - centre.canvasX, canvasY - centre.canvasY));
+                const stackMiddle = (Math.min(...radii) + Math.max(...radii)) / 2;
+                const ringMiddle = (sector.innerRadius + sector.outerRadius) / 2;
+                offsets.push({ text: texts[0].text, offset: stackMiddle - ringMiddle });
+            }
+            expect(offsets).toEqual([
+                { text: 'CSCO', offset: expect.closeTo(0, 0) },
+                { text: 'ORCL', offset: expect.closeTo(0, 0) },
+            ]);
+        });
+
         it('centres an unclamped parallel label on the full ring, whatever the padding', async () => {
             /** Each visible parallel label's distance from the series centre, keyed by datum name. */
             const parallelRadii = async (padding: number) => {

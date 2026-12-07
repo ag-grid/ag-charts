@@ -219,6 +219,14 @@ function perpendicularWidthIn(ring: SunburstLabelRing) {
     return (height: number) => chordAt(height * 0.5) - perpendicularNearSide(ring, height);
 }
 
+/** How wide a perpendicular stack `height` tall can be centred on the ring's middle radius. */
+function centredPerpendicularWidthIn(ring: SunburstLabelRing) {
+    const chordAt = chordIn(ring);
+    const middle = (ring.innerRadius + ring.outerRadius) * 0.5;
+    return (height: number) =>
+        2 * Math.min(middle - perpendicularNearSide(ring, height), chordAt(height * 0.5) - middle);
+}
+
 /** The whole room the ring offers a stack in one form, whichever form it favours at each height. */
 function sectorFormShape(ring: SunburstLabelRing, labelPlacement: LabelPlacement): FitRegion {
     switch (labelPlacement) {
@@ -925,11 +933,17 @@ export class SunburstSeries extends HierarchySeries<
         const parallelWins = (height: number) => parallelWidth(height) >= widthAcross(height);
         const parallel = heightBoundRegion((height) => (parallelWins(height) ? parallelWidth(height) : 0));
         const perpendicular = heightBoundRegion((height) => (parallelWins(height) ? 0 : widthAcross(height)));
-        const candidates = [
-            this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel),
-            this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular),
-        ];
-        return parallelWins(naturalHeight) ? candidates : candidates.reverse();
+        const perpendicularCandidates = [this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular)];
+        if (!wedge) {
+            // Tried first so a label that fits whole on the middle radius stays there rather than moving outwards.
+            const centredWidth = centredPerpendicularWidthIn(ring);
+            const centred = heightBoundRegion((height) => (parallelWins(height) ? 0 : centredWidth(height)));
+            perpendicularCandidates.unshift(this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, centred));
+        }
+        const parallelCandidate = this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel);
+        return parallelWins(naturalHeight)
+            ? [parallelCandidate, ...perpendicularCandidates]
+            : [...perpendicularCandidates, parallelCandidate];
     }
 
     private sectorLabelCandidate(
