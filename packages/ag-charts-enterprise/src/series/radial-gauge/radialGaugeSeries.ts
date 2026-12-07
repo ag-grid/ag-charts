@@ -160,6 +160,9 @@ const insideLabelPlacements: Array<{ textAlign: CanvasTextAlign; textBaseline: C
     { textAlign: 'right', textBaseline: 'top' },
 ];
 
+/** Least share of the radius the arc keeps; scale labels that would leave it less are dropped. */
+const MIN_ARC_RADIUS_RATIO = 0.5;
+
 function targetLabelAnchor({ centerX, centerY, radius, angle }: RadialGaugeTargetDatum) {
     return { x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) };
 }
@@ -185,6 +188,9 @@ export class RadialGaugeSeries
     public verticalAlign: VerticalAlign = 'middle';
 
     public scale = new LinearAngleScale();
+
+    /** Set by {@link layoutScale} when the scale and target labels are dropped to leave room for the arc. */
+    private labelsCrowdOutArc = false;
 
     private readonly scaleGroup = this.contentGroup.appendChild(new Group({ name: 'scaleGroup' }));
     private readonly itemGroup = this.contentGroup.appendChild(new Group({ name: 'itemGroup' }));
@@ -397,7 +403,7 @@ export class RadialGaugeSeries
         }
 
         const baseRadius = 0.5 * unitBoxSize;
-        const labelInset =
+        let labelInset =
             label.enabled && outerRadius == null && tickData.length > 0
                 ? this.getTickLabelInset({
                       tickData,
@@ -410,6 +416,13 @@ export class RadialGaugeSeries
                       rotation: toRadians(label.rotation ?? 0),
                   })
                 : 0;
+
+        // Labels that would take most of the radius leave no gauge to label, so draw the arc without them.
+        this.labelsCrowdOutArc = outerRadius == null && labelInset >= baseRadius * (1 - MIN_ARC_RADIUS_RATIO);
+        if (this.labelsCrowdOutArc) {
+            tickData.length = 0;
+            labelInset = 0;
+        }
 
         const radiusBounds = Math.max(
             baseRadius - labelInset,
@@ -528,7 +541,7 @@ export class RadialGaugeSeries
             fill,
             textAlign,
             textBaseline,
-            ...layoutGaugeTargetLabel(target.text, label),
+            ...layoutGaugeTargetLabel(this.labelsCrowdOutArc ? undefined : target.text, label),
         };
     }
 

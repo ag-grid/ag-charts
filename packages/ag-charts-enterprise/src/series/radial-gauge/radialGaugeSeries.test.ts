@@ -16,7 +16,7 @@ import {
     spyOnAnimationFrames,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Selection, Text } from 'ag-charts-core';
+import { Sector, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
 import { destroyChart, getSeriesGroup, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
@@ -194,6 +194,49 @@ describe('RadialGaugeSeries', () => {
                 );
             }
         );
+    });
+
+    describe('in a small chart', () => {
+        const renderGauge = async (size: number, scaleLabels: boolean) => {
+            const options: AgRadialGaugeOptions = {
+                ...EXAMPLE_OPTIONS,
+                scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: scaleLabels } },
+                targets: [{ value: 70, text: 'LIMIT', label: { enabled: scaleLabels } }],
+            };
+            prepareEnterpriseTestOptions(options);
+            options.width = size;
+            options.height = size;
+
+            chart = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(chart);
+            const visibleTexts = (group: Parameters<typeof getSeriesGroup>[1]) =>
+                Selection.selectByClass(getSeriesGroup(chart, group), Text).filter((node) => node.visible).length;
+            const arcs = Selection.selectByClass(getSeriesGroup(chart, 'scaleGroup'), Sector);
+            const result = {
+                scaleLabels: visibleTexts('tickGroup'),
+                targetLabels: visibleTexts('itemTargetLabelGroup'),
+                arcRadius: Math.max(...arcs.map((arc) => arc.outerRadius)),
+            };
+            chart = destroyChart(chart);
+            return result;
+        };
+
+        it('keeps the scale and target labels where they leave the arc most of its room', async () => {
+            const withLabels = await renderGauge(400, true);
+            const withoutLabels = await renderGauge(400, false);
+
+            expect(withLabels.scaleLabels).toBeGreaterThan(0);
+            expect(withLabels.targetLabels).toBe(1);
+            expect(withLabels.arcRadius).toBeLessThan(withoutLabels.arcRadius);
+        });
+
+        it('drops the scale and target labels and draws the full arc where they would crowd it out', async () => {
+            const withLabels = await renderGauge(120, true);
+            const withoutLabels = await renderGauge(120, false);
+
+            expect(withoutLabels.arcRadius).toBeGreaterThan(0);
+            expect(withLabels).toEqual({ scaleLabels: 0, targetLabels: 0, arcRadius: withoutLabels.arcRadius });
+        });
     });
 
     describe('fills', () => {
