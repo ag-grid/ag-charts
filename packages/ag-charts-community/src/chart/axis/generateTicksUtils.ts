@@ -291,17 +291,15 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         const oneLineFit = Number.isFinite(room)
             ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, 'never')
             : undefined;
-        // Always-shown labels are never thinned, so one with a word wider than its band keeps its lines, the word
-        // overhanging, rather than going onto one line across its neighbours.
+        // Always-shown labels are never thinned, so they keep their lines, a long word overhanging the band.
         const keptWrap = label.collision.alwaysShow
             ? (text: NormalisedTextOrSegments) => {
                   const kept = toWrappedLabel(
                       wrapTextOrSegments(text, { ...wrapOptions, maxHeight: undefined, overflow: 'preserve' })
                   );
-                  if (kept == null || exceedsFiniteRoom?.(measureFittedLabel(kept, label, undefined, measurer))) {
-                      return null;
-                  }
-                  return kept;
+                  const tooBig =
+                      kept != null && exceedsFiniteRoom?.(measureFittedLabel(kept, label, undefined, measurer));
+                  return tooBig ? null : kept;
               }
             : undefined;
 
