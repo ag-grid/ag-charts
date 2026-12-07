@@ -1198,24 +1198,28 @@ describe('CartesianAxis', () => {
 
     describe('CRT-1336 wrapped labels in a band narrower than a word', () => {
         const players = ['Cristiano Ronaldo', 'Lionel Messi', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah'];
-        const options = (truncate: boolean): AgCartesianChartOptions => ({
+        const options = (truncate: boolean, fit?: AgCategoryAxisOptions['label']): AgCartesianChartOptions => ({
             data: players.map((player, i) => ({ player, goals: i + 1 })),
             axes: {
                 x: {
                     type: 'category',
                     position: 'bottom',
-                    label: { rotation: 0, truncate, collision: { alwaysShow: true } },
+                    label: { rotation: 0, truncate, collision: { alwaysShow: true }, ...fit },
                 },
                 y: { type: 'number', position: 'left' },
             },
             series: [{ type: 'bar', xKey: 'player', yKey: 'goals' }],
         });
 
-        it.each([500, 300, 200])('keeps the label wrapped at width %d', async (width) => {
-            await renderChart(options(false), width);
+        const fits = [{}, { maxWidth: 200 }, { minimumFontSize: 8 }];
+        it.each([500, 300, 200].flatMap((width) => fits.map((fit) => [width, fit] as const)))(
+            'keeps labels wrapped at width %d with %o',
+            async (width, fit) => {
+                await renderChart(options(false, fit), width);
 
-            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(players.map((player) => player.replace(' ', '\n')));
-        });
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(players.map((player) => player.replace(' ', '\n')));
+            }
+        );
 
         it('truncates labels to clear their neighbours when truncate is true', async () => {
             await renderChart(options(true), 300);
