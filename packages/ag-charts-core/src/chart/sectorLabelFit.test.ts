@@ -125,22 +125,21 @@ describe('sectorLabelPlacer', () => {
     });
 
     // The wedge narrows towards its tip, so a label there would find room further out: a position the user
-    // configured is kept instead, and the label wraps, truncates or overruns the wedge where it is.
-    describe.each<[string, OverflowStrategy | undefined]>([
-        ['without an overflow strategy', undefined],
-        ['with an ellipsis', 'ellipsis'],
-    ])('a label its anchor cannot hold, %s', (_name, overflowStrategy) => {
+    // configured is kept instead, and the label overruns the wedge there or, truncated to nothing, is hidden.
+    describe('a label its anchor cannot hold', () => {
         const wedge = sector(-Math.PI / 2, 0.08, 0, 300);
         const anchor = anchorAt(100, -Math.PI / 2);
-
-        it.each([
+        const texts = [
             ['a single word', '$3K'],
             ['words it could wrap', 'Alpha Bravo'],
-        ])('keeps %s centred on the anchor', (_, text) => {
-            const placed = place(text, wedge, anchor, overflowStrategy);
-            if (placed == null) return;
-            expect(placed.x).toBeCloseTo(anchor.x);
-            expect(placed.y).toBeCloseTo(anchor.y);
+        ];
+
+        it.each(texts)('keeps %s whole on the anchor without an overflow strategy', (_, text) => {
+            expect(place(text, wedge, anchor, undefined)).toMatchObject({ x: anchor.x, y: anchor.y });
+        });
+
+        it.each(texts)('hides %s rather than moving it, with an ellipsis', (_, text) => {
+            expect(place(text, wedge, anchor, 'ellipsis')).toBeUndefined();
         });
     });
 
