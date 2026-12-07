@@ -416,6 +416,29 @@ describe('AxisInteraction keyboard navigation', () => {
     });
 });
 
+// The proxies are only correct if they match what a fresh read of the settled chart reports.
+function expectProxiesMatchSettledLayout(chart: AgChartInstance, axisId: string) {
+    const axisCtx = deproxy(chart).ctx.axisManager.getAxisIdContext(axisId as any)!;
+    const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
+    expectBoxCloseTo(axisWidget.getBounds(), axisCtx.getCanvasBounds()!);
+
+    const expectedTicks = axisCtx.getA11YTickData();
+    const buttons = getTickButtons(chart, axisId);
+    expect(buttons).toHaveLength(expectedTicks.length);
+    for (const [i, button] of buttons.entries()) {
+        expectBoxCloseTo(button.getBounds(), expectedTicks[i].focusBounds);
+        const { angle } = expectedTicks[i].focusRotation ?? {};
+        expect(getPositionedStyle(button).transform).toBe(angle == null ? '' : `rotate(${angle}rad)`);
+    }
+}
+
+function expectBoxCloseTo(actual: BoxBounds, expected: BoxBounds) {
+    const keys = ['x', 'y', 'width', 'height'] as const;
+    expect(Object.fromEntries(keys.map((k) => [k, actual[k]]))).toEqual(
+        Object.fromEntries(keys.map((k) => [k, expect.closeTo(expected[k], 6)]))
+    );
+}
+
 describe('AxisInteraction keyboard navigation after an animated layout change', () => {
     setupMockCanvas();
     setupMockConsole();
@@ -425,29 +448,6 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
     afterEach(() => {
         chart?.destroy();
     });
-
-    // The proxies are only correct if they match what a fresh read of the settled chart reports.
-    function expectProxiesMatchSettledLayout(axisId: string) {
-        const axisCtx = deproxy(chart).ctx.axisManager.getAxisIdContext(axisId as any)!;
-        const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
-        expectBoxCloseTo(axisWidget.getBounds(), axisCtx.getCanvasBounds()!);
-
-        const expectedTicks = axisCtx.getA11YTickData();
-        const buttons = getTickButtons(chart, axisId);
-        expect(buttons).toHaveLength(expectedTicks.length);
-        for (const [i, button] of buttons.entries()) {
-            expectBoxCloseTo(button.getBounds(), expectedTicks[i].focusBounds);
-            const { angle } = expectedTicks[i].focusRotation ?? {};
-            expect(getPositionedStyle(button).transform).toBe(angle == null ? '' : `rotate(${angle}rad)`);
-        }
-    }
-
-    function expectBoxCloseTo(actual: BoxBounds, expected: BoxBounds) {
-        const keys = ['x', 'y', 'width', 'height'] as const;
-        expect(Object.fromEntries(keys.map((k) => [k, actual[k]]))).toEqual(
-            Object.fromEntries(keys.map((k) => [k, expect.closeTo(expected[k], 6)]))
-        );
-    }
 
     async function createAndUpdate(before: AgCartesianChartOptions, after: AgCartesianChartOptions) {
         chart = await createEnterpriseChart(prepareEnterpriseTestOptions({ animation: { enabled: true }, ...before }));
@@ -476,8 +476,8 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
             .getBounds();
         expect(xBounds.y + xBounds.height).toBeLessThanOrEqual(seriesRect.y + EPSILON);
         expect(yBounds.x).toBeGreaterThanOrEqual(seriesRect.x + seriesRect.width - EPSILON);
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
     });
 
     test('follows the tick labels when the axis narrows', async () => {
@@ -491,8 +491,8 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         });
         await createAndUpdate(options(100_000), options(90));
 
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
     });
 
     test('follows the tick labels when their rotation changes', async () => {
@@ -512,8 +512,49 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         });
         await createAndUpdate(options(false), options(true));
 
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
+    });
+});
+
+describe('AxisInteraction keyboard navigation after a deferred refresh', () => {
+    setupMockCanvas();
+    setupMockConsole();
+    const frames = spyOnAnimationFrames();
+    let chart: AgChartInstance;
+
+    afterEach(() => {
+        chart?.destroy();
+    });
+
+    // Zoom requests a second refresh on each layout, so the tick buttons are rewritten later than the axis bounds.
+    it('follows the axes when the title is removed', async () => {
+        const options = (title: boolean): AgCartesianChartOptions =>
+            prepareEnterpriseTestOptions({
+                animation: { enabled: true },
+                title: { enabled: title, text: 'Title' },
+                subtitle: { enabled: title, text: 'Subtitle' },
+                data: DATA,
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', listeners: { click: () => {} } },
+                    y: { type: 'number', position: 'left', listeners: { click: () => {} } },
+                },
+                zoom: { enabled: true },
+            });
+        chart = await createEnterpriseChart(options(true));
+        await frames.runToEnd(chart);
+        const yAxisWidget = getWidgets(chart).acquireAxisWidget('y' as any);
+        const yBefore = yAxisWidget.getBounds().y;
+
+        await chart.update(options(false));
+        await waitForChartStability(chart);
+
+        await vi.waitFor(() => {
+            expectProxiesMatchSettledLayout(chart, 'x');
+            expectProxiesMatchSettledLayout(chart, 'y');
+        });
+        expect(yAxisWidget.getBounds().y).toBeLessThan(yBefore);
     });
 });
 
