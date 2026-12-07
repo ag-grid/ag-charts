@@ -394,7 +394,14 @@ function opalThemeOverrides(
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
             targets: { size: FONT_SIZE },
         },
-        hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
+        hlc: {
+            series: {
+                marker: { size: SMALL_MARKER_SIZE },
+                item: {
+                    close: { lineDash: 'dot' },
+                },
+            },
+        },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
         candlestick: {
             series: {
