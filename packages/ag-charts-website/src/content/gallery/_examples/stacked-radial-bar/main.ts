@@ -20,6 +20,9 @@ const options: AgChartOptions = {
     subtitle: {
         text: 'FY 2023 Performance (Millions USD)',
     },
+    tooltip: {
+        mode: 'shared',
+    },
     series: [
         {
             type: 'radial-bar',
