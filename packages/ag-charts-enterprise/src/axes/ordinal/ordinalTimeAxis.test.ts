@@ -611,6 +611,12 @@ describe('Ordinal Time Axis Examples', () => {
                     width: 800,
                     labels: [' 5', ' 6', ' 7', ' 8', '11', '12', '13', '14', '15'],
                 },
+                {
+                    name: 'uniform hourly data by week',
+                    dates: Array.from({ length: 1489 }, (_, hour) => new Date(2023, 11, 31, 20 + hour)),
+                    width: 1000,
+                    labels: ['Jan', ' 8', '15', '22', 'Feb', ' 8', '15', '22', 'Mar', ' 2'],
+                },
             ].flatMap((row) => [false, true].map((reverse) => ({ ...row, reverse })))
         )('labels $name (reverse: $reverse)', async ({ dates, width, labels, reverse }) => {
             chart = await createEnterpriseChart<AgCartesianChartOptions>({
@@ -668,6 +674,24 @@ describe('Ordinal Time Axis Examples', () => {
         // Base tier removed; parent (month) tier retained.
         expect(parentOnly.length).toBeGreaterThan(0);
         expect(parentOnly.every(isParentTier)).toBe(true);
+    });
+
+    it('does not repeat a month label when two ticks fall in one month', async () => {
+        chart = await createEnterpriseChart<AgCartesianChartOptions>({
+            data: Array.from({ length: 547 }, (_, day) => ({ date: new Date(2023, 0, 1 + day), price: 1 })),
+            series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
+            axes: {
+                y: { type: 'number', position: 'left' },
+                x: { type: 'ordinal-time', position: 'bottom' },
+            },
+        });
+        await chart.updateDelta({ width: 1400 });
+        await waitForChartStability(chart);
+
+        const months = Array.from({ length: 18 }, (_, month) =>
+            new Date(2023, month).toLocaleString('en-US', { month: 'short', year: 'numeric' })
+        );
+        expect(getAxisLabelTexts(chart, 'bottom')).toEqual(months);
     });
 
     it('should render interval on as expected', async () => {

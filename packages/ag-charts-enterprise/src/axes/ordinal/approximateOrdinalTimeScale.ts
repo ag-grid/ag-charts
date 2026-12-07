@@ -92,10 +92,11 @@ export class ApproximateOrdinalTimeScale extends OrdinalTimeScale {
     override convert(d: Date, options?: { clamp?: boolean; alignment?: ScaleAlignment }): number {
         this.refresh();
         const i = this.findIndex(d, options?.alignment);
-        if (i == null || i < 0 || i >= this.bands.length) {
+        const n = this.bands.length;
+        if (i == null || i < 0 || i >= n) {
             return Number.NaN;
         }
-        return this.ordinalRange(i);
+        return this.ordinalRange(this.reversed ? n - 1 - i : i);
     }
 
     override findIndex(value: Date, alignment: ScaleAlignment = ScaleAlignment.Leading): number | undefined {
@@ -104,7 +105,7 @@ export class ApproximateOrdinalTimeScale extends OrdinalTimeScale {
             return undefined;
         }
 
-        const { bands, reversed } = this;
+        const { bands } = this;
         const n = bands.length;
 
         if (n === 0) return undefined;
@@ -124,7 +125,7 @@ export class ApproximateOrdinalTimeScale extends OrdinalTimeScale {
 
         // O(1) linear interpolation - assumes uniform data distribution
         const ratio = (target - first) / (last - first);
-        const rawIndex = reversed ? (1 - ratio) * (n - 1) : ratio * (n - 1);
+        const rawIndex = ratio * (n - 1);
 
         if (alignment === ScaleAlignment.Leading) {
             return Math.max(0, Math.min(n - 1, Math.floor(rawIndex)));
