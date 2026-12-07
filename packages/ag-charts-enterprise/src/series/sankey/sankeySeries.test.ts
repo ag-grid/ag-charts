@@ -48,6 +48,7 @@ import {
     createEnterpriseChart,
     createStockThemedChart,
     mockCssVarColorSupport,
+    pixelAt,
     prepareEnterpriseTestOptions,
 } from '../../test/utils';
 import { FlowProportionDatumType } from '../flow-proportion/flowDatumIndex';
@@ -497,6 +498,71 @@ describe('SankeySeries', () => {
             // Compared by identity: `toBe` would print the whole circular node graph if this failed.
             const highlighted = deproxy(chart).ctx.highlightManager.getActiveHighlight();
             expect(highlighted === node, `highlighted ${(highlighted as { id?: string } | undefined)?.id}`).toBe(true);
+        });
+
+        describe('glow of a stroked link', () => {
+            const glowOptions = (cornerRadius: number, strokeWidth: number): AgChartOptions => ({
+                data: [{ from: 'A', to: 'B', size: 10 }],
+                series: [
+                    {
+                        type: 'sankey',
+                        fromKey: 'from',
+                        toKey: 'to',
+                        sizeKey: 'size',
+                        node: { width: 40, cornerRadius, fill: 'blue' },
+                        link: { stroke: 'black', strokeWidth },
+                        highlight: {
+                            highlightedItem: { glow: { fill: 'red', fillOpacity: 1, blur: 0, spread: 2, gap: 1 } },
+                        },
+                        label: { enabled: false },
+                    },
+                ],
+            });
+
+            const highlightLink = async (options: AgChartOptions) => {
+                chart = deproxy(await createEnterpriseChart(options));
+                await waitForChartStability(chart);
+                deproxy(chart).ctx.highlightManager.updateHighlight(chart.id, getFlowLinkData(chart)[0]);
+                await waitForChartStability(chart);
+            };
+
+            it.each([1, 4])(
+                'keeps the glow round the tip a %dpx stroked link leaves at a rounded node',
+                async (strokeWidth) => {
+                    const cornerRadius = 8;
+                    await highlightLink(glowOptions(cornerRadius, strokeWidth));
+
+                    const { contentGroup } = getSeriesAt(chart);
+                    const isGlow = (x: number, y: number) => {
+                        const { canvasX, canvasY } = Transformable.toCanvasPoint(contentGroup, x, y);
+                        const [red, green, blue] = pixelAt(ctx, Math.round(canvasX), Math.round(canvasY));
+                        return red > 200 && green < 100 && blue < 100;
+                    };
+
+                    const [from, to] = getFlowNodeData<SankeyNodeBox>(chart);
+                    for (const [edgeX, top, inward] of [
+                        [from.x + from.width, from.y, -1],
+                        [to.x, to.y, 1],
+                    ]) {
+                        // The glow runs above the link up to the node, then round the tip the link leaves in the node's
+                        // corner, with no mitred spike along the top of the node.
+                        expect(isGlow(edgeX - inward * 6, top - 3)).toBe(true);
+                        for (let dx = cornerRadius + 2; dx <= cornerRadius + 16; dx++) {
+                            for (let dy = 1; dy <= 4; dy++) {
+                                expect(
+                                    isGlow(edgeX + inward * dx, top - dy),
+                                    `${dx}px into the node, ${dy}px above`
+                                ).toBe(false);
+                            }
+                        }
+                    }
+                }
+            );
+
+            it('casts the glow of a stroked link into square nodes', async () => {
+                await highlightLink(glowOptions(0, 4));
+                await compare();
+            });
         });
 
         const complexCornerRadiusOptions = {
