@@ -1,4 +1,4 @@
-import { type ContainerWidget, type Point, type Widget, clamp } from 'ag-charts-core';
+import { type ContainerWidget, type Point, type Widget } from 'ag-charts-core';
 import type { ExpandableWidget, ExpansionControllerWidget } from 'ag-charts-core';
 
 import { Popover, type PopoverOptions } from './popover';
@@ -60,21 +60,19 @@ export abstract class AnchoredPopover<
 
         if (!anchor || !popover) return;
 
-        const canvasRect = ctx.domManager.getBoundingClientRect();
         const { offsetWidth: width, offsetHeight: height } = popover;
         const { isRtl } = ctx.domManager;
         const anchorX = isRtl ? anchor.x - width : anchor.x;
 
-        let x = clamp(0, anchorX, canvasRect.width - width);
-        let y = clamp(0, anchor.y, canvasRect.height - height);
+        let { x, y } = this.keepWithinBounds({ x: anchorX, y: anchor.y });
 
         if (x !== anchorX && fallbackAnchor?.x != null) {
             const fallbackX = isRtl ? fallbackAnchor.x : fallbackAnchor.x - width;
-            x = clamp(0, fallbackX, canvasRect.width - width);
+            x = this.keepWithinBounds({ x: fallbackX, y }).x;
         }
 
         if (y !== anchor.y && fallbackAnchor?.y != null) {
-            y = clamp(0, fallbackAnchor.y - height, canvasRect.height - height);
+            y = this.keepWithinBounds({ x, y: fallbackAnchor.y - height }).y;
         }
 
         this.updatePosition({ x, y });

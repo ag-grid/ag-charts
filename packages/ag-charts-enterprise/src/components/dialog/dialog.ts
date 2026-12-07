@@ -556,7 +556,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
             position = Vec2.sub(bottomRight, Dialog.offset);
         }
 
-        this.updatePosition(position);
+        this.updatePosition(this.keepWithinBounds(position));
     }
 
     private getColorPickerAnchors(anchorWidget?: Widget) {

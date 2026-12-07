@@ -39,26 +39,12 @@ export abstract class DraggablePopover<Options extends PopoverOptions = PopoverO
 
     protected onDragMove(event: DragWidgetEvent<'drag-move'>) {
         const { dragStartState } = this;
-        const popover = this.getPopoverWidget();
-
-        if (!dragStartState || !popover) return;
+        if (!dragStartState) return;
 
         const offset = Vec2.sub(Vec2.from(event.clientX, event.clientY), dragStartState.client);
         const position = Vec2.add(dragStartState.position, offset);
 
-        const bounds = this.ctx.domManager.getBoundingClientRect();
-
-        const partialPosition: Partial<Point> = {};
-
-        if (position.x >= 0 && position.x + popover.offsetWidth <= bounds.width) {
-            partialPosition.x = position.x;
-        }
-
-        if (position.y >= 0 && position.y + popover.offsetHeight <= bounds.height) {
-            partialPosition.y = position.y;
-        }
-
-        this.updatePosition(partialPosition);
+        this.updatePosition(this.keepWithinBounds(position));
     }
 
     protected onDragEnd() {
