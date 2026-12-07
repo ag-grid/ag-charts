@@ -3,6 +3,7 @@ import { describe } from 'vitest';
 import {
     type CartesianTestCase,
     cartesianChartAssertions,
+    clickLegendItem,
     compareImageSnapshot,
     deproxy,
     expectWarningsCalls,
@@ -25,7 +26,11 @@ import type {
     AgSeriesLabelCollideWithOptions,
 } from 'ag-charts-types';
 
-import { getBackgroundRegionBox, getBackgroundRegionLabelBox } from '../../test/featureAccessors';
+import {
+    getBackgroundRegionBox,
+    getBackgroundRegionLabelBox,
+    isBackgroundRegionDrawn,
+} from '../../test/featureAccessors';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
 
 const NUMERIC: AgCartesianChartOptions = {
@@ -889,6 +894,96 @@ describe('Background Regions removal', () => {
 
         expect(regions.regions).toHaveLength(0);
         expectWarningsCalls().toEqual([]);
+    });
+});
+
+describe('Background Regions on axes with hidden series', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance;
+
+    afterEach(async () => {
+        if (chart != null) {
+            await waitForChartStability(chart);
+            chart.destroy();
+            (chart as unknown) = undefined;
+        }
+    });
+
+    const MULTIPLE_AXES: AgCartesianChartOptions = {
+        data: [
+            { date: new Date(2025, 0, 1), rainfall: 40, capacity: 50 },
+            { date: new Date(2025, 1, 1), rainfall: 80, capacity: 55 },
+            { date: new Date(2025, 2, 1), rainfall: 120, capacity: 60 },
+            { date: new Date(2025, 3, 1), rainfall: 160, capacity: 65 },
+            { date: new Date(2025, 4, 1), rainfall: 100, capacity: 70 },
+        ],
+        legend: { enabled: true },
+        seriesArea: {
+            backgroundRegions: [
+                {
+                    fill: 'lightsalmon',
+                    xRange: { start: new Date(2025, 0, 1), end: new Date(2025, 3, 1) },
+                    yRange: { axis: 'rainfall', start: 100 },
+                },
+            ],
+        },
+        series: [
+            { type: 'bar', xKey: 'date', yKey: 'rainfall', yName: 'Rainfall', yKeyAxis: 'rainfall' },
+            { type: 'line', xKey: 'date', yKey: 'capacity', yName: 'Capacity', yKeyAxis: 'capacity' },
+        ],
+        axes: {
+            x: { type: 'unit-time' },
+            capacity: { type: 'number', position: 'left' },
+            rainfall: { type: 'number', position: 'right' },
+        },
+    };
+
+    const toggle = async (index: number) => {
+        await clickLegendItem(chart, index);
+        await waitForChartStability(chart);
+    };
+
+    it('hides the region without a warning while the only series on its axis is hidden', async () => {
+        chart = await createEnterpriseChart(MULTIPLE_AXES);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+
+        await toggle(0);
+        expect(isBackgroundRegionDrawn(chart)).toBe(false);
+
+        await toggle(0);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+        expectWarningsCalls().toEqual([]);
+    });
+
+    it('draws the region while another series keeps the shared axis populated', async () => {
+        chart = await createEnterpriseChart(MULTIPLE_AXES);
+
+        await toggle(1);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+        expectWarningsCalls().toEqual([]);
+    });
+
+    it('hides the region without a warning while every series is hidden', async () => {
+        chart = await createEnterpriseChart(MULTIPLE_AXES);
+
+        await toggle(0);
+        await toggle(1);
+        expect(isBackgroundRegionDrawn(chart)).toBe(false);
+        expectWarningsCalls().toEqual([]);
+    });
+
+    it('still warns about a bound the axis cannot resolve while it has visible series', async () => {
+        chart = await createEnterpriseChart({
+            ...MULTIPLE_AXES,
+            seriesArea: { backgroundRegions: [{ fill: 'lightsalmon', yRange: { axis: 'rainfall', start: 'nope' } }] },
+        });
+
+        expect(isBackgroundRegionDrawn(chart)).toBe(false);
+        expectWarningsCalls().toEqual([
+            ['AG Charts - `seriesArea.backgroundRegions[0].yRange` does not match the axis type or domain, ignoring.'],
+        ]);
     });
 });
 

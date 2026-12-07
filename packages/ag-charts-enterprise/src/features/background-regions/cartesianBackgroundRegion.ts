@@ -15,7 +15,6 @@ import {
     RANGE_LABEL_ANCHORS,
     type RangeLabelAnchor,
     Rect,
-    type Scale,
     ScaleAlignment,
     type TextMeasurer,
     Transformable,
@@ -46,7 +45,6 @@ import {
     turnedRoom,
     unzoomedPosition,
 } from 'ag-charts-core';
-import type { AgTimeInterval, AgTimeIntervalUnit } from 'ag-charts-types';
 
 type FittedLabel = { text: string; fontSize: number | undefined; measurer: TextMeasurer; key: string };
 
@@ -422,8 +420,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         const { opts, xAxis, yAxis } = this;
         if (!xAxis || !yAxis) return;
 
-        const x = this.getAxisExtent(index, xAxis.scale, opts.xRange, 'xRange');
-        const y = this.getAxisExtent(index, yAxis.scale, opts.yRange, 'yRange');
+        const x = this.getAxisExtent(index, xAxis, opts.xRange, 'xRange');
+        const y = this.getAxisExtent(index, yAxis, opts.yRange, 'yRange');
         if (!x || !y) return;
 
         const bounds = Vec4.from(x[0], y[0], x[1], y[1]);
@@ -479,11 +477,15 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
      */
     private getAxisExtent(
         index: number,
-        scale: Scale<any, number, number | AgTimeInterval | AgTimeIntervalUnit>,
+        axis: _ModuleSupport.AxisContext,
         range: NormalisedSeriesAreaBackgroundRegionRange | undefined,
         optionsKey: string
     ): [number, number] | undefined {
         const { start, end } = range ?? {};
+        const { scale } = axis;
+
+        // An axis with every series hidden has no domain to resolve a bound against, which is not a mismatch.
+        if ((start != null || end != null) && !axis.hasDefinedDomain() && !axis.hasVisibleSeries()) return;
 
         if ((start != null && !isValidScaleValue(start, scale)) || (end != null && !isValidScaleValue(end, scale))) {
             this.ctx.logger.warnOnce(
