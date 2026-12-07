@@ -551,7 +551,7 @@ describe('itemPadding', () => {
                     angleKey: 'size',
                     legendItemKey: 'name',
                     sectorLabelKey: 'name',
-                    innerRadiusRatio: 0.7,
+                    innerRadiusRatio: 0.5,
                     itemPadding: 0,
                     calloutLabel: { enabled: false },
                     sectorLabel: { fill: '#eee', padding: 6, wrapping: 'on-space', formatter: () => LONG_TEXT },
