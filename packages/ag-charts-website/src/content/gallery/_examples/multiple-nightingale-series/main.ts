@@ -28,6 +28,9 @@ const options: AgPolarChartOptions = {
     formatter: {
         radius: ({ value }) => `$${Number(value).toFixed(0)}M`,
     },
+    tooltip: {
+        mode: 'shared',
+    },
     theme: {
         overrides: {
             nightingale: {
