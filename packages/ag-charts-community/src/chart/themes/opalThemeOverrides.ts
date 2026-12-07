@@ -341,7 +341,12 @@ function opalThemeOverrides(
             },
         },
         heatmap: {
-            series: { ...STROKE, stroke: BACKGROUND_STROKE },
+            series: {
+                ...STROKE,
+                stroke: BACKGROUND_STROKE,
+                // Lower than other inside labels, to keep more of the cell colour visible.
+                label: { ...SERIES_LABEL_INSIDE_FILL, fillOpacity: 6 / 7 },
+            },
             axes: {
                 category: { line: { enabled: false } },
                 'grouped-category': { line: { enabled: false } },
