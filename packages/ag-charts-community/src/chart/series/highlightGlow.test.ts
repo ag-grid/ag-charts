@@ -15,6 +15,8 @@ import type { AgBarSeriesOptions, AgChartOptions, AgDropShadowOptions, AgGlowOpt
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
+import { differingBytes, expectSamePixels } from '../test/expectSamePixels';
+import { canvasImage } from '../test/glowRender';
 import {
     getSeriesAt,
     getSeriesHasChangesOnHighlight,
@@ -216,17 +218,10 @@ describe('highlight glow', () => {
             if (clipsParts) clipPartsToDestination();
             overrideShadowOfPart();
             await hoverFirstItem(SERIES[0], shadow, highlight);
-            const { width, height } = chart.ctx.scene.canvas.context.canvas;
-            const pixels = chart.ctx.scene.canvas.context.getImageData(0, 0, width, height).data;
+            const pixels = canvasImage(chart);
             chart.destroy();
             vi.restoreAllMocks();
             return pixels;
-        };
-
-        const countDifferences = (left: Uint8ClampedArray, right: Uint8ClampedArray) => {
-            let differences = 0;
-            for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) differences++;
-            return differences;
         };
 
         it.each([
@@ -238,8 +233,8 @@ describe('highlight glow', () => {
             const clipped = await renderPixels(true, shadow, highlight);
             const uncast = await renderPixels(false, undefined, { highlightedItem: { glow: { enabled: false } } });
 
-            expect(countDifferences(unclipped, uncast)).toBeGreaterThan(0);
-            expect(countDifferences(clipped, unclipped)).toBe(0);
+            expect(differingBytes(unclipped, uncast)).toBeGreaterThan(0);
+            expectSamePixels(clipped, unclipped);
         });
     });
 
