@@ -41,8 +41,8 @@ const options: AgCartesianChartOptions<DataType> = {
     },
     seriesArea: {
         padding: {
-            top: 20,
-            bottom: 20,
+            top: 30,
+            bottom: 30,
             left: 60,
             right: 60,
         },
@@ -53,6 +53,7 @@ const options: AgCartesianChartOptions<DataType> = {
             stageKey: 'group',
             valueKey: 'value',
             direction: 'vertical',
+            spacingRatio: 0.5,
             label: {
                 enabled: true,
                 placement: initialPlacement,

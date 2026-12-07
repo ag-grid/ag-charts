@@ -30,8 +30,10 @@ const options: AgStandaloneChartOptions<DataType> = {
     },
     seriesArea: {
         padding: {
-            left: 20,
-            right: 20,
+            top: 30,
+            bottom: 30,
+            left: 30,
+            right: 30,
         },
     },
     series: [
@@ -40,6 +42,7 @@ const options: AgStandaloneChartOptions<DataType> = {
             stageKey: 'group',
             valueKey: 'value',
             direction: 'vertical',
+            spacing: 32,
             label: {
                 enabled: true,
                 placement: initialPlacement,
