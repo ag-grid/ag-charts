@@ -283,10 +283,26 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             fitOptions == null && label.truncate === true && Number.isFinite(room)
                 ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, label.wrapping ?? 'never')
                 : undefined;
-        const exceedsRoom = roomFit == null ? undefined : roomExceeded(label, isVertical, room, firstRotation);
+        const exceedsFiniteRoom = Number.isFinite(room)
+            ? roomExceeded(label, isVertical, room, firstRotation)
+            : undefined;
+        const exceedsRoom = roomFit == null ? undefined : exceedsFiniteRoom;
         // A label the wrap cannot fit to its band is drawn on one line, so it still has to stop at the room.
         const oneLineFit = Number.isFinite(room)
             ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, 'never')
+            : undefined;
+        // Always-shown labels are never thinned, so one with a word wider than its band keeps its lines, the word
+        // overhanging, rather than going onto one line across its neighbours.
+        const keptWrap = label.collision.alwaysShow
+            ? (text: NormalisedTextOrSegments) => {
+                  const kept = toWrappedLabel(
+                      wrapTextOrSegments(text, { ...wrapOptions, maxHeight: undefined, overflow: 'preserve' })
+                  );
+                  if (kept == null || exceedsFiniteRoom?.(measureFittedLabel(kept, label, undefined, measurer))) {
+                      return null;
+                  }
+                  return kept;
+              }
             : undefined;
 
         for (let i = 0; i < rawTicks.length; i++) {
@@ -320,8 +336,11 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                     exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, label, undefined, measurer))
                 ) {
                     ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, label));
-                } else if (wrappedLabel == null && oneLineFit != null) {
-                    wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, label));
+                } else if (wrappedLabel == null) {
+                    wrappedLabel = keptWrap?.(inputText) ?? null;
+                    if (wrappedLabel == null && oneLineFit != null) {
+                        wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, label));
+                    }
                 }
             }
 

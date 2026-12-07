@@ -1196,6 +1196,40 @@ describe('CartesianAxis', () => {
         return chart;
     };
 
+    describe('CRT-1336 wrapped labels in a band narrower than a word', () => {
+        const players = ['Cristiano Ronaldo', 'Lionel Messi', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah'];
+        const options = (truncate: boolean): AgCartesianChartOptions => ({
+            data: players.map((player, i) => ({ player, goals: i + 1 })),
+            axes: {
+                x: {
+                    type: 'category',
+                    position: 'bottom',
+                    label: { rotation: 0, truncate, collision: { alwaysShow: true } },
+                },
+                y: { type: 'number', position: 'left' },
+            },
+            series: [{ type: 'bar', xKey: 'player', yKey: 'goals' }],
+        });
+
+        it.each([500, 300, 200])('keeps the label wrapped at width %d', async (width) => {
+            await renderChart(options(false), width);
+
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(players.map((player) => player.replace(' ', '\n')));
+        });
+
+        it('truncates labels to clear their neighbours when truncate is true', async () => {
+            await renderChart(options(true), 300);
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes).toHaveLength(players.length);
+            expect(nodes.map(getLabelText).some((text) => text.includes('…'))).toBe(true);
+            const boxes = nodes.map((node) => Transformable.toCanvas(node));
+            for (let i = 1; i < boxes.length; i++) {
+                expect(boxes[i - 1].x + boxes[i - 1].width).toBeLessThanOrEqual(boxes[i].x);
+            }
+        });
+    });
+
     describe('AG-18833 label maxWidth / maxHeight', () => {
         const LONG_NO_SPACES = `test${'x'.repeat(50)}`;
         const LONG_WITH_SPACES = 'one two three four five six seven eight nine ten';
