@@ -85,4 +85,29 @@ describe.each(['sankey', 'chord'] as const)('%s legend', (type) => {
         ]);
         expect(markers).toEqual(nodeColoursInLegendOrder(chart));
     });
+
+    it.each([
+        {
+            fills: ['#111111', '#222222', '#333333'],
+            strokes: ['#aaaaaa', '#bbbbbb'],
+            expected: ['#aaaaaa', '#bbbbbb', '#aaaaaa', '#bbbbbb', '#aaaaaa'],
+        },
+        {
+            fills: ['#111111', '#222222'],
+            strokes: ['#aaaaaa', '#bbbbbb', '#cccccc'],
+            expected: ['#aaaaaa', '#bbbbbb', '#cccccc', '#aaaaaa', '#bbbbbb'],
+        },
+    ])(
+        'cycles strokes on their own length with fills $fills and strokes $strokes',
+        async ({ fills, strokes, expected }) => {
+            chart = await createEnterpriseChart(legendOptions(FIVE_NODES, { fills, strokes }));
+
+            const markers = legendMarkerColours(chart);
+            expect(markers.map(({ stroke }) => stroke)).toEqual(expected);
+            expect(markers).toEqual(nodeColoursInLegendOrder(chart));
+            const linkStrokes = getEnterpriseSelectionNodes<Shape>(chart, 'linkSelection').map(({ stroke }) => stroke);
+            expect(linkStrokes.length).toBeGreaterThan(0);
+            expect(linkStrokes.every((stroke) => stroke != null)).toBe(true);
+        }
+    );
 });
