@@ -345,6 +345,7 @@ describe('label formatter', () => {
             }
 
             const firstHidden = sizes.indexOf(undefined);
+            expect(firstHidden).toBeGreaterThan(0);
             expect(sizes.slice(firstHidden).every((size) => size == null)).toBe(true);
             const shown = sizes.slice(0, firstHidden) as Array<[number, number, string]>;
             for (let i = 1; i < shown.length; i++) {
