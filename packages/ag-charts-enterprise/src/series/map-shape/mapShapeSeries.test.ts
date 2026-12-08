@@ -468,6 +468,25 @@ describe('MapShapeSeries', () => {
                 expectSamePositions(toggled, await createChart(false));
             });
 
+            it('places labels the same after a label option update as a chart created with it', async () => {
+                const options = (maxHeight: number) =>
+                    ({
+                        data: usData,
+                        topology: usTopology,
+                        series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name', label: { maxHeight } }],
+                        zoom: { enabled: true },
+                    }) as AgChartOptions;
+                chart = await createEnterpriseChart(options(1));
+                await waitForChartStability(chart);
+                await chart.updateDelta(options(100));
+                const updated = await zoomTo(1.5);
+                chart.destroy();
+                chart = await createEnterpriseChart(options(100));
+                const fresh = await zoomTo(1.5);
+                expect(updated.size).toBe(fresh.size);
+                expectSamePositions(updated, fresh);
+            });
+
             it('places labels the same whether the zoom steps or jumps to a zoom outside the hysteresis bands', async () => {
                 const stepped = await renderZoomed([1.2, 1.6, 2.4, 3]);
                 chart.destroy();

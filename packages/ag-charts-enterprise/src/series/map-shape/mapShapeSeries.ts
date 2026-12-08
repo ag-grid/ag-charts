@@ -47,6 +47,7 @@ import {
     measureTextSegments,
     memoiseByBand,
     mergeDefaults,
+    objectsEqual,
     resolveLabelFit,
     toPlainText,
     withFitRegion,
@@ -176,6 +177,8 @@ interface ZoomLevelPlacement {
     /** Pixels per projected unit unzoomed, which a legend toggle changes without rebuilding the layout. */
     readonly restX: number;
     readonly restY: number;
+    readonly fit: LabelFitDescriptor;
+    readonly inset: ItemLabelClearance;
     /** The highest of the level's {@link ZOOM_LEVEL_STEPS} search scales tried so far. */
     step: number;
     placement: LabelPlacement | undefined;
@@ -546,10 +549,17 @@ export class MapShapeSeries
         const [restX, restY] = scale.pixelsPerUnit(scale.unzoomedRange);
         const zoom = Math.min(unitX / restX, unitY / restY);
         let cached = labelLayout.zoomLevel;
-        const sameRest = cached?.restX === restX && cached.restY === restY;
-        const level = zoomLevelOf(zoom, sameRest ? cached?.level : undefined);
-        if (!sameRest || cached?.level !== level) {
-            cached = { level, restX, restY, step: -1, placement: undefined };
+        const sameInputs =
+            cached?.restX === restX &&
+            cached.restY === restY &&
+            cached.fit.text === fit.text &&
+            objectsEqual(cached.fit.policy, fit.policy) &&
+            objectsEqual(cached.fit.font, fit.font) &&
+            cached.inset.x === inset.x &&
+            cached.inset.y === inset.y;
+        const level = zoomLevelOf(zoom, sameInputs ? cached?.level : undefined);
+        if (!sameInputs || cached?.level !== level) {
+            cached = { level, restX, restY, fit, inset, step: -1, placement: undefined };
             labelLayout.zoomLevel = cached;
         }
         const reached = zoomLevelStep(level, zoom);
