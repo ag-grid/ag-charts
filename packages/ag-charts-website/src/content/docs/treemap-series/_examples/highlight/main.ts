@@ -34,13 +34,13 @@ const options: AgChartOptions = {
             sizeKey: 'value',
             group: {
                 highlight: {
-                    highlightedItem: { stroke: 'lightgreen', strokeWidth: 4 },
+                    highlightedItem: { stroke: 'lightgreen', strokeWidth: 4, glow: { enabled: false } },
                     unhighlightedItem: { opacity: 0.1 },
                 },
             },
             tile: {
                 highlight: {
-                    highlightedItem: { stroke: 'green' },
+                    highlightedItem: { stroke: 'green', glow: { enabled: false } },
                     highlightedBranch: { strokeWidth: 2 },
                     unhighlightedBranch: { fill: 'grey' },
                 },

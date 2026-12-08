@@ -119,9 +119,25 @@ In this configuration:
 
 ## Action Buttons
 
-The colour picker and settings dialogue apply changes as they are made. Set `optionsToolbar.showActionButtons` to add 'Apply' and 'Cancel' buttons to both.
+The colour picker and settings dialogue apply changes as they are made. To add 'Apply' and 'Cancel' buttons to both, set `optionsToolbar.showActionButtons` in the [Theme Override Options](/themes-api/#reference-AgChartTheme-overrides-common-annotations):
 
-See [Annotations](./annotations/#action-buttons) for an example and the full configuration.
+```js format="snippet"
+{
+    theme: {
+        overrides: {
+            common: {
+                annotations: {
+                    optionsToolbar: {
+                        showActionButtons: true,
+                    },
+                },
+            },
+        },
+    },
+}
+```
+
+See [Annotations](./annotations/#action-buttons) for an example.
 
 ## Keyboard Shortcuts
 

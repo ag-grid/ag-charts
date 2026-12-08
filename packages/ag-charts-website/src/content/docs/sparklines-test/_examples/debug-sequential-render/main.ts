@@ -1,5 +1,8 @@
 // @ag-skip-fws
 // @ag-skip-container-check
+// AgCharts import needed for dark-mode snippet
+import { AgCharts } from 'ag-charts-community';
+
 declare const agGrid: any;
 
 const { createGrid, themeQuartz } = agGrid;

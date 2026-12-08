@@ -200,7 +200,7 @@ export class SankeySeries extends FlowProportionSeries<
             lineDash,
             lineDashOffset,
             fill = fills[index % fills.length],
-            stroke = strokes[index % fills.length],
+            stroke = strokes[index % strokes.length],
         } = part;
         return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
     }

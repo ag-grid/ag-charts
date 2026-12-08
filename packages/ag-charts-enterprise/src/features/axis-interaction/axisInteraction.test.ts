@@ -9,6 +9,10 @@ import {
     clickAction,
     deproxy,
     doubleClickAction,
+    getActiveHighlight,
+    getSeriesRect,
+    hoverAction,
+    isTooltipVisible,
     setupMockCanvas,
     waitForChartStability,
 } from 'ag-charts-community-test';
@@ -951,6 +955,53 @@ describe('AxisInteraction', () => {
             expect(document.querySelectorAll('.ag-charts-proxy-axis').length).toBeGreaterThan(0);
             expect(chartClick).not.toHaveBeenCalled();
             expect(chartDoubleClick).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('titled crossing axes leave hover over their area to the series', () => {
+        const crossingTitledAxes: AgCartesianChartOptions = {
+            data: Array.from({ length: 21 }, (_, i) => ({ x: i - 10, y: i - 10 })),
+            axes: {
+                x: { type: 'number', position: 'bottom', title: { text: 'X Axis' }, crossAt: { value: 0 } },
+                y: { type: 'number', position: 'left', title: { text: 'Y Axis' }, crossAt: { value: 0 } },
+            },
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+        };
+
+        // Inside each axis area, away from its title.
+        const axisAreaPoints = () =>
+            Array.from(document.querySelectorAll<HTMLElement>('.ag-charts-proxy-axis'), ({ style }) => {
+                const [x, y, width, height] = [style.left, style.top, style.width, style.height].map(Number.parseFloat);
+                return width > height ? [x + width * 0.75, y + height / 2] : [x + width / 2, y + height * 0.25];
+            });
+
+        it.each([
+            ['without axis features', { contextMenu: { enabled: false } }],
+            ['with the context menu', {}],
+            ['with axis dragging', { zoom: { enabled: true, enableAxisDragging: true } }],
+        ])('%s', async (_name, features: Partial<AgCartesianChartOptions>) => {
+            chart = await createEnterpriseChart({ ...crossingTitledAxes, ...features });
+            const seriesRect = getSeriesRect(chart);
+            const points = axisAreaPoints();
+            expect(points).toHaveLength(2);
+
+            for (const [canvasX, canvasY] of points) {
+                expect(seriesRect.containsPoint(canvasX, canvasY)).toBe(true);
+                await hoverAction(canvasX, canvasY)(chart);
+                await waitForChartStability(chart);
+
+                expect({
+                    canvasX,
+                    canvasY,
+                    tooltip: isTooltipVisible(deproxy(chart)),
+                    highlight: getActiveHighlight(chart) != null,
+                }).toEqual({
+                    canvasX,
+                    canvasY,
+                    tooltip: true,
+                    highlight: true,
+                });
+            }
         });
     });
 
