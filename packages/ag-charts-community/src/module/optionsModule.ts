@@ -237,9 +237,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         shallow: new Set(['container']),
         assign: new Set(['data', 'context', 'theme']),
     };
-    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText']);
-    // Every option named `context` is a user TContext, passed to callbacks as given, so it is diffed and merged
-    // whole and never walked; a future option of that name would silently become opaque too.
+    // `context` is passed to callbacks as the user's own object, so a new reference is a change even when equal.
+    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText', 'context']);
+    // Every option named `context` is a user TContext, so it is merged whole and never walked; a future option
+    // of that name would silently become opaque too.
     private static readonly OPAQUE_KEYS = new Set<any>(['context']);
     // Sentinel marking a key removed by a full `update()` so it is dropped on merge (replace semantics).
     private static readonly REMOVED = Symbol('UNSET');
@@ -379,8 +380,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
                     baseChartOptions.userOptions as T,
                     newUserOptions,
                     ChartOptions.JSON_DIFF_OPTS,
-                    ChartOptions.REMOVED,
-                    ChartOptions.OPAQUE_KEYS
+                    ChartOptions.REMOVED
                 ) as DeepPartial<T>;
                 // Only strip symbols (and so take the slow path) when the diff actually removed a
                 // subtree; a fast-path-only change (e.g. width/data) must stay on the fast path.
@@ -1107,13 +1107,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         return (
             (this.fastDelta as Partial<T>) ??
-            jsonDiff(
-                other.processedOptions,
-                this.processedOptions,
-                ChartOptions.JSON_DIFF_OPTS,
-                undefined,
-                ChartOptions.OPAQUE_KEYS
-            )
+            jsonDiff(other.processedOptions, this.processedOptions, ChartOptions.JSON_DIFF_OPTS)
         );
     }
 

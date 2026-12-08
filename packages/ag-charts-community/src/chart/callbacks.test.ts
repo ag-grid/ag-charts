@@ -338,37 +338,37 @@ describe('AG-13024 API context', () => {
     describe('across updates, callbacks receive the context last passed in', () => {
         type Level = 'root' | 'series' | 'axis';
         type Ctx = Record<string, unknown>;
-        type Seen = Partial<Record<'label' | 'itemStyler' | 'axisLabel' | 'tooltip', unknown>>;
+        type Callback = 'label' | 'itemStyler' | 'axisLabel' | 'tooltip';
 
-        // Gives each context of the same-reference row distinct contents, as a deep-equal one is not a change.
-        let created = 0;
-        const callbacksByLevel: Record<Level, Array<keyof Seen>> = {
+        const callbacksByLevel: Record<Level, Callback[]> = {
             root: ['label', 'itemStyler', 'axisLabel', 'tooltip'],
             series: ['label', 'itemStyler', 'tooltip'],
             axis: ['axisLabel'],
         };
-        const transitions: Array<[name: string, from: () => Ctx, to: (from: Ctx) => Ctx]> = [
-            ['some fields change', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'kg', colour: 'blue' })],
-            ['a key is removed', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'kg' })],
-            ['a nested field changes', () => ({ fmt: { unit: 'kg', dp: 1 } }), () => ({ fmt: { unit: 'kg', dp: 2 } })],
-            ['all fields change', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'lb', colour: 'blue' })],
-            ['the same reference is passed', () => ({ unit: 'kg', created: ++created }), (from) => from],
+        const steps: Array<[name: string, next: (previous: Ctx) => Ctx]> = [
+            ['a field changes', () => ({ unit: 'kg', colour: 'blue', fmt: { dp: 1 } })],
+            ['a nested field changes', () => ({ unit: 'kg', colour: 'blue', fmt: { dp: 2 } })],
+            ['a key is removed', () => ({ unit: 'kg', fmt: { dp: 2 } })],
+            ['a new object with the same contents', () => ({ unit: 'kg', fmt: { dp: 2 } })],
+            ['it is unchanged, or left out of a delta', (previous) => previous],
         ];
-        const cases = (['update', 'updateDelta'] as const).flatMap((entry) =>
-            (['root', 'series', 'axis'] as const).flatMap((level) =>
-                transitions.map(([name, from, to]) => ({ entry, level, name, from, to }))
-            )
-        );
+        // `series` arrays replace wholesale, so `updateDelta` never merges a series context into a previous one.
+        const cases = [
+            { entry: 'update', level: 'root' },
+            { entry: 'update', level: 'series' },
+            { entry: 'update', level: 'axis' },
+            { entry: 'updateDelta', level: 'root' },
+            { entry: 'updateDelta', level: 'axis' },
+        ] as const;
 
-        let seen: Seen = {};
-        let calls: Partial<Record<keyof Seen, number>> = {};
-        let lastFill: string;
-        const record = (key: keyof Seen) => (params: { context?: unknown }) => {
-            seen[key] = params.context;
-            calls[key] = (calls[key] ?? 0) + 1;
+        let seen: Partial<Record<Callback, unknown>> = {};
+        let calls = 0;
+        const record = (callback: Callback) => (params: { context?: unknown }) => {
+            seen[callback] = params.context;
+            calls++;
             return undefined;
         };
-        // Shared across builds so only the context differs between two option sets.
+        // Shared across builds so only the context and fill differ between two option sets.
         const formatLabel = record('label');
         const styleItem = record('itemStyler');
         const formatAxisLabel = record('axisLabel');
@@ -406,19 +406,26 @@ describe('AG-13024 API context', () => {
             };
         }
 
-        async function apply(entry: 'update' | 'updateDelta', level: Level, context: Ctx, fill: string) {
+        /** Without `withSeriesChange`, a root or axis context change is the whole delta and takes the options fast path. */
+        async function apply(
+            entry: 'update' | 'updateDelta',
+            level: Level,
+            context: Ctx,
+            previous: Ctx,
+            fill: string,
+            withSeriesChange: boolean
+        ) {
             seen = {};
+            calls = 0;
             const next = prepareTestOptions(buildOptions(level, context, fill));
-            // An unchanged fill leaves a context-only delta, which takes the options fast path.
-            const series = fill === lastFill && level !== 'series' ? {} : { series: next.series };
-            lastFill = fill;
+            const series = withSeriesChange || level === 'series' ? { series: next.series } : {};
             if (entry === 'update') {
                 await chart.update(next);
+            } else if (context === previous) {
+                // `data` keeps an otherwise empty delta from being a no-op.
+                await chart.updateDelta({ data: next.data, ...series });
             } else if (level === 'root') {
                 await chart.updateDelta({ context, ...series });
-            } else if (level === 'series') {
-                // `series` arrays replace wholesale, so no update path merges a series `context` into a previous one.
-                await chart.updateDelta(series);
             } else {
                 await chart.updateDelta({ axes: { y: { context } }, ...series });
             }
@@ -428,56 +435,33 @@ describe('AG-13024 API context', () => {
             await waitForChartStability(chart);
         }
 
-        function expectContext(level: Level, context: Ctx, except: Array<keyof Seen> = []) {
-            for (const callback of callbacksByLevel[level].filter((c) => !except.includes(c))) {
-                expect(seen[callback]).toBe(context);
+        it.each(cases)('$entry(), $level context', async ({ entry, level }) => {
+            let context: Ctx = { unit: 'kg', colour: 'red', fmt: { dp: 1 } };
+            chart = await createChart(buildOptions(level, context, 'red'));
+
+            for (const [withSeriesChange, fills] of [
+                [false, ['red', 'red', 'red', 'red', 'red']],
+                [true, ['blue', 'green', 'blue', 'green', 'blue']],
+            ] as const) {
+                const callsByStep: Record<string, number> = {};
+                for (const [index, [name, nextContext]] of steps.entries()) {
+                    const previous = context;
+                    context = nextContext(previous);
+                    await apply(entry, level, context, previous, fills[index], withSeriesChange);
+                    callsByStep[name] = calls;
+                    for (const callback of callbacksByLevel[level]) {
+                        const isLastPassed = seen[callback] === context;
+                        expect({ name, callback, withSeriesChange, isLastPassed }).toMatchObject({
+                            isLastPassed: true,
+                        });
+                    }
+                }
+                // Every update re-lays out the chart, so passing an equal object costs no more than passing the same one.
+                expect(callsByStep['a new object with the same contents']).toBe(
+                    callsByStep['it is unchanged, or left out of a delta']
+                );
             }
-        }
-
-        it.each(cases)('$entry(), $level context, $name', async ({ entry, level, from, to }) => {
-            const first = from();
-            lastFill = 'red';
-            chart = await createChart(buildOptions(level, first, lastFill));
-
-            const second = to(first);
-            await apply(entry, level, second, 'blue');
-            expectContext(level, second);
-
-            const third = from();
-            await apply(entry, level, third, 'blue');
-            expectContext(level, third);
-
-            const fourth = to(third);
-            await apply(entry, level, fourth, 'green');
-            expectContext(level, fourth);
         });
-
-        it.each(['root', 'series', 'axis'] as const)(
-            'update(), %s context, a new object with the same contents is not a change',
-            async (level) => {
-                const makeContext = () => ({ unit: 'kg', fmt: { dp: 1 } });
-                const first = makeContext();
-                lastFill = 'red';
-                chart = await createChart(buildOptions(level, first, lastFill));
-
-                // Any update() re-lays out the chart, so the baseline is an update passing the same reference.
-                const updateWith = async (context: Ctx) => {
-                    calls = {};
-                    seen = {};
-                    await chart.update(prepareTestOptions(buildOptions(level, context, lastFill)));
-                    await waitForChartStability(chart);
-                    return calls;
-                };
-                const sameReferenceCalls = await updateWith(first);
-                expect(await updateWith(makeContext())).toEqual(sameReferenceCalls);
-                expectContext(level, first, ['tooltip']);
-
-                // A changed series is diffed as its whole array, which carries its context along.
-                const withFillChange = makeContext();
-                await apply('update', level, withFillChange, 'blue');
-                expectContext(level, level === 'series' ? withFillChange : first);
-            }
-        );
     });
 
     describe('option processing leaves the user context unchanged', () => {
