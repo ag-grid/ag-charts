@@ -209,6 +209,18 @@ function zoomLevelSearchZoom(level: number, step: number) {
     return 2 ** (level + step / ZOOM_LEVEL_STEPS);
 }
 
+/** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
+function scaledFitRegion(region: FitRegion, scaleX: number, scaleY: number): FitRegion {
+    return {
+        spanAt: (top, bottom) => {
+            const [left, right] = region.spanAt(top / scaleY, bottom / scaleY);
+            return [left * scaleX, right * scaleX];
+        },
+        extentAbove: region.extentAbove * scaleY,
+        extentBelow: region.extentBelow * scaleY,
+    };
+}
+
 /** The room `region` offers text centred at `(shiftX, shiftY)` from its anchor, kept symmetric so the fit cannot move it. */
 function centredFitRegion(region: FitRegion, shiftX: number, shiftY: number): FitRegion {
     const extent = Math.max(0, Math.min(region.extentAbove + shiftY, region.extentBelow - shiftY));
@@ -577,9 +589,9 @@ export class MapShapeSeries
         unitX: number,
         unitY: number
     ): LabelPlacement | undefined {
-        const polygon = labelLayout.fixedPolygon.map((ring) => ring.map(([x, y]): Position => [x * unitX, y * unitY]));
         const fitAt = (fixedX: number, fixedY: number) => {
-            const region = insetItemRegion(polygonFitRegion(polygon, fixedX * unitX, fixedY * unitY), inset);
+            const fixedRegion = polygonFitRegion(labelLayout.fixedPolygon, fixedX, fixedY);
+            const region = insetItemRegion(scaledFitRegion(fixedRegion, unitX, unitY), inset);
             const fitted = fitLabelTextToRegionAutoSize(labelText, withFitRegion(fit, region), font);
             return { fixedX, fixedY, fitted, kept: keptCharacters(fitted.text) };
         };
