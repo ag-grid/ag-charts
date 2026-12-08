@@ -150,9 +150,10 @@ const options: AgCartesianChartOptions<NameData> = {
     },
     legend: {
         position: {
-            placement: 'bottom',
+            placement: 'top-right',
             floating: true,
-            yOffset: -90,
+            xOffset: -20,
+            yOffset: 42,
         },
         border: {
             enabled: true,
