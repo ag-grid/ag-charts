@@ -6,6 +6,7 @@ import {
     type NormalisedGaugeColorStop,
     type NormalisedGaugeSeriesStyle,
     type NormalisedRadialGaugeBarOptions,
+    type NormalisedRadialGaugeDefaultTargetOptions,
     type NormalisedRadialGaugeScaleOptions,
     type NormalisedRadialGaugeTargetOptions,
     type NormalisedTextOrSegments,
@@ -113,18 +114,18 @@ export function getRadialGaugeScaleStyle(
     return { fill: scaleFill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
 }
 
-/** Radial targets never inherit style from the themed default target, so unset keys fall back to a plain black marker. */
 export function getRadialGaugeTargetStyle(
-    target: NormalisedRadialGaugeTargetOptions
+    target: NormalisedRadialGaugeTargetOptions,
+    defaultTarget: NormalisedRadialGaugeDefaultTargetOptions
 ): Required<NormalisedGaugeSeriesStyle> {
     const {
-        fill = 'black',
-        fillOpacity = 1,
-        stroke = 'black',
-        strokeWidth = 0,
-        strokeOpacity = 1,
-        lineDash = [0],
-        lineDashOffset = 0,
+        fill = defaultTarget.fill,
+        fillOpacity = defaultTarget.fillOpacity,
+        stroke = defaultTarget.stroke,
+        strokeWidth = defaultTarget.strokeWidth,
+        strokeOpacity = defaultTarget.strokeOpacity,
+        lineDash = defaultTarget.lineDash,
+        lineDashOffset = defaultTarget.lineDashOffset,
     } = target;
     return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
 }

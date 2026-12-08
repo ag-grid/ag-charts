@@ -117,6 +117,8 @@ const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
 // 2px larger than each series' default marker size.
 const MARKER_SIZE = 9;
 const SMALL_MARKER_SIZE = 8;
+// Shared with legendMarkerSize so gauge target markers and legend markers stay the same size.
+const TARGET_MARKER_SIZE = 18;
 
 const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
 const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: MARKER_SIZE };
@@ -391,14 +393,12 @@ function opalThemeOverrides(
         'radial-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            // `targets` is a user-supplied array validated per-item as literals, so it can't take an Operation
-            // like `$ref`. Sized to match `OPAL_THEME_PARAMETERS.fontSize`, not because it is text.
-            targets: { size: FONT_SIZE },
+            targets: { size: TARGET_MARKER_SIZE },
         },
         'linear-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: FONT_SIZE },
+            targets: { size: TARGET_MARKER_SIZE },
         },
         hlc: {
             series: {
@@ -513,7 +513,7 @@ export const OPAL_THEME_PARAMETERS = {
     buttonDisabledBackgroundColor: { $ref: 'backgroundColor' },
     buttonDisabledBorder: { color: { $foregroundBackgroundMix: 0.2 }, width: CONTROL_BORDER_WIDTH },
     buttonDisabledTextColor: SEPARATOR_SECONDARY,
-    legendMarkerSize: 18,
+    legendMarkerSize: TARGET_MARKER_SIZE,
     // Keeps the legend item's hit area at or above the WCAG 2.5.8 minimum target size (24px).
     legendLabelLineHeight: 1.79,
     legendItemVerticalPadding: 2,
