@@ -1,6 +1,6 @@
 {
   "name": "ag-charts",
-  "version": "15.0.0-beta.20261208",
+  "version": "15.0.0-beta.20261208.1442",
   "license": "MIT",
   "scripts": {
     "init": "yarn install",
