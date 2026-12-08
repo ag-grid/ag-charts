@@ -1,4 +1,4 @@
-import { _ModuleSupport, _Theme } from 'ag-charts-community';
+import { AgChartsCommunityModule, _ModuleSupport } from 'ag-charts-community';
 import type { AgChartOptions, AgChartThemeName } from 'ag-charts-community';
 import { AllEnterpriseModule, ModuleRegistry } from 'ag-charts-enterprise';
 
@@ -24,9 +24,8 @@ export const STOCK_THEMES: AgChartThemeName[] = [
 ];
 
 export function loadThemeParamsGraph(): ThemeParamsGraph {
-    const defaults = _Theme.ChartTheme.getDefaultPublicParameters() as Record<string, unknown>;
-    const templates = _Theme.themes['ag-default']!().config as Record<string, unknown>;
-    return buildThemeParamsGraph(defaults, templates);
+    const { params, seriesDefaults } = AgChartsCommunityModule.themes.get('ag-default');
+    return buildThemeParamsGraph(params, seriesDefaults);
 }
 
 /** A stock theme's params with every reference and blend resolved, exactly as a chart would see them. */

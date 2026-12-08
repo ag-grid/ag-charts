@@ -13,7 +13,7 @@ import {
 import { applyPreset } from '@ag-website-shared/theming/preset';
 import type { Store } from '@ag-website-shared/theming/store';
 
-import { _Theme } from 'ag-charts-community';
+import { AgChartsCommunityModule } from 'ag-charts-community';
 import type { AgChartThemeName } from 'ag-charts-community';
 
 import { PUBLIC_PARAM_NAMES } from './chartsTheme';
@@ -32,7 +32,7 @@ import { setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 const CHARTS_PAGE_BACKGROUND_COLORS: PageBackgroundColors = { light: '#FAFAFA', dark: '#141B26' };
 
 const PARAM_NAMES = new Set(PUBLIC_PARAM_NAMES);
-const THEME_NAMES = new Set(Object.keys(_Theme.themes));
+const THEME_NAMES = new Set<string>(AgChartsCommunityModule.themes.names);
 
 /** The two keys of a theme object that are not params. */
 const PALETTE_KEY = 'palette';

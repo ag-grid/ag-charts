@@ -19,6 +19,12 @@
     cursor: inherit !important;
 }
 
+/* `!important` overrides the inline and class-level `pointer-events` of the chart's own elements. */
+.ag-charts-wrapper--pointer-events-disabled,
+.ag-charts-wrapper--pointer-events-disabled * {
+    pointer-events: none !important;
+}
+
 /* When browser support for `align-items: safe center` is sufficient, use that instead */
 .ag-charts-wrapper--safe-horizontal {
     --justify-content: flex-start;

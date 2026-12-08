@@ -1,4 +1,4 @@
-import { _Theme } from 'ag-charts-community';
+import type { PresetTheme } from 'ag-charts-core';
 import type {
     AgBaseFinancialPresetOptions,
     AgCartesianChartOptions,
@@ -18,12 +18,10 @@ import {
     formatCompact,
 } from './volumeProfile';
 
-type ChartTheme = InstanceType<typeof _Theme.ChartTheme>;
-
 export function volumeProfileChart(
     opts: AgVolumeProfileChartPreset & AgBaseFinancialPresetOptions,
     _presetTheme: unknown,
-    getTheme: () => ChartTheme
+    getTheme: () => PresetTheme
 ): AgCartesianChartOptions<DatumDefault, never> {
     const {
         data = [],

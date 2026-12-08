@@ -1,7 +1,7 @@
 import { paramValueToCss } from '@ag-website-shared/theming/api';
 import { describe, expect, it } from 'vitest';
 
-import { type AgChartThemeName, _Theme } from 'ag-charts-community';
+import { AgChartsCommunityModule } from 'ag-charts-community';
 
 import {
     CHARTS_PARAM_DEFAULTS,
@@ -14,12 +14,8 @@ import {
     toStackParamValue,
 } from './chartsTheme';
 
-// The registry's type makes every entry optional and admits sentinel keys
-// ('undefined', 'null') that the literal itself never populates.
-const STOCK_THEMES = Object.entries(_Theme.themes) as [
-    AgChartThemeName,
-    () => InstanceType<typeof _Theme.ChartTheme>,
-][];
+const { themes } = AgChartsCommunityModule;
+const STOCK_THEMES = themes.names.map((name) => [name, () => themes.get(name)] as const);
 
 /**
  * The shadow theme only works while the two representations agree. These tests

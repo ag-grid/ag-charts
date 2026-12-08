@@ -603,6 +603,10 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.element.classList.toggle('ag-charts-wrapper--dark', isDark);
     }
 
+    setPointerEventsEnabled(enabled: boolean) {
+        this.element.classList.toggle('ag-charts-wrapper--pointer-events-disabled', !enabled);
+    }
+
     setThemeParameters(params: AgChartAllThemeParams) {
         // OPTIMIZATION: called every layout, but the resolved parameters keep a stable reference
         // across data-only updates (the options fast path carries them forward). The graph also

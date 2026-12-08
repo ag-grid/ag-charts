@@ -1,7 +1,7 @@
-import { _Theme } from 'ag-charts-community';
 import {
     type Logger,
     type OptionsDefs,
+    type PresetTheme,
     boolean,
     callback,
     color,
@@ -34,8 +34,6 @@ import {
     normaliseVolumeProfile,
     warnMissingVolumeProfileKeys,
 } from './volumeProfileUtils';
-
-type ChartTheme = InstanceType<typeof _Theme.ChartTheme>;
 
 /** The tick size that sizes the levels of a profile: the one given, or else the smallest gap between its prices. */
 export function resolveVolumeProfileTickSize(
@@ -94,7 +92,7 @@ export const volumeProfileBarsOptionsDef: OptionsDefs<VolumeProfileBars> = {
 function createBarStyleOptions(
     style: AgBarSeriesStyle | undefined,
     paletteKey: 'up' | 'down',
-    getTheme: () => ChartTheme
+    getTheme: () => PresetTheme
 ) {
     const strokeWidth = style?.stroke != null && style.strokeWidth == null ? { strokeWidth: 1 } : undefined;
     const options = { ...style, ...strokeWidth };
@@ -115,7 +113,7 @@ function createBarStyleOptions(
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.
 export function createVolumeProfileSeries(
-    getTheme: () => ChartTheme,
+    getTheme: () => PresetTheme,
     priceAxisKey: string,
     levels?: VolumeProfileDatum[],
     selection?: AgVolumeProfileSelectionOptions,

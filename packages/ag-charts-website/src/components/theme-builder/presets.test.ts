@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { _Theme } from 'ag-charts-community';
+import { AgChartsCommunityModule } from 'ag-charts-community';
 
 import { PUBLIC_PARAM_NAMES, getPalette } from './chartsTheme';
 import { CHARTS_FONT_FAMILY_OPTIONS } from './fonts';
@@ -13,7 +13,7 @@ import { PRESETS } from './presets';
  */
 describe('charts theme builder presets', () => {
     it('gives every preset a unique id and a real base theme', () => {
-        const themeNames = new Set(Object.keys(_Theme.themes));
+        const themeNames = new Set<string>(AgChartsCommunityModule.themes.names);
         expect(new Set(PRESETS.map((preset) => preset.id)).size).toBe(PRESETS.length);
         for (const preset of PRESETS) {
             expect(themeNames, preset.id).toContain(preset.baseTheme);
@@ -28,7 +28,7 @@ describe('charts theme builder presets', () => {
     });
 
     it('spans default to spacious, square to rounded, and borders on and off', () => {
-        const defaults = _Theme.ChartTheme.getDefaultPublicParameters();
+        const defaults = AgChartsCommunityModule.themes.get('ag-default').params;
         const values = (key: string) => PRESETS.map(({ params }) => params[key]).filter((value) => value != null);
         const paddings = values('chartPadding').filter((padding) => typeof padding === 'number');
         expect(paddings.some((padding) => padding <= defaults.chartPadding)).toBe(true);

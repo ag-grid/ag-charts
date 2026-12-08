@@ -39,4 +39,3 @@ export { AllCommunityModule } from './module-bundles/all';
 
 // Undocumented APIs used by Integrated Charts.
 export { AgChartsCommunityModule } from './module-bundles/integrated';
-export { _Theme } from './integrated-charts';
