@@ -1624,6 +1624,35 @@ describe('CartesianAxis', () => {
                 expect(Transformable.toCanvas(group).width).toBeLessThanOrEqual(140.5);
             });
 
+            it.each([false, true])(
+                'CRT-1324 shrinks leaves towards minimumFontSize to fit their bands with alwaysShow %s',
+                async (alwaysShow) => {
+                    const data = ['North', 'South', 'East', 'West', 'Central'].flatMap((group) =>
+                        Array.from({ length: 12 }, (_, i) => ({ location: [group, `M${i + 1}`], value: i + 1 }))
+                    );
+                    await renderChart({
+                        data,
+                        axes: {
+                            y: {
+                                type: 'grouped-category',
+                                position: 'left',
+                                label: { collision: { alwaysShow }, minimumFontSize: 3 },
+                                depthOptions: [{}, { label: { rotation: 0 } }],
+                            },
+                            x: { type: 'number', position: 'bottom' },
+                        },
+                        series: [{ type: 'bar', direction: 'horizontal', xKey: 'location', yKey: 'value' }],
+                    });
+
+                    const leaves = getAxisLabelNodes(chart, 'left').filter((node) =>
+                        getLabelText(node).startsWith('M')
+                    );
+                    expect(leaves).toHaveLength(data.length);
+                    for (const leaf of leaves) expect(leaf.datum.fontSize).toBeLessThan(12);
+                    expect(axisLabelsOverlap(leaves.map((leaf) => Transformable.toCanvas(leaf)))).toBe(false);
+                }
+            );
+
             it('hides a label that does not fit when truncate is false', async () => {
                 await renderChart(groupedOptions('left', { maxWidth: 30, wrapping: 'never', truncate: false }));
 
