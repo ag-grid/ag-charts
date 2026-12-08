@@ -590,7 +590,7 @@ export abstract class Widget<
     removeListener<K extends EventType>(type: K, listener: (ev: unknown, current: typeof this) => unknown): void {
         if (WidgetEventUtil.isHTMLEvent(type)) {
             this.htmlListener?.remove(type, this, listener);
-        } else if (this.htmlListener != null) {
+        } else {
             this.internalListener?.remove(type, this, listener);
         }
     }

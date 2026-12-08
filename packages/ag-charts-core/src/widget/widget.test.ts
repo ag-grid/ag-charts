@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createElement } from '../dom/domElements';
 import type { ElementID } from '../identity/idBranding';
+import { CollapseMode } from './collapseMode';
+import { MenuItemWidget } from './menuItemWidget';
+import { MenuWidget } from './menuWidget';
 import { NativeWidget } from './nativeWidget';
 import type { WidgetEvent } from './widgetEvents';
 
@@ -350,6 +353,43 @@ describe('Widget', () => {
             expect(Array.from(parent.getElement().children)).toEqual([second.getElement()]);
             second.remove();
             expect(parent.getElement().children.length).toBe(0);
+        });
+    });
+
+    describe('removeListener', () => {
+        let menu: MenuWidget | undefined;
+
+        afterEach(() => {
+            menu?.destroy();
+            menu = undefined;
+        });
+
+        // MenuWidget dispatches the internal 'collapse-widget' event from its public collapse(); it has no listener of
+        // its own for any native DOM event.
+        function openMenu() {
+            const opened = new MenuWidget();
+            opened.addChild(new MenuItemWidget());
+            document.body.append(opened.getElement());
+            opened.expand({ sourceEvent: new Event('click') });
+            return opened;
+        }
+
+        it('stops internal event listeners, directly or through the function returned by addListener', () => {
+            menu = openMenu();
+            const removedDirectly = vi.fn();
+            const removedByUnsubscribe = vi.fn();
+            const kept = vi.fn();
+            menu.addListener('collapse-widget', removedDirectly);
+            const unsubscribe = menu.addListener('collapse-widget', removedByUnsubscribe);
+            menu.addListener('collapse-widget', kept);
+
+            menu.removeListener('collapse-widget', removedDirectly);
+            unsubscribe();
+            menu.collapse({ mode: CollapseMode.CLOSE });
+
+            expect(removedDirectly).not.toHaveBeenCalled();
+            expect(removedByUnsubscribe).not.toHaveBeenCalled();
+            expect(kept).toHaveBeenCalledTimes(1);
         });
     });
 });
