@@ -1,4 +1,4 @@
-import { deepClone, deepFreeze, isObject } from 'ag-charts-core';
+import { deepClone, isObject } from 'ag-charts-core';
 import type {
     AgChartInstance,
     AgChartThemeName,
@@ -14,6 +14,7 @@ import type { Chart } from './chart/chart';
 import { AgChartInstanceProxy } from './chart/chartProxy';
 import { getChartTheme, themes as stockThemes } from './chart/mapping/themes';
 import { ChartTheme } from './chart/themes/chartTheme';
+import { ChartOptions } from './module/optionsModule';
 
 let publicParamNames: string[] | undefined;
 const themeDataCache = new WeakMap<ChartTheme, AgThemeData>();
@@ -26,12 +27,23 @@ function stockBaseTheme(theme: unknown): AgChartThemeName {
     return typeof current === 'string' && current in stockThemes ? (current as AgChartThemeName) : 'ag-default';
 }
 
+// Unlike `deepFreeze`, also freezes arrays: the input is a private clone, never user data.
+function freezeAll<T>(value: T): T {
+    if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        for (const child of Object.values(value)) {
+            freezeAll(child);
+        }
+    }
+    return value;
+}
+
 function toThemeData(theme: ChartTheme, baseTheme: AgChartThemeName): AgThemeData {
     publicParamNames ??= Object.keys(ChartTheme.getDefaultPublicParameters());
     const params = theme.params as Record<string, unknown>;
     const { fills, strokes, markerShapes, lineDashes, colorScaleFills, up, down, neutral, altUp, altDown, altNeutral } =
         theme.palette;
-    return deepFreeze(
+    return freezeAll(
         deepClone({
             baseTheme,
             isDark: theme.isDark,
@@ -94,7 +106,7 @@ export function inspectChart(instance: AgChartInstance): AgIntegratedChartView {
                 getChart(instance).chartOptions.processedOptions
             );
             const resolved = series == null ? options : { ...options, series: series.map(withoutData) };
-            return deepClone(resolved);
+            return deepClone(resolved, { ...ChartOptions.OPTIONS_CLONE_OPTS_SLOW, seen: [] });
         },
         getAxes() {
             return Array.from(getChart(instance).axes, (axis) => ({
@@ -113,11 +125,13 @@ export function inspectChart(instance: AgChartInstance): AgIntegratedChartView {
         },
         getLegendItems() {
             const legendData = getChart(instance).ctx.legendManager?.getData() ?? [];
-            return legendData.map(({ seriesId, itemId, symbol }) => ({
-                seriesId,
-                itemId,
-                marker: { strokeWidth: symbol.marker.strokeWidth },
-            }));
+            return legendData
+                .filter(({ hideInLegend }) => !hideInLegend)
+                .map(({ seriesId, itemId, symbol }) => ({
+                    seriesId,
+                    itemId,
+                    marker: { strokeWidth: symbol.marker.strokeWidth },
+                }));
         },
         getImageDataURLSync(fileFormat) {
             return getChart(instance).getCanvasDataURL(fileFormat);

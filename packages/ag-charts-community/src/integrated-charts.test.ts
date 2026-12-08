@@ -31,6 +31,8 @@ describe('Integrated Charts contract', () => {
             expect(Object.isFrozen(data)).toBe(true);
             expect(Object.isFrozen(data.palette)).toBe(true);
             expect(Object.isFrozen(data.params)).toBe(true);
+            expect(Object.isFrozen(data.palette.fills)).toBe(true);
+            expect(Object.isFrozen(data.palette.up)).toBe(true);
         });
 
         it('reads the palette, including the up, down and alternative colours', () => {
@@ -94,6 +96,12 @@ describe('Integrated Charts contract', () => {
                 { type: 'bar', id: 'sales', xKey: 'quarter', yKey: 'sales' },
                 { type: 'bar', id: 'cost', xKey: 'quarter', yKey: 'cost' },
             ],
+        });
+
+        it('reads the resolved options with the context by reference', async () => {
+            const context = { app: { state: 1 } };
+            chart = await createChart({ ...barOptions(), context });
+            expect(inspect(chart).getResolvedOptions().context).toBe(context);
         });
 
         it('reads the resolved options without data', async () => {
@@ -168,16 +176,19 @@ describe('Integrated Charts contract', () => {
             ]);
         });
 
-        it('reads the legend items as drawn', async () => {
+        it('reads the legend items, without those hidden from the legend', async () => {
             chart = await createChart({
-                ...barOptions(),
+                data: DATA,
                 legend: { enabled: true },
+                theme: { overrides: { bar: { series: { strokeWidth: 7 } } } },
+                series: [
+                    { type: 'bar', id: 'sales', xKey: 'quarter', yKey: 'sales' },
+                    { type: 'bar', id: 'cost', xKey: 'quarter', yKey: 'cost', showInLegend: false },
+                ],
             });
-            const items = inspect(chart).getLegendItems();
-            expect(items.map(({ seriesId }) => seriesId)).toEqual(['sales', 'cost']);
-            for (const item of items) {
-                expect(item.marker).toHaveProperty('strokeWidth');
-            }
+            expect(inspect(chart).getLegendItems()).toEqual([
+                { seriesId: 'sales', itemId: expect.anything(), marker: { strokeWidth: 7 } },
+            ]);
         });
 
         it('reads an image synchronously', async () => {

@@ -75,6 +75,7 @@ export interface AgIntegratedSeries {
 export interface AgIntegratedLegendItem {
     seriesId: string;
     itemId?: string | number;
+    /** The series' own marker style, before the legend's `item.marker` options apply. */
     marker: { strokeWidth?: number };
 }
 
