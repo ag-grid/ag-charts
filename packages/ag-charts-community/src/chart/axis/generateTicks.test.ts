@@ -438,6 +438,11 @@ describe('AG-18833 rotated label fitting', () => {
             expect(wrappedLabels(shortWords, ['East Asia', 'Hong Kong'])).toEqual(['East Asia', 'Hong Kong']);
         });
 
+        it('measures the room to the nearest neighbour on screen, whatever the order of the ticks', () => {
+            const rawTicks = ['East Asia', 'Rio', 'South Asia', 'San Jose'];
+            expect(wrappedLabels(shortWords, rawTicks)).toContain('East\nAsia');
+        });
+
         it('keeps every label on one line when one of them cannot wrap', () => {
             const domain = ['Scandinavia', ...shortWords.slice(1)];
             expect(wrappedLabels(domain)).toEqual(domain);

@@ -392,10 +392,10 @@ function lineCount(text: NormalisedTextOrSegments) {
 /** A label's band widened by the unlabelled bands up to its nearest neighbour, so thinned labels wrap to their room. */
 function labelBandwidth(scale: BandScale<unknown>, rawTicks: unknown[], alignment: ScaleAlignment | undefined) {
     const { bandwidth, step } = scale;
+    const positions = rawTicks.map((tick) => scale.convert(tick, { alignment })).sort((a, b) => a - b);
     let gap = Infinity;
-    for (let i = 1; i < rawTicks.length; i++) {
-        const apart = scale.convert(rawTicks[i], { alignment }) - scale.convert(rawTicks[i - 1], { alignment });
-        gap = Math.min(gap, Math.abs(apart));
+    for (let i = 1; i < positions.length; i++) {
+        gap = Math.min(gap, positions[i] - positions[i - 1]);
     }
     return Number.isFinite(gap) && gap > step ? bandwidth + gap - step : bandwidth;
 }
