@@ -42,6 +42,8 @@ import {
     markThemeOperators,
     merge,
     mergeDefaults,
+    mergeDefaultsWithOpaqueKeys,
+    mergeWithOpaqueKeys,
     setDocument,
     setWindow,
     shallowClone,
@@ -235,7 +237,9 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         shallow: new Set(['container']),
         assign: new Set(['data', 'context', 'theme']),
     };
-    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText']);
+    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText', 'context']);
+    // A user `context` is passed to callbacks as given, so it is replaced whole rather than merged into.
+    private static readonly OPAQUE_MERGE_KEYS: ReadonlySet<string> = new Set(['context']);
     // Sentinel marking a key removed by a full `update()` so it is dropped on merge (replace semantics).
     private static readonly REMOVED = Symbol('UNSET');
 
@@ -385,10 +389,13 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             const cloneOpts = ChartOptions.containsDataKey(deltaOptions)
                 ? ChartOptions.OPTIONS_CLONE_OPTS_SLOW
                 : ChartOptions.OPTIONS_CLONE_OPTS_FAST;
-            this.userOptions = deepClone(merge(deltaOptions, baseChartOptions.userOptions), {
-                ...cloneOpts,
-                seen: [],
-            }) as T;
+            this.userOptions = deepClone(
+                mergeWithOpaqueKeys(ChartOptions.OPAQUE_MERGE_KEYS, deltaOptions, baseChartOptions.userOptions),
+                {
+                    ...cloneOpts,
+                    seen: [],
+                }
+            ) as T;
         } else {
             // Full update case.
             this.userOptions = deepClone(currentUserOptions ?? newUserOptions, {
@@ -566,7 +573,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         }
 
         this.fastSeriesSetup(deltaOptions, baseOptions);
-        const processedOptions = mergeDefaults(deltaOptions, baseOptions);
+        const processedOptions = mergeDefaultsWithOpaqueKeys(ChartOptions.OPAQUE_MERGE_KEYS, deltaOptions, baseOptions);
 
         ChartOptions.debug('ChartOptions.fastSetup() - processed options', processedOptions);
 
@@ -637,7 +644,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         let options = deepClone(this.userOptions, ChartOptions.OPTIONS_CLONE_OPTS_FAST) as T & { type?: string };
 
         if (deltaOptions) {
-            options = mergeDefaults(deltaOptions, options) as T;
+            options = mergeDefaultsWithOpaqueKeys(ChartOptions.OPAQUE_MERGE_KEYS, deltaOptions, options) as T;
             if (stripSymbols) {
                 this.removeLeftoverSymbols(options);
             }

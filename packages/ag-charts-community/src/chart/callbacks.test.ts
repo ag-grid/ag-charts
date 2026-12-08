@@ -17,6 +17,7 @@ import type {
     MockTooltipRenderer,
 } from './test/freezableMock';
 import { newFreezableMock } from './test/freezableMock';
+import { visibleItems } from './test/glowRender';
 import {
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -331,6 +332,115 @@ describe('AG-13024 API context', () => {
                 await oneTooltipCallback();
                 tooltipRenderer.expect().toHaveBeenCalledTimes(3).withContext(null);
             });
+        });
+    });
+
+    describe('across updates, callbacks receive the context last passed in', () => {
+        type Level = 'root' | 'series' | 'axis';
+        type Ctx = Record<string, unknown>;
+        type Seen = Partial<Record<'label' | 'itemStyler' | 'axisLabel' | 'tooltip', unknown>>;
+
+        const callbacksByLevel: Record<Level, Array<keyof Seen>> = {
+            root: ['label', 'itemStyler', 'axisLabel', 'tooltip'],
+            series: ['label', 'itemStyler', 'tooltip'],
+            axis: ['axisLabel'],
+        };
+        const transitions: Array<[name: string, from: () => Ctx, to: (from: Ctx) => Ctx]> = [
+            ['some fields change', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'kg', colour: 'blue' })],
+            ['a key is removed', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'kg' })],
+            ['a nested field changes', () => ({ fmt: { unit: 'kg', dp: 1 } }), () => ({ fmt: { unit: 'kg', dp: 2 } })],
+            ['all fields change', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'lb', colour: 'blue' })],
+            ['the same reference is passed', () => ({ unit: 'kg' }), (from) => from],
+        ];
+        const cases = (['update', 'updateDelta'] as const).flatMap((entry) =>
+            (['root', 'series', 'axis'] as const).flatMap((level) =>
+                transitions.map(([name, from, to]) => ({ entry, level, name, from, to }))
+            )
+        );
+
+        let seen: Seen = {};
+        let lastFill: string;
+        const record = (key: keyof Seen) => (params: { context?: unknown }) => {
+            seen[key] = params.context;
+            return undefined;
+        };
+
+        function buildOptions(level: Level, context: Ctx, fill: string): AgCartesianChartOptions {
+            return {
+                data: [{ x: 'a', y: 10 }],
+                context: level === 'root' ? context : undefined,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'x',
+                        yKey: 'y',
+                        fill,
+                        context: level === 'series' ? context : undefined,
+                        label: { formatter: record('label') },
+                        itemStyler: record('itemStyler'),
+                        tooltip: {
+                            renderer: (params) => {
+                                record('tooltip')(params);
+                                return 'tooltip';
+                            },
+                        },
+                    },
+                ],
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: {
+                        type: 'number',
+                        position: 'left',
+                        context: level === 'axis' ? context : undefined,
+                        label: { formatter: record('axisLabel') },
+                    },
+                },
+            };
+        }
+
+        async function apply(entry: 'update' | 'updateDelta', level: Level, context: Ctx, fill: string) {
+            seen = {};
+            const next = prepareTestOptions(buildOptions(level, context, fill));
+            // An unchanged fill leaves a context-only delta, which takes the options fast path.
+            const series = fill === lastFill && level !== 'series' ? {} : { series: next.series };
+            lastFill = fill;
+            if (entry === 'update') {
+                await chart.update(next);
+            } else if (level === 'root') {
+                await chart.updateDelta({ context, ...series });
+            } else if (level === 'series') {
+                await chart.updateDelta(series);
+            } else {
+                await chart.updateDelta({ axes: { y: { context } }, ...series });
+            }
+            await waitForChartStability(chart);
+            const [bar] = visibleItems(chart);
+            await hoverAction(bar.x + bar.width / 2, bar.y + bar.height / 2)(chart);
+            await waitForChartStability(chart);
+        }
+
+        function expectContext(level: Level, context: Ctx) {
+            for (const callback of callbacksByLevel[level]) {
+                expect(seen[callback]).toBe(context);
+            }
+        }
+
+        it.each(cases)('$entry(), $level context, $name', async ({ entry, level, from, to }) => {
+            const first = from();
+            lastFill = 'red';
+            chart = await createChart(buildOptions(level, first, lastFill));
+
+            const second = to(first);
+            await apply(entry, level, second, 'blue');
+            expectContext(level, second);
+
+            const third = from();
+            await apply(entry, level, third, 'blue');
+            expectContext(level, third);
+
+            const fourth = to(third);
+            await apply(entry, level, fourth, 'green');
+            expectContext(level, fourth);
         });
     });
 });

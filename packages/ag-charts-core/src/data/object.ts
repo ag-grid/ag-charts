@@ -66,14 +66,29 @@ export function mergeDefaultsShallowOperations<TSource extends PlainObject, TArg
     return mergeSources(sources, '$') as Intersection<Exclude<TArgs[number], FalsyType>>;
 }
 
+/**
+ * As {@link mergeDefaults}, but a value under any key in `opaqueKeys`, at any depth, is replaced by the
+ * higher-precedence side rather than merged into.
+ */
+export function mergeDefaultsWithOpaqueKeys<TSource extends PlainObject, TArgs extends (TSource | FalsyType)[]>(
+    opaqueKeys: ReadonlySet<string>,
+    ...sources: TArgs
+) {
+    return mergeSources(sources, undefined, opaqueKeys) as Intersection<Exclude<TArgs[number], FalsyType>>;
+}
+
 // OPTIMIZATION: a well-formed operation holds exactly one key, so only the first key can carry the
 // prefix — an object with siblings alongside it is not an operation.
 function hasKeyWithPrefix(value: PlainObject, prefix: string) {
     return Object.keys(value)[0]?.startsWith(prefix) === true;
 }
 
-/** An object holding a key prefixed with `opaquePrefix` is indivisible: it is replaced, not merged into. */
-function mergeSources(sources: ArrayLike<unknown>, opaquePrefix?: string): PlainObject {
+/** An object holding a key prefixed with `opaquePrefix`, or under a key in `opaqueKeys`, is replaced, not merged into. */
+function mergeSources(
+    sources: ArrayLike<unknown>,
+    opaquePrefix?: string,
+    opaqueKeys?: ReadonlySet<string>
+): PlainObject {
     const target: PlainObject = {};
 
     for (let i = 0; i < sources.length; i++) {
@@ -89,10 +104,11 @@ function mergeSources(sources: ArrayLike<unknown>, opaquePrefix?: string): Plain
             if (
                 isPlainObject(targetValue) &&
                 isPlainObject(sourceValue) &&
+                opaqueKeys?.has(key) !== true &&
                 (opaquePrefix == null ||
                     (!hasKeyWithPrefix(targetValue, opaquePrefix) && !hasKeyWithPrefix(sourceValue, opaquePrefix)))
             ) {
-                target[key] = mergeSources([targetValue, sourceValue], opaquePrefix);
+                target[key] = mergeSources([targetValue, sourceValue], opaquePrefix, opaqueKeys);
             } else {
                 target[key] ??= sourceValue;
             }
@@ -106,23 +122,39 @@ function mergeSources(sources: ArrayLike<unknown>, opaquePrefix?: string): Plain
  * Merge objects from left to right, with left-most properties having highest precedent.
  */
 export function merge<TSource extends PlainObject, TArgs extends (TSource | FalsyType)[]>(...sources: TArgs) {
+    return mergeReplacing(sources) as Intersection<Exclude<TArgs[number], FalsyType>>;
+}
+
+/**
+ * As {@link merge}, but a value under any key in `opaqueKeys`, at any depth, is taken whole from the
+ * highest-precedence source that has the key rather than merged into.
+ */
+export function mergeWithOpaqueKeys<TSource extends PlainObject, TArgs extends (TSource | FalsyType)[]>(
+    opaqueKeys: ReadonlySet<string>,
+    ...sources: TArgs
+) {
+    return mergeReplacing(sources, opaqueKeys) as Intersection<Exclude<TArgs[number], FalsyType>>;
+}
+
+function mergeReplacing(sources: ArrayLike<unknown>, opaqueKeys?: ReadonlySet<string>): PlainObject {
     const target: PlainObject = {};
 
-    for (const source of sources) {
+    for (let i = 0; i < sources.length; i++) {
+        const source = sources[i];
         if (!isObject(source)) continue;
 
         const keys = Object.keys(source);
 
         for (const key of keys) {
-            if (isPlainObject(target[key]) && isPlainObject(source[key])) {
-                target[key] = merge(target[key], source[key]);
+            if (isPlainObject(target[key]) && isPlainObject(source[key]) && opaqueKeys?.has(key) !== true) {
+                target[key] = mergeReplacing([target[key], source[key]], opaqueKeys);
             } else if (!(key in target)) {
                 target[key] ??= source[key];
             }
         }
     }
 
-    return target as Intersection<Exclude<TArgs[number], FalsyType>>;
+    return target;
 }
 
 export function mergeArrayDefaults<T extends PlainObject>(dataArray: T[], ...itemDefaults: T[]) {
