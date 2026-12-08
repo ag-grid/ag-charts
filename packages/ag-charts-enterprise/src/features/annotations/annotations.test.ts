@@ -436,6 +436,20 @@ describe('Annotations', () => {
             await compare();
         });
 
+        it('should render a fibonacci retracement annotation with a custom fill opacity', async () => {
+            await prepareChart({
+                annotations: [
+                    {
+                        type: 'fibonacci-retracement',
+                        start: { x: { __type: 'date', value: '2024-03-01' }, y: 45 },
+                        end: { x: { __type: 'date', value: '2024-09-01' }, y: 65 },
+                        fillOpacity: 0.6,
+                    },
+                ],
+            });
+            await compare();
+        });
+
         // Trend based
         it('should render a fibonacci retracement annotation with positive gradient', async () => {
             await prepareChart({

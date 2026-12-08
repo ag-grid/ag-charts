@@ -305,6 +305,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
       },
       "y": 80,
     },
+    "fillOpacity": 0.15,
     "handle": {
       "fill": "#ffffff",
       "strokeOpacity": 1,
@@ -385,6 +386,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
       },
       "y": 50,
     },
+    "fillOpacity": 0.15,
     "handle": {
       "fill": "#ffffff",
       "strokeOpacity": 1,

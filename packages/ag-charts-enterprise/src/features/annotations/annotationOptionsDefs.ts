@@ -13,6 +13,7 @@ import {
     padding,
     positiveNumber,
     positiveNumberNonZero,
+    ratio,
     required,
     string,
     strokeOptionsDef,
@@ -202,6 +203,7 @@ export const annotationParallelChannelStyleDefs: OptionsDefs<AgParallelChannelAn
 export const annotationFibonacciStylesDefs: OptionsDefs<AgFibonacciAnnotationStyles> = {
     label: fontOptionsDef,
     showFill: boolean,
+    fillOpacity: ratio,
     isMultiColor: boolean,
     strokes: arrayOf(colorOrRef),
     rangeStroke: colorOrRef,
