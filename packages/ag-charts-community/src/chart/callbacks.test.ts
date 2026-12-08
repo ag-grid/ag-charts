@@ -338,10 +338,10 @@ describe('AG-13024 API context', () => {
     describe('across updates, callbacks receive the context last passed in', () => {
         type Level = 'root' | 'series' | 'axis';
         type Ctx = Record<string, unknown>;
-        type Callback = 'label' | 'itemStyler' | 'axisLabel' | 'tooltip';
+        type Callback = 'label' | 'itemStyler' | 'axisLabel' | 'tooltip' | 'legendLabel';
 
         const callbacksByLevel: Record<Level, Callback[]> = {
-            root: ['label', 'itemStyler', 'axisLabel', 'tooltip'],
+            root: ['label', 'itemStyler', 'axisLabel', 'tooltip', 'legendLabel'],
             series: ['label', 'itemStyler', 'tooltip'],
             axis: ['axisLabel'],
         };
@@ -372,6 +372,11 @@ describe('AG-13024 API context', () => {
         const formatLabel = record('label');
         const styleItem = record('itemStyler');
         const formatAxisLabel = record('axisLabel');
+        const recordLegendLabel = record('legendLabel');
+        const formatLegendLabel = (params: { context?: unknown; value: string }) => {
+            recordLegendLabel(params);
+            return params.value;
+        };
         const recordTooltip = record('tooltip');
         const renderTooltip = (params: { context?: unknown }) => {
             recordTooltip(params);
@@ -394,6 +399,7 @@ describe('AG-13024 API context', () => {
                         tooltip: { renderer: renderTooltip },
                     },
                 ],
+                legend: { enabled: true, item: { label: { formatter: formatLegendLabel } } },
                 axes: {
                     x: { type: 'category', position: 'bottom' },
                     y: {
