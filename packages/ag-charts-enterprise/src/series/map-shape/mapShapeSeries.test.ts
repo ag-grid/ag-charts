@@ -372,6 +372,37 @@ describe('MapShapeSeries', () => {
             });
         });
 
+        it('holds each label on its shape while zooming in and out within a doubling of the scale', async () => {
+            chart = await createEnterpriseChart({
+                data: usData,
+                topology: usTopology,
+                series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
+                zoom: { enabled: true },
+            } as AgChartOptions);
+
+            const positions = new Map<number, { x: number; y: number }>();
+            for (const half of [0.5, 0.45, 0.4, 0.35, 0.3, 0.26, 0.33, 0.42, 0.5]) {
+                const ratio = { start: 0.5 - half, end: 0.5 + half };
+                await chart.setState({ ...chart.getState(), zoom: { ratioX: ratio, ratioY: ratio } });
+                await waitForChartStability(chart);
+                const shapes = new Map(
+                    getSeriesSelectionNodes<GeoGeometry>(chart, 'datumSelection').map((node) => [
+                        (node.datum as { datumIndex: number }).datumIndex,
+                        node.getBBox(),
+                    ])
+                );
+                for (const label of getVisibleLabelNodes<{ datumIndex: number }>(chart, 0)) {
+                    const shape = shapes.get(label.datum.datumIndex)!;
+                    const position = { x: (label.x - shape.x) / shape.width, y: (label.y - shape.y) / shape.height };
+                    const first = positions.get(label.datum.datumIndex) ?? position;
+                    positions.set(label.datum.datumIndex, first);
+                    expect(position.x).toBeCloseTo(first.x, 4);
+                    expect(position.y).toBeCloseTo(first.y, 4);
+                }
+            }
+            expect(positions.size).toBeGreaterThan(0);
+        });
+
         describe('itemStyler font size', () => {
             const renderSizes = async (label: object) => {
                 const options: AgChartOptions = {
