@@ -7,7 +7,9 @@ import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
 import {
     SELECTORS,
+    closeToBounds,
     gotoExample,
+    readFocusIndicatorBounds,
     readSwapchainText,
     repeat,
     setupIntrinsicAssertions,
@@ -1033,15 +1035,6 @@ test.describe('keyboard-nav', () => {
             return popPreventables(page, 'popEvents');
         }
 
-        async function getFocusIndicatorBounds(page: Page) {
-            return page.locator(SELECTORS.focusIndicator).evaluate((indicator) => {
-                // Bounding boxes are drawn with a <div>, sectors with an SVG path.
-                const shape = indicator.querySelector('.ag-charts-focus-svg-outer-path') ?? indicator.firstElementChild;
-                const { x, y, width, height } = shape!.getBoundingClientRect();
-                return { x, y, width, height };
-            });
-        }
-
         for (const { name, example, activeItem, datum, bounds } of variants) {
             test.describe(name, () => {
                 test.beforeEach(async ({ page }) => {
@@ -1075,13 +1068,7 @@ test.describe('keyboard-nav', () => {
                     expect((await getChartState(page)).active).toEqual({ activeItem, frozen: false });
                 });
                 test('focus indicator bounds', async ({ page }) => {
-                    const approx = (v: number) => expect.closeTo(v, 0);
-                    expect(await getFocusIndicatorBounds(page)).toEqual({
-                        x: approx(bounds.x),
-                        y: approx(bounds.y),
-                        width: approx(bounds.width),
-                        height: approx(bounds.height),
-                    });
+                    expect(await readFocusIndicatorBounds(page)).toEqual(closeToBounds(bounds, 0));
                 });
             });
         }

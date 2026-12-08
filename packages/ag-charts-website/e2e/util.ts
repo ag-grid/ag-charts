@@ -398,3 +398,31 @@ export async function readSwapchainText(page: Page): Promise<string | null> {
     const activeLabel = page.locator(`#${activeLabelId}`);
     return await activeLabel.textContent();
 }
+
+export type Bounds = { x: number; y: number; width: number; height: number };
+
+/** Viewport bounds of the focus indicator's outline: a box (`<div>`) or a shape (SVG path), excluding its stroke. */
+export async function readFocusIndicatorBounds(scope: Page | Locator): Promise<Bounds> {
+    return scope.locator(SELECTORS.focusIndicator).evaluate((indicator) => {
+        const path = indicator.querySelector<SVGGraphicsElement>('.ag-charts-focus-svg-outer-path');
+        if (path == null) {
+            const { x, y, width, height } = indicator.firstElementChild!.getBoundingClientRect();
+            return { x, y, width, height };
+        }
+        // `getBBox()` excludes the stroke; `boundingBox()` and Firefox's `getBoundingClientRect()` include it.
+        const { x, y, width, height } = path.getBBox();
+        const { a, d, e, f } = path.getScreenCTM()!;
+        return { x: e + a * x, y: f + d * y, width: a * width, height: d * height };
+    });
+}
+
+/** Matches bounds to within `precision` decimal places, as `expect.closeTo` does. */
+export function closeToBounds(bounds: Bounds, precision: number): Bounds {
+    const closeTo = (v: number) => expect.closeTo(v, precision) as unknown as number;
+    return {
+        x: closeTo(bounds.x),
+        y: closeTo(bounds.y),
+        width: closeTo(bounds.width),
+        height: closeTo(bounds.height),
+    };
+}

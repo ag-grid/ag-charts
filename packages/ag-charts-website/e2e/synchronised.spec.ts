@@ -5,6 +5,7 @@ import {
     expectAnimationOccurred,
     getAnimationTime,
     gotoExample,
+    readFocusIndicatorBounds,
     setupIntrinsicAssertions,
     toExamplePageUrl,
     toExamplePageUrls,
@@ -1105,8 +1106,6 @@ test.describe('synchronised', () => {
             test('should replicate candlestick zoom', async ({ page }) => {
                 await gotoExample(page, url);
 
-                const focusIndicator = page.locator(SELECTORS.focusIndicator);
-
                 await page.keyboard.press('Tab');
                 for (let i = 0; i < 40; i++) {
                     await page.keyboard.press('+');
@@ -1114,9 +1113,9 @@ test.describe('synchronised', () => {
                 }
                 await page.keyboard.press('ArrowDown');
 
-                const focusBox = focusIndicator.first();
-                await expect(focusBox).toBeVisible();
-                await expect(focusBox.boundingBox().then((b) => b?.height)).resolves.toBeLessThan(250);
+                const firstChart = page.locator(SELECTORS.wrapper).first();
+                await expect(firstChart.locator(SELECTORS.focusIndicator)).toBeVisible();
+                expect((await readFocusIndicatorBounds(firstChart)).height).toBeLessThan(250);
 
                 await expectChartScreenshot(page, page, 'financial-charts-zoomed-in.png');
             });
