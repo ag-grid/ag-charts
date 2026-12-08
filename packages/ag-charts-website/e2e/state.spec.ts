@@ -1556,10 +1556,7 @@ test.describe('state', () => {
                     expect(await popChartEvents(page)).toEqual([ANDROID_LEGEND_ACTIVE_CHANGE]);
 
                     await hoverOveriOSLegend(page);
-                    expect(await popChartEvents(page)).toEqual([
-                        INACTIVE_CHANGE,
-                        IOS_LEGEND_ACTIVE_CHANGE,
-                    ]);
+                    expect(await popChartEvents(page)).toEqual([INACTIVE_CHANGE, IOS_LEGEND_ACTIVE_CHANGE]);
                 });
             });
         });
@@ -3232,10 +3229,7 @@ test.describe('state', () => {
                     expect(await popChartEvents(page)).toEqual([CHANGE_LEGEND_THAWED, CHANGE_INACTIVE_THAWED]);
 
                     await clickButtonRestoreValidThawed(page);
-                    expect(await popChartEvents(page)).toEqual([
-                        CHANGE_NODE_THAWED,
-                        CHANGE_INACTIVE_THAWED,
-                    ]);
+                    expect(await popChartEvents(page)).toEqual([CHANGE_NODE_THAWED, CHANGE_INACTIVE_THAWED]);
 
                     await clickLegendItemPrivateCar(page);
                     expect(await popChartEvents(page)).toEqual([CHANGE_LEGEND_THAWED]);
@@ -3274,10 +3268,7 @@ test.describe('state', () => {
                     expect(await popChartEvents(page)).toEqual([CHANGE_LEGEND_THAWED, CHANGE_INACTIVE_THAWED]);
 
                     await clickButtonRestoreInvalidThawed(page);
-                    expect(await popChartEvents(page)).toEqual([
-                        CHANGE_INVALID_NODE_THAWED,
-                        CHANGE_INACTIVE_THAWED,
-                    ]);
+                    expect(await popChartEvents(page)).toEqual([CHANGE_INVALID_NODE_THAWED, CHANGE_INACTIVE_THAWED]);
 
                     await clickLegendItemPrivateCar(page);
                     expect(await popChartEvents(page)).toEqual([CHANGE_LEGEND_THAWED]);

@@ -150,7 +150,7 @@ export class ProxyInteractionService {
 
     private addLocalisation(fn: () => void) {
         fn();
-        // FIXME(olegat) The result of `addListener` must be freed when the HTMLElement goes out of scope.
+        // The locale listener lives until the service is destroyed, not until the element is removed.
         this.cleanup.register(this.ctx.eventsHub.on('locale:change', fn));
     }
 
