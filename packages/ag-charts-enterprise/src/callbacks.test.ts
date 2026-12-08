@@ -1,4 +1,4 @@
-import { afterEach, describe, expect } from 'vitest';
+import { afterEach, describe, expect, vi } from 'vitest';
 
 import {
     type AgAnnotationsEvent,
@@ -16,6 +16,7 @@ import {
     type AgLinearGaugeOptions,
     type AgNodeClickEvent,
     type AgNodeContextMenuActionEvent,
+    type AgQuadrantChartOptions,
     type AgRadialGaugeOptions,
     type AgSeriesAreaContextMenuActionEvent,
     type AgSeriesVisibilityChange,
@@ -547,6 +548,79 @@ describe('AG-13024 API context gauges', () => {
             options.context = rootContext;
             chart = await createChart(options);
             chartLabelFormatter.expect().toHaveBeenCalledTimes(1).withContext(rootContext);
+        });
+    });
+});
+
+describe('CRT-1347 preset callbacks receive the context last passed in', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance<AgGaugeOptions> | AgChartInstance<AgQuadrantChartOptions> | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    const lastContext = (mock: { mock: { calls: { context?: unknown }[][] } }) => mock.mock.calls.at(-1)?.[0].context;
+
+    describe.each(['update', 'updateDelta'] as const)('%s', (entry) => {
+        test('radial gauge tooltip renderer', async () => {
+            const renderer = vi.fn((_params: { context?: unknown }) => undefined);
+            const options: AgRadialGaugeOptions = {
+                type: 'radial-gauge',
+                value: 80,
+                scale: { min: 0, max: 100 },
+                tooltip: { renderer },
+                context: { step: 0 },
+            };
+            prepareEnterpriseTestOptions(options);
+            const gauge = AgCharts.createGauge(options);
+            chart = gauge;
+            await waitForChartStability(gauge);
+
+            // The gauge tooltip renders once per chart, so hover only after the update.
+            const context = { step: 1 };
+            await (entry === 'update' ? gauge.update({ ...options, context }) : gauge.updateDelta({ context }));
+            await waitForChartStability(gauge);
+            await hoverAction(400, 150)(deproxy(gauge));
+            expect(lastContext(renderer)).toBe(context);
+        });
+
+        test('quadrant itemStyler and axis label formatters, with a user axis context kept', async () => {
+            const itemStyler = vi.fn((_params: { context?: unknown }) => undefined);
+            const xFormatter = vi.fn((_params: { context?: unknown }) => undefined);
+            const yFormatter = vi.fn((_params: { context?: unknown }) => undefined);
+            const xAxisContext = { axis: 'x' };
+            const options: AgQuadrantChartOptions = {
+                data: [
+                    { x: -1, y: -1 },
+                    { x: 1, y: 1 },
+                ],
+                xKey: 'x',
+                yKey: 'y',
+                itemStyler,
+                xAxis: { context: xAxisContext, label: { formatter: xFormatter } },
+                yAxis: { label: { formatter: yFormatter } },
+                context: { step: 0 },
+            };
+            prepareEnterpriseTestOptions(options);
+            const quadrant = AgCharts.createQuadrantChart(options);
+            chart = quadrant;
+            await waitForChartStability(quadrant);
+
+            for (const context of [options.context, { step: 1 }, { step: 1 }]) {
+                if (context !== options.context) {
+                    await (entry === 'update'
+                        ? quadrant.update({ ...options, context })
+                        : quadrant.updateDelta({ context }));
+                    await waitForChartStability(quadrant);
+                }
+                expect(lastContext(itemStyler)).toBe(context);
+                expect(lastContext(xFormatter)).toBe(xAxisContext);
+                expect(lastContext(yFormatter)).toBe(context);
+            }
         });
     });
 });
