@@ -59,6 +59,7 @@ export class AxisWidget extends NativeWidget {
             };
             // Ticks are ordered along the axis, which does not mirror in RTL.
             this.interactions.tickButtons.mirrorHorizontalKeysInRtl = false;
+            this.interactions.tickButtons.addClass('ag-charts-proxy-container');
             this.addChild(this.interactions.tickButtons);
             this.setPointerEvents(undefined);
         }

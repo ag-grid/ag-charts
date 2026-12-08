@@ -11,7 +11,7 @@ import {
     spyOnAnimationFrames,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import { BBox, type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
 import { setupMockConsole } from 'ag-charts-test';
 import type { AgChartInstance } from 'ag-charts-types';
 
@@ -80,6 +80,13 @@ function getPositionedStyle(button: ButtonWidget) {
     return button.getElement().parentElement!.style;
 }
 
+// Buttons are positioned inside their list, which is positioned inside the axis element.
+function getAxisRelativeBounds(button: ButtonWidget): BoxBounds {
+    const list = button.getElement().closest<HTMLElement>('[role="list"]')!;
+    const { x, y, width, height } = button.getBounds();
+    return { x: x + Number.parseFloat(list.style.left), y: y + Number.parseFloat(list.style.top), width, height };
+}
+
 type Corners = { x: number; y: number }[];
 
 function boxCorners({ x, y, width, height }: BoxBounds): Corners {
@@ -93,7 +100,7 @@ function boxCorners({ x, y, width, height }: BoxBounds): Corners {
 
 // Where the button's CSS `rotate()` about its `transform-origin` puts each corner of its box, in canvas space.
 function buttonCanvasCorners(axisBounds: BoxBounds, button: ButtonWidget): Corners {
-    const { x, y, width, height } = button.getBounds();
+    const { x, y, width, height } = getAxisRelativeBounds(button);
     const { transform, transformOrigin } = getPositionedStyle(button);
     const angle = Number(/^rotate\((.+)rad\)$/.exec(transform)?.[1] ?? 0);
     const [originX, originY] = transformOrigin === '' ? [0, 0] : transformOrigin.split(' ').map(Number.parseFloat);
@@ -202,7 +209,7 @@ describe('AxisInteraction keyboard navigation', () => {
             .acquireTitle()
             .getBounds();
         for (const button of getTickButtons(chart, 'x')) {
-            const { y, height } = button.getBounds();
+            const { y, height } = getAxisRelativeBounds(button);
             expect(y + height).toBeLessThanOrEqual(xTitle.y + EPSILON);
         }
 
@@ -211,8 +218,36 @@ describe('AxisInteraction keyboard navigation', () => {
             .acquireTitle()
             .getBounds();
         for (const button of getTickButtons(chart, 'y')) {
-            expect(button.getBounds().x).toBeGreaterThanOrEqual(yTitle.x + yTitle.width - EPSILON);
+            expect(getAxisRelativeBounds(button).x).toBeGreaterThanOrEqual(yTitle.x + yTitle.width - EPSILON);
         }
+    });
+
+    test.each([
+        { name: 'horizontal', label: { rotation: 0, collision: { alwaysShow: true } } },
+        { name: 'rotation: 30', label: { rotation: 30 } },
+    ])('sizes each tick list to the union of its $name tick buttons', async ({ label }) => {
+        await createChart(monthsOptions({ label, listeners: undefined }));
+
+        const buttons = getTickButtons(chart, 'x');
+        expect(buttons.length).toBeGreaterThan(1);
+        const axisBounds = getWidgets(chart)
+            .acquireAxisWidget('x' as any)
+            .getBounds();
+        const list = buttons[0].getElement().closest<HTMLElement>('[role="list"]')!;
+        const listBounds = {
+            x: axisBounds.x + Number.parseFloat(list.style.left),
+            y: axisBounds.y + Number.parseFloat(list.style.top),
+            width: Number.parseFloat(list.style.width),
+            height: Number.parseFloat(list.style.height),
+        };
+        const corners = buttons.flatMap((button) => buttonCanvasCorners(axisBounds, button));
+        const { x, y, width, height } = BBox.merge(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
+        expect(listBounds).toEqual({
+            x: expect.closeTo(x, 6),
+            y: expect.closeTo(y, 6),
+            width: expect.closeTo(width, 6),
+            height: expect.closeTo(height, 6),
+        });
     });
 
     test.each([false, true])('ArrowRight/ArrowLeft follow the visual tick order (enableRtl: %s)', async (enableRtl) => {
@@ -393,9 +428,9 @@ describe('AxisInteraction keyboard navigation', () => {
             await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
             expect(getAriaLabel()).toBe('x');
         });
-        test('is unset when the axis has no click listener', async () => {
+        test('uses the ariaLabel when the axis has no click listener', async () => {
             await createChartWithXAxis({ ariaLabel: 'Months', listeners: { doubleClick: () => {} } });
-            expect(getAriaLabel()).toBeNull();
+            expect(getAriaLabel()).toBe('Months');
         });
         test('uses the ariaLabel when only the chart has an axisClick listener', async () => {
             await createChart({
@@ -426,7 +461,7 @@ function expectProxiesMatchSettledLayout(chart: AgChartInstance, axisId: string)
     const buttons = getTickButtons(chart, axisId);
     expect(buttons).toHaveLength(expectedTicks.length);
     for (const [i, button] of buttons.entries()) {
-        expectBoxCloseTo(button.getBounds(), expectedTicks[i].focusBounds);
+        expectBoxCloseTo(getAxisRelativeBounds(button), expectedTicks[i].focusBounds);
         const { angle } = expectedTicks[i].focusRotation ?? {};
         expect(getPositionedStyle(button).transform).toBe(angle == null ? '' : `rotate(${angle}rad)`);
     }
