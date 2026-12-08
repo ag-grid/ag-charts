@@ -2,6 +2,7 @@ import type { ModuleScope } from 'ag-charts-core';
 import type {
     AgAnnotationsThemeableOptions,
     AgChartAllThemeParams,
+    AgChartPrivateThemeParams,
     AgChartTheme,
     WithThemeParams,
 } from 'ag-charts-types';
@@ -53,6 +54,10 @@ export class OpalFinancialDark extends OpalDark {
     override getDefaultColors() {
         const colors = super.getDefaultColors();
         return { ...colors, neutral: { fill: colors.fills.PURPLE, stroke: colors.strokes.PURPLE } };
+    }
+
+    protected override getPrivateParameters(): Required<WithThemeParams<AgChartPrivateThemeParams>> {
+        return { ...super.getPrivateParameters(), axisSelectedBandFillOpacity: 0.4 };
     }
 
     override getThemeParameters(): ThemeParamDefaults<WithThemeParams<AgChartAllThemeParams>> {
