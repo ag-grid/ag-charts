@@ -925,15 +925,15 @@ test.describe('state', () => {
 
                         await tabToGermanyLegend(page);
                         expect(await popChartEvents(page)).toEqual([
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             SPAINLEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             UKLEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             IRELANDLEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             FRANCELEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             GERMANYLEGEND_THAWED_UI_ACTIVECHANGE,
                         ]);
                     });
@@ -972,7 +972,7 @@ test.describe('state', () => {
                         await tabToSpainLegend(page);
                         expect(await popChartEvents(page)).toEqual([
                             SPAIN2010_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             SPAINLEGEND_THAWED_UI_ACTIVECHANGE,
                         ]);
 
@@ -981,13 +981,13 @@ test.describe('state', () => {
 
                         await arrowRightToGermanyLegend(page);
                         expect(await popChartEvents(page)).toEqual([
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             UKLEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             IRELANDLEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             FRANCELEGEND_THAWED_UI_ACTIVECHANGE,
-                            INACTIVE_THAWED_UI_ACTIVECHANGE, // FIXME: AG-16973
+                            INACTIVE_THAWED_UI_ACTIVECHANGE,
                             GERMANYLEGEND_THAWED_UI_ACTIVECHANGE,
                         ]);
                     });
@@ -1557,7 +1557,7 @@ test.describe('state', () => {
 
                     await hoverOveriOSLegend(page);
                     expect(await popChartEvents(page)).toEqual([
-                        INACTIVE_CHANGE, // FIXME: AG-16973
+                        INACTIVE_CHANGE,
                         IOS_LEGEND_ACTIVE_CHANGE,
                     ]);
                 });
@@ -3234,7 +3234,7 @@ test.describe('state', () => {
                     await clickButtonRestoreValidThawed(page);
                     expect(await popChartEvents(page)).toEqual([
                         CHANGE_NODE_THAWED,
-                        CHANGE_INACTIVE_THAWED, // FIXME: AG-16973
+                        CHANGE_INACTIVE_THAWED,
                     ]);
 
                     await clickLegendItemPrivateCar(page);
@@ -3276,7 +3276,7 @@ test.describe('state', () => {
                     await clickButtonRestoreInvalidThawed(page);
                     expect(await popChartEvents(page)).toEqual([
                         CHANGE_INVALID_NODE_THAWED,
-                        CHANGE_INACTIVE_THAWED, // FIXME: AG-16973
+                        CHANGE_INACTIVE_THAWED,
                     ]);
 
                     await clickLegendItemPrivateCar(page);
