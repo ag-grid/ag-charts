@@ -232,11 +232,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     const firstRotation = rotations[0];
     const isContinuous = TimeScale.is(scale) || DiscreteTimeScale.is(scale);
     const measurer = cachedTextMeasurer(label);
-    const idGenerator = createIdsGenerator();
-    const ticks: TickDatum[] = [];
+    let ticks: TickDatum[] = [];
 
     withTemporaryDomain(scale, niceDomain, () => {
-        const bandwidth = BandScale.is(scale) ? scale.bandwidth : 0;
+        const bandwidth = BandScale.is(scale) ? labelBandwidth(scale, rawTicks, alignment) : 0;
         const maxBandwidth = bandwidth === 0 ? Infinity : bandwidth;
         const halfBandwidth = (scale.bandwidth ?? 0) / 2;
         const axisFormatter = axisTickFormatter(
@@ -294,80 +293,111 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         };
         const axisWrapBounds = wrapBounds(label, wrapOptions);
 
-        for (let i = 0; i < rawTicks.length; i++) {
-            const tick = rawTicks[i];
-            const translation = scale.convert(tick, { alignment }) + halfBandwidth;
+        // Labels wrap together or not at all: once one cannot wrap to its band, every label stays on one line.
+        const formatAll = (oneLine: boolean) => {
+            const idGenerator = createIdsGenerator();
+            const formatted: TickDatum[] = [];
+            let wrapGaveUp = false;
+            let wrappedAny = false;
+            for (let i = 0; i < rawTicks.length; i++) {
+                const tick = rawTicks[i];
+                const translation = scale.convert(tick, { alignment }) + halfBandwidth;
 
-            if (inRange && !inRange(translation)) continue;
+                if (inRange && !inRange(translation)) continue;
 
-            const isPrimary = primaryTicksIndices?.has(i) ?? false;
-            const inputText = axisFormatter(isPrimary, tick, i);
+                const isPrimary = primaryTicksIndices?.has(i) ?? false;
+                const inputText = axisFormatter(isPrimary, tick, i);
 
-            let wrappedLabel: NormalisedTextOrSegments | null = null;
-            let fontSize: number | undefined;
-            const labelStyle = isPrimary ? undefined : options.labelStyle?.(tick, inputText);
-            const fitLabel = labelStyle ?? label;
-            const labelMeasurer = labelStyle == null ? measurer : undefined;
-            if (fitOptions != null && !isPrimary) {
-                const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
-                let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
-                // Labels overflowing their band even at `minimumFontSize` stay full width, so they still drive
-                // rotation and thinning; truncation only ever fits a label to the room.
-                const fitsBand =
-                    maxBandwidth === Infinity || (hasRealChars(fitted.text) && !isLabelTruncated(fitted.text));
-                if (!fitsBand) fitted = fitAxisLabel(options, inputText, bounds.unbanded, fitLabel);
-                ({ text: wrappedLabel, fontSize } = fitted);
-            } else {
-                const { wrap, roomFit, exceedsRoom, oneLineFit } =
-                    labelStyle == null
-                        ? axisWrapBounds
-                        : wrapBounds(labelStyle, {
-                              ...wrapOptions,
-                              font: labelStyle,
-                              lineHeight: labelStyle.lineHeight,
-                          });
-                const wrapped = wrapTextOrSegments(inputText, wrap);
-                wrappedLabel = toWrappedLabel(wrapped);
-                if (
-                    roomFit != null &&
-                    exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
-                ) {
-                    ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, fitLabel));
-                } else if (wrappedLabel == null && oneLineFit != null) {
-                    wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, fitLabel));
+                let wrappedLabel: NormalisedTextOrSegments | null = null;
+                let fontSize: number | undefined;
+                const labelStyle = isPrimary ? undefined : options.labelStyle?.(tick, inputText);
+                const fitLabel = labelStyle ?? label;
+                const labelMeasurer = labelStyle == null ? measurer : undefined;
+                if (fitOptions != null && !isPrimary) {
+                    const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
+                    let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
+                    // Labels overflowing their band even at `minimumFontSize` stay full width, so they still drive
+                    // rotation and thinning; truncation only ever fits a label to the room.
+                    const fitsBand =
+                        maxBandwidth === Infinity || (hasRealChars(fitted.text) && !isLabelTruncated(fitted.text));
+                    if (!fitsBand) fitted = fitAxisLabel(options, inputText, bounds.unbanded, fitLabel);
+                    ({ text: wrappedLabel, fontSize } = fitted);
+                } else {
+                    const { wrap, roomFit, exceedsRoom, oneLineFit } =
+                        labelStyle == null
+                            ? axisWrapBounds
+                            : wrapBounds(labelStyle, {
+                                  ...wrapOptions,
+                                  font: labelStyle,
+                                  lineHeight: labelStyle.lineHeight,
+                              });
+                    const wrapped = wrapTextOrSegments(inputText, oneLine ? { ...wrap, textWrap: 'never' } : wrap);
+                    wrappedLabel = toWrappedLabel(wrapped);
+                    wrapGaveUp ||= wrappedLabel == null && hasRealChars(inputText);
+                    wrappedAny ||=
+                        wrappedLabel != null &&
+                        wrappedLabel !== inputText &&
+                        lineCount(wrappedLabel) > lineCount(inputText);
+                    if (
+                        roomFit != null &&
+                        exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
+                    ) {
+                        ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, fitLabel));
+                    } else if (wrappedLabel == null && oneLineFit != null) {
+                        wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, fitLabel));
+                    }
                 }
-            }
 
-            const tickLabel = wrappedLabel ?? inputText;
-            const isSegmented = isArray(tickLabel);
-            const isTruncated = tickLabel !== inputText && isLabelTruncated(tickLabel);
+                const tickLabel = wrappedLabel ?? inputText;
+                const isSegmented = isArray(tickLabel);
+                const isTruncated = tickLabel !== inputText && isLabelTruncated(tickLabel);
 
-            let tickId: string;
-            if (isContinuous) {
-                const tickValue = tick?.valueOf();
-                if (Number.isFinite(tickValue)) {
-                    tickId = idGenerator(`v:${tickValue}`);
+                let tickId: string;
+                if (isContinuous) {
+                    const tickValue = tick?.valueOf();
+                    if (Number.isFinite(tickValue)) {
+                        tickId = idGenerator(`v:${tickValue}`);
+                    }
                 }
-            }
-            tickId ??= idGenerator(`l:${isSegmented ? toPlainText(tickLabel.flat()) : tickLabel}`);
+                tickId ??= idGenerator(`l:${isSegmented ? toPlainText(tickLabel.flat()) : tickLabel}`);
 
-            ticks.push({
-                tick,
-                tickId,
-                tickLabel,
-                isPrimary,
-                index: i + rawFirstTickIndex,
-                textUntruncated: isTruncated ? toPlainText(inputText) : undefined,
-                fitSource: tickLabel === inputText ? undefined : inputText,
-                fontSize,
-                labelStyle,
-                textMetrics: measureFittedLabel(tickLabel, fitLabel, fontSize, labelMeasurer),
-                translation: BandScale.is(scale) ? translation : Math.floor(translation),
-            });
-        }
+                formatted.push({
+                    tick,
+                    tickId,
+                    tickLabel,
+                    isPrimary,
+                    index: i + rawFirstTickIndex,
+                    textUntruncated: isTruncated ? toPlainText(inputText) : undefined,
+                    fitSource: tickLabel === inputText ? undefined : inputText,
+                    fontSize,
+                    labelStyle,
+                    textMetrics: measureFittedLabel(tickLabel, fitLabel, fontSize, labelMeasurer),
+                    translation: BandScale.is(scale) ? translation : Math.floor(translation),
+                });
+            }
+            return { formatted, mixed: wrapGaveUp && wrappedAny };
+        };
+
+        const wrapped = formatAll(false);
+        ticks = wrapped.mixed ? formatAll(true).formatted : wrapped.formatted;
     });
 
     return ticks;
+}
+
+function lineCount(text: NormalisedTextOrSegments) {
+    return toPlainText(text).split('\n').length;
+}
+
+/** A label's band widened by the unlabelled bands up to its nearest neighbour, so thinned labels wrap to their room. */
+function labelBandwidth(scale: BandScale<unknown>, rawTicks: unknown[], alignment: ScaleAlignment | undefined) {
+    const { bandwidth, step } = scale;
+    let gap = Infinity;
+    for (let i = 1; i < rawTicks.length; i++) {
+        const apart = scale.convert(rawTicks[i], { alignment }) - scale.convert(rawTicks[i - 1], { alignment });
+        gap = Math.min(gap, Math.abs(apart));
+    }
+    return Number.isFinite(gap) && gap > step ? bandwidth + gap - step : bandwidth;
 }
 
 function toWrappedLabel(text: NormalisedTextOrSegments): NormalisedTextOrSegments | null {

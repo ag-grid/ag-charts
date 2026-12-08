@@ -411,6 +411,39 @@ describe('AG-18833 rotated label fitting', () => {
         }
     });
 
+    describe('wrapping labels to their band', () => {
+        // Eight 48px bands: every word fits one, but no two-word place name does.
+        const shortWords = [
+            'East Asia',
+            'South Asia',
+            'West Bank',
+            'New York',
+            'Hong Kong',
+            'El Paso',
+            'San Jose',
+            'Rio',
+        ];
+        const wrappedLabels = (domain: string[], rawTicks = domain) => {
+            const options = fitOptions(categoryScale(domain, 384), domain, {
+                label: { ...font, wrapping: 'on-space' },
+                isVertical: false,
+                labelRoom: 200,
+                tickFormatter: () => (value: unknown) => String(value),
+            });
+            return formatTicks(options, { ...formatOptions(domain), rawTicks }).map((t) => toPlainText(t.tickLabel));
+        };
+
+        it('wraps a thinned label to the unlabelled bands up to its neighbour', () => {
+            expect(wrappedLabels(shortWords)).toContain('East\nAsia');
+            expect(wrappedLabels(shortWords, ['East Asia', 'Hong Kong'])).toEqual(['East Asia', 'Hong Kong']);
+        });
+
+        it('keeps every label on one line when one of them cannot wrap', () => {
+            const domain = ['Scandinavia', ...shortWords.slice(1)];
+            expect(wrappedLabels(domain)).toEqual(domain);
+        });
+    });
+
     it('clips explicit line breaks to maxHeight when re-fitting an auto-rotated label', () => {
         const domain = ['a'];
         const options = fitOptions(categoryScale(domain, 1000), domain, {
@@ -692,7 +725,7 @@ describe('AG-18833 rotated label fitting', () => {
             );
         }
         for (const { tickLabel } of ticks) {
-            expect(toPlainText(tickLabel)).toMatch(/^Alpha beta\ngamma delta\nepsilon zeta \d$/);
+            expect(toPlainText(tickLabel)).toMatch(/^Alpha beta gamma delta\nepsilon zeta \d$/);
         }
     });
 
