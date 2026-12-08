@@ -1021,6 +1021,7 @@ test.describe('keyboard-nav', () => {
                 activeItem: { type: 'series-node', itemId: 1, seriesId: 'LineSeries-2' },
                 datum: { day: 'Tue', first: 5, second: 4 },
                 bounds: { x: 408.5, y: 488, width: 11, height: 11 },
+                announcement: 'Tue; Second; 4',
             },
             {
                 name: 'pie',
@@ -1028,6 +1029,7 @@ test.describe('keyboard-nav', () => {
                 activeItem: { type: 'series-node', itemId: 1, seriesId: 'PieSeries-1' },
                 datum: { mode: 'Train', count: 5 },
                 bounds: { x: 164.9, y: 36, width: 476.3, height: 482.5 },
+                announcement: 'Train; 5',
             },
         ] as const;
 
@@ -1035,7 +1037,7 @@ test.describe('keyboard-nav', () => {
             return popPreventables(page, 'popEvents');
         }
 
-        for (const { name, example, activeItem, datum, bounds } of variants) {
+        for (const { name, example, activeItem, datum, bounds, announcement } of variants) {
             test.describe(name, () => {
                 test.beforeEach(async ({ page }) => {
                     await gotoExample(page, toExamplePageUrl('accessibility-e2e', example, 'vanilla').url);
@@ -1067,7 +1069,8 @@ test.describe('keyboard-nav', () => {
                 test('getState', async ({ page }) => {
                     expect((await getChartState(page)).active).toEqual({ activeItem, frozen: false });
                 });
-                test('focus indicator bounds', async ({ page }) => {
+                test('focus', async ({ page }) => {
+                    expect(await readSwapchainText(page)).toEqual(announcement);
                     expect(await readFocusIndicatorBounds(page)).toEqual(closeToBounds(bounds, 0));
                 });
             });
