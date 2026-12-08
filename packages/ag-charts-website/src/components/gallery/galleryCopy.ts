@@ -204,7 +204,7 @@ export const GALLERY_EXAMPLE_COPY: Record<string, GalleryExampleCopy> = {
         h1: 'Scatter Chart With Labels Example',
         description:
             'An interactive scatter chart built with AG Charts, comparing two series point by point with a label above every marker and crosshairs on both axes. Explore the live example.',
-        intro: 'This example shows a [scatter chart](/r/scatter-series/) built with AG Charts, comparing two series where every point is worth naming, so each carries a [label](/r/series-labels/#placement) above its marker and one series is set apart by a square [marker shape](/r/scatter-series/#markers). [Crosshairs](/r/axes-crosshairs/#enabling-crosshairs) track both axes, [axis label formatters](/r/axes-labels/#formatter) name the extremes of each scale, and a [floating legend](/r/legend/#floating) sits inside the series area.',
+        intro: 'This example shows a [scatter chart](/r/scatter-series/) built with AG Charts, comparing two series where every point is worth naming, so each carries a [label](/r/series-labels/#placement) above its marker and one series is set apart by a square [marker shape](/r/scatter-series/#markers). [Crosshairs](/r/axes-crosshairs/#enabling-crosshairs) track both axes, [axis label formatters](/r/axes-labels/#formatter) name the extremes of each scale, and a [legend placement](/r/legend/#floating) above the series area.',
     },
     'scatter-with-multiple-axes': {
         title: 'Scatter Chart With Multiple Axes Example - JavaScript | AG Charts',

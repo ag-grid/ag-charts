@@ -69,6 +69,7 @@ const options: AgCartesianChartOptions<NameData> = {
                 enabled: true,
                 placement: 'top',
             },
+            shape: 'circle',
             size: 8,
             strokeWidth: 2,
             fillOpacity: 0.8,
@@ -150,12 +151,9 @@ const options: AgCartesianChartOptions<NameData> = {
     },
     legend: {
         position: {
-            placement: 'top-right',
-            floating: true,
-            xOffset: -17,
-            yOffset: 17,
+            placement: 'top',
         },
-        orientation: 'vertical',
+        orientation: 'horizontal',
         border: {
             enabled: true,
         },
