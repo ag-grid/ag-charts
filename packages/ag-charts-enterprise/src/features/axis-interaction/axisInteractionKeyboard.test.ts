@@ -222,19 +222,26 @@ describe('AxisInteraction keyboard navigation', () => {
         }
     });
 
-    test('sizes each tick list to the union of its tick buttons', async () => {
-        await createChart(monthsOptions({ listeners: undefined }));
+    test.each([
+        { name: 'horizontal', label: { rotation: 0, collision: { alwaysShow: true } } },
+        { name: 'rotation: 30', label: { rotation: 30 } },
+    ])('sizes each tick list to the union of its $name tick buttons', async ({ label }) => {
+        await createChart(monthsOptions({ label, listeners: undefined }));
 
         const buttons = getTickButtons(chart, 'x');
         expect(buttons.length).toBeGreaterThan(1);
-        const list = getTickListOf(MONTH_LABELS[0]) as HTMLElement;
+        const axisBounds = getWidgets(chart)
+            .acquireAxisWidget('x' as any)
+            .getBounds();
+        const list = buttons[0].getElement().closest<HTMLElement>('[role="list"]')!;
         const listBounds = {
-            x: Number.parseFloat(list.style.left),
-            y: Number.parseFloat(list.style.top),
+            x: axisBounds.x + Number.parseFloat(list.style.left),
+            y: axisBounds.y + Number.parseFloat(list.style.top),
             width: Number.parseFloat(list.style.width),
             height: Number.parseFloat(list.style.height),
         };
-        const { x, y, width, height } = BBox.merge(buttons.map(getAxisRelativeBounds));
+        const corners = buttons.flatMap((button) => buttonCanvasCorners(axisBounds, button));
+        const { x, y, width, height } = BBox.merge(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
         expect(listBounds).toEqual({
             x: expect.closeTo(x, 6),
             y: expect.closeTo(y, 6),

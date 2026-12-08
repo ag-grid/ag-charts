@@ -20,6 +20,7 @@ import {
     boxEmpty,
     boxesEqual,
     callWithContext,
+    rotatePoint,
 } from 'ag-charts-core';
 
 type AxisContext = _ModuleSupport.AxisContext;
@@ -59,6 +60,20 @@ function hasAxisClickListener(chartService: ChartService, axisCtx: AxisContext):
 function hasDraggableAxes(ctx: DynamicContext<ChartRegistry>): boolean {
     const options = ctx.chartState.getValue('options');
     return !!(options?.zoom?.enabled && options.zoom.enableAxisDragging);
+}
+
+/** The axis-aligned box a tick's focus outline covers once its rotation is applied. */
+function rotatedFocusBounds({ focusBounds, focusRotation }: AxisA11YTickData): BBox {
+    if (focusRotation == null) return focusBounds;
+    const { angle, originX, originY } = focusRotation;
+    const { x, y, width, height } = focusBounds;
+    const corners = [
+        rotatePoint(x, y, angle, originX, originY),
+        rotatePoint(x + width, y, angle, originX, originY),
+        rotatePoint(x + width, y + height, angle, originX, originY),
+        rotatePoint(x, y + height, angle, originX, originY),
+    ];
+    return BBox.merge(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
 }
 
 function needsTabStop(chartService: ChartService, axisCtx: AxisContext): boolean {
@@ -666,7 +681,7 @@ export class AxisInteraction extends AbstractModuleInstance {
             return b;
         });
         // Firefox draws the screen-reader cursor badly around a list with no size, so give it the union of its ticks.
-        const listBounds = BBox.merge(axis.a11yTickData.map((tick) => tick.focusBounds));
+        const listBounds = BBox.merge(axis.a11yTickData.map(rotatedFocusBounds));
         if (axis.a11yTickData.length > 0) {
             tickButtonList.setBounds(listBounds);
         }
