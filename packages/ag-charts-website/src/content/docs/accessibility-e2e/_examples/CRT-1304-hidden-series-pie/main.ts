@@ -1,5 +1,5 @@
 import { AgCharts, AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
-import type { AgActiveChangeEvent, AgPolarChartOptions } from 'ag-charts-community';
+import type { AgActiveChangeEvent, AgStandaloneChartOptions } from 'ag-charts-community';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -7,7 +7,7 @@ type DataType = { mode: string; count: number };
 
 let events: AgActiveChangeEvent<DataType, unknown>[] = [];
 
-const options: AgPolarChartOptions<DataType> = {
+const options: AgStandaloneChartOptions<DataType> = {
     container: document.getElementById('myChart'),
     data: [
         { mode: 'Bus', count: 3 },
