@@ -1,8 +1,8 @@
 import { isDate, isNumericValue, isString } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
-type ValueType = AgNumericValue | string | Date | undefined;
-export type GroupingValueType = { value: ValueType; groupPercentage: number };
+type ValueType = AgNumericValue | string | Date;
+export type GroupingValueType = { value: ValueType | undefined; groupPercentage: number };
 export type PointType = ValueType | GroupingValueType;
 
 export function getGrouping(d: PointType | undefined): GroupingValueType {
@@ -14,6 +14,6 @@ export function getGrouping(d: PointType | undefined): GroupingValueType {
     return d ?? { value: undefined, groupPercentage: 0 };
 }
 
-export function getGroupingValue(d: PointType | undefined): ValueType {
+export function getGroupingValue(d: PointType | undefined): ValueType | undefined {
     return getGrouping(d)?.value;
 }
