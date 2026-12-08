@@ -1,6 +1,6 @@
 {
   "name": "ag-charts-server-side",
-  "version": "15.0.0-beta.20261207.1620",
+  "version": "15.0.0-beta.20261208",
   "description": "Server-side rendering for AG Charts",
   "main": "./dist/package/main.cjs.js",
   "module": "./dist/package/main.esm.mjs",
@@ -37,16 +37,16 @@
   },
   "homepage": "https://www.ag-grid.com/charts/",
   "dependencies": {
-    "ag-charts-community": "15.0.0-beta.20261207.1620",
-    "ag-charts-core": "15.0.0-beta.20261207.1620",
-    "ag-charts-enterprise": "15.0.0-beta.20261207.1620",
+    "ag-charts-community": "15.0.0-beta.20261208",
+    "ag-charts-core": "15.0.0-beta.20261208",
+    "ag-charts-enterprise": "15.0.0-beta.20261208",
     "jsdom": "^24.0.0",
     "skia-canvas": "^3.0.8"
   },
   "devDependencies": {
     "@types/jsdom": "^20.0.0",
-    "ag-charts-community": "15.0.0-beta.20261207.1620",
-    "ag-charts-enterprise": "15.0.0-beta.20261207.1620",
+    "ag-charts-community": "15.0.0-beta.20261208",
+    "ag-charts-enterprise": "15.0.0-beta.20261208",
     "jest-image-snapshot": "^6.5.2"
   },
   "engines": {

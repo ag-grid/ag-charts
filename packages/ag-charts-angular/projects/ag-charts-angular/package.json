@@ -1,6 +1,6 @@
 {
   "name": "ag-charts-angular",
-  "version": "15.0.0-beta.20261207.1620",
+  "version": "15.0.0-beta.20261208",
   "author": "AG Grid <info@ag-grid.com>",
   "repository": {
     "type": "git",
@@ -23,7 +23,7 @@
     "@angular/core": ">= 21.0.0"
   },
   "dependencies": {
-    "ag-charts-community": "15.0.0-beta.20261207.1620",
+    "ag-charts-community": "15.0.0-beta.20261208",
     "tslib": "^2.8.1"
   }
 }
