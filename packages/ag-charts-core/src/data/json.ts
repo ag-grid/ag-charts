@@ -19,14 +19,21 @@ export type CloneOptions = { shallow?: StringSet; assign?: StringSet; seen?: unk
  * @param removed when supplied, keys present in `source` but absent in `target` are emitted with this
  *  sentinel value to express a removal, rather than being dropped from the diff. This enables replace
  *  semantics when the diff is subsequently merged onto `source`.
+ * @param opaque object keys whose values are deep compared but, when they differ, emitted whole.
  * @returns `null` if no differences, or an object with the subset of properties that have changed.
  */
-export function jsonDiff<T>(source: T, target: T, shallow?: Set<keyof T>, removed?: symbol): Partial<T> | null {
+export function jsonDiff<T>(
+    source: T,
+    target: T,
+    shallow?: Set<keyof T>,
+    removed?: symbol,
+    opaque?: Set<keyof T>
+): Partial<T> | null {
     if (isArray(target)) {
         if (
             !isArray(source) ||
             source.length !== target.length ||
-            target.some((v, i) => jsonDiff(source[i], v, shallow, removed) != null)
+            target.some((v, i) => jsonDiff(source[i], v, shallow, removed, opaque) != null)
         ) {
             return target;
         }
@@ -48,8 +55,12 @@ export function jsonDiff<T>(source: T, target: T, shallow?: Set<keyof T>, remove
                 result[key] = removed as T[keyof T];
             } else if (shallow?.has(key)) {
                 result[key] = target[key];
+            } else if (opaque?.has(key)) {
+                if (!jsonEqual(source[key], target[key], [])) {
+                    result[key] = target[key];
+                }
             } else if (typeof source[key] === typeof target[key]) {
-                const diff = jsonDiff(source[key], target[key], shallow, removed);
+                const diff = jsonDiff(source[key], target[key], shallow, removed, opaque);
                 if (diff !== null) {
                     result[key] = diff as T[keyof T];
                 }
@@ -62,6 +73,26 @@ export function jsonDiff<T>(source: T, target: T, shallow?: Set<keyof T>, remove
         return target;
     }
     return null;
+}
+
+/** Deep equality over arrays and plain objects; anything else, or a cycle, compares by reference. */
+function jsonEqual(a: unknown, b: unknown, ancestors: unknown[]): boolean {
+    if (a === b) return true;
+    if (ancestors.includes(a)) return false;
+    if (isArray(a)) {
+        if (!isArray(b) || a.length !== b.length) return false;
+        ancestors.push(a);
+        const equal = a.every((v, i) => jsonEqual(v, b[i], ancestors));
+        ancestors.pop();
+        return equal;
+    }
+    if (!isPlainObject(a) || !isPlainObject(b)) return false;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    ancestors.push(a);
+    const equal = keys.every((key) => key in b && jsonEqual(a[key], b[key], ancestors));
+    ancestors.pop();
+    return equal;
 }
 
 /**

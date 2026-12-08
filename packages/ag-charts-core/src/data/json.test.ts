@@ -188,6 +188,38 @@ describe('json module', () => {
                 expect(diff).toStrictEqual({ context: { row: 1, cellData: 0.42 } });
             });
         });
+
+        describe('with opaque keys', () => {
+            const OPAQUE = new Set(['context']);
+
+            it('emits a differing opaque value whole, by reference, at any depth', () => {
+                const context = { unit: 'kg', colour: 'blue' };
+                const source = { axes: { y: { context: { unit: 'kg', colour: 'red' } } } };
+                const target = { axes: { y: { context } } };
+
+                const diff = jsonDiff<any>(source, target, undefined, undefined, OPAQUE);
+                expect(diff.axes.y.context).toBe(context);
+            });
+
+            it('returns null for a new opaque value with the same contents', () => {
+                const source = { context: { unit: 'kg', fmt: { dp: 1 }, list: [1, 2] } };
+                const target = { context: { unit: 'kg', fmt: { dp: 1 }, list: [1, 2] } };
+
+                expect(jsonDiff(source, target, undefined, undefined, OPAQUE)).toBeNull();
+            });
+
+            it('treats self-referential opaque values as changed rather than recursing forever', () => {
+                const makeContext = () => {
+                    const context: Record<string, unknown> = { unit: 'kg' };
+                    context.self = context;
+                    return context;
+                };
+                const target = { context: makeContext() };
+
+                const diff = jsonDiff<any>({ context: makeContext() }, target, undefined, undefined, OPAQUE);
+                expect(diff.context).toBe(target.context);
+            });
+        });
     });
 
     describe('#mergeDefaults', () => {

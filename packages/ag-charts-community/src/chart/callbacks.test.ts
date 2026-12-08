@@ -340,6 +340,8 @@ describe('AG-13024 API context', () => {
         type Ctx = Record<string, unknown>;
         type Seen = Partial<Record<'label' | 'itemStyler' | 'axisLabel' | 'tooltip', unknown>>;
 
+        // Gives each context of the same-reference row distinct contents, as a deep-equal one is not a change.
+        let created = 0;
         const callbacksByLevel: Record<Level, Array<keyof Seen>> = {
             root: ['label', 'itemStyler', 'axisLabel', 'tooltip'],
             series: ['label', 'itemStyler', 'tooltip'],
@@ -350,7 +352,7 @@ describe('AG-13024 API context', () => {
             ['a key is removed', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'kg' })],
             ['a nested field changes', () => ({ fmt: { unit: 'kg', dp: 1 } }), () => ({ fmt: { unit: 'kg', dp: 2 } })],
             ['all fields change', () => ({ unit: 'kg', colour: 'red' }), () => ({ unit: 'lb', colour: 'blue' })],
-            ['the same reference is passed', () => ({ unit: 'kg' }), (from) => from],
+            ['the same reference is passed', () => ({ unit: 'kg', created: ++created }), (from) => from],
         ];
         const cases = (['update', 'updateDelta'] as const).flatMap((entry) =>
             (['root', 'series', 'axis'] as const).flatMap((level) =>
@@ -359,10 +361,21 @@ describe('AG-13024 API context', () => {
         );
 
         let seen: Seen = {};
+        let calls: Partial<Record<keyof Seen, number>> = {};
         let lastFill: string;
         const record = (key: keyof Seen) => (params: { context?: unknown }) => {
             seen[key] = params.context;
+            calls[key] = (calls[key] ?? 0) + 1;
             return undefined;
+        };
+        // Shared across builds so only the context differs between two option sets.
+        const formatLabel = record('label');
+        const styleItem = record('itemStyler');
+        const formatAxisLabel = record('axisLabel');
+        const recordTooltip = record('tooltip');
+        const renderTooltip = (params: { context?: unknown }) => {
+            recordTooltip(params);
+            return 'tooltip';
         };
 
         function buildOptions(level: Level, context: Ctx, fill: string): AgCartesianChartOptions {
@@ -376,14 +389,9 @@ describe('AG-13024 API context', () => {
                         yKey: 'y',
                         fill,
                         context: level === 'series' ? context : undefined,
-                        label: { formatter: record('label') },
-                        itemStyler: record('itemStyler'),
-                        tooltip: {
-                            renderer: (params) => {
-                                record('tooltip')(params);
-                                return 'tooltip';
-                            },
-                        },
+                        label: { formatter: formatLabel },
+                        itemStyler: styleItem,
+                        tooltip: { renderer: renderTooltip },
                     },
                 ],
                 axes: {
@@ -392,7 +400,7 @@ describe('AG-13024 API context', () => {
                         type: 'number',
                         position: 'left',
                         context: level === 'axis' ? context : undefined,
-                        label: { formatter: record('axisLabel') },
+                        label: { formatter: formatAxisLabel },
                     },
                 },
             };
@@ -409,6 +417,7 @@ describe('AG-13024 API context', () => {
             } else if (level === 'root') {
                 await chart.updateDelta({ context, ...series });
             } else if (level === 'series') {
+                // `series` arrays replace wholesale, so no update path merges a series `context` into a previous one.
                 await chart.updateDelta(series);
             } else {
                 await chart.updateDelta({ axes: { y: { context } }, ...series });
@@ -419,8 +428,8 @@ describe('AG-13024 API context', () => {
             await waitForChartStability(chart);
         }
 
-        function expectContext(level: Level, context: Ctx) {
-            for (const callback of callbacksByLevel[level]) {
+        function expectContext(level: Level, context: Ctx, except: Array<keyof Seen> = []) {
+            for (const callback of callbacksByLevel[level].filter((c) => !except.includes(c))) {
                 expect(seen[callback]).toBe(context);
             }
         }
@@ -441,6 +450,69 @@ describe('AG-13024 API context', () => {
             const fourth = to(third);
             await apply(entry, level, fourth, 'green');
             expectContext(level, fourth);
+        });
+
+        it.each(['root', 'series', 'axis'] as const)(
+            'update(), %s context, a new object with the same contents is not a change',
+            async (level) => {
+                const makeContext = () => ({ unit: 'kg', fmt: { dp: 1 } });
+                const first = makeContext();
+                lastFill = 'red';
+                chart = await createChart(buildOptions(level, first, lastFill));
+
+                // Any update() re-lays out the chart, so the baseline is an update passing the same reference.
+                const updateWith = async (context: Ctx) => {
+                    calls = {};
+                    seen = {};
+                    await chart.update(prepareTestOptions(buildOptions(level, context, lastFill)));
+                    await waitForChartStability(chart);
+                    return calls;
+                };
+                const sameReferenceCalls = await updateWith(first);
+                expect(await updateWith(makeContext())).toEqual(sameReferenceCalls);
+                expectContext(level, first, ['tooltip']);
+
+                // A changed series is diffed as its whole array, which carries its context along.
+                const withFillChange = makeContext();
+                await apply('update', level, withFillChange, 'blue');
+                expectContext(level, level === 'series' ? withFillChange : first);
+            }
+        );
+    });
+
+    describe('option processing leaves the user context unchanged', () => {
+        const makeContext = (n: number) => ({
+            n,
+            enabled: false,
+            other: 1,
+            font: { fontFamily: ['Verdana', 'sans-serif'] },
+            tag: Symbol.for('user-context'),
+        });
+
+        function buildOptions(level: 'root' | 'series' | 'axis', context: object, title?: string) {
+            return {
+                data: [{ x: 'a', y: 10 }],
+                ...(title == null ? {} : { title: { text: title } }),
+                context: level === 'root' ? context : undefined,
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y', context: level === 'series' ? context : undefined }],
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', context: level === 'axis' ? context : undefined },
+                },
+            } as AgCartesianChartOptions;
+        }
+
+        it.each(['root', 'series', 'axis'] as const)('%s context', async (level) => {
+            const first = makeContext(1);
+            chart = await createChart(buildOptions(level, first, 'Title'));
+            expect(first).toEqual(makeContext(1));
+
+            // Dropping the title makes the update remove a key, which strips leftover symbols.
+            const second = makeContext(2);
+            await chart.update(prepareTestOptions(buildOptions(level, second)));
+            await waitForChartStability(chart);
+            expect(first).toEqual(makeContext(1));
+            expect(second).toEqual(makeContext(2));
         });
     });
 });

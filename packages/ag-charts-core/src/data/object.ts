@@ -127,7 +127,8 @@ export function merge<TSource extends PlainObject, TArgs extends (TSource | Fals
 
 /**
  * As {@link merge}, but a value under any key in `opaqueKeys`, at any depth, is taken whole from the
- * highest-precedence source that has the key rather than merged into.
+ * highest-precedence source that has the key rather than merged into. Keys match by name alone, so a
+ * caller relies on every key of that name holding an opaque value; one added later becomes opaque silently.
  */
 export function mergeWithOpaqueKeys<TSource extends PlainObject, TArgs extends (TSource | FalsyType)[]>(
     opaqueKeys: ReadonlySet<string>,
