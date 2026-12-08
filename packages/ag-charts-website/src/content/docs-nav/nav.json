@@ -365,7 +365,7 @@
                         {
                             "type": "item",
                             "title": "Opal Theme",
-                            "path": "accessible-theme"
+                            "path": "opal-theme"
                         },
                         {
                             "type": "item",
@@ -374,8 +374,8 @@
                         },
                         {
                             "type": "item",
-                            "title": "VPAT",
-                            "path": "accessibility-vpat"
+                            "title": "Conformance Report (VPAT)",
+                            "path": "accessibility-conformance-report-vpat"
                         }
                     ]
                 },
