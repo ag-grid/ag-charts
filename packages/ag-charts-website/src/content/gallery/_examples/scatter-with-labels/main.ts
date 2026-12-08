@@ -152,9 +152,8 @@ const options: AgCartesianChartOptions<NameData> = {
         position: {
             placement: 'top-right',
             floating: true,
-            xOffset: -20,
-            yOffset: 42,
         },
+        orientation: 'vertical',
         border: {
             enabled: true,
         },
