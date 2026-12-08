@@ -494,6 +494,8 @@ export const OPAL_PRIVATE_THEME_PARAMETERS: WithThemeParams<AgChartPrivateThemeP
     annotationHandleColor: { $ref: 'backgroundColor' },
     annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
     annotationTextboxBorderColor: SEPARATOR_PRIMARY,
+    // The base theme's default is a fixed blue; Opal text annotations use the theme's text colour.
+    annotationTextColor: { $ref: 'foregroundColor' },
 };
 
 export const OPAL_THEME_PARAMETERS = {
