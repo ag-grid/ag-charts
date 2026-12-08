@@ -471,6 +471,17 @@ export function withOpalTheme(
     };
 }
 
+/** Applies theme overrides beneath the user's own, and beneath any already on `options` (e.g. from `withOpalTheme`). */
+export function withCommonOverrides(
+    options: AgChartTheme,
+    common: WithThemeParams<AgThemeOverrides>['common']
+): AgChartTheme {
+    return {
+        ...options,
+        overrides: mergeDefaultsShallowOperations(options.overrides, { common }),
+    };
+}
+
 export function mixHexColors(color: string, towards: string, ratio: number) {
     return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
 }
