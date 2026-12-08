@@ -28,6 +28,7 @@ import {
     getSeriesRect,
     hoverAction,
     looserSnapshotDefaults,
+    scrollAction,
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
@@ -153,6 +154,20 @@ const SIMPLE_ORG_CHART_THEMED: AgChartOptions = {
         },
     },
 };
+
+// Wide enough that toggling `vp-1` changes the fit, so the viewport moves after each toggle.
+const REFITTING_ORG_CHART_DATA = (() => {
+    const rows: { id: string; name: string; job: string; parentId: string | null }[] = [
+        { id: 'ceo', name: 'CEO', job: 'Chief', parentId: null },
+    ];
+    for (const [i, leafCount] of [4, 8, 3].entries()) {
+        rows.push({ id: `vp-${i}`, name: `VP ${i}`, job: 'VP', parentId: 'ceo' });
+        for (let j = 0; j < leafCount; j++) {
+            rows.push({ id: `lead-${i}-${j}`, name: `Lead ${i}.${j}`, job: 'Lead', parentId: `vp-${i}` });
+        }
+    }
+    return rows;
+})();
 
 // Overflows the mock canvas on both axes: content that already fits is held at the native-pixel
 // cap, so SIMPLE_ORG_CHART cannot drive non-fit zoom behaviour.
@@ -1785,8 +1800,12 @@ describe('OrganizationSeries', () => {
 
     describe('collapse updates', () => {
         // A square card makes the card and expander pill hit-testable in JSDOM (see .claude/rules/testing.md).
-        const buildOptions = (nodeOverrides: Record<string, unknown> = {}): AgChartOptions => ({
+        const buildOptions = (
+            nodeOverrides: Record<string, unknown> = {},
+            data = SIMPLE_ORG_CHART.data
+        ): AgChartOptions => ({
             ...SIMPLE_ORG_CHART,
+            data,
             series: [
                 {
                     type: 'organization',
@@ -1806,27 +1825,7 @@ describe('OrganizationSeries', () => {
         }
 
         it('should toggle on every click at one point while toggling refits the viewport', async () => {
-            // Wide enough that collapsing a branch changes the fit, so the viewport moves after each toggle.
-            const rows: { id: string; name: string; job: string; parentId: string | null }[] = [
-                { id: 'ceo', name: 'CEO', job: 'Chief', parentId: null },
-            ];
-            for (const [i, leafCount] of [4, 8, 3].entries()) {
-                rows.push({ id: `vp-${i}`, name: `VP ${i}`, job: 'VP', parentId: 'ceo' });
-                for (let j = 0; j < leafCount; j++) {
-                    rows.push({ id: `lead-${i}-${j}`, name: `Lead ${i}.${j}`, job: 'Lead', parentId: `vp-${i}` });
-                }
-            }
-            chart = await createEnterpriseChart({
-                data: rows,
-                series: [
-                    {
-                        type: 'organization',
-                        idKey: 'id',
-                        parentIdKey: 'parentId',
-                        node: { title: { key: 'name' }, subtitle: { key: 'job' }, cornerRadius: 0 },
-                    },
-                ],
-            });
+            chart = await createEnterpriseChart(buildOptions({}, REFITTING_ORG_CHART_DATA));
 
             await clickItem('vp-1', OrganizationNodeTag.Expander);
             await clickItem('vp-1', OrganizationNodeTag.Expander);
@@ -2110,6 +2109,52 @@ describe('OrganizationSeries', () => {
 
             expect(expanderShapeNode('cfo').fill).toBe(unhoveredFill);
             expect(expanderShapeNode('cfo').stroke).toBe(unhoveredStroke);
+        });
+
+        it('keeps the hover style on the pill under a still pointer when a click refits the chart', async () => {
+            chart = await createEnterpriseChart({
+                ...buildOptions({ hoverStyle: { fill: '#ff00ff' } }),
+                data: REFITTING_ORG_CHART_DATA,
+            });
+            // The first toggle moves the pill out from under the pointer; later ones keep it anchored.
+            await clickItem('vp-1', OrganizationNodeTag.Expander);
+            await hoverItem('vp-1', OrganizationNodeTag.Expander);
+
+            const { x, y } = centreOf('vp-1', OrganizationNodeTag.Expander);
+            for (let i = 0; i < 2; i++) {
+                const zoomBefore = chart.getState().zoom;
+                await clickAction(x, y)(chart);
+                await waitForChartStability(chart);
+
+                expect(chart.getState().zoom).not.toEqual(zoomBefore);
+                expect(centreOf('vp-1', OrganizationNodeTag.Expander)).toEqual({
+                    x: expect.closeTo(x),
+                    y: expect.closeTo(y),
+                });
+                expect(expanderShapeNode('vp-1').fill).toBe('#ff00ff');
+            }
+        });
+
+        it('clears the hover style on the pill when the user zooms, even with the pill still under the pointer', async () => {
+            chart = await createEnterpriseChart({
+                ...buildOptions({ hoverStyle: { fill: '#ff00ff' } }),
+                data: REFITTING_ORG_CHART_DATA,
+            });
+            const unhoveredFill = expanderShapeNode('vp-1').fill;
+            await hoverItem('vp-1', OrganizationNodeTag.Expander);
+            expect(expanderShapeNode('vp-1').fill).toBe('#ff00ff');
+
+            const { x, y } = centreOf('vp-1', OrganizationNodeTag.Expander);
+            const zoomBefore = chart.getState().zoom;
+            await scrollAction(x, y, -1)(chart);
+            await waitForChartStability(chart);
+
+            expect(chart.getState().zoom).not.toEqual(zoomBefore);
+            expect(centreOf('vp-1', OrganizationNodeTag.Expander)).toEqual({
+                x: expect.closeTo(x),
+                y: expect.closeTo(y),
+            });
+            expect(expanderShapeNode('vp-1').fill).toBe(unhoveredFill);
         });
     });
 
