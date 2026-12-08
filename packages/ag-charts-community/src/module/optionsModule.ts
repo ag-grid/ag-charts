@@ -206,7 +206,6 @@ enum GroupingType {
 
 const stringFormat = (value: string) => `'${value}'`;
 
-// TODO: move this somewhere more appropriate
 const AXIS_ID_PREFIX = '__AXIS_ID_';
 const POSITION_DIRECTIONS = {
     top: ChartAxisDirection.X,
@@ -725,9 +724,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.removeDisabledOptions(options);
 
-        // TODO: Chicken-or-egg, ideally should pass themeParameters in here, but this processing needs to happen
-        // first. Practically, it likely doesn't matter. Either way, this should be moved to a "plugin" on the
-        // graph.
         let fontAccumulator = this.processParamFonts(activeTheme.params);
         fontAccumulator = this.processFonts(options, fontAccumulator);
         const { googleFonts } = fontAccumulator;
@@ -746,7 +742,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         const annotationThemes = optionsGraph.resolveAnnotationThemes();
         optionsGraph.clearSafe();
 
-        // TODO: move into options graph?
         const processedOptions = mergeDefaults(processedOverrides, resolvedOptions);
         // Grouping was already resolved into `seriesGrouping`, so a themed `grouped` is spent.
         for (const series of processedOptions.series ?? []) {
