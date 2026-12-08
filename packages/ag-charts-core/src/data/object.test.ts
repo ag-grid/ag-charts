@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { getPath, mergeDefaults, mergeDefaultsShallowOperations } from './object';
+import {
+    getPath,
+    mergeDefaults,
+    mergeDefaultsShallowOperations,
+    mergeDefaultsWithOpaqueKeys,
+    mergeWithOpaqueKeys,
+} from './object';
 import { isPlainObject } from './typeGuards';
 
 describe('mergeDefaultsShallowOperations', () => {
@@ -49,6 +55,33 @@ describe('mergeDefaults', () => {
         );
 
         expect(merged.padding).toEqual({ $applyPadding: { top: 1, $if: [true, 5, 0] } });
+    });
+});
+
+describe.each([
+    ['mergeWithOpaqueKeys', mergeWithOpaqueKeys],
+    ['mergeDefaultsWithOpaqueKeys', mergeDefaultsWithOpaqueKeys],
+])('%s', (_name, mergeFn) => {
+    const opaque = new Set(['context']);
+
+    it('takes an opaque value whole from the higher-precedence source, at any depth', () => {
+        const rootContext = { unit: 'kg' };
+        const axisContext = { dp: 2 };
+        const merged = mergeFn(
+            opaque,
+            { context: rootContext, axes: { y: { context: axisContext } } },
+            { context: { unit: 'lb', colour: 'red' }, axes: { y: { context: { dp: 1, unit: 'kg' }, nice: true } } }
+        );
+
+        expect(merged.context).toBe(rootContext);
+        expect(merged.axes.y.context).toBe(axisContext);
+        expect(merged.axes.y.nice).toBe(true);
+    });
+
+    it('keeps a lower-precedence opaque value by reference when nothing outranks it', () => {
+        const context = { unit: 'kg' };
+
+        expect(mergeFn(opaque, { width: 1 }, { context }).context).toBe(context);
     });
 });
 

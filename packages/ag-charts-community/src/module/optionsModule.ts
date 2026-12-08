@@ -42,6 +42,8 @@ import {
     markThemeOperators,
     merge,
     mergeDefaults,
+    mergeDefaultsWithOpaqueKeys,
+    mergeWithOpaqueKeys,
     setDocument,
     setWindow,
     shallowClone,
@@ -235,7 +237,11 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         shallow: new Set(['container']),
         assign: new Set(['data', 'context', 'theme']),
     };
-    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText']);
+    // `context` is passed to callbacks as the user's own object, so a new reference is a change even when equal.
+    public static readonly JSON_DIFF_OPTS = new Set<any>(['data', 'localeText', 'context']);
+    // Every option named `context` is a user TContext, so it is merged whole and never walked; a future option
+    // of that name would silently become opaque too.
+    private static readonly OPAQUE_KEYS = new Set<any>(['context']);
     // Sentinel marking a key removed by a full `update()` so it is dropped on merge (replace semantics).
     private static readonly REMOVED = Symbol('UNSET');
 
@@ -385,10 +391,13 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             const cloneOpts = ChartOptions.containsDataKey(deltaOptions)
                 ? ChartOptions.OPTIONS_CLONE_OPTS_SLOW
                 : ChartOptions.OPTIONS_CLONE_OPTS_FAST;
-            this.userOptions = deepClone(merge(deltaOptions, baseChartOptions.userOptions), {
-                ...cloneOpts,
-                seen: [],
-            }) as T;
+            this.userOptions = deepClone(
+                mergeWithOpaqueKeys(ChartOptions.OPAQUE_KEYS, deltaOptions, baseChartOptions.userOptions),
+                {
+                    ...cloneOpts,
+                    seen: [],
+                }
+            ) as T;
         } else {
             // Full update case.
             this.userOptions = deepClone(currentUserOptions ?? newUserOptions, {
@@ -566,7 +575,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         }
 
         this.fastSeriesSetup(deltaOptions, baseOptions);
-        const processedOptions = mergeDefaults(deltaOptions, baseOptions);
+        const processedOptions = mergeDefaultsWithOpaqueKeys(ChartOptions.OPAQUE_KEYS, deltaOptions, baseOptions);
 
         ChartOptions.debug('ChartOptions.fastSetup() - processed options', processedOptions);
 
@@ -637,7 +646,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         let options = deepClone(this.userOptions, ChartOptions.OPTIONS_CLONE_OPTS_FAST) as T & { type?: string };
 
         if (deltaOptions) {
-            options = mergeDefaults(deltaOptions, options) as T;
+            options = mergeDefaultsWithOpaqueKeys(ChartOptions.OPAQUE_KEYS, deltaOptions, options) as T;
             if (stripSymbols) {
                 this.removeLeftoverSymbols(options);
             }
@@ -1925,7 +1934,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     private processFonts(options: object, acc: FontAccumulator = newFontAccumulator()) {
         // `jsonWalk` threads its accumulator via a different parameter slot than this visitor
         // expects, so close over `acc` directly to collect fonts from every nested node.
-        jsonWalk(options, (node) => ChartOptions.processFontOptions(node, acc), new Set(['data', 'theme']));
+        jsonWalk(options, (node) => ChartOptions.processFontOptions(node, acc), new Set(['data', 'theme', 'context']));
         return acc;
     }
 
@@ -1955,7 +1964,11 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
     private removeDisabledOptions(options: Partial<T>) {
         // Remove configurations from all option objects with a `false` value for the `enabled` property.
-        jsonWalk(options, ChartOptions.removeDisabledOptionJson, new Set(['data', 'theme', 'contextMenu', 'ranges']));
+        jsonWalk(
+            options,
+            ChartOptions.removeDisabledOptionJson,
+            new Set(['data', 'theme', 'context', 'contextMenu', 'ranges'])
+        );
     }
 
     private static removeLeftoverSymbolsJson(this: void, optionsNode: any) {
@@ -2043,7 +2056,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     }
 
     private removeLeftoverSymbols(options: Partial<T>) {
-        jsonWalk(options, ChartOptions.removeLeftoverSymbolsJson, new Set(['data']));
+        jsonWalk(options, ChartOptions.removeLeftoverSymbolsJson, new Set(['data', 'context']));
     }
 
     /** A resolver is kept for as long as its container is, so an expression is computed once, not once a pass. */
