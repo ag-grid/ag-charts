@@ -47,7 +47,6 @@ import {
     measureTextSegments,
     memoiseByBand,
     mergeDefaults,
-    objectsEqual,
     resolveLabelFit,
     toPlainText,
     withFitRegion,
@@ -168,28 +167,53 @@ interface LabelLayout {
     /** Centre of a squarer rect for wrapped text, as the single-line one may hug a strip. `null` once found wanting. */
     wrapAnchor?: { x: number; y: number } | null;
     centroid: Position | undefined;
-    zoomBand?: ZoomBandPlacement;
+    zoomLevel?: ZoomLevelPlacement;
 }
 
-/**
- * Where the label sits while the zoom stays within one band, a doubling of the scale from the unzoomed one. The
- * search runs once per band at the band's smallest scale, so the label holds its spot on the shape until the zoom
- * leaves the band.
- */
-interface ZoomBandPlacement {
-    /** Pixels per projected unit the search ran at. */
-    readonly unitX: number;
-    readonly unitY: number;
-    readonly fit: LabelFitDescriptor;
-    readonly inset: ItemLabelClearance;
+/** A label's placement for one zoom level, a doubling of the unzoomed scale. */
+interface ZoomLevelPlacement {
+    readonly level: number;
+    /** Pixels per projected unit unzoomed, which a legend toggle changes without rebuilding the layout. */
+    readonly restX: number;
+    readonly restY: number;
+    /** The highest of the level's {@link ZOOM_LEVEL_STEPS} search scales tried so far. */
+    step: number;
+    placement: LabelPlacement | undefined;
+}
+
+interface LabelPlacement {
     readonly anchor: Position;
-    /** How far the label sits from its anchor, in projected units, to centre it in the room around it. */
+    /** The label's offset from its anchor, in projected units. */
     readonly shift: Position;
 }
 
-/** The smallest zoom factor in `zoom`'s band; the epsilon keeps an exact doubling from rounding into the band below. */
-function zoomBandScale(zoom: number) {
-    return 2 ** Math.max(0, Math.floor(Math.log2(zoom) + 1e-9));
+/** How far past its bounds the zoom may stray before a level gives way, so a zoom resting on a doubling holds still. */
+const ZOOM_LEVEL_HYSTERESIS = 0.1;
+/** Searches per level for a label that does not fit at the level's lowest scale, each a quarter-doubling higher. */
+const ZOOM_LEVEL_STEPS = 4;
+
+function zoomLevelOf(zoom: number, current: number | undefined) {
+    if (
+        current != null &&
+        zoom >= 2 ** current / (1 + ZOOM_LEVEL_HYSTERESIS) &&
+        zoom < 2 ** (current + 1) * (1 + ZOOM_LEVEL_HYSTERESIS)
+    ) {
+        return current;
+    }
+    // The epsilon keeps an exact doubling from rounding into the level below.
+    return Math.max(0, Math.floor(Math.log2(zoom) + 1e-9));
+}
+
+/** The highest search step `zoom` has reached in `level`. */
+function zoomLevelStep(level: number, zoom: number) {
+    const step = Math.floor(ZOOM_LEVEL_STEPS * Math.log2(zoom / 2 ** level) + 1e-9);
+    return Math.min(ZOOM_LEVEL_STEPS - 1, Math.max(0, step));
+}
+
+/** The zoom a level's `step` searches at; the first is the lowest zoom the level holds, so every fit after it has room. */
+function zoomLevelSearchZoom(level: number, step: number) {
+    if (step > 0) return 2 ** (level + step / ZOOM_LEVEL_STEPS);
+    return level === 0 ? 1 : 2 ** level / (1 + ZOOM_LEVEL_HYSTERESIS);
 }
 
 /** The room `region` offers text centred at `(shiftX, shiftY)` from its anchor, kept symmetric so the fit cannot move it. */
@@ -485,7 +509,7 @@ export class MapShapeSeries
         return labelLayout.wrapAnchor;
     }
 
-    // The label is fitted in place at its zoom band's centre, so it reflows as the shape grows but does not move.
+    // The label is fitted in place where its zoom level put it, so it reflows as the shape grows but does not move.
     private placeLabel(
         { layout: labelLayout, polygon }: MapShapeLabelTarget,
         descriptor: LabelFitDescriptor,
@@ -494,7 +518,9 @@ export class MapShapeSeries
         const { scale } = this;
         if (scale == null) return;
 
-        const { anchor, shift } = this.zoomBandPlacement(scale, labelLayout, descriptor, inset);
+        const placement = this.zoomLevelPlacement(scale, labelLayout, descriptor, inset);
+        if (placement == null) return;
+        const { anchor, shift } = placement;
         const [x, y] = scale.convert(fixedScale.invert(anchor));
         const [unitX, unitY] = scale.pixelsPerUnit();
         const shiftX = shift[0] * unitX;
@@ -510,34 +536,35 @@ export class MapShapeSeries
         return { text: fitted.text, x: x + shiftX, y: y + shiftY + fitted.offsetY, fontSize: fitted.fontSize };
     }
 
-    private zoomBandPlacement(
+    private zoomLevelPlacement(
         scale: MercatorScale,
         labelLayout: LabelLayout,
         fit: LabelFitDescriptor,
         inset: ItemLabelClearance
-    ) {
+    ): LabelPlacement | undefined {
         const [unitX, unitY] = scale.pixelsPerUnit();
         const [restX, restY] = scale.pixelsPerUnit(scale.unzoomedRange);
-        const bandX = restX * zoomBandScale(unitX / restX);
-        const bandY = restY * zoomBandScale(unitY / restY);
-        const cached = labelLayout.zoomBand;
-        if (
-            cached?.unitX === bandX &&
-            cached.unitY === bandY &&
-            cached.fit.text === fit.text &&
-            objectsEqual(cached.fit.policy, fit.policy) &&
-            objectsEqual(cached.fit.font, fit.font) &&
-            cached.inset.x === inset.x &&
-            cached.inset.y === inset.y
-        ) {
-            return cached;
+        const zoom = Math.min(unitX / restX, unitY / restY);
+        let cached = labelLayout.zoomLevel;
+        const sameRest = cached?.restX === restX && cached.restY === restY;
+        const level = zoomLevelOf(zoom, sameRest ? cached?.level : undefined);
+        if (!sameRest || cached?.level !== level) {
+            cached = { level, restX, restY, step: -1, placement: undefined };
+            labelLayout.zoomLevel = cached;
         }
-        const placement = this.searchLabelPlacement(labelLayout, fit, inset, bandX, bandY);
-        const anchor: Position = placement?.anchor ?? [labelLayout.x, labelLayout.y];
-        const shift: Position = placement?.shift ?? [0, 0];
-        const band = { unitX: bandX, unitY: bandY, fit, inset, anchor, shift };
-        labelLayout.zoomBand = band;
-        return band;
+        const reached = zoomLevelStep(level, zoom);
+        while (cached.placement == null && cached.step < reached) {
+            cached.step += 1;
+            const searchZoom = zoomLevelSearchZoom(level, cached.step);
+            cached.placement = this.searchLabelPlacement(
+                labelLayout,
+                fit,
+                inset,
+                restX * searchZoom,
+                restY * searchZoom
+            );
+        }
+        return cached.placement;
     }
 
     // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
@@ -549,7 +576,7 @@ export class MapShapeSeries
         inset: ItemLabelClearance,
         unitX: number,
         unitY: number
-    ): { anchor: Position; shift: Position } | undefined {
+    ): LabelPlacement | undefined {
         const polygon = labelLayout.fixedPolygon.map((ring) => ring.map(([x, y]): Position => [x * unitX, y * unitY]));
         const fitAt = (fixedX: number, fixedY: number) => {
             const region = insetItemRegion(polygonFitRegion(polygon, fixedX * unitX, fixedY * unitY), inset);

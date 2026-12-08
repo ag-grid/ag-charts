@@ -13,6 +13,7 @@ import {
     IMAGE_SNAPSHOT_DEFAULTS,
     MIN_TOOLTIP_HIDE_DELAY,
     clickAction,
+    clickLegendItem,
     compareImageSnapshot,
     deproxy,
     expectWarningMessages,
@@ -372,35 +373,107 @@ describe('MapShapeSeries', () => {
             });
         });
 
-        it('holds each label on its shape while zooming in and out within a doubling of the scale', async () => {
-            chart = await createEnterpriseChart({
-                data: usData,
-                topology: usTopology,
-                series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
-                zoom: { enabled: true },
-            } as AgChartOptions);
+        describe('zoom levels', () => {
+            type Positions = Map<number, { x: number; y: number }>;
 
-            const positions = new Map<number, { x: number; y: number }>();
-            for (const half of [0.5, 0.45, 0.4, 0.35, 0.3, 0.26, 0.33, 0.42, 0.5]) {
+            const renderZoomed = async (zooms: number[]) => {
+                chart = await createEnterpriseChart({
+                    data: usData,
+                    topology: usTopology,
+                    series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
+                    zoom: { enabled: true },
+                } as AgChartOptions);
+                const steps: Positions[] = [];
+                for (const zoom of zooms) {
+                    steps.push(await zoomTo(zoom));
+                }
+                return steps;
+            };
+
+            // Each label's position as a fraction of its shape's bounds, which zooming scales alike.
+            const zoomTo = async (zoom: number): Promise<Positions> => {
+                const half = 0.5 / zoom;
                 const ratio = { start: 0.5 - half, end: 0.5 + half };
                 await chart.setState({ ...chart.getState(), zoom: { ratioX: ratio, ratioY: ratio } });
                 await waitForChartStability(chart);
                 const shapes = new Map(
-                    getSeriesSelectionNodes<GeoGeometry>(chart, 'datumSelection').map((node) => [
-                        (node.datum as { datumIndex: number }).datumIndex,
-                        node.getBBox(),
-                    ])
+                    getSeriesSelectionNodes<GeoGeometry<{ datumIndex: number }>>(chart, 'datumSelection').map(
+                        (node) => [node.datum!.datumIndex, node.getBBox()]
+                    )
                 );
-                for (const label of getVisibleLabelNodes<{ datumIndex: number }>(chart, 0)) {
-                    const shape = shapes.get(label.datum.datumIndex)!;
-                    const position = { x: (label.x - shape.x) / shape.width, y: (label.y - shape.y) / shape.height };
-                    const first = positions.get(label.datum.datumIndex) ?? position;
-                    positions.set(label.datum.datumIndex, first);
-                    expect(position.x).toBeCloseTo(first.x, 4);
-                    expect(position.y).toBeCloseTo(first.y, 4);
+                const positions: Positions = new Map();
+                for (const { datum, x, y } of getVisibleLabelNodes<{ datumIndex: number }>(chart, 0)) {
+                    const shape = shapes.get(datum.datumIndex)!;
+                    positions.set(datum.datumIndex, {
+                        x: (x - shape.x) / shape.width,
+                        y: (y - shape.y) / shape.height,
+                    });
                 }
-            }
-            expect(positions.size).toBeGreaterThan(0);
+                expect(positions.size).toBeGreaterThan(10);
+                return positions;
+            };
+
+            const expectSamePositions = (actual: Positions, expected: Positions) => {
+                const shared = [...actual.keys()].filter((key) => expected.has(key));
+                expect(shared.length).toBeGreaterThan(10);
+                for (const key of shared) {
+                    expect(actual.get(key)!.x).toBeCloseTo(expected.get(key)!.x, 4);
+                    expect(actual.get(key)!.y).toBeCloseTo(expected.get(key)!.y, 4);
+                }
+            };
+
+            it('holds each label on its shape while zooming in and out within a level', async () => {
+                const [first, ...rest] = await renderZoomed([1, 1.1, 1.25, 1.45, 1.7, 1.9, 1.5, 1.2, 1]);
+                for (const positions of rest) {
+                    expectSamePositions(positions, first);
+                }
+            });
+
+            it('places labels afresh once the zoom crosses into the next level, then holds them', async () => {
+                const [below, ...above] = await renderZoomed([1.5, 2.5, 3, 3.5]);
+                const moved = [...above[0].keys()].filter(
+                    (key) => below.has(key) && Math.abs(above[0].get(key)!.x - below.get(key)!.x) > 1e-3
+                );
+                expect(moved.length).toBeGreaterThan(0);
+                for (const positions of above) {
+                    expectSamePositions(positions, above[0]);
+                }
+            });
+
+            it('places labels afresh when a legend toggle rescales the map', async () => {
+                const west = new Set(['Alaska', 'Hawaii', 'California', 'Oregon', 'Washington', 'Nevada', 'Idaho']);
+                const createChart = async (westVisible: boolean) => {
+                    chart = await createEnterpriseChart({
+                        data: usData.filter(({ name }) => !west.has(name)),
+                        topology: usTopology,
+                        series: [
+                            { type: 'map-shape', title: 'East', idKey: 'name', labelKey: 'name' },
+                            {
+                                type: 'map-shape',
+                                title: 'West',
+                                idKey: 'name',
+                                data: usData.filter(({ name }) => west.has(name)),
+                                visible: westVisible,
+                            },
+                        ],
+                        legend: { enabled: true },
+                    } as AgChartOptions);
+                    return zoomTo(1);
+                };
+                const shown = await createChart(true);
+                await clickLegendItem(chart, 1);
+                const toggled = await zoomTo(1);
+                expect([...toggled].some(([key, { x }]) => Math.abs(x - (shown.get(key)?.x ?? x)) > 1e-3)).toBe(true);
+                chart.destroy();
+                expectSamePositions(toggled, await createChart(false));
+            });
+
+            it('places labels the same whether the zoom steps or jumps to a zoom outside the hysteresis bands', async () => {
+                const stepped = await renderZoomed([1.2, 1.6, 2.4, 3]);
+                chart.destroy();
+                const jumped = await renderZoomed([3]);
+                expectSamePositions(jumped[0], stepped.at(-1)!);
+            });
         });
 
         describe('itemStyler font size', () => {
