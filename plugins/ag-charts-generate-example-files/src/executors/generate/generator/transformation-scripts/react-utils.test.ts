@@ -354,6 +354,16 @@ describe('convertFunctionalTemplate', () => {
             );
         });
 
+        it('converts tags with a > inside a quoted attribute value', () => {
+            const converted = convertFunctionalTemplate(
+                `<select onchange="setLimit(this.value > 10)" data-x='a>b'><option value="5">5</option><option title="x > y" value="20" selected>20</option></select>`
+            );
+
+            expect(converted).toBe(
+                `<select onChange={(event) => setLimit(event.currentTarget.value > 10)} data-x='a>b' defaultValue="20"><option value="5">5</option><option title="x > y" value="20">20</option></select>`
+            );
+        });
+
         it('does not mistake selected inside another attribute value', () => {
             const template = '<select><option value="a" title="not selected" data-selected="1">A</option></select>';
 
