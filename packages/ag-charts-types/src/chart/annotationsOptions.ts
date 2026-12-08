@@ -10,7 +10,7 @@ import type {
 } from '../series/cartesian/commonOptions';
 import type { ToolbarButton, ToolbarSwitch } from './buttonOptions';
 import type { AgNumericValue } from './dataValues';
-import type { CssColor, PixelSize } from './types';
+import type { CssColor, Opacity, PixelSize } from './types';
 
 // *********
 // * Theme *
@@ -88,6 +88,12 @@ export interface AgFibonacciAnnotationStyles extends AgLineAnnotationStyles {
     label?: TextOptions;
     /** Whether to show the fills between the Fibonacci range lines. */
     showFill?: boolean;
+    /**
+     * The opacity of the fills between the Fibonacci range lines.
+     *
+     * Default: `0.15`
+     */
+    fillOpacity?: Opacity;
     /** Whether the Fibonacci range lines are multicoloured. */
     isMultiColor?: boolean;
     /** The colours to cycle through for the strokes of the Fibonacci lines. */

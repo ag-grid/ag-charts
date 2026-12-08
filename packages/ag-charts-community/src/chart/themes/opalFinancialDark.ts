@@ -10,12 +10,14 @@ import type { ThemeParamDefaults } from './chartTheme';
 import { OpalDark } from './opalDark';
 import { withCommonOverrides } from './opalThemeOverrides';
 
-// The shared annotation shading defaults are too faint on this theme's black background.
+// The shared annotation shading and Fibonacci fill defaults are too faint on this theme's black background.
 const ANNOTATION_SHADING_OPACITY = 0.25;
+const FIBONACCI_FILL_OPACITY = 0.3;
 
 const shaded = () => ({ fillOpacity: ANNOTATION_SHADING_OPACITY });
 const withAxisShading = () => ({ axisShading: shaded() });
 const withBackground = () => ({ ...withAxisShading(), background: shaded() });
+const fibonacci = () => ({ ...withAxisShading(), fillOpacity: FIBONACCI_FILL_OPACITY });
 
 // Covers every annotation type whose theme includes the shared `axes.axisShading` fragment.
 function financialDarkAnnotationShadingOverrides(): WithThemeParams<AgAnnotationsThemeableOptions> {
@@ -23,8 +25,8 @@ function financialDarkAnnotationShadingOverrides(): WithThemeParams<AgAnnotation
         line: withAxisShading(),
         'disjoint-channel': withBackground(),
         'parallel-channel': withBackground(),
-        'fibonacci-retracement': withAxisShading(),
-        'fibonacci-retracement-trend-based': withAxisShading(),
+        'fibonacci-retracement': fibonacci(),
+        'fibonacci-retracement-trend-based': fibonacci(),
         callout: { ...withAxisShading(), ...shaded() },
         comment: withAxisShading(),
         note: withAxisShading(),
