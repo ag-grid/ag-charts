@@ -17,6 +17,8 @@ export class AxisWidget extends NativeWidget {
 
     constructor() {
         super(createElement('div'));
+        // The element spans the whole axis, which can lie over the series area; let hover reach the series.
+        this.setPointerEvents('none');
     }
 
     protected override onChildRemoved(child: Widget): void {
@@ -58,11 +60,13 @@ export class AxisWidget extends NativeWidget {
             // Ticks are ordered along the axis, which does not mirror in RTL.
             this.interactions.tickButtons.mirrorHorizontalKeysInRtl = false;
             this.addChild(this.interactions.tickButtons);
+            this.setPointerEvents(undefined);
         }
         return this.interactions;
     }
 
     releaseInteractions(): void {
+        this.setPointerEvents('none');
         this.interactions?.tickButtons.destroy();
         this.htmlListener?.clear(this);
         this.internalListener?.clear();
