@@ -487,12 +487,18 @@ describe('MapShapeSeries', () => {
                 expectSamePositions(updated, fresh);
             });
 
-            it('places labels the same whether the zoom steps or jumps to a zoom outside the hysteresis bands', async () => {
-                const stepped = await renderZoomed([1.2, 1.6, 2.4, 3]);
-                chart.destroy();
-                const jumped = await renderZoomed([3]);
-                expectSamePositions(jumped[0], stepped.at(-1)!);
-            });
+            it.each([1.95, 2.1, 3])(
+                'places labels the same at zoom %s whether it is reached zooming in, zooming out or in one jump',
+                async (zoom) => {
+                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom])).at(-1)!;
+                    chart.destroy();
+                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom])).at(-1)!;
+                    chart.destroy();
+                    const [jumped] = await renderZoomed([zoom]);
+                    expectSamePositions(zoomedIn, jumped);
+                    expectSamePositions(zoomedOut, jumped);
+                }
+            );
         });
 
         describe('itemStyler font size', () => {

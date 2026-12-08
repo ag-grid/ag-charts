@@ -190,20 +190,11 @@ interface LabelPlacement {
     readonly shift: Position;
 }
 
-/** How far past its bounds the zoom may stray before a level gives way, so a zoom resting on a doubling holds still. */
-const ZOOM_LEVEL_HYSTERESIS = 0.1;
 /** Searches per level for a label that does not fit at the level's lowest scale, each a quarter-doubling higher. */
 const ZOOM_LEVEL_STEPS = 4;
 
-function zoomLevelOf(zoom: number, current: number | undefined) {
-    if (
-        current != null &&
-        zoom >= 2 ** current / (1 + ZOOM_LEVEL_HYSTERESIS) &&
-        zoom < 2 ** (current + 1) * (1 + ZOOM_LEVEL_HYSTERESIS)
-    ) {
-        return current;
-    }
-    // The epsilon keeps an exact doubling from rounding into the level below.
+/** The epsilon keeps an exact doubling from rounding into the level below. */
+function zoomLevelOf(zoom: number) {
     return Math.max(0, Math.floor(Math.log2(zoom) + 1e-9));
 }
 
@@ -213,10 +204,9 @@ function zoomLevelStep(level: number, zoom: number) {
     return Math.min(ZOOM_LEVEL_STEPS - 1, Math.max(0, step));
 }
 
-/** The zoom a level's `step` searches at; the first is the lowest zoom the level holds, so every fit after it has room. */
+/** The zoom a level's `step` searches at; the first is the level's lowest zoom, so every fit after it has room. */
 function zoomLevelSearchZoom(level: number, step: number) {
-    if (step > 0) return 2 ** (level + step / ZOOM_LEVEL_STEPS);
-    return level === 0 ? 1 : 2 ** level / (1 + ZOOM_LEVEL_HYSTERESIS);
+    return 2 ** (level + step / ZOOM_LEVEL_STEPS);
 }
 
 /** The room `region` offers text centred at `(shiftX, shiftY)` from its anchor, kept symmetric so the fit cannot move it. */
@@ -557,7 +547,7 @@ export class MapShapeSeries
             objectsEqual(cached.fit.font, fit.font) &&
             cached.inset.x === inset.x &&
             cached.inset.y === inset.y;
-        const level = zoomLevelOf(zoom, sameInputs ? cached?.level : undefined);
+        const level = zoomLevelOf(zoom);
         if (!sameInputs || cached?.level !== level) {
             cached = { level, restX, restY, fit, inset, step: -1, placement: undefined };
             labelLayout.zoomLevel = cached;
