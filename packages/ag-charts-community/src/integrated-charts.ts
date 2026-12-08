@@ -1,10 +1,10 @@
 import { deepClone, deepFreeze, isObject } from 'ag-charts-core';
 import type {
     AgChartInstance,
-    AgChartTheme,
     AgChartThemeName,
     AgIntegratedChartView,
     AgIntegratedSeries,
+    AgIntegratedTheme,
     AgNumericValue,
     AgThemeCatalogue,
     AgThemeData,
@@ -15,15 +15,13 @@ import { AgChartInstanceProxy } from './chart/chartProxy';
 import { getChartTheme, themes as stockThemes } from './chart/mapping/themes';
 import { ChartTheme } from './chart/themes/chartTheme';
 
-const STOCK_THEME_NAMES = Object.freeze(Object.keys(stockThemes)) as readonly AgChartThemeName[];
-
 let publicParamNames: string[] | undefined;
 const themeDataCache = new WeakMap<ChartTheme, AgThemeData>();
 
 function stockBaseTheme(theme: unknown): AgChartThemeName {
     let current = theme;
     while (isObject(current)) {
-        current = (current as AgChartTheme).baseTheme;
+        current = (current as AgIntegratedTheme).baseTheme;
     }
     return typeof current === 'string' && current in stockThemes ? (current as AgChartThemeName) : 'ag-default';
 }
@@ -56,9 +54,9 @@ function toThemeData(theme: ChartTheme, baseTheme: AgChartThemeName): AgThemeDat
     );
 }
 
-// Plain objects rather than `export * as` namespaces, so bundlers drop them when Integrated Charts is unused.
+// Initialised inside the literal, so bundlers drop the stock themes when Integrated Charts is unused.
 export const integratedThemes: AgThemeCatalogue = {
-    names: STOCK_THEME_NAMES,
+    names: Object.freeze(Object.keys(stockThemes)) as readonly AgChartThemeName[],
     get(theme) {
         const chartTheme = getChartTheme(theme);
         let data = themeDataCache.get(chartTheme);

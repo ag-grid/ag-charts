@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgChartTheme } from 'ag-charts-types';
+import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import { clickLegendItem, createChart, setupMockCanvas, setupMockConsole } from './chart/test/utils';
 import { AgChartsCommunityModule } from './module-bundles/integrated';
@@ -63,10 +63,10 @@ describe('Integrated Charts contract', () => {
 
         it('resolves a nested baseTheme chain to its stock theme and first palette', () => {
             const fills = ['#111111', '#222222'];
-            const inner: AgChartTheme = { baseTheme: 'ag-vivid-dark', palette: { fills, strokes: fills } };
-            const outer = { baseTheme: inner, params: { fontSize: 15 } } as unknown as AgChartTheme;
-
-            const data = themes.get(outer);
+            const data = themes.get({
+                baseTheme: { baseTheme: 'ag-vivid-dark', palette: { fills, strokes: fills } },
+                params: { fontSize: 15 },
+            });
             expect(data.baseTheme).toBe('ag-vivid-dark');
             expect(data.isDark).toBe(true);
             expect(data.palette.fills).toEqual(fills);

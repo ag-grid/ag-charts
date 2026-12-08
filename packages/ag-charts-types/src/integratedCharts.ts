@@ -29,11 +29,16 @@ export interface IntegratedModule {
     isEnterprise: boolean;
 }
 
+/** A custom theme whose `baseTheme` may itself be a custom theme. */
+export interface AgIntegratedTheme extends Omit<AgChartTheme<unknown, unknown>, 'baseTheme'> {
+    baseTheme?: AgChartThemeName | AgIntegratedTheme;
+}
+
 export interface AgThemeCatalogue {
     /** Every stock theme name. */
     readonly names: readonly AgChartThemeName[];
-    /** A stock theme name or a custom theme (including nested `baseTheme` chains), as frozen plain data. */
-    get(theme?: AgChartThemeName | AgChartTheme<unknown, unknown>): AgThemeData;
+    /** A stock theme name or a custom theme, as frozen plain data. */
+    get(theme?: AgChartThemeName | AgIntegratedTheme): AgThemeData;
 }
 
 export type AgThemeDataPalette = Required<AgChartThemePalette> & {
