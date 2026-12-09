@@ -4,10 +4,16 @@ import { createElement } from './domElements';
 import { getIconClassNames } from './domUtil';
 
 /**
- * A built-in icon by name, or a user-supplied image or font character. A masked image or a font character takes the
- * surrounding text colour, like a built-in icon; an image with `mask: false` keeps its own colours.
+ * A decorative, `aria-hidden` icon: a built-in by name, or a user-supplied image or font character. A masked image or
+ * a font character takes the surrounding text colour, like a built-in icon; an image with `mask: false` keeps its own.
  */
 export function createIconElement(icon: IconSource): HTMLSpanElement | HTMLImageElement {
+    const elem = buildIconElement(icon);
+    setAttribute(elem, 'aria-hidden', true);
+    return elem;
+}
+
+function buildIconElement(icon: IconSource): HTMLSpanElement | HTMLImageElement {
     if (typeof icon === 'string') return createElement('span', getIconClassNames(icon));
     if (icon.type === 'font') return createFontIconElement(icon);
 
@@ -15,6 +21,7 @@ export function createIconElement(icon: IconSource): HTMLSpanElement | HTMLImage
     if (icon.mask === false) {
         const img = createElement('img', 'ag-charts-icon-image');
         img.src = src;
+        img.alt = '';
         return img;
     }
 
@@ -26,7 +33,6 @@ export function createIconElement(icon: IconSource): HTMLSpanElement | HTMLImage
 function createFontIconElement({ content, family, weight, color }: FontIcon): HTMLSpanElement {
     const span = createElement('span', 'ag-charts-icon-font');
     span.textContent = content;
-    setAttribute(span, 'aria-hidden', true);
     if (family != null) span.style.fontFamily = family;
     if (weight != null) span.style.fontWeight = String(weight);
     if (color != null) span.style.color = color;

@@ -90,8 +90,13 @@ describe('ToolbarButtonWidget', () => {
         expect(elem.children[0]).not.toBe(icon);
     });
 
-    it('hides a font icon character from assistive technology', () => {
-        const { elem } = createButton({ icon: { type: 'font', content: 'X' } });
+    it.each([
+        ['a built-in', 'reset'],
+        ['a masked image', { type: 'image', svg: '<svg/>' }],
+        ['an unmasked image', { type: 'image', url: 'icon.png', mask: false }],
+        ['a font', { type: 'font', content: 'X' }],
+    ] as const)('hides %s icon from assistive technology', (_, icon) => {
+        const { elem } = createButton({ icon });
         expect(elem.children[0].getAttribute('aria-hidden')).toBe('true');
     });
 
