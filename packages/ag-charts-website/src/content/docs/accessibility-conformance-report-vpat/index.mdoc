@@ -15,37 +15,43 @@ AG Charts Accessibility Conformance Report, International Edition, based on VPAT
 | **Report Date**               | 9 December 2026                                                                                                                                                                                                                                                                                                                          |
 | **Product Description**       | A JavaScript charting library, embedded by developers in their own web applications, with wrappers for React, Angular and Vue. Charts are drawn to an HTML canvas, and an accessible DOM layer mirrors each interactive element with ARIA roles, names and states.                                                                       |
 | **Contact Information**       | AG Charts Community: report accessibility issues on the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}.{% br /%}AG Charts Enterprise: contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}. |
-| **Notes**                     | This report covers the charting library only, rated with the settings listed under [Evaluated Configuration](#config). Criteria covering whole pages are the host application's responsibility. See [Notes](#notes).                                                                                                                     |
+| **Notes**                     | This report covers the charting library, rated with the settings listed under [Evaluated Configuration](#config). Criteria covering whole pages are the host application's responsibility. See [Notes](#notes).                                                                                                                          |
 | **Evaluation Methods Used**   | Manual testing in Chrome, Safari and Firefox between 29 October and 8 December 2026, with the keyboard and the NVDA, JAWS, Windows Narrator and VoiceOver screen readers, accessibility tree inspection, contrast, zoom, reflow and text-spacing checks, and automated axe-core checks. See [Evaluation Methods](#methods).              |
 
 {% /reportTable %}
 
 ## Results by Standard {% #summary %}
 
+How many criteria in this report have each rating, for each standard. Section 508 and EN 301 549 incorporate different versions of WCAG, so each is counted against its own version. A dash means none.
+
 {% reportTable label="Results by Standard" %}
 
-| Standard {% width="30%" %}                     | Supports {% width="14%" %} | Partially Supports {% width="14%" %} | Does Not Support {% width="14%" %} | Not Applicable {% width="14%" %} | Total {% width="14%" %} |
-| ---------------------------------------------- | -------------------------: | -----------------------------------: | ---------------------------------: | -------------------------------: | ----------------------: |
-| [WCAG 2.2 Level A](#wcag-a)                    |                         19 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               13 |                      32 |
-| [WCAG 2.2 Level AA](#wcag-aa)                  |                         14 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               10 |                      24 |
-| [WCAG 2.2 Level AAA](#wcag-aaa)                |                         13 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      31 |
-| [Section 508: WCAG 2.0 A and AA](#wcag)        |                         20 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      38 |
-| [Section 508: Chapters 3, 5 and 6](#s508)      |                         25 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               10 |                      35 |
-| [EN 301 549: WCAG 2.1 A and AA](#wcag)         |                         30 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               20 |                      50 |
-| [EN 301 549: Clauses 5, 9.6, 11 and 12](#en)   |                          7 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               15 |                      22 |
-| [EN 301 549: Chapter 4 (informative)](#en-ch4) |                         10 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                                1 |                      11 |
+| Standard {% width="30%" %}                                                           | Supports {% width="14%" %} | Partially Supports {% width="14%" %} | Does Not Support {% width="14%" %} | Not Applicable {% width="14%" %} | Total {% width="14%" %} |
+| ------------------------------------------------------------------------------------ | -------------------------: | -----------------------------------: | ---------------------------------: | -------------------------------: | ----------------------: |
+| [WCAG 2.2 Level A](#wcag-a)                                                          |                         19 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               13 |                      32 |
+| [WCAG 2.2 Level AA](#wcag-aa)                                                        |                         14 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               10 |                      24 |
+| [WCAG 2.2 Level AAA](#wcag-aaa)                                                      |                         13 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      31 |
+| [Section 508: WCAG 2.0 A and AA](#wcag)                                              |                         20 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      38 |
+| [Section 508: Chapters 3, 5 and 6](#s508)                                            |                         25 |                                    1 |             {% dash %}0{% /dash %} |                                9 |                      35 |
+| [EN 301 549: WCAG 2.1 A and AA](#wcag)                                               |                         30 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               20 |                      50 |
+| [EN 301 549: Clauses 5, 9.6, 11 and 12](#en)                                         |                          7 |                                    2 |             {% dash %}0{% /dash %} |                               13 |                      22 |
+| [EN 301 549: Chapter 4 (informative)](#en-ch4-functional-performance-statements-fps) |                         10 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                                1 |                      11 |
 
 {% /reportTable %}
+
+- No criterion is rated Does Not Support.
+- Rows that refer to another table, such as [Section 508 501.1](#s508-501-1) and [EN 301 549 9.1](#en-9-1), are not counted again.
 
 ## Notes {% #notes %}
 
 - **What the ratings cover.** AG Charts is embedded in a host application, so criteria covering whole pages (page title, page language, bypass blocks, consistent navigation, authentication) are the host application's responsibility and are reported as Not Applicable. Where the host application is responsible for part of a criterion, the remark says what it needs to do.
 - **Configuration.** AG Charts is a library, so conformance also depends on how a developer configures it. The ratings are for the documented settings listed under [Evaluated Configuration](#config). A criterion is rated Supports when those settings meet it, or when the library gives a developer a documented way to meet it.
-- **Scope.** This report covers the charting library only. It excludes the AG Charts documentation website, AG Grid and AG Grid Integrated Charts.
+- **Scope.** This report covers the charting library, and a sample of the AG Charts documentation website for the documentation criteria (Section 508 602.3 and EN 301 549 12.1.2 and 12.2.4). It excludes AG Grid and AG Grid Integrated Charts.
 - **Reading the remarks.** A remark starts with what the library does, followed by labelled points:
     - **Configuration:** the theme or option the rating depends on.
     - **Default:** what differs with the default themes or settings, and the option that closes the gap.
     - **Application:** what the host application needs to do.
+    - **Exception:** a part that doesn't meet the criterion, and its effect on users.
     - **Note:** other context.
 
 ## Evaluated Configuration {% #config %}
@@ -75,6 +81,7 @@ Apart from 1.4.8 and 2.5.5, these criteria are not met with the default themes a
 - Reduced motion: emulated in the browser, with `animation.enabled: false` set when the `prefers-reduced-motion: reduce` media query matches.
 - Review of the AG Charts source code and default themes.
 - Automated axe-core accessibility checks, run as part of the AG Charts test suite.
+- Documentation: the five Accessibility pages of the AG Charts documentation website (Overview, Keyboard Navigation, Opal Theme, Screen Readers and Conformance Report), checked on 9 December 2026 with axe-core, a focus visibility check on each focusable element, reflow at 320 CSS pixels and the WCAG text spacing settings. The live chart examples in the pages are the charts themselves and are covered by the rest of this report. The support system was not evaluated.
 
 ## Applicable Standards and Guidelines {% #standards %}
 
@@ -219,7 +226,7 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 ## Revised Section 508 Report {% #s508 %}
 
-### Chapter 3: Functional Performance Criteria (FPC)
+### Chapter 3: Functional Performance Criteria (FPC) {% #s508-ch3-functional-performance-criteria-fpc %}
 
 {% reportTable label="Section 508 Chapter 3: Functional Performance Criteria (FPC)" %}
 
@@ -237,11 +244,11 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 {% /reportTable %}
 
-### Chapter 4: Hardware
+### Chapter 4: Hardware {% #s508-ch4-hardware %}
 
 Not Applicable. AG Charts is a software library.
 
-### Chapter 5: Software
+### Chapter 5: Software {% #s508-ch5-software %}
 
 The 501.1 exemption from 502 and 503 applies only to web applications that have no access to platform accessibility services, which include the DOM. AG Charts exposes its accessibility information through the DOM, so 502 and 503 are reported below.
 
@@ -274,24 +281,24 @@ The 501.1 exemption from 502 and 503 applies only to web applications that have 
 
 {% /reportTable %}
 
-### Chapter 6: Support Documentation and Services
+### Chapter 6: Support Documentation and Services {% #s508-ch6-support-documentation-and-services %}
 
 {% reportTable label="Section 508 Chapter 6: Support Documentation and Services" %}
 
-| Criteria {% width="24%" %}                                                             | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **601.1** Scope {% #s508-601-1 %}                                                      | {% conformanceLevel level="See remarks" /%}    | See the WCAG 2.2 Report.                                                                                                                                                                                                                    |
-| **602.2** Accessibility and Compatibility Features {% #s508-602-2 %}                   | {% conformanceLevel level="Supports" /%}       | The Accessibility documentation describes keyboard navigation, the Opal themes' pattern fills and marker shapes, screen-reader support, and the host application's responsibility for announcing data changes and honouring reduced motion. |
-| **602.3** Electronic Support Documentation {% #s508-602-3 %}                           | {% conformanceLevel level="Not Applicable" /%} | The AG Charts documentation website is outside the scope of this report.                                                                                                                                                                    |
-| **602.4** Alternate Formats for Non-Electronic Support Documentation {% #s508-602-4 %} | {% conformanceLevel level="Not Applicable" /%} | All documentation is electronic.                                                                                                                                                                                                            |
-| **603.2** Information on Accessibility and Compatibility Features {% #s508-603-2 %}    | {% conformanceLevel level="Supports" /%}       | The Accessibility documentation describes what the host application must provide, including announcing data changes and honouring the reduced-motion preference.                                                                            |
-| **603.3** Accommodation of Communication Needs {% #s508-603-3 %}                       | {% conformanceLevel level="Not Applicable" /%} | AG Charts is embedded in a host application, which provides support services to its end users.                                                                                                                                              |
+| Criteria {% width="24%" %}                                                             | Conformance Level {% width="18%" %}                | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **601.1** Scope {% #s508-601-1 %}                                                      | {% conformanceLevel level="See remarks" /%}        | See the WCAG 2.2 Report.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **602.2** Accessibility and Compatibility Features {% #s508-602-2 %}                   | {% conformanceLevel level="Supports" /%}           | The Accessibility documentation describes keyboard navigation, the Opal themes' pattern fills and marker shapes, screen-reader support, and the host application's responsibility for announcing data changes and honouring reduced motion.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **602.3** Electronic Support Documentation {% #s508-602-3 %}                           | {% conformanceLevel level="Partially Supports" /%} | A sample of documentation pages was checked against WCAG 2.1 Level A and AA (see [Evaluation Methods](#methods)). The pages reflow at 320 pixels without sideways scrolling and keep their content with the text spacing settings.{% br /%}**Exception:** Contrast: the What's New link in the side navigation (2.33:1), the search shortcut hint (4.04:1), the footer text (3.98:1) and the type labels in API reference entries (3.57:1) are below 4.5:1, so users with low vision may not be able to read them.{% br /%}**Exception:** Focus: the dark mode button shows no focus indicator, so keyboard users can't see where focus is.{% br /%}**Exception:** Names, roles and states: the Products menu doesn't expose whether it's expanded, the search button's name doesn't include its visible text, the search field's accessible name is "Press escape to close." and the search panel isn't exposed as a dialogue, so assistive technology gets the wrong name, role or state for them.{% br /%}**Exception:** Search: closing the search with Escape doesn't return focus to the search button, so keyboard users lose their place. |
+| **602.4** Alternate Formats for Non-Electronic Support Documentation {% #s508-602-4 %} | {% conformanceLevel level="Not Applicable" /%}     | All documentation is electronic.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **603.2** Information on Accessibility and Compatibility Features {% #s508-603-2 %}    | {% conformanceLevel level="Supports" /%}           | The Accessibility documentation describes what the host application must provide, including announcing data changes and honouring the reduced-motion preference.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **603.3** Accommodation of Communication Needs {% #s508-603-3 %}                       | {% conformanceLevel level="Not Applicable" /%}     | AG Charts is embedded in a host application, which provides support services to its end users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 {% /reportTable %}
 
 ## EN 301 549 Report {% #en %}
 
-### Chapter 4: Functional Performance Statements (FPS) {% #en-ch4 %}
+### Chapter 4: Functional Performance Statements (FPS) {% #en-ch4-functional-performance-statements-fps %}
 
 Informative. EN 301 549 Annex C (C.4) says clause 4 contains no requirements that need testing. These rows summarise the results by type of user and point to the matching Section 508 functional performance criteria.
 
@@ -313,7 +320,7 @@ Informative. EN 301 549 Annex C (C.4) says clause 4 contains no requirements tha
 
 {% /reportTable %}
 
-### Chapter 5: Generic Requirements
+### Chapter 5: Generic Requirements {% #en-ch5-generic-requirements %}
 
 {% reportTable label="EN 301 549 Chapter 5: Generic Requirements" %}
 
@@ -333,19 +340,19 @@ Informative. EN 301 549 Annex C (C.4) says clause 4 contains no requirements tha
 
 {% /reportTable %}
 
-### Chapter 6: ICT with Two-Way Voice Communication
+### Chapter 6: ICT with Two-Way Voice Communication {% #en-ch6-ict-with-two-way-voice-communication %}
 
 Not Applicable.
 
-### Chapter 7: ICT with Video Capabilities
+### Chapter 7: ICT with Video Capabilities {% #en-ch7-ict-with-video-capabilities %}
 
 Not Applicable.
 
-### Chapter 8: Hardware
+### Chapter 8: Hardware {% #en-ch8-hardware %}
 
 Not Applicable.
 
-### Chapter 9: Web
+### Chapter 9: Web {% #en-ch9-web %}
 
 {% reportTable label="EN 301 549 Chapter 9: Web" %}
 
@@ -357,11 +364,11 @@ Not Applicable.
 
 {% /reportTable %}
 
-### Chapter 10: Non-Web Documents
+### Chapter 10: Non-Web Documents {% #en-ch10-non-web-documents %}
 
 Not Applicable. Exported chart images are not documents and carry no accessibility information. The host application must provide a text alternative for them.
 
-### Chapter 11: Software
+### Chapter 11: Software {% #en-ch11-software %}
 
 {% reportTable label="EN 301 549 Chapter 11: Software" %}
 
@@ -376,26 +383,34 @@ Not Applicable. Exported chart images are not documents and carry no accessibili
 
 {% /reportTable %}
 
-### Chapter 12: Documentation and Support Services
+### Chapter 12: Documentation and Support Services {% #en-ch12-documentation-and-support-services %}
 
 {% reportTable label="EN 301 549 Chapter 12: Documentation and Support Services" %}
 
-| Criteria {% width="24%" %}                                                          | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                               |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| **12.1.1** Accessibility and compatibility features {% #en-12-1-1 %}                | {% conformanceLevel level="Supports" /%}       | As Section 508 [602.2](#s508-602-2).                                     |
-| **12.1.2** Accessible documentation {% #en-12-1-2 %}                                | {% conformanceLevel level="Not Applicable" /%} | The AG Charts documentation website is outside the scope of this report. |
-| **12.2.2** Information on accessibility and compatibility features {% #en-12-2-2 %} | {% conformanceLevel level="Supports" /%}       | As Section 508 [603.2](#s508-603-2).                                     |
-| **12.2.3** Effective communication {% #en-12-2-3 %}                                 | {% conformanceLevel level="Not Applicable" /%} | As Section 508 [603.3](#s508-603-3).                                     |
-| **12.2.4** Accessible documentation {% #en-12-2-4 %}                                | {% conformanceLevel level="Not Applicable" /%} | The AG Charts documentation website is outside the scope of this report. |
+| Criteria {% width="24%" %}                                                          | Conformance Level {% width="18%" %}                | Remarks and Explanations {% width="58%" %} |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
+| **12.1.1** Accessibility and compatibility features {% #en-12-1-1 %}                | {% conformanceLevel level="Supports" /%}           | As Section 508 [602.2](#s508-602-2).       |
+| **12.1.2** Accessible documentation {% #en-12-1-2 %}                                | {% conformanceLevel level="Partially Supports" /%} | As Section 508 [602.3](#s508-602-3).       |
+| **12.2.2** Information on accessibility and compatibility features {% #en-12-2-2 %} | {% conformanceLevel level="Supports" /%}           | As Section 508 [603.2](#s508-603-2).       |
+| **12.2.3** Effective communication {% #en-12-2-3 %}                                 | {% conformanceLevel level="Not Applicable" /%}     | As Section 508 [603.3](#s508-603-3).       |
+| **12.2.4** Accessible documentation {% #en-12-2-4 %}                                | {% conformanceLevel level="Partially Supports" /%} | As Section 508 [602.3](#s508-602-3).       |
 
 {% /reportTable %}
 
-### Chapter 13: ICT Providing Relay or Emergency Service Access
+### Chapter 13: ICT Providing Relay or Emergency Service Access {% #en-ch13-ict-providing-relay-or-emergency-service-access %}
 
 Not Applicable.
 
-## Legal Disclaimer {% #legal %}
+## Legal Disclaimer (AG Charts) {% #legal %}
 
-This Accessibility Conformance Report is provided for informational purposes only and reflects the product's accessibility as of the report date, based on the evaluation methods described above. A rating of "Supports" means the criterion was met by testing. It does not mean that every possible use case works. The report does not constitute a warranty, guarantee or representation that the product is free from accessibility barriers or that it meets any particular legal requirement. The evaluation covers only the product version stated. It excludes the conformance of the AG Charts documentation website itself, support portals and customer-authored content, and accessibility may differ in other versions, configurations or third-party content and integrations. Conformance of applications built using the product depends on how the product is configured and implemented by the customer. Information in this report is subject to change without notice. For questions, or to report an accessibility issue, AG Charts Community users should use the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}. AG Charts Enterprise users should contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}.
+This Accessibility Conformance Report is provided for informational purposes only and reflects the product's accessibility as of the report date, based on the evaluation methods described above.
+
+A rating of "Supports" means the criterion was met by testing, in some cases with the documented configuration. It does not mean that every possible use case works. The report does not constitute a warranty, guarantee or representation that the product is free from accessibility barriers or that it meets any particular legal requirement.
+
+The evaluation covers only the product version stated. It excludes customer-authored content, and accessibility may differ in other versions, configurations or third-party content and integrations.
+
+Conformance of applications built using the product depends on how the product is configured and implemented by the customer. Information in this report is subject to change without notice.
+
+For questions, or to report an accessibility issue, AG Charts Community users should use the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}. AG Charts Enterprise users should contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}.
 
 VPAT® is a registered trademark of the Information Technology Industry Council (ITI), as is "Voluntary Product Accessibility Template."
