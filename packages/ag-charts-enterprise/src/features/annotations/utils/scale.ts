@@ -2,7 +2,7 @@ import { isDate, isNumericValue, isString } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
 type ValueType = AgNumericValue | string | Date | undefined;
-export type GroupingValueType = { value: ValueType; groupPercentage: number };
+type GroupingValueType = { value: ValueType; groupPercentage: number };
 export type PointType = ValueType | GroupingValueType;
 
 export function getGrouping(d: PointType | undefined): GroupingValueType {

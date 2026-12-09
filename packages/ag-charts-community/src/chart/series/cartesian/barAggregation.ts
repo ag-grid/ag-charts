@@ -28,7 +28,7 @@ export interface BarSeriesDataAggregationFilter {
     stale?: boolean;
 }
 
-export interface PartialBarAggregationResult {
+interface PartialBarAggregationResult {
     /** Levels computed immediately (includes the target level) */
     immediate: BarSeriesDataAggregationFilter[];
     /** Function to compute remaining coarser levels, or undefined if all levels computed */

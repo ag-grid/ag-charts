@@ -84,7 +84,7 @@ const {
     getLabelStyles,
 } = _ModuleSupport;
 
-export interface MapShapeNodeLabelDatum {
+interface MapShapeNodeLabelDatum {
     readonly x: number;
     readonly y: number;
     readonly text: NormalisedTextOrSegments;

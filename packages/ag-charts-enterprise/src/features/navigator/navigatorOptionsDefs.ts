@@ -61,7 +61,7 @@ import { RangeAreaSeriesModule } from '../../series/range-area/rangeAreaModule';
 import { RangeBarSeriesModule } from '../../series/range-bar/rangeBarModule';
 import { WaterfallSeriesModule } from '../../series/waterfall/waterfallModule';
 
-export const navigatorHandleOptionsDef: OptionsDefs<AgNavigatorHandleOptions> = {
+const navigatorHandleOptionsDef: OptionsDefs<AgNavigatorHandleOptions> = {
     width: positiveNumber,
     height: positiveNumber,
     grip: boolean,

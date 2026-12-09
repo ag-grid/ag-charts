@@ -83,7 +83,7 @@ interface RadialSectorSeries<D extends BaseNodeDatum> {
     getCandidateStateString(datumIndex: number | undefined): SelectionStateString | undefined;
 }
 
-export function makeStylerParams(
+function makeStylerParams(
     series: RadialSectorSeries<BaseNodeDatum>,
     highlightStateEnum: _ModuleSupport.HighlightState | undefined,
     selectionStateEnum: _ModuleSupport.SelectionState | undefined,
@@ -160,7 +160,7 @@ export function getStyle(
     };
 }
 
-export function makeItemStylerParams<D extends BaseNodeDatum, S extends RadialSectorSeries<D>>(
+function makeItemStylerParams<D extends BaseNodeDatum, S extends RadialSectorSeries<D>>(
     series: S,
     nodeDatum: D,
     isHighlight: boolean,

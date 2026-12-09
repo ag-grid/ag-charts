@@ -30,7 +30,7 @@ export interface NetworkDatum<NetworkVertex, TNetworkEdge> extends _ModuleSuppor
     vertex: Vertex<NetworkVertex, TNetworkEdge>;
 }
 
-export interface NetworkSeriesContextNodeData<NetworkVertex, TNetworkEdge> extends _ModuleSupport.SeriesNodeDataContext<
+interface NetworkSeriesContextNodeData<NetworkVertex, TNetworkEdge> extends _ModuleSupport.SeriesNodeDataContext<
     NetworkDatum<NetworkVertex, TNetworkEdge>
 > {
     linkData: NetworkLinkDatum<NetworkVertex, TNetworkEdge>[];

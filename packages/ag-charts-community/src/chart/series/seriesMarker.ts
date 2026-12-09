@@ -7,7 +7,7 @@ export function markerDiameter(marker: { size: number; strokeWidth: number }): n
 }
 
 /** Highlight/selection styles carry an extra `opacity` field via HighlightOptions's StyleMixins. */
-export type MergeMarkerStyleSource = NormalisedSeriesMarkerStyle & { opacity?: number };
+type MergeMarkerStyleSource = NormalisedSeriesMarkerStyle & { opacity?: number };
 type MergeMarkerStyleResult = NormalisedSeriesMarkerStyle & { size: number; opacity?: number };
 
 /** Specialised mergeDefaults: left-most non-undefined wins, no recursion (no source holds plain objects). */
