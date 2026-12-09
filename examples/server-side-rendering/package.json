@@ -8,7 +8,7 @@
     "server": "tsx examples/03-express-server.ts"
   },
   "dependencies": {
-    "ag-charts-server-side": "15.0.0-beta.20261209.1218",
+    "ag-charts-server-side": "15.0.0-beta.20261209.1340",
     "express": "^5.2.1"
   },
   "devDependencies": {

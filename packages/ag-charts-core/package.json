@@ -1,6 +1,6 @@
 {
   "name": "ag-charts-core",
-  "version": "15.0.0-beta.20261209.1218",
+  "version": "15.0.0-beta.20261209.1340",
   "description": "Advanced Charting / Charts supporting Javascript / Typescript / React / Angular / Vue",
   "sideEffects": [
     "*.css",
@@ -53,7 +53,7 @@
   ],
   "homepage": "https://www.ag-grid.com/charts/",
   "dependencies": {
-    "ag-charts-types": "15.0.0-beta.20261209.1218"
+    "ag-charts-types": "15.0.0-beta.20261209.1340"
   },
   "devDependencies": {
     "vitest": "2.1.9"
