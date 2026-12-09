@@ -61,6 +61,7 @@ describe('PopoverWidget', () => {
             expect(panel.getElement().isConnected).toBe(false);
             expect(popover.getElement().children).toHaveLength(0);
             expect(child.getElement().parentElement).toBeNull();
+            expect(child.parent).toBeUndefined();
             expect(destroyed).toBe(false);
         });
 

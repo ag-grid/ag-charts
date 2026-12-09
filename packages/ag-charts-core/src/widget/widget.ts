@@ -25,6 +25,12 @@ interface IWidget<TElement extends HTMLElement> {
 
 export type BeforeWidget<T extends IWidget<HTMLElement>> = T & { domIndex: number };
 
+enum WidgetLifetime {
+    LIVE,
+    DESTROYING,
+    DESTROYED,
+}
+
 abstract class WidgetBounds<TElement extends HTMLElement> {
     protected elemContainer?: HTMLDivElement;
     // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes.
@@ -93,6 +99,7 @@ export abstract class Widget<
     protected htmlListener?: WidgetListenerHTML;
     protected internalListener?: WidgetListenerInternal;
     private canvasOrigin?: CanvasOrigin;
+    private lifetime = WidgetLifetime.LIVE;
     public destroyListener?: () => void; // Temporary fix for RTI-2977
 
     protected abstract destructor(): void;
@@ -150,17 +157,18 @@ export abstract class Widget<
         return this.elem.offsetHeight;
     }
 
-    public readonly destroy = (() => {
-        let isDestroying = false;
-        return () => {
-            if (isDestroying) {
-                return; // block reentrance.
-            }
-            isDestroying = true;
-            this.nonReentrantDestruction();
-            isDestroying = false;
-        };
-    })();
+    /** Destroys this widget and every child widget. Calls after the first do nothing. */
+    public readonly destroy = (): void => {
+        if (this.lifetime !== WidgetLifetime.LIVE) return;
+        this.lifetime = WidgetLifetime.DESTROYING;
+        this.nonReentrantDestruction();
+        this.lifetime = WidgetLifetime.DESTROYED;
+    };
+
+    /** Whether `destroy()` has started, including while it is still running. A destroyed widget must not be reused. */
+    isDestroyed(): boolean {
+        return this.lifetime !== WidgetLifetime.LIVE;
+    }
 
     private nonReentrantDestruction() {
         this.destroyListener?.();
@@ -492,8 +500,31 @@ export abstract class Widget<
         this.setAttributeIfChanged('tabindex', tabIndex);
     }
 
+    /**
+     * Appends `child`. A widget has one parent: a child of another widget is removed from that widget first, and a
+     * child of this widget is moved to the end, as DOM `appendChild()` does.
+     */
     addChild(child: TChildWidget) {
+        if (child.parent === this) {
+            this.repositionChild(child, 'end');
+            return;
+        }
+        this.detachFromOtherParent(child);
         this.addChildToDOM(child, this.getBefore(child));
+        this.children.push(child);
+        child.index = this.children.length - 1;
+        child.parent = this;
+        this.onChildAdded(child);
+    }
+
+    /**
+     * Makes `child` the last child of this widget in the widget tree only: its element stays where it is in the DOM.
+     * Only for wrapping elements that are already in place; use `addChild()` otherwise.
+     */
+    protected adoptChild(child: TChildWidget) {
+        if (child.parent != null) {
+            throw new Error('AG Charts - cannot adopt a widget that already has a parent');
+        }
         this.children.push(child);
         child.index = this.children.length - 1;
         child.parent = this;
@@ -502,11 +533,16 @@ export abstract class Widget<
 
     removeChildWidget(child: TChildWidget) {
         const i = this.children.indexOf(child);
-        // `remove()` reaches here again for a child that was already removed, since `parent` is left set.
         if (i < 0) return;
         this.children.splice(i, 1);
+        for (let j = i; j < this.children.length; j++) {
+            this.children[j].index = j;
+        }
+        child.parent = undefined;
         this.removeChildFromDOM(child);
+        // `child.index` still holds its old position here, for subclasses that track one.
         this.onChildRemoved(child);
+        child.index = Number.NaN;
     }
 
     moveChild(child: TChildWidget, domIndex: number) {
@@ -517,7 +553,13 @@ export abstract class Widget<
         this.addChildToDOM(child, this.getBefore(child));
     }
 
+    /** Inserts `child` first. Like `addChild()`, this removes it from any other parent, or moves a current child. */
     prependChild(child: TChildWidget) {
+        if (child.parent === this) {
+            this.repositionChild(child, 'start');
+            return;
+        }
+        this.detachFromOtherParent(child);
         this.addChildToDOM(child, this.children.at(0));
         for (const c of this.children) {
             c.index++;
@@ -526,6 +568,29 @@ export abstract class Widget<
         child.index = 0;
         child.parent = this;
         this.onChildAdded(child);
+    }
+
+    private detachFromOtherParent(child: TChildWidget) {
+        child.parent?.removeChildWidget(child);
+    }
+
+    /** Moves a current child to the start or end of `children` and repositions its element to match. */
+    private repositionChild(child: TChildWidget, to: 'start' | 'end') {
+        const { children } = this;
+        const fromIndex = children.indexOf(child);
+        children.splice(fromIndex, 1);
+        if (to === 'start') {
+            children.unshift(child);
+        } else {
+            children.push(child);
+        }
+        const [low, high] = to === 'start' ? [0, fromIndex] : [fromIndex, children.length - 1];
+        for (let i = low; i <= high; i++) {
+            children[i].index = i;
+        }
+        this.removeChildFromDOM(child);
+        this.addChildToDOM(child, to === 'start' ? children[1] : this.getBefore(child));
+        this.onChildMoved(child, fromIndex);
     }
 
     iterateChildren(): Iterable<TChildWidget> {
@@ -570,6 +635,7 @@ export abstract class Widget<
 
     protected onChildAdded(_child: TChildWidget): void {}
     protected onChildRemoved(_child: TChildWidget): void {}
+    protected onChildMoved(_child: TChildWidget, _fromIndex: number): void {}
 
     private getBefore({ domIndex }: TChildWidget) {
         type R = BeforeWidget<TChildWidget>;

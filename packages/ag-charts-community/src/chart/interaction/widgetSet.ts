@@ -84,8 +84,7 @@ export class WidgetSet {
 
     acquireAxisWidget(axisId: AxisID): AxisWidget {
         const existingWidget: AxisWidget | undefined = this.axes.get(axisId)?.deref();
-        // Ignore destroyed AxisWidget instances:
-        if (existingWidget?.destroyListener !== undefined) {
+        if (existingWidget != null && !existingWidget.isDestroyed()) {
             return existingWidget;
         }
 

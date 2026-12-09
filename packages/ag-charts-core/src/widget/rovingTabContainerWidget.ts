@@ -41,20 +41,22 @@ export abstract class RovingTabContainerWidget<TChildWidget extends RovingChildW
         this.children[this.focusedChildIndex]?.focus();
     }
 
+    /** Destroys every child and empties the element. */
     public clear() {
         this.focusedChildIndex = 0;
         for (const child of [...this.children]) {
-            this.removeChildWidget(child);
+            child.destroy();
         }
         this.elem.textContent = '';
     }
 
+    /** Destroys the children past `newLength`, or adds children made by `allocator` until there are `newLength`. */
     public resize(newLength: number, allocator: () => TChildWidget): void {
         if (newLength === 0) {
             return this.clear();
         }
         while (this.children.length > newLength) {
-            this.removeChildWidget(this.children.at(-1)!);
+            this.children.at(-1)!.destroy();
         }
         while (this.children.length < newLength) {
             this.addChild(allocator());
@@ -86,20 +88,14 @@ export abstract class RovingTabContainerWidget<TChildWidget extends RovingChildW
     protected override onChildRemoved(removedChild: RovingChildWidgets): void {
         this.removeChildListeners(removedChild);
 
-        // Repair `this.focusedChildIndex` and `this.children[].index`
+        // The base class has already re-indexed the later children; `removedChild.index` is its old position.
         const { focusedChildIndex, children } = this;
-        const removedFocusedChild = focusedChildIndex === removedChild.index;
-        for (let i = 0; i < children.length; i++) {
-            const child = children[i];
-            if (child.index === focusedChildIndex) {
-                this.focusedChildIndex = i;
-            }
-            child.index = i;
-        }
-        // Repair `this.children[this.focusedChildIndex].tabIndex`
-        if (removedFocusedChild) {
-            // Fall back to `focusChildIndex - 1` (if the child at the end of the array is removed)
-            const newFocusChild = (children[focusedChildIndex] ?? children[focusedChildIndex - 1]) as
+        const removedIndex = removedChild.index;
+        if (focusedChildIndex > removedIndex) {
+            this.focusedChildIndex = focusedChildIndex - 1;
+        } else if (focusedChildIndex === removedIndex) {
+            // The tab stop moves to the next child, or to the previous one when the last child was removed.
+            const newFocusChild = (children[removedIndex] ?? children[removedIndex - 1]) as
                 RovingChildWidgets | undefined;
             if (newFocusChild == null) {
                 this.focusedChildIndex = 0; // this happens when this.children ends up empty
@@ -107,6 +103,18 @@ export abstract class RovingTabContainerWidget<TChildWidget extends RovingChildW
                 this.focusedChildIndex = newFocusChild.index;
                 newFocusChild.setTabIndex(this.rovingTabIndex);
             }
+        }
+    }
+
+    protected override onChildMoved(child: RovingChildWidgets, fromIndex: number): void {
+        const { focusedChildIndex } = this;
+        const toIndex = child.index;
+        if (focusedChildIndex === fromIndex) {
+            this.focusedChildIndex = toIndex;
+        } else if (fromIndex < focusedChildIndex && focusedChildIndex <= toIndex) {
+            this.focusedChildIndex = focusedChildIndex - 1;
+        } else if (toIndex <= focusedChildIndex && focusedChildIndex < fromIndex) {
+            this.focusedChildIndex = focusedChildIndex + 1;
         }
     }
 
