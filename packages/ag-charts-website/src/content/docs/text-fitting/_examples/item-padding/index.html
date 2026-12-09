@@ -1,0 +1,18 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <label for="itemPaddingSlider">Item Padding:</label>
+        <input
+            type="range"
+            id="itemPaddingSlider"
+            min="0"
+            max="6"
+            value="2"
+            oninput="setItemPadding(event)"
+            onchange="setItemPadding(event)"
+        />
+        <span id="itemPaddingValue" style="display: inline-block; min-width: 3ch">2</span>
+    </div>
+</div>
+<div class="resizable-container">
+    <div id="myChart" class="resizable"></div>
+</div>

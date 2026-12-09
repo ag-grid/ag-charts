@@ -200,7 +200,7 @@ export class SankeySeries extends FlowProportionSeries<
             lineDash,
             lineDashOffset,
             fill = fills[index % fills.length],
-            stroke = strokes[index % fills.length],
+            stroke = strokes[index % strokes.length],
         } = part;
         return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
     }
@@ -1290,6 +1290,8 @@ export class SankeySeries extends FlowProportionSeries<
             link.endEdge = nodeEdge(datum.toNode, cornerRadius, 1);
 
             link.setStyleProperties(style, fillBBox);
+            // A rounded node leaves the link a sharp tip, which a mitred glow would spike far past.
+            link.lineJoin = link.startEdge.radius > 0 || link.endEdge.radius > 0 ? 'round' : undefined;
             const castState = this.getItemCastState(highlightedDatum, isHighlight, datum.datumIndex);
             const itemShadow =
                 !isHighlight && this.isHoveredInPlace(datum.datumIndex, castState)

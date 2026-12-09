@@ -49,6 +49,7 @@ const options: AgCartesianChartOptions = {
                     fillOpacity: 0.3,
                     label: {
                         enabled: true,
+                        insideStyle: { color: { ref: 'textColor' } },
                         formatter: (params) => {
                             const value = params.value as number;
                             return `+£${value}B`;
@@ -59,6 +60,7 @@ const options: AgCartesianChartOptions = {
                     fillOpacity: 0.3,
                     label: {
                         enabled: true,
+                        insideStyle: { color: { ref: 'textColor' } },
                         formatter: (params) => {
                             const value = Math.abs(params.value as number);
                             return `-£${value}B`;
@@ -69,7 +71,7 @@ const options: AgCartesianChartOptions = {
                     fillOpacity: 0.3,
                     label: {
                         enabled: true,
-                        placement: 'inside-center',
+                        placement: ['inside-center', 'outside-end'],
                         insideStyle: { color: { ref: 'textColor' } },
                         formatter: (params) => {
                             const value = params.value as number;

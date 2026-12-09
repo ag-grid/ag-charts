@@ -465,7 +465,7 @@ export class RadialGaugeSeries
                     color: label.color,
                     spacing: label.spacing,
                 },
-                style: getRadialGaugeTargetStyle(target),
+                style: getRadialGaugeTargetStyle(target, defaultTarget),
             };
         });
     }

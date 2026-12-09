@@ -91,6 +91,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     labelFitCache?: LabelFitCache;
     /** The chart's extent along the axis, which fitted labels are kept within. */
     alongBounds?: [number, number];
+    /** Slide labels running across the axis inside `alongBounds` too, rather than only those running along it. */
+    slideAcrossLabels?: boolean;
     /** Label options with the `itemStyler` overrides for one label, so a label is fitted and measured as it renders. */
     labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
     isVertical?: boolean;
@@ -275,6 +277,11 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             };
         };
         const fitOptions = isLabelFitEnabled(label) ? fitBounds(label) : undefined;
+        const finiteRoomExceeded = (wrapLabel: ChartAxisLabel) =>
+            Number.isFinite(room) ? roomExceeded(wrapLabel, isVertical, room, firstRotation) : undefined;
+        const axisRoomExceeded = finiteRoomExceeded(label);
+        const labelRoomExceeded = (wrapLabel: ChartAxisLabel) =>
+            wrapLabel === label ? axisRoomExceeded : finiteRoomExceeded(wrapLabel);
         const wrapBounds = (wrapLabel: ChartAxisLabel, wrap: WrapOptions) => {
             // Wrapped labels too big for the room are fitted to it instead, truncating if need be.
             const roomFit =
@@ -284,7 +291,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             return {
                 wrap,
                 roomFit,
-                exceedsRoom: roomFit == null ? undefined : roomExceeded(wrapLabel, isVertical, room, firstRotation),
+                exceedsRoom: roomFit == null ? undefined : labelRoomExceeded(wrapLabel),
                 // A label the wrap cannot fit to its band is drawn on one line, so it still has to stop at the room.
                 oneLineFit: Number.isFinite(room)
                     ? axisLabelFit(wrapLabel, isVertical, room, Infinity, firstRotation, 'never')
@@ -292,6 +299,20 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             };
         };
         const axisWrapBounds = wrapBounds(label, wrapOptions);
+        // Always-shown labels are never thinned, so they keep their lines, a long word overhanging the band.
+        const keepsWrap = label.collision.alwaysShow;
+        // The kept lines may overhang the band, but not the room or the label's own size caps.
+        const keptWithinLimits = (text: NormalisedTextOrSegments | null, font: ChartAxisLabel, fontSize?: number) => {
+            if (text == null) return null;
+            const size = measureFittedLabel(text, font, fontSize, font === label ? measurer : undefined);
+            const overCap = size.width > (font.maxWidth ?? Infinity) || size.height > (font.maxHeight ?? Infinity);
+            return overCap || labelRoomExceeded(font)?.(size) ? null : text;
+        };
+        const keptBandFit = (text: NormalisedTextOrSegments, banded: LabelFit, fitLabel: ChartAxisLabel) => {
+            const kept = fitAxisLabel(options, text, { ...banded, overflowStrategy: undefined }, fitLabel);
+            const keptText = keptWithinLimits(toWrappedLabel(kept.text), fitLabel, kept.fontSize);
+            return keptText == null ? undefined : { text: keptText, fontSize: kept.fontSize };
+        };
 
         // Labels wrap together or not at all: once one cannot wrap to its band, every label stays on one line.
         const formatAll = (oneLine: boolean) => {
@@ -316,11 +337,15 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 if (fitOptions != null && !isPrimary) {
                     const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
                     let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
-                    // Labels overflowing their band even at `minimumFontSize` stay full width, so they still drive
-                    // rotation and thinning; truncation only ever fits a label to the room.
+                    // Labels overflowing their band even at `minimumFontSize` stay full width unless always shown, so
+                    // they still drive rotation and thinning; truncation only ever fits a label to the room.
                     const fitsBand =
                         maxBandwidth === Infinity || (hasRealChars(fitted.text) && !isLabelTruncated(fitted.text));
-                    if (!fitsBand) fitted = fitAxisLabel(options, inputText, bounds.unbanded, fitLabel);
+                    if (!fitsBand) {
+                        fitted =
+                            (keepsWrap ? keptBandFit(inputText, bounds.banded, fitLabel) : undefined) ??
+                            fitAxisLabel(options, inputText, bounds.unbanded, fitLabel);
+                    }
                     ({ text: wrappedLabel, fontSize } = fitted);
                 } else {
                     const { wrap, roomFit, exceedsRoom, oneLineFit } =
@@ -331,20 +356,34 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                                   font: labelStyle,
                                   lineHeight: labelStyle.lineHeight,
                               });
-                    const wrapped = wrapTextOrSegments(inputText, oneLine ? { ...wrap, textWrap: 'never' } : wrap);
-                    wrappedLabel = toWrappedLabel(wrapped);
-                    wrapGaveUp ||= wrappedLabel == null && hasRealChars(inputText);
-                    wrappedAny ||=
-                        wrappedLabel != null &&
-                        wrappedLabel !== inputText &&
-                        lineCount(wrappedLabel) > lineCount(inputText);
+                    const lineWrap: WrapOptions = oneLine ? { ...wrap, textWrap: 'never' } : wrap;
+                    const isWrapped = (text: NormalisedTextOrSegments | null) =>
+                        text != null && text !== inputText && lineCount(text) > lineCount(inputText);
+                    wrappedLabel = toWrappedLabel(wrapTextOrSegments(inputText, lineWrap));
+                    wrappedAny ||= isWrapped(wrappedLabel);
                     if (
                         roomFit != null &&
                         exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
                     ) {
+                        wrapGaveUp ||= wrappedLabel == null && hasRealChars(inputText);
                         ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, fitLabel));
-                    } else if (wrappedLabel == null && oneLineFit != null) {
-                        wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, fitLabel));
+                    } else if (wrappedLabel == null) {
+                        if (keepsWrap) {
+                            const preserveWrap: WrapOptions = {
+                                ...lineWrap,
+                                maxHeight: undefined,
+                                overflow: 'preserve',
+                            };
+                            wrappedLabel = keptWithinLimits(
+                                toWrappedLabel(wrapTextOrSegments(inputText, preserveWrap)),
+                                fitLabel
+                            );
+                            wrappedAny ||= isWrapped(wrappedLabel);
+                        }
+                        wrapGaveUp ||= wrappedLabel == null && hasRealChars(inputText);
+                        if (wrappedLabel == null && oneLineFit != null) {
+                            wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, fitLabel));
+                        }
                     }
                 }
 
@@ -683,6 +722,7 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
     const dv0 = Math.min(scale.domain[0].valueOf() as number, scale.domain.at(-1)!.valueOf() as number);
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const dv1 = Math.max(scale.domain[0].valueOf() as number, scale.domain.at(-1)!.valueOf() as number);
+    const domainReversed = dv0 !== scale.domain[0].valueOf();
 
     // Generate at least one tick outside the range on each side
     let [dp0, dp1] = intervalExtent(new Date(dv0), new Date(dv1), visibleRange);
@@ -705,6 +745,8 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
     let parentLevelMode: ParentLevelMode;
     let alignment: ScaleAlignment | undefined;
     let ordinalTickStep = 0;
+    let interiorPeriods = 0;
+    let interiorStepTicks = false;
 
     if (OrdinalTimeScale.is(scale)) {
         const timeIntervalGranularity = intervalUnit(timeInterval);
@@ -755,10 +797,11 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
                 break;
             }
             case ParentLevelMode.OrdinalTimeScaleTicks: {
+                // ticks() flips the visible range of a reversed domain, but this one is already in date order.
                 const ordinalTicks = (scale as unknown as OrdinalTimeScale).ticks(
                     intervalTickParams,
                     [p0, p1],
-                    pVisibleRange,
+                    domainReversed ? [1 - pVisibleRange[1], 1 - pVisibleRange[0]] : pVisibleRange,
                     { extend: true, dropInitial: true }
                 );
                 intervalTicks = ordinalTicks?.ticks ?? [];
@@ -791,6 +834,11 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
 
         if (intervalTicks.length === 0) continue;
 
+        if (!first && !last) {
+            interiorPeriods++;
+            interiorStepTicks ||= intervalTicks.length > 1;
+        }
+
         const firstTick = intervalTicks[0];
         const firstTickDiff = compareDates(firstTick, p0);
         const firstPrimary =
@@ -811,7 +859,13 @@ export function getTimeIntervalTicks<S extends Scale<D, number, TickInterval<S>>
         primaryTicksIndices = undefined;
     }
 
-    return { ticks, primaryTicksIndices, alignment };
+    // Step ticks that only mark each whole period's start are the parent interval's ticks, labelled one level too fine.
+    const collapsedToParent =
+        parentLevelMode === ParentLevelMode.OrdinalTimeStepTicks && interiorPeriods > 0 && !interiorStepTicks;
+    const promotedInterval =
+        collapsedToParent && intervalHierarchy(parentInterval) != null ? parentInterval : undefined;
+
+    return { ticks, primaryTicksIndices, alignment, promotedInterval };
 }
 
 export function timeIntervalMaxLabelSize(

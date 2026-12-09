@@ -1266,6 +1266,28 @@ describe('ChartOptions', () => {
             }).not.toThrow();
             expect(updated.processedOptions.context).toBe(context);
         });
+
+        it('survives a full update() from one self-referential plain context to another', () => {
+            const selfReferential = () => {
+                const context: Record<string, unknown> = {};
+                context.context = context;
+                return context;
+            };
+            const base = new ChartOptions(
+                { ...lineOptions(), context: selfReferential() } as AgChartOptions,
+                {} as AgChartOptions,
+                {},
+                {},
+                {}
+            );
+
+            const context = selfReferential();
+            let updated!: ChartOptions;
+            expect(() => {
+                updated = new ChartOptions(base, { ...lineOptions(), context } as AgChartOptions, {}, {}, {});
+            }).not.toThrow();
+            expect(updated.processedOptions.context).toBe(context);
+        });
     });
 
     describe('#processSeriesOptions', () => {

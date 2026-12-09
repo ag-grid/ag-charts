@@ -532,14 +532,13 @@ export class Annotations extends AbstractModuleInstance {
                         false
                     );
 
-                const { showActionButtons } = this.optionsToolbar;
                 this.holdsHistory = true;
 
                 const options: LinearSettingsDialogOptions = {
                     initialSelectedTab: initialTab,
                     ariaLabel: this.ctx.localeManager.t('ariaLabelAnnotationSettingsDialog'),
                     sourceEvent,
-                    showActionButtons,
+                    showActionButtons: this.optionsToolbar.resolveShowActionButtons(sourceEvent),
                     onClose: (outcome) => this.endSettingsSession(datum.type, outcome),
                     onHide: () => this.optionsToolbar.setDialogExpanded(AnnotationOptions.Settings, false),
                     getContext: () => this.getAnnotationContext(),
@@ -1112,8 +1111,7 @@ export class Annotations extends AbstractModuleInstance {
         annotationManager?.updateData(annotationData.map(serialiseAnnotation) as AgAnnotation[]);
 
         const showAnnotations = this.showAnnotations();
-        this.toolbar.refreshButtonsEnabled(showAnnotations);
-        this.toolbar.toggleClearButtonEnabled(annotationData.length > 0 && showAnnotations);
+        this.toolbar.refreshButtonsEnabled(showAnnotations, annotationData.length > 0);
 
         annotations
             .update(annotationData ?? [], undefined, (datum) => datum.id)

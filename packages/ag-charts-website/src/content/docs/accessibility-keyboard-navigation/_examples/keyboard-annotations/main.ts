@@ -28,6 +28,9 @@ const options: AgCartesianChartOptions = {
     ],
     annotations: {
         enabled: true,
+        optionsToolbar: {
+            showActionButtons: true,
+        },
     },
     initialState: {
         annotations: [

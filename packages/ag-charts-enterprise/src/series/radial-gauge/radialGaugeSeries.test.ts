@@ -266,6 +266,46 @@ describe('RadialGaugeSeries', () => {
         });
     });
 
+    describe('CRT-1340 - default target marker colour', () => {
+        // Bespoke: a gauge preset's theme can't go through createStockThemedChart, which assumes a plain
+        // chart-options shape; create directly so the stock (non-test-pinned) theme reaches the series.
+        const createThemedGaugeWithUnstyledTarget = async (theme: NonNullable<AgRadialGaugeOptions['theme']>) => {
+            const options: AgRadialGaugeOptions = {
+                ...EXAMPLE_OPTIONS,
+                theme,
+                targets: [{ value: 70 }],
+                width: 600,
+                height: 400,
+                animation: { enabled: false },
+            };
+            const created = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(created);
+            return created;
+        };
+
+        const targetMarkerFill = (c: ChartOrProxy<any>) =>
+            [...getSeriesInstance(c, RadialGaugeSeries).targetSelection.nodes()][0].fill;
+
+        it.each(['ag-opal', 'ag-opal-dark'] as const)(
+            'renders a target with no fill set using the theme colour, not a hardcoded colour, in %s',
+            async (theme) => {
+                chart = await createThemedGaugeWithUnstyledTarget(theme);
+
+                expect(targetMarkerFill(chart)).toBeTruthy();
+                expect(targetMarkerFill(chart)).not.toBe('black');
+            }
+        );
+
+        it('renders a different target marker colour for ag-opal than for ag-opal-dark', async () => {
+            const lightChart = await createThemedGaugeWithUnstyledTarget('ag-opal');
+            const lightFill = targetMarkerFill(lightChart);
+            lightChart.destroy();
+
+            chart = await createThemedGaugeWithUnstyledTarget('ag-opal-dark');
+            expect(targetMarkerFill(chart)).not.toBe(lightFill);
+        });
+    });
+
     describe('bigint values (AG-16608)', () => {
         // A value beyond Number.MAX_SAFE_INTEGER that would lose precision if narrowed to Number.
         const BIG_VALUE = 9_007_199_254_740_993n;

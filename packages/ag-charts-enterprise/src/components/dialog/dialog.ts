@@ -36,8 +36,8 @@ export type DialogCloseOutcome = 'applied' | 'cancelled' | 'unchanged';
 
 export interface DialogOptions extends _ModuleSupport.PopoverOptions {
     /**
-     * Whether the dialog, and the colour pickers in it, show Apply and Cancel buttons. Enter applies and Escape cancels
-     * either way; any other close is a Cancel with the buttons and an Apply without.
+     * Whether the dialog, and the colour pickers in it, show Apply and Cancel buttons. Enter outside a field applies and
+     * Escape cancels either way; any other close is a Cancel with the buttons and an Apply without.
      */
     showActionButtons?: boolean;
 }
@@ -516,12 +516,10 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         if (event.key === 'Escape') {
             this.cancel();
         } else if (event.key === 'Enter') {
-            // A button, select or text area already does something with Enter.
+            // Every control handles Enter itself, and a field commits its value and keeps the dialog open.
             const tagName = (event.target as Element | null)?.tagName;
-            if (tagName === 'BUTTON' || tagName === 'SELECT' || tagName === 'TEXTAREA') return;
+            if (tagName === 'BUTTON' || tagName === 'SELECT' || tagName === 'TEXTAREA' || tagName === 'INPUT') return;
 
-            // Commit the field being edited before it closes with the dialog.
-            (this.ctx.agDocument.document.activeElement as HTMLElement | null)?.blur();
             this.apply();
             // Closing returns focus to the toolbar button, which the Enter keypress would otherwise press.
             event.preventDefault();
@@ -556,7 +554,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
             position = Vec2.sub(bottomRight, Dialog.offset);
         }
 
-        this.updatePosition(position);
+        this.updatePosition(this.keepWithinBounds(position));
     }
 
     private getColorPickerAnchors(anchorWidget?: Widget) {

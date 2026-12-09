@@ -118,7 +118,7 @@ export type NormalisedRadialGaugeTargetOptions = Normalised<
 
 export type NormalisedRadialGaugeDefaultTargetOptions = Normalised<
     AgRadialGaugeTarget,
-    'shape' | 'placement' | 'spacing' | 'size' | 'rotation' | 'label',
+    'shape' | 'placement' | 'spacing' | 'size' | 'rotation' | 'label' | 'fill' | GaugeStyleRequiredKeys,
     FillStrokeMorph & {
         value?: never;
         label: Normalised<
@@ -126,7 +126,7 @@ export type NormalisedRadialGaugeDefaultTargetOptions = Normalised<
             'enabled' | 'fontStyle' | 'fontWeight' | 'fontSize' | 'fontFamily' | 'spacing',
             LabelBoxOverrides & { color: CssColor }
         >;
-    }
+    } & NormalisedLineDash
 >;
 
 type RadialGaugeRequiredKeys =

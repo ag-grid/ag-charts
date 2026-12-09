@@ -1196,6 +1196,87 @@ describe('CartesianAxis', () => {
         return chart;
     };
 
+    describe('CRT-1336 wrapped labels in a band narrower than a word', () => {
+        const players = ['Cristiano Ronaldo', 'Lionel Messi', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah'];
+        const options = (truncate: boolean, fit?: AgCategoryAxisOptions['label']): AgCartesianChartOptions => ({
+            data: players.map((player, i) => ({ player, goals: i + 1 })),
+            axes: {
+                x: {
+                    type: 'category',
+                    position: 'bottom',
+                    label: { rotation: 0, truncate, collision: { alwaysShow: true }, ...fit },
+                },
+                y: { type: 'number', position: 'left' },
+            },
+            series: [{ type: 'bar', xKey: 'player', yKey: 'goals' }],
+        });
+
+        const fits = [{}, { maxWidth: 200 }, { minimumFontSize: 8 }];
+        it.each([500, 300, 200].flatMap((width) => fits.map((fit) => [width, fit] as const)))(
+            'keeps labels wrapped at width %d with %o',
+            async (width, fit) => {
+                await renderChart(options(false, fit), width);
+
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(players.map((player) => player.replace(' ', '\n')));
+            }
+        );
+
+        it.each([{ maxHeight: 20 }, { maxWidth: 30 }])('still keeps labels within %o', async (cap) => {
+            await renderChart(options(false, { ...cap, minimumFontSize: 12 }), 200);
+
+            for (const node of getAxisLabelNodes(chart, 'bottom')) {
+                const { width, height } = getLocalBox(node);
+                expect(width).toBeLessThanOrEqual(cap.maxWidth ?? Infinity);
+                expect(height).toBeLessThanOrEqual(cap.maxHeight ?? Infinity);
+            }
+        });
+
+        it.each([false, true])('renders the docs example labels with truncate %s', async (truncate) => {
+            const sportStars = [
+                'Usain Bolt',
+                'Serena Williams',
+                'Michael Phelps',
+                'Simone Biles',
+                'Lionel Messi',
+                'Roger Federer',
+                'Katie Ledecky',
+                'Cristiano Ronaldo',
+                'Naomi Osaka',
+                'LeBron James',
+                'Max Verstappen',
+            ];
+            await renderChart(
+                {
+                    data: sportStars.map((sportStar, i) => ({ sportStar, value: ((i + 3) * 397) % 1000 })),
+                    axes: {
+                        x: {
+                            type: 'category',
+                            position: 'bottom',
+                            label: { rotation: 0, truncate, collision: { alwaysShow: true } },
+                        },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'sportStar', yKey: 'value' }],
+                },
+                600
+            );
+
+            await compare(`crt-1336-always-shown-labels-truncate-${truncate}`);
+        });
+
+        it('truncates labels to clear their neighbours when truncate is true', async () => {
+            await renderChart(options(true), 300);
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes).toHaveLength(players.length);
+            expect(nodes.map(getLabelText).some((text) => text.includes('…'))).toBe(true);
+            const boxes = nodes.map((node) => Transformable.toCanvas(node));
+            for (let i = 1; i < boxes.length; i++) {
+                expect(boxes[i - 1].x + boxes[i - 1].width).toBeLessThanOrEqual(boxes[i].x);
+            }
+        });
+    });
+
     describe('AG-18833 label maxWidth / maxHeight', () => {
         const LONG_NO_SPACES = `test${'x'.repeat(50)}`;
         const LONG_WITH_SPACES = 'one two three four five six seven eight nine ten';
@@ -1542,6 +1623,35 @@ describe('CartesianAxis', () => {
                 expect(group.datum.fontSize).toBeLessThan(12);
                 expect(Transformable.toCanvas(group).width).toBeLessThanOrEqual(140.5);
             });
+
+            it.each([false, true])(
+                'CRT-1324 shrinks leaves towards minimumFontSize to fit their bands with alwaysShow %s',
+                async (alwaysShow) => {
+                    const data = ['North', 'South', 'East', 'West', 'Central'].flatMap((group) =>
+                        Array.from({ length: 12 }, (_, i) => ({ location: [group, `M${i + 1}`], value: i + 1 }))
+                    );
+                    await renderChart({
+                        data,
+                        axes: {
+                            y: {
+                                type: 'grouped-category',
+                                position: 'left',
+                                label: { collision: { alwaysShow }, minimumFontSize: 3 },
+                                depthOptions: [{}, { label: { rotation: 0 } }],
+                            },
+                            x: { type: 'number', position: 'bottom' },
+                        },
+                        series: [{ type: 'bar', direction: 'horizontal', xKey: 'location', yKey: 'value' }],
+                    });
+
+                    const leaves = getAxisLabelNodes(chart, 'left').filter((node) =>
+                        getLabelText(node).startsWith('M')
+                    );
+                    expect(leaves).toHaveLength(data.length);
+                    for (const leaf of leaves) expect(leaf.datum.fontSize).toBeLessThan(12);
+                    expect(axisLabelsOverlap(leaves.map((leaf) => Transformable.toCanvas(leaf)))).toBe(false);
+                }
+            );
 
             it('hides a label that does not fit when truncate is false', async () => {
                 await renderChart(groupedOptions('left', { maxWidth: 30, wrapping: 'never', truncate: false }));

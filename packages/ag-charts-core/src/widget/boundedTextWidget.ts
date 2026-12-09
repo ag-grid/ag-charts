@@ -30,7 +30,10 @@ export class BoundedTextWidget extends AbstractButtonWidget<HTMLDivElement> {
 
         this.svgElement = createSvgElement('svg');
         this.svgElement.appendChild(this.textElement);
+        // The text is set in the SVG's own font, so only a non-uniform stretch makes it cover the bounds.
+        this.svgElement.setAttribute('preserveAspectRatio', 'none');
         this.svgElement.style.width = '100%';
+        this.svgElement.style.height = '100%';
         this.svgElement.style.opacity = '0';
         this.svgElement.role = 'presentation';
 

@@ -27,7 +27,7 @@ test.describe('axis proxy elements', () => {
                 els.map((el) => ({ role: el.getAttribute('role'), ariaLabel: el.getAttribute('aria-label') }))
             );
             for (const attrs of attributes) {
-                expect(attrs).toEqual({ role: null, ariaLabel: null });
+                expect(attrs).toEqual({ role: 'presentation', ariaLabel: null });
             }
 
             const results = await new AxeBuilder({ page }).include(SELECTORS.axisProxy).withRules(RULES).analyze();

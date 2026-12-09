@@ -5,16 +5,20 @@
         "landingPageHighlight": "Accessibility improvements, annotation improvements, a last price line, and more...",
         "highlights": [
             {
-                "text": "Accessibility Improvements",
+                "text": "Accessibility Conformance Report (VPAT)",
                 "path": "./accessibility/"
             },
             {
-                "text": "Annotation Magnet",
-                "path": "./annotations/#magnet"
+                "text": "New Theme - Opal",
+                "path": "./opal-theme/"
+            },
+            {
+                "text": "Text Fitting Enhancements",
+                "path": "./text-fitting/"
             },
             {
                 "text": "Annotation Axis Shading",
-                "path": "./annotations/#axis-labels-and-shading"
+                "path": "./annotations/"
             },
             {
                 "text": "Last Price Line",
@@ -22,7 +26,7 @@
             },
             {
                 "text": "Shadows and Glows",
-                "path": "./fills/"
+                "path": "./fills/#shadows-and-glows"
             }
         ],
         "notesPath": "./upgrade-to-ag-charts-15"
@@ -322,7 +326,7 @@
             },
             {
                 "text": "Axis Label Truncation",
-                "path": "./axes-labels/#truncation"
+                "path": "./text-fitting/#truncation"
             },
             {
                 "text": "Floating Legend Position",
