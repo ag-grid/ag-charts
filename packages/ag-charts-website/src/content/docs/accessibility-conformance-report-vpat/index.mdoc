@@ -7,7 +7,7 @@ AG Charts Accessibility Conformance Report, International Edition, based on VPAT
 
 ## Report Information {% #product %}
 
-{% reportTable %}
+{% reportTable label="Report Information" %}
 
 | Item {% width="25%" %}        | Details {% width="75%" %}                                                                                                                                                                                                                                                                                                                |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,24 +16,24 @@ AG Charts Accessibility Conformance Report, International Edition, based on VPAT
 | **Product Description**       | A JavaScript charting library, embedded by developers in their own web applications, with wrappers for React, Angular and Vue. Charts are drawn to an HTML canvas, and an accessible DOM layer mirrors each interactive element with ARIA roles, names and states.                                                                       |
 | **Contact Information**       | AG Charts Community: report accessibility issues on the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}.{% br /%}AG Charts Enterprise: contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}. |
 | **Notes**                     | This report covers the charting library only, rated with the settings listed under [Evaluated Configuration](#config). Criteria covering whole pages are the host application's responsibility. See [Notes](#notes).                                                                                                                     |
-| **Evaluation Methods Used**   | Manual testing in Chrome with the keyboard and the NVDA, JAWS, Windows Narrator and VoiceOver screen readers, accessibility tree inspection, contrast, zoom, reflow and text-spacing checks, and automated axe-core checks. See [Evaluation Methods](#methods).                                                                          |
+| **Evaluation Methods Used**   | Manual testing in Chrome, Safari and Firefox between 29 October and 8 December 2026, with the keyboard and the NVDA, JAWS, Windows Narrator and VoiceOver screen readers, accessibility tree inspection, contrast, zoom, reflow and text-spacing checks, and automated axe-core checks. See [Evaluation Methods](#methods).              |
 
 {% /reportTable %}
 
 ## Results by Standard {% #summary %}
 
-{% reportTable %}
+{% reportTable label="Results by Standard" %}
 
 | Standard {% width="30%" %}                     | Supports {% width="14%" %} | Partially Supports {% width="14%" %} | Does Not Support {% width="14%" %} | Not Applicable {% width="14%" %} | Total {% width="14%" %} |
 | ---------------------------------------------- | -------------------------: | -----------------------------------: | ---------------------------------: | -------------------------------: | ----------------------: |
-| [WCAG 2.2 Level A](#wcag-a)                    |                         19 |                                    – |                                  – |                               13 |                      32 |
-| [WCAG 2.2 Level AA](#wcag-aa)                  |                         14 |                                    – |                                  – |                               10 |                      24 |
-| [WCAG 2.2 Level AAA](#wcag-aaa)                |                         13 |                                    – |                                  – |                               18 |                      31 |
-| [Section 508: WCAG 2.0 A and AA](#wcag)        |                         20 |                                    – |                                  – |                               18 |                      38 |
-| [Section 508: Chapters 3, 5 and 6](#s508)      |                         25 |                                    – |                                  – |                               10 |                      35 |
-| [EN 301 549: WCAG 2.1 A and AA](#wcag)         |                         30 |                                    – |                                  – |                               20 |                      50 |
-| [EN 301 549: Clauses 5, 9.6, 11 and 12](#en)   |                          7 |                                    – |                                  – |                               15 |                      22 |
-| [EN 301 549: Chapter 4 (informative)](#en-ch4) |                         10 |                                    – |                                  – |                                1 |                      11 |
+| [WCAG 2.2 Level A](#wcag-a)                    |                         19 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               13 |                      32 |
+| [WCAG 2.2 Level AA](#wcag-aa)                  |                         14 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               10 |                      24 |
+| [WCAG 2.2 Level AAA](#wcag-aaa)                |                         13 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      31 |
+| [Section 508: WCAG 2.0 A and AA](#wcag)        |                         20 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               18 |                      38 |
+| [Section 508: Chapters 3, 5 and 6](#s508)      |                         25 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               10 |                      35 |
+| [EN 301 549: WCAG 2.1 A and AA](#wcag)         |                         30 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               20 |                      50 |
+| [EN 301 549: Clauses 5, 9.6, 11 and 12](#en)   |                          7 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                               15 |                      22 |
+| [EN 301 549: Chapter 4 (informative)](#en-ch4) |                         10 |               {% dash %}0{% /dash %} |             {% dash %}0{% /dash %} |                                1 |                      11 |
 
 {% /reportTable %}
 
@@ -52,7 +52,7 @@ AG Charts Accessibility Conformance Report, International Edition, based on VPAT
 
 The charts were evaluated with these settings. Everything else was left at its default. Only the theme is needed for Level A and AA. The other settings are needed only for Level AAA.
 
-{% reportTable %}
+{% reportTable label="Evaluated Configuration" %}
 
 | Setting {% width="16%" %} | Value {% width="40%" %}                                                                                                                                                                                                                                                                                                                                                            | Criteria {% width="30%" %}                                                                                                                                                                                                    | Level {% width="14%" %} |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
@@ -67,9 +67,9 @@ Apart from 1.4.8 and 2.5.5, these criteria are not met with the default themes a
 
 ## Evaluation Methods {% #methods %}
 
-- Manual testing in Chrome of the public AG Charts 15.0.0 documentation examples, with the Opal themes, `ag-opal` and `ag-opal-dark`, applied, and with the default themes for comparison.
+- AG Charts 15.0.0 was evaluated between 29 October and 8 December 2026 with the public documentation examples, with the Opal themes, `ag-opal` and `ag-opal-dark`, applied, and with the default themes for comparison.
 - Keyboard-only operation.
-- Screen readers: NVDA, JAWS, Windows Narrator and VoiceOver.
+- Browsers and assistive technology: Chrome 158, Safari 27.2 and Firefox 161 with VoiceOver on macOS 27.2; Chrome 158 with NVDA 2026.3.2 and 2023.1.1, JAWS 2026 and Windows Narrator on Windows 11.
 - Inspection of the browser accessibility tree.
 - Measurements: target sizes, contrast sampled from rendered pixels, 200% page zoom, reflow at 320 CSS pixels, text-spacing overrides and pointer cancellation.
 - Reduced motion: emulated in the browser, with `animation.enabled: false` set when the `prefers-reduced-motion: reduce` media query matches.
@@ -78,7 +78,7 @@ Apart from 1.4.8 and 2.5.5, these criteria are not met with the default themes a
 
 ## Applicable Standards and Guidelines {% #standards %}
 
-{% reportTable %}
+{% reportTable label="Applicable Standards and Guidelines" %}
 
 | Standard / Guideline {% width="55%" %}                                                | Included in Report {% width="45%" %}           |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -105,7 +105,7 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 ### Table 1: Success Criteria, Level A {% #wcag-a %}
 
-{% reportTable %}
+{% reportTable label="Table 1: Success Criteria, Level A" %}
 
 | Criteria {% width="24%" %}                                                                                                                                                                                                           | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,7 +146,7 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 ### Table 2: Success Criteria, Level AA {% #wcag-aa %}
 
-{% reportTable %}
+{% reportTable label="Table 2: Success Criteria, Level AA" %}
 
 | Criteria {% width="24%" %}                                                                                                                                                                                   | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -179,7 +179,7 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 ### Table 3: Success Criteria, Level AAA {% #wcag-aaa %}
 
-{% reportTable %}
+{% reportTable label="Table 3: Success Criteria, Level AAA" %}
 
 | Criteria {% width="24%" %}                                                                                                                                                                                   | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -221,7 +221,7 @@ Section 508 uses WCAG 2.0 and EN 301 549 uses WCAG 2.1, so criteria added in WCA
 
 ### Chapter 3: Functional Performance Criteria (FPC)
 
-{% reportTable %}
+{% reportTable label="Section 508 Chapter 3: Functional Performance Criteria (FPC)" %}
 
 | Criteria {% width="24%" %}                                                           | Conformance Level {% width="18%" %}      | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -245,7 +245,7 @@ Not Applicable. AG Charts is a software library.
 
 The 501.1 exemption from 502 and 503 applies only to web applications that have no access to platform accessibility services, which include the DOM. AG Charts exposes its accessibility information through the DOM, so 502 and 503 are reported below.
 
-{% reportTable %}
+{% reportTable label="Section 508 Chapter 5: Software" %}
 
 | Criteria {% width="24%" %}                                                   | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                       |
 | ---------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -276,7 +276,7 @@ The 501.1 exemption from 502 and 503 applies only to web applications that have 
 
 ### Chapter 6: Support Documentation and Services
 
-{% reportTable %}
+{% reportTable label="Section 508 Chapter 6: Support Documentation and Services" %}
 
 | Criteria {% width="24%" %}                                                             | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -295,7 +295,7 @@ The 501.1 exemption from 502 and 503 applies only to web applications that have 
 
 Informative. EN 301 549 Annex C (C.4) says clause 4 contains no requirements that need testing. These rows summarise the results by type of user and point to the matching Section 508 functional performance criteria.
 
-{% reportTable %}
+{% reportTable label="EN 301 549 Chapter 4: Functional Performance Statements (FPS)" %}
 
 | Criteria {% width="24%" %}                                                     | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %} |
 | ------------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------ |
@@ -315,7 +315,7 @@ Informative. EN 301 549 Annex C (C.4) says clause 4 contains no requirements tha
 
 ### Chapter 5: Generic Requirements
 
-{% reportTable %}
+{% reportTable label="EN 301 549 Chapter 5: Generic Requirements" %}
 
 | Criteria {% width="24%" %}                                                        | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                                                                        |
 | --------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -347,7 +347,7 @@ Not Applicable.
 
 ### Chapter 9: Web
 
-{% reportTable %}
+{% reportTable label="EN 301 549 Chapter 9: Web" %}
 
 | Criteria {% width="24%" %}                          | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                                |
 | --------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -363,7 +363,7 @@ Not Applicable. Exported chart images are not documents and carry no accessibili
 
 ### Chapter 11: Software
 
-{% reportTable %}
+{% reportTable label="EN 301 549 Chapter 11: Software" %}
 
 | Criteria {% width="24%" %}                                                                                         | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                                               |
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -378,7 +378,7 @@ Not Applicable. Exported chart images are not documents and carry no accessibili
 
 ### Chapter 12: Documentation and Support Services
 
-{% reportTable %}
+{% reportTable label="EN 301 549 Chapter 12: Documentation and Support Services" %}
 
 | Criteria {% width="24%" %}                                                          | Conformance Level {% width="18%" %}            | Remarks and Explanations {% width="58%" %}                               |
 | ----------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
@@ -396,6 +396,6 @@ Not Applicable.
 
 ## Legal Disclaimer {% #legal %}
 
-This Accessibility Conformance Report is provided for informational purposes only and reflects the product's accessibility as of the report date, based on the evaluation methods described above. A rating of "Supports" means the criterion was met by testing. It does not mean that every possible use case works. The report does not constitute a warranty, guarantee or representation that the product is free from accessibility barriers or that it meets any particular legal requirement. The evaluation covers only the product version stated. It excludes documentation, support portals and customer-authored content, and accessibility may differ in other versions, configurations or third-party content and integrations. Conformance of applications built using the product depends on how the product is configured and implemented by the customer. Information in this report is subject to change without notice. For questions, or to report an accessibility issue, AG Charts Community users should use the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}. AG Charts Enterprise users should contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}.
+This Accessibility Conformance Report is provided for informational purposes only and reflects the product's accessibility as of the report date, based on the evaluation methods described above. A rating of "Supports" means the criterion was met by testing. It does not mean that every possible use case works. The report does not constitute a warranty, guarantee or representation that the product is free from accessibility barriers or that it meets any particular legal requirement. The evaluation covers only the product version stated. It excludes the conformance of the AG Charts documentation website itself, support portals and customer-authored content, and accessibility may differ in other versions, configurations or third-party content and integrations. Conformance of applications built using the product depends on how the product is configured and implemented by the customer. Information in this report is subject to change without notice. For questions, or to report an accessibility issue, AG Charts Community users should use the {% link href="https://github.com/ag-grid/ag-charts/issues" isExternal=true %}AG Charts GitHub issues list{% /link %}. AG Charts Enterprise users should contact AG Grid through the {% link href="https://ag-grid.zendesk.com/" isExternal=true %}AG Grid support system{% /link %}.
 
 VPAT® is a registered trademark of the Information Technology Industry Council (ITI), as is "Voluntary Product Accessibility Template."
