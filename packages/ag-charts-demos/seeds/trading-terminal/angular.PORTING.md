@@ -18,9 +18,12 @@ keep, and how to prove parity afterwards.
   source. Do not introduce options the React demo does not use.
 - The seed stays standalone: no `extends` or import that reaches above this folder, no workspace
   references, no dependencies beyond what `src/` imports (plus the Angular CLI and TypeScript).
-  Angular 21 bootstraps zoneless, so the zone.js polyfill is inert: outputs and signals drive change
-  detection, and state touched from a chart or grid callback must be a signal or reach the template
-  through an output.
+  Zone change detection stays: `main.ts` bootstraps with `provideZoneChangeDetection()`, which Angular
+  21 no longer applies by default. `ag-charts-angular` and `ag-grid-angular` run chart and grid
+  creation outside the zone and re-enter it for callbacks, the model they are built for, and each
+  event renders before the next one runs, as React does. Zoneless defers rendering to a timer that
+  fast keyboard input overtakes, so a handler reading an input (`activeKey()` in the KPI tabs) or a
+  binding toggled twice between renders (a select reopened straight after Escape) goes stale.
 
 ## File mapping
 
@@ -91,8 +94,8 @@ keep, and how to prove parity afterwards.
 - Imperative calls made through a `ref` (`applyTransaction`, `updateDelta`, `setState`,
   `getState`) are made on the wrapper's `chart` instance directly, with identical arguments and
   ordering.
-- Chart listeners (`listeners.zoom`) run inside the wrapper, and an `output.emit` or signal write
-  from one schedules change detection as a React state update would.
+- Chart listeners (`listeners.zoom`) are wrapped by the wrapper to re-enter the Angular zone, so
+  an `output.emit` from one drives change detection as a React state update would.
 
 ### `ag-grid-react` to `ag-grid-angular`
 
