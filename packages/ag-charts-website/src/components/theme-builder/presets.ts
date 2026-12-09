@@ -9,8 +9,9 @@ import { getPalette } from './chartsTheme';
  * The starting points offered above the preview. Hand-authored as grid's are,
  * since the stock themes differ from `ag-default` by little more than palette
  * and a starting point has to propose a look. Each is pinned to light or dark,
- * so the site's theme toggle cannot redesign a theme mid-edit. `Default` and
- * `Midnight` are the exceptions - no overrides, so a chart with no theme.
+ * so the site's theme toggle cannot redesign a theme mid-edit. `Default`,
+ * `Midnight` and the two accessible presets are the exceptions - no overrides,
+ * so a chart on that stock theme alone.
  */
 
 /** `[fill, stroke]` pairs: an outline is picked against its fill, not separately. */
@@ -46,6 +47,8 @@ export type ChartsPreset = {
     pageBackgroundColor: string;
     params: Record<string, unknown>;
     palette: Palette;
+    /** Whether choosing it turns pattern fills on. Off unless set. */
+    patternFills?: boolean;
 };
 
 /** Ordered light, dark, light, dark, so no two neighbouring cards look alike. */
@@ -65,6 +68,26 @@ export const PRESETS: ChartsPreset[] = [
         pageBackgroundColor: '#141B26',
         params: {},
         palette: getPalette('ag-default-dark'),
+    },
+    {
+        // The accessible themes as shipped; the pattern switch draws their patterns.
+        id: 'accessible-light',
+        label: 'Accessible Light',
+        baseTheme: 'ag-opal',
+        pageBackgroundColor: '#F2F2F2',
+        params: {},
+        palette: getPalette('ag-opal'),
+        patternFills: true,
+    },
+    {
+        id: 'accessible-dark',
+        label: 'Accessible Dark',
+        baseTheme: 'ag-opal-dark',
+        // Lifted off black, which the chart itself already is.
+        pageBackgroundColor: '#1A1A1A',
+        params: {},
+        palette: getPalette('ag-opal-dark'),
+        patternFills: true,
     },
     {
         // Airy and spacious: large, light type with generous line height and
