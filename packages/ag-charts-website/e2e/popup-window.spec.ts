@@ -62,16 +62,15 @@ test.describe('price history in a popup window', () => {
         await expect(popup.getByRole('button', { name: 'Clear All' })).toBeEnabled();
     });
 
-    test('the colour picker of a line annotation takes the focus and a typed colour', async () => {
+    test('the colour picker of a line annotation takes the focus, and a typed colour moves its hue slider', async () => {
         await popup.getByRole('button', { name: 'Trend Lines' }).click();
         await popup.getByText('Horizontal Line').click();
         await clickChart(popup);
         await popup.getByRole('button', { name: 'Line Color' }).click();
 
         await expect(popup.getByRole('slider', { name: 'Palette' })).toBeFocused();
-        const colorInput = popup.getByRole('textbox', { name: 'Color' });
-        await colorInput.fill('#00ff00');
-        await expect(colorInput).toHaveValue('#00ff00');
+        await popup.getByRole('textbox', { name: 'Color' }).fill('#0000ff');
+        await expect(popup.getByRole('slider', { name: 'Hue' })).toHaveValue('240');
     });
 
     test('the context menu opens with the focus on its first item, and Escape closes it', async () => {
