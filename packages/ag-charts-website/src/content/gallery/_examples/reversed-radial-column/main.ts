@@ -26,6 +26,9 @@ const options: AgPolarChartOptions<RevenueData> = {
     subtitle: {
         text: 'Quarterly Performance (Millions USD)',
     },
+    tooltip: {
+        mode: 'shared',
+    },
     formatter: {
         radius: ({ value }) => {
             if (typeof value === 'number') {

@@ -316,6 +316,7 @@ export class ChartTheme {
             annotationTextboxBorderRadius: { $ref: 'borderRadius' },
             annotationDividerColor: '#181d1f',
             shadowFillOpacity: 0.5,
+            axisSelectedBandFillOpacity: 0.2,
             captionLayoutStyle: 'block',
             captionAlignment: 'center',
         };

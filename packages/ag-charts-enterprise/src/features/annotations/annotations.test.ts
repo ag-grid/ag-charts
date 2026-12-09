@@ -68,6 +68,13 @@ describe('Annotations', () => {
         });
     }
 
+    async function clickCentre() {
+        const { x, y, width, height } = getSeriesRect(chart);
+        await hoverAction(x + width / 2, y + height / 2)(chart);
+        await clickAction(x + width / 2, y + height / 2)(chart);
+        await waitForChartStability(chart);
+    }
+
     afterEach(() => {
         chart?.destroy();
         (chart as unknown) = undefined;
@@ -423,6 +430,20 @@ describe('Annotations', () => {
                         start: { x: { __type: 'date', value: '2024-03-01' }, y: 65 },
                         end: { x: { __type: 'date', value: '2024-09-01' }, y: 45 },
                         reverse: true,
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('should render a fibonacci retracement annotation with a custom fill opacity', async () => {
+            await prepareChart({
+                annotations: [
+                    {
+                        type: 'fibonacci-retracement',
+                        start: { x: { __type: 'date', value: '2024-03-01' }, y: 45 },
+                        end: { x: { __type: 'date', value: '2024-09-01' }, y: 65 },
+                        fillOpacity: 0.6,
                     },
                 ],
             });
@@ -2192,10 +2213,7 @@ describe('Annotations', () => {
             options = ACTION_BUTTONS_OPTIONS
         ) {
             await prepareChart({ annotations }, options);
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
+            await clickCentre();
         }
 
         async function openLineSettings() {
@@ -2337,6 +2355,129 @@ describe('Annotations', () => {
             expect(annotation().strokeWidth).toBe(2);
         });
 
+        describe('theme default', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // A chart option, when set, overrides the theme's, whichever way the picker or dialog is opened.
+            it.each([
+                { theme: true, option: undefined, expected: true },
+                { theme: true, option: false, expected: false },
+                { theme: false, option: true, expected: true },
+            ])(
+                'with showActionButtons $theme in the theme and $option in the options shows the buttons: $expected',
+                async ({ theme, option, expected }) => {
+                    await select([line], {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: {
+                            overrides: { common: { annotations: { optionsToolbar: { showActionButtons: theme } } } },
+                        },
+                        annotations: {
+                            ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                            ...(option == null ? {} : { optionsToolbar: { showActionButtons: option } }),
+                        },
+                    });
+
+                    for (const open of [press, pressEnterOn]) {
+                        await open(LINE);
+                        expect(chartBody().querySelector('.ag-charts-color-picker__actions') != null).toBe(expected);
+                        await pressEscape();
+
+                        await open(SETTINGS);
+                        expect(chartBody().querySelector('.ag-charts-dialog__actions') != null).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                    }
+                }
+            );
+        });
+
+        describe('opened by keyboard', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const PICKER_BUTTON = '.ag-charts-dialog__color-picker-button';
+            const hasPickerButtons = () => chartBody().querySelector('.ag-charts-color-picker__actions') != null;
+            const hasDialogButtons = () => chartBody().querySelector('.ag-charts-dialog__actions') != null;
+            const optionsWith = (showActionButtons?: boolean): AgCartesianChartOptions => ({
+                ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                annotations: {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                    ...(showActionButtons == null ? {} : { optionsToolbar: { showActionButtons } }),
+                },
+            });
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // The option, when set, always overrides; unset shows the buttons only for a keyboard open.
+            it.each([
+                { option: undefined, keyboard: true, pointer: false },
+                { option: false, keyboard: false, pointer: false },
+                { option: true, keyboard: true, pointer: true },
+            ])(
+                'with showActionButtons $option shows the buttons $keyboard by keyboard and $pointer by pointer',
+                async ({ option, keyboard, pointer }) => {
+                    await select([line], optionsWith(option));
+
+                    for (const [open, expected] of [
+                        [pressEnterOn, keyboard],
+                        [press, pointer],
+                    ] as const) {
+                        await open(LINE);
+                        expect(hasPicker()).toBe(true);
+                        expect(hasPickerButtons()).toBe(expected);
+                        await pressEscape();
+                        expect(hasPicker()).toBe(false);
+
+                        await open(SETTINGS);
+                        expect(hasDialog()).toBe(true);
+                        expect(hasDialogButtons()).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                        expect(hasDialog()).toBe(false);
+                    }
+                }
+            );
+
+            it("gives a colour picker in the dialog the dialog's setting, whichever way the picker opens", async () => {
+                await select([line], optionsWith());
+
+                await press(SETTINGS);
+                expect(hasDialogButtons()).toBe(false);
+                await pressEnterOn(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(false);
+                await pressEscape();
+                await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+
+                await pressEnterOn(SETTINGS);
+                expect(hasDialogButtons()).toBe(true);
+                await press(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(true);
+            });
+
+            it("discards the dialog's changes when it closes any way but Apply, as with the buttons set", async () => {
+                await select([line], optionsWith());
+                const { historyManager } = deproxy(chart).ctx;
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press('.ag-charts-dialog__close-button');
+                expect(hasDialog()).toBe(false);
+                expect(annotation().strokeWidth).toBe(2);
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press(DIALOG_APPLY);
+                expect(annotation().strokeWidth).toBe(8);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotation().strokeWidth).toBe(2);
+
+                // By pointer there are no buttons, so closing any way keeps the changes.
+                await press(SETTINGS);
+                await changeStrokeWidth('4');
+                await press('.ag-charts-dialog__close-button');
+                expect(annotation().strokeWidth).toBe(4);
+            });
+        });
+
         it('applies and cancels the settings dialog as a whole', async () => {
             await select([{ type: 'horizontal-line', value: 50, stroke: '#ff0000', strokeWidth: 2 }]);
             const { historyManager } = deproxy(chart).ctx;
@@ -2382,10 +2523,12 @@ describe('Annotations', () => {
             await waitForChartStability(chart);
             expect(annotation()).toMatchObject({ stroke: '#00ff00', strokeWidth: 8 });
 
-            // Enter is left to a button or select, and to a colour picker, which closes only itself.
+            // Enter is left to a button, select or field, and to a colour picker, which closes only itself.
             await press('button[title="Settings"]');
             await changeStrokeWidth('4');
             await pressEnterOn('select.ag-charts-dialog__select');
+            expect(hasDialog()).toBe(true);
+            await pressEnterOn('input.ag-charts-dialog__input');
             expect(hasDialog()).toBe(true);
             await pressEnterOn('.ag-charts-dialog__color-picker-button');
             expect(hasDialog()).toBe(true);
@@ -2416,6 +2559,41 @@ describe('Annotations', () => {
             historyManager.redo();
             await waitForChartStability(chart);
             expect(annotation().strokeWidth).toBe(8);
+        });
+
+        it('cancels and undoes back to the state that setState restored, not to one from before it', async () => {
+            await prepareChart({ annotations: [] }, ACTION_BUTTONS_OPTIONS);
+            const restore = async (stroke: string) => {
+                const annotations = [{ type: 'horizontal-line' as const, value: 50, stroke, strokeWidth: 2 }];
+                await chart.setState({ ...chart.getState(), annotations });
+                await clickCentre();
+            };
+
+            // With no history at all.
+            await restore('#0000ff');
+            await press(LINE);
+            await pickColor('#00ff00');
+            await pressEscape();
+            expect(annotation().stroke).toBe('#0000ff');
+            await compare();
+
+            // With a history record from before setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            await restore('#ff00ff');
+            await press('button[title="Settings"]');
+            await edit();
+            await press(DIALOG_CANCEL);
+            expect(annotation()).toMatchObject({ stroke: '#ff00ff', strokeWidth: 2 });
+
+            // An edit made after setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            await pressKey(chart, 'z', { ctrlKey: true });
+            expect(annotation().stroke).toBe('#ff00ff');
+            await compare();
         });
 
         it('applies the dialog before an action of its own, so the action is recorded rather than lost', async () => {
@@ -3345,15 +3523,8 @@ describe('Annotations', () => {
             return listener;
         }
 
-        async function selectAnnotation() {
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
-        }
-
         async function editSelectedValue(value: string) {
-            await selectAnnotation();
+            await clickCentre();
 
             const { body } = deproxy(chart).ctx.agDocument;
             body.querySelector<HTMLElement>('button[title="Settings"]')!.click();
@@ -3384,7 +3555,7 @@ describe('Annotations', () => {
 
         it('reports a delete as a user-interaction', async () => {
             const listener = await prepareChartWithListener();
-            await selectAnnotation();
+            await clickCentre();
             listener.mockClear();
 
             await pressKey(chart, 'Delete');

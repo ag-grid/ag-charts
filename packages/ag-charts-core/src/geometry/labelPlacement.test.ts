@@ -2521,6 +2521,15 @@ describe('placeLabels positioned candidates', () => {
                     rotated,
                 ],
                 [
+                    'stays wholly inside its bar within the threshold of the next sibling in its stack',
+                    insideStart,
+                    other({ x: 40, y: 20, width: 30, height: 40 }, 0, 'over', 0),
+                    {},
+                    8,
+                    undefined,
+                    insideStart,
+                ],
+                [
                     'falls through rotated poking out of its bar within the threshold of a neighbouring bar',
                     rotatedEnd,
                     other(neighbour),

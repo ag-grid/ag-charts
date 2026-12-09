@@ -33,6 +33,7 @@ import {
     doubleClickLegendItem,
     doubleTapAction,
     expectWarningsCalls,
+    getLegendItemCursors,
     getLegendModule,
     getTooltipElement,
     hoverAction,
@@ -263,15 +264,25 @@ describe('Legend', () => {
     });
 
     describe('Hover over legend', () => {
-        it('should change the cursor when entering and leaving the legend rect', async () => {
-            chart = deproxy(await createChart({ ...examples.GROUPED_COLUMN_NUMBER_X_AXIS_NUMBER_Y_AXIS }));
+        it.each<{ name: string; legend: AgChartOptions['legend']; cursor: string }>([
+            { name: 'a toggling legend', legend: {}, cursor: 'pointer' },
+            { name: 'a non-toggling legend', legend: { toggleSeries: false }, cursor: 'default' },
+            {
+                name: 'a non-toggling legend with a click listener',
+                legend: { toggleSeries: false, listeners: { legendItemClick: () => {} } },
+                cursor: 'pointer',
+            },
+            {
+                name: 'a non-toggling legend with an item tooltip',
+                legend: { toggleSeries: false, item: { tooltip: { text: 'tip' } } },
+                cursor: 'pointer',
+            },
+        ])('should show the $cursor cursor on $name', async ({ legend, cursor }) => {
+            chart = deproxy(await createChart({ ...examples.GROUPED_COLUMN_NUMBER_X_AXIS_NUMBER_Y_AXIS, legend }));
 
-            const legendButtons = document.querySelectorAll('button.ag-charts-proxy-elem[role="switch"]');
-            expect(legendButtons.length).toBeGreaterThan(0);
-            for (const button of Array.from(legendButtons) as HTMLElement[]) {
-                expect(button).toBeInstanceOf(HTMLButtonElement);
-                expect(button.style.cursor).toBe('pointer');
-            }
+            const cursors = getLegendItemCursors(chart);
+            expect(cursors.length).toBeGreaterThan(0);
+            expect(new Set(cursors)).toEqual(new Set([cursor]));
         });
     });
 

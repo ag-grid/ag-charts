@@ -170,6 +170,7 @@ export abstract class FibonacciScene<Datum extends FibonacciDatum> extends Annot
             strokes: colors,
             rangeStroke,
             showFill,
+            fillOpacity,
             isMultiColor,
         } = datum;
         const lineCap = getLineCap(datum);
@@ -191,7 +192,7 @@ export abstract class FibonacciScene<Datum extends FibonacciDatum> extends Annot
                 stroke: color,
                 strokeOpacity,
                 fill: color,
-                fillOpacity: (strokeOpacity ?? 1) * 0.15,
+                fillOpacity: (strokeOpacity ?? 1) * fillOpacity,
                 strokeWidth,
                 lineCap,
                 lineDash,

@@ -91,20 +91,29 @@ export class ApproximateOrdinalTimeScale extends OrdinalTimeScale {
     // Delegate convert to source scale but use our findIndex
     override convert(d: Date, options?: { clamp?: boolean; alignment?: ScaleAlignment }): number {
         this.refresh();
-        const i = this.findIndex(d, options?.alignment);
+        const i = this.interpolateIndex(d, this.reversed, options?.alignment);
         if (i == null || i < 0 || i >= this.bands.length) {
             return Number.NaN;
         }
         return this.ordinalRange(i);
     }
 
-    override findIndex(value: Date, alignment: ScaleAlignment = ScaleAlignment.Leading): number | undefined {
+    override findIndex(value: Date, alignment?: ScaleAlignment): number | undefined {
+        return this.interpolateIndex(value, false, alignment);
+    }
+
+    /** `bands` always ascend; a mirrored index counts from the far end, as a reversed range draws them. */
+    private interpolateIndex(
+        value: Date,
+        mirrored: boolean,
+        alignment: ScaleAlignment = ScaleAlignment.Leading
+    ): number | undefined {
         // Safety check for undefined value
         if (value == null) {
             return undefined;
         }
 
-        const { bands, reversed } = this;
+        const { bands } = this;
         const n = bands.length;
 
         if (n === 0) return undefined;
@@ -124,7 +133,7 @@ export class ApproximateOrdinalTimeScale extends OrdinalTimeScale {
 
         // O(1) linear interpolation - assumes uniform data distribution
         const ratio = (target - first) / (last - first);
-        const rawIndex = reversed ? (1 - ratio) * (n - 1) : ratio * (n - 1);
+        const rawIndex = mirrored ? (1 - ratio) * (n - 1) : ratio * (n - 1);
 
         if (alignment === ScaleAlignment.Leading) {
             return Math.max(0, Math.min(n - 1, Math.floor(rawIndex)));

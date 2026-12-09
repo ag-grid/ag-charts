@@ -160,7 +160,7 @@ test.describe('annotation action buttons (showActionButtons)', () => {
             expect(await getLine(page)).toEqual(before);
         });
 
-        test('Enter in a field commits the value being typed and applies the dialog', async ({ page }) => {
+        test('Enter in a field commits the value being typed and keeps the dialog open', async ({ page }) => {
             await openSettings(page, url);
             const before = await getLine(page);
 
@@ -170,11 +170,16 @@ test.describe('annotation action buttons (showActionButtons)', () => {
                 .locator('input[aria-label*="Y"]')
                 .first();
             await input.fill('42');
-            // Pressing Enter in the field, before it has lost focus, must not lose the typed value.
             await input.press('Enter');
 
+            await expect(dialog(page)).toBeVisible();
+            await expect(input).toBeFocused();
+            const committed = await getLine(page);
+            expect(committed).not.toEqual(before);
+
+            await dialog(page).getByRole('button', { name: 'Apply' }).click();
             await expect(dialog(page)).toBeHidden();
-            expect(await getLine(page)).not.toEqual(before);
+            expect(await getLine(page)).toEqual(committed);
         });
 
         test('a colour picked in its picker is applied or cancelled with the dialog', async ({ page }) => {

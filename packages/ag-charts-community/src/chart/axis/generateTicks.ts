@@ -129,7 +129,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const alwaysShow = !label.enabled || label.collision.alwaysShow;
     // Time ticks thin to a sparser interval rather than truncating to clear their neighbours.
     const truncatesToClear =
-        !alwaysShow && label.truncate === true && BandScale.is(options.scale) && !DiscreteTimeScale.is(options.scale);
+        label.truncate === true && BandScale.is(options.scale) && !DiscreteTimeScale.is(options.scale);
     const rotationOf = (fitIndex: number) => Math.min(fitIndex, lastRotationIndex);
     const rotationFits = Array.from({ length: rotations.length + 1 }, () => new WeakMap<TickData, RotationFit>());
     const labelPadding = expandLabelBoxExtent(label);
@@ -156,7 +156,9 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const [start, end] = alongBounds;
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         const drawn = configuredRotation + rotation;
-        const slides = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
+        const slides =
+            options.slideAcrossLabels === true ||
+            Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
         const turned = Math.cos(drawn) < 1 - 1e-9;
         const extentOf = (tick: TickDatum) =>
             labelAlongExtent(

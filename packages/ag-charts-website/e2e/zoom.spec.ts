@@ -11,6 +11,7 @@ import {
     gotoExample,
     hoverCanvas,
     locateCanvas,
+    readFocusIndicatorBounds,
     repeat,
     setupIntrinsicAssertions,
     toExamplePageUrl,
@@ -321,19 +322,9 @@ test.describe('zoom', () => {
 
         async function expectFocusIndicatorInSeriesArea(page: Page) {
             const seriesArea = await page.locator(SELECTORS.seriesArea).evaluate((e) => e.getBoundingClientRect());
-            // The pan targets the outline: `boundingBox()`, and Firefox's `getBoundingClientRect()`, include the stroke.
-            const focusBox = await page
-                .locator(`${SELECTORS.focusIndicator} .ag-charts-focus-svg-outer-path`)
-                .evaluate((path: SVGGraphicsElement) => {
-                    const { x, y, width, height } = path.getBBox();
-                    const { a, d, e, f } = path.getScreenCTM()!;
-                    return {
-                        left: e + a * x,
-                        top: f + d * y,
-                        right: e + a * (x + width),
-                        bottom: f + d * (y + height),
-                    };
-                });
+            // The pan targets the outline, which the helper measures without its stroke.
+            const { x, y, width, height } = await readFocusIndicatorBounds(page);
+            const focusBox = { left: x, top: y, right: x + width, bottom: y + height };
 
             // 1px tolerance: the pan places the focus box flush against the series-area edge.
             expect(focusBox.left).toBeGreaterThanOrEqual(seriesArea.left - 1);

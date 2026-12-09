@@ -4,7 +4,17 @@ title: 'Fills & Strokes'
 
 This section describes the values accepted by fill and stroke options throughout the chart.
 
-A `fill` can be a solid colour, a gradient, a pattern or an image. A stroke can be drawn with a dash pattern using `lineDash`.
+A `fill` can be a [solid colour](#solid-colours), a [gradient](#gradients), a [pattern](#patterns) or an [image](#images). A [stroke](#strokes) can be drawn with a dash pattern using [`lineDash`](#line-dash).
+
+{% chartExampleRunner title="Chart Element Fills & Strokes" name="chart-element-fills" type="generated" /%}
+
+In this example:
+
+- The 'London' bars have a gradient fill and the 'Madrid' bars have a pattern fill. Both are outlined with a stroke.
+- The title has a gradient fill, and the subtitle has a pattern fill and a border stroke.
+- The [Legend](./legend/) has a solid fill and a border stroke.
+- The x-axis labels have a solid fill, and the x-axis line has a custom stroke colour and width.
+- The 20°C [Cross Line](./axes-cross-lines/) is drawn with a dashed stroke, and its label has a solid fill.
 
 See [Series Fills](./fills/) for setting fills on series and markers, and [Borders & Padding](./fills-borders/) for labels, captions and the legend.
 
@@ -209,6 +219,7 @@ A solid fill can be an object with type `solid`. This is most useful when the pa
                 { type: 'pattern', pattern: 'forward-slanted-lines', stroke: '#2b5c95' },
                 { type: 'pattern', pattern: 'crosshatch', stroke: '#c84164' },
             ],
+            strokes: ['#2b5c95', '#c84164'],
         },
     },
     series: [
@@ -217,7 +228,8 @@ A solid fill can be an object with type `solid`. This is most useful when the pa
             type: 'line',
             // ...
             marker: {
-                size: 14,
+                size: 18,
+                strokeWidth: 2,
                 fill: { type: 'solid' },
             },
         },
@@ -307,7 +319,7 @@ The `lineDash` option sets the dash pattern of a stroke. It accepts either a nam
         {
             type: 'line',
             xKey: 'quarter',
-            yKey: 'revenue',
+            yKey: 'longDashDot',
             strokeWidth: 2,
             lineDash: 'long-dash-dot', // same as [14, 3, 2, 3] at a strokeWidth of 2
         },

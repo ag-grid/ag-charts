@@ -1,0 +1,35 @@
+---
+title: 'Text Fitting Test'
+---
+
+## Cross Line Label Fitting
+
+What to test:
+
+- Drag the "Max Width" and "Max Height" sliders and confirm both labels wrap, shrink towards "Minimum Font Size", then truncate when "Truncate" is enabled.
+- Change "Wrapping" and confirm each mode breaks the labels as expected.
+- Confirm the 'Summer Promotion' `range` label, placed `inside-top`, stays within its band.
+
+{% chartExampleRunner title="Cross Line Label Fitting" name="cross-line-label-fitting" type="generated" /%}
+
+## Series Label Fitting
+
+What to test:
+
+- Drag the "Max Width" and "Max Height" sliders and confirm the `inside-end` bar labels stay within both limits.
+- Change "Wrapping" and confirm each mode breaks the labels as expected.
+- Set "Minimum Font Size" and confirm labels shrink before they truncate. Set "Truncate" to "Disabled" and confirm labels that still don't fit are hidden.
+- Resize the example and confirm the labels refit.
+
+{% chartExampleRunner title="Series Label Fitting" name="label-fitting" type="generated" /%}
+
+## Pie Label Fitting
+
+What to test:
+
+- Switch "Series" between "Pie" and "Donut", and toggle "Callout Labels" and "Sector Labels", confirming both label types fit in each case.
+- Drag "Max Label Width" and change "Wrapping" and "Truncate", confirming labels wrap, truncate or hide when they don't fit, and sector labels stay within their wedge.
+- Set "Minimum Font Size" and confirm the labels render in full at a smaller size.
+- Resize the container and confirm the pie shrinks to make room for callout labels.
+
+{% chartExampleRunner title="Pie Label Fitting" name="pie-label-fitting" type="generated" /%}

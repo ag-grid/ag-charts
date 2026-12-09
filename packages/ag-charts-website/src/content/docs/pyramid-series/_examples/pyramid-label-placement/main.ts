@@ -16,6 +16,12 @@ ModuleRegistry.registerModules([AnimationModule, LegendModule, PyramidSeriesModu
 
 const initialPlacement: AgFunnelSeriesLabelPlacement = 'inside-center';
 
+// Outside labels need room around the pyramid; inside labels do not, so the stages get that room instead.
+function getSeriesAreaPadding(placement: string) {
+    const padding = placement.startsWith('outside') ? 22 : 0;
+    return { top: padding, bottom: padding, left: 30, right: 30 };
+}
+
 const options: AgStandaloneChartOptions<DataType> = {
     container: document.getElementById('myChart'),
     data: getData(),
@@ -29,10 +35,7 @@ const options: AgStandaloneChartOptions<DataType> = {
         enabled: false,
     },
     seriesArea: {
-        padding: {
-            left: 20,
-            right: 20,
-        },
+        padding: getSeriesAreaPadding(initialPlacement),
     },
     series: [
         {
@@ -40,6 +43,8 @@ const options: AgStandaloneChartOptions<DataType> = {
             stageKey: 'group',
             valueKey: 'value',
             direction: 'vertical',
+            spacing: 26,
+            itemPadding: 0,
             label: {
                 enabled: true,
                 placement: initialPlacement,
@@ -57,6 +62,7 @@ const chart = AgCharts.create(options);
 function setPlacement(value: string) {
     (options.series![0] as AgPyramidSeriesOptions<DataType>).label!.placement = value as AgFunnelSeriesLabelPlacement;
     options.subtitle!.text = value;
+    options.seriesArea!.padding = getSeriesAreaPadding(value);
     chart.update(options);
 }
 

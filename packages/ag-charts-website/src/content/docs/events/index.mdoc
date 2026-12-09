@@ -53,7 +53,7 @@ The parameters of these events differ depending on the series type, but include:
 - The `seriesId` the node belongs to and the [`itemId`](#item-identifiers) of the clicked node.
 - The data object being visualised, usually `datum`.
 - The specific keys in that `datum` that were used to fetch the values represented by the clicked node.
-- `allMatchedParams` - every other node matched at the click point. See [allMatchedParams](#allmatchedparams).
+- `allMatchedParams` - every element matched at the click point, including the clicked node and any Cross Lines. See [allMatchedParams](#allmatchedparams).
 - `coordinates` - where available, the coordinates of the click point, in the same form as the [chart click](#click-and-doubleclick) events.
 - The [`context`](./context/) object, if set.
 
@@ -502,8 +502,9 @@ The events that can be prevented are:
 
 In this example:
 
-- When a legend item is clicked, the visibility change is prevented and a counter decreases instead, by calling `preventDefault` on the `legendItemClick` event.
-- When the counter hits zero, the toggle is allowed to occur and the [seriesVisibilityChange](#seriesvisibilitychange) event fires.
+- Each legend item click switches the Counter between 0 and 1.
+- When the Counter becomes 0, the listener calls `preventDefault` on the `legendItemClick` event, so the series visibility does not change.
+- When the Counter becomes 1, the series visibility toggles and the [seriesVisibilityChange](#seriesvisibilitychange) event fires.
 
 ## Item Identifiers
 

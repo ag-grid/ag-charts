@@ -28,6 +28,9 @@ const options: AgPolarChartOptions = {
     formatter: {
         radius: ({ value }) => `$${Number(value).toFixed(0)}M`,
     },
+    tooltip: {
+        mode: 'shared',
+    },
     theme: {
         overrides: {
             nightingale: {
@@ -67,6 +70,16 @@ const options: AgPolarChartOptions = {
         radius: {
             type: 'radius-number',
             innerRadiusRatio: 0.15,
+            label: {
+                color: { ref: 'textColor' },
+                fill: { ref: 'chartBackgroundColor' },
+                fillOpacity: 0.8,
+                padding: {
+                    top: 3,
+                    left: 4,
+                    right: 4,
+                },
+            },
             interval: {
                 step: 2,
             },

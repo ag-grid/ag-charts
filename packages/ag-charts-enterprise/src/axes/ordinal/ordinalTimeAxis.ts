@@ -13,6 +13,7 @@ import {
     OrdinalTimeScale,
     dateTruncationForDomain,
     intervalEpoch,
+    intervalFloor,
     intervalMilliseconds,
     intervalStep,
     intervalUnit,
@@ -23,6 +24,22 @@ import {
 import { ApproximateOrdinalTimeScale } from './approximateOrdinalTimeScale';
 
 const { minimumTimeAxisDatumGranularity } = _ModuleSupport;
+
+const TIME_UNITS: AgTimeIntervalUnit[] = ['millisecond', 'second', 'minute', 'hour', 'day', 'month', 'year'];
+
+function sharesPeriod(unit: AgTimeIntervalUnit, ticks: (number | Date)[]) {
+    for (let i = 1; i < ticks.length; i++) {
+        if (intervalFloor(unit, ticks[i]).valueOf() === intervalFloor(unit, ticks[i - 1]).valueOf()) return true;
+    }
+    return false;
+}
+
+// Ticks step by band count, not calendar period, so a 29-day step can put two ticks in one month.
+function distinctTickUnit(ticks: (number | Date)[]): AgTimeIntervalUnit {
+    let index = TIME_UNITS.indexOf(lowestGranularityUnitForTicks(ticks));
+    while (index > 0 && sharesPeriod(TIME_UNITS[index], ticks)) index--;
+    return TIME_UNITS[index];
+}
 
 export class OrdinalTimeAxis extends _ModuleSupport.DiscreteTimeAxis<
     OrdinalTimeScale,
@@ -104,7 +121,7 @@ export class OrdinalTimeAxis extends _ModuleSupport.DiscreteTimeAxis<
         _fractionDigits?: number,
         timeInterval?: AgTimeInterval | AgTimeIntervalUnit
     ): _ModuleSupport.AxisTickFormatParams {
-        timeInterval ??= lowestGranularityUnitForTicks(ticks);
+        timeInterval ??= distinctTickUnit(ticks);
         const truncateDate = dateTruncationForDomain(domain);
         const unit = intervalUnit(timeInterval);
         const step = intervalStep(timeInterval);

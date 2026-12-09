@@ -132,6 +132,26 @@
     }
 }
 
+/* Both buttons colour an edge shared with an active one, so it keeps the active colour whichever is on top as the
+   active state moves; disabled buttons sit below and section ends do not overlap. */
+.ag-charts-toolbar--horizontal:not(.ag-charts-toolbar--gapped) {
+    .ag-charts-toolbar__button:is(.ag-charts-toolbar__button--active, [aria-pressed='true']):not(
+            .ag-charts-toolbar__button--last,
+            [aria-disabled='true']
+        )
+        + .ag-charts-toolbar__button {
+        border-inline-start-color: var(--toolbar-button-border-color--active);
+    }
+
+    .ag-charts-toolbar__button:not(.ag-charts-toolbar__button--last):has(
+            + .ag-charts-toolbar__button:is(.ag-charts-toolbar__button--active, [aria-pressed='true']):not(
+                    [aria-disabled='true']
+                )
+        ) {
+        border-inline-end-color: var(--toolbar-button-border-color--active);
+    }
+}
+
 .ag-charts-toolbar--vertical {
     flex-direction: column;
 

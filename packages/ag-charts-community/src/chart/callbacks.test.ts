@@ -17,6 +17,7 @@ import type {
     MockTooltipRenderer,
 } from './test/freezableMock';
 import { newFreezableMock } from './test/freezableMock';
+import { visibleItems } from './test/glowRender';
 import {
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -331,6 +332,177 @@ describe('AG-13024 API context', () => {
                 await oneTooltipCallback();
                 tooltipRenderer.expect().toHaveBeenCalledTimes(3).withContext(null);
             });
+        });
+    });
+
+    describe('across updates, callbacks receive the context last passed in', () => {
+        type Level = 'root' | 'series' | 'axis';
+        type Ctx = Record<string, unknown>;
+        type Callback = 'label' | 'itemStyler' | 'axisLabel' | 'tooltip' | 'legendLabel';
+
+        const callbacksByLevel: Record<Level, Callback[]> = {
+            root: ['label', 'itemStyler', 'axisLabel', 'tooltip', 'legendLabel'],
+            series: ['label', 'itemStyler', 'tooltip'],
+            axis: ['axisLabel'],
+        };
+        const steps: Array<[name: string, next: (previous: Ctx) => Ctx]> = [
+            ['a field changes', () => ({ unit: 'kg', colour: 'blue', fmt: { dp: 1 } })],
+            ['a nested field changes', () => ({ unit: 'kg', colour: 'blue', fmt: { dp: 2 } })],
+            ['a key is removed', () => ({ unit: 'kg', fmt: { dp: 2 } })],
+            ['a new object with the same contents', () => ({ unit: 'kg', fmt: { dp: 2 } })],
+            ['it is unchanged, or left out of a delta', (previous) => previous],
+        ];
+        // `series` arrays replace wholesale, so `updateDelta` never merges a series context into a previous one.
+        const cases = [
+            { entry: 'update', level: 'root' },
+            { entry: 'update', level: 'series' },
+            { entry: 'update', level: 'axis' },
+            { entry: 'updateDelta', level: 'root' },
+            { entry: 'updateDelta', level: 'axis' },
+        ] as const;
+
+        let seen: Partial<Record<Callback, unknown>> = {};
+        let calls = 0;
+        const record = (callback: Callback) => (params: { context?: unknown }) => {
+            seen[callback] = params.context;
+            calls++;
+            return undefined;
+        };
+        // Shared across builds so only the context and fill differ between two option sets.
+        const formatLabel = record('label');
+        const styleItem = record('itemStyler');
+        const formatAxisLabel = record('axisLabel');
+        const recordLegendLabel = record('legendLabel');
+        const formatLegendLabel = (params: { context?: unknown; value: string }) => {
+            recordLegendLabel(params);
+            return params.value;
+        };
+        const recordTooltip = record('tooltip');
+        const renderTooltip = (params: { context?: unknown }) => {
+            recordTooltip(params);
+            return 'tooltip';
+        };
+
+        function buildOptions(level: Level, context: Ctx, fill: string): AgCartesianChartOptions {
+            return {
+                data: [{ x: 'a', y: 10 }],
+                context: level === 'root' ? context : undefined,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'x',
+                        yKey: 'y',
+                        fill,
+                        context: level === 'series' ? context : undefined,
+                        label: { formatter: formatLabel },
+                        itemStyler: styleItem,
+                        tooltip: { renderer: renderTooltip },
+                    },
+                ],
+                legend: { enabled: true, item: { label: { formatter: formatLegendLabel } } },
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: {
+                        type: 'number',
+                        position: 'left',
+                        context: level === 'axis' ? context : undefined,
+                        label: { formatter: formatAxisLabel },
+                    },
+                },
+            };
+        }
+
+        /** Without `withSeriesChange`, a root or axis context change is the whole delta and takes the options fast path. */
+        async function apply(
+            entry: 'update' | 'updateDelta',
+            level: Level,
+            context: Ctx,
+            previous: Ctx,
+            fill: string,
+            withSeriesChange: boolean
+        ) {
+            seen = {};
+            calls = 0;
+            const next = prepareTestOptions(buildOptions(level, context, fill));
+            const series = withSeriesChange || level === 'series' ? { series: next.series } : {};
+            if (entry === 'update') {
+                await chart.update(next);
+            } else if (context === previous) {
+                // `data` keeps an otherwise empty delta from being a no-op.
+                await chart.updateDelta({ data: next.data, ...series });
+            } else if (level === 'root') {
+                await chart.updateDelta({ context, ...series });
+            } else {
+                await chart.updateDelta({ axes: { y: { context } }, ...series });
+            }
+            await waitForChartStability(chart);
+            const [bar] = visibleItems(chart);
+            await hoverAction(bar.x + bar.width / 2, bar.y + bar.height / 2)(chart);
+            await waitForChartStability(chart);
+        }
+
+        it.each(cases)('$entry(), $level context', async ({ entry, level }) => {
+            let context: Ctx = { unit: 'kg', colour: 'red', fmt: { dp: 1 } };
+            chart = await createChart(buildOptions(level, context, 'red'));
+
+            for (const [withSeriesChange, fills] of [
+                [false, ['red', 'red', 'red', 'red', 'red']],
+                [true, ['blue', 'green', 'blue', 'green', 'blue']],
+            ] as const) {
+                const callsByStep: Record<string, number> = {};
+                for (const [index, [name, nextContext]] of steps.entries()) {
+                    const previous = context;
+                    context = nextContext(previous);
+                    await apply(entry, level, context, previous, fills[index], withSeriesChange);
+                    callsByStep[name] = calls;
+                    for (const callback of callbacksByLevel[level]) {
+                        const isLastPassed = seen[callback] === context;
+                        expect({ name, callback, withSeriesChange, isLastPassed }).toMatchObject({
+                            isLastPassed: true,
+                        });
+                    }
+                }
+                // Every update re-lays out the chart, so passing an equal object costs no more than passing the same one.
+                expect(callsByStep['a new object with the same contents']).toBe(
+                    callsByStep['it is unchanged, or left out of a delta']
+                );
+            }
+        });
+    });
+
+    describe('option processing leaves the user context unchanged', () => {
+        const makeContext = (n: number) => ({
+            n,
+            enabled: false,
+            other: 1,
+            font: { fontFamily: ['Verdana', 'sans-serif'] },
+            tag: Symbol.for('user-context'),
+        });
+
+        function buildOptions(level: 'root' | 'series' | 'axis', context: object, title?: string) {
+            return {
+                data: [{ x: 'a', y: 10 }],
+                ...(title == null ? {} : { title: { text: title } }),
+                context: level === 'root' ? context : undefined,
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y', context: level === 'series' ? context : undefined }],
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', context: level === 'axis' ? context : undefined },
+                },
+            } as AgCartesianChartOptions;
+        }
+
+        it.each(['root', 'series', 'axis'] as const)('%s context', async (level) => {
+            const first = makeContext(1);
+            chart = await createChart(buildOptions(level, first, 'Title'));
+            expect(first).toEqual(makeContext(1));
+
+            // Dropping the title makes the update remove a key, which strips leftover symbols.
+            const second = makeContext(2);
+            await chart.update(prepareTestOptions(buildOptions(level, second)));
+            await waitForChartStability(chart);
+            expect(first).toEqual(makeContext(1));
+            expect(second).toEqual(makeContext(2));
         });
     });
 });

@@ -24,6 +24,7 @@ import {
     isTruncated,
     labelExceedsBand,
     lineHeightAtSize,
+    measureLabelText,
     normalizeAngle360FromDegrees,
     sortBasedOnArray,
     tickLabelSpacing,
@@ -304,19 +305,21 @@ export class GroupedCategoryAxis extends CategoryAxis<
                 { value, formattedValue: inputText, depth, index: index - 1 },
                 depthOptions[depth]?.label
             );
-            const fitToRoom = (along: number) =>
-                this.labelFitCache.fit(
+            const fitToRoom = (along: number, overflows = true) => {
+                const fit = axisLabelFit(
+                    { ...baseStyles, ...depthOptionsAt },
+                    !horizontal,
+                    room,
+                    along,
+                    rotation,
+                    depthOptionsAt.wrapping
+                );
+                return this.labelFitCache.fit(
                     inputText,
-                    axisLabelFit(
-                        { ...baseStyles, ...depthOptionsAt },
-                        !horizontal,
-                        room,
-                        along,
-                        rotation,
-                        depthOptionsAt.wrapping
-                    ),
+                    overflows ? fit : { ...fit, overflowStrategy: undefined },
                     baseStyles
                 );
+            };
             const measure = (text: any, styles: typeof baseStyles) => {
                 tempText.x = horizontal ? datum.screen : labelSpacing;
                 tempText.y = horizontal ? labelSpacing : datum.screen;
@@ -336,6 +339,11 @@ export class GroupedCategoryAxis extends CategoryAxis<
                 return { text, styles, bbox, across, alongSize, exceedsBand: labelExceedsBand(alongSize, bandRoom) };
             };
 
+            const exceedsCaps = ({ text, styles }: NonNullable<ReturnType<typeof measure>>) => {
+                const { width, height } = measureLabelText(text, styles);
+                return width > (depthOptionsAt.maxWidth ?? Infinity) || height > (depthOptionsAt.maxHeight ?? Infinity);
+            };
+
             const measureFitted = (fitted: { text: any; fontSize?: number }) => {
                 if (!hasRealChars(fitted.text)) return;
                 const styles =
@@ -349,14 +357,22 @@ export class GroupedCategoryAxis extends CategoryAxis<
                 return measure(fitted.text, styles);
             };
 
-            // Labels are only wrapped to their band when they must keep within it.
-            const wrapBand = depthOptionsAt.alwaysShow ? Infinity : bandRoom;
             let measured: ReturnType<typeof measure>;
             if (isLabelFitEnabled(depthOptionsAt)) {
-                let fitted = fitToRoom(wrapBand);
-                if (!hasRealChars(fitted.text) || isTruncated(fitted.text)) fitted = fitToRoom(Infinity);
-                measured = measureFitted(fitted);
+                const fitted = fitToRoom(bandRoom);
+                if (hasRealChars(fitted.text) && !isTruncated(fitted.text)) {
+                    measured = measureFitted(fitted);
+                } else {
+                    // Always-shown labels are never thinned, so they keep their band fit, overhanging it, while
+                    // within the room and the label's own size caps.
+                    if (depthOptionsAt.alwaysShow) measured = measureFitted(fitToRoom(bandRoom, false));
+                    if (measured == null || measured.across > room || exceedsCaps(measured)) {
+                        measured = measureFitted(fitToRoom(Infinity));
+                    }
+                }
             } else {
+                // Labels are only wrapped to their band when they must keep within it.
+                const wrapBand = depthOptionsAt.alwaysShow ? Infinity : bandRoom;
                 const { width: maxWidth, height: maxHeight } = getMaxInnerRectSize(
                     rotation,
                     wrapBand,

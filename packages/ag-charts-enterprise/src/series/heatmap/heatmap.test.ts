@@ -56,6 +56,7 @@ import {
     SHADOW,
     collectShapes,
     createEnterpriseChart,
+    createStockThemedChart,
     itemNodes,
     prepareEnterpriseTestOptions,
     renderEnterpriseChartImage,
@@ -197,6 +198,41 @@ describe('HeatmapSeries', () => {
         });
         await compare();
     });
+
+    it.each(['ag-opal', 'ag-opal-dark'] as const)(
+        'CRT-1287: %s dims the heatmap label background from the shared seriesLabelInsideBackgroundColor token',
+        async (theme) => {
+            chart = deproxy(
+                await createStockThemedChart(
+                    {
+                        ...EXAMPLE_OPTIONS,
+                        series: [
+                            {
+                                type: 'heatmap',
+                                xKey: 'year',
+                                yKey: 'person',
+                                colorKey: 'spending',
+                                label: { enabled: true },
+                            },
+                        ],
+                    },
+                    theme
+                )
+            );
+
+            const { label } = getSeriesOptions<{ label: { fill?: string; fillOpacity?: number } }>(chart);
+            const tokenAlphaMatch = label.fill?.match(/^rgba\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*([\d.]+)\s*\)$/);
+            expect(tokenAlphaMatch, `resolved label.fill "${label.fill}"`).toBeTruthy();
+
+            // The token every other Opal inside label shares (`seriesLabelInsideBackgroundColor`), not a
+            // heatmap-specific literal.
+            const tokenAlpha = Number(tokenAlphaMatch![1]);
+            expect(tokenAlpha).toBeCloseTo(0.7);
+            // Dimmed further so more of the cell colour shows through, to the same effective opacity as before.
+            expect(label.fillOpacity).toBeCloseTo(6 / 7);
+            expect(tokenAlpha * label.fillOpacity!).toBeCloseTo(0.6);
+        }
+    );
 
     describe('AG-16306 - clearing data', () => {
         it('should clear heatmap when data is updated to empty array', async () => {
