@@ -9,8 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "ag-charts-community": "latest",
-    "ag-charts-enterprise": "latest",
+    "ag-charts-community": "15.0.0",
+    "ag-charts-enterprise": "15.0.0",
     "ag-grid-community": "~36.2.0"
   },
   "devDependencies": {
