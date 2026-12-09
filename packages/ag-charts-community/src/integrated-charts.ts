@@ -93,6 +93,21 @@ function withoutData<T extends object>(options: T): T {
     return rest as T;
 }
 
+interface ChartWithSeries {
+    series?: object[];
+    navigator?: { miniChart?: ChartWithSeries };
+}
+
+function withoutSeriesData<T extends ChartWithSeries>(options: T): T {
+    const { series, navigator } = options;
+    const miniChart = navigator?.miniChart;
+    return {
+        ...withoutData(options),
+        ...(series && { series: series.map(withoutData) }),
+        ...(miniChart && { navigator: { ...navigator, miniChart: withoutSeriesData(miniChart) } }),
+    };
+}
+
 function hasCalculatedBins(
     series: object
 ): series is { calculatedBins: { domain: [AgNumericValue, AgNumericValue] }[] } {
@@ -102,10 +117,7 @@ function hasCalculatedBins(
 export function inspectChart(instance: AgChartInstance): AgIntegratedChartView {
     return {
         getResolvedOptions() {
-            const { series, ...options }: { series?: object[] } = withoutData(
-                getChart(instance).chartOptions.processedOptions
-            );
-            const resolved = series == null ? options : { ...options, series: series.map(withoutData) };
+            const resolved = withoutSeriesData(getChart(instance).chartOptions.processedOptions);
             return deepClone(resolved, { ...ChartOptions.OPTIONS_CLONE_OPTS_SLOW, seen: [] });
         },
         getAxes() {
