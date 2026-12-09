@@ -32,7 +32,6 @@ To create an icon uri:
     font-size: 20px;
     line-height: 1;
     overflow: hidden;
-    speak: never;
 }
 
 .ag-charts-icon-align-center {

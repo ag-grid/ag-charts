@@ -11,15 +11,6 @@ describe('IconWidget', () => {
         expect(elem.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('fromUrl creates an aria-hidden img', () => {
-        const icon = IconWidget.fromUrl('https://example.com/icon.png');
-        const elem = icon.getElement();
-        expect(elem).toBeInstanceOf(HTMLImageElement);
-        expect(elem).toHaveProperty('src', 'https://example.com/icon.png');
-        expect(elem.className).toBe('');
-        expect(elem.getAttribute('aria-hidden')).toBe('true');
-    });
-
     it.each([
         {
             name: 'svg source as a data URL',

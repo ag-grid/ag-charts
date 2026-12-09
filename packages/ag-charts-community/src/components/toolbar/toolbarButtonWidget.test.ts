@@ -90,6 +90,11 @@ describe('ToolbarButtonWidget', () => {
         expect(elem.children[0]).not.toBe(icon);
     });
 
+    it('hides a font icon character from assistive technology', () => {
+        const { elem } = createButton({ icon: { type: 'font', content: 'X' } });
+        expect(elem.children[0].getAttribute('aria-hidden')).toBe('true');
+    });
+
     it.each([
         ['ariaLabel', { ariaLabel: 'Aria', tooltip: 'Tooltip', label: 'Label' }, 'Aria'],
         ['tooltip', { tooltip: 'Tooltip', label: 'Label' }, 'Tooltip'],

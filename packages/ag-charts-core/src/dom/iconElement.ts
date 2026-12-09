@@ -1,4 +1,5 @@
 import type { FontIcon, IconSource, ImageIcon } from '../types/icons';
+import { setAttribute } from './attributeUtil';
 import { createElement } from './domElements';
 import { getIconClassNames } from './domUtil';
 
@@ -25,6 +26,7 @@ export function createIconElement(icon: IconSource): HTMLSpanElement | HTMLImage
 function createFontIconElement({ content, family, weight, color }: FontIcon): HTMLSpanElement {
     const span = createElement('span', 'ag-charts-icon-font');
     span.textContent = content;
+    setAttribute(span, 'aria-hidden', true);
     if (family != null) span.style.fontFamily = family;
     if (weight != null) span.style.fontWeight = String(weight);
     if (color != null) span.style.color = color;

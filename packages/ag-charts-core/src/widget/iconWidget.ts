@@ -20,17 +20,7 @@ export class IconWidget extends Widget<HTMLSpanElement | HTMLImageElement> {
         return new IconWidget(createElement('span', getIconClassNames(icon)), classNames);
     }
 
-    /**
-     * An icon loaded from an image URL, rendered as an `<img>`.
-     * @param classNames - Extra class names.
-     */
-    static fromUrl(src: string, ...classNames: string[]): IconWidget {
-        const img = createElement('img');
-        img.src = src;
-        return new IconWidget(img, classNames);
-    }
-
-    /** A built-in icon by name, or a user-supplied image (see `createIconElement`). */
+    /** A built-in icon by name, or a user-supplied image or font icon (see `createIconElement`). */
     static fromIcon(icon: IconSource, ...classNames: string[]): IconWidget {
         return new IconWidget(createIconElement(icon), classNames);
     }

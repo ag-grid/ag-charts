@@ -150,7 +150,7 @@ export class AnnotationsToolbar {
 
     public resetButtonIcons() {
         for (const [index, button] of this.buttons.entries()) {
-            if (isCustomIcon(this.configuredButtons[index]?.icon)) continue;
+            if (isCustomIcon(this.configuredButtons[index].icon)) continue;
             switch (button.value) {
                 case 'line-menu':
                     this.updateButtonByIndex(index, { icon: 'trend-line-drawing', value: 'line-menu' });
@@ -383,7 +383,7 @@ export class AnnotationsToolbar {
         this.menuItemPicked = true;
         this.events.emit('pressed-create-annotation', { annotation: item.value });
         // Must run after the reset, which clears the active button and icons.
-        if (!isCustomIcon(this.configuredButtons[index]?.icon)) this.updateButtonByIndex(index, { icon: item.icon });
+        if (!isCustomIcon(this.configuredButtons[index].icon)) this.updateButtonByIndex(index, { icon: item.icon });
         this.toolbar.toggleActiveButtonByIndex(index);
         this.annotationMenu.hide();
         // Must run after the menu is hidden, which would otherwise drop the focus placing moves to the chart.
