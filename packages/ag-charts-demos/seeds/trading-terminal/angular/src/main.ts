@@ -23,9 +23,7 @@ wrapper.setAttribute('style', 'position: fixed; inset: 0;');
 container.append(wrapper);
 
 // Angular bootstraps onto the element matching TradingTerminalDemo's selector: the wrapper above.
-// Zone change detection, as `ag-charts-angular` and `ag-grid-angular` are built for: each event
-// renders before the next one runs, as React does. Angular 21 is zoneless by default, which defers
-// rendering to a timer that fast keyboard input overtakes, so a handler would read stale state.
+// Zones, not the Angular 21 zoneless default: see "Zone change detection stays" in angular.PORTING.md.
 // eslint-disable-next-line no-console
 bootstrapApplication(TradingTerminalDemo, { providers: [provideZoneChangeDetection()] }).catch((error) =>
     console.error(error)
