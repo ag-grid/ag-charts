@@ -43,6 +43,8 @@ on:
             - 'b[0-9][0-9]?.[0-9][0-9]?.[0-9][0-9]?'
 
 env:
+    # CI caches the workspace .nx/cache; locally nx.json leaves it unset for the shared ~/.nx cache.
+    NX_CACHE_DIRECTORY: .nx/cache
     # Disable git's post-fetch background gc/maintenance for every git invocation
     # (injected via git's GIT_CONFIG_* protocol). Otherwise it rewrites .git/shallow
     # concurrently with the next chained `git fetch --depth 1`, intermittently failing
