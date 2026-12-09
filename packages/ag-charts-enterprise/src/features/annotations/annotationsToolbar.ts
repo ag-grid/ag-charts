@@ -74,6 +74,10 @@ function withCustomValue(button: ConfiguredButton): AnnotationsToolbarButtonOpti
     return { ...button, value: button.value ?? 'custom' };
 }
 
+function isCustomSwitch(button: AnnotationsToolbarButtonOptions | undefined): boolean {
+    return button?.value === 'custom' && button.type === 'switch';
+}
+
 export class AnnotationsToolbar {
     private enabled: boolean = true;
     private padding: number = 20;
@@ -122,6 +126,9 @@ export class AnnotationsToolbar {
         this.toolbar.setButtonSize(buttonSize);
         this.padding = padding;
         this.configuredButtons = buttons.map(withCustomValue);
+        for (const index of this.customChecked.keys()) {
+            if (!isCustomSwitch(this.configuredButtons[index])) this.customChecked.delete(index);
+        }
         this.buttons = this.configuredButtons.map((button, index) => this.withSwitchStates(button, index));
     }
 
@@ -142,7 +149,7 @@ export class AnnotationsToolbar {
 
     private withSwitchStates(button: AnnotationsToolbarButtonOptions, index: number): AnnotationsToolbarButtonOptions {
         if (button.value === 'magnet') return withSwitchState(button, this.magnetChecked);
-        if (button.value === 'custom' && button.type === 'switch') {
+        if (isCustomSwitch(button)) {
             return withSwitchState(button, this.customChecked.get(index) ?? false);
         }
         return button;

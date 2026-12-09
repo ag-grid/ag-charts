@@ -1188,6 +1188,22 @@ describe('Annotations', () => {
                 expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true, false]);
                 expect(state()).toEqual({ checked: 'false', locked: false });
             });
+
+            it('forgets a switch state once its position holds a different button', async () => {
+                const options = customButtonsOptions(vi.fn(), vi.fn());
+                await prepareChart(undefined, options);
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('true');
+
+                const buttons = options.annotations!.toolbar!.buttons!;
+                await chart.updateDelta({ annotations: { toolbar: { buttons: [buttons[0]] } } });
+                await waitForChartStability(chart);
+                await chart.updateDelta({ annotations: { toolbar: { buttons } } });
+                await waitForChartStability(chart);
+
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('false');
+            });
         });
 
         it('keeps a custom menu button icon when an item is picked and after the reset', async () => {
