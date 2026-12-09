@@ -49,12 +49,14 @@ import {
 
 import { isObject } from '../data/typeGuards';
 import { isValidNumberFormat } from '../format/numberFormat';
+import type { FontIcon, ImageIcon } from '../types/icons';
 import {
     borderOptionsDef,
     colorOrRef,
     colorUnion,
     fillOptionsDef,
     fontOptionsDef,
+    fontWeight,
     highlightOptionsDef,
     labelBoxOptionsDef,
     lineDashOptionsDef,
@@ -268,6 +270,86 @@ const contextMenuItemLiterals: AgContextMenuItemLiteral[] = [
     'separator',
 ];
 
+const iconName = union(
+    'align-center',
+    'align-left',
+    'align-right',
+    'arrow-drawing',
+    'arrow-down-drawing',
+    'arrow-up-drawing',
+    'callout-annotation',
+    'candlestick-series',
+    'chevron-filled-down',
+    'chevron-right',
+    'close',
+    'comment-annotation',
+    'date-range-drawing',
+    'date-price-range-drawing',
+    'delete',
+    'disjoint-channel-drawing',
+    'drag-handle',
+    'fill-color',
+    'line-style-solid',
+    'line-style-dashed',
+    'line-style-dotted',
+    'high-low-series',
+    'hlc-series',
+    'hollow-candlestick-series',
+    'horizontal-line-drawing',
+    'line-color',
+    'line-series',
+    'line-with-markers-series',
+    'locked',
+    'magnet',
+    'measurer-drawing',
+    'move',
+    'no-magnet',
+    'note-annotation',
+    'ohlc-series',
+    'pan-end',
+    'pan-left',
+    'pan-right',
+    'pan-start',
+    'parallel-channel-drawing',
+    'position-bottom',
+    'position-center',
+    'position-top',
+    'price-label-annotation',
+    'price-range-drawing',
+    'reset',
+    'settings',
+    'step-line-series',
+    'text-annotation',
+    'trend-line-drawing',
+    'fibonacci-retracement-drawing',
+    'fibonacci-retracement-trend-based-drawing',
+    'unlocked',
+    'vertical-line-drawing',
+    'zoom-in',
+    'zoom-out'
+);
+
+const iconValidator = or(
+    iconName,
+    undocumented(
+        optionsDefs<ImageIcon>({
+            type: required(union('image')),
+            svg: string,
+            url: string,
+            mask: boolean,
+        })
+    ),
+    undocumented(
+        optionsDefs<FontIcon>({
+            type: required(union('font')),
+            content: required(string),
+            family: string,
+            weight: fontWeight,
+            color,
+        })
+    )
+);
+
 const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> = {
     type: strictUnion<AgContextMenuItemType>()('action', 'separator'),
     showOn: strictUnion<AgContextMenuItemShowOn>()(
@@ -284,7 +366,7 @@ const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> 
     action: callback,
     items: (value: unknown, context: ValidatorContext) => contextMenuItemsArray(value, context),
     ...undocumentedDefs({
-        iconUrl: string,
+        icon: iconValidator,
     }),
 };
 
@@ -323,64 +405,7 @@ export const toolbarButtonOptionsDefs: OptionsDefs<ToolbarButton> = {
     ariaLabel: string,
     tooltip: string,
     iconPosition: union('before', 'after'),
-    icon: union(
-        'align-center',
-        'align-left',
-        'align-right',
-        'arrow-drawing',
-        'arrow-down-drawing',
-        'arrow-up-drawing',
-        'callout-annotation',
-        'candlestick-series',
-        'chevron-filled-down',
-        'chevron-right',
-        'close',
-        'comment-annotation',
-        'date-range-drawing',
-        'date-price-range-drawing',
-        'delete',
-        'disjoint-channel-drawing',
-        'drag-handle',
-        'fill-color',
-        'line-style-solid',
-        'line-style-dashed',
-        'line-style-dotted',
-        'high-low-series',
-        'hlc-series',
-        'hollow-candlestick-series',
-        'horizontal-line-drawing',
-        'line-color',
-        'line-series',
-        'line-with-markers-series',
-        'locked',
-        'magnet',
-        'measurer-drawing',
-        'move',
-        'no-magnet',
-        'note-annotation',
-        'ohlc-series',
-        'pan-end',
-        'pan-left',
-        'pan-right',
-        'pan-start',
-        'parallel-channel-drawing',
-        'position-bottom',
-        'position-center',
-        'position-top',
-        'price-label-annotation',
-        'price-range-drawing',
-        'reset',
-        'settings',
-        'step-line-series',
-        'text-annotation',
-        'trend-line-drawing',
-        'fibonacci-retracement-drawing',
-        'fibonacci-retracement-trend-based-drawing',
-        'unlocked',
-        'vertical-line-drawing',
-        'zoom-in',
-        'zoom-out'
-    ),
+    icon: iconValidator,
 };
 
 const formatter = or(string, callbackOf(textOrSegments));

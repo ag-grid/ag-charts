@@ -1,8 +1,10 @@
 import {
     type BaseAttributeTypeMap,
     ButtonWidget,
+    type IconSource,
     createElement,
-    getIconClassNames,
+    createIconElement,
+    getIconKey,
     hasNoModifiers,
 } from 'ag-charts-core';
 import type { KeyboardClickBindingPredicate, KeyboardWidgetEvent } from 'ag-charts-core';
@@ -11,7 +13,6 @@ import type {
     AgAnnotationOptionsToolbarSwitchValue,
     AgAnnotationsToolbarButtonValue,
     AgAnnotationsToolbarSwitchValue,
-    AgIconName,
     AgIconPosition,
     AgRangesButtonValue,
     AgTimeIntervalUnit,
@@ -21,6 +22,7 @@ import type {
 import type { LocaleManager } from '../../locale/localeManager';
 
 type ButtonValue =
+    | 'custom'
     | 'menu'
     | 'move'
     | AgAnnotationsToolbarButtonValue
@@ -32,7 +34,7 @@ type ButtonValue =
     | AgTimeIntervalUnit;
 
 export interface ToolbarButtonWidgetOptions {
-    icon?: AgIconName;
+    icon?: IconSource;
     iconPosition?: AgIconPosition;
     label?: string;
     ariaLabel?: string;
@@ -92,6 +94,7 @@ const ARIA_HASPOPUP = {
     callout: 'false',
     clear: 'false',
     comment: 'false',
+    custom: 'false',
     delete: 'false',
     line: 'false',
     lock: 'false',
@@ -125,7 +128,7 @@ function isArrowRightPredicate(widgetEvent: KeyboardWidgetEvent): boolean {
 }
 
 interface ToolbarButtonContent {
-    icon?: AgIconName;
+    icon?: IconSource;
     iconAfter: boolean;
     label?: string;
 }
@@ -138,7 +141,8 @@ function createButtonChildren({ icon, iconAfter, label }: ToolbarButtonContent):
         children.push(labelElem);
     }
     if (icon != null) {
-        const iconElem = createElement('span', `${getIconClassNames(icon)} ag-charts-toolbar__icon`);
+        const iconElem = createIconElement(icon);
+        iconElem.classList.add('ag-charts-toolbar__icon');
         if (iconAfter) {
             children.push(iconElem);
         } else {
@@ -217,7 +221,7 @@ export class ToolbarButtonWidget extends ButtonWidget {
         const last = this.lastContent;
         if (
             last == null ||
-            last.icon !== content.icon ||
+            getIconKey(last.icon) !== getIconKey(content.icon) ||
             last.iconAfter !== content.iconAfter ||
             last.label !== content.label
         ) {

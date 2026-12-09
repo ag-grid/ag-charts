@@ -78,6 +78,18 @@ describe('ToolbarButtonWidget', () => {
         expect(elem.children[1].textContent).toBe('Zoom more');
     });
 
+    it('rebuilds a custom icon only when its value changes, not its identity', () => {
+        const { elem, update } = createButton({ icon: { type: 'image', svg: '<svg/>' } });
+        const [icon] = Array.from(elem.children);
+        expect(icon.className).toBe('ag-charts-icon ag-charts-toolbar__icon');
+
+        update({ icon: { type: 'image', svg: '<svg/>' } });
+        expect(elem.children[0]).toBe(icon);
+
+        update({ icon: { type: 'image', svg: '<svg></svg>' } });
+        expect(elem.children[0]).not.toBe(icon);
+    });
+
     it.each([
         ['ariaLabel', { ariaLabel: 'Aria', tooltip: 'Tooltip', label: 'Label' }, 'Aria'],
         ['tooltip', { tooltip: 'Tooltip', label: 'Label' }, 'Tooltip'],

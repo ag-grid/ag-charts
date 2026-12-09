@@ -4,6 +4,7 @@ import {
     arrayOf,
     boolean,
     buttonNameAdvisory,
+    callback,
     colorOrRef,
     fillOptionsDef,
     fontOptionsDef,
@@ -57,6 +58,9 @@ import type {
     AgTextAnnotationStyles,
     LineOptions,
 } from 'ag-charts-types';
+
+type CustomToolbarButton = Omit<AgAnnotationsToolbarButton, 'value'> & { action: (params: unknown) => void };
+type CustomToolbarSwitch = Omit<AgAnnotationsToolbarSwitch, 'value'> & { action: (params: unknown) => void };
 
 const annotationLineOptionsDef: OptionsDefs<LineOptions> = {
     ...lineDashOptionsDef,
@@ -311,7 +315,22 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                         type: required(union('switch')),
                         value: required(union('magnet')),
                         checkedOverrides: toolbarButtonOptionsDefs,
-                    })
+                    }),
+                    undocumented(
+                        optionsDefs<CustomToolbarSwitch>({
+                            ...toolbarButtonOptionsDefs,
+                            type: required(union('switch')),
+                            checkedOverrides: toolbarButtonOptionsDefs,
+                            action: required(callback),
+                        })
+                    ),
+                    undocumented(
+                        optionsDefs<CustomToolbarButton>({
+                            ...toolbarButtonOptionsDefs,
+                            type: union('button'),
+                            action: required(callback),
+                        })
+                    )
                 ),
                 'annotation toolbar buttons array'
             )
