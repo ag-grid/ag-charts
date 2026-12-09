@@ -101,6 +101,18 @@ describe('ToolbarButtonWidget', () => {
     });
 
     it.each([
+        ['a masked image', { type: 'image', svg: '<svg/>' }],
+        ['an unmasked image', { type: 'image', url: 'icon.png', mask: false }],
+        ['a font', { type: 'font', content: 'X' }],
+    ] as const)('sizes %s icon with the button', (_, icon) => {
+        const { elem } = createButton({ icon, ariaLabel: 'Custom', buttonSize: 48 });
+
+        expect(elem.classList.contains('ag-charts-toolbar__button--sized')).toBe(true);
+        expect(elem.style.getPropertyValue('--toolbar-icon-size')).toBe(`${getToolbarIconSize(48)}px`);
+        expect(elem.children[0].classList.contains('ag-charts-toolbar__icon')).toBe(true);
+    });
+
+    it.each([
         ['ariaLabel', { ariaLabel: 'Aria', tooltip: 'Tooltip', label: 'Label' }, 'Aria'],
         ['tooltip', { tooltip: 'Tooltip', label: 'Label' }, 'Tooltip'],
         ['label', { label: 'Label' }, 'Label'],

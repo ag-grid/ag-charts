@@ -180,6 +180,9 @@ export const EXAMPLE_OPTIONS: Record<string, Record<string, ExampleOverrides>> =
         'cross-line-contextmenu-event-polar': { skipCanvasUpdateCheck: ['popEvents()', '#angleShape', '#radiusShape'] },
         'cross-line-keyboard-click-polar': { skipCanvasUpdateCheck: ['popEvents()', '#angleShape', '#radiusShape'] },
     },
+    'annotations-e2e': {
+        'custom-icons': { frameworks: ['vanilla'] },
+    },
     'security-e2e': {
         '*': { frameworks: ['vanilla'] },
         // These add charts beside the first one rather than redraw it.
