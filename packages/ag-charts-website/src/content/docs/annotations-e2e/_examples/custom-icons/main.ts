@@ -14,7 +14,7 @@ const buttons = [
     { icon: 'settings', tooltip: 'Built-in', action: () => {} },
     { icon: { type: 'image', svg: STAR_SVG }, tooltip: 'Masked', action: () => {} },
     { icon: { type: 'image', url: BADGE_URL, mask: false }, tooltip: 'Image', action: () => {} },
-    { icon: { type: 'font', content: 'Ab', weight: 'bold' }, tooltip: 'Font', action: () => {} },
+    { icon: { type: 'font', content: 'A', weight: 'bold' }, tooltip: 'Font', action: () => {} },
 ];
 
 const options: AgCartesianChartOptions = {
