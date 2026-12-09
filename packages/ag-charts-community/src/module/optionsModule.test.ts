@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInThisContext } from 'node:vm';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -1203,6 +1205,29 @@ describe('ChartOptions', () => {
             } as AgChartOptions);
 
             expect(optionAt(options, 'highlight.mode')).toBe('single');
+        });
+    });
+
+    describe('series options property layout', () => {
+        // Series read their options per datum; dictionary-mode objects turn each read into a hash lookup.
+        setFlagsFromString('--allow-natives-syntax');
+        const hasFastProperties = runInThisContext('(o) => %HasFastProperties(o)') as (o: object) => boolean;
+
+        const barOptions = (fill: string): AgChartOptions => ({
+            data: [{ x: 'a', y: 1 }],
+            series: [{ type: 'bar', xKey: 'x', yKey: 'y', fill }],
+        });
+
+        it('keeps fast properties on created and delta-updated series options', () => {
+            const base = new ChartOptions(barOptions('red'), {} as AgChartOptions, {}, {}, {});
+            const [created] = base.processedOptions.series!;
+            expect(Object.keys(created).length).toBeGreaterThan(20);
+            expect(hasFastProperties(created)).toBe(true);
+
+            const updated = new ChartOptions(base, barOptions('blue'), {}, {}, {});
+            const [delta] = updated.processedOptions.series!;
+            expect(delta).toMatchObject({ fill: 'blue' });
+            expect(hasFastProperties(delta)).toBe(true);
         });
     });
 

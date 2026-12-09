@@ -589,10 +589,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             // No series changes - skip these.
             delete deltaOptions['series'];
         } else {
-            // Need to take full series options in update cases.
-            deltaOptions.series = deltaOptions.series.map((s, i) => {
-                return merge(s, baseOptions.series?.[i] ?? {});
-            });
+            // Need to take full series options in update cases; copied to keep fast properties, see `validateSeriesOptions`.
+            deltaOptions.series = deltaOptions.series.map((s, i) =>
+                Object.assign({}, merge(s, baseOptions.series?.[i] ?? {}))
+            );
         }
     }
 
@@ -1023,7 +1023,9 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             this.logValidationErrors(invalid);
 
             if (!hasRequiredInPath(invalid, keyPath)) {
-                validatedSeriesOptions.push(cleared);
+                // OPTIMIZATION: `validate()` adds keys one at a time, which moves an object of ~20+ keys into V8
+                // dictionary mode; series read these options per datum, so hand them a fast-properties literal.
+                validatedSeriesOptions.push({ ...cleared });
             }
         }
         options.series = validatedSeriesOptions;
