@@ -116,6 +116,12 @@ interface GaugeEdges {
     y1: number;
 }
 
+/** The side of the text to anchor so that it extends in the direction of `component`, or its centre when perpendicular. */
+function alignToward<T, C>(component: number, positive: T, negative: T, centre: C): T | C {
+    if (Math.abs(component) < 1e-9) return centre;
+    return component > 0 ? positive : negative;
+}
+
 function gaugeEdgesBBox({ x0, x1, y0, y1 }: GaugeEdges) {
     return new BBox(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
 }
@@ -586,11 +592,18 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         scale.range = horizontal ? [x0, x1] : [y0, y1];
 
         const { avoidCollisions, minSpacing, ...scaleLabel } = mergeDefaults(scaleOptions.label, defaultScale.label);
+        const { width: sceneWidth, height: sceneHeight } = this.ctx.scene;
+        const { fitTextAlign, textBaseline } = this.scaleLabelAlignment();
         const {
             tickData: { ticks: tickData },
         } = generateTicks({
             scale,
-            label: { ...scaleLabel, collision: { alwaysShow: !avoidCollisions, threshold: minSpacing } },
+            // Fitting lets `alongBounds` slide end labels inside the chart, as it does for cartesian axes.
+            label: {
+                ...scaleLabel,
+                truncate: true,
+                collision: { alwaysShow: !avoidCollisions, threshold: minSpacing },
+            },
             parallel: horizontal,
             interval: { values: scaleOptions.interval?.values, step: toNumberOrUndefined(scaleOptions.interval?.step) },
             tickFormatter: (domain: AgNumericValue[], ticks: AgNumericValue[]) => this.tickFormatter(domain, ticks),
@@ -605,6 +618,12 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             axisRotation,
             isVertical: !horizontal,
             sideFlag,
+            labelTextAlign: fitTextAlign,
+            labelBaseline: textBaseline,
+            alongBounds: horizontal
+                ? [-seriesRect.x, sceneWidth - seriesRect.x]
+                : [-seriesRect.y, sceneHeight - seriesRect.y],
+            slideAcrossLabels: true,
         });
 
         const isReversed = false; // Can this be removed?
@@ -1060,6 +1079,30 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         return opts.tickSelection.update(opts.tickData, undefined, (datum) => datum.tickId);
     }
 
+    private scaleLabelAlignment() {
+        const { horizontal } = this;
+        const { placement, rotation = 0 } = this.options.scale.label;
+        const before = (placement ?? (horizontal ? 'after' : 'before')) === 'before';
+        const angle = toRadians(rotation);
+        if (Math.cos(angle) < 1 - 1e-9) {
+            // A turned label hangs from its corner nearest the scale, so the whole label falls on the far side of it.
+            const outward = before ? -1 : 1;
+            const along = (horizontal ? Math.sin(angle) : Math.cos(angle)) * outward;
+            const across = (horizontal ? Math.cos(angle) : -Math.sin(angle)) * outward;
+            const textAlign = alignToward(along, 'left' as const, 'right' as const, 'center' as const);
+            const textBaseline = alignToward(across, 'top' as const, 'bottom' as const, 'middle' as const);
+            return { before, textAlign, fitTextAlign: textAlign, textBaseline };
+        }
+        if (horizontal) {
+            const textBaseline = before ? 'bottom' : 'top';
+            return { before, textAlign: 'center', fitTextAlign: 'center', textBaseline } as const;
+        }
+        if (before) {
+            return { before, textAlign: 'end', fitTextAlign: 'right', textBaseline: 'middle' } as const;
+        }
+        return { before, textAlign: 'start', fitTextAlign: 'left', textBaseline: 'middle' } as const;
+    }
+
     private updateTickNodes(opts: {
         tickSelection: Selection<_ModuleSupport.TickDatum, TransformableText<_ModuleSupport.TickDatum>>;
     }) {
@@ -1075,23 +1118,15 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             lineHeight = lineHeightAtSize(defaultScale.label, fontSize),
             spacing,
         } = options.scale.label;
-        let { placement } = options.scale.label;
         const rotation = toRadians(options.scale.label.rotation ?? 0);
+        const { before, textAlign, textBaseline } = this.scaleLabelAlignment();
 
-        let textAlign: CanvasTextAlign;
-        let textBaseline: CanvasTextBaseline;
         let textX: number | undefined;
         let textY: number | undefined;
         if (this.horizontal) {
-            placement ??= 'after';
-            textAlign = 'center';
-            textBaseline = placement === 'before' ? 'bottom' : 'top';
-            textY = this.originY + gaugeRect.y + (placement === 'before' ? -spacing : gaugeRect.height + spacing);
+            textY = this.originY + gaugeRect.y + (before ? -spacing : gaugeRect.height + spacing);
         } else {
-            placement ??= 'before';
-            textAlign = placement === 'before' ? 'end' : 'start';
-            textBaseline = 'middle';
-            textX = this.originX + gaugeRect.x + (placement === 'before' ? -spacing : gaugeRect.width + spacing);
+            textX = this.originX + gaugeRect.x + (before ? -spacing : gaugeRect.width + spacing);
         }
 
         opts.tickSelection.each((label, datum) => {
@@ -1100,8 +1135,9 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 return;
             }
 
-            const x = textX ?? datum.translation;
-            const y = textY ?? datum.translation;
+            const along = datum.translation + (datum.labelShift ?? 0);
+            const x = textX ?? along;
+            const y = textY ?? along;
             label.visible = true;
 
             label.text = datum.tickLabel;

@@ -351,7 +351,6 @@ export function createQuadrant(
             ...pick(options, scatterSeriesKeys),
             id: options.id ?? DEFAULT_SERIES_ID,
             type: 'scatter',
-            context,
             itemStyler: composedItemStyler,
             tooltip: {
                 ...options.tooltip,
@@ -371,7 +370,6 @@ export function createQuadrant(
             sizeKey: options.sizeKey, // Tell typescript that sizeKey is not undefined
             id: options.id ?? DEFAULT_SERIES_ID,
             type: 'bubble',
-            context,
             itemStyler: composedItemStyler,
             tooltip: {
                 ...options.tooltip,
@@ -391,13 +389,11 @@ export function createQuadrant(
             ...xAxis,
             type: 'number',
             position: 'bottom',
-            context,
         },
         y: {
             ...yAxis,
             type: 'number',
             position: 'left',
-            context,
         },
     };
 

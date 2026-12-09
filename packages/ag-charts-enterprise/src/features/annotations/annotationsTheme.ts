@@ -131,6 +131,7 @@ const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'foregroundColor' },
+    fillOpacity: 0.15,
     handle: { ...handle },
     text: { ...lineText, position: 'center' },
     label: {

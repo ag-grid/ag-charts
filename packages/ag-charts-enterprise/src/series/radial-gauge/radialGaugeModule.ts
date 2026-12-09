@@ -146,8 +146,12 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                 },
                 defaultTarget: {
                     fill: { $ref: 'foregroundColor' },
+                    fillOpacity: 1,
                     stroke: { $ref: 'foregroundColor' },
+                    strokeWidth: 0,
+                    strokeOpacity: 1,
                     lineDash: lineDashThemeDefault(undefined),
+                    lineDashOffset: 0,
                     size: 10,
                     shape: 'triangle',
                     placement: 'outside',

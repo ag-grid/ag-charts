@@ -8,6 +8,8 @@ const ORANGE = 'rgb(255, 109, 0)';
 const RED = 'rgb(255, 0, 0)';
 const RED_FOCUS_SHADOW = 'rgb(255, 0, 0) 0px 0px 0px 3px';
 
+const ACTIVE_CLASS = /ag-charts-toolbar__button--active/;
+
 // Longer than the toolbar's 0.25s border-colour transition, so a leaked colour has finished arriving.
 const TRANSITION_SETTLE_MS = 400;
 
@@ -121,6 +123,53 @@ test.describe('button state theme params', () => {
         });
     });
 
+    test('the edge between range buttons keeps the active colour as the active state moves across it', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('range-buttons', 'range-buttons', 'vanilla');
+        await gotoExample(page, url);
+        const rangeButtons = page.locator('.ag-charts-range-buttons--buttons');
+        const yearToDate = page.getByRole('button', { name: 'YTD' });
+        const oneYear = page.getByRole('button', { name: '1Y' });
+
+        // Clicked with the pointer, in both directions, as a different button covers the shared edge in each. The
+        // pointer rests on the button first, so the transition caught is the click's and not the hover's.
+        await oneYear.click();
+        for (const [button, label] of [
+            [yearToDate, 'YTD'],
+            [oneYear, '1Y'],
+        ] as const) {
+            await button.hover();
+            await page.waitForTimeout(TRANSITION_SETTLE_MS);
+            await finishTransitions(page);
+            const frozen = freezeTransitions(page, `[aria-label="${label}"]`, MID_TRANSITION_MS);
+            await button.click();
+            await frozen;
+            await expect(button).toHaveClass(ACTIVE_CLASS);
+            await expect(rangeButtons).toHaveScreenshot(`button-state-activating-range-button-${label}.png`, {
+                animations: 'allow',
+            });
+            await finishTransitions(page);
+        }
+    });
+
+    test('a gapped range button beside the active one keeps its own border colour', async ({ page }) => {
+        const { url } = toExamplePageUrl('range-buttons-e2e', 'styles', 'vanilla');
+        await gotoExample(page, url);
+        await page.getByText('Theme Top').click();
+        const teenagers = page.getByRole('button', { name: 'Teenagers' });
+        await teenagers.click();
+        await expect(teenagers).toHaveClass(ACTIVE_CLASS);
+        await page.mouse.move(0, 0);
+        await finishTransitions(page);
+
+        // Gapped buttons share no edge, so the neighbour's side does not take the active colour.
+        const sides = await page
+            .getByRole('button', { name: 'Young Adults' })
+            .evaluate((el) => [getComputedStyle(el).borderInlineStartColor, getComputedStyle(el).borderInlineEndColor]);
+        expect(sides[0]).toBe(sides[1]);
+    });
+
     test('focused toolbar buttons, range buttons and menu rows use the focusShadow param', async ({ page }) => {
         // Not `gotoExample`, whose `#e2e=true` theme override replaces the example's `focusShadow`.
         const { url } = toExamplePageUrl('financial-charts-e2e', 'focus-shadow', 'vanilla');
@@ -156,8 +205,6 @@ test.describe('button state theme params', () => {
 
 test.describe('shared toolbar button state', () => {
     setupIntrinsicAssertions(test);
-
-    const ACTIVE_CLASS = /ag-charts-toolbar__button--active/;
 
     test.beforeEach(async ({ page }) => {
         const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');

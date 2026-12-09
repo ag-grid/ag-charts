@@ -1,0 +1,23 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <span class="gap-right">Label:</span>
+        <div class="button-group gap-right" role="group" aria-label="Label">
+            <input type="radio" id="label-on" name="label" value="true" checked onchange="labelChange(event)" />
+            <label for="label-on">On</label>
+            <input type="radio" id="label-off" name="label" value="false" onchange="labelChange(event)" />
+            <label for="label-off">Off</label>
+        </div>
+        <label for="paddingSlider">Series Area Padding:</label>
+        <input
+            type="range"
+            id="paddingSlider"
+            min="0"
+            max="60"
+            value="40"
+            oninput="setPaddingTop(event)"
+            onchange="setPaddingTop(event)"
+        />
+        <span id="paddingValue" style="display: inline-block; min-width: 3ch; text-align: right">40</span>
+    </div>
+</div>
+<div id="myChart"></div>

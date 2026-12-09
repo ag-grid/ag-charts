@@ -725,11 +725,12 @@ export abstract class FlowProportionSeries<
         } = {}
     ): _ModuleSupport.LegendSymbolOptions {
         const { fills, strokes } = this.options;
+        const nodeOffset = toFlowNodeOffset(nodeIndex);
 
         const {
-            fill = fills[nodeIndex % fills.length],
+            fill = fills[nodeOffset % fills.length],
             fillOpacity = 1,
-            stroke = strokes[nodeIndex % strokes.length],
+            stroke = strokes[nodeOffset % strokes.length],
             strokeWidth = 0,
             strokeOpacity = 1,
             lineDash = [0],

@@ -1,0 +1,27 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <label>
+            Wrap
+            <input type="checkbox" role="switch" checked onchange="setWrap(event.target.checked)" />
+        </label>
+        <label>
+            Shrink
+            <input type="checkbox" role="switch" checked onchange="setShrink(event.target.checked)" />
+        </label>
+        <label>
+            Rotate
+            <input type="checkbox" role="switch" checked onchange="setRotate(event.target.checked)" />
+        </label>
+        <label>
+            Move
+            <input type="checkbox" role="switch" checked onchange="setMove(event.target.checked)" />
+        </label>
+        <label>
+            Truncate
+            <input type="checkbox" role="switch" checked onchange="setTruncate(event.target.checked)" />
+        </label>
+    </div>
+</div>
+<div class="resizable-container">
+    <div id="myChart" class="resizable"></div>
+</div>

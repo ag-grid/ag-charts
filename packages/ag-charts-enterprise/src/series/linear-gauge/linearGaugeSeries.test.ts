@@ -19,10 +19,16 @@ import {
     waitForChartStability,
     waitForUpdateQueueDrain,
 } from 'ag-charts-community-test';
-import { Transformable } from 'ag-charts-core';
+import { type Text, Transformable } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { destroyChart, getSeriesAreaFocusDatum, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
+import {
+    destroyChart,
+    getEnterpriseSelectionNodes,
+    getLinearGaugeRects,
+    getSeriesAreaFocusDatum,
+    getSeriesInstance,
+} from '../../test/enterpriseSeriesAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { LinearGaugeSeries } from './linearGaugeSeries';
 
@@ -260,6 +266,52 @@ describe('LinearGaugeSeries', () => {
             prepareEnterpriseTestOptions(options);
 
             chart = deproxy(AgCharts.createGauge(options));
+            await compare();
+        });
+    });
+
+    describe('CRT-1300 scale labels at the chart edge', () => {
+        const stages = ['VERY POOR', 'AVERAGE', 'EXCELLENT'];
+
+        it.each([
+            ['horizontal', 0],
+            ['vertical', 0],
+            ['horizontal', 30],
+            ['horizontal', 45],
+            ['horizontal', 90],
+            ['horizontal', 330],
+            ['vertical', 45],
+        ] as const)('keeps %s end labels at %s degrees within the chart', async (direction, rotation) => {
+            const options: AgLinearGaugeOptions = {
+                type: 'linear-gauge',
+                direction,
+                padding: { top: 4, right: 4, bottom: 4, left: 4 },
+                value: 55,
+                scale: {
+                    min: 0,
+                    max: 100,
+                    interval: { values: [0, 50, 100] },
+                    label: { rotation, formatter: ({ index }) => stages[index] },
+                },
+            };
+            prepareEnterpriseTestOptions(options);
+            chart = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(chart);
+
+            const { width, height } = chart.ctx.scene;
+            const { gaugeRect, seriesRect } = getLinearGaugeRects(chart);
+            const gauge = gaugeRect.clone().translate(seriesRect.x, seriesRect.y);
+            const labels = getEnterpriseSelectionNodes<Text>(chart, 'tickSelection').filter((node) => node.visible);
+            expect(labels.map((node) => node.text)).toEqual(stages);
+            for (const node of labels) {
+                const box = Transformable.toCanvas(node);
+                expect(box.collidesBBox(gauge)).toBe(false);
+                expect(box.x).toBeGreaterThanOrEqual(-1e-6);
+                expect(box.y).toBeGreaterThanOrEqual(-1e-6);
+                expect(box.x + box.width).toBeLessThanOrEqual(width + 1e-6);
+                expect(box.y + box.height).toBeLessThanOrEqual(height + 1e-6);
+            }
+
             await compare();
         });
     });

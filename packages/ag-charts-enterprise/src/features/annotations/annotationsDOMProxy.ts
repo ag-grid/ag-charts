@@ -8,6 +8,7 @@ import {
     type GroupWidget,
     type KeyboardWidgetEvent,
     ListWidget,
+    clamp,
     createElementId,
     mapKeyboardEventToAction,
 } from 'ag-charts-core';
@@ -314,12 +315,16 @@ function getButtonBounds({ bbox, rotatedBox }: AnnotationsDOMProxyItem, seriesRe
     return { bounds: getMinFocusBox(x1, y1, x2, y2, seriesRect), angle: undefined };
 }
 
-/** Grows the box to the minimum focus size about its centre, relative to the series area. */
+/**
+ * Grows the box to the minimum focus size about its centre, relative to the series area, and keeps it inside.
+ * An annotation outside the series area, such as one zoomed out of view, has crossed edges: its box goes to the
+ * nearest edge, as a button outside could extend a scrolling container and resize the chart in a loop.
+ */
 function getMinFocusBox(x1: number, y1: number, x2: number, y2: number, seriesRect: BBox) {
     const width = Math.max(x2 - x1, MIN_FOCUS_SIZE);
     const height = Math.max(y2 - y1, MIN_FOCUS_SIZE);
-    const x = (x1 + x2 - width) / 2 - seriesRect.x;
-    const y = (y1 + y2 - height) / 2 - seriesRect.y;
+    const x = clamp(0, (x1 + x2 - width) / 2 - seriesRect.x, seriesRect.width - width);
+    const y = clamp(0, (y1 + y2 - height) / 2 - seriesRect.y, seriesRect.height - height);
     return new BBox(x, y, width, height);
 }
 

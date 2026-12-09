@@ -76,3 +76,20 @@ describe('ApproximateOrdinalTimeScale temporary domain round trip', () => {
         expect(scale.bands).toBe(bands);
     });
 });
+
+describe('ApproximateOrdinalTimeScale', () => {
+    it.each([false, true])('matches the accurate scale (reversed: %s)', (reversed) => {
+        const domain = minutes(3000);
+        const accurate = new OrdinalTimeScale();
+        accurate.domain = reversed ? domain.toReversed() : domain;
+        accurate.range = [0, 1000];
+        const approximate = new ApproximateOrdinalTimeScale();
+        approximate.setSourceScale(accurate);
+
+        const probe = [domain[0], domain[10], domain[2999]];
+        const answers = (scale: OrdinalTimeScale) =>
+            probe.map((d) => ({ index: scale.findIndex(d), px: scale.convert(d) }));
+
+        expect(answers(approximate)).toEqual(answers(accurate));
+    });
+});
