@@ -265,6 +265,8 @@ export class Select {
     private pointerType = 'touch';
     /** Undoes what opening did to the rest of the page: the hidden siblings and body pointer events. */
     private restorePage?: () => void;
+    /** The pending hand-back of focus to the trigger after a close, cancelled when the list reopens first. */
+    private focusTriggerTimer?: ReturnType<typeof setTimeout>;
 
     /**
      * Left mouse button only, and not with Control held (a macOS right click). Radix prevents the
@@ -356,6 +358,7 @@ export class Select {
      * the selected item, else the list itself.
      */
     protected onAttach(): void {
+        clearTimeout(this.focusTriggerTimer);
         queueMicrotask(() => {
             const listbox = this.listbox()?.nativeElement;
             if (!listbox) return;
@@ -383,7 +386,7 @@ export class Select {
         this.open.set(false);
         this.restorePage?.();
         this.restorePage = undefined;
-        setTimeout(() => this.trigger().nativeElement.focus({ preventScroll: true }));
+        this.focusTriggerTimer = setTimeout(() => this.trigger().nativeElement.focus({ preventScroll: true }));
     }
 
     private readonly onPointerdownOutside = (event: PointerEvent) => {
