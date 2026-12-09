@@ -1,0 +1,14 @@
+---
+title: 'Popup Window Test'
+enterprise: true
+---
+
+## E2E Tested
+
+### asset-history-popup
+
+_Auto-tested via Playwright._
+
+Clicking a slice opens a new window with that asset's price history. The window's chart is created by this page's AG Charts, so the chart lives in a different document from the one the library was loaded in.
+
+{% chartExampleRunner title="Asset History in a Popup Window" name="asset-history-popup" type="generated" /%}
