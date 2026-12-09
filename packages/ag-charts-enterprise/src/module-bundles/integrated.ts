@@ -13,7 +13,7 @@ export const LicenseManager = {
 export const AgChartsEnterpriseModule: IntegratedModule = {
     VERSION,
     _Theme,
-    create: AgCharts.create.bind(AgCharts),
+    create: AgCharts.__createIntegrated.bind(AgCharts),
     createSparkline: AgCharts.__createSparkline.bind(AgCharts),
     setup: () => {
         ModuleRegistry.setRegistryMode(ModuleRegistry.RegistryMode.Integrated);

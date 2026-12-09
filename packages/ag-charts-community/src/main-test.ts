@@ -7,6 +7,7 @@ export * from './chart/test/axisTestCases';
 export * from './chart/test/random';
 export * from './chart/test/bigintExamples';
 export * from './chart/test/aggregationStubs';
+export * from './chart/test/integratedModule';
 export { COMMUNITY_AND_ENTERPRISE_EXAMPLES as GALLERY_EXAMPLES, type TestCase } from './chart/test/examples-gallery';
 export * as CROSSLINE_EXAMPLES from './chart/crossline/test/examples';
 export { getCrossLineLabelNode, getCrossLinesPlugin } from './chart/crossline/test/crossLineAccessors';
