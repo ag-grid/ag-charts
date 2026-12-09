@@ -19,6 +19,8 @@ interface ExpansionScope {
 
 export class MenuWidget extends RovingTabContainerWidget<MenuItemWidget> implements ExpandableWidget<HTMLDivElement> {
     private expansionScope?: ExpansionScope;
+    private readonly subMenus: MenuWidget[] = [];
+    private readonly separators: SeparatorWidget[] = [];
 
     constructor(orientation: RovingDirection = 'vertical') {
         super(orientation, 'menu');
@@ -26,15 +28,27 @@ export class MenuWidget extends RovingTabContainerWidget<MenuItemWidget> impleme
 
     protected override destructor() {
         this.collapse({ mode: CollapseMode.DESTROY });
+        this.destroyOwnedNonChildren();
+    }
+
+    override clear() {
+        super.clear();
+        this.destroyOwnedNonChildren();
+    }
+
+    private destroyOwnedNonChildren() {
+        for (const subMenu of this.subMenus.splice(0)) subMenu.destroy();
+        for (const separator of this.separators.splice(0)) separator.destroy();
     }
 
     /**
      * Appends a separator after the current rows. The separator is not a child widget, so the roving tab index skips
-     * it, and `clear()` removes it from the DOM along with the rows.
+     * it; the menu destroys it in `clear()` and `destroy()`.
      */
     public addSeparator(): SeparatorWidget {
         const sep = new SeparatorWidget(this.elem.ownerDocument);
         this.elem.appendChild(sep.getElement());
+        this.separators.push(sep);
         return sep;
     }
 
@@ -74,10 +88,15 @@ export class MenuWidget extends RovingTabContainerWidget<MenuItemWidget> impleme
         }
     };
 
+    /**
+     * Appends a row that opens a new submenu. The submenu is not a child widget: the caller places it in the DOM when
+     * it expands. The menu destroys it in `clear()` and `destroy()`.
+     */
     public addSubMenu(): { subMenuButton: MenuItemWidget; subMenu: MenuWidget } {
         const subMenuButton = new MenuItemWidget();
         const subMenu = new MenuWidget(this.orientation);
         subMenu.id = createElementId();
+        this.subMenus.push(subMenu);
 
         const expand = () => {
             this.collapseExpandedSubMenu(subMenu);

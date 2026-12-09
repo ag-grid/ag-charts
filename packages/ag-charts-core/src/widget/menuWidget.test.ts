@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CollapseMode } from './collapseMode';
 import { MenuItemWidget } from './menuItemWidget';
 import { MenuWidget } from './menuWidget';
+import { listenForClicks } from './test/lifetimeFixtures';
 import { clickEventFrom, createOpener, pressKey } from './test/openerFixtures';
 
 // An expanded menu listens for presses on the window, so a menu left open would react to the presses of later tests.
@@ -32,6 +33,33 @@ describe('MenuWidget.addSeparator', () => {
         menu.addSeparator();
         menu.clear();
         expect(menu.getElement().childElementCount).toBe(0);
+    });
+});
+
+describe('MenuWidget ownership', () => {
+    function createMenuWithSubMenuAndSeparator() {
+        const menu = new MenuWidget();
+        const { subMenu } = menu.addSubMenu();
+        const separator = menu.addSeparator();
+        return { menu, subMenuListens: listenForClicks(subMenu), separatorListens: listenForClicks(separator) };
+    }
+
+    it('releases the listeners of its submenus and separators when cleared', () => {
+        const { menu, subMenuListens, separatorListens } = createMenuWithSubMenuAndSeparator();
+
+        menu.clear();
+
+        expect(subMenuListens()).toBe(false);
+        expect(separatorListens()).toBe(false);
+    });
+
+    it('releases the listeners of its submenus and separators when destroyed', () => {
+        const { menu, subMenuListens, separatorListens } = createMenuWithSubMenuAndSeparator();
+
+        menu.destroy();
+
+        expect(subMenuListens()).toBe(false);
+        expect(separatorListens()).toBe(false);
     });
 });
 
