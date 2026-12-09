@@ -64,7 +64,7 @@
     "ag-charts-types": "15.0.0"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "@types/pixelmatch": "^5.2.6",
     "@types/pngjs": "6.0.5",
     "ag-charts-test": "15.0.0",
