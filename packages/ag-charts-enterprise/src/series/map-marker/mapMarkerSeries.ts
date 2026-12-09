@@ -1182,14 +1182,12 @@ export class MapMarkerSeries
         const { shape, stroke, strokeWidth, itemStyler } = this.options;
         const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
         const { restingStyles } = this;
-        const markers = labelMarkers(
+        return labelMarkers(
             datums,
             () => style,
             restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
             itemStyler != null
         );
-        // Map markers are often dense enough to leave a label no room clear of them.
-        return { ...markers, soft: true };
     }
 
     override getLabelDefaults() {

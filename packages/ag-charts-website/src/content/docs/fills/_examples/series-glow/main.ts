@@ -37,7 +37,7 @@ const options: AgChartOptions = {
     data: getData(),
     title: { text: 'Electricity Generation by Source' },
     subtitle: { text: 'TWh' },
-    series: barSeries({}),
+    series: barSeries({ enabled: true }),
 };
 
 const chart = AgCharts.create(options as AgChartOptions);
@@ -68,7 +68,7 @@ function changeColour() {
 
 function resetGlow() {
     (options.series as SeriesOptions[]).forEach((series) => {
-        series.glow = {};
+        series.glow = { enabled: true };
     });
     chart.update(options);
     for (const [key, value] of Object.entries(sliderDefaults)) {

@@ -1541,7 +1541,7 @@ describe('DonutSeries', () => {
             const placed = nodes.filter((node) => node.text != null).map((node) => node.datum?.datumIndex);
             const shown = nodes.filter((node) => node.visible).map((node) => node.datum?.datumIndex);
             expect(placed).toEqual([0, 1, 2, 3, 4]);
-            expect(shown).toEqual([1, 2, 3]);
+            expect(shown).toEqual([0, 1, 2]);
         });
 
         // A 3° sliver holds no 12px line, but the label drawn 4px tall on highlight fits where the full fit put it.
@@ -1609,7 +1609,7 @@ describe('DonutSeries', () => {
                 ratio: 0.75,
                 count: 20,
                 fontSize: 12,
-                drawn: 8,
+                drawn: 6,
                 text: 'North\nAmerica',
             },
             { case: 'nothing where it fits no way', ratio: 0.9, count: 6, fontSize: 18, drawn: 0, text: '' },
@@ -1720,7 +1720,7 @@ describe('DonutSeries', () => {
             await compare();
         });
 
-        test('hangs a boxed label too tall for its wedge from the top, where it is drawn whole', async () => {
+        test('hides a boxed label too tall for its wedge rather than hanging it off its anchor', async () => {
             chart = deproxy(
                 await createChart({
                     ...options,
@@ -1751,19 +1751,12 @@ describe('DonutSeries', () => {
                     legend: { enabled: false },
                 })
             );
-            // Centred on its anchor the boxed block would be hidden; hung, it is drawn whole above the anchor.
-            const labels = getVisibleLabelTextNodes(chart);
-            expect(labels.map((node) => String(node.text))).toEqual(['Other']);
-            const other = getSeriesSelectionNodes<Sector<{ datumIndex: number }>>(chart, 'itemSelection').find(
-                (node) => node.datum?.datumIndex === 4
-            )!;
-            const midAngle = (other.startAngle + other.endAngle) / 2;
-            const anchorY = Math.sin(midAngle) * ((other.innerRadius + other.outerRadius) / 2);
-            expect(labels[0].y).toBeLessThan(anchorY - 1);
+            // Centred on its anchor the boxed block overruns the ring, so it is hidden rather than hung above the anchor.
+            expect(getVisibleLabelTextNodes(chart)).toEqual([]);
             await compare();
         });
 
-        test('centres a label too tall for its wedge where hanging it would hide it', async () => {
+        test('keeps a label too tall for its wedge on its anchor, hidden, rather than moving it to the widest band', async () => {
             chart = deproxy(
                 await createChart({
                     ...options,
@@ -1784,10 +1777,16 @@ describe('DonutSeries', () => {
                     legend: { enabled: false },
                 })
             );
-            const label = getVisibleLabelTextNodes(chart).find((node) => String(node.text).startsWith('One two'));
-            expect(String(label?.text).replaceAll('\n', ' ')).toBe('One two three four five six seven eight nine ten');
-            // Centred on the wedge's widest band, through the series centre; hung, it would drop to its room's top.
-            expect(label!.y).toBeCloseTo(0, 3);
+            const label = getSeriesSelectionNodes<Text<{ datumIndex: number }>>(chart, 'labelSelection').find(
+                (node) => node.datum?.datumIndex === 0
+            )!;
+            const sector = getSeriesSelectionNodes<Sector<{ datumIndex: number }>>(chart, 'itemSelection').find(
+                (node) => node.datum?.datumIndex === 0
+            )!;
+            const midAngle = (sector.startAngle + sector.endAngle) / 2;
+            const anchorRadius = sector.innerRadius * 0.15 + sector.outerRadius * 0.85;
+            expect(label.x).toBeCloseTo(Math.cos(midAngle) * anchorRadius, 3);
+            expect(label.visible).toBe(false);
             await compare();
         });
     });

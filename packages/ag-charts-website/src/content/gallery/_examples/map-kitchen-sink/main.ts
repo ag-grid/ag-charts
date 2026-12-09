@@ -66,7 +66,8 @@ const options: AgTopologyChartOptions = {
                     );
                 }),
             idKey: 'name',
-            fill: '#DBE8F7',
+            // A pale blue (#DBE8F7) on light themes that darkens with dark themes, so it never outshines the currencies.
+            fill: { ref: 'backgroundColor', mix: 0.7, ontoColor: '#87B2E4' },
             strokeWidth: 0.5,
             strokeOpacity: 0.3,
             highlight: {
@@ -103,8 +104,8 @@ const options: AgTopologyChartOptions = {
             }),
             idKey: 'name',
             title: 'Submarine Cables',
-            stroke: '#666',
-            strokeOpacity: 0.4,
+            stroke: { ref: 'foregroundColor', mix: 0.75, onto: 'backgroundColor' },
+            strokeOpacity: 0.5,
             lineDash: [2, 2],
             highlight: {
                 highlightedItem: {
@@ -197,6 +198,7 @@ const options: AgTopologyChartOptions = {
                 fill: '#888',
                 fillOpacity: 0.7,
                 cornerRadius: 3,
+                collision: { collideWith: { markers: true } },
             },
             shape: 'pin',
             size: 35,

@@ -5,6 +5,7 @@ import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
 import {
     FIBONACCI_STROKES_DARK,
+    OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
     OPAL_PRIVATE_THEME_PARAMETERS,
     OPAL_THEME_PARAMETERS,
     mixHexColors,
@@ -43,7 +44,13 @@ const OPAL_DARK_STROKES = {
 export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
         super(
-            withOpalTheme(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES, FIBONACCI_STROKES_DARK),
+            withOpalTheme(
+                options,
+                OPAL_DARK_FILLS,
+                OPAL_DARK_STROKES,
+                FIBONACCI_STROKES_DARK,
+                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK
+            ),
             presetName,
             moduleRegistry
         );

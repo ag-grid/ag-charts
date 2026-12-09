@@ -364,8 +364,8 @@
                         },
                         {
                             "type": "item",
-                            "title": "Accessible Themes",
-                            "path": "accessibility-themes"
+                            "title": "Opal Theme",
+                            "path": "opal-theme"
                         },
                         {
                             "type": "item",
@@ -374,8 +374,8 @@
                         },
                         {
                             "type": "item",
-                            "title": "VPAT",
-                            "path": "accessibility-vpat"
+                            "title": "Conformance Report (VPAT)",
+                            "path": "accessibility-conformance-report-vpat"
                         }
                     ]
                 },
@@ -422,6 +422,11 @@
                             "type": "item",
                             "title": "Text",
                             "path": "text"
+                        },
+                        {
+                            "type": "item",
+                            "title": "Text Fitting & Collisions",
+                            "path": "text-fitting"
                         },
                         {
                             "type": "item",

@@ -1062,11 +1062,12 @@ describe('priceVolumePreset', () => {
 
     describe('annotation axes', () => {
         const data = getStockData().slice(0, 40);
+        const at = (index: number, y: number) => ({
+            x: { __type: 'date' as const, value: data[index].date.toISOString() },
+            y,
+        });
         // Both dates are before the clocks change in London, so their labels carry no hour.
-        const [start, end] = [
-            { x: { __type: 'date' as const, value: data[5].date.toISOString() }, y: 130 },
-            { x: { __type: 'date' as const, value: data[14].date.toISOString() }, y: 138 },
-        ];
+        const [start, end] = [at(5, 130), at(14, 138)];
 
         // The labels and shading take the annotation colour, which is blue in the financial themes.
         it('shows the axis labels and shading of annotations that are not selected', async () => {
@@ -1087,6 +1088,62 @@ describe('priceVolumePreset', () => {
 
             await compare();
         });
+
+        // In a dark Opal theme the annotation colour resolves to white, so the axis label and
+        // comment box text must take a contrasting colour rather than matching it.
+        it('keeps the axis label and comment box text readable in a dark theme', async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data,
+                    theme: {
+                        baseTheme: 'ag-opal-dark',
+                        overrides: {
+                            common: {
+                                annotations: { axisLabel: { visible: 'always' } },
+                            },
+                        },
+                    },
+                    initialState: {
+                        annotations: [
+                            { type: 'line', start, end },
+                            { type: 'comment', x: start.x, y: 134, text: 'Comment' },
+                        ],
+                    },
+                })
+            );
+            await waitForChartStability(chart);
+
+            await compare();
+        });
+
+        // Every text the preset draws on an annotation-coloured or measurer fill, in one chart per theme.
+        // The other non-Opal dark themes resolve the same annotation colours as ag-default-dark.
+        it.each(['ag-default-dark', 'ag-financial-dark', 'ag-opal-dark', 'ag-opal'] as const)(
+            'draws the text of the annotations against their fills in %s',
+            async (baseTheme) => {
+                chart = AgCharts.createFinancialChart(
+                    prepareFinancialTestOptions({
+                        data,
+                        theme: {
+                            baseTheme,
+                            params: {},
+                        },
+                        initialState: {
+                            annotations: [
+                                { type: 'line', start, end, axisLabel: { visible: 'always' } },
+                                { type: 'comment', ...at(1, 128), text: 'Comment' },
+                                { type: 'quick-date-price-range', start: at(16, 134), end: at(22, 142) },
+                                { type: 'quick-date-price-range', start: at(23, 138), end: at(28, 128) },
+                                { type: 'fibonacci-retracement', start: at(34, 143.5), end: at(39, 135.5) },
+                            ],
+                        },
+                    })
+                );
+                await waitForChartStability(chart);
+
+                await compare();
+            }
+        );
     });
 
     describe('lastPriceLine', () => {

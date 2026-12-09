@@ -245,6 +245,8 @@ export interface PositionedLabelCandidate {
     readonly size?: { readonly width: number; readonly height: number };
     /** The styler disabled this label at this candidate, so the cascade skips it. */
     readonly hidden?: boolean;
+    /** Ranks a fit that drops text by the text dropped alone, so on equal loss it beats a later candidate's larger font. */
+    readonly rankByDroppedText?: boolean;
 }
 
 export interface PointLabelDatum {
@@ -889,6 +891,8 @@ const deflatedInsideRegionBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
 const fitRegionBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
 // OPTIMIZATION: scratch for the candidate's rotated rectangle, tested in place of its box when `candidateOriented`.
 const candidateRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
+// OPTIMIZATION: scratch for `candidateRect` without a positive threshold, for obstacles the threshold skips.
+const unthresholdedRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
 let candidateOriented = false;
 // The candidate datum's per-category obstacle config, set before each obstacle query.
 let candidateAvoid: LabelAvoidance | undefined;
@@ -1094,19 +1098,32 @@ function isOwnMarker(o: LabelObstacle): boolean {
     );
 }
 
-/** The box `o` is tested against: the label's own marker never sees a positive threshold. */
+/**
+ * The box `o` is tested against. A positive threshold never applies against the label's own marker, nor against
+ * another bar beside a label lying wholly inside its own bar, whose edge already keeps the two apart.
+ */
 function obstacleTestBox(o: LabelObstacle): BoxBounds | undefined {
-    if (candidateThreshold > 0 && isOwnMarker(o)) return candidateBox;
+    if (candidateThreshold > 0 && (isOwnMarker(o) || (isOtherDatumShape(o) && candidateWithinOwnShape()))) {
+        return candidateBox;
+    }
     return candidateTestBox();
 }
 
+/** True when `o` is a shape owned by a datum other than the candidate's. */
+function isOtherDatumShape(o: LabelObstacle): boolean {
+    if (o.kind !== 'rect' || (o.category ?? 'shape') !== 'shape') return false;
+    if (o.entityIndex == null || candidateEntityIndex == null) return false;
+    return o.entityIndex !== candidateEntityIndex || o.sourceId !== candidateSourceId;
+}
+
 /** True when `o` is a shape owned by a datum other than the candidate's, outside the candidate's stack. */
-function isForeignShape(o: LabelObstacle, category: ObstacleCategory): boolean {
-    if (o.kind !== 'rect' || category !== 'shape' || o.entityIndex == null || candidateEntityIndex == null)
-        return false;
-    if (o.entityIndex === candidateEntityIndex && o.sourceId === candidateSourceId) return false;
+function isForeignShape(o: LabelObstacle): boolean {
     // Stack siblings (and aggregated buckets) overlap one another, so the whole stack is its own.
-    return o.stackId == null || o.stackId !== candidateStackId;
+    return isOtherDatumShape(o) && !inCandidateStack(o);
+}
+
+function inCandidateStack(o: LabelObstacle): boolean {
+    return o.kind === 'rect' && o.stackId != null && o.stackId === candidateStackId;
 }
 
 function matchOwnShape(o: LabelObstacle): boolean {
@@ -1176,6 +1193,22 @@ function candidateExtentWithin(box: BoxBounds): boolean {
     return x0 >= box.x && y0 >= box.y && x1 <= box.x + box.width && y1 <= box.y + box.height;
 }
 
+function unthresholdedCandidateRect(): OrientedRect {
+    const inset = Math.max(candidateThreshold, 0);
+    if (inset === 0) return candidateRect;
+    Object.assign(unthresholdedRect, candidateRect);
+    unthresholdedRect.halfWidth -= inset;
+    unthresholdedRect.halfHeight -= inset;
+    return unthresholdedRect;
+}
+
+function candidateWithinOwnShape(): boolean {
+    resolveOwnShape();
+    if (candidateOwnShape == null) return false;
+    measureCandidateExtent();
+    return candidateExtentWithin(candidateOwnShape);
+}
+
 /**
  * True when foreign shape `o` does not compete with the label on its own bar: a bar of another series painted under
  * it, or a bar of its own series the label lies wholly inside, whichever is drawn on top, since only crossing a
@@ -1207,7 +1240,7 @@ function obstacleExcluded(o: LabelObstacle): boolean {
     }
 
     // Another datum's bar blocks wherever it shows; the own bar hides it only where painted over it.
-    if (isForeignShape(o, category)) {
+    if (isForeignShape(o)) {
         if (foreignShapeHidden(o)) return true;
     } else if (
         // The own box excuses what is drawn under the label, never another label or an overlay.
@@ -1265,7 +1298,7 @@ function obstacleOverlapsBox(o: LabelObstacle, testBox: BoxBounds): boolean {
 }
 
 function obstacleOverlapsCandidateRect(o: LabelObstacle, testBox: BoxBounds): boolean {
-    const rect = candidateRect;
+    const rect = testBox === candidateBox ? unthresholdedCandidateRect() : candidateRect;
     if (rect.halfWidth <= 0 || rect.halfHeight <= 0) return false;
     switch (o.kind) {
         case 'circle':
@@ -4162,7 +4195,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             if (recordBest) {
                 recordBestChoice(
                     TIER_FIT,
-                    dropped + shrink,
+                    c.rankByDroppedText === true ? dropped : dropped + shrink,
                     text,
                     width,
                     height,

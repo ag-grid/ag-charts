@@ -109,18 +109,18 @@ function opalPalette(fills: Record<string, string>, strokes: Record<string, stri
 }
 
 const CONTROL_TARGET_SIZE = 24;
-// Matches OPAL_THEME_PARAMETERS.fontSize.
-const GAUGE_TARGET_SIZE = 14;
+const FONT_SIZE = 14;
 const TOOLBAR_BUTTON_SIZE = 34;
 const BORDER_RADIUS = 0;
 const CORNER_RADIUS = { cornerRadius: BORDER_RADIUS };
 
-// 2px larger than each series' default marker size.
-const MARKER_SIZE = 9;
-const SMALL_MARKER_SIZE = 8;
+const LINE_MARKER_SIZE = 14;
+const POINT_MARKER_SIZE = 10;
+// Shared with legendMarkerSize so gauge target markers and legend markers stay the same size.
+const TARGET_MARKER_SIZE = 18;
 
 const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
-const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: MARKER_SIZE };
+const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: POINT_MARKER_SIZE };
 
 const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
 // Dash patterns distinguish Line and Radar Line series; areas are told apart by their pattern fill instead.
@@ -133,7 +133,7 @@ const MAP_MARKER = {
     ...SOLID_MARKER,
     fill: safeFillOperation('$mapPalette'),
     fillOpacity: MAP_MARKER_FILL_OPACITY,
-    size: MARKER_SIZE,
+    size: POINT_MARKER_SIZE,
 };
 
 // With markers off, the marker shape only styles the legend item, which then matches the area.
@@ -144,7 +144,7 @@ function areaLegendMarkerShape(markersEnabled: Operation): Operation {
 function areaLegendMarker(markersEnabled: Operation) {
     const fill: Operation = { $if: [markersEnabled, SAFE_FILL_OPERATION, { $path: '../fill' }] };
     const fillOpacity: Operation = { $if: [markersEnabled, 1, { $path: '../fillOpacity' }] };
-    return { fill, fillOpacity, shape: areaLegendMarkerShape(markersEnabled), size: SMALL_MARKER_SIZE };
+    return { fill, fillOpacity, shape: areaLegendMarkerShape(markersEnabled), size: LINE_MARKER_SIZE };
 }
 const RADAR_AREA_MARKER = areaLegendMarker({ $path: './enabled' });
 const RANGE_AREA_MARKER = areaLegendMarker({
@@ -224,6 +224,9 @@ export const FIBONACCI_STROKES_DARK = [
     '#d93e64',
 ];
 
+export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT = 0.1;
+export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK = 0.2;
+
 // Squares off every axis label and cross-line label box, matching `borderRadius`.
 function opalAxisCornerRadii() {
     const crossLineRadii = { label: CORNER_RADIUS, crossLines: { label: CORNER_RADIUS } };
@@ -232,7 +235,10 @@ function opalAxisCornerRadii() {
     return { ...cartesian, ...polar };
 }
 
-function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgThemeOverrides> {
+function opalThemeOverrides(
+    fibonacciStrokes: string[],
+    navigatorTrackFillOpacity: number
+): WithThemeParams<AgThemeOverrides> {
     return {
         common: {
             legend: {
@@ -244,7 +250,11 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
                     },
                 },
             },
-            navigator: { minHandle: NAVIGATOR_HANDLE, maxHandle: NAVIGATOR_HANDLE },
+            navigator: {
+                minHandle: NAVIGATOR_HANDLE,
+                maxHandle: NAVIGATOR_HANDLE,
+                track: { fillOpacity: navigatorTrackFillOpacity },
+            },
             scrollbar: { thumb: { minSize: CONTROL_TARGET_SIZE } },
             zoom: { buttons: { visible: 'always', buttonSize: CONTROL_TARGET_SIZE } },
             ranges: { buttonSize: CONTROL_TARGET_SIZE },
@@ -257,7 +267,7 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             annotations: {
                 // The chart and annotations toolbars share one widget but size each section independently.
                 toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
-                // Squares off each annotation's axis-label box, matching `borderRadius`.
+                optionsToolbar: { showActionButtons: true },
                 line: { axisLabel: CORNER_RADIUS },
                 'horizontal-line': { axisLabel: CORNER_RADIUS },
                 'vertical-line': { axisLabel: CORNER_RADIUS },
@@ -293,8 +303,8 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             },
         },
         line: {
-            series: { marker: { ...SOLID_MARKER, size: MARKER_SIZE }, strokeWidth: 2 },
-            legend: { item: { line: { length: 48 }, marker: { size: 12 } } },
+            series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE }, strokeWidth: 2 },
+            legend: { item: { line: { length: 48 } } },
         },
         area: {
             series: {
@@ -303,19 +313,19 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
                 ...SOLID_LINE_DASH,
                 marker: {
                     ...SOLID_MARKER,
-                    size: MARKER_SIZE,
+                    size: LINE_MARKER_SIZE,
                     shape: areaLegendMarkerShape({ $path: './enabled' }),
                 },
             },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
         scatter: { series: SCATTER_MARKER },
-        bubble: { series: { ...OVERLAP_FILL, minSize: MARKER_SIZE } },
+        bubble: { series: { ...OVERLAP_FILL, minSize: POINT_MARKER_SIZE } },
         'range-area': {
             series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
-        'radar-line': { series: { marker: { ...SOLID_MARKER, size: SMALL_MARKER_SIZE } } },
+        'radar-line': { series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE } } },
         'radar-area': {
             series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
@@ -333,14 +343,24 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             },
         },
         heatmap: {
-            series: { ...STROKE, stroke: BACKGROUND_STROKE },
+            series: {
+                ...STROKE,
+                stroke: BACKGROUND_STROKE,
+                // Lower than other inside labels, to keep more of the cell colour visible.
+                label: { ...SERIES_LABEL_INSIDE_FILL, fillOpacity: 6 / 7 },
+            },
             axes: {
                 category: { line: { enabled: false } },
                 'grouped-category': { line: { enabled: false } },
             },
         },
         nightingale: { series: NIGHTINGALE_STROKE },
-        'map-shape': { series: MAP_SERIES_STROKE },
+        'map-shape': {
+            series: {
+                ...MAP_SERIES_STROKE,
+                label: SERIES_LABEL_INSIDE_FILL,
+            },
+        },
         'map-marker': { series: MAP_MARKER },
         pie: { series: STROKE },
         donut: { series: STROKE },
@@ -372,15 +392,21 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
         'radial-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            // `targets` is a user-supplied array validated per-item as literals, so it can't take an Operation like `$ref`.
-            targets: { size: GAUGE_TARGET_SIZE },
+            targets: { size: TARGET_MARKER_SIZE },
         },
         'linear-gauge': {
             bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
             scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: GAUGE_TARGET_SIZE },
+            targets: { size: TARGET_MARKER_SIZE },
         },
-        hlc: { series: { marker: { size: SMALL_MARKER_SIZE } } },
+        hlc: {
+            series: {
+                marker: { size: LINE_MARKER_SIZE },
+                item: {
+                    close: { lineDash: 'dot' },
+                },
+            },
+        },
         ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
         candlestick: {
             series: {
@@ -391,7 +417,37 @@ function opalThemeOverrides(fibonacciStrokes: string[]): WithThemeParams<AgTheme
             },
         },
         organization: {
-            series: { node: CORNER_RADIUS, link: { interpolation: { type: 'step', ...CORNER_RADIUS } } },
+            series: {
+                node: {
+                    ...CORNER_RADIUS,
+                    stroke: SEPARATOR_PRIMARY,
+                    // Uniform: `getDirectionalPadding` already grows whichever edge the expander sits on.
+                    padding: 12,
+                    title: {
+                        fontSize: { $rem: (FONT_SIZE + 4) / FONT_SIZE },
+                    },
+                    subtitle: {
+                        fontSize: { $rem: (FONT_SIZE + 2) / FONT_SIZE },
+                    },
+                    labels: {
+                        $apply: {
+                            fontSize: { $rem: 1 },
+                        },
+                    },
+                },
+                link: {
+                    interpolation: { type: 'step', ...CORNER_RADIUS },
+                    stroke: SEPARATOR_SECONDARY,
+                },
+                expander: {
+                    padding: 8,
+                    strokeWidth: 2,
+                    stroke: SEPARATOR_PRIMARY,
+                    text: {
+                        fontSize: { $rem: 1 },
+                    },
+                },
+            },
         },
     };
 }
@@ -401,12 +457,27 @@ export function withOpalTheme(
     options: AgChartTheme,
     fills: Record<string, string>,
     strokes: Record<string, string>,
-    fibonacciStrokes: string[]
+    fibonacciStrokes: string[],
+    navigatorTrackFillOpacity: number
 ): AgChartTheme {
     return {
         ...options,
         palette: { ...opalPalette(fills, strokes), ...options.palette },
-        overrides: mergeDefaultsShallowOperations(options.overrides, opalThemeOverrides(fibonacciStrokes)),
+        overrides: mergeDefaultsShallowOperations(
+            options.overrides,
+            opalThemeOverrides(fibonacciStrokes, navigatorTrackFillOpacity)
+        ),
+    };
+}
+
+/** Applies theme overrides beneath the user's own, and beneath any already on `options` (e.g. from `withOpalTheme`). */
+export function withCommonOverrides(
+    options: AgChartTheme,
+    common: WithThemeParams<AgThemeOverrides>['common']
+): AgChartTheme {
+    return {
+        ...options,
+        overrides: mergeDefaultsShallowOperations(options.overrides, { common }),
     };
 }
 
@@ -422,6 +493,8 @@ export const OPAL_PRIVATE_THEME_PARAMETERS: WithThemeParams<AgChartPrivateThemeP
     annotationHandleColor: { $ref: 'backgroundColor' },
     annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
     annotationTextboxBorderColor: SEPARATOR_PRIMARY,
+    // The base theme's default is a fixed blue; Opal text annotations use the theme's text colour.
+    annotationTextColor: { $ref: 'foregroundColor' },
 };
 
 export const OPAL_THEME_PARAMETERS = {
@@ -436,8 +509,8 @@ export const OPAL_THEME_PARAMETERS = {
         '"Helvetica Neue"',
         'sans-serif',
     ],
-    titleFontSize: 20,
-    fontSize: 14,
+    titleFontSize: FONT_SIZE + 6,
+    fontSize: FONT_SIZE,
     borderColor: SEPARATOR_SECONDARY,
     borderRadius: BORDER_RADIUS,
     chromeBackgroundColor: { $foregroundBackgroundMix: 0.025 },
@@ -452,7 +525,7 @@ export const OPAL_THEME_PARAMETERS = {
     buttonDisabledBackgroundColor: { $ref: 'backgroundColor' },
     buttonDisabledBorder: { color: { $foregroundBackgroundMix: 0.2 }, width: CONTROL_BORDER_WIDTH },
     buttonDisabledTextColor: SEPARATOR_SECONDARY,
-    legendMarkerSize: 18,
+    legendMarkerSize: TARGET_MARKER_SIZE,
     // Keeps the legend item's hit area at or above the WCAG 2.5.8 minimum target size (24px).
     legendLabelLineHeight: 1.79,
     legendItemVerticalPadding: 2,
@@ -467,7 +540,7 @@ export const OPAL_THEME_PARAMETERS = {
     scrollbarThumbHoverBorder: { color: SEPARATOR_SECONDARY, width: CONTROL_BORDER_WIDTH },
     seriesLabelInsideTextColor: { $ref: 'textColor' },
     seriesLabelInsideBackgroundColor: { $opacity: [{ $ref: 'chartBackgroundColor' }, 0.7] },
-    seriesLabelFontSize: 14,
+    seriesLabelFontSize: FONT_SIZE,
     seriesLabelPadding: 2,
     axisLabelColor: { $ref: 'subtleTextColor' },
     axisTitleColor: { $ref: 'subtleTextColor' },

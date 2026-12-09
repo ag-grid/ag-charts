@@ -91,7 +91,7 @@ export class TextInput {
 
         textArea.addListener('input', () => {
             this.updatePosition();
-            opts.onChange?.(this.getValue()!, this.getBBox());
+            opts.onChange?.(this.getValue()!, this.measureBBox());
         });
 
         if (opts.layout) {
@@ -99,7 +99,7 @@ export class TextInput {
             this.updatePosition();
         }
 
-        opts.onChange?.(this.getValue()!, this.getBBox());
+        opts.onChange?.(this.getValue()!, this.measureBBox());
         this.visible = true;
     }
 
@@ -131,7 +131,7 @@ export class TextInput {
             lineHeight: lineHeight == null ? '' : `${lineHeight}px`,
         });
         this.updatePosition();
-        return this.getBBox();
+        return this.measureBBox();
     }
 
     public getValue() {
@@ -173,7 +173,13 @@ export class TextInput {
         textArea.setTextAlign(textAlign);
     }
 
-    public getBBox() {
+    /** The text being edited, or `undefined` when there is none. Measuring it forces a layout. */
+    public getBBox(): BBox | undefined {
+        if (!this.textArea) return;
+        return this.measureBBox();
+    }
+
+    private measureBBox() {
         const { left, top, width, height } = this.container.getBoundingClientRect();
         // Ceil the width to 2dp to fix floating point issues with dropping last character onto next line after
         // converting text to canvas.

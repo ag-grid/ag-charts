@@ -63,6 +63,12 @@ function fromVisibleMinMax(domainMinMax: DomainMinMax, visibleMinMax: VisibleMin
     };
 }
 
+function preserveDomain(domainMinMax: DomainMinMax, visibleMinMax: VisibleMinMax): ZoomMinMaxDirection {
+    const zoom = fromVisibleMinMax(domainMinMax, visibleMinMax);
+    // Clamping collapses a window that misses the new domain entirely; show all of it instead.
+    return zoom.min < zoom.max ? zoom : { direction: 'x', min: 0, max: 1 };
+}
+
 export interface ZoomOnDataChangeCtx extends Pick<
     _ModuleSupport.ChartRegistry,
     'chartState' | 'eventsHub' | 'axisManager' | 'logger' | 'dataService'
@@ -151,9 +157,7 @@ export class ZoomOnDataChange {
                 const changes: { [K in AxisID]: Readonly<ZoomMinMaxDirection> } = {};
                 for (const entry of desiredChanges.domains) {
                     const domainMinMax: DomainMinMax | undefined = this.computeDomainMinMax(entry.axisId);
-                    if (domainMinMax) {
-                        changes[entry.axisId] = fromVisibleMinMax(domainMinMax, entry);
-                    }
+                    if (domainMinMax) changes[entry.axisId] = preserveDomain(domainMinMax, entry);
                 }
                 for (const { axisId, range } of desiredChanges.ranges) {
                     const ratio = this.ctx.zoomManager.rangeToAxisRatio(axisId, range);

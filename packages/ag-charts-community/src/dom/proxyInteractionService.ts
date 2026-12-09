@@ -236,8 +236,8 @@ export class ProxyInteractionService {
 
         if (checkType('axis', meta)) {
             const { params, result } = meta;
-            // No role: the axis element is a pointer target only, not a landmark.
             this.initInteract(params, result);
+            result.setAriaRole('presentation');
             this.setParent(meta.params, meta.result);
         }
 

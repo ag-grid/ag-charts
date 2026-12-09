@@ -1104,6 +1104,7 @@ export interface AgChartPrivateThemeParams {
     annotationTextboxBorderRadius?: PixelSize;
     annotationDividerColor?: CssColor;
     shadowFillOpacity?: Ratio;
+    axisSelectedBandFillOpacity?: Ratio;
     captionLayoutStyle?: 'block' | 'overlay';
     captionAlignment?: TextAlign;
 }

@@ -141,7 +141,7 @@ export class ChordSeries extends FlowProportionSeries<
             lineDashOffset,
             cornerRadius,
             fill = fills[index % fills.length],
-            stroke = strokes[index % fills.length],
+            stroke = strokes[index % strokes.length],
         } = node;
         return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset, cornerRadius };
     }
@@ -157,7 +157,7 @@ export class ChordSeries extends FlowProportionSeries<
             lineDashOffset,
             tension,
             fill = fills[index % fills.length],
-            stroke = strokes[index % fills.length],
+            stroke = strokes[index % strokes.length],
         } = link;
         return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset, tension };
     }

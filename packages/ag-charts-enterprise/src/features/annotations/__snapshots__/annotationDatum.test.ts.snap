@@ -305,6 +305,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
       },
       "y": 80,
     },
+    "fillOpacity": 0.15,
     "handle": {
       "fill": "#ffffff",
       "strokeOpacity": 1,
@@ -385,6 +386,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a fibonacci-
       },
       "y": 50,
     },
+    "fillOpacity": 0.15,
     "handle": {
       "fill": "#ffffff",
       "strokeOpacity": 1,
@@ -723,10 +725,10 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
         "strokeWidth": 2,
       },
       "statistics": {
-        "color": "#fff",
+        "color": "white",
         "cornerRadius": 4,
         "divider": {
-          "stroke": "#fff",
+          "stroke": "white",
           "strokeOpacity": 0.5,
           "strokeWidth": 1,
         },
@@ -780,7 +782,7 @@ exports[`Annotation datum lifecycle > serialised state > serialises a quick-date
         "color": "white",
         "cornerRadius": 4,
         "divider": {
-          "stroke": "#fff",
+          "stroke": "white",
           "strokeOpacity": 0.5,
           "strokeWidth": 1,
         },

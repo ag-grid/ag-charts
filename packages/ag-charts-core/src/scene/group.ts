@@ -179,14 +179,18 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
 
     /** The children that cast a batched shadow, counted by {@link preRender}, or -1 until then. */
     private shadowCasterCount = -1;
-    /** The children of a `shared` group that cast a glow through the root, which is -1 until counted. */
-    private glowCasterCount = -1;
-    /** The children that cut their footprint out of the root's glow overlay, which is -1 until counted. */
-    private cutCasterCount = -1;
+    /** The children of a `shared` group that cast a glow through the root, counted with {@link shadowCasterCount}. */
+    private glowCasterCount = 0;
+    /** The children that cut their footprint out of the root's glow overlay, counted with {@link shadowCasterCount}. */
+    private cutCasterCount = 0;
     /** The children that cut their footprint out of the root's glow overlay, in this group and the visible groups below it. */
-    private sharedCutCount = -1;
-    /** The glows cast through the root by this group and the visible groups below it, or -1 until counted. */
-    private sharedGlowCasterCount = -1;
+    private sharedCutCount = 0;
+    /** The {@link shadowVersion} that {@link sharedCutCount} was counted at, or -1 until it is counted. */
+    private sharedCutVersion = -1;
+    /** The glows cast through the root by this group and the visible groups below it. */
+    private sharedGlowCasterCount = 0;
+    /** The {@link shadowVersion} that {@link sharedGlowCasterCount} was counted at, or -1 until it is counted. */
+    private sharedGlowCasterVersion = -1;
 
     /** The children that are groups, or undefined until they are listed, which is until the group is next marked dirty. */
     private childGroups: readonly Group[] | undefined = undefined;
@@ -342,11 +346,8 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
         this.dirty = true;
         this.fullDirty = true;
         this._childFontDirty = true;
+        // OPTIMIZATION: the other counts are stale while this one is, or once `shadowVersion` moves, so they cost no write here.
         this.shadowCasterCount = -1;
-        this.glowCasterCount = -1;
-        this.cutCasterCount = -1;
-        this.sharedCutCount = -1;
-        this.sharedGlowCasterCount = -1;
         this.childGroups = undefined;
         this.sharedCasterCount = -1;
         this.shadowVersion++;
@@ -600,7 +601,7 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
             this.glowCasterCount = glowCasters;
             this.cutCasterCount = cuts;
             this.sharedCasterCount = rootCasterTotal(shared, glows, casters, glowCasters) + sharedBelow;
-            this.sharedCutCount = -1;
+            this.sharedCutVersion = -1;
             if (casters === 0 && !this.shadowRoot) {
                 // Nothing to batch, so the group gives up the scene's scratch canvas and the shadows its casts kept.
                 releaseShadowScratch(this.scene, this);
@@ -1063,7 +1064,7 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
 
     /** The children that cut their footprint out of the root's overlay, in this group and the visible groups below it. */
     private getSharedCutCount(): number {
-        if (this.sharedCutCount < 0) {
+        if (this.sharedCutVersion !== this.shadowVersion) {
             this.countShadowCasters();
             let count = this.cutCasterCount;
             // The shapes of the child groups of a group that cuts them in its frame are counted in its own cuts.
@@ -1073,12 +1074,13 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
                 }
             }
             this.sharedCutCount = count;
+            this.sharedCutVersion = this.shadowVersion;
         }
         return this.sharedCutCount;
     }
 
     private countGlowCasters(): number {
-        if (this.sharedGlowCasterCount < 0) {
+        if (this.sharedGlowCasterVersion !== this.shadowVersion) {
             let count = 0;
             if (this.sharesGlows()) {
                 this.countShadowCasters();
@@ -1090,6 +1092,7 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
                 }
             }
             this.sharedGlowCasterCount = count;
+            this.sharedGlowCasterVersion = this.shadowVersion;
         }
         return this.sharedGlowCasterCount;
     }
