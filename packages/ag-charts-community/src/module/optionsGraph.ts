@@ -891,11 +891,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         cloneSource?: 'default' | 'override'
     ) {
         const pathArrayVertex = this.findNeighbour(target, PATH_ARRAY_EDGE);
+        const outerCloneSource = this.graftCloneSource;
         this.graftCloneSource = cloneSource;
         try {
             this.buildGraphFromObject(target, edgeValue, object, pathArrayVertex, undefined, undefined, userSource);
         } finally {
-            this.graftCloneSource = undefined;
+            this.graftCloneSource = outerCloneSource;
         }
 
         if (this.overrides && overridesPathArrays) {
