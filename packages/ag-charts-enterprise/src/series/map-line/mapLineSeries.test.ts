@@ -24,7 +24,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
-import { createEnterpriseChart } from '../../test/utils';
+import { createEnterpriseChart, itemNodes } from '../../test/utils';
 import { ukRoadData } from '../map-test/ukRoadData';
 import ukRoadTopology from '../map-test/ukRoadTopology.json';
 import type { MapLineSeries } from './mapLineSeries';
@@ -100,6 +100,18 @@ describe('MapLineSeries', () => {
             const highlightManager = (chart as Chart).ctx.highlightManager;
             highlightManager.updateHighlight(chart.id, node);
             await compare();
+        });
+    });
+
+    describe('itemStyler', () => {
+        it('should take precedence over the series style', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [{ type: 'map-line', idKey: 'name', stroke: 'blue', itemStyler: () => ({ stroke: 'red' }) }],
+            });
+
+            const strokes = new Set(itemNodes(chart).map((node) => node.stroke));
+            expect(strokes).toEqual(new Set(['red']));
         });
     });
 

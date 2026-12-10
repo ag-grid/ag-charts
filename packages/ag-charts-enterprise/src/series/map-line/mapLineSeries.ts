@@ -568,7 +568,7 @@ export class MapLineSeries
             });
         }
 
-        return overrides ? mergeDefaults(style, overrides) : style;
+        return overrides ? mergeDefaults(overrides, style) : style;
     }
 
     private makeLabelFormatterParams() {
