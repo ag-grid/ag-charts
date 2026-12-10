@@ -1,6 +1,7 @@
 import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-charts-core';
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
+import { StyleView, type StyleViewSource } from './series/styleView';
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -19,6 +20,11 @@ export class OptionsGraphService {
     /** Marks every style view stale, as when the callback results it holds may have changed. */
     invalidateViews() {
         this.generation++;
+    }
+
+    /** A view of the styles `source` resolves through the options graph. */
+    styleView<TStyle extends PlainObject>(source: StyleViewSource<TStyle>): StyleView<TStyle> {
+        return new StyleView(this, source);
     }
 
     updateCallback(

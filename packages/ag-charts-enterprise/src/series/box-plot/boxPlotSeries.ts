@@ -17,6 +17,7 @@ import type {
     Normalised,
     NormalisedBoxPlotSeriesOwnOptions,
     NormalisedLineDash,
+    PlainObject,
     RequireOptional,
     Selection,
     Text,
@@ -59,7 +60,6 @@ const {
     toHighlightString,
     toSelectionString,
     processedDataIsAnimatable,
-    StyleView,
 } = _ModuleSupport;
 
 const BOX_PLOT_STYLE_KEYS = [
@@ -810,13 +810,15 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         ignoreStylerCallback: boolean,
         highlightState: _ModuleSupport.HighlightState | undefined,
         selectionState: _ModuleSupport.SelectionState | undefined,
-        candidateState: _ModuleSupport.SelectionState | undefined
+        candidateState: _ModuleSupport.SelectionState | undefined,
+        dependents?: PlainObject
     ) {
         return this.styleView.seriesStyle(
             highlightState ?? HighlightState.None,
             selectionState,
             candidateState,
-            !ignoreStylerCallback
+            !ignoreStylerCallback,
+            dependents
         );
     }
 
@@ -843,9 +845,24 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             highlightState === undefined
                 ? this.layerUnknownState(datumIndex, isHighlight, highlightState, selectionState, candidateState)
                 : styleView.layered(highlightState, selectionState, candidateState);
-        return styleView.item(itemStyler, createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), layered, () =>
-            this.makeItemStylerParams(datumIndex, isHighlight, layered)
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => this.makeItemStylerParams(datumIndex, isHighlight, layered)
         );
+        if (item?.dependents == null) return styleView.withItem(item, layered);
+        const relayered =
+            highlightState === undefined
+                ? this.layerUnknownState(
+                      datumIndex,
+                      isHighlight,
+                      highlightState,
+                      selectionState,
+                      candidateState,
+                      item.dependents
+                  )
+                : styleView.layer(highlightState, selectionState, candidateState, item.dependents);
+        return styleView.withItem(item, relayered);
     }
 
     /** The layered style for a caller that leaves the states to look up from the datum. */
@@ -854,12 +871,13 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         isHighlight: boolean,
         highlightState: _ModuleSupport.HighlightState | undefined,
         selectionState: _ModuleSupport.SelectionState | undefined,
-        candidateState: _ModuleSupport.SelectionState | undefined
+        candidateState: _ModuleSupport.SelectionState | undefined,
+        dependents?: PlainObject
     ) {
         return mergeDefaults(
             this.getSelectionStyle(datumIndex, selectionState, candidateState),
             this.getHighlightStyle(isHighlight, datumIndex, highlightState),
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
+            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState, dependents)
         );
     }
 
@@ -867,25 +885,22 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
 
     private createStyleView() {
         const series = this;
-        return new StyleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>(
-            this.ctx.optionsGraphService,
-            {
-                get options() {
-                    return series.options;
-                },
-                get optionsPath() {
-                    return ['series', `${series.declarationOrder}`];
-                },
-                styleKeys: BOX_PLOT_STYLE_KEYS,
-                styleDefaults: { opacity: 1 },
-                inherits: { whisker: WHISKER_INHERITED_KEYS },
-                stylerParams: (highlightState, selectionState, candidateState) =>
-                    series.makeStylerParams(highlightState, selectionState, candidateState),
-                cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-                callWithContext: (fn, params) => series.callWithContext(fn, params),
-                cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
-            }
-        );
+        return this.ctx.optionsGraphService.styleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: BOX_PLOT_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            inherits: { whisker: WHISKER_INHERITED_KEYS },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
+            callWithContext: (fn, params) => series.callWithContext(fn, params),
+            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+        });
     }
 
     private makeItemStylerParams(

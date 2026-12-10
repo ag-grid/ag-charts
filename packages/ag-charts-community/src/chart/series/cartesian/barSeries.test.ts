@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type BandScale, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import { type BandScale, ChartAxisDirection, type Rect, Transformable } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 import type {
     AgBarSeriesItemStylerParams,
@@ -50,7 +50,7 @@ import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
 import { HARD_GLOW } from '../../test/glowRender';
 import { testLegendItemName } from '../../test/legendItemName';
-import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
+import { getSeriesContextNodeData, getSeriesOptions, getSeriesSelectionNodes } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
 import {
     CATEGORY_CENTRE_GRIDLINE_AXES,
@@ -2837,6 +2837,53 @@ describe('BarSeries', () => {
 
             expect(countChartPixels(chart, RED)).toBe(0);
             expect(countChartPixels(chart, BLUE)).toBeGreaterThan(0);
+        });
+        test.each([
+            ['the strokeWidth its theme gives a stroked bar', {}, { styled: 2, plain: 0 }],
+            ['the series strokeWidth', { strokeWidth: 5 }, { styled: 5, plain: 5 }],
+            [
+                'the strokeWidth its series styler gives',
+                { styler: () => ({ strokeWidth: 3 }) },
+                { styled: 3, plain: 3 },
+            ],
+        ])('an item styler that sets only a stroke draws the bar with %s', async (_name, seriesOptions, expected) => {
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        ...seriesOptions,
+                        itemStyler: ({ xValue }) => (xValue === 'February' ? { stroke: 'red' } : {}),
+                    },
+                ],
+            });
+
+            const [january, february] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(february.stroke).toBe('red');
+            expect(february.strokeWidth).toBe(expected.styled);
+            expect(january.strokeWidth).toBe(expected.plain);
+        });
+        test('a highlight strokeWidth outranks the one a stroke from an item styler gives a bar', async () => {
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        id: 'sales',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        highlight: { highlightedItem: { strokeWidth: 7 } },
+                        itemStyler: () => ({ stroke: 'red' }),
+                    },
+                ],
+                initialState: { active: { activeItem: { type: 'series-node', seriesId: 'sales', itemId: 1 } } },
+            });
+
+            const [highlighted] = getSeriesSelectionNodes<Rect>(chart, 'highlightSelection').filter((n) => n.visible);
+            expect(highlighted.stroke).toBe('red');
+            expect(highlighted.strokeWidth).toBe(7);
         });
         describe('highlights', () => {
             beforeEach(async () => {

@@ -1,6 +1,5 @@
-import { type Callback, type PlainObject, mergeDefaults } from 'ag-charts-core';
+import { type Callback, type PlainObject, mergeDefaults, objectsEqual } from 'ag-charts-core';
 
-import type { OptionsGraphService } from '../optionsGraphService';
 import {
     type HighlightStyleOptionKey,
     type SelectionStyleOptionKey,
@@ -9,6 +8,12 @@ import {
     stagedSelectionState,
 } from './seriesProperties';
 import { HighlightState, SelectionState } from './seriesTypes';
+
+/** The options graph a {@link StyleView} resolves styles through. */
+export interface StyleViewGraph {
+    readonly viewGeneration: number;
+    resolvePartial(path: string[], partial: PlainObject, options: { pick: false }): PlainObject | undefined;
+}
 
 /** The options a {@link StyleView} reads from a series. */
 export interface StyleViewOptions {
@@ -38,6 +43,12 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     cachedDatumCallback<T>(id: unknown, fn: () => T): T | undefined;
 }
 
+/** An item styler result: the keys it returned, and the style keys the options graph derived from them. */
+export interface ItemOverrides {
+    readonly overrides: PlainObject;
+    readonly dependents?: PlainObject;
+}
+
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
 // One slot per `SelectionState`, and one for a series without data selection.
 const SELECTION_SLOTS = SelectionState.OtherSeries + 2;
@@ -57,7 +68,7 @@ export class StyleView<TStyle extends PlainObject> {
     private generation = -1;
 
     constructor(
-        private readonly graph: OptionsGraphService,
+        private readonly graph: StyleViewGraph,
         private readonly source: StyleViewSource<TStyle>
     ) {}
 
@@ -124,11 +135,12 @@ export class StyleView<TStyle extends PlainObject> {
         );
     }
 
-    /** The style in a state, resolved afresh. */
+    /** The style in a state, resolved afresh, with any `dependents` in place of the series options they differ from. */
     layer(
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined
+        candidateState: SelectionState | undefined,
+        dependents?: PlainObject
     ): TStyle {
         const { options } = this.source;
         const staged = stagedSelectionState(selectionState, candidateState);
@@ -136,33 +148,55 @@ export class StyleView<TStyle extends PlainObject> {
         return mergeDefaults<TStyle>(
             selectionStyle as TStyle | undefined,
             getHighlightStyle(options.highlight, highlightState) as TStyle,
-            this.seriesStyle(highlightState, selectionState, candidateState)
+            this.seriesStyle(highlightState, selectionState, candidateState, true, dependents)
         );
     }
 
-    /** The series' own style in a state; with `applyStyler`, its `styler` result resolved over its options. */
+    /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
     seriesStyle(
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
-        applyStyler = true
+        applyStyler = true,
+        dependents?: PlainObject
     ): TStyle {
         const { options, styleKeys, styleDefaults } = this.source;
         const styled = applyStyler ? this.resolveStyler(highlightState, selectionState, candidateState) : undefined;
         const style: PlainObject = { ...styleDefaults };
         for (const key of styleKeys) {
-            style[key] = styled?.[key] ?? (options as PlainObject)[key];
+            style[key] = styled?.[key] ?? dependents?.[key] ?? (options as PlainObject)[key];
         }
         return style as TStyle;
     }
 
-    /** {@link layered} `style` under the result of `itemStyler` for one item, resolved once per item, then finished. */
-    item(itemStyler: Callback, itemId: unknown, style: TStyle, params: () => object): TStyle {
+    /** The result of `itemStyler` for one item, resolved once per item; see {@link withItem}. */
+    itemOverrides(itemStyler: Callback, itemId: unknown, params: () => object): ItemOverrides | undefined {
+        return this.source.cachedDatumCallback(itemId, () => this.resolveItem(itemStyler, params()));
+    }
+
+    /** `style` under an item's overrides, finished; layer the item's `dependents` into `style` first. */
+    withItem(item: ItemOverrides | undefined, style: TStyle): TStyle {
+        return this.finish(item == null ? style : (mergeDefaults(item.overrides, style) as TStyle));
+    }
+
+    private resolveItem(itemStyler: Callback, params: object): ItemOverrides | undefined {
         const { graph, source } = this;
-        const overrides = source.cachedDatumCallback(itemId, () =>
-            graph.resolvePartial(source.optionsPath, source.callWithContext(itemStyler, params()) as PlainObject)
-        );
-        return this.finish(overrides ? (mergeDefaults(overrides, style) as TStyle) : style);
+        const result = source.callWithContext(itemStyler, params) as PlainObject | undefined;
+        if (result == null) return;
+        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
+        if (resolved == null) return;
+        const overrides: PlainObject = {};
+        for (const key of Object.keys(result)) {
+            overrides[key] = resolved[key];
+        }
+        const options = source.options as PlainObject;
+        let dependents: PlainObject | undefined;
+        for (const key of source.styleKeys) {
+            if (key in result || objectsEqual(resolved[key], options[key])) continue;
+            dependents ??= {};
+            dependents[key] = resolved[key];
+        }
+        return { overrides, dependents };
     }
 
     private resolveStyler(
