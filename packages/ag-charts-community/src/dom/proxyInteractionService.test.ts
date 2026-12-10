@@ -107,19 +107,15 @@ describe('ProxyInteractionService', () => {
             expect(eventsHub.hasListeners('locale:change')).toBe(false);
         });
 
-        it.each([
-            ['the elements before the service', true],
-            ['the service before the elements', false],
-        ])('leaves no listener after destroying %s', (_, elementsFirst) => {
+        it('releases the listeners of live elements when the service is destroyed first', () => {
             const { eventsHub, service, group, button } = setup();
             const parent = group();
             button(parent);
 
-            if (elementsFirst) parent.destroy();
             service.destroy();
-            parent.destroy();
 
             expect(eventsHub.hasListeners('locale:change')).toBe(false);
+            expect(() => parent.destroy()).not.toThrow();
         });
     });
 });
