@@ -1,21 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { EventEmitter, type GroupWidget, Logger, createDynamicContext } from 'ag-charts-core';
+import { AgDocument, EventEmitter, type GroupWidget, Logger, createDynamicContext, getDocument } from 'ag-charts-core';
 
 import type { EventsHubMap } from '../core/eventsHub';
 import { LocaleManager } from '../locale/localeManager';
 import type { ChartRegistry } from '../module/moduleContext';
-import type { DOMManager } from './domManager';
+import { DOMManager } from './domManager';
 import { ProxyInteractionService } from './proxyInteractionService';
 
 function setup() {
     const eventsHub = new EventEmitter<EventsHubMap>();
     const localeManager = new LocaleManager(eventsHub, new Logger());
-    const domManager = { addChild: vi.fn(), removeChild: vi.fn() };
+    const doc = new AgDocument(getDocument());
+    const container = doc.createElement('div');
+    doc.body.append(container);
+    const domManager = new DOMManager(eventsHub, undefined, doc, container);
     const ctx = createDynamicContext<ChartRegistry>()
         .constant('eventsHub', eventsHub)
         .constant('localeManager', localeManager)
-        .constant('domManager', domManager as unknown as DOMManager);
+        .constant('domManager', domManager);
     const service = new ProxyInteractionService(ctx);
 
     const formatter = vi.fn(({ key }: { key: string }) => `${key}-translated`);
@@ -92,18 +95,13 @@ describe('ProxyInteractionService', () => {
             expect(destroyed.map((elem) => elem.textContent)).toEqual(destroyed.map(() => ''));
         });
 
-        it('keeps removing a domManagerId element from the DOM manager when it also localises', () => {
-            const { eventsHub, domManager, service } = setup();
-            const elem = service.createProxyElement({
-                type: 'button',
-                domManagerId: 'b',
-                where: 'afterend',
-                textContent: { id: 'button' },
-            });
+        it('removes a destroyed container from the DOM manager and releases its listener', () => {
+            const { eventsHub, domManager, group } = setup();
+            const removeChild = vi.spyOn(domManager, 'removeChild');
 
-            elem.destroy();
+            group().destroy();
 
-            expect(domManager.removeChild).toHaveBeenCalledWith('canvas-proxy', 'b');
+            expect(removeChild).toHaveBeenCalledWith('canvas-proxy', 'g');
             expect(eventsHub.hasListeners('locale:change')).toBe(false);
         });
 
