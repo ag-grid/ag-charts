@@ -233,6 +233,40 @@ describe('RadialGaugeSeries', () => {
         });
     });
 
+    describe('at chart sizes around the label drop threshold', () => {
+        const GAUGES: Record<string, AgRadialGaugeOptions> = {
+            'gallery example': { ...EXAMPLE_OPTIONS, targets: [{ value: 70, text: 'LIMIT' }] },
+            'default gauge': { type: 'radial-gauge', value: 0.8 },
+        };
+        const SIZES = [
+            { gauge: 'gallery example', width: 400, height: 400, scenario: 'normal' },
+            { gauge: 'gallery example', width: 170, height: 170, scenario: 'labels kept' },
+            { gauge: 'gallery example', width: 160, height: 160, scenario: 'labels dropped' },
+            { gauge: 'gallery example', width: 100, height: 100, scenario: 'very small' },
+            { gauge: 'gallery example', width: 400, height: 100, scenario: 'wide and short' },
+            { gauge: 'default gauge', width: 400, height: 400, scenario: 'normal' },
+            { gauge: 'default gauge', width: 160, height: 160, scenario: 'labels kept' },
+            { gauge: 'default gauge', width: 150, height: 150, scenario: 'labels dropped' },
+        ];
+
+        // Bespoke: no shared factory creates gauges, and preparation would reset the size.
+        const createSizedGauge = async (gauge: string, width: number, height: number) => {
+            const options = {
+                ...prepareEnterpriseTestOptions<AgRadialGaugeOptions>({ ...GAUGES[gauge] }),
+                width,
+                height,
+            };
+            const created = AgCharts.createGauge(options);
+            await waitForChartStability(created);
+            return created;
+        };
+
+        it.each(SIZES)('renders the $gauge at $width x $height ($scenario)', async ({ gauge, width, height }) => {
+            chart = await createSizedGauge(gauge, width, height);
+            await compareImageSnapshot(chart, { ...ctx, bbox: { x: 0, y: 0, width, height } });
+        });
+    });
+
     describe('fills', () => {
         it('should render custom discrete, fills with explicit stops', async () => {
             const options: AgRadialGaugeOptions = {
@@ -315,7 +349,7 @@ describe('RadialGaugeSeries', () => {
                 height: 400,
                 animation: { enabled: false },
             };
-            const created = deproxy(AgCharts.createGauge(options));
+            const created = AgCharts.createGauge(options);
             await waitForChartStability(created);
             return created;
         };
