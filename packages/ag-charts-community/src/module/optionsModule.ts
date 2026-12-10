@@ -66,7 +66,6 @@ import {
     type SeriesType,
 } from 'ag-charts-types';
 
-import type { ChartMode } from '../chart/chartMode';
 import { ExpectedModules, type ModulePlaceholder, narrowMissingModule } from '../chart/factory/expectedModules';
 import {
     composeAxisOptionsDefs,
@@ -186,8 +185,6 @@ export interface ChartInternalOptionMetadata {
     /** The mode the proxy pinned on creation, so a chart rebuilt on a chart-type change keeps it. */
     injectStyles?: boolean;
     withDragInterpretation?: boolean;
-    /** The mode of a chart whose options set none. */
-    defaultMode?: ChartMode;
     /** Modules registered for this chart only, additive over the global registry. */
     modules?: AgChartModule[];
 }
@@ -655,10 +652,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             }
         }
 
-        const { presetType, defaultMode } = this.optionMetadata;
-        if (defaultMode != null) {
-            (options as { mode?: ChartMode }).mode ??= defaultMode;
-        }
+        const { presetType } = this.optionMetadata;
         let presetDef: PresetModuleDefinition<any> | undefined;
         let presetDefName: string | undefined;
         let presetOptions: Partial<any> | undefined;

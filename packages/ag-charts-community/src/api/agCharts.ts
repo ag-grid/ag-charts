@@ -213,14 +213,6 @@ export abstract class AgCharts {
         });
     }
 
-    /** Creates a chart for the Integrated Charts module, in integrated mode unless the options set a mode. */
-    public static __createIntegrated<O extends AgChartOptions<DatumDefault, any>>(
-        userOptions: O,
-        params?: AgChartParams
-    ): AgChartInstance<O> {
-        return this.createInternal(userOptions, { defaultMode: 'integrated', modules: params?.modules });
-    }
-
     public static createFinancialChart(
         options: AgFinancialChartOptions,
         params?: AgChartParams
