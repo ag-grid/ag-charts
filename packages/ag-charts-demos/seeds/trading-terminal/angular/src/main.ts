@@ -1,4 +1,3 @@
-import { provideZoneChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
@@ -23,8 +22,5 @@ wrapper.setAttribute('style', 'position: fixed; inset: 0;');
 container.append(wrapper);
 
 // Angular bootstraps onto the element matching TradingTerminalDemo's selector: the wrapper above.
-// Zones, not the Angular 21 zoneless default: see "Zone change detection stays" in angular.PORTING.md.
 // eslint-disable-next-line no-console
-bootstrapApplication(TradingTerminalDemo, { providers: [provideZoneChangeDetection()] }).catch((error) =>
-    console.error(error)
-);
+bootstrapApplication(TradingTerminalDemo).catch((error) => console.error(error));

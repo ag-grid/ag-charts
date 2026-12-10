@@ -18,12 +18,24 @@ keep, and how to prove parity afterwards.
   source. Do not introduce options the React demo does not use.
 - The seed stays standalone: no `extends` or import that reaches above this folder, no workspace
   references, no dependencies beyond what `src/` imports (plus the Angular CLI and TypeScript).
-  Zone change detection stays: `main.ts` bootstraps with `provideZoneChangeDetection()`, which Angular
-  21 no longer applies by default. `ag-charts-angular` and `ag-grid-angular` run chart and grid
-  creation outside the zone and re-enter it for callbacks, the model they are built for, and each
-  event renders before the next one runs, as React does. Zoneless defers rendering to a timer that
-  fast keyboard input overtakes, so a handler reading an input (`activeKey()` in the KPI tabs) or a
-  binding toggled twice between renders (a select reopened straight after Escape) goes stale.
+- The seed stays zoneless, as Angular 21 bootstraps by default: `main.ts` adds no
+  `provideZoneChangeDetection()`, and the zone.js polyfill is inert. The seeds are the Angular
+  reference for `ag-charts-angular` and zoneless is what a new Angular 21 app gets, so the
+  components are written to be correct without zones rather than zones hiding their bugs (decided
+  on #9589). Outputs and signals drive change detection, and rendering, with every `input()`,
+  catches up on the next tick, which fast keyboard input overtakes. So:
+    - State touched from a chart or grid callback must be a signal or reach the template through an
+      output. That includes the callbacks the wrappers do not wrap: tooltip renderers, formatters,
+      stylers and sparklines must not touch plain fields.
+    - A handler must not decide from an input its own last event changed, as the input still holds
+      the value before it: read the focused element, or compare against the value last reported, a
+      `linkedSignal` of the input that the handler sets as it emits (the `Select` closed typeahead
+      keeps a `linkedSignal`).
+    - A binding must not change behind its back. A CDK overlay that closes itself on Escape leaves
+      `[cdkConnectedOverlayOpen]` bound `true`, so a reopen before the next render changes nothing
+      and the list stays closed. `Select` sets `cdkConnectedOverlayDisableClose` and closes on
+      Escape through its own `open` signal from `(overlayKeydown)`, so every close goes through the
+      binding.
 
 ## File mapping
 
@@ -94,8 +106,8 @@ keep, and how to prove parity afterwards.
 - Imperative calls made through a `ref` (`applyTransaction`, `updateDelta`, `setState`,
   `getState`) are made on the wrapper's `chart` instance directly, with identical arguments and
   ordering.
-- Chart listeners (`listeners.zoom`) are wrapped by the wrapper to re-enter the Angular zone, so
-  an `output.emit` from one drives change detection as a React state update would.
+- Chart listeners (`listeners.zoom`) run inside the wrapper, and an `output.emit` or signal write
+  from one schedules change detection as a React state update would.
 
 ### `ag-grid-react` to `ag-grid-angular`
 
@@ -146,12 +158,12 @@ Each component renders exactly what the Radix primitive renders, minus Radix's p
   items (`SelectItem` directives), the focused one carrying `data-highlighted`. Opens on a mouse
   pointerdown, a touch or pen click, or Space, Enter, ArrowUp, ArrowDown; the selected item takes
   focus; arrows and Home/End move it; Enter, Space or pointerup select; Escape or a pointerdown
-  outside closes (the CDK overlay detaches on Escape, the port on the pointerdown); focus returns
-  to the trigger. Typing searches the options as Radix does: on the closed trigger the value moves
-  to the next match, in the open listbox the match takes focus (repeating a character steps
-  through its matches; the search resets after a second). While open, the rest of the page carries
-  `aria-hidden="true"` (with Radix's `data-aria-hidden` marker) and `document.body` takes no
-  pointer events.
+  outside closes (both by setting `open`; see the ground rules); focus returns to the trigger on a
+  timeout, which a reopen or destroy cancels. Typing searches the options as Radix does: on the
+  closed trigger the value moves to the next match, in the open listbox the match takes focus
+  (repeating a character steps through its matches; the search resets after a second). While open,
+  the rest of the page carries `aria-hidden="true"` (with Radix's `data-aria-hidden` marker) and
+  `document.body` takes no pointer events.
 - `Label` -> the `Select` host itself.
 
 ## DOM and class-name invariants
