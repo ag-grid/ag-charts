@@ -27,8 +27,10 @@ import {
     type AgErrorBarSeriesLabelCollisionFitOptions,
     type AgErrorBarSeriesLabelCollisionOptions,
     type AgErrorBarThemeableOptions,
+    type AgFontIcon,
     type AgGlowOptions,
     type AgGradientLegendOptions,
+    type AgImageIcon,
     type AgInitialFocus,
     type AgInterpolationType,
     type AgItemShadowStyle,
@@ -49,7 +51,6 @@ import {
 
 import { isObject } from '../data/typeGuards';
 import { isValidNumberFormat } from '../format/numberFormat';
-import type { FontIcon, ImageIcon } from '../types/icons';
 import {
     borderOptionsDef,
     colorOrRef,
@@ -331,23 +332,19 @@ const iconName = union(
 
 const iconValidator = or(
     iconName,
-    undocumented(
-        optionsDefs<ImageIcon>({
-            type: required(union('image')),
-            svg: string,
-            url: string,
-            mask: boolean,
-        })
-    ),
-    undocumented(
-        optionsDefs<FontIcon>({
-            type: required(union('font')),
-            content: required(string),
-            family: string,
-            weight: fontWeight,
-            color,
-        })
-    )
+    optionsDefs<AgImageIcon>({
+        type: required(union('image')),
+        svg: string,
+        url: string,
+        mask: boolean,
+    }),
+    optionsDefs<AgFontIcon>({
+        type: required(union('font')),
+        content: required(string),
+        family: string,
+        weight: fontWeight,
+        color,
+    })
 );
 
 const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> = {
@@ -362,12 +359,10 @@ const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> 
         'legend-item'
     ),
     label: required(string),
+    icon: iconValidator,
     enabled: boolean,
     action: callback,
     items: (value: unknown, context: ValidatorContext) => contextMenuItemsArray(value, context),
-    ...undocumentedDefs({
-        icon: iconValidator,
-    }),
 };
 
 const contextMenuItemObjectValidator: Validator = optionsDefs(contextMenuItemObjectDef);

@@ -8,6 +8,7 @@ import type {
     AgNodeContextMenuActionEvent,
     AgSeriesAreaContextMenuActionEvent,
 } from './eventOptions';
+import type { AgIcon } from './icons';
 import type { AgChartLegendContextMenuEvent } from './legendOptions';
 import type { ContextDefault, DatumDefault } from './types';
 
@@ -41,6 +42,8 @@ interface ItemMixin<TDatum = DatumDefault, TContext = ContextDefault> {
     showOn?: AgContextMenuItemShowOn;
     /** The text label of this menu item. This property is required for Accessibility compliance. */
     label: string;
+    /** Icon to display before the label. */
+    icon?: AgIcon;
     /**
      * State of this menu-item.
      *

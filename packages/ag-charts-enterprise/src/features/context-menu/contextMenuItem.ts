@@ -3,9 +3,10 @@ import type {
     AgContextMenuItemLiteral,
     AgContextMenuItemShowOn,
     AgContextMenuItemType,
+    AgIcon,
     _ModuleSupport,
 } from 'ag-charts-community';
-import { type IconSource, isKeyOf } from 'ag-charts-core';
+import { isKeyOf } from 'ag-charts-core';
 
 type Options = Partial<_ModuleSupport.ContextMenuItemContractNonRecursive>;
 type AgContextMenuItem_NoLists = Exclude<AgContextMenuItem, keyof _ModuleSupport.ContextMenuBuiltins['lists']>;
@@ -113,7 +114,7 @@ export class ContextMenuItem implements _ModuleSupport.ContextMenuItemContract {
     type: AgContextMenuItemType = 'action';
     showOn: AgContextMenuItemShowOn = 'always';
     label: string = '';
-    icon: IconSource | undefined = undefined;
+    icon: AgIcon | undefined = undefined;
     enabled: boolean = true;
     items: ContextMenuItem[] = [];
     action: _ModuleSupport.ContextMenuItemContract['action'] = undefined;

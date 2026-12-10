@@ -1,6 +1,6 @@
 // @ag-skip-fws
 import { AgCharts } from 'ag-charts-enterprise';
-import type { AgCartesianChartOptions } from 'ag-charts-types';
+import type { AgAnnotationsToolbarItem, AgCartesianChartOptions } from 'ag-charts-types';
 
 import { getData } from './data';
 
@@ -10,7 +10,7 @@ const BADGE_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#d62728"/><rect x="6" y="6" width="8" height="8" fill="#1f77b4"/></svg>'
 )}`;
 
-const buttons = [
+const buttons: AgAnnotationsToolbarItem[] = [
     { icon: 'settings', tooltip: 'Built-in', action: () => {} },
     { icon: { type: 'image', svg: STAR_SVG }, tooltip: 'Masked', action: () => {} },
     { icon: { type: 'image', url: BADGE_URL, mask: false }, tooltip: 'Image', action: () => {} },
@@ -27,7 +27,6 @@ const options: AgCartesianChartOptions = {
     annotations: {
         enabled: true,
         toolbar: {
-            // @ts-expect-error undocumented option
             buttons,
         },
     },
@@ -39,7 +38,6 @@ const largeOptions: AgCartesianChartOptions = {
     annotations: {
         enabled: true,
         toolbar: {
-            // @ts-expect-error undocumented option
             buttons,
             buttonSize: 48,
         },

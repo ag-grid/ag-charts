@@ -33,19 +33,16 @@ const options: AgStandaloneChartOptions = {
         items: [
             {
                 label: 'Download PNG',
-                // @ts-expect-error undocumented option
                 icon: { type: 'image', url: DOWNLOAD_URL },
                 action: () => downloadPNG(),
             },
             {
                 label: 'Download JSON',
-                // @ts-expect-error undocumented option
                 icon: { type: 'image', url: JSON_URL },
                 action: () => downloadJSON(),
             },
             {
                 label: 'Download CSV',
-                // @ts-expect-error undocumented option
                 icon: { type: 'image', url: CSV_URL },
                 action: () => downloadCSV(),
             },

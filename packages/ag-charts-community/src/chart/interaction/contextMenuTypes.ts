@@ -89,7 +89,7 @@ type MergeUnion<T, CanBeUndefined extends keyof T> = {
  * of 1. Therefore, limit this depth to 1:
  */
 export type ContextMenuItemContractNonRecursive = Omit<
-    MergeUnion<Extract<AgContextMenuItem, object>, 'action'>,
+    MergeUnion<Extract<AgContextMenuItem, object>, 'action' | 'icon'>,
     'items'
 >;
 export type ContextMenuItemContract = ContextMenuItemContractNonRecursive & {
@@ -110,6 +110,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'always',
         label: 'contextMenuDownload',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -118,6 +119,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'series-area',
         label: 'contextMenuZoomToCursor',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -126,6 +128,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'series-area',
         label: 'contextMenuPanToCursor',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -134,6 +137,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'series-area',
         label: 'contextMenuResetZoom',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -142,6 +146,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'legend-item',
         label: 'contextMenuToggleSeriesVisibility',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -150,6 +155,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'action',
         showOn: 'legend-item',
         label: 'contextMenuToggleOtherSeries',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,
@@ -158,6 +164,7 @@ class ContextMenuBuiltinItems implements ContextMenuBuiltinItemsRules {
         type: 'separator',
         showOn: 'always',
         label: 'separator',
+        icon: undefined,
         enabled: true,
         action: undefined,
         items: undefined,

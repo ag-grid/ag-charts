@@ -1,11 +1,12 @@
-import type { IconSource } from '../types/icons';
+import type { AgIcon } from 'ag-charts-types';
+
 import { ButtonWidget } from './buttonWidget';
 import { IconWidget } from './iconWidget';
 
 // These types force a compilation error if the developer tries to add an icon-only
 // button or menu item without an accessible text alternative.
-type LabelAndIcon = { label: string; icon?: IconSource };
-type IconOnly = { label?: never; icon: IconSource; altText: string };
+type LabelAndIcon = { label: string; icon?: AgIcon };
+type IconOnly = { label?: never; icon: AgIcon; altText: string };
 export type LabelIcon = LabelAndIcon | IconOnly;
 
 /**

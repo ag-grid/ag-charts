@@ -1,4 +1,9 @@
-import { type AgAnnotationsToolbar, type AgAnnotationsToolbarSwitch, _ModuleSupport } from 'ag-charts-community';
+import {
+    type AgAnnotationsToolbar,
+    type AgAnnotationsToolbarSwitch,
+    type AgToolbarButtonActionEvent,
+    _ModuleSupport,
+} from 'ag-charts-community';
 import {
     type BoxBounds,
     ChartAxisDirection,
@@ -36,14 +41,7 @@ interface AnnotationsToolbarButtonOptions extends _ModuleSupport.ToolbarButtonOp
     type?: 'button' | 'switch';
     value: AnnotationsToolbarButtonValue;
     checkedOverrides?: AgAnnotationsToolbarSwitch['checkedOverrides'];
-    action?: (params: CustomButtonActionParams) => void;
-}
-
-interface CustomButtonActionParams {
-    event: Event;
-    /** The switch state after the press; absent for a command button. */
-    checked?: boolean;
-    context?: unknown;
+    action?: (event: AgToolbarButtonActionEvent) => void;
 }
 
 type AnnotationsToolbarButtonValue =
@@ -334,7 +332,7 @@ export class AnnotationsToolbar {
         const { action, type } = this.configuredButtons[index];
         if (action == null) return;
 
-        const params: CustomButtonActionParams = { event: event.sourceEvent };
+        const params: AgToolbarButtonActionEvent = { event: event.sourceEvent };
         if (type === 'switch') {
             const checked = !(this.customChecked.get(index) ?? false);
             this.customChecked.set(index, checked);

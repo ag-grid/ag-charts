@@ -57,7 +57,6 @@ const options: AgCartesianChartOptions = {
         items: [
             {
                 label: 'Export',
-                // @ts-expect-error undocumented option
                 icon: { type: 'image', url: MENU_ICON_URL },
                 action: () => {},
             },

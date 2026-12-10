@@ -1,10 +1,9 @@
-import type { AgIconName } from 'ag-charts-types';
+import type { AgIcon, AgIconName } from 'ag-charts-types';
 
 import { setAttribute } from '../dom/attributeUtil';
 import { createElement } from '../dom/domElements';
 import { getIconClassNames } from '../dom/domUtil';
 import { createIconElement } from '../dom/iconElement';
-import type { IconSource } from '../types/icons';
 import { Widget } from './widget';
 
 /**
@@ -21,7 +20,7 @@ export class IconWidget extends Widget<HTMLSpanElement | HTMLImageElement> {
     }
 
     /** A built-in icon by name, or a user-supplied image or font icon (see `createIconElement`). */
-    static fromIcon(icon: IconSource, ...classNames: string[]): IconWidget {
+    static fromIcon(icon: AgIcon, ...classNames: string[]): IconWidget {
         return new IconWidget(createIconElement(icon), classNames);
     }
 

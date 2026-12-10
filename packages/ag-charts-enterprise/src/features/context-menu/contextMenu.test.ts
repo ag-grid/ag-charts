@@ -242,9 +242,9 @@ describe('Context Menu', () => {
     });
 
     it('shows custom image, font and built-in item icons', async () => {
-        const customItem = { label: 'Custom', icon: { type: 'image', svg: '<svg/>' } };
-        const namedItem = { label: 'Named', icon: 'delete' };
-        const fontItem = { label: 'Font', icon: { type: 'font', content: '\u2605' } };
+        const customItem: AgContextMenuItem = { label: 'Custom', icon: { type: 'image', svg: '<svg/>' } };
+        const namedItem: AgContextMenuItem = { label: 'Named', icon: 'delete' };
+        const fontItem: AgContextMenuItem = { label: 'Font', icon: { type: 'font', content: '\u2605' } };
         chart = await createEnterpriseChart(chartOptions({ items: [customItem, namedItem, fontItem] }));
         await contextMenuAction(cx, cy)(chart);
         await waitForChartStability(chart);

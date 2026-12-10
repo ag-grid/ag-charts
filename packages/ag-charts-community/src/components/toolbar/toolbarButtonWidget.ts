@@ -1,7 +1,6 @@
 import {
     type BaseAttributeTypeMap,
     ButtonWidget,
-    type IconSource,
     createElement,
     createIconElement,
     getIconKey,
@@ -13,6 +12,7 @@ import type {
     AgAnnotationOptionsToolbarSwitchValue,
     AgAnnotationsToolbarButtonValue,
     AgAnnotationsToolbarSwitchValue,
+    AgIcon,
     AgIconPosition,
     AgRangesButtonValue,
     AgTimeIntervalUnit,
@@ -34,7 +34,7 @@ type ButtonValue =
     | AgTimeIntervalUnit;
 
 export interface ToolbarButtonWidgetOptions {
-    icon?: IconSource;
+    icon?: AgIcon;
     iconPosition?: AgIconPosition;
     label?: string;
     ariaLabel?: string;
@@ -128,7 +128,7 @@ function isArrowRightPredicate(widgetEvent: KeyboardWidgetEvent): boolean {
 }
 
 interface ToolbarButtonContent {
-    icon?: IconSource;
+    icon?: AgIcon;
     iconAfter: boolean;
     label?: string;
 }
