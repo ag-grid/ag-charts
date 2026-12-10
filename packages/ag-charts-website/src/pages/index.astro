@@ -2,7 +2,7 @@
 // cspell:ignore whats
 import Layout from '@layouts/Layout.astro';
 import styles from '@pages-styles/homepage.module.scss';
-import { DISABLE_MARKDOWN_DOCS } from '@constants';
+import { DISABLE_MARKDOWN_DOCS, FRAMEWORKS, isFrameworkLandingHub } from '@constants';
 import { urlWithBaseUrl } from '@utils/urlWithBaseUrl';
 import { getEntry, type CollectionEntry } from 'astro:content';
 import { Icon } from '@ag-website-shared/components/icon/Icon';
@@ -31,36 +31,14 @@ const { data: homepageData } = (await getEntry('homepage', 'homepage')) as Colle
 
 const { hero, sections } = homepageData;
 
-const frameworksData = [
-    {
-        name: 'react',
-        url: urlWithPrefix({
-            framework: 'react',
-            url: './quick-start',
-        }),
-    },
-    {
-        name: 'angular',
-        url: urlWithPrefix({
-            framework: 'angular',
-            url: './quick-start',
-        }),
-    },
-    {
-        name: 'vue',
-        url: urlWithPrefix({
-            framework: 'vue',
-            url: './quick-start',
-        }),
-    },
-    {
-        name: 'javascript',
-        url: urlWithPrefix({
-            framework: 'javascript',
-            url: './quick-start',
-        }),
-    },
-];
+// The tiles' image text names each framework's charts, so frameworks with a landing hub link to
+// it; the rest go to the framework's quick start.
+const frameworksData = FRAMEWORKS.map((framework) => ({
+    name: framework,
+    url: isFrameworkLandingHub(framework)
+        ? urlWithBaseUrl(`/${framework}/`)
+        : urlWithPrefix({ framework, url: './quick-start' }),
+}));
 
 const mapExampleHeights = 360;
 
@@ -108,7 +86,7 @@ const markdownUrl = DISABLE_MARKDOWN_DOCS ? undefined : urlWithBaseUrl('/index.m
 
         <div class={styles.homepageFrameworks}>
             <div class:list={[styles.frameworksInner, 'layout-max-width-small']}>
-                <LandingPageFWSelector client:load data={frameworksData} isFullWidth />
+                <LandingPageFWSelector client:load data={frameworksData} productName="Charts" isFullWidth />
             </div>
         </div>
 
