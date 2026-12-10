@@ -1,7 +1,7 @@
 import { CleanupRegistry } from '../state/cleanupRegistry';
 import type { Widget } from '../widget/widget';
 import type { TouchWidgetEvent } from '../widget/widgetEvents';
-import { attachListener } from './domEvents';
+import type { WidgetListenerOptions } from '../widget/widgetListenerHTML';
 import { deltaClientSquared } from './domUtil';
 
 const LONG_TAP_DURATION_MS = 500;
@@ -75,14 +75,11 @@ export class LongTapInterpreter {
         const { candidate } = this;
         if (candidate == null) return;
         const { touch, target } = candidate;
-        // TODO: Phase 3 "Common Widget Ancestor" - the gesture listeners below need capture and non-passive options,
-        // which Widget listeners do not offer.
-        // eslint-disable-next-line aglint/widget-boundary -- needs capture and non-passive listeners (Phase 3).
-        const element = this.widget.getElement();
+        const { widget } = this;
         this.disarm();
 
         // A chart update can replace the touched element mid-hold, leaving nothing to dispatch to.
-        if (!element.contains(target as Node)) return;
+        if (!widget.containsTarget({ sourceEvent: { target } })) return;
 
         // Must precede the listeners below, whose 'touchcancel' handler would misread it as a lift.
         target.dispatchEvent(
@@ -95,17 +92,17 @@ export class LongTapInterpreter {
         );
 
         // The context menu owns the rest of the gesture: no page scroll, no emulated click on lift.
-        const suppressDefault = (e: Event) => e.preventDefault();
-        const finish = (e: Event) => {
-            e.preventDefault();
+        const suppressDefault = ({ sourceEvent }: TouchWidgetEvent) => sourceEvent.preventDefault();
+        const finish = ({ sourceEvent }: TouchWidgetEvent) => {
+            sourceEvent.preventDefault();
             this.gestureCleanup.flush();
         };
-        const opts: AddEventListenerOptions = { passive: false, capture: true };
+        const options: WidgetListenerOptions = { capture: true };
         this.gestureCleanup.register(
-            attachListener(element, 'touchstart', suppressDefault, opts),
-            attachListener(element, 'touchmove', suppressDefault, opts),
-            attachListener(element, 'touchend', finish, opts),
-            attachListener(element, 'touchcancel', finish, opts)
+            widget.addListener('touchstart', suppressDefault, options),
+            widget.addListener('touchmove', suppressDefault, options),
+            widget.addListener('touchend', finish, options),
+            widget.addListener('touchcancel', finish, options)
         );
 
         const { clientX, clientY } = touch;
@@ -113,7 +110,7 @@ export class LongTapInterpreter {
             new PointerEvent('contextmenu', {
                 bubbles: true,
                 cancelable: true,
-                view: element.ownerDocument.defaultView,
+                view: (target as Node).ownerDocument?.defaultView,
                 clientX,
                 clientY,
                 pointerType: 'touch',

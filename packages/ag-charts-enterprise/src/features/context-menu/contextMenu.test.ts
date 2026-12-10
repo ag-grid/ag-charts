@@ -217,6 +217,19 @@ describe('Context Menu', () => {
         });
     });
 
+    it('cancels the default action of the finger lift that ends a touch long-press on the legend', async () => {
+        chart = await createEnterpriseChart(chartOptions());
+        const liftDefaultPrevented: boolean[] = [];
+        const onTouchEnd = (event: TouchEvent) => liftDefaultPrevented.push(event.defaultPrevented);
+        document.addEventListener('touchend', onTouchEnd);
+        try {
+            await longTapAction(410, 575)(chart);
+        } finally {
+            document.removeEventListener('touchend', onTouchEnd);
+        }
+        expect(liftDefaultPrevented).toEqual([true]);
+    });
+
     describe('should show the legend actions', () => {
         it('mouse', async () => {
             chart = await createEnterpriseChart(chartOptions());
