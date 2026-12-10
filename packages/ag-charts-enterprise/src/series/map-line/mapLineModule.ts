@@ -8,6 +8,7 @@ import {
     SERIES_TOOLTIP_THEME,
     STROKE_STYLE_THEME_DEFAULTS,
     type SeriesModuleDefinition,
+    lineDashThemeDefault,
     multiSeriesHighlightStyle,
     seriesSelectionTheme,
     themeLineHeight,
@@ -40,6 +41,8 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
             colorScale: MAP_COLOR_SCALE_THEME,
             strokeWidth: 1,
             ...STROKE_STYLE_THEME_DEFAULTS,
+            // `$mapPalette` skips background series, so the dash rotates in step with the stroke colour.
+            lineDash: lineDashThemeDefault({ $mapPalette: 'lineDash' }),
             maxStrokeWidth: 3,
             label: {
                 ...LABEL_BOXING_DEFAULTS,
