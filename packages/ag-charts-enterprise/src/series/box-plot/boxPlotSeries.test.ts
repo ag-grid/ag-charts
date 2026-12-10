@@ -492,6 +492,24 @@ describe('BoxPlotSeries', () => {
         });
     });
 
+    it.each([
+        ['follows the stroke an item styler gives its box', {}, { styled: 'red', plain: 'blue' }],
+        ['keeps the series whisker stroke', { whisker: { stroke: 'green' } }, { styled: 'green', plain: 'green' }],
+    ])('a whisker %s', async (_name, seriesOptions, expected) => {
+        const series: AgBoxPlotSeriesOptions = {
+            ...BOX_PLOT_SERIES,
+            stroke: 'blue',
+            ...seriesOptions,
+            itemStyler: ({ datum }) => (datum.year === '2021' ? { stroke: 'red' } : {}),
+        };
+        const chart = await createEnterpriseChart({ ...BOX_PLOT_BAR_OPTIONS, series: [series] });
+
+        const [first, second] = itemNodes<WhiskerItemNode & { readonly wickStroke?: string }>(chart);
+        expect(second.wickStroke).toBe(expected.styled);
+        expect(first.wickStroke).toBe(expected.plain);
+        deproxy(chart).destroy();
+    });
+
     describe('AG-15782 styler', () => {
         let chart: AgChartInstance;
         type D1 = { s1_min: number; s1_q1: number; s1_median: number; s1_q3: number; s1_max: number };

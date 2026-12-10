@@ -160,6 +160,7 @@ export type {
 } from './chart/series/seriesTypes';
 export { HighlightState, SelectionState } from './chart/series/seriesTypes';
 export { getItemStyles, getItemStylesPerItemId, visibleRangeIndices, findNodeDatumInArray } from './chart/series/util';
+export { StyleView } from './chart/series/styleView';
 export { AbstractBarSeries } from './chart/series/cartesian/abstractBarSeries';
 export type {
     AbstractBarSeriesAnimationData,
