@@ -379,6 +379,28 @@ describe('Widget', () => {
             expect(elementsOf(parent)).toEqual([third.getElement(), second.getElement(), first.getElement()]);
         });
 
+        it('addChildAfter inserts after the reference in the widget tree and the DOM, and moves a current child', () => {
+            class HostWidget extends NativeWidget {
+                addAfter(child: Widget, reference: Widget) {
+                    this.addChildAfter(child, reference);
+                }
+            }
+            const parent = new HostWidget(createElement('div'));
+            const [first, second, third] = [makeWidget(), makeWidget(), makeWidget()];
+            parent.addChild(first);
+            parent.addChild(second);
+
+            parent.addAfter(third, first);
+            expect([...parent.iterateChildren()]).toEqual([first, third, second]);
+            expect([first.index, third.index, second.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([first.getElement(), third.getElement(), second.getElement()]);
+
+            parent.addAfter(first, second);
+            expect([...parent.iterateChildren()]).toEqual([third, second, first]);
+            expect([third.index, second.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([third.getElement(), second.getElement(), first.getElement()]);
+        });
+
         it('destroy() runs the destructor once, however often it is called', () => {
             class CountingWidget extends Widget<HTMLDivElement> {
                 destructorCalls = 0;

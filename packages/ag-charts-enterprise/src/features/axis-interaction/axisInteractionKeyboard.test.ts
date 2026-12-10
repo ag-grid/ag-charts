@@ -10,6 +10,7 @@ import {
     setupMockCanvas,
     spyOnAnimationFrames,
     waitForChartStability,
+    waitForChartStabilityUntil,
 } from 'ag-charts-community-test';
 import { type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
 import { setupMockConsole } from 'ag-charts-test';
@@ -25,12 +26,12 @@ const DATA = [
     { x: 100, y: 2, y2: 6 },
 ];
 
-function getWidgets(chart: AgChartInstance) {
-    return deproxy(chart).ctx.widgets;
+function getCanvasProxyWidget(chart: AgChartInstance) {
+    return deproxy(chart).ctx.widgets.chartWidget;
 }
 
 function getTickButtons(chart: AgChartInstance, axisId: string) {
-    const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
+    const axisWidget = getCanvasProxyWidget(chart).acquireAxisWidget(axisId as any);
     return [...axisWidget.acquireInteractions().tickButtons.iterateChildren()];
 }
 
@@ -123,6 +124,14 @@ function expectCornersCloseTo(actual: Corners, expected: Corners) {
     expect(actual).toEqual(expected.map(({ x, y }) => ({ x: expect.closeTo(x, 3), y: expect.closeTo(y, 3) })));
 }
 
+// The names of the buttons in lists (the tick buttons and the legend items), sorted because re-adding an axis may
+// reorder them.
+function getListedButtonTexts() {
+    return Array.from(document.querySelectorAll('[role="list"] button'))
+        .map((button) => button.textContent ?? '')
+        .sort((a, b) => a.localeCompare(b));
+}
+
 function countText(text: string) {
     return Array.from(document.querySelectorAll('text')).filter((node) => node.textContent === text).length;
 }
@@ -197,7 +206,7 @@ describe('AxisInteraction keyboard navigation', () => {
             },
         });
 
-        const xTitle = getWidgets(chart)
+        const xTitle = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .acquireTitle()
             .getBounds();
@@ -206,7 +215,7 @@ describe('AxisInteraction keyboard navigation', () => {
             expect(y + height).toBeLessThanOrEqual(xTitle.y + EPSILON);
         }
 
-        const yTitle = getWidgets(chart)
+        const yTitle = getCanvasProxyWidget(chart)
             .acquireAxisWidget('y' as any)
             .acquireTitle()
             .getBounds();
@@ -259,7 +268,7 @@ describe('AxisInteraction keyboard navigation', () => {
         expect(buttons).toHaveLength(MONTH_LABELS.length);
         expect(nodes).toHaveLength(MONTH_LABELS.length);
 
-        const axisBounds = getWidgets(chart)
+        const axisBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .getBounds();
         for (const button of buttons) {
@@ -361,6 +370,48 @@ describe('AxisInteraction keyboard navigation', () => {
         expect(countText('Y2TITLE')).toBe(1);
     });
 
+    test('removing and re-adding an axis restores the tick buttons of every axis', async () => {
+        const withY2: AgCartesianChartOptions = {
+            data: DATA,
+            // Any click listener keeps the tick buttons.
+            listeners: { axisClick: () => {} },
+            series: [
+                { type: 'line', xKey: 'x', yKey: 'y' },
+                { type: 'line', xKey: 'x', yKey: 'y2', yKeyAxis: 'y2' },
+            ],
+            axes: {
+                x: { type: 'number', position: 'bottom' },
+                y: { type: 'number', position: 'left' },
+                y2: { type: 'number', position: 'right' },
+            },
+        };
+        const withoutY2: AgCartesianChartOptions = {
+            data: DATA,
+            listeners: { axisClick: () => {} },
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            axes: { x: { type: 'number', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+        };
+
+        await createChart(withY2);
+        await waitForChartStabilityUntil(
+            chart,
+            () => ['1.8', '5.8'].every((label) => getListedButtonTexts().includes(label)),
+            'the tick buttons of the y and y2 axes'
+        );
+        const before = getListedButtonTexts();
+        await chart.update(prepareEnterpriseTestOptions(withoutY2));
+        await waitForChartStability(chart);
+        await chart.update(prepareEnterpriseTestOptions(withY2));
+        // Tick buttons are rewritten once a burst of updates has settled, after the chart itself is stable.
+        await waitForChartStabilityUntil(
+            chart,
+            () => getListedButtonTexts().length >= before.length,
+            'the tick buttons of the re-added axis'
+        );
+
+        expect(getListedButtonTexts()).toEqual(before);
+    });
+
     describe('tick-label list name', () => {
         function getAriaLabel() {
             return getTickListOf(MONTH_LABELS[0]).getAttribute('aria-label');
@@ -429,7 +480,7 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
     // The proxies are only correct if they match what a fresh read of the settled chart reports.
     function expectProxiesMatchSettledLayout(axisId: string) {
         const axisCtx = deproxy(chart).ctx.axisManager.getAxisIdContext(axisId as any)!;
-        const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
+        const axisWidget = getCanvasProxyWidget(chart).acquireAxisWidget(axisId as any);
         expectBoxCloseTo(axisWidget.getBounds(), axisCtx.getCanvasBounds()!);
 
         const expectedTicks = axisCtx.getA11YTickData();
@@ -468,10 +519,10 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         await createAndUpdate(options(false), options(true));
 
         const seriesRect = deproxy(chart).seriesRect!;
-        const xBounds = getWidgets(chart)
+        const xBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .getBounds();
-        const yBounds = getWidgets(chart)
+        const yBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('y' as any)
             .getBounds();
         expect(xBounds.y + xBounds.height).toBeLessThanOrEqual(seriesRect.y + EPSILON);

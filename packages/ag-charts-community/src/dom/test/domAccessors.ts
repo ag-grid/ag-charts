@@ -7,6 +7,7 @@ import type { DOMManager } from '../domManager';
 // `DOMManager` keeps these private; they are the state its public behaviour is built from.
 interface DOMManagerInternals {
     element: HTMLElement;
+    rootElements: Record<string, { element: HTMLElement }>;
     sizeMonitor: SizeMonitor;
     deferredProxies: Map<string, unknown>;
     updateContainerSize(): void;
@@ -25,6 +26,13 @@ function internalsOf(dm: DOMManager): DOMManagerInternals {
 export function getManagerElement(dm: DOMManager): HTMLElement {
     const { element } = internalsOf(dm);
     expect(element, 'DOMManager element').toBeInstanceOf(HTMLElement);
+    return element;
+}
+
+/** The element of the manager's template named `domElementClass` (`ag-charts-<domElementClass>`), asserted to exist. */
+export function getRootElement(dm: DOMManager, domElementClass: string): HTMLElement {
+    const element = internalsOf(dm).rootElements[domElementClass]?.element;
+    expect(element, `DOMManager root element ${domElementClass}`).toBeInstanceOf(HTMLElement);
     return element;
 }
 

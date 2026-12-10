@@ -167,12 +167,13 @@ export class Zoom extends AbstractModuleInstance {
             },
         });
 
-        if (ctx.widgets.seriesDragInterpreter) {
+        const seriesDragInterpreter = ctx.widgets.seriesWidget.dragInterpreter;
+        if (seriesDragInterpreter) {
             this.cleanup.register(
-                ctx.widgets.seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-end', () => this.onSeriesAreaDragEnd())
+                seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
+                seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
+                seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
+                seriesDragInterpreter.events.on('drag-end', () => this.onSeriesAreaDragEnd())
             );
         }
         this.cleanup.register(

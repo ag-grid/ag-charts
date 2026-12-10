@@ -36,6 +36,7 @@ import {
     isFiniteNumber,
     isInputPending,
     isObject,
+    joinElementIds,
     mergeDefaults,
     moduleMatchesChartType,
     pause,
@@ -384,6 +385,12 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
         // Published immediately so option-derived reads work for the rest of construction.
         ctx.chartState.setValue('options', options.processedOptions as unknown as ChartState['options']);
+        // An integrated chart's host draws the keyboard focus itself.
+        ctx.widgets.seriesWidget.initFocus(
+            ctx.localeManager.t('ariaInitSeriesArea'),
+            ctx.chartState.getValue('options', 'mode') === 'integrated' ? false : undefined,
+            ctx.domManager.mode === 'normal'
+        );
         this.chartType = chartTypeFactory.create(this);
 
         this.chartCaptions = new ChartCaptions(ctx);
@@ -1101,10 +1108,12 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     }
 
     private updateAriaLabels() {
-        const { domManager } = this.ctx;
-        domManager.updateCanvasLabel(this.getAriaLabel());
+        const { chartWidget } = this.ctx.widgets;
+        chartWidget.setAriaLabel(this.getAriaLabel());
         // The subtitle and footnote supplement the name rather than form part of it, so they describe the chart.
-        domManager.updateCanvasDescription([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined));
+        chartWidget.setAriaDescribedBy(
+            joinElementIds([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined))
+        );
     }
 
     private checkUpdateShortcut(checkUpdateType: ChartUpdateType) {

@@ -1,6 +1,7 @@
 import {
     AgDocument,
     type CallbackCache,
+    type ChartRootWidget,
     type Group,
     type Logger,
     type ModuleScope,
@@ -27,7 +28,6 @@ import type { HighlightManager } from '../chart/interaction/highlightManager';
 import type { InteractionManager } from '../chart/interaction/interactionManager';
 import type { SyncManager } from '../chart/interaction/syncManager';
 import type { TooltipManager } from '../chart/interaction/tooltipManager';
-import type { WidgetSet } from '../chart/interaction/widgetSet';
 import type { ZoomManager } from '../chart/interaction/zoomManager';
 import type { LabelManager } from '../chart/layout/labelManager';
 import type { LayoutManager } from '../chart/layout/layoutManager';
@@ -99,7 +99,7 @@ export interface ChartRegistry {
     readonly syncManager?: SyncManager;
     readonly tooltipManager: TooltipManager;
     readonly validations: ChartValidations;
-    readonly widgets: WidgetSet;
+    readonly widgets: ChartRootWidget;
     readonly zoomManager?: ZoomManager;
 
     readonly sharedToolbar?: SharedToolbarLike;

@@ -1446,9 +1446,13 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
+function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
+    return deproxy(chart).getModuleContext().widgets.chartWidget.getElement();
+}
+
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
-    return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
+    return getCanvasProxyElement(chart).getAttribute('aria-label');
 }
 
 /**
@@ -1457,7 +1461,7 @@ export function getChartAriaLabel(chart: ChartOrProxy) {
  * earlier test can hold the same id.
  */
 export function getChartAriaDescription(chart: ChartOrProxy) {
-    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const canvasProxy = getCanvasProxyElement(chart);
     const describedBy = canvasProxy.getAttribute('aria-describedby');
     if (describedBy == null) return undefined;
     return describedBy

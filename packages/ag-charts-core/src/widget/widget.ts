@@ -570,6 +570,45 @@ export abstract class Widget<
         this.onChildAdded(child);
     }
 
+    /**
+     * Inserts `child` directly after `reference`, a current child, in the widget tree and the DOM. Like `addChild()`,
+     * this removes it from any other parent, or moves a current child. `domIndex` is not consulted.
+     */
+    protected addChildAfter(child: TChildWidget, reference: TChildWidget) {
+        if (reference.parent !== this || child === reference) {
+            throw new Error('AG Charts - the reference must be another child of this widget');
+        }
+        const { children } = this;
+        const fromIndex = child.parent === this ? children.indexOf(child) : -1;
+        if (fromIndex < 0) {
+            this.detachFromOtherParent(child);
+        } else {
+            children.splice(fromIndex, 1);
+            this.removeChildFromDOM(child);
+        }
+        const toIndex = children.indexOf(reference) + 1;
+        children.splice(toIndex, 0, child);
+        const [low, high] =
+            fromIndex < 0
+                ? [toIndex, children.length - 1]
+                : [Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex)];
+        for (let i = low; i <= high; i++) {
+            children[i].index = i;
+        }
+        const next = children.at(toIndex + 1);
+        if (next == null) {
+            reference.getElement().insertAdjacentElement('afterend', child.getElement());
+        } else {
+            this.addChildToDOM(child, next);
+        }
+        if (fromIndex < 0) {
+            child.parent = this;
+            this.onChildAdded(child);
+        } else {
+            this.onChildMoved(child, fromIndex);
+        }
+    }
+
     private detachFromOtherParent(child: TChildWidget) {
         child.parent?.removeChildWidget(child);
     }
