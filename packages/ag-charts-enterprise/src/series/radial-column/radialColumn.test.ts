@@ -478,23 +478,21 @@ describe('RadialColumnSeries', () => {
             [
                 'wide columns on a high inner radius ratio',
                 {
-                    data: MIXED_SIGN_DATA.slice(0, 3).map(({ category, value }) => ({
-                        category,
-                        value: Math.abs(value),
-                    })),
-                    series: [{ ...singleSeries('value'), columnWidthRatio: 1, maxColumnWidthRatio: 1 }],
-                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9 } },
-                },
-            ],
-            [
-                'wide columns on a high inner radius ratio with a radius axis minimum above zero',
-                {
-                    data: MIXED_SIGN_DATA.slice(0, 3).map(({ category, value }) => ({
-                        category,
-                        value: Math.abs(value),
-                    })),
-                    series: [{ ...singleSeries('value', 30), columnWidthRatio: 1, maxColumnWidthRatio: 1 }],
-                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, min: 6 } },
+                    data: [40, 8, 30, 8, 40].map((value, i) => ({ category: MIXED_SIGN_DATA[i].category, value })),
+                    series: [
+                        {
+                            ...singleSeries('value'),
+                            columnWidthRatio: 1,
+                            maxColumnWidthRatio: 1,
+                            fillOpacity: 0.5,
+                            stroke: 'black',
+                            strokeWidth: 1,
+                            itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<any>) => ({
+                                cornerRadius: datum.value > 35 ? 80 : 12,
+                            }),
+                        },
+                    ],
+                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, max: 10 } },
                 },
             ],
             [
