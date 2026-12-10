@@ -36,6 +36,7 @@ import {
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
+    spyOnAnimationManager,
     stripAxes,
     testLegendItemName,
     waitForChartStability,
@@ -364,8 +365,6 @@ describe('RadialColumnSeries', () => {
         await compare();
     });
 
-    // Bespoke: these tests reuse their prepared options in `update` or the endpoint check.
-    // Only the empty→ready reveal animates (columns grow radially from a shared baseline); data updates, adds and removes fall through to PolarSeries.animateWaitingUpdateReady and snap with no tween.
     describe('cornerRadius', () => {
         const STACK_DATA = [
             { quarter: 'Q1', software: 4.35, hardware: 2.14, services: 0.15 },
@@ -400,6 +399,8 @@ describe('RadialColumnSeries', () => {
             radiusKey,
             cornerRadius,
         });
+        const mixedSignStackSeries = (overrides: Partial<AgRadialColumnSeriesOptions> = {}) =>
+            ['value', 'other'].map((radiusKey) => ({ ...singleSeries(radiusKey), stacked: true, ...overrides }));
         const POLYGON_AXES: AgPolarChartOptions['axes'] = {
             angle: { type: 'angle-category' },
             radius: { type: 'radius-number', shape: 'polygon' },
@@ -445,13 +446,13 @@ describe('RadialColumnSeries', () => {
                 },
             ],
             [
-                'mixed-sign stacked series',
+                'stroked mixed-sign stacked series',
                 {
                     data: MIXED_SIGN_DATA,
-                    series: [
-                        { ...singleSeries('value'), stacked: true },
-                        { ...singleSeries('other'), stacked: true },
-                    ],
+                    series: mixedSignStackSeries({ cornerRadius: 6 }).map((series, i) => ({
+                        ...series,
+                        strokeWidth: i === 0 ? 6 : 1,
+                    })),
                 },
             ],
             [
@@ -508,8 +509,23 @@ describe('RadialColumnSeries', () => {
             chart = await createEnterpriseChart(options);
             await compare();
         });
+
+        describe('initial animation', () => {
+            const animate = spyOnAnimationManager();
+
+            it('should round each column as it grows from zero', async () => {
+                animate(1200, 0.5);
+                const options: AgChartOptions = { data: MIXED_SIGN_DATA, series: mixedSignStackSeries() };
+                prepareEnterpriseTestOptions(options);
+                chart = AgCharts.create(options);
+                await waitForChartStability(chart);
+                await compare();
+            });
+        });
     });
 
+    // Bespoke: these tests reuse their prepared options in `update` or the endpoint check.
+    // Only the empty→ready reveal animates (columns grow radially from a shared baseline); data updates, adds and removes fall through to PolarSeries.animateWaitingUpdateReady and snap with no tween.
     describe('animation -test page actions', () => {
         const frames = spyOnAnimationFrames();
 

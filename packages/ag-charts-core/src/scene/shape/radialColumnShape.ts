@@ -1,4 +1,4 @@
-import { isNumberEqual } from '../../data/numbers';
+import { clamp, isNumberEqual } from '../../data/numbers';
 import { angleBetween, normalizeAngle360 } from '../../geometry/angle';
 import { SceneChangeDetection } from '../../rendering/changeDetectable';
 import { BBox } from '../bbox';
@@ -6,8 +6,7 @@ import { Path } from './path';
 
 /** The angle, clamped to `minAngle..maxAngle`, at which an arc centred at `ct` reaches `t`. */
 function arcAngleAt(t: number, ct: number, radius: number, minAngle: number, maxAngle: number) {
-    const angle = Math.asin(Math.min(Math.max((t - ct) / radius, -1), 1));
-    return Math.min(Math.max(angle, minAngle), maxAngle);
+    return clamp(minAngle, Math.asin(clamp(-1, (t - ct) / radius, 1)), maxAngle);
 }
 
 /** The half-width at `t` of a column whose corner fillets are centred at `filletT`. */
@@ -39,11 +38,7 @@ interface BevelGeometry {
     rotation: number;
 }
 
-/**
- * The corner fillets of a column rounded at its outer end, in the column's frame: `x` across the column and
- * `t` the distance from the centre. `capX` is NaN unless the end is straight with corners clipped by the axis
- * circle, which then needs a second fillet per side where the straight end meets the circle.
- */
+/** `capX` is NaN unless the axis circle clips the corners of a straight end, which needs a second fillet. */
 interface OuterFillets {
     halfWidth: number;
     radius: number;
@@ -427,7 +422,7 @@ export class RadialColumnShape<D = any> extends Path<D> {
                 isTouchingOuter ? this.calculateBothIntersections(left, right, outerRadius) : null,
                 topCornersBreach ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null
             );
-            this.lineToRotated(left, -filletT, rotation);
+            if (start < filletT) this.lineToRotated(left, -filletT, rotation);
         } else {
             this.lineToRotated(-filletHalfWidth(end, filletT, halfWidth, radius), -end, rotation);
         }
