@@ -1428,8 +1428,8 @@ jobs:
 
     # axe-core accessibility scan of docs examples (e2e/a11y-axe.spec.ts). A job of its own so the PR
     # carries the whole report in one artefact, rather than it landing on whichever `e2e` shard picked
-    # up the spec; the main config testIgnores the spec for that reason. The scan fails on a violation
-    # not in e2e/a11y/axe-allowlist.json (scan errors do not fail it), and `report` gates on this job.
+    # up the spec; the main config testIgnores the spec for that reason. The scan fails on any violation
+    # (scan errors do not fail it), and `report` gates on this job.
     e2e_a11y:
         runs-on: ubuntu-latest
         name: E2E Accessibility Scan
