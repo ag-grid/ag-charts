@@ -1,6 +1,6 @@
 {
   "name": "ag-charts-generate-code-reference-files",
-  "version": "15.0.0-beta.20261209",
+  "version": "15.0.0",
   "private": true,
   "dependencies": {
     "@nx/devkit": "24.0.6",

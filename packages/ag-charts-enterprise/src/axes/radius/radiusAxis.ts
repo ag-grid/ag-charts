@@ -203,7 +203,6 @@ export abstract class RadiusAxis<
         this.gridPathSelection.cleanup();
     }
 
-    // TODO - abstract out
     protected override updateLabels() {
         if (!this.options.label.enabled) return;
 
@@ -313,7 +312,6 @@ export abstract class RadiusAxis<
         };
     }
 
-    // TODO - abstract out (shared with cartesian axis)
     private getTickLabelProps(
         datum: _ModuleSupport.TickDatum,
         tickGenerationResult: { rotation: number; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline }

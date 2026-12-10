@@ -417,7 +417,6 @@ export function aggregateBarDataFromDataModelPartial(
         yNeedsValueOf || rawYStartValues == null ? rawYStartValues : narrowBigIntColumn(rawYStartValues);
     const yEndValues = yNeedsValueOf ? rawYEndValues : narrowBigIntColumn(rawYEndValues);
 
-    // TODO: Use memoized version of computeBarAggregationPartial
     return computeBarAggregationPartial(domain, xValues, yStartValues, yEndValues, {
         smallestKeyInterval: processedData.reduced?.smallestKeyInterval,
         xNeedsValueOf,

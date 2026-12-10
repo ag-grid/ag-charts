@@ -156,7 +156,7 @@ export interface ChartModuleDefinition<TOptions, E extends ChartTypeEnv = any> e
     /** The chart-level theme overrides for series of this chart type. */
     themeOptions: OptionsDefs<any>;
     /** The default axes of a chart of this type, unless its lead series module declares its own. */
-    defaultAxes?: SeriesDefaultAxes<SeriesType>;
+    defaultAxes?: NonNullable<SeriesDefaultAxes<SeriesType>>;
 
     create(this: void, host: ChartTypeHost<E>): ChartTypeInstance<E>;
 }
@@ -233,7 +233,7 @@ export interface SeriesModuleDefinition<TOptions> extends ModuleDefinition<
         seriesOptions: any,
         suppressFieldDotNotation: boolean
     ) => SeriesPredictAxis<SeriesType> | undefined;
-    defaultAxes?: SeriesDefaultAxes<SeriesType>;
+    defaultAxes?: NonNullable<SeriesDefaultAxes<SeriesType>>;
     axisKeys?: Partial<Record<string /* ChartAxisDirection */, string>>;
     axisKeysFlipped?: Partial<Record<string /* ChartAxisDirection */, string>>;
     matchingKeys?: string[];

@@ -76,7 +76,7 @@ export class FormatManager extends Listeners<'format-changed', () => void> {
         specifier: string | Partial<Record<AgTimeIntervalUnit, string>>,
         unit?: AgTimeIntervalUnit,
         style: DateFormatterStyle = 'long',
-        { truncateDate }: { truncateDate?: FormatParams['truncateDate'] } = {}
+        { truncateDate }: Pick<FormatParams, 'truncateDate'> = {}
     ): ((value: any, fractionDigits?: number) => string) | undefined {
         if (isPlainObject(specifier)) {
             if (type !== 'date') {

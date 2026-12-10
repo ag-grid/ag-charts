@@ -46,7 +46,6 @@ enum States {
  *         - TextInput (entered on `click` of active text node, text input interactions)
  */
 export class AnnotationsStateMachine extends ParallelStateMachine<States, AnnotationStateEvents> {
-    // TODO: remove this leak
     private active?: number;
 
     protected snapping: boolean = false;
@@ -96,12 +95,10 @@ export class AnnotationsStateMachine extends ParallelStateMachine<States, Annota
         return this.keyboardSelected;
     }
 
-    // TODO: remove this leak
     public getActive() {
         return this.active;
     }
 
-    // TODO: remove this leak
     public isActive(index: number) {
         return index === this.active;
     }

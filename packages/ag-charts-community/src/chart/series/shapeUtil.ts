@@ -47,7 +47,6 @@ export function getShapeFill(
     }
 
     if (isPatternFill(fill)) {
-        // TODO: move this logic to theme operations
         const pattern = fill.pattern ?? defaultPattern.pattern;
 
         let strokeWidth = fill.strokeWidth;

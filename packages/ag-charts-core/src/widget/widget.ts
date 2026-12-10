@@ -122,12 +122,7 @@ export abstract class Widget<
     }
 
     getCanvasOrigin(): CanvasOrigin | undefined {
-        let widget: Widget | undefined = this;
-        while (widget != null) {
-            if (widget.canvasOrigin != null) return widget.canvasOrigin;
-            widget = widget.parent;
-        }
-        return undefined;
+        return this.canvasOrigin ?? this.parent?.getCanvasOrigin();
     }
 
     getBoundingClientRect(): DOMRect {
