@@ -30,6 +30,9 @@ const options: AgPolarChartOptions = {
         text: 'Q1 2022 - Q4 2023 (Millions USD)',
         spacing: 12,
     },
+    tooltip: {
+        mode: 'shared',
+    },
     theme: {
         overrides: {
             'radial-column': {

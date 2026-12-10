@@ -4,6 +4,16 @@ import { BarSeriesModule, CategoryAxisModule, ModuleRegistry, NumberAxisModule }
 import { getData } from './data';
 
 ModuleRegistry.registerModules([BarSeriesModule, CategoryAxisModule, LegendModule, NumberAxisModule]);
+
+const imageUrl = (yKey: string) => '${baseWWWUrl}/example-assets/docs-images/' + `${yKey}.png`;
+
+// Load the images up front, so that selecting "Image" shows them straight away
+const preloadedImages = ['early', 'morningPeak', 'interPeak', 'afternoonPeak', 'evening'].map((yKey) => {
+    const image = new Image();
+    image.src = imageUrl(yKey);
+    return image;
+});
+
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     data: getData(),
@@ -57,7 +67,7 @@ function fillChange(event: Event) {
             case 'image':
                 series.fill = {
                     type: 'image',
-                    url: '${baseWWWUrl}/example-assets/docs-images/' + `${series.yKey}.png`,
+                    url: imageUrl(series.yKey),
                     backgroundFillOpacity: 0.4,
                     width: 30,
                     height: 30,

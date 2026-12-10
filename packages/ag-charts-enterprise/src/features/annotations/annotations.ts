@@ -532,14 +532,13 @@ export class Annotations extends AbstractModuleInstance {
                         false
                     );
 
-                const { showActionButtons } = this.optionsToolbar;
                 this.holdsHistory = true;
 
                 const options: LinearSettingsDialogOptions = {
                     initialSelectedTab: initialTab,
                     ariaLabel: this.ctx.localeManager.t('ariaLabelAnnotationSettingsDialog'),
                     sourceEvent,
-                    showActionButtons,
+                    showActionButtons: this.optionsToolbar.resolveShowActionButtons(sourceEvent),
                     onClose: (outcome) => this.endSettingsSession(datum.type, outcome),
                     onHide: () => this.optionsToolbar.setDialogExpanded(AnnotationOptions.Settings, false),
                     getContext: () => this.getAnnotationContext(),

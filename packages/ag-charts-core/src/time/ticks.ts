@@ -448,7 +448,7 @@ export function estimateTickCount(
     defaultTickCount: number,
     defaultMinSpacing: number
 ) {
-    if (rangeExtent <= 0) {
+    if (rangeExtent <= 0 || zoomExtent <= 0) {
         return { minTickCount: 0, maxTickCount: 0, tickCount: 0 };
     }
 

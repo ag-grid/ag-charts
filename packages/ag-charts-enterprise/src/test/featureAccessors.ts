@@ -498,6 +498,11 @@ export function getBackgroundRegionLabelBox(chartOrProxy: ChartOrProxy<any>, ind
     return getBackgroundRegion(chartOrProxy, index).getLabelBox();
 }
 
+/** Whether the background region at `index` is drawn, which it is not when its range cannot be resolved. */
+export function isBackgroundRegionDrawn(chartOrProxy: ChartOrProxy<any>, index = 0): boolean {
+    return getBackgroundRegion(chartOrProxy, index).regionGroup.visible;
+}
+
 /** The canvas box of the background region at `index`. */
 export function getBackgroundRegionBox(chartOrProxy: ChartOrProxy<any>, index = 0): BBox {
     return Transformable.toCanvas(getBackgroundRegion(chartOrProxy, index).regionGroup);

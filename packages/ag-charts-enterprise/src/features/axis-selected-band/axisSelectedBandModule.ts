@@ -20,7 +20,7 @@ export const AxisSelectedBandModule: AxisPluginModuleDefinition<AxisSelectedBand
     themeTemplate: {
         enabled: false,
         fill: { $palette: 'neutral.fill' },
-        fillOpacity: 0.2,
+        fillOpacity: { $ref: 'axisSelectedBandFillOpacity' },
         strokeWidth: 0,
         lineDash: lineDashThemeDefault(undefined),
     },

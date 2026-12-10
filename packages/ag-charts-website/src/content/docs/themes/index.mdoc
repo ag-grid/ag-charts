@@ -38,7 +38,7 @@ type AgChartThemeName =
     | 'ag-opal-dark';
 ```
 
-The `ag-opal` and `ag-opal-dark` themes give each series a pattern and raise text contrast, for people with low vision or colour blindness. See [Accessible Themes](./accessibility-themes/).
+The `ag-opal` and `ag-opal-dark` themes give each series a pattern and raise text contrast, for people with low vision or colour blindness. See [Opal Theme](./opal-theme/).
 
 Select a theme in the example below to apply it to the chart.
 
@@ -169,9 +169,10 @@ The chart `textColor` is derived from the controls. With no `onto`, `mix` fades 
 ```js format="snippet"
 const myTheme = {
     params: {
-        accentColor: '#0d7680',
-        subtleTextColor: { ref: 'textColor', mix: 0.6 },
-        tooltipBackgroundColor: { ref: 'accentColor', mix: 0.1, onto: 'backgroundColor' },
+        accentColor: '#2f6df0',
+        backgroundColor: '#ffffff',
+        foregroundColor: '#1b2a4a',
+        textColor: { ref: 'accentColor', mix: 0.35 },
     },
 };
 ```

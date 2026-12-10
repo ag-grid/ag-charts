@@ -33,6 +33,7 @@ import {
 } from '@utils/markdoc/functions/libraryVersions';
 
 import agShiki from './plugins/shiki';
+import { CONFORMANCE_LEVELS } from './src/components/conformance-level/conformanceLevels';
 import versionsData from './src/content/versions/ag-charts-versions.json';
 import { link } from './src/utils/markdoc/tags/link';
 
@@ -136,5 +137,20 @@ export default defineMarkdocConfig({
             render: component('./src/components/theme-params/ThemeParamsReference.astro'),
         },
         majorTable,
+        reportTable: {
+            render: component('./src/components/report-table/ReportTable.astro'),
+            attributes: {
+                label: { type: String, required: true },
+            },
+        },
+        dash: {
+            render: component('./src/components/report-table/Dash.astro'),
+        },
+        conformanceLevel: {
+            render: component('./src/components/conformance-level/ConformanceLevel.astro'),
+            attributes: {
+                level: { type: String, required: true, matches: [...CONFORMANCE_LEVELS] },
+            },
+        },
     },
 });

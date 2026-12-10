@@ -12,10 +12,12 @@ import {
     focusElementAction,
     focusOutsideChartAction,
     getCrossLinesPlugin,
+    getLegendItemCursors,
     getSeriesAt,
     getSeriesNodeData,
     hoverAction,
     longTapAction,
+    openLegendItemContextMenu,
     setupMockCanvas,
     setupMockConsole,
     setupMockPointerEvent,
@@ -546,6 +548,30 @@ describe('Context Menu', () => {
 
             expect(labels.some((label) => label?.includes('Legend Item'))).toBe(true);
             expect(labels.some((label) => label?.includes('Always Item'))).toBe(true);
+        });
+
+        it.each<{ name: string; options: AgChartOptions }>([
+            {
+                name: 'a bar legend with toggleSeries off',
+                options: { ...EXAMPLE_OPTIONS, legend: { toggleSeries: false } },
+            },
+            {
+                name: 'the default waterfall legend',
+                options: {
+                    data: EXAMPLE_OPTIONS.data,
+                    series: [{ type: 'waterfall', xKey: 'x', yKey: 'y' }],
+                    contextMenu: { enabled: true },
+                },
+            },
+        ])('shows the default cursor but still opens the menu on $name', async ({ options }) => {
+            chart = await createEnterpriseChart(options);
+
+            const cursors = getLegendItemCursors(chart);
+            expect(cursors.length).toBeGreaterThan(0);
+            expect(new Set(cursors)).toEqual(new Set(['default']));
+
+            await openLegendItemContextMenu(chart, 0);
+            expect(findContextMenuItem('Download')).toBeDefined();
         });
     });
 

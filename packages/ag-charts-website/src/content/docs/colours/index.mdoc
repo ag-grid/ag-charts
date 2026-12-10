@@ -3,11 +3,11 @@ title: 'Colours'
 description: 'Every colour value form accepted by $framework Charts in one place: CSS colour strings, CSS variables, and theme parameter references, plus gradient, pattern and image fills.'
 ---
 
-AG Charts accepts standard CSS colour strings, CSS variables, and theme parameter references anywhere a colour is set. Richer gradient, pattern and image fills are available on `fill` properties.
+AG Charts accepts standard CSS colour strings and CSS variables anywhere a colour is set, and theme parameter references in most colour options. Richer gradient, pattern and image fills are available on `fill` properties.
 
 ## Colour Formats
 
-Any colour string accepted by CSS can be used wherever a colour is set, including series fills, strokes, text colours, and theme parameters.
+Hex, `rgb()`, `hsl()`, `oklch()` and named CSS colours can be used wherever a colour is set, including series fills, strokes, text colours, and theme parameters.
 
 {% chartExampleRunner title="Colour Formats" name="colour-formats" type="generated" /%}
 
@@ -17,6 +17,7 @@ Any colour string accepted by CSS can be used wherever a colour is set, includin
 | rgb / rgba   | `'rgb(72, 120, 208)'`, `'rgba(72, 120, 208, 0.8)'`                                                      |
 | hsl / hsla   | `'hsl(145, 63%, 42%)'`, `'hsl(145 63% 42% / 0.8)'`                                                      |
 | Named colour | `'mediumpurple'` (any [CSS named colour](https://developer.mozilla.org/en-US/docs/Web/CSS/named-color)) |
+| oklch        | `'oklch(0.6 0.15 250)'`                                                                                 |
 
 ## CSS Variables
 
@@ -78,7 +79,7 @@ The reference forms are:
 
 {% note %}
 
-A reference can be used anywhere a colour is accepted. `ref` and `onto` point to theme parameters; `ontoColor` instead takes a literal colour or a CSS variable, and is mutually exclusive with `onto`.
+A reference can be used in theme parameters and in most colour options, such as series `fill` and `stroke`. `ref` and `onto` point to theme parameters; `ontoColor` instead takes a literal colour or a CSS variable, and is mutually exclusive with `onto`.
 
 {% /note %}
 

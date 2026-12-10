@@ -36,6 +36,7 @@ flexbox
 lerp
 logomark
 offs
+oklch
 reflow
 rgba
 standalone

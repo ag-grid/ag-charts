@@ -431,10 +431,21 @@ export abstract class AbstractNetworkSeries<
         const scaling = this.getViewportScaling();
         const translation = this.getViewportTranslation(scaling);
 
-        this.viewportGroup.scalingX = scaling;
-        this.viewportGroup.scalingY = scaling;
-        this.viewportGroup.translationX = translation.x;
-        this.viewportGroup.translationY = translation.y;
+        const { viewportGroup } = this;
+        const moved =
+            viewportGroup.scalingX !== scaling ||
+            viewportGroup.translationX !== translation.x ||
+            viewportGroup.translationY !== translation.y;
+
+        viewportGroup.scalingX = scaling;
+        viewportGroup.scalingY = scaling;
+        viewportGroup.translationX = translation.x;
+        viewportGroup.translationY = translation.y;
+
+        // Picks are cached by canvas point, so a moved viewport leaves them describing the old geometry.
+        if (moved) {
+            this._pickNodeCache.clear();
+        }
 
         const { seriesRect } = this;
         const viewport = seriesRect

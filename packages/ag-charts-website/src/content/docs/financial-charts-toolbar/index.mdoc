@@ -81,11 +81,63 @@ Measuring Tools available are:
 - **Price Range**: Measures the price difference between two points on the chart. This is displayed both as an absolute value and as a percentage.
 - **Date and Price**: Combines both the Date and Price Range measures.
 
+## Axis Labels and Shading
+
+While a drawing or annotation is selected, its points are labelled on both axes with a shaded background between them. Horizontal and Vertical line annotations always show their axis labels.
+
+See [Axis Labels and Shading](./annotations/#axis-labels-and-shading) for details of how to configure the visibility or style these axis labels and shading.
+
 ## Magnet
 
 The Magnet switch snaps the points of a drawing to the position and values of the nearest candle, such as its open, high, low and close. It is off by default: click the switch to turn it on.
 
-See [Annotations](./annotations/#magnet) for the range at which points snap, and for how to configure the switch.
+Points snap when the pointer is within 20 pixels of a value. Hold {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle to invert the magnet: points snap when it is off and don't snap when it is on.
+
+To turn the magnet on when the chart loads, or to change its range, use [Theme Override Options](/themes-api/#reference-AgChartTheme-overrides-common-annotations):
+
+```js format="snippet"
+{
+    theme: {
+        overrides: {
+            common: {
+                annotations: {
+                    magnet: {
+                        enabled: true,
+                        range: 'nearest',
+                    },
+                },
+            },
+        },
+    },
+}
+```
+
+In this configuration:
+
+- The Magnet switch starts on.
+- A `range` of `'nearest'` snaps to the nearest candle value at any distance. Use a number to set the range in pixels.
+
+## Action Buttons
+
+The colour picker and settings dialogue apply changes as they are made. To add 'Apply' and 'Cancel' buttons to both, set `optionsToolbar.showActionButtons` in the [Theme Override Options](/themes-api/#reference-AgChartTheme-overrides-common-annotations):
+
+```js format="snippet"
+{
+    theme: {
+        overrides: {
+            common: {
+                annotations: {
+                    optionsToolbar: {
+                        showActionButtons: true,
+                    },
+                },
+            },
+        },
+    },
+}
+```
+
+See [Annotations](./annotations/#action-buttons) for an example.
 
 ## Keyboard Shortcuts
 
@@ -100,13 +152,7 @@ The following keyboard shortcuts can be used with Financial Charts.
 - Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.  
   Use in combination with {% kbd "^ Ctrl"/%} or {% kbd "⇧ Shift"/%} to move by 10 pixels.
 - Holding down {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle will snap it to the nearest 45° angle.
-- Holding down {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
-
-## Axis Labels and Shading
-
-While a drawing or annotation is selected, its points are labelled on both axes with a shaded background between them. Horizontal and Vertical line annotations always show their axis labels.
-
-See [Axis Labels and Shading](./annotations/#axis-labels-and-shading) for details of how to configure the visibility or style these axis labels and shading.
+- Holding down {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
 
 ## Save & Restore
 

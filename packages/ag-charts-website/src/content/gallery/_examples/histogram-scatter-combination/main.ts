@@ -31,6 +31,12 @@ const options: AgCartesianChartOptions = {
             strokeWidth: 2,
             strokeOpacity: 0,
             cornerRadius: 6,
+            highlight: {
+                bringToFront: false,
+                unhighlightedItem: {
+                    opacity: 0.6,
+                },
+            },
         },
         {
             type: 'scatter',

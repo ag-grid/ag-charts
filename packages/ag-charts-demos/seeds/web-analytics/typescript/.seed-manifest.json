@@ -3,7 +3,7 @@
     "framework": "typescript",
     "sourceHash": "sha256-77d0522c31699979c9bca43aeca3f7312a6f78ff9ae47a18c1cb31195615c5b8",
     "sourceCommit": "a9b4c294927ff0847687e5cd98c935a5c50d9ef0",
-    "pinnedVersion": "latest",
-    "pinSource": "dist-tag",
+    "pinnedVersion": "15.0.0",
+    "pinSource": "release",
     "dist": "dist"
 }

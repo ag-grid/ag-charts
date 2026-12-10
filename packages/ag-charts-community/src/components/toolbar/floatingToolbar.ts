@@ -5,7 +5,6 @@ import {
     NativeWidget,
     type Point,
     type Widget,
-    clamp,
     createElement,
     getIconClassNames,
 } from 'ag-charts-core';
@@ -87,13 +86,9 @@ class FloatingToolbarPopover extends DraggablePopover {
     }
 
     protected override updatePosition(position: Point) {
-        const bounds = this.getBounds();
+        const { x, y } = this.keepWithinBounds(position);
 
-        const canvasRect = this.ctx.domManager.getBoundingClientRect();
-        position.x = Math.floor(clamp(0, position.x, canvasRect.width - bounds.width));
-        position.y = Math.floor(clamp(0, position.y, canvasRect.height - bounds.height));
-
-        super.updatePosition(position);
+        super.updatePosition({ x: Math.floor(x), y: Math.floor(y) });
         this.onPopoverMoved();
     }
 }
