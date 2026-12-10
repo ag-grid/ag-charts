@@ -9,6 +9,7 @@ import type {
     NormalisedLineSeriesStylerResult,
     NormalisedSeriesMarkerStyle,
     Path,
+    PlainObject,
     Point,
     RequireOptional,
     RestingItemStyles,
@@ -69,8 +70,8 @@ import { SeriesNodePickMode } from '../pickTypes';
 import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions } from '../series';
 import { Series } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
-import { markerDiameter } from '../seriesMarker';
-import { toHighlightString, toSelectionString } from '../seriesProperties';
+import { MARKER_STYLE_KEYS, markerDiameter, mergeMarkerLayers } from '../seriesMarker';
+import { isUnselected, stagedSelectionState, toHighlightString, toSelectionString } from '../seriesProperties';
 import { HighlightState, SelectionState } from '../seriesTypes';
 import { datumStylerProperties } from '../util';
 import { DEFAULT_CARTESIAN_DIRECTION_KEYS, DEFAULT_CARTESIAN_DIRECTION_NAMES } from './cartesianSeries';
@@ -127,6 +128,8 @@ interface LineSeriesTypes extends PlacedLabelSeriesTypes {
 }
 
 type LineAnimationData = CartesianAnimationDataOf<LineSeriesTypes>;
+
+type LineMarkerStyle = ReturnType<typeof mergeMarkerLayers>;
 
 /** Per-pass context shared by both marker-style passes. */
 interface LineMarkerPassCtx {
@@ -958,24 +961,14 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         selectionState,
         datum
     ) => {
-        const stylerStyle = series.getStyle(highlightState);
-        return series.getMarkerStyle(
-            ctx.marker,
-            datum,
-            undefined,
-            {
-                isHighlight: ctx.isHighlight,
-                highlightState,
-                selectionState,
-                hideWithSize0: hideMarkerWithSize0(ctx.hideWithSize0, ctx.selectedOnly, datum),
-            },
-            stylerStyle.marker,
-            {
-                stroke: stylerStyle.stroke,
-                strokeWidth: stylerStyle.strokeWidth,
-                strokeOpacity: stylerStyle.strokeOpacity,
-            }
-        );
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (
+            hideMarkerWithSize0(ctx.hideWithSize0, ctx.selectedOnly, datum) &&
+            isUnselected(stagedSelectionState(selectionState, candidateState))
+        ) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        return series.markerView.get(highlightState, selectionState, candidateState);
     };
 
     private static readonly computeStylerStyle: LineStylerCompute = (series, _ctx, highlightState) => {
@@ -990,26 +983,38 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         selectionState,
         stylerStyle
     ) => {
-        const { stroke, strokeWidth, strokeOpacity } = stylerStyle;
+        const { datumIndex } = datum;
+        const candidateState = series.getDataCandidacyState(datumIndex);
+        if (ctx.hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        const { markerView } = series;
+        const layered = markerView.layered(highlightState, selectionState, candidateState);
         const markerStyle = stylerStyle.marker;
-        const xValue = ctx.xColumn[datum.datumIndex];
-        const yValue = ctx.yColumn[datum.datumIndex];
-        const fill = series.filterItemStylerFillParams(markerStyle.fill) ?? markerStyle.fill;
-        const params: AgLineSeriesMarkerItemStylerParams<unknown, unknown> = {
+        const xValue = ctx.xColumn[datumIndex];
+        const yValue = ctx.yColumn[datumIndex];
+        // An item styler sees the series' own marker style in its params, over the style of the item's state.
+        const result = series.cachedCallWithContext(ctx.marker.itemStyler!, {
+            seriesId: series.id,
+            ...layered,
             ...datumStylerProperties(xValue, yValue, ctx.xKey, ctx.yKey, ctx.xDomain, ctx.yDomain),
             xValue,
             yValue,
             ...markerStyle,
-            fill,
-        };
-        return series.getMarkerStyle(
-            ctx.marker,
-            datum,
-            params,
-            { isHighlight: ctx.isHighlight, highlightState, selectionState, hideWithSize0: ctx.hideWithSize0 },
-            markerStyle,
-            { stroke, strokeWidth, strokeOpacity }
-        );
+            fill: series.filterItemStylerFillParams(markerStyle.fill) ?? markerStyle.fill,
+            shadow: series.getStylerShadow(ctx.marker.shadow, highlightState),
+            glow: series.getStylerGlow(ctx.marker.glow, highlightState),
+            highlightState: toHighlightString(highlightState),
+            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
+            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
+            datum: datum.datum,
+        });
+        const item = markerView.itemResult(result);
+        const style =
+            item?.dependents == null
+                ? layered
+                : markerView.layer(highlightState, selectionState, candidateState, item.dependents);
+        return markerView.withItem(item, style);
     };
 
     /** How each marker is styled per state, without an itemStyler. */
@@ -1515,7 +1520,8 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     }
 
     public getStyle(
-        highlightState: HighlightState | undefined
+        highlightState: HighlightState | undefined,
+        dependents?: PlainObject
     ): Required<NormalisedLineSeriesStylerResult> & { marker: Required<NormalisedSeriesMarkerStyle> } {
         const { styler, marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
         const { size, shape, fill = 'transparent', fillOpacity } = marker;
@@ -1541,17 +1547,52 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
             strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
             marker: {
-                fill: stylerResult.marker.fill ?? fill,
-                fillOpacity: stylerResult.marker.fillOpacity ?? fillOpacity,
-                shape: stylerResult.marker.shape ?? shape,
-                size: stylerResult.marker.size ?? size,
-                lineDash: stylerResult.marker.lineDash ?? marker.lineDash ?? lineDash,
-                lineDashOffset: stylerResult.marker.lineDashOffset ?? marker.lineDashOffset ?? lineDashOffset,
-                stroke: stylerResult.marker.stroke ?? marker.stroke ?? stroke,
-                strokeOpacity: stylerResult.marker.strokeOpacity ?? marker.strokeOpacity ?? strokeOpacity,
-                strokeWidth: stylerResult.marker.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
+                fill: stylerResult.marker.fill ?? dependents?.fill ?? fill,
+                fillOpacity: stylerResult.marker.fillOpacity ?? dependents?.fillOpacity ?? fillOpacity,
+                shape: stylerResult.marker.shape ?? dependents?.shape ?? shape,
+                size: stylerResult.marker.size ?? dependents?.size ?? size,
+                lineDash: stylerResult.marker.lineDash ?? dependents?.lineDash ?? marker.lineDash ?? lineDash,
+                lineDashOffset:
+                    stylerResult.marker.lineDashOffset ??
+                    dependents?.lineDashOffset ??
+                    marker.lineDashOffset ??
+                    lineDashOffset,
+                stroke: stylerResult.marker.stroke ?? dependents?.stroke ?? marker.stroke ?? stroke,
+                strokeOpacity:
+                    stylerResult.marker.strokeOpacity ??
+                    dependents?.strokeOpacity ??
+                    marker.strokeOpacity ??
+                    strokeOpacity,
+                strokeWidth:
+                    stylerResult.marker.strokeWidth ?? dependents?.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
             } satisfies RequireOptional<NormalisedSeriesMarkerStyle>,
         } satisfies RequireOptional<NormalisedLineSeriesStylerResult>;
+    }
+
+    private readonly markerView = this.createMarkerView();
+
+    private createMarkerView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<LineMarkerStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, 'marker'];
+            },
+            get styleOptions() {
+                return series.options.marker as PlainObject;
+            },
+            styleKeys: MARKER_STYLE_KEYS,
+            baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
+                series.getStyle(highlightState, dependents).marker,
+            merge: mergeMarkerLayers,
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
+            callWithContext: (fn, params) => series.callWithContext(fn, params),
+            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+        });
     }
 
     public getFormattedMarkerStyle(datum: LineNodeDatum) {

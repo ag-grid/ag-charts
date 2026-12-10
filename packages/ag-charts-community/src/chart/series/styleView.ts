@@ -31,6 +31,18 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly styleKeys: ReadonlyArray<keyof TStyle & string>;
     /** Values under the series' own style that its options do not hold. */
     readonly styleDefaults?: Partial<TStyle>;
+    /** The options the style keys read, where they are not the series options themselves. */
+    readonly styleOptions?: PlainObject;
+    /** The series' own style in a state, where it is not built from {@link styleKeys}. */
+    readonly baseStyle?: (
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        applyStyler: boolean,
+        dependents: PlainObject | undefined
+    ) => TStyle;
+    /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
+    readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Nested styles that take each listed key from the style around them when they have none. */
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
     stylerParams(
@@ -47,6 +59,29 @@ export interface StyleViewSource<TStyle extends PlainObject> {
 export interface ItemOverrides {
     readonly overrides: PlainObject;
     readonly dependents?: PlainObject;
+}
+
+/**
+ * Splits an item styler `result`, `resolved` with `pick: false`, into the keys it returned and the `styleKeys`
+ * whose resolved value it changed from `options`, such as a theme default that follows a returned key.
+ */
+function splitItemResult(
+    result: PlainObject,
+    resolved: PlainObject,
+    styleKeys: ReadonlyArray<string>,
+    options: PlainObject
+): ItemOverrides {
+    const overrides: PlainObject = {};
+    for (const key of Object.keys(result)) {
+        overrides[key] = resolved[key];
+    }
+    let dependents: PlainObject | undefined;
+    for (const key of styleKeys) {
+        if (key in result || objectsEqual(resolved[key], options[key])) continue;
+        dependents ??= {};
+        dependents[key] = resolved[key];
+    }
+    return { overrides, dependents };
 }
 
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
@@ -145,9 +180,9 @@ export class StyleView<TStyle extends PlainObject> {
         const { options } = this.source;
         const staged = stagedSelectionState(selectionState, candidateState);
         const selectionStyle = staged === undefined ? undefined : getSelectionStyle(options.selection, staged);
-        return mergeDefaults<TStyle>(
-            selectionStyle as TStyle | undefined,
-            getHighlightStyle(options.highlight, highlightState) as TStyle,
+        return this.merge(
+            selectionStyle,
+            getHighlightStyle(options.highlight, highlightState),
             this.seriesStyle(highlightState, selectionState, candidateState, true, dependents)
         );
     }
@@ -160,7 +195,10 @@ export class StyleView<TStyle extends PlainObject> {
         applyStyler = true,
         dependents?: PlainObject
     ): TStyle {
-        const { options, styleKeys, styleDefaults } = this.source;
+        const { options, styleKeys, styleDefaults, baseStyle } = this.source;
+        if (baseStyle != null) {
+            return baseStyle(highlightState, selectionState, candidateState, applyStyler, dependents);
+        }
         const styled = applyStyler ? this.resolveStyler(highlightState, selectionState, candidateState) : undefined;
         const style: PlainObject = { ...styleDefaults };
         for (const key of styleKeys) {
@@ -171,32 +209,29 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link withItem}. */
     itemOverrides(itemStyler: Callback, itemId: unknown, params: () => object): ItemOverrides | undefined {
-        return this.source.cachedDatumCallback(itemId, () => this.resolveItem(itemStyler, params()));
+        const { source } = this;
+        return source.cachedDatumCallback(itemId, () =>
+            this.itemResult(source.callWithContext(itemStyler, params()) as PlainObject | undefined)
+        );
     }
 
     /** `style` under an item's overrides, finished; layer the item's `dependents` into `style` first. */
     withItem(item: ItemOverrides | undefined, style: TStyle): TStyle {
-        return this.finish(item == null ? style : (mergeDefaults(item.overrides, style) as TStyle));
+        return this.finish(item == null ? style : this.merge(item.overrides, style));
     }
 
-    private resolveItem(itemStyler: Callback, params: object): ItemOverrides | undefined {
-        const { graph, source } = this;
-        const result = source.callWithContext(itemStyler, params) as PlainObject | undefined;
+    /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
+    itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
         if (result == null) return;
+        const { graph, source } = this;
         const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
         if (resolved == null) return;
-        const overrides: PlainObject = {};
-        for (const key of Object.keys(result)) {
-            overrides[key] = resolved[key];
-        }
-        const options = source.options as PlainObject;
-        let dependents: PlainObject | undefined;
-        for (const key of source.styleKeys) {
-            if (key in result || objectsEqual(resolved[key], options[key])) continue;
-            dependents ??= {};
-            dependents[key] = resolved[key];
-        }
-        return { overrides, dependents };
+        return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
+    }
+
+    private merge(...styles: Array<PlainObject | undefined>): TStyle {
+        const { merge } = this.source;
+        return merge == null ? mergeDefaults<TStyle>(...(styles as TStyle[])) : merge(...styles);
     }
 
     private resolveStyler(

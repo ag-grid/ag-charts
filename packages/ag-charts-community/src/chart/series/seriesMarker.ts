@@ -1,4 +1,4 @@
-import type { NormalisedSeriesMarkerStyle } from 'ag-charts-core';
+import type { NormalisedSeriesMarkerStyle, PlainObject } from 'ag-charts-core';
 import type { AgItemShadowStyle } from 'ag-charts-types';
 
 /** Outer diameter a marker reserves: its size plus the stroke drawn around it. */
@@ -71,6 +71,41 @@ export function mergeMarkerStyles(
         // defaultOverride and markerStyle don't carry opacity — see MergeMarkerStyleSource.
         opacity: selectionStyle?.opacity ?? highlightStyle?.opacity ?? inheritedStyle?.opacity,
     };
+}
+
+/** The style keys of a marker's options. */
+export const MARKER_STYLE_KEYS = [
+    'size',
+    'shape',
+    'fill',
+    'fillOpacity',
+    'stroke',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+] as const;
+
+const MARKER_LAYER_KEYS = [...MARKER_STYLE_KEYS, 'opacity'] as const;
+
+/** {@link mergeMarkerStyles} over any number of layers; `shadow` and `glow` come only from a layer that sets them. */
+export function mergeMarkerLayers(
+    ...layers: Array<(MergeMarkerStyleSource & AgItemShadowStyle) | undefined>
+): MergeMarkerStyleResult & AgItemShadowStyle {
+    const merged: PlainObject = {};
+    for (const key of MARKER_LAYER_KEYS) {
+        let value;
+        for (const layer of layers) {
+            value = layer?.[key];
+            if (value !== undefined) break;
+        }
+        merged[key] = value;
+    }
+    for (const layer of layers) {
+        if (layer?.shadow != null) merged.shadow ??= layer.shadow;
+        if (layer?.glow != null) merged.glow ??= layer.glow;
+    }
+    return merged as MergeMarkerStyleResult & AgItemShadowStyle;
 }
 
 /** Two-source flat merge: applied after itemStyler resolution to overlay the user style on the base. */
