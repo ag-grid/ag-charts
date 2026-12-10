@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { AgDocument, EventEmitter, type GroupWidget, Logger, createDynamicContext, getDocument } from 'ag-charts-core';
 
@@ -29,8 +29,24 @@ function setup() {
         return formatter.mock.calls.length;
     };
 
-    const group = () =>
-        service.createProxyContainer({ type: 'group', domManagerId: 'g', classList: [], ariaLabel: { id: 'group' } });
+    const groups: GroupWidget[] = [];
+    onTestFinished(() => {
+        for (const g of groups) g.destroy();
+        service.destroy();
+        domManager.destroy();
+        container.remove();
+    });
+
+    const group = () => {
+        const g = service.createProxyContainer({
+            type: 'group',
+            domManagerId: 'g',
+            classList: [],
+            ariaLabel: { id: 'group' },
+        });
+        groups.push(g);
+        return g;
+    };
     const button = (parent: GroupWidget = group()) =>
         service.createProxyElement({ type: 'button', parent, textContent: { id: 'button' } });
 
