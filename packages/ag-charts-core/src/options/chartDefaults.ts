@@ -38,6 +38,7 @@ import {
     type AgSeriesMarkerOptions,
     type AgSeriesMarkerStyle,
     type AgSeriesTooltip,
+    type AgTickLabelCollisionOptions,
     type AgTimeInterval,
     type AgTooltipRendererDataRow,
     type AgTooltipRendererResult,
@@ -89,6 +90,7 @@ import {
     constant,
     date,
     defined,
+    deprecated,
     greaterThan,
     htmlElement,
     lessThan,
@@ -497,6 +499,11 @@ export const legendOptionsDefs: OptionsDefs<AgChartLegendOptions> = {
 };
 
 // The `gradientLegend` plugin module re-validates these options on a second pass; both passes must share one definition.
+export const tickLabelCollisionOptionsDefs: OptionsDefs<AgTickLabelCollisionOptions> = {
+    threshold: number,
+    alwaysShow: boolean,
+};
+
 export const gradientLegendOptionsDefs: OptionsDefs<AgGradientLegendOptions> = {
     enabled: boolean,
     position: legendPositionValidator,
@@ -514,7 +521,8 @@ export const gradientLegendOptionsDefs: OptionsDefs<AgGradientLegendOptions> = {
     scale: {
         label: {
             ...fontOptionsDef,
-            minSpacing: positiveNumber,
+            minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
+            collision: tickLabelCollisionOptionsDefs,
             format: numberFormatValidator,
             formatter: callback,
         },

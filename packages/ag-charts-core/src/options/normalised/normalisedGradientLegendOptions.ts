@@ -11,19 +11,20 @@ import type {
 } from 'ag-charts-types';
 
 import type { Normalised } from './normalise';
+import type { NormalisedTickLabelCollisionOptions } from './normalisedAxisOptions';
 
 /**
  * Post-theme-merge shape for `gradientLegend.scale.label`.
  *
  * Required keys reflect the values populated by `gradientLegendModule.themeTemplate`:
- * `color`, `fontSize`, `fontFamily`, `fontWeight`, `minSpacing`. `fontFamily` is
+ * `color`, `fontSize`, `fontFamily`, `fontWeight`, `collision`. `fontFamily` is
  * narrowed from `FontFamilyFull` to `string` because `optionsModule.ts` flattens
  * Google fonts to their CSS family string before normalised options are emitted.
  */
 export type NormalisedGradientLegendLabelOptions<TContext = ContextDefault> = Normalised<
     AgGradientLegendLabelOptions<TContext>,
-    'fontSize' | 'fontFamily' | 'fontWeight' | 'minSpacing',
-    { color: CssColor; fontFamily: string }
+    'fontSize' | 'fontFamily' | 'fontWeight' | 'collision',
+    { color: CssColor; fontFamily: string; collision: NormalisedTickLabelCollisionOptions }
 >;
 
 /**

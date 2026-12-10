@@ -16,6 +16,7 @@ import {
     color,
     colorOrRef,
     defined,
+    deprecated,
     fontOptionsDef,
     isObject,
     number,
@@ -27,6 +28,7 @@ import {
     positiveNumber,
     ratio,
     textOrSegments,
+    tickLabelCollisionOptionsDefs,
     typeUnion,
     without,
 } from 'ag-charts-core';
@@ -217,7 +219,8 @@ const navigatorThumbOptionsDef: OptionsDefs<AgNavigatorThumbOptions> = {
 
 const navigatorMiniChartLabelOptionsDef: OptionsDefs<AgNavigatorMiniChartLabelOptions> = {
     enabled: boolean,
-    avoidCollisions: boolean,
+    avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
+    collision: tickLabelCollisionOptionsDefs,
     spacing: positiveNumber,
     format: numberFormatValidator,
     formatter: callbackOf(textOrSegments),

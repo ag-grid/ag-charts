@@ -253,8 +253,9 @@ export class AxisTicks {
     private applyCollisionAvoidance(ticks: TickDatum[]) {
         if (this.placement !== 'bottom' && this.placement !== 'top') return;
         const { labelOptions } = this;
-        if (labelOptions == null) return;
+        if (labelOptions == null || labelOptions.collision.alwaysShow) return;
 
+        const threshold = labelOptions.collision.threshold ?? 0;
         const measurer = cachedTextMeasurer(labelOptions);
         const { domain } = this.scale;
         const reversed = domain[0] > domain[1];
@@ -266,7 +267,7 @@ export class AxisTicks {
             const { width: labelWidth } = isArray(data.tickLabel)
                 ? measureTextSegments(data.tickLabel, labelOptions)
                 : measurer.measureLines(toTextString(data.tickLabel));
-            lastTickPosition = data.translation + labelWidth * direction;
+            lastTickPosition = data.translation + (labelWidth + threshold) * direction;
             return true;
         });
 

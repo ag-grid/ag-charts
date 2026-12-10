@@ -66,7 +66,10 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                     ...FONT_THEME_DEFAULTS,
                     color: { $ref: 'textColor' },
                     spacing: 12,
-                    avoidCollisions: true,
+                    collision: {
+                        alwaysShow: { $not: { $path: ['../avoidCollisions', true] } },
+                        threshold: { $path: '../minSpacing' },
+                    },
                 },
                 ...undocumentedThemeOptions({
                     defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] }, // TODO: mix backgroundColor and foregroundColor?

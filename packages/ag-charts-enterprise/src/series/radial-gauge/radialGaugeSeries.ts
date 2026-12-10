@@ -25,6 +25,7 @@ import {
     Transformable,
     TransformableText,
     createBigIntTicks,
+    hideCollidingRadialNumberLabels,
     isBetweenAngles,
     isNumberEqual,
     lineHeightAtSize,
@@ -1122,7 +1123,7 @@ export class RadialGaugeSeries
         tickSelection: Selection<RadialGaugeTickDatum, TransformableText<RadialGaugeTickDatum>>;
     }) {
         const { scale, radius, centerX, centerY, options } = this;
-        const { enabled, color, fontFamily, fontSize, fontStyle, fontWeight, lineHeight, spacing } =
+        const { enabled, color, fontFamily, fontSize, fontStyle, fontWeight, lineHeight, spacing, collision } =
             options.scale.label;
         const rotation = toRadians(options.scale.label.rotation ?? 0);
 
@@ -1155,6 +1156,23 @@ export class RadialGaugeSeries
             label.rotationCenterY = y0;
             label.rotation = rotation;
         });
+
+        if (enabled && !collision.alwaysShow) {
+            this.hideCollidingTickLabels(opts.tickSelection.nodes(), collision.threshold);
+        }
+    }
+
+    private hideCollidingTickLabels(nodes: TransformableText<RadialGaugeTickDatum>[], threshold: number | undefined) {
+        const labels = nodes.map((node) => ({
+            x: node.x,
+            y: node.y,
+            hidden: false,
+            box: Transformable.toCanvas(node),
+        }));
+        hideCollidingRadialNumberLabels(labels, threshold);
+        for (const [i, label] of labels.entries()) {
+            nodes[i].visible = !label.hidden;
+        }
     }
 
     private getTickLabelAlign(tickAngle: number) {
@@ -1332,7 +1350,7 @@ export class RadialGaugeSeries
                 labels.push(targetLabel);
             }
         }
-        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label.enabled));
+        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label));
         return labels;
     }
 

@@ -5,6 +5,7 @@ import {
     type LabelObstacle,
     type Node,
     type NormalisedTextOrSegments,
+    type NormalisedTickLabelCollisionOptions,
     type PlacedLabel,
     type PointLabelDatum,
     type Selection,
@@ -131,14 +132,17 @@ function scaleLabelKey(index: number) {
 }
 
 /** Scale labels, placed last and dropped where they overlap a label or marker that outranks them. */
-export function gaugeScaleLabelData<T>(selection: Selection<T, Text<T>>, enabled: boolean): GaugePointLabelDatum[] {
+export function gaugeScaleLabelData<T>(
+    selection: Selection<T, Text<T>>,
+    { enabled, collision }: { enabled: boolean; collision: NormalisedTickLabelCollisionOptions }
+): GaugePointLabelDatum[] {
     const data: GaugePointLabelDatum[] = [];
     if (!enabled) return data;
     let index = 0;
     for (const { node } of selection) {
         const key = scaleLabelKey(index++);
         const box = node.getBBox();
-        if (!box.isFinite()) continue;
+        if (!node.visible || !box.isFinite()) continue;
         data.push({
             key,
             candidateIds: [0],
@@ -146,7 +150,8 @@ export function gaugeScaleLabelData<T>(selection: Selection<T, Text<T>>, enabled
             label: { text: node.text ?? '', width: box.width, height: box.height },
             anchor: undefined,
             placement: undefined,
-            alwaysShow: false,
+            alwaysShow: collision.alwaysShow,
+            threshold: collision.threshold,
             avoid: SCALE_LABEL_AVOID,
             obstacle: false,
             yields: true,
