@@ -1834,6 +1834,16 @@ describe('HeatmapSeries', () => {
             expect(cellStrokes(chart)).toEqual(strokes);
         });
 
+        it.each([
+            ['the theme strokeWidth', {}, [2, 0, 2, 0]],
+            ['the strokeWidth option', { strokeWidth: 5 }, [5, 5, 5, 5]],
+        ])('an itemStyler that sets only a stroke draws the cell with %s', async (_, overrides, widths) => {
+            const itemStyler = ({ datum }: { datum: { person: string } }) =>
+                datum.person === 'A' ? { stroke: 'black' } : {};
+            chart = deproxy(await createEnterpriseChart(rawOptions({ ...overrides, itemStyler })));
+            expect(strokeWidths(chart)).toEqual(widths);
+        });
+
         it('applies an itemStyler that depends on the highlight state and drops it when the pointer leaves', async () => {
             const itemStyler = ({ highlightState }: { highlightState: string }) =>
                 highlightState === 'unhighlighted-item' ? { strokeWidth: 5 } : {};
@@ -2008,7 +2018,7 @@ describe('HeatmapSeries', () => {
                 expect(strokeWidths(chart)).toEqual([2, 2, 2, 2]);
             });
 
-            it('leaves a flat result out of the options graph', async () => {
+            it('resolves each distinct flat result once, not once per cell', async () => {
                 const data = Array.from({ length: 12 }, (_, i) => ({ year: `${2000 + i}`, person: 'A', spending: i }));
                 const itemStyler = ({ datum }: StylerParams) => ({ strokeWidth: 1 + (datum.spending % 3) });
                 const options = rawOptions({ itemStyler }, data);
@@ -2023,7 +2033,7 @@ describe('HeatmapSeries', () => {
                     await waitForChartStability(chart);
 
                     expect(strokeWidths(chart)).toEqual(data.map((d) => 1 + (d.spending % 3)));
-                    expect(resolvePartial).not.toHaveBeenCalled();
+                    expect(resolvePartial).toHaveBeenCalledTimes(3);
                 } finally {
                     resolvePartial.mockRestore();
                 }
@@ -2032,10 +2042,10 @@ describe('HeatmapSeries', () => {
             it('warns once about an invalid result value and still applies the valid properties', async () => {
                 const itemStyler = ({ datum }: StylerParams) =>
                     datum.person === 'A' ? { strokeWidth: 'thick', stroke: 'black' } : { strokeWidth: 5 };
-                const unstyled = await freshCellFills(rawOptions(), strokeWidths);
 
                 chart = deproxy(await createEnterpriseChart(rawOptions({ itemStyler })));
-                expect(strokeWidths(chart)).toEqual(DATA.map((d, i) => (d.person === 'A' ? unstyled[i] : 5)));
+                // The valid stroke gives cell A the strokeWidth the theme gives a stroke.
+                expect(strokeWidths(chart)).toEqual(DATA.map((d) => (d.person === 'A' ? 2 : 5)));
                 expectWarningsCalls().toMatchInlineSnapshot(`
                   [
                     [
@@ -2348,7 +2358,7 @@ describe('HeatmapSeries', () => {
                 return resolvePartial;
             }
 
-            it('applies about 256 distinct fills to the cells that asked for them, skipping the options graph', async () => {
+            it('applies about 256 distinct fills to the cells that asked for them, resolving each fill once', async () => {
                 const DISTINCT = 256;
                 const data = Array.from({ length: DISTINCT * 2 }, (_, i) => ({
                     year: `${2000 + (i % 40)}`,
@@ -2361,7 +2371,7 @@ describe('HeatmapSeries', () => {
 
                 const resolvePartial = await updateWatchingResolvePartial(options);
                 try {
-                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(0);
+                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(DISTINCT);
                     const fills = cellFills(chart);
                     expect(fills).toHaveLength(data.length);
                     expect(new Set(fills).size).toBe(DISTINCT);

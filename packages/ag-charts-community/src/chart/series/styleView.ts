@@ -1,4 +1,4 @@
-import { type Callback, type PlainObject, mergeDefaults, objectsEqual } from 'ag-charts-core';
+import { type Callback, type PlainObject, isPlainResult, mergeDefaults, objectsEqual } from 'ag-charts-core';
 
 import {
     type HighlightStyleOptionKey,
@@ -99,6 +99,8 @@ function selectionSlot(state: SelectionState | undefined): number {
 export class StyleView<TStyle extends PlainObject> {
     private layers: Array<TStyle | undefined> = new Array(HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_SLOTS);
     private styles: Array<TStyle | undefined> = new Array(this.layers.length);
+    // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
+    private plainItems = new WeakMap<object, ItemOverrides | null>();
     private options: StyleViewOptions | undefined;
     private generation = -1;
 
@@ -157,17 +159,21 @@ export class StyleView<TStyle extends PlainObject> {
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): number {
-        const { graph, source } = this;
-        if (this.generation !== graph.viewGeneration || this.options !== source.options) {
-            this.layers = new Array(this.layers.length);
-            this.styles = new Array(this.layers.length);
-            this.generation = graph.viewGeneration;
-            this.options = source.options;
-        }
+        this.sync();
         return (
             (highlightState * SELECTION_SLOTS + selectionSlot(selectionState)) * SELECTION_SLOTS +
             selectionSlot(candidateState)
         );
+    }
+
+    private sync() {
+        const { graph, source } = this;
+        if (this.generation === graph.viewGeneration && this.options === source.options) return;
+        this.layers = new Array(this.layers.length);
+        this.styles = new Array(this.layers.length);
+        this.plainItems = new WeakMap();
+        this.generation = graph.viewGeneration;
+        this.options = source.options;
     }
 
     /** The style in a state, resolved afresh, with any `dependents` in place of the series options they differ from. */
@@ -223,6 +229,17 @@ export class StyleView<TStyle extends PlainObject> {
     /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
     itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
         if (result == null) return;
+        if (!isPlainResult(result)) return this.resolveItem(result);
+        this.sync();
+        let item = this.plainItems.get(result);
+        if (item === undefined) {
+            item = this.resolveItem(result) ?? null;
+            this.plainItems.set(result, item);
+        }
+        return item ?? undefined;
+    }
+
+    private resolveItem(result: PlainObject): ItemOverrides | undefined {
         const { graph, source } = this;
         const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
         if (resolved == null) return;
