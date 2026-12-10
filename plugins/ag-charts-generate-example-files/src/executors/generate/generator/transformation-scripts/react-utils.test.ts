@@ -364,6 +364,26 @@ describe('convertFunctionalTemplate', () => {
             );
         });
 
+        it('does not mistake value inside another attribute value of the select', () => {
+            const converted = convertFunctionalTemplate(
+                '<select title="pick a value=1"><option value="a">A</option><option value="b" selected>B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select title="pick a value=1" defaultValue="b"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('keeps the value a select already sets and still drops selected from its options', () => {
+            const converted = convertFunctionalTemplate(
+                '<select defaultValue="a"><option value="a">A</option><option value="b" selected>B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="a"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
         it('does not mistake selected inside another attribute value', () => {
             const template = '<select><option value="a" title="not selected" data-selected="1">A</option></select>';
 

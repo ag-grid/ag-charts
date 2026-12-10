@@ -69,7 +69,12 @@ function convertSelectedOptions(template: string) {
             if (!/^["'{]/.test(defaultValue)) defaultValue = `"${defaultValue}"`;
             return `<option${kept}>${text}`;
         });
-        if (defaultValue == null || /\s(?:defaultValue|value)\s*=/.test(openTag)) return select;
+        if (defaultValue == null) return select;
+        // A select that already sets its value keeps it; its options still lose `selected`, which React ignores.
+        const hasValue = Array.from(openTag.matchAll(ATTRIBUTE), ([, name]) => name).some(
+            (name) => name === 'value' || name === 'defaultValue'
+        );
+        if (hasValue) return `${openTag}>${options}</select>`;
         return `${openTag.trimEnd()} defaultValue=${defaultValue}>${options}</select>`;
     });
 }
