@@ -40,7 +40,7 @@ interface EventMap {
 interface AnnotationsToolbarButtonOptions extends _ModuleSupport.ToolbarButtonOptions {
     type?: 'button' | 'switch';
     value: AnnotationsToolbarButtonValue;
-    checkedOverrides?: AgAnnotationsToolbarSwitch['checkedOverrides'];
+    checkedOverrides?: NonNullable<AgAnnotationsToolbarSwitch['checkedOverrides']>;
     action?: (event: AgToolbarButtonActionEvent) => void;
 }
 
