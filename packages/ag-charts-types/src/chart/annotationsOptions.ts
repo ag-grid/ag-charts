@@ -16,7 +16,7 @@ import type { ContextDefault, CssColor, Opacity, PixelSize } from './types';
 // * Theme *
 // *********/
 
-export interface AgAnnotationsThemeableOptions extends AgAnnotationsOptions<ContextDefault> {
+export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extends AgAnnotationsOptions<TContext> {
     // Lines
     line?: AgLineAnnotationStyles;
     'horizontal-line'?: AgCrossLineAnnotationStyles;
