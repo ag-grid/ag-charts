@@ -179,9 +179,11 @@ describe('GradientLegend', () => {
         });
 
         it('maps the deprecated minSpacing onto collision.threshold', async () => {
+            const defaults = await scaleLabels({});
             const expected = await scaleLabels({ collision: { threshold: 30 } });
             const labels = await scaleLabels({ minSpacing: 30 });
 
+            expect(expected).not.toEqual(defaults);
             expect(labels).toEqual(expected);
             expectWarningsCalls().toEqual([
                 [expect.stringContaining('gradientLegend.scale.label.minSpacing` is deprecated')],

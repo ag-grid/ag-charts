@@ -498,12 +498,12 @@ export const legendOptionsDefs: OptionsDefs<AgChartLegendOptions> = {
     },
 };
 
-// The `gradientLegend` plugin module re-validates these options on a second pass; both passes must share one definition.
 export const tickLabelCollisionOptionsDefs: OptionsDefs<AgTickLabelCollisionOptions> = {
     threshold: number,
     alwaysShow: boolean,
 };
 
+// The `gradientLegend` plugin module re-validates these options on a second pass; both passes must share one definition.
 export const gradientLegendOptionsDefs: OptionsDefs<AgGradientLegendOptions> = {
     enabled: boolean,
     position: legendPositionValidator,

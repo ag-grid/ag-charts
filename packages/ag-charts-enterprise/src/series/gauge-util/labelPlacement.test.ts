@@ -66,12 +66,14 @@ describe.each(['linear-gauge', 'radial-gauge'])('%s scale label collision', (typ
     });
 
     it.each([
-        ['avoidCollisions', { avoidCollisions: false }, { collision: { alwaysShow: true } }],
-        ['minSpacing', { minSpacing: 100 }, { collision: { threshold: 100 } }],
-    ])('maps the deprecated %s onto collision', async (key, deprecatedLabel, collisionLabel) => {
-        const expected = await visibleScaleLabels(collisionLabel, AUTOMATIC);
-        const labels = await visibleScaleLabels(deprecatedLabel, AUTOMATIC);
+        ['avoidCollisions', { avoidCollisions: false }, { collision: { alwaysShow: true } }, PINNED],
+        ['minSpacing', { minSpacing: 100 }, { collision: { threshold: 100 } }, AUTOMATIC],
+    ])('maps the deprecated %s onto collision', async (key, deprecatedLabel, collisionLabel, scale) => {
+        const defaults = await visibleScaleLabels({}, scale);
+        const expected = await visibleScaleLabels(collisionLabel, scale);
+        const labels = await visibleScaleLabels(deprecatedLabel, scale);
 
+        expect(expected).not.toEqual(defaults);
         expect(labels).toEqual(expected);
         expectWarningsCalls().toEqual([[expect.stringContaining(`scale.label.${key}\` is deprecated`)]]);
     });
