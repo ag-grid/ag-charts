@@ -201,14 +201,14 @@ export class StyleView<TStyle extends PlainObject> {
         applyStyler = true,
         dependents?: PlainObject
     ): TStyle {
-        const { options, styleKeys, styleDefaults, baseStyle } = this.source;
+        const { options, styleOptions = options, styleKeys, styleDefaults, baseStyle } = this.source;
         if (baseStyle != null) {
             return baseStyle(highlightState, selectionState, candidateState, applyStyler, dependents);
         }
         const styled = applyStyler ? this.resolveStyler(highlightState, selectionState, candidateState) : undefined;
         const style: PlainObject = { ...styleDefaults };
         for (const key of styleKeys) {
-            style[key] = styled?.[key] ?? dependents?.[key] ?? (options as PlainObject)[key];
+            style[key] = styled?.[key] ?? dependents?.[key] ?? (styleOptions as PlainObject)[key];
         }
         return style as TStyle;
     }

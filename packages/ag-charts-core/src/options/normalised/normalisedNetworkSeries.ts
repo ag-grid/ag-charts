@@ -124,7 +124,7 @@ export type NormalisedOrganizationSeriesNodeOptions = Normalised<
         title: NormalisedOrganizationSeriesNodeTextOptions;
         subtitle: NormalisedOrganizationSeriesNodeTextOptions;
         labels?: NormalisedOrganizationSeriesNodeTextOptions[];
-    }
+    } & NormalisedLineDash
 >;
 
 /** Organization options the series owns, before the common series keys are layered on. */

@@ -1539,6 +1539,60 @@ describe('OrganizationSeries', () => {
         });
     });
 
+    describe('item styler derived keys', () => {
+        const cardDash = (c: any, itemId: string) => {
+            const card = getOrganizationCards(c).find(({ datum }) => datum.itemId === itemId)!;
+            return (findAllDescendantsByTag(card.node, OrganizationNodeTag.Card)[0] as Rect).lineDash;
+        };
+        // A link from the root has no parent node for a link styler to style.
+        const linkDashes = (c: any) =>
+            getOrganizationLinks(c)
+                .filter(({ node }) => node.fromNode != null)
+                .map(({ node }) => node.getPath()?.lineDash);
+
+        async function dashes({ node, link }: { node?: object; link?: object }) {
+            const created = await createEnterpriseChart({
+                data: SIMPLE_ORG_CHART.data,
+                series: [
+                    {
+                        type: 'organization',
+                        idKey: 'id',
+                        parentIdKey: 'parentId',
+                        node: { title: { key: 'name' }, ...node },
+                        link,
+                    },
+                ],
+            });
+            const result = { ceo: cardDash(created, 'ceo'), cto: cardDash(created, 'cto'), links: linkDashes(created) };
+            created.destroy();
+            return result;
+        }
+
+        it('scales a named node dash by the strokeWidth a node item styler returns', async () => {
+            const styled = await dashes({
+                node: {
+                    lineDash: 'dash',
+                    itemStyler: ({ datum }: any) => (datum.id === 'ceo' ? { strokeWidth: 4 } : {}),
+                },
+            });
+            const wide = await dashes({ node: { lineDash: 'dash', strokeWidth: 4 } });
+            const plain = await dashes({ node: { lineDash: 'dash' } });
+
+            expect(styled.ceo).toEqual(wide.ceo);
+            expect(styled.ceo).not.toEqual(plain.ceo);
+            expect(styled.cto).toEqual(plain.cto);
+        });
+
+        it('scales a named link dash by the strokeWidth a link item styler returns', async () => {
+            const styled = await dashes({ link: { lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) } });
+            const wide = await dashes({ link: { lineDash: 'dash', strokeWidth: 4 } });
+            const plain = await dashes({ link: { lineDash: 'dash' } });
+
+            expect(styled.links).toEqual(wide.links);
+            expect(styled.links).not.toEqual(plain.links);
+        });
+    });
+
     describe('theme defaults', () => {
         it('should apply default highlight stroke when a node is hovered', async () => {
             // cornerRadius=0 lets JSDOM bbox-hit-test the rect; without the theme stroke default the
