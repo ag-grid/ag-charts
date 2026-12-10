@@ -4,8 +4,8 @@ import {
     BaseManager,
     type CanvasOrigin,
     type CanvasPoint,
+    ChartRootWidget,
     type ClientPoint,
-    type ElementID,
     type ElementSize,
     type Logger,
     type PerWindowEntry,
@@ -25,9 +25,7 @@ import {
     isDocumentFragment,
     isNode,
     isObject,
-    joinElementIds,
     kebabCase,
-    setAttribute,
 } from 'ag-charts-core';
 import type { AgChartAllThemeParams } from 'ag-charts-types';
 
@@ -187,6 +185,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     readonly anchorName = `--${createId(this)}`;
 
     private readonly rootElements: Record<DOMElementClass, LiveDOMElement>;
+    readonly root: ChartRootWidget;
     private readonly styles = new Map<string, string>();
     private readonly element: HTMLElement;
     private pendingContainer?: HTMLElement = undefined;
@@ -259,6 +258,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.element.style.cursor = 'default';
         this.elementProxy = new DOMElementProxy(this.element, { deferredMode: this.deferredMode });
         this.rootElements = this.initRootElements();
+        this.root = this.initRootWidget();
 
         this.rootElements['canvas'].element.style.setProperty('anchor-name', this.anchorName);
         this.element.addEventListener('focusin', this.onFocusIn);
@@ -338,6 +338,21 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         return rootElements;
     }
 
+    private initRootWidget() {
+        const element = (domElementClass: DOMElementClass) => this.rootElements[domElementClass].element;
+        return new ChartRootWidget(
+            {
+                wrapper: this.element,
+                canvasContainer: element('canvas-container'),
+                canvasProxy: element('canvas-proxy'),
+                seriesAreaBounds: element('series-area-bounds'),
+                seriesArea: element('series-area'),
+                canvasOverlay: element('canvas-overlay'),
+            },
+            this
+        );
+    }
+
     // Must run before destroy(), which is queued behind any in-flight update: leftovers in the
     // container's flow displace the replacement chart's element.
     detachFromContainer() {
@@ -362,6 +377,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.releaseStylesheetChecks();
         this.releaseShadowStyles();
 
+        this.root.destroy();
         for (const el of Object.values(this.rootElements)) {
             for (const c of el.children.values()) {
                 // A transferred canvas may already belong to the replacement chart, so only remove
@@ -697,14 +713,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         return `${prefix}${componentPart}-${kebabCase(key)}${modifierPart}`;
     }
 
-    updateCanvasLabel(ariaLabel: string) {
-        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-label', ariaLabel);
-    }
-
-    updateCanvasDescription(describedBy: readonly ElementID[]) {
-        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-describedby', joinElementIds(describedBy));
-    }
-
     private readonly onFocusIn = ({ target }: FocusEvent) => {
         if (isNode(target) && !this.rootElements['series-area-bounds'].element.contains(target)) {
             this.eventsHub.emit('dom:series-blurred', null);
@@ -876,21 +884,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
             current = current.parentNode as HTMLElement;
         }
-    }
-
-    getParent(domElementClass: DOMElementClass): HTMLElement {
-        return this.rootElements[domElementClass].element;
-    }
-
-    getChildBoundingClientRect(type: DOMElementClass) {
-        const { children } = this.rootElements[type];
-
-        const childRects: BBox[] = [];
-        for (const child of children.values()) {
-            childRects.push(BBox.fromObject(child.getBoundingClientRect()));
-        }
-
-        return BBox.merge(childRects);
     }
 
     isManagedChildDOMElement(el: HTMLElement, domElementClass: DOMElementClass, id: string) {

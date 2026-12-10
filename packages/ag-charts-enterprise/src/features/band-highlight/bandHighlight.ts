@@ -81,7 +81,10 @@ export class BandHighlight extends AbstractModuleInstance {
         this.hideBand();
 
         const {
-            widgets: { seriesBoundsWidget, seriesDragInterpreter },
+            widgets: {
+                seriesBoundsWidget,
+                seriesWidget: { dragInterpreter: seriesDragInterpreter },
+            },
             animationManager,
             eventsHub,
         } = ctx;

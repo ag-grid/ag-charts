@@ -11,6 +11,7 @@ import {
     flushManager,
     getManagerElement,
     getManagerSizeMonitor,
+    getRootElement,
     hasDeferredProxy,
     stubScrollableOverflow,
     zeroPaddingComputedStyle,
@@ -116,9 +117,9 @@ describe('DOMManager', () => {
             doc.body.append(container);
 
             const dm = new DOMManager(eventsHub, '416d1178', doc, container, undefined, undefined, 'minimal');
-            const seriesArea = dm.getParent('series-area');
+            const seriesArea = getRootElement(dm, 'series-area');
 
-            expect(dm.getParent('series-area-bounds')).toBe(seriesArea);
+            expect(getRootElement(dm, 'series-area-bounds')).toBe(seriesArea);
             expect(container.contains(seriesArea)).toBe(true);
         });
     });
@@ -184,7 +185,7 @@ describe('DOMManager', () => {
 
             dm.updateCSSVariableWatchers(['var(--my-color)']);
 
-            const sensor = dm.getParent('style-sensors').firstElementChild as HTMLElement | null;
+            const sensor = getRootElement(dm, 'style-sensors').firstElementChild as HTMLElement | null;
             expect(sensor).not.toBeNull();
             expect(sensor!.style.getPropertyValue('transition')).toBe('color 1ms');
             expect(sensor!.style.getPropertyPriority('transition')).toBe('important');
@@ -266,7 +267,7 @@ describe('DOMManager', () => {
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
                 dm.updateCSSVariableWatchers(['var(--my-color)']);
 
-                expect(countRefreshes(() => transitionEnd(dm.getParent('canvas')))).toBe(0);
+                expect(countRefreshes(() => transitionEnd(getRootElement(dm, 'canvas')))).toBe(0);
             });
 
             it("keeps the watchers in the chart's sensor container, out of the shadow root's layout", () => {
@@ -429,7 +430,7 @@ describe('DOMManager', () => {
                 oldDm.destroy();
                 await vi.runAllTimersAsync();
                 expect(wrappers(container)).toHaveLength(1);
-                expect(newDm.getParent('canvas').closest('.ag-charts-wrapper')).toBe(wrappers(container)[0]);
+                expect(getRootElement(newDm, 'canvas').closest('.ag-charts-wrapper')).toBe(wrappers(container)[0]);
             });
         });
 
@@ -613,7 +614,7 @@ describe('DOMManager', () => {
             const fireResize = captureResizeCallback();
             const container = doc.createElement('div');
             const inserted = trackInsertedStyles(container);
-            const visibility = () => dm.getParent('canvas-center').style.visibility;
+            const visibility = () => getRootElement(dm, 'canvas-center').style.visibility;
 
             const dm = createMinimal(container);
             expect(inserted()).toBe(0);
@@ -740,7 +741,7 @@ describe('DOMManager', () => {
             doc.body.append(container);
             const dm = new DOMManager(eventsHub, undefined, doc, container);
 
-            const canvasEl = dm.getParent('canvas');
+            const canvasEl = getRootElement(dm, 'canvas');
             const spy = vi.spyOn(canvasEl, 'getBoundingClientRect');
 
             // First call populates cache
@@ -781,7 +782,7 @@ describe('DOMManager', () => {
             doc.body.append(container);
             const dm = new DOMManager(eventsHub, undefined, doc, container);
 
-            const canvasEl = dm.getParent('canvas');
+            const canvasEl = getRootElement(dm, 'canvas');
             // Populate cache first
             dm.getBoundingClientRect();
 
@@ -803,7 +804,7 @@ describe('DOMManager', () => {
             doc.body.append(container);
             const dm = new DOMManager(eventsHub, undefined, doc, container);
 
-            const canvasEl = dm.getParent('canvas');
+            const canvasEl = getRootElement(dm, 'canvas');
             const chartEl = canvasEl.closest('.ag-charts-wrapper') as HTMLElement;
             expect(chartEl).not.toBeNull();
 
@@ -1020,7 +1021,7 @@ describe('DOMManager', () => {
         it('returns the canvas rect clipped to the scrollable ancestor', () => {
             const container = buildScrollableContainer(scrollableRect);
             const dm = new DOMManager(eventsHub, undefined, doc, container);
-            vi.spyOn(dm.getParent('canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
+            vi.spyOn(getRootElement(dm, 'canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
 
             const rect = dm.getVisibleChartRect();
             expect(rect).not.toBeNull();
@@ -1036,7 +1037,7 @@ describe('DOMManager', () => {
                 stubScrollableOverflow(inner);
                 vi.spyOn(inner, 'getBoundingClientRect').mockReturnValue(scrollableRect);
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
-                vi.spyOn(dm.getParent('canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
+                vi.spyOn(getRootElement(dm, 'canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
 
                 const rect = dm.getVisibleChartRect();
                 expect(rect).not.toBeNull();
@@ -1058,7 +1059,7 @@ describe('DOMManager', () => {
                 Object.defineProperty(shadow, 'fullscreenElement', { value: inner, configurable: true });
                 vi.spyOn(inner, 'getBoundingClientRect').mockReturnValue(scrollableRect);
                 const dm = new DOMManager(eventsHub, undefined, doc, container);
-                vi.spyOn(dm.getParent('canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
+                vi.spyOn(getRootElement(dm, 'canvas'), 'getBoundingClientRect').mockReturnValue(canvasRect);
 
                 const rect = dm.getVisibleChartRect();
                 expect(rect).not.toBeNull();
@@ -1072,7 +1073,7 @@ describe('DOMManager', () => {
         it('caches the result and re-computes after a scroll invalidation', () => {
             const container = buildScrollableContainer(scrollableRect);
             const dm = new DOMManager(eventsHub, undefined, doc, container);
-            const canvasEl = dm.getParent('canvas');
+            const canvasEl = getRootElement(dm, 'canvas');
             vi.spyOn(canvasEl, 'getBoundingClientRect').mockReturnValue(canvasRect);
 
             const rect1 = dm.getVisibleChartRect();
@@ -1108,7 +1109,7 @@ describe('DOMManager', () => {
 
             moveTo(dm, shadowContainer);
 
-            expect(shadowContainer.contains(dm.getParent('canvas'))).toBe(true);
+            expect(shadowContainer.contains(getRootElement(dm, 'canvas'))).toBe(true);
             expect(shadow.querySelector(styleSelector)).not.toBeNull();
             expect(shadow.querySelector('style[data-ag-charts="ag-charts-community"]')).not.toBeNull();
             // The head styles are shared with other charts on the page, so they stay.
@@ -1125,7 +1126,7 @@ describe('DOMManager', () => {
             const lightContainer = newLightContainer();
             moveTo(dm, lightContainer);
 
-            expect(lightContainer.contains(dm.getParent('canvas'))).toBe(true);
+            expect(lightContainer.contains(getRootElement(dm, 'canvas'))).toBe(true);
             expect(shadow.querySelector(styleSelector)).toBeNull();
             expect(shadow.querySelector('style[data-ag-charts]')).toBeNull();
             // The wrapper moves with its styles element, so stale shadow styles must not travel with it.
@@ -1160,12 +1161,12 @@ describe('DOMManager', () => {
 
             dm.setContainer(shadowContainer);
             // Not applied until the flush.
-            expect(shadowContainer.contains(dm.getParent('canvas'))).toBe(false);
+            expect(shadowContainer.contains(getRootElement(dm, 'canvas'))).toBe(false);
 
             dm.setDeferring(false);
             await vi.runAllTimersAsync();
 
-            expect(shadowContainer.contains(dm.getParent('canvas'))).toBe(true);
+            expect(shadowContainer.contains(getRootElement(dm, 'canvas'))).toBe(true);
             expect(shadow.querySelector(styleSelector)).not.toBeNull();
         });
 
@@ -1235,8 +1236,8 @@ describe('DOMManager', () => {
 
             // The sensor travels with the chart, so the move must not add a second one for the same expression.
             expect(shadow.querySelectorAll('[data-css-color]')).toHaveLength(1);
-            expect(dm.getParent('style-sensors').children).toHaveLength(1);
-            expect(countRefreshes(() => transitionEnd(dm.getParent('style-sensors').children[0]))).toBe(1);
+            expect(getRootElement(dm, 'style-sensors').children).toHaveLength(1);
+            expect(countRefreshes(() => transitionEnd(getRootElement(dm, 'style-sensors').children[0]))).toBe(1);
         });
 
         it('keeps a single CSS-variable watcher through a round trip from the light DOM to a shadow root and back', () => {
@@ -1251,7 +1252,7 @@ describe('DOMManager', () => {
 
             expect(shadow.querySelectorAll('[data-css-color]')).toHaveLength(0);
             expect(lightContainer.querySelectorAll('[data-css-color]')).toHaveLength(1);
-            expect(dm.getParent('style-sensors').children).toHaveLength(1);
+            expect(getRootElement(dm, 'style-sensors').children).toHaveLength(1);
         });
 
         it('keeps a single CSS-variable watcher when moving to the light DOM', () => {
@@ -1456,7 +1457,7 @@ describe('DOMManager', () => {
             dm.setDeferring(true); // simulate being inside performUpdate()
             proxy.setProperty('left', '10px');
 
-            const childEl = dm.getParent('canvas-overlay').querySelector('div');
+            const childEl = getRootElement(dm, 'canvas-overlay').querySelector('div');
             expect(childEl!.style.getPropertyValue('left')).toBe('');
         });
 
@@ -1474,7 +1475,7 @@ describe('DOMManager', () => {
             vi.runAllTimers();
             vi.useRealTimers();
 
-            const childEl = dm.getParent('canvas-overlay').querySelector('div');
+            const childEl = getRootElement(dm, 'canvas-overlay').querySelector('div');
             expect(childEl!.style.getPropertyValue('left')).toBe('10px');
         });
 
@@ -1567,7 +1568,7 @@ describe('DOMManager', () => {
 
     describe('canvas-center sizing at fractional DPR', () => {
         const centerSize = (dm: DOMManager) => {
-            const center = dm.getParent('canvas-center').style;
+            const center = getRootElement(dm, 'canvas-center').style;
             return { width: center.width, height: center.height };
         };
 
@@ -1594,7 +1595,7 @@ describe('DOMManager', () => {
             for (const reported of [99.9, 99.4, 99.7, 99.2, 99.8]) {
                 dm.containerSize = { width: 200, height: reported, pixelRatio: 1.1 };
                 applyContainerSize(dm);
-                heights.push(dm.getParent('canvas-center').style.height);
+                heights.push(getRootElement(dm, 'canvas-center').style.height);
             }
 
             expect(new Set(heights)).toEqual(new Set(['99px']));

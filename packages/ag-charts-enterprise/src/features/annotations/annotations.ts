@@ -609,7 +609,8 @@ export class Annotations extends AbstractModuleInstance {
 
     private setupListeners() {
         const { ctx, optionsToolbar, settingsDialog, toolbar } = this;
-        const { seriesWidget, seriesDragInterpreter, chartWidget } = ctx.widgets;
+        const { seriesWidget, chartWidget } = ctx.widgets;
+        const seriesDragInterpreter = seriesWidget.dragInterpreter;
 
         if (seriesDragInterpreter) {
             this.cleanup.register(

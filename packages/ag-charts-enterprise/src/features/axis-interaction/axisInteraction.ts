@@ -95,12 +95,13 @@ export class AxisInteraction extends AbstractModuleInstance {
     constructor(readonly ctx: DynamicContext<ChartRegistry>) {
         super();
 
-        if (ctx.widgets.seriesDragInterpreter) {
+        const seriesDragInterpreter = ctx.widgets.seriesWidget.dragInterpreter;
+        if (seriesDragInterpreter) {
             this.cleanup.register(
-                ctx.widgets.seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-end', (event) => this.onSeriesAreaDragEnd(event))
+                seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
+                seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
+                seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
+                seriesDragInterpreter.events.on('drag-end', (event) => this.onSeriesAreaDragEnd(event))
             );
         }
         this.cleanup.register(
@@ -578,7 +579,7 @@ export class AxisInteraction extends AbstractModuleInstance {
     }
 
     private createAxisInteraction(axisId: AxisID, direction: ChartAxisDirection): ProxyAxis {
-        const div = this.ctx.widgets.acquireAxisWidget(axisId);
+        const div = this.ctx.widgets.chartWidget.acquireAxisWidget(axisId);
         const dragInterpretation = div.acquireInteractions().dragInterpreter.events;
 
         dragInterpretation.on('drag-start', (event) => {

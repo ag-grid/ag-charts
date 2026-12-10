@@ -121,9 +121,9 @@ export class DataSelection extends AbstractModuleInstance implements _ModuleSupp
                 );
             }),
             ctx.eventsHub.on('series-area:click', (ev) => this.onSeriesAreaClick(ev)),
-            ctx.widgets.seriesDragInterpreter?.events.on('drag-start', (ev) => this.onSeriesAreaDragStart(ev)),
-            ctx.widgets.seriesDragInterpreter?.events.on('drag-move', (ev) => this.onSeriesAreaDragMove(ev)),
-            ctx.widgets.seriesDragInterpreter?.events.on('drag-end', (ev) => this.onSeriesAreaDragEnd(ev)),
+            ctx.widgets.seriesWidget.dragInterpreter?.events.on('drag-start', (ev) => this.onSeriesAreaDragStart(ev)),
+            ctx.widgets.seriesWidget.dragInterpreter?.events.on('drag-move', (ev) => this.onSeriesAreaDragMove(ev)),
+            ctx.widgets.seriesWidget.dragInterpreter?.events.on('drag-end', (ev) => this.onSeriesAreaDragEnd(ev)),
             ctx.widgets.seriesWidget.addListener('keydown', (ev) => this.onKeyDown(ev)),
             ctx.widgets.seriesWidget.addListener('keyup', (ev) => this.onKeyUp(ev))
         );

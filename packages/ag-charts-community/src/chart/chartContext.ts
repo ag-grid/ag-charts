@@ -36,7 +36,6 @@ import { CollapsedManager } from './interaction/collapsedManager';
 import { HighlightManager } from './interaction/highlightManager';
 import { InteractionManager } from './interaction/interactionManager';
 import { TooltipManager } from './interaction/tooltipManager';
-import { WidgetSet } from './interaction/widgetSet';
 import { ZoomManager } from './interaction/zoomManager';
 import { LabelManager } from './layout/labelManager';
 import { LayoutManager } from './layout/layoutManager';
@@ -115,7 +114,9 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .constant('domManager', domManager)
         // Scene lifecycle is managed by `Chart.destroy()` — it may strip-without-destroy
         // when transferable resources are preserved across chart-type switches.
-        .ref('scene', scene);
+        .ref('scene', scene)
+        // DOMManager owns the widget tree and destroys it.
+        .ref('widgets', domManager.root);
 
     ctx.service('validations', (c) => new ChartValidations(c))
         .service('callbackCache', (c) => new CallbackCache(c.logger))
@@ -126,7 +127,6 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .service('interactionManager', () => new InteractionManager())
         .service('optionsGraphService', (c) => new OptionsGraphService(c.logger))
         .service('chartTypeOriginator', (c) => new ChartTypeOriginator(chart, c.logger))
-        .service('widgets', (c) => new WidgetSet(c, { withDragInterpretation: vars.withDragInterpretation }))
         .service('axisManager', (c) => new AxisManager(c.eventsHub, vars.root))
         .service('highlightManager', (c) => new HighlightManager(c))
         .service('layoutManager', (c) => new LayoutManager(c.eventsHub))
@@ -143,6 +143,10 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .service('tooltipManager', (c) => new TooltipManager(c.eventsHub, c.localeManager, c.domManager, chart.tooltip))
         .service('dataService', (c) => new DataService<any>(c.eventsHub, chart, c.animationManager, c.logger))
         .service('zoomManager', (c) => new ZoomManager(c));
+
+    if (vars.withDragInterpretation) {
+        domManager.root.enableDragInterpretation();
+    }
 
     // Built eagerly: it attaches its scene nodes and listeners on construction.
     ctx.constant('seriesArea', new SeriesArea(ctx));
