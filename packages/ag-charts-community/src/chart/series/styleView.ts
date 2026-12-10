@@ -1,4 +1,4 @@
-import { type PlainObject, mergeDefaults } from 'ag-charts-core';
+import { type Callback, type PlainObject, mergeDefaults } from 'ag-charts-core';
 
 import type { OptionsGraphService } from '../optionsGraphService';
 import {
@@ -10,21 +10,30 @@ import {
 } from './seriesProperties';
 import { HighlightState, SelectionState } from './seriesTypes';
 
-/** The state buckets a {@link StyleView} layers over a series' own style. */
+/** The options a {@link StyleView} reads from a series. */
 export interface StyleViewOptions {
     readonly highlight?: { readonly [K in HighlightStyleOptionKey]?: object };
     readonly selection?: { readonly [K in SelectionStyleOptionKey]?: object };
+    readonly styler?: Callback;
 }
 
 /** The series a {@link StyleView} styles. */
 export interface StyleViewSource<TStyle extends PlainObject> {
     readonly options: StyleViewOptions;
-    /** The series' own style in a state, with its `styler` result applied. */
-    seriesStyle(
+    /** Where the series options sit in the options graph. */
+    readonly optionsPath: string[];
+    /** The keys of the series' own style, read from its `styler` result, else from its options. */
+    readonly styleKeys: ReadonlyArray<keyof TStyle & string>;
+    /** Values under the series' own style that its options do not hold. */
+    readonly styleDefaults?: Partial<TStyle>;
+    stylerParams(
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): TStyle;
+    ): object;
+    cachedCallWithContext(fn: Callback, params: object): unknown;
+    callWithContext(fn: Callback, params: object): unknown;
+    cachedDatumCallback<T>(id: unknown, fn: () => T): T | undefined;
 }
 
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
@@ -36,9 +45,10 @@ function selectionSlot(state: SelectionState | undefined): number {
 }
 
 /**
- * The style of an item in each state, before any item styler result, layered by the one precedence rule every
- * series shares: selection, then highlight, then the series' own style. Each state resolves once and is shared by
- * every item drawn in it, until the series options change or the options graph says callback results are stale.
+ * The style of an item in each state, layered by the one precedence rule every series shares: the item styler's
+ * result, then selection, then highlight, then the series' own style with its `styler` result. Each state resolves
+ * once and is shared by every item drawn in it without an item styler result, until the series options change or the
+ * options graph says callback results are stale.
  */
 export class StyleView<TStyle extends PlainObject> {
     private styles: Array<TStyle | undefined> = new Array(HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_SLOTS);
@@ -85,7 +95,45 @@ export class StyleView<TStyle extends PlainObject> {
         return mergeDefaults<TStyle>(
             selectionStyle as TStyle | undefined,
             getHighlightStyle(options.highlight, highlightState) as TStyle,
-            this.source.seriesStyle(highlightState, selectionState, candidateState)
+            this.seriesStyle(highlightState, selectionState, candidateState)
         );
+    }
+
+    /** The series' own style in a state; with `applyStyler`, its `styler` result resolved over its options. */
+    seriesStyle(
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        applyStyler = true
+    ): TStyle {
+        const { options, styleKeys, styleDefaults } = this.source;
+        const styled = applyStyler ? this.resolveStyler(highlightState, selectionState, candidateState) : undefined;
+        const style: PlainObject = { ...styleDefaults };
+        for (const key of styleKeys) {
+            style[key] = styled?.[key] ?? (options as PlainObject)[key];
+        }
+        return style as TStyle;
+    }
+
+    /** `style` under the result of `itemStyler` for one item, which resolves over the series options once per item. */
+    item(itemStyler: Callback, itemId: unknown, style: TStyle, params: () => object): TStyle {
+        const { graph, source } = this;
+        const overrides = source.cachedDatumCallback(itemId, () =>
+            graph.resolvePartial(source.optionsPath, source.callWithContext(itemStyler, params()) as PlainObject)
+        );
+        return overrides ? (mergeDefaults(overrides, style) as TStyle) : style;
+    }
+
+    private resolveStyler(
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): PlainObject | undefined {
+        const { source } = this;
+        const { styler } = source.options;
+        if (styler == null) return;
+        const params = source.stylerParams(highlightState, selectionState, candidateState);
+        const result = source.cachedCallWithContext(styler, params) as PlainObject | undefined;
+        return this.graph.resolvePartial(source.optionsPath, result ?? {}, { pick: false });
     }
 }

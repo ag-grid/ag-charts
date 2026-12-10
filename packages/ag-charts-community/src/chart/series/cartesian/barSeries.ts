@@ -363,6 +363,17 @@ interface BarSeriesTypes {
 
 type BarAnimationData = AbstractBarSeriesAnimationData<BarSeriesTypes>;
 
+const BAR_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
+
 export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     static override readonly className = 'BarSeries';
     static readonly type = 'bar' as const;
@@ -1883,39 +1894,13 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): Required<NormalisedBarSeriesStyle> & { opacity: number } {
-        const {
-            cornerRadius,
-            fill,
-            fillOpacity,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            styler,
-        } = this.options;
-        let stylerResult: NormalisedBarSeriesStyle = {};
-        if (!ignoreStylerCallback && styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) ?? {};
-        }
-        return {
-            cornerRadius: stylerResult.cornerRadius ?? cornerRadius,
-            fill: stylerResult.fill ?? fill,
-            fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
-            lineDash: stylerResult.lineDash ?? lineDash,
-            lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
-            opacity: 1,
-            stroke: stylerResult.stroke ?? stroke,
-            strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
-            strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-        };
+    ) {
+        return this.styleView.seriesStyle(
+            highlightState ?? HighlightState.None,
+            selectionState,
+            candidateState,
+            !ignoreStylerCallback
+        );
     }
 
     private getItemStyle(
@@ -1953,28 +1938,14 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
         if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
             const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-
-            const overrides = this.cachedDatumCallback(
-                createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        dataModel,
-                        processedData,
-                        datumIndex,
-                        xValue,
-                        isHighlight,
-                        style
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
+            const itemId = createDatumId(
+                this.getDatumId({ xValue, phantom: false }),
+                isHighlight ? 'highlight' : 'node'
             );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+            const stateStyle = style;
+            style = this.styleView.item(itemStyler, itemId, stateStyle, () =>
+                this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, stateStyle)
+            );
         }
 
         return style;
@@ -1988,8 +1959,16 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             get options() {
                 return series.options;
             },
-            seriesStyle: (highlightState, selectionState, candidateState) =>
-                series.getStyle(false, highlightState, selectionState, candidateState),
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: BAR_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
+            callWithContext: (fn, params) => series.callWithContext(fn, params),
+            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
         });
     }
 
