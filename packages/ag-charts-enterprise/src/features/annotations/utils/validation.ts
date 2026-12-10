@@ -46,5 +46,5 @@ function validateDatumPointDirection(d: any, context: AnnotationAxisContext) {
     if (domain != null && value != null && context.continuous) {
         return value >= domain[0] && value <= domain.at(-1);
     }
-    return true; // domain.includes(value); // TODO: does not work with dates
+    return true;
 }

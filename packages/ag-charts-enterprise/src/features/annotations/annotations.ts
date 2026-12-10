@@ -741,10 +741,7 @@ export class Annotations extends AbstractModuleInstance {
             valueProperty(opts.volumeKey, 'number', { id: 'volume' }),
         ];
 
-        // TODO: While the below should hold true, we instead need to clone the data array to ensure it is a separate
-        // data model and we don't have missing props of `date` and `volume`.
-        // Request a data model with no extra props, we expect the required keys of `date` and `volume` will already
-        // be provided by the series, so we can skip duplicate processing.
+        // Request a data model separate from the series', so the `date` and `volume` props are always present.
         const dataSet = DataSet.wrap(opts.data as any[], this.ctx.logger) ?? DataSet.empty(this.ctx.logger);
         const { dataModel, processedData } = await dataController.request('annotations', dataSet, {
             props,

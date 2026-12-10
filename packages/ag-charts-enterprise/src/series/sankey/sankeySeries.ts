@@ -71,11 +71,12 @@ interface SankeyLinkDatum extends FlowProportionLinkDatum<SankeyNodeDatum, Sanke
 }
 
 type SankeyDatum = SankeyLinkDatum | SankeyNodeDatum;
+type SankeyTextAlign = 'left' | 'right' | 'center';
 
 interface SankeyNodeLabelDatum {
     x: number;
     y: number;
-    textAlign: 'left' | 'right' | 'center';
+    textAlign: SankeyTextAlign;
     text: string;
     fontSize?: number;
     hidden: boolean;
@@ -730,7 +731,7 @@ export class SankeySeries extends FlowProportionSeries<
         nodeGraph: Map<string, EnhancedNodeGraphEntry>,
         node: SankeyNodeDatum,
         x: number,
-        textAlign: 'left' | 'right' | 'center',
+        textAlign: SankeyTextAlign,
         top: number,
         bottom: number
     ) {
@@ -914,7 +915,7 @@ export class SankeySeries extends FlowProportionSeries<
         } = this.options;
 
         let x = node.x + node.width + labelSpacing;
-        let textAlign: 'left' | 'right' | 'center' = 'left';
+        let textAlign: SankeyTextAlign = 'left';
 
         let placement = labelPlacement;
 

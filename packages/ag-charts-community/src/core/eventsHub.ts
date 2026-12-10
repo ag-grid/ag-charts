@@ -435,7 +435,7 @@ export type ZoomEventSourceDetail =
     | `navigatorDOM`
     | `navigator`
     | `onDataChange-reset`
-    | `unspecified` // FIXME(AG-16412): remove this
+    | `unspecified` // Auto-update after layout; the cause of the viewport change is unknown
     | `zoom-axis-dblclick`
     | `zoom-axis-drag`
     | `zoom-axis-wheel`
