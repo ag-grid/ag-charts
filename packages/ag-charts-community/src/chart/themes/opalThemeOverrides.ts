@@ -157,7 +157,7 @@ const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SI
 const STROKE = { strokeWidth: 1 };
 
 const BACKGROUND_STROKE: Operation = { $ref: 'chartBackgroundColor' };
-export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
+const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
 const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
 const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 

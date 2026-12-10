@@ -59,7 +59,7 @@ import { NiceMode, type TickDatum } from './axisUtil';
 
 export type AnyTimeInterval = AgTimeInterval | AgTimeIntervalUnit;
 
-export interface AxisIntervalOptions<S> {
+interface AxisIntervalOptions<S> {
     step?: TickInterval<S>;
     values?: any[];
     minSpacing?: number;

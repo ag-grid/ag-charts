@@ -10,7 +10,7 @@ import {
 import type { AgChartLabelCollisionOptions, PaddingOptions } from 'ag-charts-types';
 
 /** The options of a label fitted to the item it sits in: a heatmap cell, treemap tile or sunburst sector. */
-export interface AutoSizedLabel extends LabelFitOptions, FontOptions {
+interface AutoSizedLabel extends LabelFitOptions, FontOptions {
     readonly collision?: AgChartLabelCollisionOptions;
 }
 

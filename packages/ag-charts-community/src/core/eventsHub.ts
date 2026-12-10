@@ -125,7 +125,7 @@ export interface SeriesAreaContextMenuEvent extends Readonly<CanvasPoint> {
     readonly primaryRegions: AgContextMenuItemShowOn[];
 }
 
-export interface DataModelSeriesDiff {
+interface DataModelSeriesDiff {
     readonly changed: boolean;
     readonly added: Set<string>;
     readonly updated: Set<string>;
@@ -393,7 +393,7 @@ export interface ZoomMementoRange {
     end?: AgStateValueType | AgStateGroupingValueType;
 }
 
-export interface ZoomMementoRatio {
+interface ZoomMementoRatio {
     start?: number;
     end?: number;
 }
@@ -478,7 +478,7 @@ export interface ZoomPanStartEvent {
     readonly callerId: string;
 }
 
-export interface ZoomInteractionRequestAxisWheelEvent {
+interface ZoomInteractionRequestAxisWheelEvent {
     readonly event: WheelWidgetEvent;
     readonly direction: ChartAxisDirection;
 }
@@ -491,7 +491,7 @@ export interface ZoomInteractionWheelEvent {
     readonly uncapped: () => void;
 }
 
-export interface ZoomInteractionAxisDragEvent<T extends 'drag-start' | 'drag-move' | 'drag-end'> {
+interface ZoomInteractionAxisDragEvent<T extends 'drag-start' | 'drag-move' | 'drag-end'> {
     readonly event: DragWidgetEvent<T>;
     readonly axisId: AxisID;
     readonly direction: ChartAxisDirection;
@@ -509,7 +509,7 @@ export interface ZoomInteractionAxisWheelEvent extends ZoomInteractionWheelEvent
     direction: ChartAxisDirection;
 }
 
-export interface UpdateRequestEvent {
+interface UpdateRequestEvent {
     readonly type?: ChartUpdateType;
     readonly opts?: UpdateOpts;
 }

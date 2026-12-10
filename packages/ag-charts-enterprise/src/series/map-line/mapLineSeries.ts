@@ -62,12 +62,12 @@ const {
     valueProperty,
 } = _ModuleSupport;
 
-export interface MapLineNodeLabelDatum extends PointLabelDatum {
+interface MapLineNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly idValue: string;
 }
 
-export interface MapLineNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface MapLineNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly idValue: string;
     readonly labelValue: string | undefined;
     readonly colorValue: number | undefined;

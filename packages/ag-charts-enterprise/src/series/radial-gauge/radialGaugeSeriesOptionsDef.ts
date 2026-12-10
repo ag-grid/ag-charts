@@ -38,7 +38,7 @@ import {
 
 import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
 
-export const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
+const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
     value: required(numericValue),
     text: string,
     shape: or(
@@ -69,7 +69,7 @@ export const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
     ...lineDashOptionsDef,
 };
 
-export const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOptions> = {
+const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
     outerRadius: positiveNumber,
     innerRadius: positiveNumber,

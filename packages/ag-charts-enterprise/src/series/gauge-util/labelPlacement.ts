@@ -216,7 +216,7 @@ function targetLabelBox(label: TextBoxingProperties, targetLabel: TextBoxingProp
 }
 
 /** A target label fitted to its options; `text` is undefined when the label is not drawn. */
-export interface GaugeTargetLabelLayout {
+interface GaugeTargetLabelLayout {
     text: NormalisedTextOrSegments | undefined;
     fontSize: number;
     fontFamily: string;

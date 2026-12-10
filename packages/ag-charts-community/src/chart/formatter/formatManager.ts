@@ -21,7 +21,7 @@ import {
     type TextValue,
 } from 'ag-charts-types';
 
-export type GlobalContextlessFormatterParams =
+type GlobalContextlessFormatterParams =
     | Omit<NumberFormatterParams<any, any>, 'context'>
     | Omit<DateFormatterParams<any, any>, 'context'>
     | Omit<CategoryFormatterParams<any, any>, 'context'>;

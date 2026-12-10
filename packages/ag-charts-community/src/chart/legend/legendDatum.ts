@@ -39,7 +39,7 @@ export type ChartLegendDatum<T extends ChartLegendType> = T extends 'category'
       ? GradientLegendDatum
       : never;
 
-export interface BaseChartLegendDatum {
+interface BaseChartLegendDatum {
     legendType: ChartLegendType;
     seriesId: string;
     enabled: boolean;
