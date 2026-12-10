@@ -7,6 +7,7 @@ type FocusWidgetEventType = 'blur' | 'focus';
 type KeyboardWidgetEventType = 'keyup' | 'keydown';
 type MouseWidgetEventType =
     'contextmenu' | 'click' | 'dblclick' | 'mousedown' | 'mouseenter' | 'mousemove' | 'mouseleave';
+type PointerWidgetEventType = 'pointerdown';
 type TouchWidgetEventType = 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel';
 type DragWidgetEventType = 'drag-start' | 'drag-move' | 'drag-end';
 type WidgetEventType =
@@ -17,6 +18,7 @@ type WidgetEventType =
     | FocusWidgetEventType
     | KeyboardWidgetEventType
     | MouseWidgetEventType
+    | PointerWidgetEventType
     | TouchWidgetEventType
     | DragWidgetEventType
     | (CollapseWidgetEvent | ExpandControlledWidgetEvent | ExpandWidgetEvent)['type'];
@@ -26,6 +28,7 @@ true satisfies AreExact<WidgetEventType, WidgetMetaKeys>;
 true satisfies AreExact<FocusWidgetEventType, DerivedKeysForWidgetEvent<FocusWidgetEvent>>;
 true satisfies AreExact<KeyboardWidgetEventType, DerivedKeysForWidgetEvent<KeyboardWidgetEvent>>;
 true satisfies AreExact<MouseWidgetEventType, DerivedKeysForWidgetEvent<MouseWidgetEvent>>;
+true satisfies AreExact<PointerWidgetEventType, DerivedKeysForWidgetEvent<PointerWidgetEvent>>;
 true satisfies AreExact<TouchWidgetEventType, DerivedKeysForWidgetEvent<TouchWidgetEvent>>;
 true satisfies AreExact<DragWidgetEventType, DerivedKeysForWidgetEvent<DragWidgetEvent>>;
 
@@ -57,6 +60,11 @@ export type KeyboardSyntheticWidgetEvent<T extends 'click'> = {
     readonly type: T;
     readonly device: 'keyboard';
     readonly sourceEvent: KeyboardEvent;
+};
+
+export type PointerWidgetEvent<T extends PointerWidgetEventType = PointerWidgetEventType> = {
+    readonly type: T;
+    readonly sourceEvent: PointerEvent;
 };
 
 export type TouchWidgetEvent<T extends TouchWidgetEventType = TouchWidgetEventType> = {
@@ -252,6 +260,14 @@ const WIDGET_META = {
         },
     },
 
+    // PointerEvent
+    pointerdown: {
+        isNative: true,
+        allocator(sourceEvent: PointerEvent, _target: WidgetTarget): PointerWidgetEvent<'pointerdown'> {
+            return { type: 'pointerdown', sourceEvent };
+        },
+    },
+
     // WheelEvent
     wheel: {
         isNative: true,
@@ -331,6 +347,7 @@ const WIDGET_META = {
                   | ((sourceEvent: FocusEvent, target: WidgetTarget) => FocusWidgetEvent)
                   | ((sourceEvent: KeyboardEvent, target: WidgetTarget) => KeyboardWidgetEvent)
                   | ((sourceEvent: MouseEvent, target: WidgetTarget) => MouseWidgetEvent)
+                  | ((sourceEvent: PointerEvent, target: WidgetTarget) => PointerWidgetEvent)
                   | ((sourceEvent: WheelEvent, target: WidgetTarget) => WheelWidgetEvent)
                   | ((sourceEvent: TouchEvent, target: WidgetTarget) => TouchWidgetEvent);
               readonly sythetics?: { readonly type: K };
