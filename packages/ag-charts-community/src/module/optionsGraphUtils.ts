@@ -2,6 +2,9 @@ import { type ModuleScope, type PlainObject, SKIP_JS_BUILTINS, isNumber, isObjec
 
 import type { PaletteType } from './coreModulesTypes';
 
+/** Where a resolved option was set explicitly; a theme default has none. */
+export type OptionSource = 'user' | 'override';
+
 export interface VertexInterface {}
 
 /** Override keys that style only the items whose `type` matches, ahead of the overrides shared by every item. */
@@ -46,7 +49,8 @@ export interface OptionsGraphInterface {
         overridesPathArrays?: Array<Array<string> | undefined>,
         edgeValue?: string,
         typeKeys?: OverrideTypeKeys,
-        userSource?: boolean
+        userSource?: boolean,
+        cloneSource?: 'default' | 'override'
     ): void;
     graftValue(
         target: VertexInterface,
@@ -56,6 +60,7 @@ export interface OptionsGraphInterface {
         edgeValue?: string,
         userSource?: boolean
     ): void;
+    getOptionSource(path: Array<string>): OptionSource | undefined;
     hasThemeOverride(path: Array<string>): boolean;
     hasUserOption(path: Array<string>): boolean;
     hasUserParam(name: string): boolean;

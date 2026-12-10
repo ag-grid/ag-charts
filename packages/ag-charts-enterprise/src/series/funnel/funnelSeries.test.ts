@@ -23,6 +23,7 @@ import {
     expectWarningsCalls,
     findAxis,
     getLegendItemNodes,
+    getResolvedAxisLabelOptions,
     getSeriesAt,
     getSeriesContextNodeData,
     getSeriesDataNodeGroup,
@@ -788,6 +789,48 @@ describe('FunnelSeries', () => {
             }
 
             await compare();
+        });
+    });
+
+    describe('stageLabel on the category axis', () => {
+        const stageLabelColor = async ({
+            stageLabel,
+            axisLabel,
+            theme,
+        }: {
+            stageLabel?: AgFunnelSeriesOptions['stageLabel'];
+            axisLabel?: { color: string };
+            theme?: AgChartOptions['theme'];
+        }) => {
+            chart = await createEnterpriseChart({
+                theme,
+                data: [
+                    { group: 'Qualify', value: 7910 },
+                    { group: 'Close', value: 4460 },
+                ],
+                axes: axisLabel
+                    ? ({ x: { type: 'number' }, y: { type: 'category', label: axisLabel } } as any)
+                    : undefined,
+                series: [{ type: 'funnel', stageKey: 'group', valueKey: 'value', stageLabel }],
+            });
+            return getResolvedAxisLabelOptions(chart, 'category').color;
+        };
+        const axisOverride = { axes: { category: { label: { color: 'blue' } } } };
+
+        it('should give a theme override of the axis label precedence over a themed stage label', async () => {
+            const theme = { overrides: { funnel: { ...axisOverride, series: { stageLabel: { color: 'red' } } } } };
+            expect(await stageLabelColor({ theme })).toBe('blue');
+        });
+
+        it('should give a user stage label precedence over a theme override of the axis label', async () => {
+            const theme = { overrides: { funnel: axisOverride } };
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, theme })).toBe('red');
+        });
+
+        it('should give a user axis label precedence over a user stage label', async () => {
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axisLabel: { color: 'green' } })).toBe(
+                'green'
+            );
         });
     });
 

@@ -182,15 +182,18 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             idKey,
             parentIdKey,
             node: {
-                image: { key: imageKey, _isUserKey: isUserImageKey },
-                title: { key: titleKey, _isUserKey: isUserTitleKey },
-                subtitle: { key: subtitleKey, _isUserKey: isUserSubtitleKey },
+                image: { key: imageKey },
+                title: { key: titleKey },
+                subtitle: { key: subtitleKey },
                 labels,
             },
         } = this.options;
 
         // A key left at its theme default is usually absent from the data, so only a configured key warns when missing.
-        const missingKeyOptions = (isUserKey?: boolean) => (isUserKey ? {} : { missingValue: undefined });
+        const missingKeyOptions = (part: 'image' | 'title' | 'subtitle') =>
+            this.ctx.optionsGraphService.isExplicitOption(['series', `${this.declarationOrder}`, 'node', part, 'key'])
+                ? {}
+                : { missingValue: undefined };
 
         const props = [
             keyProperty(idKey, undefined, { id: 'idValue' }),
@@ -198,17 +201,17 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             valueProperty(imageKey, undefined, {
                 id: 'imageValue',
                 allowNullKey: true,
-                ...missingKeyOptions(isUserImageKey),
+                ...missingKeyOptions('image'),
             }),
             valueProperty(titleKey, undefined, {
                 id: 'titleValue',
                 allowNullKey: true,
-                ...missingKeyOptions(isUserTitleKey),
+                ...missingKeyOptions('title'),
             }),
             valueProperty(subtitleKey, undefined, {
                 id: 'subtitleValue',
                 allowNullKey: true,
-                ...missingKeyOptions(isUserSubtitleKey),
+                ...missingKeyOptions('subtitle'),
             }),
         ];
 
