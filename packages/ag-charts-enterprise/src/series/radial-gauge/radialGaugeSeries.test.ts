@@ -139,6 +139,19 @@ describe('RadialGaugeSeries', () => {
         });
     });
 
+    describe('scale labels', () => {
+        it('removes scale labels closer than collision.threshold', async () => {
+            const options: AgRadialGaugeOptions = {
+                ...EXAMPLE_OPTIONS,
+                scale: { min: 0, max: 100, interval: { step: 5 }, label: { collision: { threshold: 40 } } },
+            };
+            prepareEnterpriseTestOptions(options);
+
+            chart = deproxy(AgCharts.createGauge(options));
+            await compare();
+        });
+    });
+
     describe('series labels', () => {
         it('should render two series labels', async () => {
             const options: AgRadialGaugeOptions = {

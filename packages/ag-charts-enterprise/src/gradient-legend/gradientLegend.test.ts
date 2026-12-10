@@ -182,6 +182,17 @@ describe('GradientLegend', () => {
             expect(wide.length).toBeLessThan(narrow.length);
         });
 
+        it('renders labels thinned by collision.threshold', async () => {
+            chart = await createEnterpriseChart({
+                ...EXAMPLE_OPTIONS,
+                gradientLegend: {
+                    gradient: { preferredLength: 200 },
+                    scale: { label: { collision: { threshold: 30 } }, interval: { step: 5, minSpacing: 1 } },
+                },
+            });
+            await compare();
+        });
+
         it('maps the deprecated minSpacing onto collision.threshold', async () => {
             const defaults = await scaleLabels({});
             const expected = await scaleLabels({ collision: { threshold: 30 } });
