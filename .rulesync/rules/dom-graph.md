@@ -78,5 +78,4 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 
 Not patterns to copy. Each is a candidate for the small step asked for above; remove an entry when it is fixed.
 
--   `annotationOptionsToolbar.ts` attaches a raw `pointerdown` listener because widget events have no `pointerdown`. Fix: add the event.
 -   DOMManager hands out raw containers, so `DOMManagerWidget.addChild()` does not attach to the DOM (`axisButton.ts`). Phase 3.
