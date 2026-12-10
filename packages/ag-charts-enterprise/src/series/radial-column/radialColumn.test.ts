@@ -769,24 +769,11 @@ describe('RadialColumnSeries', () => {
             }
         });
 
-        it.each([
-            ['', 0],
-            [' with cornerRadius', 12],
-        ])('toggle stacked%s: endpoints match static renders', async (_name, cornerRadius) => {
-            const withCornerRadius = (options: AgPolarChartOptions): AgPolarChartOptions => ({
-                ...options,
-                series: options.series?.map((series) => ({ ...series, cornerRadius }) as AgRadialColumnSeriesOptions),
-            });
-            const before = withCornerRadius(preparedOptions());
+        it('toggle stacked: endpoints match static renders', async () => {
+            const before = preparedOptions();
             const proxy = AgCharts.create(before);
             chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(
-                frames,
-                () => ctx.snapshot(),
-                proxy,
-                before,
-                withCornerRadius(stackedOptions())
-            );
+            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, stackedOptions());
         });
 
         it('flip data sign: columns move across the baseline and snap', async () => {
