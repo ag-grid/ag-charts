@@ -7,7 +7,7 @@ const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function readUint(value: string, start: number, length: number): number {
     let n = 0;
     for (let i = 0; i < length; i++) {
-        n = n * 10 + (value.charCodeAt(start + i) - 48);
+        n = n * 10 + (value.codePointAt(start + i)! - 48);
     }
     return n;
 }
