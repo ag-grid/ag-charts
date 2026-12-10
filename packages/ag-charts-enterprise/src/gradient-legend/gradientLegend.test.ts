@@ -148,11 +148,12 @@ describe('GradientLegend', () => {
     });
 
     describe('scale label collision', () => {
-        const scaleLabels = async (label: object) => {
+        const scaleLabels = async (label: object, position: AgChartLegendPosition = 'bottom') => {
             chart?.destroy();
             chart = await createEnterpriseChart({
                 ...EXAMPLE_OPTIONS,
                 gradientLegend: {
+                    position,
                     gradient: { preferredLength: 120 },
                     scale: { label, interval: { step: 2, minSpacing: 1 } },
                 },
@@ -163,13 +164,16 @@ describe('GradientLegend', () => {
             ).map((node) => node.text);
         };
 
-        it('removes colliding labels unless collision.alwaysShow is set', async () => {
-            const thinned = await scaleLabels({});
-            const all = await scaleLabels({ collision: { alwaysShow: true } });
+        it.each(['bottom', 'top-right', 'left'] as const)(
+            'removes colliding labels unless collision.alwaysShow is set at %s',
+            async (position) => {
+                const thinned = await scaleLabels({}, position);
+                const all = await scaleLabels({ collision: { alwaysShow: true } }, position);
 
-            expect(thinned.length).toBeGreaterThan(1);
-            expect(thinned.length).toBeLessThan(all.length);
-        });
+                expect(thinned.length).toBeGreaterThan(1);
+                expect(thinned.length).toBeLessThan(all.length);
+            }
+        );
 
         it('treats labels closer than collision.threshold as colliding', async () => {
             const narrow = await scaleLabels({ collision: { threshold: 0 } });
