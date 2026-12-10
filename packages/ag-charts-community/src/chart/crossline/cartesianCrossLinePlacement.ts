@@ -62,8 +62,9 @@ function validPlacements(context: CrossLinePlacementContext): Set<string> {
 }
 
 function validPlacementNames(context: CrossLinePlacementContext) {
-    const names = [...validPlacements(context)];
-    for (const name of [...names]) {
+    const placements = validPlacements(context);
+    const names = [...placements];
+    for (const name of placements) {
         const twin = logicalLabelPlacement(name);
         if (twin !== name) names.push(twin);
     }

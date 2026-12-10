@@ -43,8 +43,8 @@ export abstract class RovingTabContainerWidget<TChildWidget extends RovingChildW
 
     public clear() {
         this.focusedChildIndex = 0;
-        for (const child of [...this.children]) {
-            this.removeChildWidget(child);
+        while (this.children.length > 0) {
+            this.removeChildWidget(this.children[0]);
         }
         this.elem.textContent = '';
     }
