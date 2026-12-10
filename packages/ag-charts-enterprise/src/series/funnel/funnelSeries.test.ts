@@ -809,7 +809,7 @@ describe('FunnelSeries', () => {
                     { group: 'Close', value: 4460 },
                 ],
                 axes: axisLabel
-                    ? ({ x: { type: 'number' }, y: { type: 'category', label: axisLabel } } as any)
+                    ? { x: { type: 'number' as const }, y: { type: 'category' as const, label: axisLabel } }
                     : undefined,
                 series: [{ type: 'funnel', stageKey: 'group', valueKey: 'value', stageLabel }],
             });
