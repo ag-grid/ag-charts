@@ -203,14 +203,13 @@ describe('DomainManager', () => {
 
             expect(domainOf(reprocessed2)).toEqual({ keys: [[5, 19]], values: [[50, 190]], count: 15 });
 
-            // `initialData` is the DataSet's own array, already trimmed to x=5..19, so this leaves x=5..9.
-            const toRemoveMore = [...initialData.slice(5), ...appendData.slice(0, 7)];
-            dataSet.addTransaction({ remove: toRemoveMore });
+            // Banding applies from `minDataSizeForBanding` (5) rows up, so leave 3 rows (x=17..19) to drop below it.
+            dataSet.addTransaction({ remove: dataSet.data.filter((d) => d.x < 17) });
 
             const reprocessed3 = dataModel.reprocessData(reprocessed2, undefined, undefined);
             verifyReprocessMatchesBaseline(dataModel, reprocessed3, sources);
 
-            expect(domainOf(reprocessed3)).toEqual({ keys: [[5, 9]], values: [[50, 90]], count: 5 });
+            expect(domainOf(reprocessed3)).toEqual({ keys: [[17, 19]], values: [[170, 190]], count: 3 });
         });
 
         describe('scrolling data operations with banding', () => {

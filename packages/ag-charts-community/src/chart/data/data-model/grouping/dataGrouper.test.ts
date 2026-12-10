@@ -9,12 +9,19 @@ describe('DataGrouper', () => {
     describe('Column Batch Merging', () => {
         const rowsOf = (keys: number[], columns: string[]) =>
             keys.map((key) => ({ key, ...Object.fromEntries(columns.map((column) => [column, key * 10])) }));
-        const bothScopes = ['scope1', 'scope2'];
+        const both = ['scope1', 'scope2'];
 
         // Scope 1 always holds keys 1 and 2.
         it.each([
-            ['merge batches with identical keys', [1, 2], [['valueA'], ['valueB']], [[1], [2]], 2],
-            ['not merge batches with different keys', [3, 4], [['value'], ['value']], [[1], [2], [3], [4]], 2],
+            ['merge batches with identical keys', [1, 2], [['valueA'], ['valueB']], [[1], [2]], [both, both], 2],
+            [
+                'not merge batches with different keys',
+                [3, 4],
+                [['value'], ['value']],
+                [[1], [2], [3], [4]],
+                [['scope1'], ['scope1'], ['scope2'], ['scope2']],
+                2,
+            ],
             [
                 'merge batches with multiple columns per scope',
                 [1, 2],
@@ -23,9 +30,10 @@ describe('DataGrouper', () => {
                     ['valueB1', 'valueB2'],
                 ],
                 [[1], [2]],
+                [both, both],
                 4,
             ],
-        ])('should %s', (_name, scope2Keys, [columns1, columns2], groupKeys, columnCount) => {
+        ])('should %s', (_name, scope2Keys, [columns1, columns2], groupKeys, rowScopes, columnCount) => {
             const dataModel = createDataModel({
                 props: [
                     categoryKey('key', ['scope1']),
@@ -41,11 +49,18 @@ describe('DataGrouper', () => {
             );
             if (result?.type !== 'grouped') throw new Error('expected grouped data');
 
+            const scopesWithRows = (datumIndices: readonly (readonly number[])[]) =>
+                both.filter((scope) =>
+                    datumIndices.some((d, c) => d != null && d.length > 0 && result.columnScopes[c].has(scope))
+                );
+
+            // `validScopes` only drops a scope for invalid data; a scope with no rows for the group stays valid.
             expect({
                 keys: result.groups.map((g) => g.keys),
+                rowScopes: result.groups.map((g) => scopesWithRows(g.datumIndices)),
                 validScopes: result.groups.map((g) => [...g.validScopes]),
                 columns: result.columns.length,
-            }).toEqual({ keys: groupKeys, validScopes: groupKeys.map(() => bothScopes), columns: columnCount });
+            }).toEqual({ keys: groupKeys, rowScopes, validScopes: groupKeys.map(() => both), columns: columnCount });
         });
     });
 
