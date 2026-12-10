@@ -12,6 +12,7 @@ import {
 } from '@angular/cdk/overlay';
 import {
     Component,
+    DestroyRef,
     Directive,
     ElementRef,
     computed,
@@ -19,6 +20,7 @@ import {
     effect,
     inject,
     input,
+    linkedSignal,
     output,
     signal,
     viewChild,
@@ -198,11 +200,13 @@ export class SelectItem {
             cdkConnectedOverlay
             [cdkConnectedOverlayOrigin]="trigger"
             [cdkConnectedOverlayOpen]="open()"
+            [cdkConnectedOverlayDisableClose]="true"
             [cdkConnectedOverlayOffsetY]="4"
             [cdkConnectedOverlayPositions]="positions"
             (positionChange)="onPositionChange($event)"
             (attach)="onAttach()"
             (detach)="onDetach()"
+            (overlayKeydown)="onOverlayKeydown($event)"
         >
             <div
                 #listbox
@@ -259,14 +263,23 @@ export class Select {
     private readonly listbox = viewChild<ElementRef<HTMLElement>>('listbox');
     // The items live in the overlay, so they exist only while open.
     private readonly items = viewChildren(SelectItem);
+    /** The value as last reported, ahead of the `value` input until the parent renders it back. */
+    private readonly currentValue = linkedSignal(() => this.value());
     private readonly triggerTypeahead = createTypeahead();
     private readonly contentTypeahead = createTypeahead();
     // What last pressed the trigger: Radix opens on pointer down for a mouse, on click otherwise.
     private pointerType = 'touch';
     /** Undoes what opening did to the rest of the page: the hidden siblings and body pointer events. */
     private restorePage?: () => void;
-    /** The pending hand-back of focus to the trigger after a close, cancelled when the list reopens first. */
+    /** The pending hand-back of focus to the trigger after a close, cancelled on a reopen or destroy. */
     private focusTriggerTimer?: ReturnType<typeof setTimeout>;
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => {
+            clearTimeout(this.focusTriggerTimer);
+            this.restorePage?.();
+        });
+    }
 
     /**
      * Left mouse button only, and not with Control held (a macOS right click). Radix prevents the
@@ -291,10 +304,10 @@ export class Select {
         // A character typed on the closed trigger moves the value to the option it matches.
         if (!hasModifier(event) && event.key.length === 1) {
             const options = this.options();
-            const current = options.find((option) => option.value === this.value());
+            const current = options.find((option) => option.value === this.currentValue());
             const search = this.triggerTypeahead.add(event.key);
             const next = findNextItem(options, (option) => option.label, search, current);
-            if (next !== undefined) this.valueChange.emit(next.value);
+            if (next !== undefined) this.report(next.value);
         }
         // Space extends a search in progress rather than opening.
         if (typingAhead && event.key === ' ') return;
@@ -305,8 +318,25 @@ export class Select {
     }
 
     protected choose(value: string): void {
-        this.valueChange.emit(value);
+        this.report(value);
         this.open.set(false);
+    }
+
+    private report(value: string): void {
+        this.currentValue.set(value);
+        this.valueChange.emit(value);
+    }
+
+    /**
+     * Escape closes through `open`, as every other close does, rather than the overlay detaching
+     * itself: a detach the binding never saw would leave it `true`, so a reopen before the next
+     * render would not change it and the list would stay closed.
+     */
+    protected onOverlayKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape' && !event.shiftKey && !hasModifier(event)) {
+            event.preventDefault();
+            this.open.set(false);
+        }
     }
 
     /** The mouse moving over an item focuses it; leaving hands focus back to the list. */
@@ -378,12 +408,11 @@ export class Select {
     }
 
     /**
-     * The listbox has gone, closed here or by the overlay on Escape: restore the page and hand focus
-     * back. Radix does the latter once the listbox has unmounted, on a timeout: a pointer down
-     * outside has moved focus by then, and the trigger still ends up with it.
+     * The listbox has gone, `open` having turned false: restore the page and hand focus back. Radix
+     * does the latter once the listbox has unmounted, on a timeout: a pointer down outside has moved
+     * focus by then, and the trigger still ends up with it.
      */
     protected onDetach(): void {
-        this.open.set(false);
         this.restorePage?.();
         this.restorePage = undefined;
         this.focusTriggerTimer = setTimeout(() => this.trigger().nativeElement.focus({ preventScroll: true }));
@@ -550,6 +579,8 @@ export class TabList {
     readonly value = input.required<string>();
     readonly valueChange = output<string>();
 
+    /** The value as last reported, ahead of the `value` input until the parent renders it back. */
+    private readonly currentValue = linkedSignal(() => this.value());
     private readonly id = `wa-tabs-${nextTabsId++}`;
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly triggers = contentChildren(TabTrigger);
@@ -569,9 +600,14 @@ export class TabList {
         return `${this.id}-content-${value}`;
     }
 
-    /** Radix only reports a change, so selecting the selected tab again is a no-op. */
+    /**
+     * Radix only reports a change, so selecting the selected tab again is a no-op. Compared with
+     * the value last reported, so arrowing back to a tab before a render still reports it.
+     */
     select(value: string): void {
-        if (value !== this.value()) this.valueChange.emit(value);
+        if (value === this.currentValue()) return;
+        this.currentValue.set(value);
+        this.valueChange.emit(value);
     }
 
     /** Automatic activation: the focused trigger takes the tab stop and is selected. */
