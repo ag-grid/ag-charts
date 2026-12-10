@@ -4,6 +4,18 @@ import { SceneChangeDetection } from '../../rendering/changeDetectable';
 import { BBox } from '../bbox';
 import { Path } from './path';
 
+/** The angle, clamped to `minAngle..maxAngle`, at which an arc centred at `ct` reaches `t`. */
+function arcAngleAt(t: number, ct: number, radius: number, minAngle: number, maxAngle: number) {
+    const angle = Math.asin(Math.min(Math.max((t - ct) / radius, -1), 1));
+    return Math.min(Math.max(angle, minAngle), maxAngle);
+}
+
+/** The half-width at `t` of a column whose corner fillets are centred at `filletT`. */
+function filletHalfWidth(t: number, filletT: number, halfWidth: number, radius: number) {
+    if (t >= filletT) return halfWidth;
+    return halfWidth - radius + Math.sqrt(Math.max(radius * radius - (t - filletT) ** 2, 0));
+}
+
 function rotatePoint(x: number, y: number, rotation: number) {
     const radius = Math.hypot(x, y);
     const angle = Math.atan2(y, x);
@@ -25,6 +37,23 @@ interface BevelGeometry {
     top: number;
     bottom: number;
     rotation: number;
+}
+
+/**
+ * The corner fillets of a column rounded at its outer end, in the column's frame: `x` across the column and
+ * `t` the distance from the centre. `capX` is NaN unless the end is straight with corners clipped by the axis
+ * circle, which then needs a second fillet per side where the straight end meets the circle.
+ */
+interface OuterFillets {
+    halfWidth: number;
+    radius: number;
+    filletX: number;
+    filletT: number;
+    filletAngle: number;
+    circleRadius: number;
+    arcEndAngle: number;
+    capX: number;
+    capT: number;
 }
 
 export class RadialColumnShape<D = any> extends Path<D> {
@@ -54,9 +83,28 @@ export class RadialColumnShape<D = any> extends Path<D> {
     @SceneChangeDetection()
     axisOuterRadius: number = 0;
 
-    set cornerRadius(_value: number) {
-        // Corner radius is not supported by this shape.
-    }
+    /** Rounds the corners at the end of the stack furthest from {@link stackStartRadius}. */
+    @SceneChangeDetection()
+    cornerRadius: number = 0;
+
+    /** The radius of the zero value the column's stack grows from. */
+    @SceneChangeDetection()
+    stackStartRadius: number = 0;
+
+    @SceneChangeDetection()
+    stackEndRadius: number = 0;
+
+    private readonly outerFillets: OuterFillets = {
+        halfWidth: 0,
+        radius: 0,
+        filletX: 0,
+        filletT: 0,
+        filletAngle: 0,
+        circleRadius: 0,
+        arcEndAngle: Number.NaN,
+        capX: Number.NaN,
+        capT: 0,
+    };
 
     // A bevelled column starts its inner arc closer to the centre than `innerRadius`, outside the bounds.
     protected override hasBoundedSilhouette(): boolean {
@@ -105,10 +153,12 @@ export class RadialColumnShape<D = any> extends Path<D> {
     override updatePath() {
         const { isBeveled } = this;
 
-        if (isBeveled) {
-            this.updateBeveledPath();
-        } else {
-            this.updateRectangularPath();
+        if (!this.updateRoundedPath()) {
+            if (isBeveled) {
+                this.updateBeveledPath();
+            } else {
+                this.updateRectangularPath();
+            }
         }
 
         this.checkPathDirty();
@@ -217,6 +267,230 @@ export class RadialColumnShape<D = any> extends Path<D> {
         }
     }
 
+    private getEffectiveCornerRadius() {
+        const { cornerRadius, columnWidth, stackStartRadius, stackEndRadius } = this;
+        const radius = Math.min(cornerRadius, columnWidth / 2, Math.abs(stackEndRadius - stackStartRadius));
+        return radius > 0 ? radius : 0;
+    }
+
+    /**
+     * Draws each segment as the part of one column, running from the stack start to the stack end and rounded
+     * at the stack end, that lies within the segment's radii. Returns false when the column is not rounded.
+     */
+    private updateRoundedPath() {
+        const cornerRadius = this.getEffectiveCornerRadius();
+        if (cornerRadius === 0) return false;
+
+        const [innerRadius, outerRadius] = this.normalizeRadii(this.innerRadius, this.outerRadius);
+        const rotation = this.getRotation();
+
+        if (this.stackEndRadius > this.stackStartRadius) {
+            return this.updateOuterRoundedPath(cornerRadius, innerRadius, outerRadius, rotation);
+        }
+        this.updateInnerRoundedPath(cornerRadius, innerRadius, outerRadius, rotation);
+        return true;
+    }
+
+    private updateOuterRoundedPath(radius: number, innerRadius: number, outerRadius: number, rotation: number) {
+        const { columnWidth, isBeveled, axisInnerRadius, axisOuterRadius, stackEndRadius, path } = this;
+        const fillets = this.outerFillets;
+
+        const halfWidth = columnWidth / 2;
+        const filletX = halfWidth - radius;
+        const circleRadius = isBeveled ? axisOuterRadius : Infinity;
+        const capT = stackEndRadius - radius;
+        const filletCircleRadius = circleRadius - radius;
+
+        fillets.halfWidth = halfWidth;
+        fillets.radius = radius;
+        fillets.filletX = filletX;
+        fillets.circleRadius = circleRadius;
+        fillets.capT = capT;
+        fillets.capX = Number.NaN;
+        fillets.arcEndAngle = Number.NaN;
+
+        if (filletX * filletX + capT * capT <= filletCircleRadius * filletCircleRadius) {
+            fillets.filletT = capT;
+            fillets.filletAngle = Math.PI / 2;
+        } else {
+            if (filletCircleRadius <= filletX) return false;
+            fillets.filletT = Math.sqrt(filletCircleRadius * filletCircleRadius - filletX * filletX);
+            fillets.filletAngle = Math.atan2(fillets.filletT, filletX);
+            if (capT < filletCircleRadius) {
+                fillets.capX = Math.sqrt(filletCircleRadius * filletCircleRadius - capT * capT);
+                fillets.arcEndAngle = Math.atan2(capT, fillets.capX);
+            } else {
+                fillets.arcEndAngle = Math.PI / 2;
+            }
+        }
+
+        const top = Math.min(outerRadius, stackEndRadius, circleRadius);
+        path.clear(true);
+        if (innerRadius >= top) return true;
+
+        const left = -halfWidth;
+        const right = halfWidth;
+        let start = innerRadius;
+        const inner =
+            isBeveled && innerRadius <= fillets.filletT && isNumberEqual(innerRadius, axisInnerRadius)
+                ? this.calculateBothIntersections(left, right, innerRadius)
+                : null;
+        if (inner) {
+            this.moveToRotated(left, inner.left.y, rotation);
+            path.arc(0, 0, innerRadius, rotation + inner.left.angle, rotation + inner.right.angle, false);
+            start = -inner.right.y;
+        } else {
+            const x = this.outerFilletsX(start);
+            this.moveToRotated(-x, -start, rotation);
+            this.lineToRotated(x, -start, rotation);
+        }
+
+        const { filletT, filletAngle, arcEndAngle, capX } = fillets;
+        if (start < filletT) this.lineToRotated(right, -Math.min(top, filletT), rotation);
+        this.arcSpan(filletX, filletT, radius, 0, filletAngle, start, top, false, rotation);
+        if (!Number.isNaN(arcEndAngle)) {
+            this.arcSpan(0, 0, circleRadius, filletAngle, arcEndAngle, start, top, false, rotation);
+        }
+        if (!Number.isNaN(capX)) {
+            this.arcSpan(capX, capT, radius, arcEndAngle, Math.PI / 2, start, top, false, rotation);
+        }
+
+        this.lineToRotated(-this.outerFilletsX(top), -top, rotation);
+
+        if (!Number.isNaN(capX)) {
+            this.arcSpan(capX, capT, radius, arcEndAngle, Math.PI / 2, top, start, true, rotation);
+        }
+        if (!Number.isNaN(arcEndAngle)) {
+            this.arcSpan(0, 0, circleRadius, filletAngle, arcEndAngle, top, start, true, rotation);
+        }
+        this.arcSpan(filletX, filletT, radius, 0, filletAngle, top, start, true, rotation);
+
+        path.closePath();
+        return true;
+    }
+
+    /** The half-width at `t` of a column rounded at its outer end, per {@link outerFillets}. */
+    private outerFilletsX(t: number) {
+        const { halfWidth, radius, filletX, filletT, filletAngle, circleRadius, arcEndAngle, capX, capT } =
+            this.outerFillets;
+        if (t <= filletT) return halfWidth;
+        if (t <= filletT + radius * Math.sin(filletAngle)) {
+            return filletX + Math.sqrt(Math.max(radius * radius - (t - filletT) ** 2, 0));
+        }
+        if (Number.isNaN(arcEndAngle)) return filletX;
+        if (Number.isNaN(capX) || t <= circleRadius * Math.sin(arcEndAngle)) {
+            return Math.sqrt(Math.max(circleRadius * circleRadius - t * t, 0));
+        }
+        return capX + Math.sqrt(Math.max(radius * radius - (t - capT) ** 2, 0));
+    }
+
+    private updateInnerRoundedPath(radius: number, innerRadius: number, outerRadius: number, rotation: number) {
+        const { columnWidth, isBeveled, axisInnerRadius, axisOuterRadius, stackEndRadius, path } = this;
+
+        const halfWidth = columnWidth / 2;
+        const filletX = halfWidth - radius;
+        const left = -halfWidth;
+        const right = halfWidth;
+        // A column ending on the axis inner circle is filleted against that circle, as the bevel follows it.
+        const onCircle = isBeveled && axisInnerRadius > halfWidth && isNumberEqual(stackEndRadius, axisInnerRadius);
+        const filletT = onCircle
+            ? Math.sqrt((axisInnerRadius + radius) ** 2 - filletX * filletX)
+            : stackEndRadius + radius;
+
+        path.clear(true);
+        if (innerRadius >= outerRadius) return;
+
+        let start = innerRadius;
+        if (onCircle && isNumberEqual(innerRadius, axisInnerRadius)) {
+            start = filletT - radius;
+            const tangentAngle = Math.atan2(filletT, filletX);
+            this.moveToRotated(-filletX, -start, rotation);
+            this.arcRotated(-filletX, filletT, radius, -Math.PI / 2, -tangentAngle, rotation);
+            this.arcRotated(0, 0, axisInnerRadius, Math.PI - tangentAngle, tangentAngle, rotation);
+            this.arcRotated(filletX, filletT, radius, tangentAngle - Math.PI, -Math.PI / 2, rotation);
+        } else {
+            const x = filletHalfWidth(start, filletT, halfWidth, radius);
+            this.moveToRotated(-x, -start, rotation);
+            this.lineToRotated(x, -start, rotation);
+        }
+
+        const end = Math.min(outerRadius, filletT);
+        this.arcSpan(filletX, filletT, radius, -Math.PI / 2, 0, start, end, false, rotation);
+
+        if (outerRadius > filletT) {
+            const geometry: BevelGeometry = { left, right, top: -outerRadius, bottom: -innerRadius, rotation };
+            const isTouchingOuter = isBeveled && isNumberEqual(outerRadius, axisOuterRadius);
+            const topCornersBreach = isBeveled && Math.hypot(right, outerRadius) > axisOuterRadius;
+            this.drawTop(
+                geometry,
+                outerRadius,
+                isTouchingOuter ? this.calculateBothIntersections(left, right, outerRadius) : null,
+                topCornersBreach ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null
+            );
+            this.lineToRotated(left, -filletT, rotation);
+        } else {
+            this.lineToRotated(-filletHalfWidth(end, filletT, halfWidth, radius), -end, rotation);
+        }
+
+        this.arcSpan(filletX, filletT, radius, -Math.PI / 2, 0, end, start, true, rotation);
+        path.closePath();
+    }
+
+    /**
+     * Draws the part of an arc between `fromT` and `toT`, where `t` rises with the angle between `minAngle` and
+     * `maxAngle`, on the right side of the column or mirrored onto its left.
+     */
+    private arcSpan(
+        cx: number,
+        ct: number,
+        radius: number,
+        minAngle: number,
+        maxAngle: number,
+        fromT: number,
+        toT: number,
+        mirrored: boolean,
+        rotation: number
+    ) {
+        const a0 = arcAngleAt(fromT, ct, radius, minAngle, maxAngle);
+        const a1 = arcAngleAt(toT, ct, radius, minAngle, maxAngle);
+        if (Math.abs(a1 - a0) < 1e-9) return;
+
+        if (mirrored) {
+            this.arcRotated(-cx, ct, radius, Math.PI - a0, Math.PI - a1, rotation);
+        } else {
+            this.arcRotated(cx, ct, radius, a0, a1, rotation);
+        }
+    }
+
+    /** Draws an arc given in the column's frame, with angles measured from `x` towards `t`. */
+    private arcRotated(cx: number, ct: number, radius: number, a0: number, a1: number, rotation: number) {
+        const cos = Math.cos(rotation);
+        const sin = Math.sin(rotation);
+        this.path.arc(cx * cos + ct * sin, cx * sin - ct * cos, radius, rotation - a0, rotation - a1, a1 > a0);
+    }
+
+    private drawTop(
+        geometry: BevelGeometry,
+        outerRadius: number,
+        outer: { left: CircleIntersection; right: CircleIntersection } | null,
+        axisOuter: { left: CircleIntersection; right: CircleIntersection; radiusSquared: number } | null
+    ) {
+        const { path, axisOuterRadius } = this;
+        const { left, right, top, rotation } = geometry;
+        if (outer) {
+            // Simple outer arc case
+            this.lineToRotated(right, outer.right.y, rotation);
+            path.arc(0, 0, outerRadius, rotation + outer.right.angle, rotation + outer.left.angle, true);
+        } else if (axisOuter) {
+            // Corner clipping case
+            this.renderTopWithCornerClipping(axisOuterRadius, axisOuter, geometry);
+        } else {
+            // Straight top case
+            this.lineToRotated(right, top, rotation);
+            this.lineToRotated(left, top, rotation);
+        }
+    }
+
     private updateBeveledPath() {
         // Like updateRectangularPath(), but an edge that sits on the inner or outer radius, or a
         // corner breaching one, follows that arc instead of running straight.
@@ -270,18 +544,7 @@ export class RadialColumnShape<D = any> extends Path<D> {
         }
 
         // 3. Right edge (vertical) + Top edge (horizontal with potential clipping)
-        if (outer) {
-            // Simple outer arc case
-            this.lineToRotated(right, outer.right.y, rotation);
-            path.arc(0, 0, outerRadius, rotation + outer.right.angle, rotation + outer.left.angle, true);
-        } else if (axisOuter) {
-            // Corner clipping case
-            this.renderTopWithCornerClipping(axisOuterRadius, axisOuter, geometry);
-        } else {
-            // Straight top case
-            this.lineToRotated(right, top, rotation);
-            this.lineToRotated(left, top, rotation);
-        }
+        this.drawTop(geometry, outerRadius, outer, axisOuter);
 
         // 4. Left edge (implicit via closePath)
         path.closePath();

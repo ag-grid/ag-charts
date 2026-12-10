@@ -366,6 +366,150 @@ describe('RadialColumnSeries', () => {
 
     // Bespoke: these tests reuse their prepared options in `update` or the endpoint check.
     // Only the empty→ready reveal animates (columns grow radially from a shared baseline); data updates, adds and removes fall through to PolarSeries.animateWaitingUpdateReady and snap with no tween.
+    describe('cornerRadius', () => {
+        const STACK_DATA = [
+            { quarter: 'Q1', software: 4.35, hardware: 2.14, services: 0.15 },
+            { quarter: 'Q2', software: 4.28, hardware: 3.13, services: null },
+            { quarter: 'Q3', software: 4.14, hardware: 3.34, services: 1.2 },
+            { quarter: 'Q4', software: 3.48, hardware: 0.1, services: 0 },
+            { quarter: 'Q5', software: 3.35, hardware: 3.14, services: 2.1 },
+        ];
+        const stackSeries = (overrides: Partial<AgRadialColumnSeriesOptions> = {}) =>
+            (['software', 'hardware', 'services'] as const).map((radiusKey): AgRadialColumnSeriesOptions => ({
+                type: 'radial-column',
+                angleKey: 'quarter',
+                radiusKey,
+                stacked: true,
+                cornerRadius: 12,
+                ...overrides,
+            }));
+        const roundedExampleSeries = (EXAMPLE_OPTIONS.series as AgRadialColumnSeriesOptions[]).map((series) => ({
+            ...series,
+            cornerRadius: 12,
+        }));
+        const MIXED_SIGN_DATA = [
+            { category: 'A', value: -10, other: 4 },
+            { category: 'B', value: 15, other: -6 },
+            { category: 'C', value: -8, other: -3 },
+            { category: 'D', value: 12, other: 5 },
+            { category: 'E', value: 6, other: -2 },
+        ];
+        const singleSeries = (radiusKey: string, cornerRadius = 12): AgRadialColumnSeriesOptions => ({
+            type: 'radial-column',
+            angleKey: 'category',
+            radiusKey,
+            cornerRadius,
+        });
+        const POLYGON_AXES: AgPolarChartOptions['axes'] = {
+            angle: { type: 'angle-category' },
+            radius: { type: 'radius-number', shape: 'polygon' },
+        };
+        const REVERSED_RADIUS_AXES: AgPolarChartOptions['axes'] = {
+            angle: { type: 'angle-category' },
+            radius: { type: 'radius-number', reverse: true },
+        };
+
+        it.each<[string, AgChartOptions]>([
+            ['grouped positive values', { ...EXAMPLE_OPTIONS, series: roundedExampleSeries }],
+            [
+                'grouped positive values on a polygon radius axis',
+                { ...EXAMPLE_OPTIONS, series: roundedExampleSeries, axes: POLYGON_AXES },
+            ],
+            ['mixed-sign values', { data: MIXED_SIGN_DATA, series: [singleSeries('value')] }],
+            [
+                'mixed-sign values on a polygon radius axis',
+                { data: MIXED_SIGN_DATA, series: [singleSeries('value')], axes: POLYGON_AXES },
+            ],
+            [
+                'mixed-sign values with a reversed radius axis',
+                { data: MIXED_SIGN_DATA, series: [singleSeries('value')], axes: REVERSED_RADIUS_AXES },
+            ],
+            [
+                'all negative values ending on the inner circle',
+                {
+                    data: MIXED_SIGN_DATA.map(({ category, value }) => ({ category, value: -Math.abs(value) })),
+                    series: [singleSeries('value')],
+                },
+            ],
+            [
+                'stacked series with thin, null and zero top segments',
+                { data: STACK_DATA, series: stackSeries(), axes: { radius: { type: 'radius-number', nice: false } } },
+            ],
+            [
+                'stacked series with the top series hidden',
+                {
+                    data: STACK_DATA,
+                    series: stackSeries().map((series) =>
+                        series.radiusKey === 'services' ? { ...series, visible: false } : series
+                    ),
+                },
+            ],
+            [
+                'mixed-sign stacked series',
+                {
+                    data: MIXED_SIGN_DATA,
+                    series: [
+                        { ...singleSeries('value'), stacked: true },
+                        { ...singleSeries('other'), stacked: true },
+                    ],
+                },
+            ],
+            [
+                'two stack groups',
+                {
+                    data: STACK_DATA,
+                    series: stackSeries().map((series) => ({
+                        ...series,
+                        stacked: undefined,
+                        stackGroup: series.radiusKey === 'software' ? 'a' : 'b',
+                    })),
+                },
+            ],
+            ['normalised stacks', { data: STACK_DATA, series: stackSeries({ normalizedTo: 100 }) }],
+            [
+                'wide stacked columns clipped by the outer circle',
+                {
+                    data: STACK_DATA.slice(0, 3),
+                    series: stackSeries({ cornerRadius: 30 }),
+                    axes: { radius: { type: 'radius-number', nice: false } },
+                },
+            ],
+            [
+                'a radius axis maximum below the data',
+                {
+                    data: STACK_DATA,
+                    series: stackSeries(),
+                    axes: { radius: { type: 'radius-number', max: 6 } },
+                },
+            ],
+            [
+                'per-item cornerRadius from itemStyler and styler',
+                {
+                    data: STACK_DATA,
+                    series: [
+                        {
+                            type: 'radial-column',
+                            angleKey: 'quarter',
+                            radiusKey: 'software',
+                            itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<any>) => ({
+                                cornerRadius: datum.quarter === 'Q1' ? 0 : 25,
+                            }),
+                        },
+                        {
+                            type: 'radial-column',
+                            angleKey: 'quarter',
+                            radiusKey: 'hardware',
+                            styler: () => ({ cornerRadius: 6 }),
+                        },
+                    ],
+                },
+            ],
+        ])('should render %s', async (_name, options) => {
+            chart = await createEnterpriseChart(options);
+            await compare();
+        });
+    });
+
     describe('animation -test page actions', () => {
         const frames = spyOnAnimationFrames();
 
@@ -625,11 +769,24 @@ describe('RadialColumnSeries', () => {
             }
         });
 
-        it('toggle stacked: endpoints match static renders', async () => {
-            const before = preparedOptions();
+        it.each([
+            ['', 0],
+            [' with cornerRadius', 12],
+        ])('toggle stacked%s: endpoints match static renders', async (_name, cornerRadius) => {
+            const withCornerRadius = (options: AgPolarChartOptions): AgPolarChartOptions => ({
+                ...options,
+                series: options.series?.map((series) => ({ ...series, cornerRadius }) as AgRadialColumnSeriesOptions),
+            });
+            const before = withCornerRadius(preparedOptions());
             const proxy = AgCharts.create(before);
             chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, stackedOptions());
+            await expectAnimatedEndpointsMatchStatic(
+                frames,
+                () => ctx.snapshot(),
+                proxy,
+                before,
+                withCornerRadius(stackedOptions())
+            );
         });
 
         it('flip data sign: columns move across the baseline and snap', async () => {
