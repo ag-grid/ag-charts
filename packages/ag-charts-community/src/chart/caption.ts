@@ -127,7 +127,7 @@ export class Caption implements CaptionLike {
         const bbox = this.computeA11yBounds(moduleCtx, axisId);
         if (bbox == null) return;
 
-        const axisWidget = moduleCtx.widgets.acquireAxisWidget(axisId);
+        const axisWidget = moduleCtx.widgets.chartWidget.acquireAxisWidget(axisId);
         if (this.proxyText == null) {
             this.proxyText = axisWidget.acquireTitle();
             this.proxyText.addClass('ag-charts-proxy-elem');

@@ -43,7 +43,7 @@ export class AxisButton extends AbstractModuleInstance {
             ctx.widgets.seriesWidget.addListener('drag-move', (e) => this.onMouseDrag(e)),
             ctx.widgets.seriesBoundsWidget.addListener('mousemove', (e) => this.onMouseMove(e)),
             ctx.widgets.seriesBoundsWidget.addListener('mouseleave', () => this.onMouseLeave()),
-            ctx.widgets.seriesDragInterpreter?.events.on('click', (e) => this.onClick(e)),
+            ctx.widgets.seriesWidget.dragInterpreter?.events.on('click', (e) => this.onClick(e)),
             ctx.eventsHub.on('dom:series-blurred', () => this.hide()),
             ctx.eventsHub.on('series:focus-change', () => this.onKeyPress()),
             ctx.eventsHub.on('zoom:pan-start', () => this.hide()),
