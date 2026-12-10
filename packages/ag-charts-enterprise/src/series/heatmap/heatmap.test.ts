@@ -22,6 +22,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeOnV8,
     expectNoAnimation,
     expectNonBlank,
     expectPixelIdenticalAcrossUpdate,
@@ -39,6 +40,7 @@ import {
     spyOnAnimationFrames,
     stubChartImageLoader,
     tabIntoChart,
+    useFastPropertiesProbe,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -1372,6 +1374,34 @@ describe('HeatmapSeries', () => {
             for (const rect of rects) {
                 expect(rect.topLeftCornerRadius).toBe(0);
             }
+        });
+    });
+
+    describeOnV8('options property layout', () => {
+        // The heatmap reads its options per cell; dictionary-mode options turn each read into a hash lookup.
+        const hasFastProperties = useFastPropertiesProbe();
+
+        it('keeps fast properties on the options the series reads, created and delta-updated', async () => {
+            const series = (colorScale: AgHeatmapSeriesOptions['colorScale']): AgHeatmapSeriesOptions => ({
+                type: 'heatmap',
+                xKey: 'year',
+                yKey: 'person',
+                colorKey: 'spending',
+                colorScale,
+                itemStyler: () => undefined,
+            });
+            chart = deproxy(await createEnterpriseChart({ data: EXAMPLE_OPTIONS.data, series: [series(undefined)] }));
+            const created = getSeriesOptions(chart);
+            expect(Object.keys(created).length).toBeGreaterThanOrEqual(20);
+            expect(hasFastProperties(created)).toBe(true);
+
+            const colorScale = { fills: [{ color: 'green' }, { color: 'yellow' }] };
+            void chart.publicApi!.updateDelta({ series: [series(colorScale)] });
+            await waitForChartStability(chart);
+            const updated = getSeriesOptions<AgHeatmapSeriesOptions>(chart);
+            expect(updated).not.toBe(created);
+            expect(updated.colorScale?.fills).toEqual(colorScale.fills);
+            expect(hasFastProperties(updated)).toBe(true);
         });
     });
 
