@@ -237,6 +237,11 @@ describe('RadialGaugeSeries', () => {
         const GAUGES: Record<string, AgRadialGaugeOptions> = {
             'gallery example': { ...EXAMPLE_OPTIONS, targets: [{ value: 70, text: 'LIMIT' }] },
             'default gauge': { type: 'radial-gauge', value: 0.8 },
+            'gauge without scale labels': {
+                ...EXAMPLE_OPTIONS,
+                scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: false } },
+                targets: [{ value: 70, text: 'LIMIT', placement: 'outside' }],
+            },
         };
         const SIZES = [
             { gauge: 'gallery example', width: 400, height: 400, scenario: 'normal', labelled: true },
@@ -247,6 +252,15 @@ describe('RadialGaugeSeries', () => {
             { gauge: 'default gauge', width: 400, height: 400, scenario: 'normal', labelled: true },
             { gauge: 'default gauge', width: 160, height: 160, scenario: 'labels kept', labelled: true },
             { gauge: 'default gauge', width: 150, height: 150, scenario: 'labels dropped', labelled: false },
+            { gauge: 'gauge without scale labels', width: 170, height: 170, scenario: 'label kept', labelled: false },
+            {
+                gauge: 'gauge without scale labels',
+                width: 160,
+                height: 160,
+                scenario: 'label dropped',
+                labelled: false,
+            },
+            { gauge: 'gauge without scale labels', width: 100, height: 100, scenario: 'very small', labelled: false },
         ];
 
         // Bespoke: no shared factory creates gauges, and preparation would reset the size.
@@ -275,11 +289,14 @@ describe('RadialGaugeSeries', () => {
         });
 
         it.each(SIZES)(
-            'gives the $gauge arc at least half its unlabelled radius, without colliding scale labels, at $width x $height',
+            'gives the $gauge arc at least half its unlabelled radius, without colliding scale labels or clipped target labels, at $width x $height',
             async ({ gauge, width, height, labelled }) => {
                 const options = GAUGES[gauge];
                 chart = await createSizedGauge(options, width, height);
                 const labels = Selection.selectByClass(getSeriesGroup(chart, 'tickGroup'), Text)
+                    .filter((node) => node.visible)
+                    .map((node) => node.getBBox());
+                const targetLabels = Selection.selectByClass(getSeriesGroup(chart, 'itemTargetLabelGroup'), Text)
                     .filter((node) => node.visible)
                     .map((node) => node.getBBox());
                 const radius = scaleArcRadius(chart);
@@ -297,6 +314,10 @@ describe('RadialGaugeSeries', () => {
                     labels.slice(i + 1).filter((b) => area(a.intersection(b)) > area(a) / 4)
                 );
                 expect(overlaps).toEqual([]);
+                const clipped = targetLabels.filter(
+                    (box) => box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height
+                );
+                expect(clipped).toEqual([]);
             }
         );
     });

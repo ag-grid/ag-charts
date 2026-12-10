@@ -276,12 +276,18 @@ export function gaugeTargetLabelDatum(
     y: number,
     seriesArea: BoxBounds
 ): GaugePointLabelDatum | undefined {
+    const box = gaugeTargetLabelBox(label, x, y);
+    if (label.text == null || box == null) return;
+    return gaugeLabelDatum(key, label.text, [{ id: 0, box }], label.collision, true, seriesArea, key);
+}
+
+/** Box a target label takes, its boxing included, with the target's label anchor at `x`, `y`. */
+export function gaugeTargetLabelBox(label: GaugeTargetDatumLabel, x: number, y: number) {
     const { text, textAlign, textBaseline, boxExtent } = label;
     if (text == null) return;
     const anchor = boxedTargetLabelAnchor(label, x, y);
     const textBox = Text.measureBBox(text, anchor.x, anchor.y, { font: label, textAlign, textBaseline });
-    const box = growBox(textBox, boxExtent);
-    return gaugeLabelDatum(key, text, [{ id: 0, box }], label.collision, true, seriesArea, key);
+    return growBox(textBox, boxExtent);
 }
 
 /** Text anchor that keeps the label's box edge, rather than its text, at the target label's offset. */
