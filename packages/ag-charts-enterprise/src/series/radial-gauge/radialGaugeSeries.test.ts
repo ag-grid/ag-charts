@@ -243,25 +243,20 @@ describe('RadialGaugeSeries', () => {
                 targets: [{ value: 70, text: 'LIMIT', placement: 'outside' }],
             },
         };
-        const SIZES = [
-            { gauge: 'gallery example', width: 400, height: 400, scenario: 'normal', labelled: true },
-            { gauge: 'gallery example', width: 170, height: 170, scenario: 'labels kept', labelled: true },
-            { gauge: 'gallery example', width: 160, height: 160, scenario: 'labels dropped', labelled: false },
-            { gauge: 'gallery example', width: 100, height: 100, scenario: 'very small', labelled: false },
-            { gauge: 'gallery example', width: 400, height: 100, scenario: 'wide and short', labelled: false },
-            { gauge: 'default gauge', width: 400, height: 400, scenario: 'normal', labelled: true },
-            { gauge: 'default gauge', width: 160, height: 160, scenario: 'labels kept', labelled: true },
-            { gauge: 'default gauge', width: 150, height: 150, scenario: 'labels dropped', labelled: false },
-            { gauge: 'gauge without scale labels', width: 170, height: 170, scenario: 'label kept', labelled: false },
-            {
-                gauge: 'gauge without scale labels',
-                width: 160,
-                height: 160,
-                scenario: 'label dropped',
-                labelled: false,
-            },
-            { gauge: 'gauge without scale labels', width: 100, height: 100, scenario: 'very small', labelled: false },
-        ];
+        const eachSize = it.each`
+            gauge                           | width  | height | scenario            | labelled
+            ${'gallery example'}            | ${400} | ${400} | ${'normal'}         | ${true}
+            ${'gallery example'}            | ${170} | ${170} | ${'labels kept'}    | ${true}
+            ${'gallery example'}            | ${160} | ${160} | ${'labels dropped'} | ${false}
+            ${'gallery example'}            | ${100} | ${100} | ${'very small'}     | ${false}
+            ${'gallery example'}            | ${400} | ${100} | ${'wide and short'} | ${false}
+            ${'default gauge'}              | ${400} | ${400} | ${'normal'}         | ${true}
+            ${'default gauge'}              | ${160} | ${160} | ${'labels kept'}    | ${true}
+            ${'default gauge'}              | ${150} | ${150} | ${'labels dropped'} | ${false}
+            ${'gauge without scale labels'} | ${170} | ${170} | ${'label kept'}     | ${false}
+            ${'gauge without scale labels'} | ${160} | ${160} | ${'label dropped'}  | ${false}
+            ${'gauge without scale labels'} | ${100} | ${100} | ${'very small'}     | ${false}
+        `;
 
         // Bespoke: no shared factory creates gauges, and preparation would reset the size.
         const createSizedGauge = async (gaugeOptions: AgRadialGaugeOptions, width: number, height: number) => {
@@ -283,12 +278,12 @@ describe('RadialGaugeSeries', () => {
             return Math.max(...radii);
         };
 
-        it.each(SIZES)('renders the $gauge at $width x $height ($scenario)', async ({ gauge, width, height }) => {
+        eachSize('renders the $gauge at $width x $height ($scenario)', async ({ gauge, width, height }) => {
             chart = await createSizedGauge(GAUGES[gauge], width, height);
             await compareImageSnapshot(chart, { ...ctx, bbox: { x: 0, y: 0, width, height } });
         });
 
-        it.each(SIZES)(
+        eachSize(
             'gives the $gauge arc at least half its unlabelled radius, without colliding scale labels or clipped target labels, at $width x $height',
             async ({ gauge, width, height, labelled }) => {
                 const options = GAUGES[gauge];
