@@ -58,6 +58,58 @@ In the above example:
 - Only the Text Annotations and Delete buttons are available.
 - The order of these is switched.
 
+### Custom Buttons
+
+Add your own buttons to the toolbar to run any function from the chart, such as downloading it or changing its options. A custom button has an `action` callback in place of a `value`.
+
+{% chartExampleRunner title="Annotations Custom Buttons" name="annotations-custom-buttons" type="generated" /%}
+
+```js format="snippet"
+{
+    context: { fileName: 'monthly-sales-revenue' },
+    annotations: {
+        enabled: true,
+        toolbar: {
+            buttons: [
+                {
+                    icon: 'trend-line-drawing',
+                    value: 'line-menu',
+                    tooltip: 'Lines',
+                },
+                {
+                    type: 'switch',
+                    icon: 'line-series',
+                    tooltip: 'Show Markers',
+                    checkedOverrides: { icon: 'line-with-markers-series' },
+                    action: ({ checked }) => setMarkersEnabled(checked === true),
+                },
+                {
+                    icon: { type: 'image', svg: DOWNLOAD_SVG },
+                    tooltip: 'Download',
+                    action: ({ context }) => download(context),
+                },
+                {
+                    icon: 'delete',
+                    value: 'clear',
+                    tooltip: 'Clear All',
+                },
+            ],
+        },
+    },
+}
+```
+
+In this example:
+
+- Click the 'Show Markers' switch to turn the series markers on and off. The chart keeps the switch's state, and passes it to `action` as `checked`.
+- Click the 'Download' button to download the chart, using the file name from the chart's [`context`](./context/).
+- `action` also receives the DOM `event` that pressed the button.
+- The 'Lines' and 'Clear All' buttons are built-in buttons, so custom buttons can be mixed with them in any order.
+
+A button `icon` can be a built-in icon name, an image or a font icon, as on [Context Menu items](./context-menu/#icons). Toolbar icons, custom ones included, scale with `toolbar.buttonSize` and take the button's text colour. A font icon shows a single glyph, so put any text in `label`.
+
+Custom buttons can also be set in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) at `theme.overrides.common.annotations.toolbar.buttons`, which is how a [Financial Chart](./financial-charts-toolbar/#custom-buttons) takes them. An `action` set there receives the chart's `context`, as it does when set in the `annotations` options.
+
 ## Action Buttons
 
 Selecting an annotation shows an options toolbar for editing its colour, style and settings.
