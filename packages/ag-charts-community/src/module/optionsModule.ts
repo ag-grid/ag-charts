@@ -590,9 +590,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             delete deltaOptions['series'];
         } else {
             // Need to take full series options in update cases; copied to keep fast properties, see `validateSeriesOptions`.
-            deltaOptions.series = deltaOptions.series.map((s, i) =>
-                Object.assign({}, merge(s, baseOptions.series?.[i] ?? {}))
-            );
+            deltaOptions.series = deltaOptions.series.map((s, i) => {
+                const full = merge(s, baseOptions.series?.[i] ?? {});
+                return { ...(full as object) } as typeof full;
+            });
         }
     }
 

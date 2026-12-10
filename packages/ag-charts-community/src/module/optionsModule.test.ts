@@ -1,5 +1,3 @@
-import { setFlagsFromString } from 'node:v8';
-import { runInThisContext } from 'node:vm';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -43,6 +41,7 @@ import { __clearChartThemeCacheForTests } from '../chart/mapping/themes';
 import { BarSeriesModule } from '../chart/series/cartesian/barSeriesModule';
 import { LineSeriesModule } from '../chart/series/cartesian/lineSeriesModule';
 import * as examples from '../chart/test/examples';
+import { describeOnV8, useFastPropertiesProbe } from '../chart/test/fastProperties';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { captureUncaught } from '../chart/test/utils';
 import { ChartTheme } from '../chart/themes/chartTheme';
@@ -1208,10 +1207,10 @@ describe('ChartOptions', () => {
         });
     });
 
-    describe('series options property layout', () => {
-        // Series read their options per datum; dictionary-mode objects turn each read into a hash lookup.
-        setFlagsFromString('--allow-natives-syntax');
-        const hasFastProperties = runInThisContext('(o) => %HasFastProperties(o)') as (o: object) => boolean;
+    describeOnV8('series options property layout', () => {
+        // Series read their options per datum; dictionary-mode objects turn each read into a hash lookup. This
+        // covers the options graph output only; the heatmap tests check what a series reads as `this.options`.
+        const hasFastProperties = useFastPropertiesProbe();
 
         const barOptions = (fill: string): AgChartOptions => ({
             data: [{ x: 'a', y: 1 }],
