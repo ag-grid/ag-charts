@@ -323,25 +323,18 @@ export class RadialColumnShape<D = any> extends Path<D> {
         path.clear(true);
         if (innerRadius >= top) return true;
 
-        const left = -halfWidth;
-        const right = halfWidth;
-        let start = innerRadius;
-        const inner =
-            isBeveled && innerRadius <= fillets.filletT && isNumberEqual(innerRadius, axisInnerRadius)
-                ? this.calculateBothIntersections(left, right, innerRadius)
-                : null;
-        if (inner) {
-            this.moveToRotated(left, inner.left.y, rotation);
-            path.arc(0, 0, innerRadius, rotation + inner.left.angle, rotation + inner.right.angle, false);
-            start = -inner.right.y;
+        const onInnerCircle = isBeveled && halfWidth <= innerRadius && isNumberEqual(innerRadius, axisInnerRadius);
+        const start = onInnerCircle ? this.innerCircleCrossing(innerRadius) : innerRadius;
+        const x = this.outerFilletsX(start);
+        this.moveToRotated(-x, -start, rotation);
+        if (onInnerCircle) {
+            path.arc(0, 0, innerRadius, rotation + Math.atan2(-start, -x), rotation + Math.atan2(-start, x), false);
         } else {
-            const x = this.outerFilletsX(start);
-            this.moveToRotated(-x, -start, rotation);
             this.lineToRotated(x, -start, rotation);
         }
 
         const { filletT, filletAngle, arcEndAngle, capX } = fillets;
-        if (start < filletT) this.lineToRotated(right, -Math.min(top, filletT), rotation);
+        if (start < filletT) this.lineToRotated(halfWidth, -Math.min(top, filletT), rotation);
         this.arcSpan(filletX, filletT, radius, 0, filletAngle, start, top, false, rotation);
         if (!Number.isNaN(arcEndAngle)) {
             this.arcSpan(0, 0, circleRadius, filletAngle, arcEndAngle, start, top, false, rotation);
@@ -377,6 +370,20 @@ export class RadialColumnShape<D = any> extends Path<D> {
             return Math.sqrt(Math.max(circleRadius * circleRadius - t * t, 0));
         }
         return capX + Math.sqrt(Math.max(radius * radius - (t - capT) ** 2, 0));
+    }
+
+    /** The `t` at which the axis inner circle crosses the side or first corner fillet of {@link outerFillets}. */
+    private innerCircleCrossing(circleRadius: number) {
+        const { halfWidth, radius, filletX, filletT } = this.outerFillets;
+        const circleRadiusSquared = circleRadius * circleRadius;
+        if (halfWidth * halfWidth + filletT * filletT >= circleRadiusSquared) {
+            return Math.sqrt(circleRadiusSquared - halfWidth * halfWidth);
+        }
+        // Solve |fillet centre + radius * (cos a, sin a)| = circleRadius on the arc where that distance rises.
+        const centreDistance = Math.hypot(filletX, filletT);
+        const cos = (circleRadiusSquared - centreDistance ** 2 - radius * radius) / (2 * radius * centreDistance);
+        const angle = Math.atan2(filletT, filletX) - Math.acos(clamp(-1, cos, 1));
+        return filletT + radius * Math.sin(angle);
     }
 
     private updateInnerRoundedPath(radius: number, innerRadius: number, outerRadius: number, rotation: number) {

@@ -476,6 +476,28 @@ describe('RadialColumnSeries', () => {
                 },
             ],
             [
+                'wide columns on a high inner radius ratio',
+                {
+                    data: MIXED_SIGN_DATA.slice(0, 3).map(({ category, value }) => ({
+                        category,
+                        value: Math.abs(value),
+                    })),
+                    series: [{ ...singleSeries('value'), columnWidthRatio: 1, maxColumnWidthRatio: 1 }],
+                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9 } },
+                },
+            ],
+            [
+                'wide columns on a high inner radius ratio with a radius axis minimum above zero',
+                {
+                    data: MIXED_SIGN_DATA.slice(0, 3).map(({ category, value }) => ({
+                        category,
+                        value: Math.abs(value),
+                    })),
+                    series: [{ ...singleSeries('value', 30), columnWidthRatio: 1, maxColumnWidthRatio: 1 }],
+                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, min: 6 } },
+                },
+            ],
+            [
                 'a radius axis maximum below the data',
                 {
                     data: STACK_DATA,
