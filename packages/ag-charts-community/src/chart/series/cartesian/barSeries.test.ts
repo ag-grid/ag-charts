@@ -2822,6 +2822,22 @@ describe('BarSeries', () => {
                 await compare();
             });
         });
+        test('calls the styler again on a data update', async () => {
+            const RED = [255, 0, 0, 255];
+            const BLUE = [0, 0, 255, 255];
+            let fill = 'red';
+            chart = await createChart({
+                data,
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', styler: () => ({ fill }) }],
+            });
+            expect(countChartPixels(chart, RED)).toBeGreaterThan(0);
+
+            fill = 'blue';
+            await chart.updateDelta({ data: [...data] });
+
+            expect(countChartPixels(chart, RED)).toBe(0);
+            expect(countChartPixels(chart, BLUE)).toBeGreaterThan(0);
+        });
         describe('highlights', () => {
             beforeEach(async () => {
                 chart = await createChart({

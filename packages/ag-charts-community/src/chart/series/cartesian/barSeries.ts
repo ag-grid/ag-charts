@@ -124,6 +124,7 @@ import type { SeriesNodeStyleContext } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { toHighlightString, toSelectionString } from '../seriesProperties';
 import { type ErrorBoundSeriesNodeDatum, HighlightState, SelectionState } from '../seriesTypes';
+import { StyleView } from '../styleView';
 import { datumStylerProperties, getItemStyles, visibleRangeIndices } from '../util';
 import {
     AbstractBarSeries,
@@ -1927,27 +1928,28 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const { options, dataModel, processedData } = this;
         const { itemStyler, simpleItemStyler } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex, selectionState, candidateState);
-
         // Fast path: simpleItemStyler bypasses options graph resolution
         if (simpleItemStyler && processedData != null && datumIndex != null) {
             const datum = processedData.dataSources.get(this.id)?.data?.[datumIndex];
             const overrides = simpleItemStyler(datum);
             // It sees only the datum, so it cannot react to selection; the selected and unselected styles outrank it.
             return mergeDefaults(
-                selectionStyle,
+                this.getSelectionStyle(datumIndex, selectionState, candidateState),
                 overrides,
-                highlightStyle,
+                this.getHighlightStyle(isHighlight, datumIndex, highlightState),
                 this.getStyle(false, highlightState, selectionState, candidateState)
             );
         }
 
-        let style = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
-        );
+        // An item drawn in a known state shares that state's style; the other callers leave a state for it to look up.
+        let style =
+            datumIndex !== undefined && highlightState !== undefined
+                ? this.styleView.get(highlightState, selectionState, candidateState)
+                : mergeDefaults(
+                      this.getSelectionStyle(datumIndex, selectionState, candidateState),
+                      this.getHighlightStyle(isHighlight, datumIndex, highlightState),
+                      this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
+                  );
 
         if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
             const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
@@ -1976,6 +1978,19 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         }
 
         return style;
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return new StyleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>(this.ctx.optionsGraphService, {
+            get options() {
+                return series.options;
+            },
+            seriesStyle: (highlightState, selectionState, candidateState) =>
+                series.getStyle(false, highlightState, selectionState, candidateState),
+        });
     }
 
     declare protected readonly restingStyles: RestingItemStyles<

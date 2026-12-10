@@ -9,6 +9,17 @@ import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } 
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
     private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
+    private generation = 0;
+
+    /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
+    get viewGeneration(): number {
+        return this.generation;
+    }
+
+    /** Marks every style view stale, as when the callback results it holds may have changed. */
+    invalidateViews() {
+        this.generation++;
+    }
 
     updateCallback(
         resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
@@ -16,6 +27,7 @@ export class OptionsGraphService {
     ) {
         this.resolvePartialCallback = resolvePartialCallback;
         this.optionSourceCallback = optionSourceCallback;
+        this.invalidateViews();
     }
 
     /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
