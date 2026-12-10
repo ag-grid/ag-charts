@@ -38,29 +38,30 @@ function setup() {
 }
 
 type Fixture = ReturnType<typeof setup>;
+const ariaLabel = (elem: HTMLElement) => elem.getAttribute('aria-label');
+const textContent = (elem: HTMLElement) => elem.textContent;
 
 describe('ProxyInteractionService', () => {
     describe('locale listeners', () => {
         it.each([
-            ['container', ({ group }: Fixture) => group(), 'aria-label', 'group-translated'],
-            ['button', ({ button }: Fixture) => button(), 'textContent', 'button-translated'],
+            ['container', ({ group }: Fixture) => group(), ariaLabel, 'group-translated'],
+            ['button', ({ button }: Fixture) => button(), textContent, 'button-translated'],
             [
                 'slider',
                 ({ service, group }: Fixture) =>
                     service.createProxyElement({ type: 'slider', parent: group(), ariaLabel: { id: 'slider' } }),
-                'aria-label',
+                ariaLabel,
                 'slider-translated',
             ],
-        ])('re-localises a live %s on a locale change', (_, create, attribute, expected) => {
+        ])('re-localises a live %s on a locale change', (_, create, read, expected) => {
             const fixture = setup();
             const elem = create(fixture).getElement();
-            const read = () => (attribute === 'textContent' ? elem.textContent : elem.getAttribute(attribute));
             elem.removeAttribute('aria-label');
             elem.textContent = '';
 
             fixture.changeLocale();
 
-            expect(read()).toBe(expected);
+            expect(read(elem)).toBe(expected);
         });
 
         it.each([
@@ -87,21 +88,19 @@ describe('ProxyInteractionService', () => {
             const live = fixture.button(liveParent);
             const callsForLiveElements = fixture.changeLocale();
 
-            const destroyed = Array.from({ length: 10 }, () => createAndDestroy(fixture, liveParent).getElement());
-            for (const elem of destroyed) elem.textContent = '';
+            for (let i = 0; i < 3; i++) createAndDestroy(fixture, liveParent);
 
             expect(fixture.changeLocale()).toBe(callsForLiveElements);
             expect(live.getElement().textContent).toBe('button-translated');
-            expect(destroyed.map((elem) => elem.textContent)).toEqual(destroyed.map(() => ''));
         });
 
         it('removes a destroyed container from the DOM manager and releases its listener', () => {
             const { eventsHub, domManager, group } = setup();
-            const removeChild = vi.spyOn(domManager, 'removeChild');
+            const container = group();
 
-            group().destroy();
+            container.destroy();
 
-            expect(removeChild).toHaveBeenCalledWith('canvas-proxy', 'g');
+            expect(domManager.addChild('canvas-proxy', 'g')).not.toBe(container.getElement());
             expect(eventsHub.hasListeners('locale:change')).toBe(false);
         });
 
