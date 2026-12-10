@@ -282,6 +282,7 @@ export type SeriesGroupName =
     | 'dataNodeGroup'
     | 'itemGroup'
     | 'itemLabelGroup'
+    | 'tickGroup'
     | 'areaGroup'
     | 'rectGroup'
     | 'markerGroup';
