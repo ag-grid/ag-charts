@@ -17,8 +17,8 @@ export interface OptionsContribution<TOptions = any> {
     readonly options?: OptionsDefs<TOptions> | Validator;
     /** Validation for theme overrides at the location, where their shape differs from `options`. */
     readonly themeOptions?: OptionsDefs<any> | Validator;
-    /** Defaults merged into the theme at the location derived from `path`. */
-    readonly themeTemplate?: object;
+    /** Defaults merged into the theme at the location derived from `path`, or the default of a leaf. */
+    readonly themeTemplate?: unknown;
     readonly chartTypes?: readonly string[];
     readonly axisTypes?: readonly string[];
     readonly seriesTypes?: readonly string[];
