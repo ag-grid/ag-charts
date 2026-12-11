@@ -50,19 +50,24 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly stylerPath?: ReadonlyArray<string>;
     /** The series' own style in a state, where it is not built from {@link styleKeys}. */
     readonly baseStyle?: (
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         applyStyler: boolean,
         dependents: PlainObject | undefined
     ) => TStyle;
+    /**
+     * The highlight style in a highlight state, for a series with states of its own; the highlight state a view takes is
+     * then one of those. Otherwise the `highlight` option's buckets for a `HighlightState`.
+     */
+    readonly highlightStyle?: (highlightState: number) => PlainObject | undefined;
     /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Nested styles that take each listed key from the style around them when they have none. */
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
     /** The params of the series `styler`, for a series that has one. */
     readonly stylerParams?: (
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ) => object;
@@ -75,7 +80,7 @@ export interface StyleViewCallbacks {
     cachedCallWithContext(fn: Callback, params: object): unknown;
     callWithContext(fn: Callback, params: object): unknown;
     cachedDatumCallback<T>(id: unknown, fn: () => T): T | undefined;
-    getHighlightStyle(isHighlight?: boolean, datumIndex?: number, highlightState?: HighlightState): object | undefined;
+    getHighlightStyle(isHighlight?: boolean, datumIndex?: number, highlightState?: number): object | undefined;
     getSelectionStyle(
         datumIndex?: number,
         selectionState?: SelectionState,
@@ -150,7 +155,7 @@ export const STYLE_STATE_COUNT = HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_
 
 /** A number for each combination of states, to index a cache of styles by state. */
 export function styleStateIndex(
-    highlightState: HighlightState,
+    highlightState: number,
     selectionState: SelectionState | undefined,
     candidateState: SelectionState | undefined
 ): number {
@@ -185,7 +190,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The style in a state, which callers must not modify. */
     get(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
@@ -200,7 +205,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The style in a state before {@link StyleViewSource.inherits} applies, which item styler results go over. */
     layered(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
@@ -229,7 +234,7 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     private stateKey(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): number {
@@ -256,7 +261,7 @@ export class StyleView<TStyle extends PlainObject> {
      * any `datumStyle`, such as a colour-scale fill, over the series' own style and under the state styles.
      */
     layer(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         dependents?: PlainObject,
@@ -265,10 +270,15 @@ export class StyleView<TStyle extends PlainObject> {
         const key = this.stateKey(highlightState, selectionState, candidateState);
         let stateStyle = this.stateStyles[key];
         if (stateStyle === undefined) {
-            const { options } = this.source;
+            const { options, highlightStyle } = this.source;
             const staged = stagedSelectionState(selectionState, candidateState);
             const selectionStyle = staged === undefined ? undefined : getSelectionStyle(options.selection, staged);
-            stateStyle = this.merge(selectionStyle, getHighlightStyle(options.highlight, highlightState));
+            stateStyle = this.merge(
+                selectionStyle,
+                highlightStyle == null
+                    ? getHighlightStyle(options.highlight, highlightState)
+                    : highlightStyle(highlightState)
+            );
             this.stateStyles[key] = stateStyle;
         }
         let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
@@ -281,7 +291,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
     seriesStyle(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         applyStyler = true,
@@ -311,7 +321,7 @@ export class StyleView<TStyle extends PlainObject> {
     itemStyle(
         datumIndex: number | undefined,
         isHighlight: boolean,
-        highlightState: HighlightState | undefined,
+        highlightState: number | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
@@ -325,7 +335,7 @@ export class StyleView<TStyle extends PlainObject> {
     itemLayered(
         datumIndex: number | undefined,
         isHighlight: boolean,
-        highlightState: HighlightState | undefined,
+        highlightState: number | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         dependents?: PlainObject,
@@ -357,7 +367,7 @@ export class StyleView<TStyle extends PlainObject> {
         layered: TStyle,
         datumIndex: number | undefined,
         isHighlight: boolean,
-        highlightState: HighlightState | undefined,
+        highlightState: number | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         datumStyle?: PlainObject
@@ -456,7 +466,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The series `styler` result in a state, resolved once per state; none for an empty result. */
     styler(
-        highlightState: HighlightState,
+        highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): StylerSources | undefined {

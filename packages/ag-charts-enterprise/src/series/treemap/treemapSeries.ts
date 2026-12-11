@@ -53,7 +53,6 @@ import {
     isNumberEqual,
     lineHeightAtSize,
     measureLabelText,
-    mergeDefaults,
     mergeGlow,
     readDatumKey,
     resolveMinimumFontSize,
@@ -74,7 +73,7 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { createDatumId, SelectionState, expandLabelBoxExtent, getLabelStyles } = _ModuleSupport;
+const { createDatumId, expandLabelBoxExtent, getLabelStyles } = _ModuleSupport;
 
 class TreemapNode extends HierarchyNode<TreemapNode> {
     labelValue: string | undefined = undefined;
@@ -177,6 +176,17 @@ enum TextNodeTag {
 type ItemStyle = Pick<NormalisedTreemapSeriesStyle, 'fill' | 'stroke'> &
     Omit<Required<NormalisedTreemapSeriesStyle>, 'fill' | 'stroke'>;
 type HighlightStyle = Partial<ItemStyle> & { opacity?: number; glow?: DeepPartial<AgGlowOptions> };
+type PartStyle = Required<NormalisedTreemapSeriesStyle> & { opacity: number };
+
+const PART_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity'] as const satisfies ReadonlyArray<
+    keyof PartStyle
+>;
+
+/**
+ * Tile style view states from here on are a tile under a highlighted group, by the group's highlight state; those
+ * before are the tile's own highlight state.
+ */
+const UNDER_GROUP_HIGHLIGHT = HierarchyHighlightState.OtherBranch + 1;
 
 function nodeSize(node: TreemapNode) {
     return node.children.length > 0 ? node.sumSize - node.sizeValue : node.sizeValue;
@@ -534,60 +544,91 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         nodeDatum: Pick<TreemapNode, 'path' | 'datumIndex' | 'datum' | 'depth' | 'colorValue'>,
         isLeaf: boolean,
         isHighlight: boolean
-    ) {
-        const { options, colorScale } = this;
-        const { itemStyler, colorKey } = options;
-        const { missingDataFill } = options.colorScale;
-        const rootIndex = nodeDatum.path?.[0] ?? 0;
-
-        const fills = isLeaf ? options.fills : options.group.fills;
-        const strokes = isLeaf ? options.strokes : options.undocumentedGroupStrokes;
-        const index = isLeaf ? rootIndex : (nodeDatum.depth ?? -1);
+    ): PartStyle & AgItemShadowStyle {
+        const { itemStyler } = this.options;
 
         const highlightedNode = this.getActiveHighlightNode();
         const tileHighlightState = this.getHierarchyHighlightState(isHighlight, highlightedNode, nodeDatum);
         const groupHighlightState = this.getGroupHighlightState(isHighlight, highlightedNode, nodeDatum);
+        const isGroupHighlighted = (highlightedNode?.children.length ?? 0) > 0;
 
-        const highlightState = isLeaf ? tileHighlightState : groupHighlightState;
-        const highlightStyle = isLeaf
-            ? this.getTileHighlightStyle(tileHighlightState, groupHighlightState, highlightedNode)
-            : this.getGroupHighlightStyle(groupHighlightState);
-        const selectionStyle = isLeaf ? this.getTileSelectionStyle(nodeDatum.datumIndex) : undefined;
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(isLeaf, fills, strokes, index));
-
-        if (isLeaf && nodeDatum.colorValue != null && highlightStyle?.fill == null) {
-            baseStyle.fill = colorScale.convert(nodeDatum.colorValue);
-        } else if (isLeaf && colorKey != null && missingDataFill != null && highlightStyle?.fill == null) {
-            baseStyle.fill = missingDataFill;
+        const view = isLeaf ? this.tileStyleView : this.groupStyleView;
+        let viewState: number = groupHighlightState;
+        if (isLeaf) {
+            viewState = isGroupHighlighted ? UNDER_GROUP_HIGHLIGHT + groupHighlightState : tileHighlightState;
         }
+        const selectionState = isLeaf ? this.getDataSelectionState(nodeDatum.datumIndex) : undefined;
+        const datumStyle = this.datumStyle(nodeDatum, isLeaf);
+        const layered = view.layer(viewState, selectionState, undefined, undefined, datumStyle);
+        if (itemStyler == null) return layered;
 
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
-
-        if (itemStyler != null && nodeDatum != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const part = isLeaf ? this.options.tile : this.options.group;
-                    const params = this.makeItemStylerParams(
-                        nodeDatum,
-                        style,
-                        toHierarchyHighlightString(highlightState),
-                        this.getHierarchyStylerShadow(part.shadow),
-                        this.getNodeStylerGlow(nodeDatum, isLeaf, isHighlight, highlightedNode)
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
+        const item = view.itemOverrides(
+            itemStyler,
+            createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => {
+                const part = isLeaf ? this.options.tile : this.options.group;
+                return this.makeItemStylerParams(
+                    nodeDatum,
+                    layered,
+                    toHierarchyHighlightString(isLeaf ? tileHighlightState : groupHighlightState),
+                    this.getHierarchyStylerShadow(part.shadow),
+                    this.getNodeStylerGlow(nodeDatum, isLeaf, isHighlight, highlightedNode)
+                );
             }
-        }
+        );
+        const style =
+            item?.dependents == null
+                ? layered
+                : view.layer(viewState, selectionState, undefined, item.dependents, datumStyle);
+        return view.withItem(item, style);
+    }
 
-        return style;
+    /** A node's fill and stroke: its colour scale fill, else its part's own colours, else its part's palette colours. */
+    private datumStyle(
+        nodeDatum: Pick<TreemapNode, 'path' | 'depth' | 'colorValue'>,
+        isLeaf: boolean
+    ): Pick<PartStyle, 'fill' | 'stroke'> {
+        const { options, colorScale } = this;
+        if (!isLeaf) {
+            const { fill, stroke, fills } = options.group;
+            const strokes = options.undocumentedGroupStrokes;
+            const depth = nodeDatum.depth ?? -1;
+            return {
+                fill: fill ?? cycledValue(fills, depth),
+                stroke: stroke ?? strokes[Math.min(depth, strokes.length)],
+            };
+        }
+        const { fill, stroke } = options.tile;
+        const rootIndex = nodeDatum.path?.[0] ?? 0;
+        let colorFill: NormalisedColorType | undefined;
+        if (nodeDatum.colorValue != null) {
+            colorFill = colorScale.convert(nodeDatum.colorValue);
+        } else if (options.colorKey != null) {
+            colorFill = options.colorScale.missingDataFill;
+        }
+        return {
+            fill: colorFill ?? fill ?? cycledValue(options.fills, rootIndex),
+            stroke: stroke ?? cycledValue(options.strokes, rootIndex),
+        };
+    }
+
+    private readonly tileStyleView = this.createStyleView('tile', (state) => this.getTileHighlightStyle(state));
+    private readonly groupStyleView = this.createStyleView('group', (state) => this.getGroupHighlightStyle(state));
+
+    private createStyleView(part: 'tile' | 'group', highlightStyle: (state: number) => HighlightStyle | undefined) {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<PartStyle>({
+            get options() {
+                return series.options[part];
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, part];
+            },
+            styleKeys: PART_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            highlightStyle,
+            series,
+        });
     }
 
     private readonly resolveTileGlow = (highlightState: HierarchyHighlightState) =>
@@ -684,22 +725,6 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
         const state = this.getGlowState(slot, node, isHighlight, highlightedNode);
         return this.getHierarchyStylerGlow(slot, state, this.getGlowResolver(slot));
-    }
-
-    private itemStyle(
-        isLeaf: boolean,
-        fills: NormalisedColorType[],
-        strokes: string[],
-        index: number
-    ): Required<NormalisedTreemapSeriesStyle> & { opacity: number } {
-        const {
-            fillOpacity,
-            strokeWidth,
-            strokeOpacity,
-            fill = cycledValue(fills, index),
-            stroke = isLeaf ? cycledValue(strokes, index) : strokes[Math.min(index, strokes.length)],
-        } = isLeaf ? this.options.tile : this.options.group;
-        return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, opacity: 1 };
     }
 
     private makeItemStylerParams(
@@ -1311,16 +1336,11 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         return isHighlight ? HierarchyHighlightState.Item : HierarchyHighlightState.OtherItem;
     }
 
-    private getTileHighlightStyle(
-        tileHighlightState: HierarchyHighlightState,
-        groupHighlightState: HierarchyHighlightState,
-        highlightedNode: TreemapNode | undefined
-    ): HighlightStyle | undefined {
-        const isGroupHighlighted = highlightedNode?.children && highlightedNode.children.length > 0;
-
+    /** The highlight style of a tile in its style view's `state`, which {@link UNDER_GROUP_HIGHLIGHT} describes. */
+    private getTileHighlightStyle(state: number): HighlightStyle | undefined {
         // When a group is highlighted, tiles only inherit fillOpacity and strokeOpacity from the group highlight style
-        if (isGroupHighlighted) {
-            const groupStyle = this.getGroupHighlightStyle(groupHighlightState);
+        if (state >= UNDER_GROUP_HIGHLIGHT) {
+            const groupStyle = this.getGroupHighlightStyle(state - UNDER_GROUP_HIGHLIGHT);
             if (groupStyle?.fillOpacity == null && groupStyle?.strokeOpacity == null) {
                 return undefined;
             }
@@ -1332,7 +1352,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             return undefined;
         }
 
-        return this.getHierarchyHighlightStyles(TILE_SLOT, tileHighlightState, highlight);
+        return this.getHierarchyHighlightStyles(TILE_SLOT, state, highlight);
     }
 
     private getGroupHighlightBucket(highlightState: HierarchyHighlightState): HighlightStyle | undefined {
@@ -1369,20 +1389,6 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     public override isDatumSelectable(datumIndex: _ModuleSupport.DatumIndex): boolean {
         // Use HierarchDataSet.isLeaf() instead of this.dfsFind() for O(1) lookups:
         return this.data?.isLeaf(datumIndex) === true;
-    }
-
-    public getTileSelectionStyle(datumIndex?: _ModuleSupport.DatumIndex) {
-        const { selectedItem, unselectedItem, unselectedSeries } = this.options.tile.selection;
-        switch (this.getDataSelectionState(datumIndex)) {
-            case SelectionState.Item:
-                return selectedItem;
-            case SelectionState.OtherItem:
-                return unselectedItem;
-            case SelectionState.OtherSeries:
-                return unselectedSeries;
-            default:
-                return undefined;
-        }
     }
 
     public override getHighlightStateString(
