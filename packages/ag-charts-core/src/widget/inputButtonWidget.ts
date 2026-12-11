@@ -1,12 +1,12 @@
-import type { AgIconName } from 'ag-charts-types';
+import type { AgIcon } from 'ag-charts-types';
 
 import { ButtonWidget } from './buttonWidget';
 import { IconWidget } from './iconWidget';
 
 // These types force a compilation error if the developer tries to add an icon-only
 // button or menu item without an accessible text alternative.
-type LabelAndIcon = { label: string; icon?: AgIconName };
-type IconOnly = { label?: never; icon: AgIconName; altText: string };
+type LabelAndIcon = { label: string; icon?: AgIcon };
+type IconOnly = { label?: never; icon: AgIcon; altText: string };
 export type LabelIcon = LabelAndIcon | IconOnly;
 
 /**
@@ -19,7 +19,7 @@ export class InputButtonWidget extends ButtonWidget {
         super();
         this.addClass('ag-charts-input', 'ag-charts-button', ...classNames);
         if (content.label === undefined) {
-            this.addChild(IconWidget.fromName(content.icon));
+            this.addChild(IconWidget.fromIcon(content.icon));
             this.setAriaLabel(content.altText);
         } else {
             this.setTextContent(content.label);

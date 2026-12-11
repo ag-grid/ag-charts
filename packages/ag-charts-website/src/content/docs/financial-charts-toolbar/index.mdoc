@@ -139,6 +139,45 @@ The colour picker and settings dialogue apply changes as they are made. To add '
 
 See [Annotations](./annotations/#action-buttons) for an example.
 
+## Custom Buttons
+
+Add your own buttons to the toolbar to run any function from the chart. Set the buttons in the [Theme Override Options](/themes-api/#reference-AgChartTheme-overrides-common-annotations):
+
+```js format="snippet"
+{
+    theme: {
+        overrides: {
+            common: {
+                annotations: {
+                    toolbar: {
+                        buttons: [
+                            {
+                                icon: 'trend-line-drawing',
+                                tooltip: 'toolbarAnnotationsLineAnnotations',
+                                value: 'line-menu',
+                            },
+                            {
+                                icon: { type: 'image', svg: DOWNLOAD_SVG },
+                                tooltip: 'Download',
+                                action: () => chart.download(),
+                            },
+                            // ... other buttons
+                        ],
+                    },
+                },
+            },
+        },
+    },
+}
+```
+
+In this configuration:
+
+- The `buttons` array replaces the default buttons, so list every built-in button to keep.
+- A custom button has an `action` callback in place of a `value`.
+
+See [Custom Buttons](./annotations/#custom-buttons) for an example and the full set of button options.
+
 ## Keyboard Shortcuts
 
 The following keyboard shortcuts can be used with Financial Charts.

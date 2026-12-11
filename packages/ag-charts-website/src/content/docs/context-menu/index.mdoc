@@ -182,6 +182,60 @@ In this configuration:
 - The built-in Zoom and Legend menu items are placed into Sub-Menus.
 - An additional "Debug Console" Sub-Menu is added with custom actions to log events to the console.
 
+## Icons
+
+Give a custom item an `icon` to show before its label. An icon can be a built-in icon name, an image or a character of a font.
+
+{% chartExampleRunner title="Context Menu Icons" name="context-menu-icons" type="generated" /%}
+
+Right-click the chart to see each kind of icon.
+
+```js format="snippet"
+{
+    contextMenu: {
+        items: [
+            {
+                label: 'Download PNG',
+                icon: { type: 'image', url: DOWNLOAD_URL },
+                action: () => downloadPNG(),
+            },
+            {
+                label: 'Download JSON',
+                icon: { type: 'image', svg: JSON_SVG },
+                action: () => downloadJSON(),
+            },
+            {
+                label: 'Download CSV',
+                icon: { type: 'image', url: CSV_URL, mask: false },
+                action: () => downloadCSV(),
+            },
+            'separator',
+            {
+                label: 'Show Total',
+                icon: { type: 'font', content: 'Σ', weight: 'bold' },
+                action: () => showTotal(),
+            },
+            {
+                label: 'Hide Total',
+                icon: 'reset',
+                action: () => hideTotal(),
+            },
+        ],
+    },
+}
+```
+
+In this example:
+
+- 'Download PNG' loads its image from a `url`, and 'Download JSON' gives the SVG markup in `svg`.
+- Images are drawn as a single-colour shape in the menu's text colour, like the built-in icons. 'Download CSV' sets `mask: false` to keep the image's own colours.
+- 'Show Total' draws the `content` character as a font icon. Use `family`, `weight` and `color` to style it. A font icon shows a single glyph, so put any text in `label`.
+- 'Hide Total' uses the built-in `'reset'` icon.
+
+{% note %}
+When `mask` is on, an image from another origin needs CORS headers.
+{% /note %}
+
 ## Dynamic Items
 
 The `getItems` callback can be used to implement Dynamic Context Menus. This is typically used to write Menu Items that depend on underlying state or data in some way.

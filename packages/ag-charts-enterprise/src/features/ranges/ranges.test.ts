@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type { AgCartesianChartOptions, AgChartInstance, AgIconName } from 'ag-charts-community';
 import {
     type Chart,
     deproxy,
@@ -164,6 +164,21 @@ describe('Ranges', () => {
             for (const button of rangeButtons(proxy, 'buttons')) {
                 expect(button.style.getPropertyValue('--toolbar-button-size')).toBe('44px');
             }
+        });
+
+        it('shows a custom button icon in the dropdown menu', async () => {
+            const icon = { type: 'image', svg: '<svg/>' } as unknown as AgIconName;
+            const proxy = await create({
+                dropdown: { visible: 'always' },
+                buttons: [{ label: 'All', value: [0, 19], icon }],
+            });
+
+            rangeButtons(proxy, 'dropdown')[0].click();
+            await waitForChartStability(chart);
+
+            const menuIcon = proxy.ctx.agDocument.body.querySelector<HTMLElement>('.ag-charts-menu__icon');
+            expect(menuIcon?.className).toBe('ag-charts-icon ag-charts-menu__icon');
+            expect(menuIcon?.style.getPropertyValue('--icon')).toContain('data:image/svg+xml');
         });
 
         it('resets the dropdown minimum width when the size changes', async () => {

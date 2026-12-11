@@ -3,6 +3,7 @@ import type {
     AgContextMenuItemLiteral,
     AgContextMenuItemShowOn,
     AgContextMenuItemType,
+    AgIcon,
     _ModuleSupport,
 } from 'ag-charts-community';
 import { isKeyOf } from 'ag-charts-core';
@@ -113,7 +114,7 @@ export class ContextMenuItem implements _ModuleSupport.ContextMenuItemContract {
     type: AgContextMenuItemType = 'action';
     showOn: AgContextMenuItemShowOn = 'always';
     label: string = '';
-    iconUrl: string | undefined = undefined;
+    icon: AgIcon | undefined = undefined;
     enabled: boolean = true;
     items: ContextMenuItem[] = [];
     action: _ModuleSupport.ContextMenuItemContract['action'] = undefined;

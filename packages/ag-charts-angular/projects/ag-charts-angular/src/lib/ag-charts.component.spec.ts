@@ -272,3 +272,72 @@ describe('validations.issueRaised zone patching', () => {
         expect(host.issueRaised.inZone).toEqual([true]);
     });
 });
+
+@Component({
+    selector: `annotations-host-component`,
+    standalone: true,
+    imports: [AgCharts],
+    template: ` <ag-charts [options]="options"></ag-charts>`,
+})
+class AnnotationsHostComponent {
+    rootAction: ActionRecord = { calls: 0, inZone: [] };
+    themeAction: ActionRecord = { calls: 0, inZone: [] };
+
+    options: AgChartOptions = {
+        data: [
+            { type: 'A', earnings: 1 },
+            { type: 'B', earnings: 2 },
+        ],
+        series: [{ type: 'bar', xKey: 'type', yKey: 'earnings' }],
+        annotations: { toolbar: { buttons: [{ icon: 'settings', action: recordedAction(this.rootAction) }] } },
+        theme: {
+            overrides: {
+                common: {
+                    annotations: {
+                        toolbar: { buttons: [{ icon: 'settings', action: recordedAction(this.themeAction) }] },
+                    },
+                },
+            },
+        },
+    };
+}
+
+describe('annotations toolbar zone patching', () => {
+    let host: AnnotationsHostComponent;
+    let fixture: ComponentFixture<AnnotationsHostComponent>;
+    let ngZone: NgZone;
+    let createChartSpy: jasmine.Spy;
+
+    beforeEach(async () => {
+        createChartSpy = spyOn(AgCharts.prototype as any, 'createChart').and.callThrough();
+
+        await TestBed.configureTestingModule({
+            imports: [AnnotationsHostComponent, AgCharts],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(AnnotationsHostComponent);
+        host = fixture.componentInstance;
+        ngZone = TestBed.inject(NgZone);
+        fixture.detectChanges();
+    });
+
+    afterEach(() => {
+        fixture.destroy();
+    });
+
+    it('runs root and theme-override button actions inside the Angular zone', () => {
+        const created = createChartSpy.calls.argsFor(0)[0] as any;
+        const rootAction = created.annotations.toolbar.buttons[0].action;
+        const themeAction = created.theme.overrides.common.annotations.toolbar.buttons[0].action;
+
+        expect(rootAction).not.toBe((host.options as any).annotations.toolbar.buttons[0].action);
+
+        ngZone.runOutsideAngular(() => {
+            rootAction({ event: new Event('click') });
+            themeAction({ event: new Event('click') });
+        });
+
+        expect(host.rootAction.inZone).toEqual([true]);
+        expect(host.themeAction.inZone).toEqual([true]);
+    });
+});

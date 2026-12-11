@@ -1,3 +1,35 @@
+import type { CssColor, FontWeight } from './types';
+
+export type AgIcon = AgIconName | AgImageIcon | AgFontIcon;
+
+export interface AgImageIcon {
+    /** Draws the icon from an image. */
+    type: 'image';
+    /** SVG markup of the image. */
+    svg?: string;
+    /** URL of the image. An image from another origin needs CORS headers when `mask` is on. */
+    url?: string;
+    /**
+     * Whether to draw the image as a single-colour shape in the surrounding text colour, like a built-in icon. Set to `false` to keep the image's own colours.
+     *
+     * Default: `true`
+     */
+    mask?: boolean;
+}
+
+export interface AgFontIcon {
+    /** Draws the icon as a character of a font. */
+    type: 'font';
+    /** The character, ligature or emoji to draw. */
+    content: string;
+    /** The font family. The font must already be loaded on the page. */
+    family?: string;
+    /** The font weight. */
+    weight?: FontWeight;
+    /** The colour of the icon. If not set, the icon takes the surrounding text colour. */
+    color?: CssColor;
+}
+
 export type AgIconName =
     | 'align-center'
     | 'align-left'

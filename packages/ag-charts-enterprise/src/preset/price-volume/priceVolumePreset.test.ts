@@ -1269,7 +1269,7 @@ describe('priceVolumePreset', () => {
 
         it('includes the magnet switch by default, before the clear button', () => {
             const buttons = presetButtons();
-            expect(buttons?.map((button) => button.value).slice(-2)).toEqual(['magnet', 'clear']);
+            expect(buttons?.slice(-2)).toMatchObject([{ value: 'magnet' }, { value: 'clear' }]);
             expect(buttons?.at(-2)).toMatchObject({
                 type: 'switch',
                 icon: 'no-magnet',

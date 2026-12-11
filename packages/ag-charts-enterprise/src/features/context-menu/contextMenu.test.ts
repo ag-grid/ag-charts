@@ -243,6 +243,20 @@ describe('Context Menu', () => {
         expect(findContextMenuItem('Download').textContent).toBe('Download');
     });
 
+    it('shows custom image, font and built-in item icons', async () => {
+        const customItem: AgContextMenuItem = { label: 'Custom', icon: { type: 'image', svg: '<svg/>' } };
+        const namedItem: AgContextMenuItem = { label: 'Named', icon: 'delete' };
+        const fontItem: AgContextMenuItem = { label: 'Font', icon: { type: 'font', content: '\u2605' } };
+        chart = await createEnterpriseChart(chartOptions({ items: [customItem, namedItem, fontItem] }));
+        await contextMenuAction(cx, cy)(chart);
+        await waitForChartStability(chart);
+
+        const customIcon = findContextMenuItem('Custom').querySelector<HTMLElement>('.ag-charts-icon');
+        expect(customIcon?.style.getPropertyValue('--icon')).toContain('data:image/svg+xml');
+        expect(findContextMenuItem('Named').querySelector('.ag-charts-icon-delete')).not.toBeNull();
+        expect(findContextMenuItem('Font').querySelector('.ag-charts-icon-font')?.textContent).toBe('\u2605');
+    });
+
     describe('legend highlight state', () => {
         it('clears highlight when opening menu', async () => {
             chart = await createEnterpriseChart(chartOptions());

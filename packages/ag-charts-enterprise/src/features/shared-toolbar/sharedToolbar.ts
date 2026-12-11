@@ -1,5 +1,5 @@
 import { _ModuleSupport } from 'ag-charts-community';
-import { AbstractModuleInstance, type BBox, type DynamicContext, NativeWidget } from 'ag-charts-core';
+import { AbstractModuleInstance, type BBox, type DynamicContext, NativeWidget, getIconKey } from 'ag-charts-core';
 
 import type { SharedToolbarSection } from './sharedToolbarTypes';
 
@@ -121,7 +121,7 @@ export class SharedToolbar extends AbstractModuleInstance {
                     if (sectionIndex < 0) return;
                     const event = {
                         ...sharedEvent,
-                        button: this.sectionButtons[section][sectionIndex],
+                        button: { ...this.sectionButtons[section][sectionIndex], index: sectionIndex },
                     };
                     handler(event as any);
                 });
@@ -253,7 +253,7 @@ export class SharedToolbar extends AbstractModuleInstance {
             const active = this.activeSections.has(section) ? '1' : '0';
             const size = this.sectionButtonSize[section] ?? '';
             const buttons = this.sectionButtons[section]
-                .map((b) => `${b.label ?? ''}~${b.icon ?? ''}~${b.iconPosition ?? ''}`)
+                .map((b) => `${b.label ?? ''}~${getIconKey(b.icon)}~${b.iconPosition ?? ''}`)
                 .join(',');
             return `${section}:${active}:${size}:${buttons}`;
         }).join('|');
