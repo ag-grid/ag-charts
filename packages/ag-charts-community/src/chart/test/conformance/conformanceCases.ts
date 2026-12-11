@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import type { AgChartInstance } from 'ag-charts-types';
+
 import { getActiveHighlight, getFocusedDatumCanvasPoint } from '../seriesAccessors';
 import { compareImageSnapshot, deproxy, getCursor, isTooltipVisible } from '../utils';
 import {
@@ -10,8 +12,13 @@ import {
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
+import type { ConformanceDriver } from './conformanceDriver';
 import { INTERACTION_FRESH_CASES, INTERACTION_SHARED_CASES } from './interactionConformanceCases';
-import type { ConformanceLegendKind, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
+import type {
+    ConformanceLegendKind,
+    SeriesConformanceFixture,
+    SeriesConformanceFixtureOptions,
+} from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
@@ -94,17 +101,44 @@ function legendDataKind(chart: Parameters<typeof deproxy>[0]): ConformanceLegend
     return new Set(items.map((item) => item.seriesId)).size === items.length ? 'series' : 'item';
 }
 
+const CAPABILITIES_MATCH_NAME = 'fixture capabilities match the chart';
+
+const STAGE_CONNECTORS_REORDERED =
+    'toggling a stage off and on draws the same connectors with the same pixels, but in a different node order';
+
+/** Series types whose legend toggle does not restore the scene exactly; fixing one fails its entry here. */
+const LEGEND_TOGGLE_NOT_RESTORED: Record<string, string> = {
+    'cone-funnel': STAGE_CONNECTORS_REORDERED,
+    funnel: STAGE_CONNECTORS_REORDERED,
+};
+
+/** Clicks the first legend item, which must toggle it unless the legend is static, and toggles it back. */
+async function expectLegendClickMatches(
+    fixture: SeriesConformanceFixture,
+    chart: AgChartInstance<any>,
+    drive: ConformanceDriver
+) {
+    const { legend } = fixture.capabilities;
+    const toggles = legend === 'series' || legend === 'item';
+    if (!toggles && legend !== 'static') return;
+    if (fixture.kind === 'chart') await chart.updateDelta({ legend: { enabled: true } });
+    await drive.settle();
+    const before = JSON.stringify(chart.getState().legend);
+    await drive.clickLegendItem(0);
+    expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(toggles);
+    if (toggles) await drive.clickLegendItem(0);
+    await drive.leave();
+}
+
 /**
  * Guards the fixture: cases gate on its declared capabilities, so a wrong one would skip coverage without failing. The
- * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only.
+ * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only. Parts
+ * that leave the chart changed run in `CAPABILITIES_MATCH_UNRESTORED` instead.
  */
-const CAPABILITIES_MATCH: FreshConformanceCase = {
-    name: 'fixture capabilities match the chart',
-    run: async ({ fixture, create, driver }) => {
+const CAPABILITIES_MATCH: SharedConformanceCase = {
+    name: CAPABILITIES_MATCH_NAME,
+    run: async ({ fixture, chart, driver: drive, options }) => {
         const { legend, keyboard, tooltip, clickAction = false } = fixture.capabilities;
-        const options = fixture.kind === 'chart' ? { ...fixture.options, legend: { enabled: true } } : fixture.options;
-        const chart = await create(options);
-        const drive = driver(chart);
         const dataKind = legendDataKind(chart);
         expect(dataKind === 'series' || dataKind === 'item' ? [dataKind, 'static'] : [dataKind], 'legend').toContain(
             legend
@@ -114,26 +148,58 @@ const CAPABILITIES_MATCH: FreshConformanceCase = {
         expect(getActiveHighlight(chart) != null, 'keyboard reaches a series item').toBe(keyboard);
         expect(isTooltipVisible(deproxy(chart)), 'tooltip on the focused item').toBe(keyboard && tooltip);
 
-        // The focused datum is the one clicked, so a series the keyboard cannot reach cannot declare a click action.
+        // The focused datum is the one hovered, so a series the keyboard cannot reach cannot declare a click action.
         let cursor = 'default';
-        let clickChanges = false;
         if (keyboard) {
             const [x, y] = getFocusedDatumCanvasPoint(chart);
             await drive.hover(x, y);
             cursor = getCursor(deproxy(chart));
-            const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
-            await drive.click(x, y);
-            clickChanges = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]) !== hovered;
+            if (!clickAction) {
+                const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
+                await drive.click(x, y);
+                expect(JSON.stringify([[...sceneSampler(chart)()], chart.getState()]), 'a click on a datum').toBe(
+                    hovered
+                );
+            }
         }
         expect(cursor, 'hover cursor on a datum').toBe(clickAction ? 'pointer' : 'default');
-        expect(clickChanges, 'a click on a datum changes the chart').toBe(clickAction);
+        await drive.leave();
+        await drive.tabOut();
 
-        const togglable = legend === 'series' || legend === 'item' || legend === 'static';
-        const before = JSON.stringify(chart.getState().legend);
-        if (togglable) await drive.clickLegendItem(0);
-        expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(
-            legend === 'series' || legend === 'item'
-        );
+        if (!(fixture.seriesType in LEGEND_TOGGLE_NOT_RESTORED)) {
+            await expectLegendClickMatches(fixture, chart, drive);
+            await chart.update(options());
+        }
+    },
+};
+
+type UnrestoredPart = 'click action' | 'legend toggle';
+
+/** The parts of `CAPABILITIES_MATCH` that leave the chart changed: a datum click action and a non-restoring toggle. */
+const CAPABILITIES_MATCH_UNRESTORED: FreshConformanceCase<UnrestoredPart> = {
+    name: CAPABILITIES_MATCH_NAME,
+    each: ({ capabilities, seriesType }) => {
+        const rows: Partial<Record<UnrestoredPart, UnrestoredPart>> = {};
+        if (capabilities.clickAction) rows['click action'] = 'click action';
+        if (seriesType in LEGEND_TOGGLE_NOT_RESTORED) rows['legend toggle'] = 'legend toggle';
+        return rows;
+    },
+    run: async ({ fixture, create, update, driver }, part) => {
+        const chart = await create(fixture.options);
+        const drive = driver(chart);
+        if (part === 'legend toggle') {
+            const keys = [...sceneSampler(chart)().keys()];
+            await expectLegendClickMatches(fixture, chart, drive);
+            await update(chart, fixture.options);
+            expect([...sceneSampler(chart)().keys()], LEGEND_TOGGLE_NOT_RESTORED[fixture.seriesType]).not.toEqual(keys);
+            return;
+        }
+        await drive.tabIn();
+        const [x, y] = getFocusedDatumCanvasPoint(chart);
+        await drive.hover(x, y);
+        const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
+        await drive.click(x, y);
+        expect(JSON.stringify([[...sceneSampler(chart)()], chart.getState()]), 'a click on a datum').not.toBe(hovered);
     },
 };
 
@@ -151,13 +217,13 @@ const STALE_BOUNDS_AFTER_RESIZE: Record<string, string> = {
 };
 
 /** A resize re-lays out every path, so a path whose cached bounding box is not recomputed shows here. */
-const BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE: FreshConformanceCase = {
+const BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE: SharedConformanceCase = {
     name: 'path bounding boxes match the drawn outlines after a resize',
-    run: async ({ fixture, create, driver }) => {
-        const chart = await create(fixture.options);
+    run: async ({ fixture, chart, driver, options }) => {
         await chart.updateDelta({ width: 500, height: 350 });
-        await driver(chart).settle();
+        await driver.settle();
         const stale = pathsWithStaleBounds(chart);
+        await chart.update(options());
         const known = STALE_BOUNDS_AFTER_RESIZE[fixture.seriesType];
         expect(stale.length > 0, known ?? `stale bounding boxes: ${stale.join(', ')}`).toBe(known != null);
     },
@@ -167,12 +233,13 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C1_DEFAULT_RENDER,
     C2_UPDATE_WITH_SAME_OPTIONS,
     C3_SET_EMPTY_STATE,
+    CAPABILITIES_MATCH,
+    BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
     ...INTERACTION_SHARED_CASES,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
-    CAPABILITIES_MATCH,
-    BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    CAPABILITIES_MATCH_UNRESTORED,
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
