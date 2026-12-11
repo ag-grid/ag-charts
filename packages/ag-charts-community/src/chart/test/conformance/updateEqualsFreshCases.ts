@@ -100,12 +100,12 @@ function withSeriesType(options: SeriesConformanceFixtureOptions, from: string, 
     return { ...options, series } as SeriesConformanceFixtureOptions;
 }
 
-const C10_SERIES_TYPE_CHANGED: FreshConformanceCase = {
+const C10_SERIES_TYPE_CHANGED: FreshConformanceCase<string> = {
     name: 'C10 series type change equals a fresh chart',
     applies: ({ capabilities }) => capabilities.seriesTypeSwitches.length > 0,
     each: ({ capabilities }) => Object.fromEntries(capabilities.seriesTypeSwitches.map((type) => [`to ${type}`, type])),
     run: async ({ fixture, create, update }, type) => {
-        const switched = withSeriesType(fixture.options, fixture.seriesType, type as string);
+        const switched = withSeriesType(fixture.options, fixture.seriesType, type);
         const chart = await create(fixture.options);
         await update(chart, switched);
         await expectSameAsFresh(chart, create, switched);
@@ -195,12 +195,11 @@ const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
     }) as SeriesConformanceFixtureOptions;
 
 /** Needs the zoom module, so it runs only where the enterprise modules are registered. */
-export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase = {
+export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap> = {
     name: 'C11 data swapped while zoomed equals a fresh zoomed chart',
     applies: ({ capabilities }) => capabilities.zoom && ModuleRegistry.hasModule('zoom'),
     each: zoomedDataSwaps,
-    run: async ({ fixture, create, update }, row) => {
-        const { data, expectZoom, reorders } = row as ZoomedDataSwap;
+    run: async ({ fixture, create, update }, { data, expectZoom, reorders }) => {
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
         expect(chart.getState().zoom?.ratioX, 'the chart starts zoomed in').toEqual(ZOOMED_IN.ratioX);
         await update(chart, withZoom(data(fixture)));
@@ -215,7 +214,7 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase = {
     },
 };
 
-export const UPDATE_EQUALS_FRESH_CASES: FreshConformanceCase[] = [
+export const UPDATE_EQUALS_FRESH_CASES: FreshConformanceCase<any>[] = [
     C8_DATA_SWAPPED,
     C9_THEME_CHANGED,
     C10_SERIES_TYPE_CHANGED,

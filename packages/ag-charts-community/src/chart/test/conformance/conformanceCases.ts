@@ -1,14 +1,16 @@
 import { expect } from 'vitest';
 
-import { compareImageSnapshot } from '../utils';
+import { getActiveHighlight } from '../seriesAccessors';
+import { compareImageSnapshot, deproxy, isTooltipVisible } from '../utils';
 import {
     type FreshConformanceCase,
     type SharedConformanceCase,
     expectUnchangedBy,
+    pathsWithStaleBounds,
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
-import type { SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
+import type { ConformanceLegendKind, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 import { UPDATE_EQUALS_FRESH_CASES } from './updateEqualsFreshCases';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
@@ -20,11 +22,10 @@ const C1_DEFAULT_RENDER: SharedConformanceCase = {
  * C1 and C2 for each further chart of the fixture, on one chart: these replace the gallery examples suite, which
  * rendered and updated every example.
  */
-const C1_C2_EXAMPLE: FreshConformanceCase = {
+const C1_C2_EXAMPLE: FreshConformanceCase<SeriesConformanceFixtureOptions> = {
     name: 'C1 default render and C2 update with the same options',
     each: ({ examples }) => examples ?? {},
-    run: async ({ fixture, canvas, create, update }, options) => {
-        const example = options as SeriesConformanceFixtureOptions;
+    run: async ({ fixture, canvas, create, update }, example) => {
         const chart = await create(example);
         await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
         await expectUnchangedBy({ chart, canvas }, () => update(chart, example));
@@ -64,14 +65,101 @@ const ALTERNATIVE_DATASET_DIFFERS: FreshConformanceCase = {
     },
 };
 
+/** The drawn text nodes of every series, which are its labels. */
+function seriesLabelCount(sample: ReadonlyMap<string, unknown>) {
+    return [...sample.keys()].filter((key) => /^series\[\d+\].*\/text\[/.test(key)).length;
+}
+
+/** Guards the fixture: a later case that needs labels must not run on a chart that draws none. */
+const LABELS_DRAW: FreshConformanceCase = {
+    name: 'fixture labels draw series labels',
+    applies: ({ labels }) => labels != null,
+    run: async ({ fixture, create, update }) => {
+        const { labels = fixture.options } = fixture;
+        const chart = await create(fixture.options);
+        const canonical = seriesLabelCount(sceneSampler(chart)());
+        await update(chart, labels);
+        const labelled = seriesLabelCount(sceneSampler(chart)());
+        expect(labelled).toBeGreaterThan(0);
+        expect(labelled).toBeGreaterThanOrEqual(canonical);
+    },
+};
+
+/** The legend kind the chart's series give the legend, before telling a toggling legend from a static one. */
+function legendDataKind(chart: Parameters<typeof deproxy>[0]): ConformanceLegendKind {
+    const { series } = deproxy(chart);
+    if (series.some((s) => s.getLegendData('gradient').length > 0)) return 'gradient';
+    const items = series.flatMap((s) => s.getLegendData('category')).filter((item) => !item.hideInLegend);
+    if (items.length === 0) return 'none';
+    return new Set(items.map((item) => item.seriesId)).size === items.length ? 'series' : 'item';
+}
+
+/**
+ * Guards the fixture: cases gate on its declared capabilities, so a wrong one would skip coverage without failing. The
+ * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only.
+ */
+const CAPABILITIES_MATCH: FreshConformanceCase = {
+    name: 'fixture capabilities match the chart',
+    run: async ({ fixture, create, driver }) => {
+        const { legend, keyboard, tooltip } = fixture.capabilities;
+        const options = fixture.kind === 'chart' ? { ...fixture.options, legend: { enabled: true } } : fixture.options;
+        const chart = await create(options);
+        const drive = driver(chart);
+        const dataKind = legendDataKind(chart);
+        expect(dataKind === 'series' || dataKind === 'item' ? [dataKind, 'static'] : [dataKind], 'legend').toContain(
+            legend
+        );
+
+        await drive.tabIn();
+        expect(getActiveHighlight(chart) != null, 'keyboard reaches a series item').toBe(keyboard);
+        expect(isTooltipVisible(deproxy(chart)), 'tooltip on the focused item').toBe(keyboard && tooltip);
+
+        const togglable = legend === 'series' || legend === 'item' || legend === 'static';
+        const before = JSON.stringify(chart.getState().legend);
+        if (togglable) await drive.clickLegendItem(0);
+        expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(
+            legend === 'series' || legend === 'item'
+        );
+    },
+};
+
+const POLAR_GRID_RINGS_STALE =
+    'the polar axis line and grid rings keep the bounding box of the size before a resize (review finding F-13)';
+
+/** Series types known to leave a path bounding box that does not match its outline; fixing one fails its entry here. */
+const STALE_BOUNDS_AFTER_RESIZE: Record<string, string> = {
+    'box-plot': 'the box and whisker paths have a bounding box 2px wider than their outline; cause not established',
+    nightingale: POLAR_GRID_RINGS_STALE,
+    'radar-area': POLAR_GRID_RINGS_STALE,
+    'radar-line': POLAR_GRID_RINGS_STALE,
+    'radial-bar': POLAR_GRID_RINGS_STALE,
+    'radial-column': `${POLAR_GRID_RINGS_STALE}; the column paths also draw beyond their bounding box towards the centre, cause not established`,
+};
+
+/** A resize re-lays out every path, so a path whose cached bounding box is not recomputed shows here. */
+const BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE: FreshConformanceCase = {
+    name: 'path bounding boxes match the drawn outlines after a resize',
+    run: async ({ fixture, create, driver }) => {
+        const chart = await create(fixture.options);
+        await chart.updateDelta({ width: 500, height: 350 });
+        await driver(chart).settle();
+        const stale = pathsWithStaleBounds(chart);
+        const known = STALE_BOUNDS_AFTER_RESIZE[fixture.seriesType];
+        expect(stale.length > 0, known ?? `stale bounding boxes: ${stale.join(', ')}`).toBe(known != null);
+    },
+};
+
 export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C1_DEFAULT_RENDER,
     C2_UPDATE_WITH_SAME_OPTIONS,
     C3_SET_EMPTY_STATE,
 ];
 
-export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [
+export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
+    CAPABILITIES_MATCH,
+    BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
     ALTERNATIVE_DATASET_DIFFERS,
+    LABELS_DRAW,
     C1_C2_EXAMPLE,
     ...UPDATE_EQUALS_FRESH_CASES,
 ];

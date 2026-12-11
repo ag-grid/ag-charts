@@ -308,11 +308,22 @@ export interface SceneNodeAccessor<N extends object> {
 export interface SceneWalkOptions {
     /** Skips nodes that draw nothing, being hidden or fully transparent, themselves or through an ancestor. */
     drawnOnly?: boolean;
+    /** Reads a path's extent from its drawn outline rather than its cached bounding box, which can be stale. */
+    pathOutline?: boolean;
+    /** With `pathOutline`, called for every path drawn with both its cached bounding box and its drawn outline. */
+    onPathOutline?: (key: string, cached: PathExtent, outline: PathExtent) => void;
+}
+
+export interface PathExtent {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
 
 export function createSceneWalk<N extends object>(
     accessor: SceneNodeAccessor<N>,
-    { drawnOnly = false }: SceneWalkOptions = {}
+    { drawnOnly = false, pathOutline = false, onPathOutline }: SceneWalkOptions = {}
 ) {
     const nodeKeys = new WeakMap<N, string>();
     const keyCounts = new Map<string, number>();
@@ -380,7 +391,21 @@ export function createSceneWalk<N extends object>(
             } else if (geometry != null) {
                 const identity = datumKeyOf(accessor.datumId(node), state);
                 const baseKey = `${rootPath}/${geometry.label}[${identity ?? ''}]`;
-                sample.set(assignKey(node, baseKey), geometry.props);
+                const key = assignKey(node, baseKey);
+                if (pathOutline && state.type === 'path' && 'width' in geometry.props) {
+                    const { x, y, width, height } = geometry.props;
+                    const { minX, minY, maxX, maxY } = polylineBounds(flattenPathPolylines(state.svgPath));
+                    const outline = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+                    // The cached box of a translation-positioned path, such as a marker, includes the translation.
+                    const { translationX = 0, translationY = 0 } = geometry.props;
+                    onPathOutline?.(
+                        key,
+                        { x, y, width, height },
+                        { ...outline, x: minX + translationX, y: minY + translationY }
+                    );
+                    Object.assign(geometry.props, outline);
+                }
+                sample.set(key, geometry.props);
             } else if (state.type === 'group') {
                 const props: SceneNodeGeometry = { opacity: state.props.opacity };
                 for (const name of ['translationX', 'translationY', 'scalingX', 'scalingY', 'rotation'] as const) {
