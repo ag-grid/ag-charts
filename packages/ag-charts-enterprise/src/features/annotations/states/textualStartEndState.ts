@@ -22,6 +22,7 @@ interface TextualStartEndStateMachineContext<Datum extends TextualStartEndDatum>
     showTextInput: () => void;
     deselect: () => void;
     showAnnotationOptions: () => void;
+    showSettingsAfterEdit: (sourceEvent: Event) => void;
 }
 
 export abstract class TextualStartEndStateMachine<
@@ -46,6 +47,7 @@ export abstract class TextualStartEndStateMachine<
         | 'fontSize'
         | 'render'
         | 'reset'
+        | 'toolbarPressSettings'
     >
 > {
     override debug = Debug.create(true, 'annotations');
@@ -148,11 +150,12 @@ export abstract class TextualStartEndStateMachine<
             ctx.delete();
         };
 
+        /** Returns whether the annotation was kept, which it is not when its text is empty. */
         const actionSave = ({ textInputValue, bbox }: { textInputValue?: string; bbox?: BBox }) => {
             const { datum } = this;
             if (bbox != null && textInputValue != null && textInputValue.length > 0) {
                 if (!isTextType(datum)) {
-                    return;
+                    return false;
                 }
 
                 const wrappedText = maybeWrapText(datum, textInputValue, bbox.width);
@@ -160,8 +163,17 @@ export abstract class TextualStartEndStateMachine<
 
                 ctx.update();
                 ctx.recordAction(`Create ${datum.type} annotation`);
-            } else {
-                ctx.delete();
+                return true;
+            }
+            ctx.delete();
+            return false;
+        };
+
+        // Opens the dialog on the annotation being created. With nothing typed yet it is kept as a draft, which the
+        // dialog deletes when it closes still empty.
+        const actionSettings = ({ sourceEvent, ...saved }: AnnotationStateEvents['toolbarPressSettings']) => {
+            if (saved.textInputValue == null || saved.textInputValue.length === 0 || actionSave(saved)) {
+                ctx.showSettingsAfterEdit(sourceEvent);
             }
         };
 
@@ -234,6 +246,10 @@ export abstract class TextualStartEndStateMachine<
                 click: {
                     target: StateMachine.parent,
                     action: actionSave,
+                },
+                toolbarPressSettings: {
+                    target: StateMachine.parent,
+                    action: actionSettings,
                 },
                 dragStart: {
                     target: StateMachine.parent,

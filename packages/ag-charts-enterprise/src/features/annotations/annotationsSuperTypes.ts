@@ -150,5 +150,7 @@ export type AnnotationsCreateStateMachineContext = AnnotationsStateMachineContex
     delete: () => void;
     deselect: () => void;
     showAnnotationOptions: () => void;
+    /** Opens the settings dialog on the annotation being created and keeps it selected as its editing ends. */
+    showSettingsAfterEdit: (sourceEvent: Event) => void;
     showTextInput: () => void;
 };

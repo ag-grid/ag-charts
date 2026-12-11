@@ -38,6 +38,7 @@ export abstract class TextualPointStateMachine<
         | 'fontSize'
         | 'render'
         | 'reset'
+        | 'toolbarPressSettings'
     >
 > {
     override debug = Debug.create(true, 'annotations');
@@ -119,12 +120,13 @@ export abstract class TextualPointStateMachine<
             ctx.delete();
         };
 
+        /** Returns whether the annotation was kept, which it is not when its text is empty. */
         const actionSave = ({ textInputValue, bbox }: { textInputValue?: string; bbox?: BBox }) => {
             if (bbox != null && textInputValue != null && textInputValue.length > 0) {
                 const { datum } = this;
 
                 if (!isTextType(datum)) {
-                    return;
+                    return false;
                 }
 
                 const wrappedText = maybeWrapText(datum, textInputValue, bbox.width);
@@ -132,8 +134,17 @@ export abstract class TextualPointStateMachine<
 
                 ctx.update();
                 ctx.recordAction(`Create ${datum.type} annotation`);
-            } else {
-                ctx.delete();
+                return true;
+            }
+            ctx.delete();
+            return false;
+        };
+
+        // Opens the dialog on the annotation being created. With nothing typed yet it is kept as a draft, which the
+        // dialog deletes when it closes still empty.
+        const actionSettings = ({ sourceEvent, ...saved }: AnnotationStateEvents['toolbarPressSettings']) => {
+            if (saved.textInputValue == null || saved.textInputValue.length === 0 || actionSave(saved)) {
+                ctx.showSettingsAfterEdit(sourceEvent);
             }
         };
 
@@ -180,6 +191,10 @@ export abstract class TextualPointStateMachine<
                 click: {
                     target: StateMachine.parent,
                     action: actionSave,
+                },
+                toolbarPressSettings: {
+                    target: StateMachine.parent,
+                    action: actionSettings,
                 },
                 dragStart: {
                     target: StateMachine.parent,
