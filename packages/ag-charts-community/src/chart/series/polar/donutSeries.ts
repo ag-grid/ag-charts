@@ -952,7 +952,7 @@ export class DonutSeries extends PolarSeries<
                 itemStyler,
                 this.getDatumId(datumIndex) + (isHighlight ? '-highlight' : '-hide'),
                 () => this.makeItemStylerParams(datum, datumIndex, isHighlight, sectorStyle(layered)),
-                { proxyPaths: { fill: ['fills', `${fillIndex}`], stroke: ['strokes', `${strokeIndex}`] } }
+                { proxyPaths: { fill: ['fills', `${fillIndex}`] } }
             );
             overrides = item?.overrides;
             styled = styleView.styleItem(

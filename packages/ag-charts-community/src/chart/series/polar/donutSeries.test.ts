@@ -989,6 +989,15 @@ describe('DonutSeries', () => {
             });
         });
 
+        test('a returned stroke keeps the series strokeWidth on every sector', async () => {
+            chart = await createDonut({ itemStyler: () => ({ stroke: 'red' }) });
+
+            expect(sectors().map(({ stroke, strokeWidth }) => ({ stroke, strokeWidth }))).toEqual([
+                { stroke: 'red', strokeWidth: 0 },
+                { stroke: 'red', strokeWidth: 0 },
+            ]);
+        });
+
         test('a returned gradient takes the palette defaults of its own sector', async () => {
             chart = await createDonut({ itemStyler: () => ({ fill: { type: 'gradient' } }) });
             const styled = sectors().map((node) => node.fill);
