@@ -17,6 +17,8 @@ const FINDINGS = {
     sunburst: 'F-12: a truncated segment label',
 };
 
+const PIE_FIXTURE_COLOURS = "the fixture's own fills and white sector labels";
+
 /**
  * Tiles whose labels are below the theme's threshold today, by theme and tile name, with the ticket, finding or reason.
  * An entry fails once the labels pass, so that it is removed.
@@ -26,8 +28,9 @@ export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<str
         area: "AG-19811: labels over the theme's own area fill",
         heatmap: "AG-19811: labels over the theme's own cell colours",
         histogram: "the fixture's fillOpacity of 0.5 on the theme's fills",
+        pie: PIE_FIXTURE_COLOURS,
     },
-    'ag-opal': { 'linear-gauge': FINDINGS.linearGauge, 'radial-bar': FINDINGS.radialBar },
+    'ag-opal': { 'linear-gauge': FINDINGS.linearGauge, pie: PIE_FIXTURE_COLOURS, 'radial-bar': FINDINGS.radialBar },
     'ag-opal-dark': {
         'cone-funnel': FINDINGS.coneFunnel,
         'linear-gauge': FINDINGS.linearGauge,
