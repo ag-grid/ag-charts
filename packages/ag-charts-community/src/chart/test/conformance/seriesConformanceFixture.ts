@@ -18,6 +18,8 @@ export interface SeriesConformanceCapabilities {
     /** The series types the chart can switch to with `update`, keeping the same data. */
     seriesTypeSwitches: readonly string[];
     animation: boolean;
+    /** A click on a datum acts by default, such as collapsing an organization node; false when omitted. */
+    clickAction?: boolean;
 }
 
 interface FixtureOptions<O extends AgChartOptions | AgGaugeOptions> {
