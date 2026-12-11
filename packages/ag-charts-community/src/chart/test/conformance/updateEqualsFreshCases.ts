@@ -1,39 +1,35 @@
 import { expect } from 'vitest';
 
 import { ModuleRegistry, resetIds } from 'ag-charts-core';
-import type { AgChartInstance, AgChartOptions, AgChartTheme, AgGaugeOptions } from 'ag-charts-types';
+import type { AgChartInstance, AgChartOptions, AgChartTheme } from 'ag-charts-types';
 
 import { differingBytes } from '../expectSamePixels';
 import { canvasImage } from '../glowRender';
-import {
-    type SceneGeometrySample,
-    expectSceneSamplesMatch,
-    prepareRealThemeTestOptions,
-    prepareTestOptions,
-    waitForChartStability,
-} from '../utils';
+import { type SceneGeometrySample, expectSceneSamplesMatch, waitForChartStability } from '../utils';
 import {
     type ConformanceTheme,
     type FreshCaseContext,
     type FreshConformanceCase,
     sceneSampler,
 } from './conformanceCase';
+import { mapDatasets } from './conformanceData';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
-function prepare(
-    { kind }: SeriesConformanceFixture,
-    options: SeriesConformanceFixtureOptions,
-    theme?: ConformanceTheme
-): SeriesConformanceFixtureOptions {
-    if (theme !== undefined) return prepareRealThemeTestOptions({ ...options, theme });
-    return kind === 'gauge'
-        ? prepareTestOptions({ ...(options as AgGaugeOptions) })
-        : prepareTestOptions({ ...(options as AgChartOptions) });
-}
-
-/** The sample with the geometry of each hidden node left out, as a hidden node may keep whatever geometry it last had. */
-function visibleGeometry(sample: SceneGeometrySample): SceneGeometrySample {
-    return new Map([...sample].map(([key, props]) => [key, props.visible === 0 ? { visible: 0 } : props]));
+/**
+ * The visible nodes, with the `#n` suffixes of repeated names counted over them alone: a hidden node may keep whatever
+ * text and geometry it last had, and its name would otherwise shift the suffixes of the visible nodes.
+ */
+function visibleNodes(sample: SceneGeometrySample): SceneGeometrySample {
+    const seen = new Map<string, number>();
+    const visible: SceneGeometrySample = new Map();
+    for (const [key, props] of sample) {
+        if (props.visible === 0) continue;
+        const name = key.replace(/#\d+]$/, ']');
+        const count = (seen.get(name) ?? 0) + 1;
+        seen.set(name, count);
+        visible.set(count === 1 ? name : name.replace(/]$/, `#${count}]`), props);
+    }
+    return visible;
 }
 
 /** An updated chart looks and behaves as a chart created with the options it was updated to. */
@@ -44,11 +40,11 @@ async function expectSameAsFresh(
     { theme, paintOrderDiffers = false }: { theme?: ConformanceTheme; paintOrderDiffers?: boolean } = {}
 ) {
     await waitForChartStability(updated);
-    // Scene node names carry instance ids, which must count from where the updated chart's did.
+    // The state names series by generated ids, which must count from where the updated chart's did.
     resetIds();
     const fresh = await create(options, { theme });
 
-    expectSceneSamplesMatch(visibleGeometry(sceneSampler(updated)()), visibleGeometry(sceneSampler(fresh)()));
+    expectSceneSamplesMatch(visibleNodes(sceneSampler(updated)()), visibleNodes(sceneSampler(fresh)()));
     const expected = canvasImage(fresh);
     expect(
         expected.data.some((byte) => byte !== expected.data[0]),
@@ -70,9 +66,10 @@ const DATA_SWAP_PAINT_ORDER_FAILURES: Record<string, string> = {
 
 const C8_DATA_SWAPPED: FreshConformanceCase = {
     name: 'C8 data swapped equals a fresh chart with the new data',
-    run: async ({ fixture, create }) => {
+    applies: ({ alternativeChanges }) => alternativeChanges !== 'nothing',
+    run: async ({ fixture, create, update }) => {
         const chart = await create(fixture.options);
-        await chart.update(prepare(fixture, fixture.alternative));
+        await update(chart, fixture.alternative);
         await expectSameAsFresh(chart, create, fixture.alternative, {
             paintOrderDiffers: fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
         });
@@ -91,9 +88,9 @@ const C9_THEME: AgChartTheme = {
 
 const C9_THEME_CHANGED: FreshConformanceCase = {
     name: 'C9 theme change equals a fresh themed chart',
-    run: async ({ fixture, create }) => {
+    run: async ({ fixture, create, update }) => {
         const chart = await create(fixture.options);
-        await chart.update(prepare(fixture, fixture.options, C9_THEME));
+        await update(chart, fixture.options, { theme: C9_THEME });
         await expectSameAsFresh(chart, create, fixture.options, { theme: C9_THEME });
     },
 };
@@ -122,24 +119,13 @@ const C10_SERIES_TYPE_CHANGED: FreshConformanceCase = {
     name: 'C10 series type change equals a fresh chart',
     applies: ({ capabilities }) => capabilities.seriesTypeSwitches.length > 0,
     each: ({ capabilities }) => Object.fromEntries(capabilities.seriesTypeSwitches.map((type) => [`to ${type}`, type])),
-    run: async ({ fixture, create }, type) => {
+    run: async ({ fixture, create, update }, type) => {
         const switched = withSeriesType(fixture.options, fixture.seriesType, type as string);
         const chart = await create(fixture.options);
-        await chart.update(prepare(fixture, switched));
+        await update(chart, switched);
         await expectSameAsFresh(chart, create, switched);
     },
 };
-
-type Datum = Record<string, unknown>;
-
-function mapDatasets(options: SeriesConformanceFixtureOptions, transform: (data: Datum[]) => Datum[]) {
-    const result: any = { ...options };
-    if (Array.isArray(result.data)) result.data = transform(result.data);
-    if (Array.isArray(result.series)) {
-        result.series = result.series.map((s: any) => (Array.isArray(s.data) ? { ...s, data: transform(s.data) } : s));
-    }
-    return result as SeriesConformanceFixtureOptions;
-}
 
 const toComparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
 
@@ -162,21 +148,18 @@ const ZOOMED_IN: ZoomState = { ratioX: { start: 0.6, end: 1 } };
 
 interface ZoomedDataSwap {
     data: (fixture: SeriesConformanceFixture) => SeriesConformanceFixtureOptions;
-    /** The zoom the chart must keep; without one, the window the updated chart settled on, which must not be empty. */
-    zoom?: ZoomState;
     /** Whether the new data puts the datums in another order. */
     reorders: boolean;
 }
 
 const ZOOMED_DATA_SWAPS: Record<string, ZoomedDataSwap> = {
-    'to data over the same domain': { data: ({ alternative }) => alternative, zoom: ZOOMED_IN, reorders: true },
+    'to the alternative data': { data: ({ alternative }) => alternative, reorders: true },
     'to data outside the window': { data: ({ options }) => lowestXDatums(options, 0.4), reorders: false },
 };
 
 const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
     ({
         ...options,
-        animation: { enabled: false },
         zoom: { enabled: true },
         ...(zoom && { initialState: { zoom } }),
     }) as SeriesConformanceFixtureOptions;
@@ -185,17 +168,19 @@ const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
 export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase = {
     name: 'C11 data swapped while zoomed equals a fresh zoomed chart',
     applies: ({ capabilities }) => capabilities.zoom && ModuleRegistry.hasModule('zoom'),
-    each: () => ZOOMED_DATA_SWAPS,
-    run: async ({ fixture, create }, row) => {
-        const { data, zoom, reorders } = row as ZoomedDataSwap;
+    each: ({ alternativeChanges }) =>
+        alternativeChanges === 'nothing'
+            ? { 'to data outside the window': ZOOMED_DATA_SWAPS['to data outside the window'] }
+            : ZOOMED_DATA_SWAPS,
+    run: async ({ fixture, create, update }, row) => {
+        const { data, reorders } = row as ZoomedDataSwap;
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
-        await chart.update(prepare(fixture, withZoom(data(fixture))));
-        await waitForChartStability(chart);
+        await update(chart, withZoom(data(fixture)));
 
         // Only the ratio: a range read back from `getState` does not restore the same window.
         const ratioX = chart.getState().zoom?.ratioX ?? { start: 0, end: 1 };
         expect(ratioX.end - ratioX.start, 'the zoomed window is empty').toBeGreaterThan(0);
-        await expectSameAsFresh(chart, create, withZoom(data(fixture), zoom ?? { ratioX }), {
+        await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
             paintOrderDiffers: reorders && fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
         });
     },
