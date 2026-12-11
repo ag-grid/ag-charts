@@ -219,7 +219,7 @@ test.describe('button state theme params', () => {
 
         // The inner tone is the chrome background, as for a focused series node, not the accent of the outer ring.
         await expect(reset).toHaveCSS('outline-color', 'rgb(250, 250, 251)');
-        await expect(page.locator(SELECTORS.wrapper)).toHaveScreenshot('focus-ring-zoom-button-over-bars.png', {
+        await expect(zoomButtons(page)).toHaveScreenshot('focus-ring-zoom-button-over-bars.png', {
             animations: 'disabled',
         });
     });
