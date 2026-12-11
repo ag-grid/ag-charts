@@ -48,24 +48,56 @@ function seriesKeys(options: SeriesConformanceFixtureOptions): SeriesKey[][] {
 // A datum with an invalid value in one of these keys may stay, drawn with a default, as long as it warns.
 const OPTIONAL_KEY_OPTIONS = new Set(['colorKey', 'sizeKey']);
 
-const hasOptionalKey = ({ options }: SeriesConformanceFixture) =>
-    seriesKeys(options).some((keys) => keys.some(({ option }) => OPTIONAL_KEY_OPTIONS.has(option)));
-
 // The keys that position a datum, so that a missing value is rejected rather than read as a gap.
 const POSITION_KEY_OPTIONS = ['xKey', 'calloutLabelKey', 'stageKey', 'angleKey', 'radiusKey'];
 
 /** The series' category key if it has one, else its x key. */
-function positionKey({ options }: SeriesConformanceFixture): string | undefined {
+function positionKey({ options }: SeriesConformanceFixture): SeriesKey | undefined {
     const [series] = seriesOf(options);
     const [datum] = datasetsOf(options)[0] ?? [];
-    const keys = POSITION_KEY_OPTIONS.map((option) => series?.[option]).filter(
-        (key): key is string => typeof key === 'string' && datum?.[key] != null
+    const keys = POSITION_KEY_OPTIONS.map((option) => ({ option, key: series?.[option] })).filter(
+        (entry): entry is SeriesKey => typeof entry.key === 'string' && datum?.[entry.key] != null
     );
-    return keys.find((key) => typeof datum?.[key] === 'string') ?? (series?.xKey === keys[0] ? keys[0] : undefined);
+    return (
+        keys.find(({ key }) => typeof datum?.[key] === 'string') ?? (keys[0]?.option === 'xKey' ? keys[0] : undefined)
+    );
 }
+
+// The property ids a warning names for a missing position value, where they differ from the option with `Value` for `Key`.
+const POSITION_WARNING_IDS: Record<string, string[]> = {
+    calloutLabelKey: ['calloutLabelKey', 'calloutLabelValue'],
+    stageKey: ['xValue'],
+};
+
+const positionWarningIds = (option: string) => POSITION_WARNING_IDS[option] ?? [option.replace(/Key$/, 'Value')];
 
 const nullKey = (key: string, value: null | undefined) => (data: Datum[]) =>
     data.map((datum, index) => (index === 1 ? { ...datum, [key]: value } : datum));
+
+const INVALID_VALUES = { null: null, undefined: undefined, NaN: Number.NaN, string: 'invalid' };
+type InvalidKind = keyof typeof INVALID_VALUES;
+
+/** Every other datum, from the second, with `kind` in place of the number in each of `keys`; the rest stay valid. */
+const invalidateKeys =
+    (keys: Set<string>, kind: InvalidKind) =>
+    (data: Datum[]): Datum[] =>
+        data.map((datum, index) => {
+            if (index % 2 === 0) return datum;
+            const invalid = { ...datum };
+            for (const key of keys) if (typeof datum[key] === 'number') invalid[key] = INVALID_VALUES[kind];
+            return invalid;
+        });
+
+/** The datum keys each `*Key` option binds across the series, for the options whose values are numbers. */
+function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<string, Set<string>> {
+    const datums = datasetsOf(options).flat();
+    const byOption = new Map<string, Set<string>>();
+    for (const { option, key } of seriesKeys(options).flat()) {
+        if (!datums.some((datum) => typeof datum[key] === 'number')) continue;
+        byOption.set(option, (byOption.get(option) ?? new Set()).add(key));
+    }
+    return byOption;
+}
 
 function expectNoNonFiniteGeometry(chart: AgChartInstance) {
     const nonFinite: string[] = [];
@@ -79,129 +111,269 @@ function expectNoNonFiniteGeometry(chart: AgChartInstance) {
     expect(nonFinite.slice(0, 8), `${nonFinite.length} non-finite values, the first`).toEqual([]);
 }
 
-// These series build no node data from datums, so only the warning and the scene can be checked.
-const WITHOUT_DATUM_NODE_DATA = new Set(['chord', 'organization', 'sankey']);
+// These series expose no node data built from datums, so only the warnings and the scene can be checked.
+const WITHOUT_DATUM_NODE_DATA = new Set(['chord', 'organization', 'sankey', 'sunburst', 'treemap']);
+
+/** Whether `value` can stand in `key`, judged by the type the key holds in `original`. */
+const isUsable = (original: Datum | undefined, key: string, value: unknown) =>
+    typeof original?.[key] === 'number' ? isFiniteNumericValue(value) : value != null || original?.[key] == null;
+
+/** The datums the nodes of series `index` were built from, a node built from several counting each. */
+function nodeDatums(chart: AgChartInstance, index: number): Datum[] {
+    return getSeriesNodeData<{ datum?: unknown; datums?: unknown }>(chart, index)
+        .flatMap(({ datum, datums }) => [datum, datums].flat())
+        .filter(isDatum);
+}
+
+/** Each series' keys, with its dataset: its own `data`, else the chart's. */
+function seriesWithData(options: SeriesConformanceFixtureOptions) {
+    const keyLists = seriesKeys(options);
+    return seriesOf(options).map((series, index) => {
+        const data = series.data ?? fieldsOf(options).data;
+        return { index, keys: keyLists[index], data: isDataset(data) ? data : [] };
+    });
+}
 
 /** `key=value` for each invalid value in a required key of a datum that a node was built from. */
 function keptInvalidValues(chart: AgChartInstance, fixture: SeriesConformanceFixture): string[] {
-    if (WITHOUT_DATUM_NODE_DATA.has(fixture.seriesType)) return [];
     const [original] = datasetsOf(fixture.options)[0] ?? [];
-    const usable = (key: string, value: unknown) =>
-        typeof original?.[key] === 'number' ? isFiniteNumericValue(value) : value != null || original?.[key] == null;
-    return seriesKeys(fixture.options).flatMap((seriesKeyList, index) => {
-        const keys = seriesKeyList.filter(({ option }) => !OPTIONAL_KEY_OPTIONS.has(option)).map(({ key }) => key);
-        const datums = getSeriesNodeData<{ datum?: unknown }>(chart, index).flatMap(({ datum }) =>
-            Array.isArray(datum) ? datum : [datum]
+    return seriesWithData(fixture.options).flatMap(({ index, keys }) => {
+        const required = keys.filter(({ option }) => !OPTIONAL_KEY_OPTIONS.has(option)).map(({ key }) => key);
+        return nodeDatums(chart, index).flatMap((datum) =>
+            required
+                .filter((key) => !isUsable(original, key, datum[key]))
+                .map((key) => `series ${index} ${key}=${String(datum[key])}`)
         );
-        return datums
-            .filter(isDatum)
-            .flatMap((datum) =>
-                keys
-                    .filter((key) => !usable(key, datum[key]))
-                    .map((key) => `series ${index} ${key}=${String(datum[key])}`)
-            );
+    });
+}
+
+const withChildren = (data: Datum[]): Datum[] =>
+    data.flatMap((datum) => [datum, ...(isDataset(datum.children) ? withChildren(datum.children) : [])]);
+
+/** The datums of `options` valid in every key their series reads that no node was built from. */
+function droppedValidDatums(chart: AgChartInstance, options: SeriesConformanceFixtureOptions): string[] {
+    return seriesWithData(options).flatMap(({ index, keys, data }) => {
+        const [original] = data;
+        const drawn = new Set(nodeDatums(chart, index).map((datum) => JSON.stringify(datum)));
+        return withChildren(data)
+            .filter((datum) => keys.every(({ key }) => isUsable(original, key, datum[key])))
+            .map((datum) => JSON.stringify(datum))
+            .filter((datum) => !drawn.has(datum))
+            .map((datum) => `series ${index} ${datum.slice(0, 80)}`);
     });
 }
 
 const hasDatasets = (fixture: SeriesConformanceFixture) => datasetsOf(fixture.options).length > 0;
 
-type CaseStep = 'C14 invalid values' | 'C14 position key' | 'C15 update' | 'C16';
+type C14Check = 'warning' | 'warning id' | 'kept' | 'finite' | 'dropped';
 
 interface KnownDefect {
     /** The JIRA key, or the finding id under review, whose fix removes the entry. */
     reference: string;
     defect: string;
-    skips: Partial<Record<CaseStep, string[]>>;
+    seriesTypes: string[];
+    /** The C14 rows affected: an option name for its invalid values row, or `position key`; all rows when not given. */
+    rows?: string[];
+    /** Rows that throw, and so are not run. */
+    skipRows?: true;
+    /** C14 checks that fail on the affected rows, and so are not run. */
+    checks?: C14Check[];
+    /** The kinds of invalid value with the defect, whose rows alone skip `checks`; every kind when not given. */
+    values?: InvalidKind[];
+    /** C15 goes from the initial load straight to the remove step. */
+    skipC15Update?: true;
+    /** C16 compares the series with the number axis labels hidden. */
+    hideNumberAxisLabels?: true;
 }
 
 const KNOWN_DEFECTS: KnownDefect[] = [
     {
         reference: 'AG-19801',
         defect: 'an invalid x with an axis min or max throws in CartesianSeries.domainForClippedRange',
-        skips: { 'C14 invalid values': ['bubble'], 'C14 position key': ['bubble'] },
+        seriesTypes: ['bubble'],
+        rows: ['xKey', 'yKey', 'position key'],
+        skipRows: true,
     },
     {
         reference: 'AG-19800',
         defect: 'after an update, overlapping bubbles keep the draw order of the previous data',
-        skips: { 'C15 update': ['bubble'] },
+        seriesTypes: ['bubble'],
+        skipC15Update: true,
     },
     {
         reference: 'AG-19804',
         defect: 'a number axis formats bigint ticks with grouping separators and number ticks without',
-        skips: { C16: ['area'] },
+        seriesTypes: ['area'],
+        hideNumberAxisLabels: true,
     },
     {
         reference: 'AG-19818',
-        defect: 'a datum with a NaN, or for funnels an undefined, value is kept',
-        skips: {
-            'C14 invalid values': [
-                'cone-funnel',
-                'funnel',
-                'nightingale',
-                'radar-area',
-                'radar-line',
-                'radial-bar',
-                'radial-column',
-            ],
-        },
+        defect: 'a datum with any invalid value is kept',
+        seriesTypes: [
+            'cone-funnel',
+            'funnel',
+            'nightingale',
+            'radar-area',
+            'radar-line',
+            'radial-bar',
+            'radial-column',
+        ],
+        checks: ['kept'],
+    },
+    {
+        reference: 'AG-19818',
+        defect: 'a kept invalid datum is drawn with NaN geometry',
+        seriesTypes: ['cone-funnel', 'funnel', 'radar-line'],
+        checks: ['finite'],
+    },
+    {
+        reference: 'F-17',
+        defect: 'a datum with any invalid value is kept',
+        seriesTypes: ['pyramid'],
+        checks: ['kept'],
+    },
+    {
+        reference: 'F-17',
+        defect: 'a datum with an undefined, NaN or string value gets a label at a NaN position',
+        seriesTypes: ['pyramid'],
+        values: ['undefined', 'NaN', 'string'],
+        checks: ['finite'],
+    },
+    {
+        reference: 'F-16',
+        defect: 'a datum with a null y is kept and drawn with NaN geometry',
+        seriesTypes: ['waterfall'],
+        values: ['null'],
+        checks: ['kept', 'finite'],
     },
     {
         reference: 'AG-19819',
-        defect: 'one missing x makes every valid x warn as an unsupported time value',
-        skips: { 'C14 position key': ['candlestick', 'hlc', 'ohlc'] },
+        defect: 'one missing x makes valid x values warn as unsupported time values and drops some of them',
+        seriesTypes: ['candlestick', 'hlc', 'ohlc'],
+        rows: ['position key'],
+        checks: ['warning', 'dropped'],
     },
     {
         reference: 'AG-19820',
         defect: 'an invalid value warns as out of Number range and reaches the label formatter',
-        skips: { 'C14 invalid values': ['pyramid', 'sunburst', 'treemap'] },
+        seriesTypes: ['pyramid', 'sunburst', 'treemap'],
+        checks: ['warning'],
     },
     {
         reference: 'AG-19821',
         defect: 'a datum with an undefined, NaN or string y is kept',
-        skips: { 'C14 invalid values': ['waterfall'] },
+        seriesTypes: ['waterfall'],
+        values: ['undefined', 'NaN', 'string'],
+        checks: ['kept'],
+    },
+    {
+        reference: 'AG-19802',
+        defect: 'a missing x warns with an undefined property id in place of xValue',
+        seriesTypes: ['histogram'],
+        rows: ['position key'],
+        checks: ['warning id'],
     },
     {
         reference: 'F-6',
         defect: 'an invalid link value puts NaN angles or heights on every node',
-        skips: { 'C14 invalid values': ['chord', 'sankey'] },
+        seriesTypes: ['chord', 'sankey'],
+        checks: ['finite'],
+    },
+    {
+        reference: 'F-6',
+        defect: 'a NaN or string link value is dropped with no warning',
+        seriesTypes: ['chord', 'sankey'],
+        values: ['NaN', 'string'],
+        checks: ['warning'],
     },
     {
         reference: 'F-7',
         defect: 'an invalid colour value is drawn with no warning',
-        skips: { 'C14 invalid values': ['heatmap', 'map-shape'] },
+        seriesTypes: ['heatmap', 'map-shape'],
+        rows: ['colorKey'],
+        checks: ['warning'],
     },
 ];
 
-const isKnownFailure = (step: CaseStep, { seriesType }: SeriesConformanceFixture) =>
-    KNOWN_DEFECTS.some(({ skips }) => skips[step]?.includes(seriesType));
+const defectsFor = ({ seriesType }: SeriesConformanceFixture, row?: string) =>
+    KNOWN_DEFECTS.filter(
+        (defect) => defect.seriesTypes.includes(seriesType) && (row == null || defect.rows?.includes(row) !== false)
+    );
 
-const C14_INVALID_DATUMS: FreshConformanceCase<SeriesConformanceFixtureOptions> = {
+interface C14Row {
+    /** The option whose values are invalid, or `position key`. */
+    id: string;
+    options: SeriesConformanceFixtureOptions;
+    /** The kind of invalid value in the row; none for a missing position. */
+    kind?: InvalidKind;
+    /** The property ids a warning must name. */
+    warningIds: string[];
+}
+
+const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
     name: 'C14 null, undefined and invalid datums warn once and are dropped',
     applies: hasDatasets,
     each: (fixture) => {
-        const rows: Record<string, SeriesConformanceFixtureOptions> = {};
-        if (!isKnownFailure('C14 invalid values', fixture)) rows['invalid values'] = fixture.invalid;
-        const key = positionKey(fixture);
-        if (key != null && !isKnownFailure('C14 position key', fixture)) {
-            rows['null position key'] = mapDatasets(fixture.options, nullKey(key, null));
-            rows['undefined position key'] = mapDatasets(fixture.options, nullKey(key, undefined));
+        const rows: Record<string, C14Row> = {};
+        const runs = (id: string) => !defectsFor(fixture, id).some((defect) => defect.skipRows);
+        for (const [option, keys] of numericKeysByOption(fixture.options)) {
+            if (!runs(option)) continue;
+            for (const kind of Object.keys(INVALID_VALUES) as InvalidKind[]) {
+                rows[`${kind} ${option}`] = {
+                    id: option,
+                    options: mapDatasets(fixture.options, invalidateKeys(keys, kind)),
+                    kind,
+                    warningIds: [],
+                };
+            }
+        }
+        const position = positionKey(fixture);
+        if (position != null && runs('position key')) {
+            for (const value of [null, undefined]) {
+                rows[`${value} position key`] = {
+                    id: 'position key',
+                    options: mapDatasets(fixture.options, nullKey(position.key, value)),
+                    warningIds: positionWarningIds(position.option),
+                };
+            }
         }
         return rows;
     },
-    run: async ({ fixture, create }, options) => {
+    run: async ({ fixture, create }, { id, options, kind, warningIds }) => {
+        const skipped = new Set(
+            defectsFor(fixture, id)
+                .filter(({ values }) => values == null || (kind != null && values.includes(kind)))
+                .flatMap((defect) => defect.checks ?? [])
+        );
         const chart = await create(options);
         const warnings = takeWarningMessages();
-        expect(warnings.filter((message) => !message.includes('invalid value'))).toEqual([]);
-        expect(new Set(warnings).size).toBe(warnings.length);
-        // A series may draw an invalid value as a gap without a warning, but not a missing position or optional value.
-        const mustWarn = options !== fixture.invalid || hasOptionalKey(fixture);
-        expect(warnings.length).toBeGreaterThanOrEqual(mustWarn ? 1 : 0);
+        if (!skipped.has('warning')) {
+            expect(warnings.filter((message) => !message.includes('invalid value'))).toEqual([]);
+            expect(new Set(warnings).size).toBe(warnings.length);
+            // A series may draw an invalid value as a gap without a warning, but not a missing position or optional value.
+            const mustWarn = id === 'position key' || OPTIONAL_KEY_OPTIONS.has(id);
+            expect(warnings.length).toBeGreaterThanOrEqual(mustWarn ? 1 : 0);
+            for (const warningId of skipped.has('warning id') ? [] : warningIds) {
+                expect(
+                    warnings.some((message) => message.includes(`/ ${warningId}]`)),
+                    `a warning for ${warningId}`
+                ).toBe(true);
+            }
+        }
 
-        expect(keptInvalidValues(chart, fixture), 'datums kept with').toEqual([]);
-        expectNoNonFiniteGeometry(chart);
+        if (WITHOUT_DATUM_NODE_DATA.has(fixture.seriesType)) {
+            const seriesNodes = [...createSceneGeometrySampler(chart)().keys()].filter((node) =>
+                node.startsWith('series[')
+            );
+            expect(seriesNodes.length, 'series nodes drawn').toBeGreaterThan(0);
+        } else {
+            if (!skipped.has('kept')) expect(keptInvalidValues(chart, fixture), 'datums kept with').toEqual([]);
+            if (!skipped.has('dropped')) expect(droppedValidDatums(chart, options), 'valid datums dropped').toEqual([]);
+        }
+        if (!skipped.has('finite')) expectNoNonFiniteGeometry(chart);
 
         await chart.update(prepareTestOptions({ ...(options as AgChartOptions) }));
-        expect(takeWarningMessages(), 'warnings repeated by a redraw').toEqual([]);
+        if (!skipped.has('warning')) expect(takeWarningMessages(), 'warnings repeated by a redraw').toEqual([]);
     },
 };
 
@@ -268,33 +440,42 @@ const C15_ANIMATION_END_STATE: FreshConformanceCase = {
         const frames = spyOnAnimationFramesInTest({ runToEndFrameMs: 250 });
         const prepare = (options: SeriesConformanceFixtureOptions) =>
             prepareTestOptions({ ...(withUniqueTotalLabels(withinAnimatableLimit(options)) as AgChartOptions) });
-        const updated = isKnownFailure('C15 update', fixture) ? fixture.options : fixture.alternative;
+        const updated = defectsFor(fixture).some((defect) => defect.skipC15Update)
+            ? fixture.options
+            : fixture.alternative;
         const steps = (
             [
-                ['initial', fixture.options],
-                ['update', updated],
-                ['remove', withoutTrailingDatums(updated)],
+                { step: 'initial', state: fixture.options },
+                { step: 'update', state: updated },
+                { step: 'remove', state: withoutTrailingDatums(updated) },
             ] as const
-        ).filter(([, state], index, all) => state !== all[index - 1]?.[1]);
-        const states = steps.map(([, state]) => prepare(state));
+        ).filter(({ state }, index, all) => state !== all[index - 1]?.state);
+        const states = steps.map(({ state }) => prepare(state));
         const unanimated = UNANIMATED_STEPS[fixture.seriesType] ?? [];
-        const expectAnimating = (index: number) => {
-            const [step] = steps[index];
-            expect(frames.isAnimating(chart), `animating ${step}`).toBe(!unanimated.includes(step));
-        };
+        const animates = (index: number) => !unanimated.includes(steps[index].step);
 
         const chart = (await create(states[0], { animation: true })) as AgChartInstance;
-        expectAnimating(0);
-        // A type that animates no step updates as a fresh render does, which C8 checks.
-        if (unanimated.length === ANIMATION_STEPS.length) return;
+        expect(frames.isAnimating(chart), 'animating initial').toBe(animates(0));
         for (let i = 1; i < states.length; i++) {
             const transition = async () => {
                 await chart.update(states[i]);
-                expectAnimating(i);
+                expect(frames.isAnimating(chart), `animating ${steps[i].step}`).toBe(animates(i));
             };
-            await expectAnimatedEndpointsMatchStatic(frames, () => canvas.snapshot(), chart, states[i - 1], states[i], {
-                transition,
-            });
+            // A step's end state is compared as the end of its own transition or, for the initial load, the start of the next.
+            if (animates(i) || (i === 1 && animates(0))) {
+                await expectAnimatedEndpointsMatchStatic(
+                    frames,
+                    () => canvas.snapshot(),
+                    chart,
+                    states[i - 1],
+                    states[i],
+                    {
+                        transition,
+                    }
+                );
+            } else {
+                await transition();
+            }
         }
     },
 };
@@ -326,16 +507,48 @@ function integerData(options: SeriesConformanceFixtureOptions, toValue: (value: 
     );
 }
 
+/** `options` with the labels of its number axes hidden, so that only the series' pixels are compared. */
+function withoutNumberAxisLabels(options: SeriesConformanceFixtureOptions): SeriesConformanceFixtureOptions {
+    const hide = (axis: unknown) =>
+        isDatum(axis) && axis.type === 'number'
+            ? { ...axis, label: { ...(axis.label as object), enabled: false } }
+            : axis;
+    const { axes } = fieldsOf(options);
+    if (Array.isArray(axes)) return Object.assign({ ...options }, { axes: axes.map(hide) });
+    if (!isDatum(axes)) return options;
+    return Object.assign(
+        { ...options },
+        { axes: Object.fromEntries(Object.keys(axes).map((id) => [id, hide(axes[id])])) }
+    );
+}
+
+/** The numeric keys of `options` whose datums hold fewer than two distinct values. */
+function keysWithoutDistinctValues(options: SeriesConformanceFixtureOptions): string[] {
+    const datums = datasetsOf(options).flatMap(withChildren);
+    return [...numericKeysByOption(options).values()]
+        .flatMap((keys) => [...keys])
+        .filter((key) => new Set(datums.map((datum) => datum[key]).filter((value) => value != null)).size < 2);
+}
+
 const C16_BIGINT_DATA: FreshConformanceCase = {
     name: 'C16 bigint data renders the same pixels as the same data as numbers',
-    applies: (fixture) => hasDatasets(fixture) && !isKnownFailure('C16', fixture),
-    run: ({ fixture, canvas, create }: FreshCaseContext) =>
-        expectPixelIdenticalAcrossUpdate(
+    applies: hasDatasets,
+    run: ({ fixture, canvas, create }: FreshCaseContext) => {
+        const options = defectsFor(fixture).some((defect) => defect.hideNumberAxisLabels)
+            ? withoutNumberAxisLabels(fixture.options)
+            : fixture.options;
+        const numbers = integerData(options, (value) => value);
+        // Rounding must not flatten a key, or the comparison would not see its values.
+        expect(keysWithoutDistinctValues(numbers), 'keys with one value once rounded').toEqual(
+            keysWithoutDistinctValues(options)
+        );
+        return expectPixelIdenticalAcrossUpdate(
             canvas,
-            (options) => create(options) as Promise<AgChartInstance>,
-            integerData(fixture.options, (value) => value) as AgChartOptions,
-            integerData(fixture.options, BigInt) as AgChartOptions
-        ),
+            (chartOptions) => create(chartOptions) as Promise<AgChartInstance>,
+            numbers as AgChartOptions,
+            integerData(options, BigInt) as AgChartOptions
+        );
+    },
 };
 
 export const DATA_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
