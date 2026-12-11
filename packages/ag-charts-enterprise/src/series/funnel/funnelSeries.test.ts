@@ -27,6 +27,7 @@ import {
     getSeriesAt,
     getSeriesContextNodeData,
     getSeriesDataNodeGroup,
+    getSeriesSelectionNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -96,6 +97,44 @@ describe('FunnelSeries', () => {
             expect(getSeriesDataNodeGroup(chart).batchShadows).toBe('shared');
         });
     });
+
+    it.each(['funnel', 'pyramid'] as const)(
+        '%s: a strokeWidth from an item styler scales the named lineDash over the stage colours',
+        async (type) => {
+            const stylerFills: unknown[] = [];
+            chart = await createEnterpriseChart({
+                data: FUNNEL_EXAMPLE.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        stageKey: 'group',
+                        valueKey: 'value',
+                        fills: ['red', 'green'],
+                        strokes: ['blue', 'orange'],
+                        strokeWidth: 1,
+                        lineDash: 'dash',
+                        itemStyler: ({ datum, fill }: { datum: { group: string }; fill: unknown }) => {
+                            if (datum.group !== 'Develop') return {};
+                            stylerFills.push(fill);
+                            return { strokeWidth: 4 };
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const [plain, styled] = getSeriesSelectionNodes<Rect | FunnelConnector>(chart, 'datumSelection');
+            expect(plain.lineDash).toEqual([3, 2]);
+            const { strokeWidth, lineDash, fill, stroke } = styled;
+            expect({ strokeWidth, lineDash, fill, stroke }).toEqual({
+                strokeWidth: 4,
+                lineDash: [12, 8],
+                fill: 'green',
+                stroke: 'orange',
+            });
+            expect(stylerFills).toContain('green');
+        }
+    );
 
     describe('Theme Overrides', () => {
         it('should apply theme overrides correctly (AG-13910)', async () => {
