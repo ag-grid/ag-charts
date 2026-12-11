@@ -399,8 +399,9 @@ export class StyleView<TStyle extends PlainObject> {
     itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
         // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
-        if (resolveOptions?.proxyPaths != null || !isPlainResult(result))
+        if (resolveOptions?.proxyPaths != null || !isPlainResult(result)) {
             return this.resolveItem(result, resolveOptions);
+        }
         this.sync();
         let item = this.plainItems.get(result);
         if (item === undefined) {
