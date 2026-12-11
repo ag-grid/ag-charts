@@ -10,6 +10,7 @@ import { StyleView, type StyleViewSource } from './series/styleView';
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
     private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
+    private dependencyCallback?: OptionsGraphAccessor['dependsOnAny'];
     private generation = 0;
 
     /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
@@ -29,16 +30,26 @@ export class OptionsGraphService {
 
     updateCallback(
         resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
-        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource'],
+        dependencyCallback?: OptionsGraphAccessor['dependsOnAny']
     ) {
         this.resolvePartialCallback = resolvePartialCallback;
         this.optionSourceCallback = optionSourceCallback;
+        this.dependencyCallback = dependencyCallback;
         this.invalidateViews();
     }
 
     /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
     isExplicitOption(path: Array<string>): boolean {
         return this.optionSourceCallback?.(path) != null;
+    }
+
+    /**
+     * Whether an option at `path` and one of `keys` reads an option at `path` and one of `sources`; `true` when the
+     * graph cannot answer, so a caller never skips a resolve on a guess.
+     */
+    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
+        return this.dependencyCallback?.(path, keys, sources) ?? true;
     }
 
     constructor(private readonly logger: Logger) {}

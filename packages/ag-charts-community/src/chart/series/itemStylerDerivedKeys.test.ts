@@ -20,7 +20,7 @@ describe('marker item styler derived style keys', () => {
         chart = undefined;
     });
 
-    async function markers(type: (typeof SERIES_TYPES)[number], marker: object) {
+    async function markers(type: (typeof SERIES_TYPES)[number], marker: object, series: object = {}) {
         const options: AgChartOptions = {
             data: XY_DATA,
             animation: { enabled: false },
@@ -29,6 +29,7 @@ describe('marker item styler derived style keys', () => {
                     type,
                     xKey: 'x',
                     yKey: 'y',
+                    ...series,
                     marker: {
                         enabled: true,
                         ...marker,
@@ -47,6 +48,16 @@ describe('marker item styler derived style keys', () => {
         async (type) => {
             const [plain, styled] = await markers(type, {});
             expect(styled.stroke).toBe('red');
+            expect(styled.strokeWidth).toBe(1);
+            expect(plain.strokeWidth).toBe(0);
+        }
+    );
+
+    it.each(SERIES_TYPES)(
+        '%s: a series styler that sets only a marker fill keeps the strokeWidth a stroke from an item styler gives',
+        async (type) => {
+            const [plain, styled] = await markers(type, {}, { styler: () => ({ marker: { fill: 'blue' } }) });
+            expect(styled.fill).toBe('blue');
             expect(styled.strokeWidth).toBe(1);
             expect(plain.strokeWidth).toBe(0);
         }

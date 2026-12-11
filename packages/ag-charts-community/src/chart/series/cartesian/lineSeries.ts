@@ -26,6 +26,7 @@ import {
     PointerEvents,
     extent,
     isDefined,
+    isPlainObject,
     markerRebuildNeeded,
     mergeDefaults,
     placedLabelFit,
@@ -73,6 +74,7 @@ import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { MARKER_STYLE_KEYS, markerDiameter, mergeMarkerLayers } from '../seriesMarker';
 import { isUnselected, stagedSelectionState, toHighlightString, toSelectionString } from '../seriesProperties';
 import { HighlightState, SelectionState } from '../seriesTypes';
+import { type ItemOverrides, splitItemResult } from '../styleView';
 import { datumStylerProperties } from '../util';
 import { DEFAULT_CARTESIAN_DIRECTION_KEYS, DEFAULT_CARTESIAN_DIRECTION_NAMES } from './cartesianSeries';
 import type { CartesianAnimationDataOf } from './cartesianSeriesTypes';
@@ -1526,6 +1528,9 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         const { styler, marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
         const { size, shape, fill = 'transparent', fillOpacity } = marker;
         let stylerResult: NormalisedLineSeriesStylerResult = {};
+        // The marker keys the series styler returned, and those it derived; its other resolved defaults stay below
+        // what an item derives.
+        let styledMarker: ItemOverrides | undefined;
         if (styler) {
             const selectionState: SelectionState | undefined = this.getDataSelectionState(undefined);
             const candidateState: SelectionState | undefined = this.getDataCandidacyState(undefined);
@@ -1538,8 +1543,11 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
                 { pick: false }
             );
             stylerResult = resolved ?? {};
+            const returnedMarker = isPlainObject(cbResult.marker) ? cbResult.marker : {};
+            styledMarker = splitItemResult(returnedMarker, stylerResult.marker ?? {}, MARKER_STYLE_KEYS, marker);
         }
-        stylerResult.marker ??= {};
+        const styled: Partial<NormalisedSeriesMarkerStyle> = styledMarker?.overrides ?? {};
+        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = styledMarker?.dependents;
         return {
             lineDash: stylerResult.lineDash ?? lineDash,
             lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
@@ -1547,24 +1555,30 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
             strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
             marker: {
-                fill: stylerResult.marker.fill ?? dependents?.fill ?? fill,
-                fillOpacity: stylerResult.marker.fillOpacity ?? dependents?.fillOpacity ?? fillOpacity,
-                shape: stylerResult.marker.shape ?? dependents?.shape ?? shape,
-                size: stylerResult.marker.size ?? dependents?.size ?? size,
-                lineDash: stylerResult.marker.lineDash ?? dependents?.lineDash ?? marker.lineDash ?? lineDash,
+                fill: styled.fill ?? dependents?.fill ?? derived?.fill ?? fill,
+                fillOpacity: styled.fillOpacity ?? dependents?.fillOpacity ?? derived?.fillOpacity ?? fillOpacity,
+                shape: styled.shape ?? dependents?.shape ?? derived?.shape ?? shape,
+                size: styled.size ?? dependents?.size ?? derived?.size ?? size,
+                lineDash: styled.lineDash ?? dependents?.lineDash ?? derived?.lineDash ?? marker.lineDash ?? lineDash,
                 lineDashOffset:
-                    stylerResult.marker.lineDashOffset ??
+                    styled.lineDashOffset ??
                     dependents?.lineDashOffset ??
+                    derived?.lineDashOffset ??
                     marker.lineDashOffset ??
                     lineDashOffset,
-                stroke: stylerResult.marker.stroke ?? dependents?.stroke ?? marker.stroke ?? stroke,
+                stroke: styled.stroke ?? dependents?.stroke ?? derived?.stroke ?? marker.stroke ?? stroke,
                 strokeOpacity:
-                    stylerResult.marker.strokeOpacity ??
+                    styled.strokeOpacity ??
                     dependents?.strokeOpacity ??
+                    derived?.strokeOpacity ??
                     marker.strokeOpacity ??
                     strokeOpacity,
                 strokeWidth:
-                    stylerResult.marker.strokeWidth ?? dependents?.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
+                    styled.strokeWidth ??
+                    dependents?.strokeWidth ??
+                    derived?.strokeWidth ??
+                    marker.strokeWidth ??
+                    strokeWidth,
             } satisfies RequireOptional<NormalisedSeriesMarkerStyle>,
         } satisfies RequireOptional<NormalisedLineSeriesStylerResult>;
     }

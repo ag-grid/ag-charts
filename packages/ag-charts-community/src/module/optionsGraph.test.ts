@@ -263,6 +263,31 @@ describe('OptionsGraph', () => {
         });
     });
 
+    describe('dependsOnAny', () => {
+        const themeConfig = {
+            line: {
+                series: {
+                    strokeWidth: 2,
+                    stroke: 'red',
+                    size: { $if: [{ $eq: [{ $path: './strokeWidth' }, 2] }, 5, 1] },
+                    opacity: { $path: './size' },
+                    fill: { $isUserOption: ['./stroke', 'blue', 'green'] },
+                },
+            },
+        };
+        const graph = new OptionsGraph(themeConfig, prepareOptions({}));
+        graph.resolve(testLogger);
+
+        it.each([
+            ['a key that reads a source through $path', ['size'], ['strokeWidth'], true],
+            ['a key that reads a source through another key', ['opacity'], ['strokeWidth'], true],
+            ['keys that do not read a source', ['stroke', 'fill'], ['strokeWidth'], false],
+            ['a key that reads only whether a source is set', ['fill'], ['stroke'], false],
+        ])('answers %s', (_name, keys, sources, expected) => {
+            expect(graph.dependsOnAny(['series', '0'], keys, sources)).toBe(expected);
+        });
+    });
+
     it('should resolve options', () => {
         const themeConfig = {
             bar: {

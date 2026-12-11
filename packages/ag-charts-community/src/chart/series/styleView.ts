@@ -20,6 +20,7 @@ import { HighlightState, SelectionState } from './seriesTypes';
 export interface StyleViewGraph {
     readonly viewGeneration: number;
     resolvePartial(path: string[], partial: PlainObject, options: { pick: false }): PlainObject | undefined;
+    dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
 /** The options a {@link StyleView} reads from a series. */
@@ -79,7 +80,7 @@ export interface ItemOverrides {
  * Splits an item styler `result`, `resolved` with `pick: false`, into the keys it returned and the `styleKeys`
  * whose resolved value it changed from `options`, such as a theme default that follows a returned key.
  */
-function splitItemResult(
+export function splitItemResult(
     result: PlainObject,
     resolved: PlainObject,
     styleKeys: ReadonlyArray<string>,
@@ -98,7 +99,7 @@ function splitItemResult(
     return { overrides, dependents };
 }
 
-/** Plain results by their keys in order, and whether the options graph returned the first of them unchanged. */
+/** Plain results by their keys in order, and whether one with those keys passes through the options graph unchanged. */
 interface KeySetNode {
     readonly next: Map<string, KeySetNode>;
     passthrough?: boolean;
@@ -230,7 +231,11 @@ export class StyleView<TStyle extends PlainObject> {
         const styled = applyStyler ? this.resolveStyler(highlightState, selectionState, candidateState) : undefined;
         const style: PlainObject = { ...styleDefaults };
         for (const key of styleKeys) {
-            style[key] = styled?.[key] ?? dependents?.[key] ?? (styleOptions as PlainObject)[key];
+            style[key] =
+                styled?.overrides[key] ??
+                dependents?.[key] ??
+                styled?.dependents?.[key] ??
+                (styleOptions as PlainObject)[key];
         }
         return style as TStyle;
     }
@@ -278,6 +283,12 @@ export class StyleView<TStyle extends PlainObject> {
         if (keySet.passthrough === true) return { overrides: result };
         const item = this.resolveItem(result);
         keySet.passthrough ??= item != null && item.dependents == null && objectsEqual(item.overrides, result);
+        // A first result can match the options by chance, so the graph must also show no style reads the returned keys.
+        if (keySet.passthrough) {
+            const { optionsPath, styleKeys } = this.source;
+            const keys = Object.keys(result);
+            keySet.passthrough = !this.graph.dependsOnAny(optionsPath, [...styleKeys, ...keys], keys);
+        }
         return item;
     }
 
@@ -297,12 +308,13 @@ export class StyleView<TStyle extends PlainObject> {
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): PlainObject | undefined {
+    ): ItemOverrides | undefined {
         const { source } = this;
         const { styler } = source.options;
         if (styler == null) return;
         const params = source.stylerParams?.(highlightState, selectionState, candidateState) ?? {};
         const result = source.series.cachedCallWithContext(styler, params) as PlainObject | undefined;
-        return this.graph.resolvePartial(source.optionsPath, result ?? {}, { pick: false });
+        if (result == null || isEmptyObject(result)) return;
+        return this.resolveItem(result);
     }
 }

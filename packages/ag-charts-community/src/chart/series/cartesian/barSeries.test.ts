@@ -2846,6 +2846,11 @@ describe('BarSeries', () => {
                 { styler: () => ({ strokeWidth: 3 }) },
                 { styled: 3, plain: 3 },
             ],
+            [
+                'the strokeWidth its theme gives a stroked bar under a series styler that sets only a fill',
+                { styler: () => ({ fill: 'blue' }) },
+                { styled: 2, plain: 0 },
+            ],
         ])('an item styler that sets only a stroke draws the bar with %s', async (_name, seriesOptions, expected) => {
             chart = await createChart({
                 data,
