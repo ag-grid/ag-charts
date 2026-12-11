@@ -164,6 +164,14 @@ export function styleStateIndex(
     );
 }
 
+/** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
+function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
+    for (const key in datumStyle) {
+        if (isPlainObject(datumStyle[key]) && isPlainObject(stateStyle[key] ?? layered[key])) return true;
+    }
+    return false;
+}
+
 /**
  * Item styles by the one precedence rule: item styler result, selection, highlight, then the series' styled style.
  * Each state resolves once, until the options or callback results change.
@@ -346,18 +354,18 @@ export class StyleView<TStyle extends PlainObject> {
         const layered = this.layered(highlightState, selectionState, candidateState);
         const stateKey = this.stateKey(highlightState, selectionState, candidateState);
         const stateStyle = this.stateStyle(stateKey, highlightState, selectionState, candidateState);
-        let spliced: PlainObject | undefined = copy ? { ...layered } : undefined;
+        if (!flatMerge && mergesNested(datumStyle, stateStyle, layered)) return;
+        let spliced: PlainObject | undefined;
         for (const key in datumStyle) {
             const value = datumStyle[key];
             if (flatMerge ? value === undefined : value == null) continue;
             const stateValue = stateStyle[key];
-            if (!flatMerge && isPlainObject(value) && isPlainObject(stateValue ?? layered[key])) return;
             const stateSets = flatMerge ? stateValue !== undefined : stateValue != null;
             if (stateSets || layered[key] === value) continue;
             spliced ??= { ...layered };
             spliced[key] = value;
         }
-        return (spliced ?? layered) as TStyle;
+        return (spliced ?? (copy ? { ...layered } : layered)) as TStyle;
     }
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
