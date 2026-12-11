@@ -24,7 +24,7 @@ const CARTESIAN: SeriesConformanceCapabilities = {
 };
 const POLAR: SeriesConformanceCapabilities = { ...CARTESIAN, zoom: false };
 const STANDALONE: SeriesConformanceCapabilities = { ...POLAR, legend: 'item' };
-const MAP: SeriesConformanceCapabilities = { ...POLAR, legend: 'series' };
+const MAP: SeriesConformanceCapabilities = { ...POLAR, legend: 'series', zoom: true };
 /** Series types whose chart draws every step at once, so nothing animates. */
 const STILL = { animation: false } as const;
 const BACKGROUND: SeriesConformanceCapabilities = {
@@ -155,7 +155,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         'map-line-background',
         'map-line-background/mapLineBackgroundSeries.test.ts',
         { data: ukRoadData, topology: ukRoadTopology, series: [{ type: 'map-line-background' }] },
-        BACKGROUND,
+        { ...BACKGROUND, zoom: true },
         'nothing'
     ),
     'map-marker': withLabels(
@@ -183,7 +183,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         'map-shape-background',
         'map-shape-background/mapShapeBackgroundSeries.test.ts',
         { topology: ukTopology, series: [{ type: 'map-shape-background' }] },
-        BACKGROUND,
+        { ...BACKGROUND, zoom: true },
         'nothing'
     ),
     nightingale: withLabels(
