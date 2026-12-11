@@ -232,13 +232,14 @@ function withUniqueTotalLabels(options: SeriesConformanceFixtureOptions): Series
     return Object.assign({ ...options }, { series: seriesOf(options).map(relabel) });
 }
 
-type AnimationStep = 'initial' | 'update' | 'remove';
+const ANIMATION_STEPS = ['initial', 'update', 'remove'] as const;
+type AnimationStep = (typeof ANIMATION_STEPS)[number];
 
 // The steps each series type does not animate, as the product stands; a type not listed animates all three.
 const UNANIMATED_STEPS: Record<string, AnimationStep[]> = {
     ...Object.fromEntries(
         ['candlestick', 'ohlc', 'chord', 'sankey', 'heatmap', 'map-line', 'map-shape', 'organization', 'treemap'].map(
-            (type) => [type, ['initial', 'update', 'remove']]
+            (type) => [type, [...ANIMATION_STEPS]]
         )
     ),
     ...Object.fromEntries(
@@ -285,6 +286,8 @@ const C15_ANIMATION_END_STATE: FreshConformanceCase = {
 
         const chart = (await create(states[0], { animation: true })) as AgChartInstance;
         expectAnimating(0);
+        // A type that animates no step updates as a fresh render does, which C8 checks.
+        if (unanimated.length === ANIMATION_STEPS.length) return;
         for (let i = 1; i < states.length; i++) {
             const transition = async () => {
                 await chart.update(states[i]);
