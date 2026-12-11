@@ -55,6 +55,8 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 
 **Write on change is the widget's job.** A feature calls its widgets' setters with the current values on every update, and the widget skips what has not changed. The feature keeps no copy of what it wrote to decide whether to call a setter: no `last*` fields, no `getTextContent() !== label` checks, no tracking of which item changed, no label cache. If a setter writes unconditionally, add the check to the setter in `widget/`, so every caller gets it and only the widget, which owns its element, holds that state.
 
+A feature comparing before it calls a widget setter is a finding, and so is a review asking it to. So is a feature that skips an update or `refresh()` because its inputs look unchanged: under write on change that call is already cheap, so ask why it is not. The skip hides a setter that writes unconditionally, or leaves the DOM stale. That also covers a skip that saves the work feeding the DOM, such as measuring every label before any setter runs: make that work cheap in the code that owns it, with a cache or memo there, not a guard in the caller that skips the update.
+
 ## Rules
 
 1.  **Do not reach through `getElement()`** outside `widget/`. Use or add a Widget method.

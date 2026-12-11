@@ -7,6 +7,8 @@ globs: ['**/*.test.ts', '**/test/**']
 
 # Test Harness Contracts
 
+Load the `good-tests` skill before writing or reviewing tests.
+
 These contracts are coupled to `libraries/ag-charts-test` and the shared fixtures in `packages/ag-charts-community/src/chart/test/`. They are easy to violate silently — tests keep passing while asserting nothing.
 
 ## `setupMockCanvas().snapshot()` only sees the FIRST chart created per test
