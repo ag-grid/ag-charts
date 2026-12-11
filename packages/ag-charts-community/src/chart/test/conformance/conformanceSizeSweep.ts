@@ -20,6 +20,7 @@ const EXPECTED_SMALL_SIZE_WARNINGS = [
     // Chord leaves the series out, and says so, when the chart has no room for it.
     /There was insufficient space to display the Chord Series/,
 ];
+const ANY_EXPECTED_SMALL_SIZE_WARNING = new RegExp(EXPECTED_SMALL_SIZE_WARNINGS.map(({ source }) => source).join('|'));
 
 /** Text measurement rounds to whole device pixels at most, so allow half a pixel either way. */
 const TEXT_EDGE_TOLERANCE = 0.5;
@@ -94,12 +95,8 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             await driver.settle();
         }
 
-        expectWarningsCalls().toSatisfy(
-            (calls: unknown[][]) =>
-                calls.every(([message]) =>
-                    EXPECTED_SMALL_SIZE_WARNINGS.some((pattern) => pattern.test(String(message)))
-                ),
-            'only the expected small-size warnings'
+        expectWarningsCalls().not.toContainEqual(
+            expect.objectContaining({ 0: expect.not.stringMatching(ANY_EXPECTED_SMALL_SIZE_WARNING) })
         );
     },
 };
