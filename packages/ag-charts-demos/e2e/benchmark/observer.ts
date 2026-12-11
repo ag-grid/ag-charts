@@ -15,14 +15,15 @@
 // The end point of each is the last time the condition turned true after the input, read with
 // `performance.now()` in the mutation callback, which runs at the microtask checkpoint after the
 // task that changed the attribute (the chart's render frame). The input is the timestamp of the
-// first `pointerdown` or `keydown` after `arm()`; for a page load it is 0, the navigation start.
+// first `pointerdown` or `keydown` after `arm('input')`; for a page load (`arm('load')`) it is 0, the
+// navigation start; `arm('now')` takes the moment of the call, for a step the harness fires in-page.
 // The harness decides when to stop watching (`quietFor`): finished, and no wrapper attribute changed
 // for a while. No timer, polling or tracing runs in the page; the only work added is the mutation
 // callback, a few attribute reads per wrapper per batch.
 
 export interface BenchWindow {
     __agBench: {
-        arm(minCharts: number, inputBased: boolean): void;
+        arm(minCharts: number, mode: 'load' | 'input' | 'now'): void;
         quietFor(ms: number): boolean;
         result(): BenchSample;
     };
@@ -63,6 +64,11 @@ export function installObserver() {
     };
 
     const renders = (el: Element) => Number(el.getAttribute('data-scene-renders') ?? 'NaN');
+    /** The render count, or 0 before the chart has written one. */
+    const rendersOrZero = (el: Element) => {
+        const count = renders(el);
+        return Number.isNaN(count) ? 0 : count;
+    };
 
     function evaluate() {
         if (!state.armed) return;
@@ -124,21 +130,24 @@ export function installObserver() {
             attributes: true,
             attributeFilter: WATCHED,
         });
-    if (document.documentElement) start();
-    else document.addEventListener('DOMContentLoaded', start, { once: true });
+    // An init script can run before the document element exists, whatever the DOM types say.
+    const root: HTMLElement | null = document.documentElement;
+    if (root == null) document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
 
     (window as unknown as BenchWindow).__agBench = {
-        arm(minCharts, inputBased) {
+        arm(minCharts, mode) {
             state.armed = true;
             state.minCharts = minCharts;
-            state.inputBased = inputBased;
-            state.inputAt = inputBased ? null : 0;
+            state.inputBased = mode === 'input';
+            const armedAt = { input: null, load: 0, now: performance.now() };
+            state.inputAt = armedAt[mode];
             state.painted = state.finished = false;
             state.paintedAt = state.firstPaintedAt = state.finishedAt = null;
             state.paintedTransitions = 0;
             state.lastChangeAt = performance.now();
             state.before = new WeakMap();
-            for (const el of document.querySelectorAll(SELECTOR)) state.before.set(el, renders(el) || 0);
+            for (const el of document.querySelectorAll(SELECTOR)) state.before.set(el, rendersOrZero(el));
             evaluate();
         },
         quietFor(ms) {
@@ -153,7 +162,7 @@ export function installObserver() {
                 finishedAt: state.finishedAt,
                 lastChangeAt: state.lastChangeAt,
                 charts: wrappers.length,
-                renderDeltas: wrappers.map((el) => (renders(el) || 0) - (state.before.get(el) ?? 0)),
+                renderDeltas: wrappers.map((el) => rendersOrZero(el) - (state.before.get(el) ?? 0)),
                 paintedTransitions: state.paintedTransitions,
                 fontsLoaded: [...document.fonts].filter((face) => face.status === 'loaded').length,
             };

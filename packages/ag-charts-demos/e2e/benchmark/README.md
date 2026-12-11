@@ -1,0 +1,82 @@
+# Showcase benchmark (prototype)
+
+Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics), built once
+per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js`
+reads. Local only: nothing in CI runs it yet.
+
+It sits beside the parity harness, not in `tools/benchmark/`, because it is a Playwright suite over
+the demos that reuses the harness's pins (`e2e/parity/pins.ts`), drivers (`e2e/parity/states.ts`)
+and settled check (`e2e/chart-assertions.ts`) by relative import, under the demos package's
+`tsconfig.e2e.json` and Playwright install. `tools/benchmark/` holds the single-chart runner and the
+comparator, which this reuses unchanged.
+
+## Run it
+
+From the repository root, with `NX_DAEMON=false`:
+
+```sh
+# 1. Pack this checkout the way the published packages are packed (head side).
+yarn nx run-many -t pack -p ag-charts-types,ag-charts-core,ag-charts-locale,ag-charts-community,ag-charts-enterprise,ag-charts-react --configuration production
+
+# 2. Build the seeds against npm 15.0.0 (base) and the packed tarballs (head): ~15 s.
+node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs --side base=npm:15.0.0 --side head=local
+
+# 3a. A/A: the same build on both sides.
+node packages/ag-charts-demos/e2e/benchmark/run.mjs --base dist/demo-benchmark/base --compare dist/demo-benchmark/base --label aa
+
+# 3b. A real comparison.
+node packages/ag-charts-demos/e2e/benchmark/run.mjs --base dist/demo-benchmark/base --compare dist/demo-benchmark/head --label npm-vs-head
+```
+
+`run.mjs` options: `--runs 3`, `--iterations 8`, `--warmup 2`, `--ports 4811,4812` (it refuses busy
+ports), `--filter <demo/scenario substring>`. Results land in `dist/demo-benchmark/results/<label>/`:
+one report per side and run (`base-run1.json`, …), `compare.log` and `compare.json` from the
+comparator, `summary.md` from `summarise.mjs`, and `run-meta.json` (load average per pass, total
+time).
+
+## What it builds
+
+`build-sides.mjs` copies `seeds/<demo>/react` to `dist/demo-benchmark/<side>/<demo>`, points every
+`ag-charts-*` package (with `overrides`) at the side's version, installs with npm and builds with
+Vite. The seed in the repo is not touched. Three changes are made to the copy only:
+
+- every `ag-charts-*` module goes into its own chunk (`ag-charts-*.js`), on both sides;
+- `base: './'`, so each side serves all demos from one root;
+- `main.tsx` awaits the demos app shell's font wait (`src/fonts.ts`) before the first render when
+  loaded with `?deterministic=1`, as `src/App.tsx` does. The standalone seed has no font wait of its
+  own: its first chart mounts before Urbanist is loaded, and lays out again when it arrives.
+
+`build-manifest.json` records the resolved charts versions, a hash of the charts chunk, chunk sizes
+and every other dependency's resolved version; the build fails if two sides of a demo resolved
+different non-charts dependencies.
+
+## How a scenario is timed
+
+`observer.ts` is injected into every page. It watches each `.ag-charts-wrapper`'s
+`data-update-pending`, `data-animating` and `data-scene-renders` and records `performance.now()`
+when, after the input, every chart (at least the scenario's expected count) is:
+
+- **painted**: rendered, with no update outstanding other than a running animation's frames;
+- **finished**: rendered, no update outstanding, not animating;
+- **settled**: the single end point reported for trading-terminal, whose theme turns animation off.
+
+The input time is the first `pointerdown` or `keydown` after the step is armed, or 0 (navigation
+start) for a cold load. Each end point is the _last_ time its condition turned true before the page
+went quiet (finished, and no wrapper attribute changed for 500 ms); the number of times "painted"
+turned true is kept as `paintedTransitions`. No tracing or CDP profiling runs.
+
+Scenarios (`scenarios.ts`): cold load of both demos (fresh context per iteration); web-analytics
+tab switch (Overview → Audience → Behavior → Overview) and date range (7 ↔ 90 days);
+trading-terminal instrument selection (ACME ↔ NOVA) and range button (2H ↔ 1H).
+
+Each result row also carries, beside the fields the comparator reads: `renderDeltas` (scene renders
+per chart for each sample), `chartCounts`, `paintedTransitions`, `fontsLoaded` and `warnings`
+(console warnings and errors of the scenario, licence banners excluded). `summarise.mjs` marks a
+scenario non-comparable when an `Unknown option` warning appears on one side only.
+
+## Known limits
+
+- The page's requests go through Playwright's `context.route` (third-party responses are replayed
+  from `dist/demo-benchmark/pins/`), so a cold load includes Node-side routing round trips.
+- The parity drivers wait with Playwright assertions, which poll the page during the measured
+  window.

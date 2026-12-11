@@ -2,6 +2,8 @@ import { type Page, expect } from '@playwright/test';
 
 import { waitForAllChartUpdates } from '../chart-assertions';
 import { DEMO_STATES, openTab } from '../parity/states';
+import type { BenchWindow } from './observer';
+import type { TickWindow } from './ticks';
 
 // The scenarios of the showcase benchmark. Where the parity harness already drives a state
 // (e2e/parity/states.ts), its driver is the step; the steps that undo one (back to ACME, back to
@@ -17,6 +19,8 @@ export interface Step {
     prepare?: (page: Page) => Promise<void>;
     /** The input and the driver's own wait for its outcome. */
     act: (page: Page) => Promise<void>;
+    /** `act` arms the timer in-page itself (`arm('now')`), in the same task as its input. */
+    armsItself?: boolean;
 }
 
 export interface Scenario {
@@ -33,6 +37,8 @@ export interface Scenario {
     /** For `load`: charts that must be mounted for the page to count as painted. */
     minCharts?: number;
     steps?: Step[];
+    /** Left out of a run unless BENCH_FILTER names it. */
+    optIn?: boolean;
 }
 
 /** A parity state's driver, by demo and state name. */
@@ -128,6 +134,28 @@ export const SCENARIOS: Scenario[] = [
             { name: 'to-2h', minCharts: TT_CHARTS, act: (page) => selectRange(page, '2H') },
         ],
     },
+    {
+        // Feasibility check: one stream tick, stepped from the harness (ticks.ts), to all charts settled.
+        demo: 'trading-terminal',
+        id: 'stream-tick',
+        kind: 'steps',
+        animated: false,
+        optIn: true,
+        steps: [
+            {
+                name: 'one-tick',
+                minCharts: TT_CHARTS,
+                armsItself: true,
+                act: async (page) => {
+                    await page.evaluate((min) => {
+                        const w = window as unknown as BenchWindow & TickWindow;
+                        w.__agBench.arm(min, 'now');
+                        w.__agTicks.fire();
+                    }, TT_CHARTS);
+                },
+            },
+        ],
+    },
 ];
 
 /** Untimed setup before a `steps` scenario's first iteration. */
@@ -136,5 +164,11 @@ export async function prepareScenario(page: Page, scenario: Scenario) {
         // The page opens on 30 days; the steps alternate between 7 and 90.
         await openDateRange(page);
         await pickDateRange(page, 'Last 7 days');
+    }
+    if (scenario.id === 'stream-tick') {
+        // Start the stream with its interval captured instead of scheduled: no tick runs on its own.
+        await page.evaluate(() => (window as unknown as TickWindow).__agTicks.capture());
+        await page.getByRole('button', { name: /Live/ }).click();
+        await page.waitForFunction(() => (window as unknown as TickWindow).__agTicks.count() === 1);
     }
 }

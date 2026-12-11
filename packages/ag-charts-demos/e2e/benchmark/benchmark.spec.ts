@@ -8,6 +8,7 @@ import { CONTEXT_OPTIONS, applyPins } from '../parity/pins';
 import { DEMO_STATES, settle } from '../parity/states';
 import { type BenchSample, type BenchWindow, installObserver } from './observer';
 import { SCENARIOS, type Scenario, type Step, prepareScenario } from './scenarios';
+import { installTickCapture } from './ticks';
 
 // One pass of the showcase benchmark over one side: every scenario, warm-up iterations then timed
 // ones, in one Playwright worker. run.mjs starts it once per side and run, interleaved, and the
@@ -38,7 +39,8 @@ const pageUrl = (demo: string) => `${URL_ROOT}/${demo}/dist/index.html?determini
 
 function required(name: string): string {
     const value = process.env[name];
-    if (!value) throw new Error(`${name} is not set; run the benchmark through e2e/benchmark/run.mjs`);
+    if (value == null || value === '')
+        throw new Error(`${name} is not set; run the benchmark through e2e/benchmark/run.mjs`);
     return value;
 }
 
@@ -57,8 +59,7 @@ interface ResultRow {
     warnings: string[];
 }
 
-const examples: Record<string, { status: string; data: { version?: string; results: ResultRow[] }}> =
-    {};
+const examples: Record<string, { status: string; data: { version?: string; results: ResultRow[] } }> = {};
 
 function rowsFor(scenario: Scenario): Map<string, ResultRow> {
     const name = `showcase-${scenario.demo}`;
@@ -102,6 +103,7 @@ async function newContext(browser: Browser): Promise<BrowserContext> {
     const context = await browser.newContext({ ...CONTEXT_OPTIONS, viewport: VIEWPORT });
     await applyPins(context, PIN_CACHE);
     await context.addInitScript(installObserver);
+    await context.addInitScript(installTickCapture);
     return context;
 }
 
@@ -127,18 +129,13 @@ async function waitQuiet(page: Page) {
     return (await bench(page)).evaluate((b) => b.result());
 }
 
-function record(
-    rows: Map<string, ResultRow>,
-    scenario: Scenario,
-    step: string | undefined,
-    sample: BenchSample
-) {
+function record(rows: Map<string, ResultRow>, scenario: Scenario, step: string | undefined, sample: BenchSample) {
     const testCase = scenario.id;
     const { inputAt, paintedAt, finishedAt } = sample;
     if (inputAt == null || paintedAt == null || finishedAt == null) {
         throw new Error(`${testCase} ${step ?? ''}: incomplete sample ${JSON.stringify(sample)}`);
     }
-    const base: Record<string, string> = step ? { step } : {};
+    const base: Record<string, string> = step == null ? {} : { step };
     // With chart animation off (trading-terminal) the two end points are the same instant: one row.
     const endpoints = scenario.animated
         ? ([
@@ -160,7 +157,10 @@ async function runLoad(browser: Browser, scenario: Scenario, rows: Map<string, R
     const url = pageUrl(scenario.demo);
     for (let i = 0; i < WARMUP + ITERATIONS; i++) {
         const context = await newContext(browser);
-        await context.addInitScript((min) => (window as unknown as BenchWindow).__agBench.arm(min, false), scenario.minCharts ?? 1);
+        await context.addInitScript(
+            (min) => (window as unknown as BenchWindow).__agBench.arm(min, 'load'),
+            scenario.minCharts ?? 1
+        );
         try {
             const page = await context.newPage();
             const warnings: string[] = [];
@@ -178,7 +178,8 @@ async function runLoad(browser: Browser, scenario: Scenario, rows: Map<string, R
 
 async function runStep(page: Page, step: Step) {
     await step.prepare?.(page);
-    await (await bench(page)).evaluate((b, min) => b.arm(min, true), step.minCharts);
+    // A step fired in-page arms the timer itself, in the same task as its input.
+    if (!step.armsItself) await (await bench(page)).evaluate((b, min) => b.arm(min, 'input'), step.minCharts);
     await step.act(page);
     return waitQuiet(page);
 }
@@ -213,7 +214,10 @@ test.describe.configure({ mode: 'serial' });
 
 for (const scenario of SCENARIOS) {
     const name = `${scenario.demo}/${scenario.id}`;
-    if (FILTER && !name.includes(FILTER)) continue;
+    const named = FILTER !== '' && name.includes(FILTER);
+    if (FILTER !== '' && !named) continue;
+    // Opt-in scenarios run only when the filter names them.
+    if (scenario.optIn === true && !named) continue;
     test(name, async ({ browser }) => {
         test.setTimeout(20 * 60_000);
         const rows = rowsFor(scenario);

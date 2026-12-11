@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable no-console */
 // Runs the showcase benchmark: serves two sides built by build-sides.mjs, runs benchmark.spec.ts
 // over each side `--runs` times, interleaved and alternating which side goes first, then feeds the
 // reports to tools/benchmark/compare-browser-results.js and summarise.mjs.
@@ -9,7 +10,6 @@
 // A side root is `<build-sides --out>/<side>`. For an A/A run, pass the same root twice. Results go
 // to `<repo>/dist/demo-benchmark/results/<label>/`. The 1-minute load average is recorded before
 // and after every pass; other work on the machine shows up there.
-
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -51,9 +51,13 @@ function portFree(port) {
 }
 
 async function serve(dir, port) {
-    const child = spawn(process.execPath, [join(DEMOS_ROOT, 'e2e/parity/serve-dist.mjs'), '--dir', dir, '--port', String(port)], {
-        stdio: ['ignore', 'ignore', 'inherit'],
-    });
+    const child = spawn(
+        process.execPath,
+        [join(DEMOS_ROOT, 'e2e/parity/serve-dist.mjs'), '--dir', dir, '--port', String(port)],
+        {
+            stdio: ['ignore', 'ignore', 'inherit'],
+        }
+    );
     for (let i = 0; i < 50; i++) {
         try {
             const response = await fetch(`http://localhost:${port}/`);
@@ -114,7 +118,13 @@ try {
                     BENCH_PIN_CACHE: join(REPO_ROOT, 'dist/demo-benchmark/pins'),
                 },
             });
-            const pass = { run, side: side.name, load1Before: before, load1After: load1(), ms: Date.now() - passStarted };
+            const pass = {
+                run,
+                side: side.name,
+                load1Before: before,
+                load1After: load1(),
+                ms: Date.now() - passStarted,
+            };
             passes.push(pass);
             console.log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
             if (result.status !== 0) throw new Error(`run ${run} ${side.name} failed`);

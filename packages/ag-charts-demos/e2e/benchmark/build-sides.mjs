@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable no-console */
 // Builds the standalone React seeds of the showcase demos once per AG Charts version, for the
 // showcase benchmark (see README.md beside this file).
 //
@@ -23,7 +24,6 @@
 // Writes `<out>/<side>/<demo>/dist` and `<out>/build-manifest.json`, which records for each build
 // the resolved versions of every dependency that is not a charts package (they must match across
 // sides, or the comparison is not like-for-like), the chunk sizes and a hash of the charts chunk.
-
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
