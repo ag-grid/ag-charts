@@ -44,7 +44,6 @@ import {
     lineHeightAtSize,
     measureLabelText,
     measureTextSegments,
-    mergeDefaults,
     resolveLabelFit,
     toPlainText,
     withFitRegion,
@@ -83,6 +82,18 @@ const {
     labelHasBox,
     getLabelStyles,
 } = _ModuleSupport;
+
+type MapShapeStyle = Required<NormalisedMapShapeSeriesStyle> & { opacity: number };
+
+const MAP_SHAPE_STYLE_KEYS = [
+    'fill',
+    'fillOpacity',
+    'stroke',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+] as const;
 
 export interface MapShapeNodeLabelDatum {
     readonly x: number;
@@ -786,59 +797,47 @@ export class MapShapeSeries
         { datumIndex, datum, colorValue }: Partial<MapShapeNodeDatum>,
         isHighlight: boolean
     ): Required<NormalisedMapShapeSeriesStyle> & AgItemShadowStyle {
-        const { options, colorScale } = this;
+        const { styleView, options, colorScale } = this;
         const { colorKey, colorScale: colorScaleProps, itemStyler } = options;
-        const { missingDataFill } = colorScaleProps;
 
-        const { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
-        const baseStyle: Required<NormalisedMapShapeSeriesStyle> & { opacity: number } = {
-            fill,
-            fillOpacity,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            opacity: 1,
-        };
-
+        let fill: NormalisedMapShapeSeriesStyle['fill'];
         if (colorValue != null) {
-            const fillOverride = this.isColorScaleValid()
-                ? colorScale.convert(colorValue)
-                : colorScaleProps.fills[0]?.color;
-            if (fillOverride != null) {
-                baseStyle.fill = fillOverride;
-            }
-        } else if (colorKey != null && missingDataFill != null) {
-            baseStyle.fill = missingDataFill;
+            fill = this.isColorScaleValid() ? colorScale.convert(colorValue) : colorScaleProps.fills[0]?.color;
+        } else if (colorKey != null) {
+            fill = colorScaleProps.missingDataFill;
         }
+        const colorStyle = fill == null ? undefined : { fill };
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        let style: Required<NormalisedMapShapeSeriesStyle> & AgItemShadowStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            baseStyle
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            colorStyle
         );
+        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
 
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
-        }
-
-        return style;
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
+        );
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            colorStyle
+        );
     }
 
     /** Laid out with the unhighlighted `itemStyler` result, so hovering restyles a label without reflowing it. */
@@ -852,6 +851,23 @@ export class MapShapeSeries
     private makeLabelFormatterParams() {
         const { idKey, idName, colorKey, colorName, labelKey, labelName } = this.options;
         return { idKey, idName, colorKey, colorName, labelKey, labelName };
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<MapShapeStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: MAP_SHAPE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
     }
 
     private makeItemStylerParams(
