@@ -175,7 +175,7 @@ const KNOWN_DEFECTS: KnownDefect[] = [
 const isKnownFailure = (step: CaseStep, { seriesType }: SeriesConformanceFixture) =>
     KNOWN_DEFECTS.some(({ skips }) => skips[step]?.includes(seriesType));
 
-const C14_INVALID_DATUMS: FreshConformanceCase = {
+const C14_INVALID_DATUMS: FreshConformanceCase<SeriesConformanceFixtureOptions> = {
     name: 'C14 null, undefined and invalid datums warn once and are dropped',
     applies: hasDatasets,
     each: (fixture) => {
@@ -188,8 +188,7 @@ const C14_INVALID_DATUMS: FreshConformanceCase = {
         }
         return rows;
     },
-    run: async ({ fixture, create }, row) => {
-        const options = row as SeriesConformanceFixtureOptions;
+    run: async ({ fixture, create }, options) => {
         const chart = await create(options);
         const warnings = takeWarningMessages();
         expect(warnings.filter((message) => !message.includes('invalid value'))).toEqual([]);
@@ -339,7 +338,7 @@ const C16_BIGINT_DATA: FreshConformanceCase = {
         ),
 };
 
-export const DATA_CONFORMANCE_CASES: FreshConformanceCase[] = [
+export const DATA_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     C14_INVALID_DATUMS,
     C15_ANIMATION_END_STATE,
     C16_BIGINT_DATA,
