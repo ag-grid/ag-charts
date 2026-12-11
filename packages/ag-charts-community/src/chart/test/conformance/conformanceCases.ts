@@ -64,6 +64,26 @@ const ALTERNATIVE_DATASET_DIFFERS: FreshConformanceCase = {
     },
 };
 
+/** The drawn text nodes of every series, which are its labels. */
+function seriesLabelCount(sample: ReadonlyMap<string, unknown>) {
+    return [...sample.keys()].filter((key) => /^series\[\d+\].*\/text\[/.test(key)).length;
+}
+
+/** Guards the fixture: a later case that needs labels must not run on a chart that draws none. */
+const LABELS_DRAW: FreshConformanceCase = {
+    name: 'fixture labels draw series labels',
+    applies: ({ labels }) => labels != null,
+    run: async ({ fixture, create, update }) => {
+        const { labels = fixture.options } = fixture;
+        const chart = await create(fixture.options);
+        const canonical = seriesLabelCount(sceneSampler(chart)());
+        await update(chart, labels);
+        const labelled = seriesLabelCount(sceneSampler(chart)());
+        expect(labelled).toBeGreaterThan(0);
+        expect(labelled).toBeGreaterThanOrEqual(canonical);
+    },
+};
+
 export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C1_DEFAULT_RENDER,
     C2_UPDATE_WITH_SAME_OPTIONS,
@@ -71,4 +91,8 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C12_SIZE_SWEEP,
 ];
 
-export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [ALTERNATIVE_DATASET_DIFFERS, C1_C2_EXAMPLE];
+export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [
+    ALTERNATIVE_DATASET_DIFFERS,
+    LABELS_DRAW,
+    C1_C2_EXAMPLE,
+];
