@@ -70,6 +70,7 @@ import type {
     AgActiveItemState,
     AgChartLabelFormatterParams,
     AgDrawingMode,
+    AgFormatterParams,
     AgGlowOptions,
     AgInitialStateLegendOptions,
     AgItemShadowStyle,
@@ -79,7 +80,6 @@ import type {
     AgNodeContextMenuActionEvent,
     AgSeriesVisibilityChange,
     AgShadowHighlightStyleOptions,
-    FormatterParams,
     FormatterPropertyType,
     Listener,
     HighlightState as PublicHighlightState,
@@ -2440,7 +2440,7 @@ export abstract class Series<
         const { formatManager } = ctx;
         const formatInContext = this.callWithContext.bind(this);
 
-        const format = (formatParams: FormatterParams<any>) =>
+        const format = (formatParams: AgFormatterParams<any>) =>
             label.formatValue(formatInContext, formatParams.type, formatParams.value, params) ??
             formatManager.format(formatInContext, formatParams) ??
             (value == null ? '' : String(value));

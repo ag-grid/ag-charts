@@ -24,7 +24,7 @@ import {
     toTextString,
 } from 'ag-charts-core';
 import type { Group } from 'ag-charts-core';
-import type { AgChartLegendPlacement, FormatterParams } from 'ag-charts-types';
+import type { AgChartLegendPlacement, AgFormatterParams } from 'ag-charts-types';
 
 import { formatWithContext } from '../utils/formatter';
 
@@ -169,7 +169,7 @@ export class AxisTicks {
         const { boundSeries } = this;
 
         return (value, index): NormalisedTextOrSegments => {
-            const formatParams: FormatterParams<any> = {
+            const formatParams: AgFormatterParams<any> = {
                 type: 'number',
                 value,
                 datum: undefined,

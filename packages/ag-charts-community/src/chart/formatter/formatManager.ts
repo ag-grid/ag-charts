@@ -12,17 +12,17 @@ import {
     toTextString,
 } from 'ag-charts-core';
 import {
+    type AgNumberFormatterParams,
     type AgTimeIntervalUnit,
     type CategoryFormatterParams,
     type DateFormatterParams,
     type DateFormatterStyle,
     type FormatterConfiguration,
-    type NumberFormatterParams,
     type TextValue,
 } from 'ag-charts-types';
 
 type GlobalContextlessFormatterParams =
-    | Omit<NumberFormatterParams<any, any>, 'context'>
+    | Omit<AgNumberFormatterParams<any, any>, 'context'>
     | Omit<DateFormatterParams<any, any>, 'context'>
     | Omit<CategoryFormatterParams<any, any>, 'context'>;
 
