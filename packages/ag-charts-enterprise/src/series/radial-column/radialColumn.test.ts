@@ -41,7 +41,7 @@ import {
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { type Sector } from 'ag-charts-core';
+import { type Sector, type Shape } from 'ag-charts-core';
 
 import { destroyChart } from '../../test/enterpriseSeriesAccessors';
 import {
@@ -363,6 +363,36 @@ describe('RadialColumnSeries', () => {
         chart = await createEnterpriseChart(options);
         await compare();
     });
+
+    it.each(['radial-column', 'radial-bar'] as const)(
+        '%s: an item styler stroke takes the strokeWidth its theme gives a stroked item, and a strokeWidth scales the named lineDash',
+        async (type) => {
+            chart = await createEnterpriseChart({
+                data: EXAMPLE_OPTIONS.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        angleKey: 'quarter',
+                        radiusKey: 'Mountain air',
+                        lineDash: 'dash',
+                        itemStyler: ({ datum }: { datum: { quarter: string } }) => {
+                            if (datum.quarter === `Q2'22`) return { stroke: 'red' };
+                            if (datum.quarter === `Q3'22`) return { stroke: 'red', strokeWidth: 4 };
+                            return {};
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const [plain, stroked, widened] = getSeriesSelectionNodes<Shape>(chart, 'itemSelection');
+            expect(plain.strokeWidth).toBe(0);
+            expect(stroked.strokeWidth).toBe(1);
+            expect(widened.strokeWidth).toBe(4);
+            expect(stroked.lineDash).toEqual([3, 2]);
+            expect(widened.lineDash).toEqual([12, 8]);
+        }
+    );
 
     // Bespoke: these tests reuse their prepared options in `update` or the endpoint check.
     // Only the empty→ready reveal animates (columns grow radially from a shared baseline); data updates, adds and removes fall through to PolarSeries.animateWaitingUpdateReady and snap with no tween.

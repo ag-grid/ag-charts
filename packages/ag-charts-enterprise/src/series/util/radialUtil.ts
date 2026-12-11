@@ -20,13 +20,22 @@ import type {
     Normalised,
     NormalisedDropShadowOptions,
     NormalisedLineDash,
-    Resolved,
 } from 'ag-charts-core';
-import { mergeDefaults } from 'ag-charts-core';
 
 const { createDatumId, toHighlightString, toSelectionString } = _ModuleSupport;
 
 type BaseNodeDatum = _ModuleSupport.DataModelSeriesNodeDatum;
+
+const RADIAL_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 export interface RadialSeriesStyleResult
     extends Required<Omit<AgRadialSeriesStyle, 'fill' | 'lineDash'>>, AgItemShadowStyle {
@@ -128,36 +137,40 @@ export function makeStylerParams(
     } satisfies Rules;
 }
 
+/** The style view of a radial bar or column series, which the series holds as its `styleView`. */
+export function createRadialStyleView(series: RadialSectorSeries<BaseNodeDatum>) {
+    return series.ctx.optionsGraphService.styleView<RadialSeriesStyleResult>({
+        get options() {
+            return series.options;
+        },
+        get optionsPath() {
+            return ['series', `${series.declarationOrder}`];
+        },
+        styleKeys: RADIAL_STYLE_KEYS,
+        styleDefaults: { opacity: 1 },
+        stylerParams: (highlightState, selectionState, candidateState) =>
+            makeStylerParams(series, highlightState, selectionState, candidateState),
+        series,
+    });
+}
+
+interface RadialStyledSeries<D extends BaseNodeDatum> extends RadialSectorSeries<D> {
+    readonly styleView: ReturnType<typeof createRadialStyleView>;
+}
+
 export function getStyle(
-    series: RadialSectorSeries<BaseNodeDatum>,
+    series: RadialStyledSeries<BaseNodeDatum>,
     ignoreStylerCallback: boolean,
     highlightState: _ModuleSupport.HighlightState | undefined,
     selectionState: _ModuleSupport.SelectionState | undefined,
     candidateState: _ModuleSupport.SelectionState | undefined
 ): RadialSeriesStyleResult {
-    const { styler } = series.options;
-    let stylerResult: Resolved<Partial<AgRadialSeriesStyle>> = {};
-    if (!ignoreStylerCallback && styler) {
-        const stylerParams = makeStylerParams(series, highlightState, selectionState, candidateState);
-        stylerResult =
-            series.ctx.optionsGraphService.resolvePartial(
-                ['series', `${series.declarationOrder}`],
-                series.cachedCallWithContext(styler, stylerParams) ?? {},
-                { pick: false }
-            ) ?? {};
-    }
-
-    return {
-        cornerRadius: stylerResult.cornerRadius ?? series.options.cornerRadius,
-        fill: stylerResult.fill ?? series.options.fill,
-        fillOpacity: stylerResult.fillOpacity ?? series.options.fillOpacity,
-        lineDash: stylerResult.lineDash ?? series.options.lineDash,
-        lineDashOffset: stylerResult.lineDashOffset ?? series.options.lineDashOffset,
-        stroke: stylerResult.stroke ?? series.options.stroke,
-        strokeOpacity: stylerResult.strokeOpacity ?? series.options.strokeOpacity,
-        strokeWidth: stylerResult.strokeWidth ?? series.options.strokeWidth,
-        opacity: 1,
-    };
+    return series.styleView.seriesStyle(
+        highlightState ?? _ModuleSupport.HighlightState.None,
+        selectionState,
+        candidateState,
+        !ignoreStylerCallback
+    );
 }
 
 export function makeItemStylerParams<D extends BaseNodeDatum, S extends RadialSectorSeries<D>>(
@@ -191,7 +204,8 @@ export function makeItemStylerParams<D extends BaseNodeDatum, S extends RadialSe
     } satisfies ItemStylerParamRules;
 }
 
-export function getItemStyle<D extends BaseNodeDatum, S extends RadialSectorSeries<D>>(
+/** The style of an item; without a `nodeDatum`, the series style without its `styler`. */
+export function getItemStyle<D extends BaseNodeDatum, S extends RadialStyledSeries<D>>(
     series: S,
     nodeDatum: D | undefined,
     isHighlight: boolean,
@@ -199,34 +213,18 @@ export function getItemStyle<D extends BaseNodeDatum, S extends RadialSectorSeri
     selectionState: _ModuleSupport.SelectionState | undefined,
     candidateState: _ModuleSupport.SelectionState | undefined
 ): RadialSeriesStyleResult {
-    const { itemStyler } = series.options;
-
-    const highlightStyle = series.getHighlightStyle(isHighlight, nodeDatum?.datumIndex, highlightState);
-    // Pre-resolved selectionState is forwarded by the no-itemStyler cache path.
-    const selectionStyle = series.getSelectionStyle(nodeDatum?.datumIndex, selectionState, candidateState);
-    const baseStyle = mergeDefaults(
-        selectionStyle,
-        highlightStyle,
-        getStyle(series, nodeDatum === undefined, highlightState, selectionState, candidateState)
-    );
-    let style: RadialSeriesStyleResult = baseStyle;
-
-    if (itemStyler != null && nodeDatum != null) {
-        const overrides = series.cachedDatumCallback(
-            createDatumId(series.getDatumId(nodeDatum), isHighlight ? 'highlight' : 'node'),
-            () => {
-                const params = makeItemStylerParams(series, nodeDatum, isHighlight, style);
-                return series.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${series.declarationOrder}`],
-                    series.callWithContext(itemStyler, params)
-                );
-            }
-        );
-
-        if (overrides) {
-            style = mergeDefaults(overrides, style);
-        }
+    const { styleView, options } = series;
+    const { itemStyler } = options;
+    const datumIndex = nodeDatum?.datumIndex;
+    if (itemStyler == null || nodeDatum == null) {
+        return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
     }
 
-    return style;
+    const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+    const item = styleView.itemOverrides(
+        itemStyler,
+        createDatumId(series.getDatumId(nodeDatum), isHighlight ? 'highlight' : 'node'),
+        () => makeItemStylerParams(series, nodeDatum, isHighlight, layered)
+    );
+    return styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState);
 }
