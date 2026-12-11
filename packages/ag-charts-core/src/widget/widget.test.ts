@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from '../dom/domElements';
 import type { ElementID } from '../identity/idBranding';
 import { NativeWidget } from './nativeWidget';
+import { listenForClicks } from './test/lifetimeFixtures';
+import { Widget } from './widget';
 import type { WidgetEvent } from './widgetEvents';
 
 function makeWidget() {
@@ -333,6 +335,91 @@ describe('Widget', () => {
             widget.setCssOffset({ y: 30 });
             expect(widget.cssLeft()).toBe(10);
             expect(widget.cssTop()).toBe(30);
+        });
+    });
+
+    describe('ownership', () => {
+        function makeParentOf(count: number) {
+            const parent = makeWidget();
+            const children = Array.from({ length: count }, () => makeWidget());
+            for (const child of children) parent.addChild(child);
+            return { parent, children };
+        }
+
+        function elementsOf(parent: NativeWidget) {
+            return Array.from(parent.getElement().children);
+        }
+
+        it('addChild moves a child of another widget, in the widget tree and the DOM', () => {
+            const { parent: oldParent, children } = makeParentOf(3);
+            const [moved, second, third] = children;
+            const newParent = makeWidget();
+
+            newParent.addChild(moved);
+
+            expect(moved.parent).toBe(newParent);
+            expect(elementsOf(newParent)).toEqual([moved.getElement()]);
+            expect([...oldParent.iterateChildren()]).toEqual([second, third]);
+            expect([second.index, third.index]).toEqual([0, 1]);
+            expect(elementsOf(oldParent)).toEqual([second.getElement(), third.getElement()]);
+        });
+
+        it('re-adding a current child moves it, keeping one entry', () => {
+            const { parent, children } = makeParentOf(3);
+            const [first, second, third] = children;
+
+            parent.addChild(first);
+            expect([...parent.iterateChildren()]).toEqual([second, third, first]);
+            expect([second.index, third.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([second.getElement(), third.getElement(), first.getElement()]);
+
+            parent.prependChild(third);
+            expect([...parent.iterateChildren()]).toEqual([third, second, first]);
+            expect([third.index, second.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([third.getElement(), second.getElement(), first.getElement()]);
+        });
+
+        it('destroy() runs the destructor once, however often it is called', () => {
+            class CountingWidget extends Widget<HTMLDivElement> {
+                destructorCalls = 0;
+                constructor() {
+                    super(createElement('div'));
+                }
+                protected override destructor() {
+                    this.destructorCalls++;
+                }
+            }
+            const parent = makeWidget();
+            const child = new CountingWidget();
+            parent.addChild(child);
+
+            child.destroy();
+            child.destroy();
+            parent.destroy();
+
+            expect(child.destructorCalls).toBe(1);
+        });
+
+        it('adoptChild links a child without moving its element, and releases its listeners with the parent', () => {
+            class HostWidget extends NativeWidget {
+                adopt(child: Widget) {
+                    this.adoptChild(child);
+                }
+            }
+            const host = new HostWidget(createElement('div'));
+            const elsewhere = createElement('div');
+            document.body.append(host.getElement(), elsewhere);
+            const child = makeWidget();
+            elsewhere.append(child.getElement());
+            const childListens = listenForClicks(child);
+
+            host.adopt(child);
+            expect(child.parent).toBe(host);
+            expect(child.getElement().parentElement).toBe(elsewhere);
+
+            host.destroy();
+            expect(childListens()).toBe(false);
+            expect(elsewhere.childElementCount).toBe(0);
         });
     });
 

@@ -45,7 +45,6 @@ export class AxisWidget extends NativeWidget {
     acquireTitle(): BoundedTextWidget {
         if (this.title === undefined) {
             this.title = new BoundedTextWidget();
-            this.title.parent = this;
             this.prependChild(this.title);
         }
         return this.title;

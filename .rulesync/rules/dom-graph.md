@@ -38,10 +38,11 @@ This is a living document. It describes a transition, so whoever changes what it
 
 ## Ownership (Rust-like)
 
--   **Widgets own their children and their listeners, unless documented otherwise.** `destroy()` runs `destructor()`, detaches the element, destroys the children and releases `addListener()` listeners.
--   **Adding a child links it in the widget tree and the DOM**, except under a `DOMManagerWidget`, whose `addChild()` leaves the DOM to `DOMManager` (see Known gaps).
--   **One owner.** `addChild()` does not unlink a child from a previous parent, which would still destroy it. To move a child, `remove()` it (detaches without destroying), then `addChild()` it elsewhere.
--   **Borrowing is the exception, and it is explicit:** the borrowing site says so in its JSDoc, and lets go with `remove()`, not `destroy()`.
+-   **Widgets own their children and their listeners, unless documented otherwise.** `destroy()` (non-overrideable) runs `destructor()` (overrideable), detaches the element, destroys the children and releases `addListener()` listeners. It runs once: later calls do nothing, and `isDestroyed()` reports it. Never reuse a destroyed widget.
+-   **Adding a child links it in the widget tree and the DOM**, except under a `DOMManagerWidget`, whose `addChild()` leaves the DOM to `DOMManager` (see Known gaps). `adoptChild()` (protected) links a child in the widget tree only, for wrapping elements that are already in place.
+-   **One owner.** `addChild()` and `prependChild()` move a child that has another parent: they remove it from that parent first. Re-adding a current child moves it to the end or start, as DOM `appendChild()`/`prepend()` do. `remove()` detaches without destroying and clears `parent`, so a removed widget can be added again.
+-   **Lists and menus own everything they create.** `RovingTabContainerWidget.clear()` and `resize()` destroy the rows they remove. `MenuWidget` also owns the submenus and separators it creates, which are not child widgets (the caller places a submenu in the DOM when it expands), and destroys them in `clear()` and `destroy()`.
+-   **Borrowing is permitted but discouraged.** `PopoverWidget.showChildren()` is the one exception: it borrows its children, says so in its JSDoc, and lets go with `remove()`, not `destroy()`. Use borrowing as a last resort or for edge cases only.
 -   **`destroy()` releases only what the widget knows about.** Window or document listeners, observers and timers are released in the subclass `destructor()`. An expanded widget left undestroyed (e.g. in a test) keeps its global listeners.
 -   **Modules own their roots.** Register the root widget's `destroy()`, and `domManager.removeChild()` for any container requested from DOMManager, with the module's `cleanup`.
 
@@ -68,7 +69,7 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 -   A new `aglint/widget-boundary` exemption, especially one whose reason is a missing Widget method.
 -   `addEventListener()`/`attachListener()` on a widget's element, or a global listener not released in `destructor()`.
 -   Focus moved by hand (`.focus()` on stored elements, `document.activeElement` checks) instead of through the expandable that owns it.
--   A widget with no owner, a child added to a second parent without `remove()`, or `destroy()` on a borrowed widget.
+-   A widget with no owner, a new borrower, a destroyed widget kept for reuse, or `destroy()` on a borrowed widget.
 -   `role`, `aria-*` or `style` written on a raw element, or a new fallback without the Phase 3 TODO.
 -   A feature that compares before calling a widget setter or keeps its own copy of widget state (`last*` fields, read-then-set checks, per-item change tracking, label caches). A review that asks a caller to add one is the same red flag: point it at the setter instead.
 -   A nearby escape left in place that was cheap to fix, with no note saying why.
@@ -80,4 +81,3 @@ Not patterns to copy. Each is a candidate for the small step asked for above; re
 -   `annotationOptionsToolbar.ts` attaches a raw `pointerdown` listener because widget events have no `pointerdown`. Fix: add the event.
 -   `zoomToolbar.ts` writes `style.transform`, `transitionDuration` and an inline `height` "fast path" cache directly. Fix: setters.
 -   DOMManager hands out raw containers, so `DOMManagerWidget.addChild()` does not attach to the DOM (`axisButton.ts`). Phase 3.
--   `MenuWidget.addSubMenu()` returns a submenu that no widget owns.

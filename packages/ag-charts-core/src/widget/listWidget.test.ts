@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ButtonWidget } from './buttonWidget';
 import { ListWidget } from './listWidget';
+import { listenForClicks } from './test/lifetimeFixtures';
+import { createOpener, pressKey } from './test/openerFixtures';
 
 function children(list: ListWidget): ButtonWidget[] {
     return [...list.iterateChildren()];
@@ -10,7 +12,10 @@ function children(list: ListWidget): ButtonWidget[] {
 describe('ListWidget', () => {
     let list: ListWidget;
 
-    afterEach(() => list?.destroy());
+    afterEach(() => {
+        list?.destroy();
+        document.body.replaceChildren();
+    });
 
     function createList(length: number) {
         list = new ListWidget();
@@ -34,6 +39,51 @@ describe('ListWidget', () => {
         list.clear();
         expect(children(list)).toHaveLength(0);
         expect(list.getElement().querySelectorAll('button')).toHaveLength(0);
+    });
+
+    it('resize releases the listeners of the rows it removes', () => {
+        createList(3);
+        const [kept, ...removed] = children(list).map(listenForClicks);
+
+        list.resize(1, () => new ButtonWidget());
+
+        expect(kept()).toBe(true);
+        expect(removed.map((listens) => listens())).toEqual([false, false]);
+    });
+
+    describe('tab stop after a row is removed or moved', () => {
+        function tabIndexes() {
+            return children(list).map((child) => child.getElement().tabIndex);
+        }
+
+        it('stays on the focused row when an earlier row is removed', () => {
+            createList(3);
+            const [first, second, third] = children(list);
+            third.focus();
+
+            second.remove();
+
+            expect(tabIndexes()).toEqual([-1, 0]);
+            pressKey(third, 'ArrowLeft');
+            expect(first.isFocused()).toBe(true);
+        });
+
+        it('stays on the focused row when re-adding it moves it to the end', () => {
+            createList(3);
+            const [moved, second, third] = children(list);
+            moved.focus();
+
+            list.addChild(moved);
+
+            expect(children(list)).toEqual([second, third, moved]);
+            expect(list.getElement().querySelectorAll('[role="listitem"]')).toHaveLength(3);
+            expect(tabIndexes()).toEqual([-1, -1, 0]);
+            createOpener(true).focus();
+            list.focus();
+            expect(moved.isFocused()).toBe(true);
+            pressKey(moved, 'ArrowLeft');
+            expect(third.isFocused()).toBe(true);
+        });
     });
 
     it('resize(0) then regrowing leaves every child in the document', () => {
