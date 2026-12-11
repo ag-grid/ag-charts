@@ -251,10 +251,10 @@ export class AxisTicks {
     }
 
     private applyCollisionAvoidance(ticks: TickDatum[]) {
-        if (this.placement !== 'bottom' && this.placement !== 'top') return;
-        const { labelOptions } = this;
-        if (labelOptions == null) return;
+        const { labelOptions, horizontal } = this;
+        if (labelOptions == null || labelOptions.collision.alwaysShow) return;
 
+        const threshold = labelOptions.collision.threshold ?? 0;
         const measurer = cachedTextMeasurer(labelOptions);
         const { domain } = this.scale;
         const reversed = domain[0] > domain[1];
@@ -263,10 +263,11 @@ export class AxisTicks {
 
         const keep: boolean[] = ticks.map((data) => {
             if (Math.sign(data.translation - lastTickPosition) !== direction) return false;
-            const { width: labelWidth } = isArray(data.tickLabel)
+            const { width, height } = isArray(data.tickLabel)
                 ? measureTextSegments(data.tickLabel, labelOptions)
                 : measurer.measureLines(toTextString(data.tickLabel));
-            lastTickPosition = data.translation + labelWidth * direction;
+            const labelExtent = horizontal ? width : height;
+            lastTickPosition = data.translation + (labelExtent + threshold) * direction;
             return true;
         });
 

@@ -1,4 +1,8 @@
-import type { AgAxisLabelFormatterParams, AgBaseAxisLabelOptions } from '../../chart/axisOptions';
+import type {
+    AgAxisLabelFormatterParams,
+    AgBaseAxisLabelOptions,
+    AgTickLabelCollisionOptions,
+} from '../../chart/axisOptions';
 import type { Formatter } from '../../chart/callbackOptions';
 import type { AgNumericValue } from '../../chart/dataValues';
 import type { AgSelectionOptions, AgSelectionStyleOptions } from '../../chart/selectionOptions';
@@ -59,10 +63,20 @@ export interface AgGaugeScaleLabel<TContext> {
     color?: AgCssColorOrRef;
     /** The rotation of the scale labels in degrees. */
     rotation?: Degree;
-    /** Avoid scale label collision by automatically reducing the number of ticks displayed. If set to `false`, scale labels may collide. */
+    /**
+     * Avoid scale label collision by automatically reducing the number of ticks displayed. If set to `false`, scale labels may collide.
+     *
+     * @deprecated v15.1.0 Use `collision.alwaysShow` instead, with the meaning inverted.
+     */
     avoidCollisions?: boolean;
-    /** Minimum gap in pixels between the scale labels before being removed to avoid collisions. */
+    /**
+     * Minimum gap in pixels between the scale labels before being removed to avoid collisions.
+     *
+     * @deprecated v15.1.0 Use `collision.threshold` instead.
+     */
     minSpacing?: PixelSize;
+    /** Configuration controlling when neighbouring scale labels collide, and whether colliding labels are removed. */
+    collision?: AgTickLabelCollisionOptions;
     /** Format string used when rendering labels. */
     format?: string;
     /** Function used to render scale labels. If `value` is a number, `fractionDigits` will also be provided, which indicates the number of fractional digits used in the step between ticks; for example, a tick step of `0.0005` would have `fractionDigits` set to `4` */
