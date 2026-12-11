@@ -1,6 +1,12 @@
+import type { AgChartInstance } from 'ag-charts-community';
 import { LABEL_CONTRAST_THRESHOLDS, labelsBelowThreshold, measureSeriesLabelContrast } from 'ag-charts-community-test';
 
-import type { ThemeSheetCheck } from './themeContactSheet';
+/** The part of a `ThemeSheetCheck` this check uses, declared here because `themeContactSheet.ts` imports this file. */
+interface LabelContrastCheck {
+    name: string;
+    applies: (tile: { name: string }) => boolean;
+    run: (render: { theme: string; tile: { name: string }; chart: AgChartInstance }) => void;
+}
 
 type ContrastTheme = keyof typeof LABEL_CONTRAST_THRESHOLDS;
 
@@ -56,7 +62,7 @@ export const LABELS_MISSING: Partial<Record<ContrastTheme, Record<string, string
     'ag-opal-dark': { chord: CHORD_LABELS_DROPPED, bubble: BUBBLE_LABELS_MISSING },
 };
 
-export const LABEL_CONTRAST_CHECK: ThemeSheetCheck = {
+export const LABEL_CONTRAST_CHECK: LabelContrastCheck = {
     name: 'series labels contrast with what they are drawn over',
     applies: ({ name }) => !UNLABELLED_TILES.has(name),
     run: ({ theme, tile, chart }) => {
