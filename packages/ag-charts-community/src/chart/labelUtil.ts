@@ -33,6 +33,7 @@ import {
     type NormalisedChartLabelStyleOptions,
     type NormalisedCollisionFreeSeriesLabelOptions,
     type NormalisedSeriesLabelOptions,
+    type PlainObject,
     barLabelObstacles,
     drawnLineHeight,
     fitLabelTextOrOverflow,
@@ -83,8 +84,9 @@ import {
 } from './label';
 import { getItemId } from './series/pickManager';
 import type { DatumIndex, ErrorBoundSeriesNodeDatum, SeriesNodeDatum } from './series/seriesTypes';
+import type { StyleView, StyleViewCallbacks } from './series/styleView';
 
-interface SeriesLike {
+interface SeriesLike extends StyleViewCallbacks {
     id: string;
     ctx: DynamicContext<ChartRegistry>;
     declarationOrder: number;
@@ -491,6 +493,54 @@ export function createBarCandidateStyleResolver<TParams>(
     };
 }
 
+/** The keys a label `itemStyler` styles, whose value the options graph can derive from the keys it returns. */
+const LABEL_STYLE_KEYS = [
+    'border',
+    'color',
+    'cornerRadius',
+    'enabled',
+    'fill',
+    'fillOpacity',
+    'fontFamily',
+    'fontSize',
+    'fontStyle',
+    'fontWeight',
+    'lineHeight',
+    'padding',
+] as const;
+
+// Labels take no highlight or selection style of their own.
+const NO_LABEL_STATE_OPTIONS = {};
+
+interface LabelStyleViewEntry {
+    readonly view: StyleView<PlainObject>;
+    readonly source: { path: string[] };
+}
+
+// Keyed by the label options, which are new whenever the options resolve again.
+const labelStyleViews = new WeakMap<PlainObject, LabelStyleViewEntry>();
+
+/** The style view of the label options `label`, which sit at `labelPath`. */
+function labelStyleView(series: SeriesLike, labelPath: string[], label: PlainObject): StyleView<PlainObject> {
+    let entry = labelStyleViews.get(label);
+    if (entry == null) {
+        const source = { path: labelPath };
+        const view = series.ctx.optionsGraphService.styleView<PlainObject>({
+            options: NO_LABEL_STATE_OPTIONS,
+            get optionsPath() {
+                return source.path;
+            },
+            styleOptions: label,
+            styleKeys: LABEL_STYLE_KEYS,
+            series,
+        });
+        entry = { view, source };
+        labelStyleViews.set(label, entry);
+    }
+    entry.source.path = labelPath;
+    return entry.view;
+}
+
 export function getLabelStyles<TParams>(
     series: SeriesLike,
     nodeDatum: SeriesNodeDatum | undefined,
@@ -544,14 +594,10 @@ export function getLabelStyles<TParams>(
         };
         const lineHeight = drawnLineHeight(resolvedLabel);
         const stylerOutput = series.cachedCallWithContext(label.itemStyler, { ...params, ...styleParams, lineHeight });
-        const stylerResult =
-            series.ctx.optionsGraphService.resolvePartial(
-                labelPath,
-                stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight),
-                { pick: false }
-            ) ?? {};
-
-        return mergeDefaults(stylerResult, styleParams);
+        const item = labelStyleView(series, labelPath, label).itemResult(
+            stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight)
+        );
+        return mergeDefaults(item?.overrides, item?.dependents, styleParams, resolvedLabel);
     }
 
     return resolvedLabel;

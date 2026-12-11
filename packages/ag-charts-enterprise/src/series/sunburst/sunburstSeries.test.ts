@@ -328,6 +328,33 @@ describe('SunburstSeries', () => {
             chart = await createEnterpriseChart(options);
             await compare();
         });
+
+        it('resolves a secondaryLabel itemStyler at the secondaryLabel options', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { name: 'Earth', size: 60 },
+                    { name: 'Mars', size: 20 },
+                ],
+                series: [
+                    {
+                        type: 'sunburst',
+                        labelKey: 'name',
+                        secondaryLabelKey: 'size',
+                        sizeKey: 'size',
+                        label: { color: 'red' },
+                        secondaryLabel: { color: 'blue', itemStyler: () => ({ fontWeight: 'bold' }) },
+                    },
+                ],
+            });
+            const fills = Object.fromEntries(
+                getSeriesSelectionNodes<Group>(chart, 'labelSelection').flatMap((group) =>
+                    Selection.selectByClass(group, TransformableText)
+                        .filter((text) => text.visible)
+                        .map((text) => [text.text, text.fill])
+                )
+            );
+            expect(fills).toEqual({ Earth: 'red', Mars: 'red', '60': 'blue', '20': 'blue' });
+        });
     });
 
     const testPointerEvents = (testParams: {

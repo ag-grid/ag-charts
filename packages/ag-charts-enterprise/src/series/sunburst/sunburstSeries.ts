@@ -1114,7 +1114,8 @@ export class SunburstSeries extends HierarchySeries<
             const baseLabelStyle = primary ? this.options.label : this.options.secondaryLabel;
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
             const params = this.labelFormatterParams(node);
-            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight);
+            const labelPath = ['series', `${this.declarationOrder}`, primary ? 'label' : 'secondaryLabel'];
+            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight, labelPath);
             text.text = label.text;
             text.fontSize = label.fontSize;
             text.lineHeight = label.lineHeight;
