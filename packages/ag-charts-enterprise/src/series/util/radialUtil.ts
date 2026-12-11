@@ -213,11 +213,14 @@ export function getItemStyle<D extends BaseNodeDatum, S extends RadialStyledSeri
         return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
     }
 
-    const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-    const item = styleView.itemOverrides(
+    return styleView.styledItem(
         itemStyler,
         createDatumId(series.getDatumId(nodeDatum), isHighlight ? 'highlight' : 'node'),
-        () => makeItemStylerParams(series, nodeDatum, isHighlight, layered)
+        (layered) => makeItemStylerParams(series, nodeDatum, isHighlight, layered),
+        datumIndex,
+        isHighlight,
+        highlightState,
+        selectionState,
+        candidateState
     );
-    return styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState);
 }

@@ -1040,11 +1040,10 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
             return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
-            () =>
+            (layered) =>
                 this.makeItemStylerParams(
                     itemType,
                     nodeDatum.datumIndex,
@@ -1053,11 +1052,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                     nodeDatum.totalValue,
                     isHighlight,
                     layered
-                )
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+                ),
             datumIndex,
             isHighlight,
             highlightState,

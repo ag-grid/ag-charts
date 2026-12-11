@@ -869,20 +869,15 @@ export abstract class OhlcSeriesBase<
         );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.finish(layered);
+            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
         const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(createDatumId(xValue), isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+            (layered) => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered),
             datumIndex,
             isHighlight,
             highlightState,

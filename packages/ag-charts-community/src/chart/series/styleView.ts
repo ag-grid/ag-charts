@@ -216,7 +216,20 @@ export class StyleView<TStyle extends PlainObject> {
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
-        const key = this.stateKey(highlightState, selectionState, candidateState);
+        return this.layeredAt(
+            this.stateKey(highlightState, selectionState, candidateState),
+            highlightState,
+            selectionState,
+            candidateState
+        );
+    }
+
+    private layeredAt(
+        key: number,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): TStyle {
         let style = this.layers[key];
         if (style === undefined) {
             style = this.layer(highlightState, selectionState, candidateState);
@@ -351,8 +364,8 @@ export class StyleView<TStyle extends PlainObject> {
     ): TStyle | undefined {
         const { flatMerge = false, merge } = this.source;
         if (merge != null && !flatMerge) return;
-        const layered = this.layered(highlightState, selectionState, candidateState);
         const stateKey = this.stateKey(highlightState, selectionState, candidateState);
+        const layered = this.layeredAt(stateKey, highlightState, selectionState, candidateState);
         const stateStyle = this.stateStyle(stateKey, highlightState, selectionState, candidateState);
         if (!flatMerge && mergesNested(datumStyle, stateStyle, layered)) return;
         let spliced: PlainObject | undefined;
@@ -395,19 +408,71 @@ export class StyleView<TStyle extends PlainObject> {
 
     /**
      * The style of an item without an item styler. An item in a known state, with both a `datumIndex` and a
-     * `highlightState`, shares that state's style; for any other caller the series looks the states up.
+     * `highlightState`, and no `datumStyle`, shares that state's style; for any other caller the series looks the
+     * states up.
      */
     itemStyle(
         datumIndex: number | undefined,
         isHighlight: boolean,
         highlightState: number | undefined,
         selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
     ): TStyle {
-        if (datumIndex !== undefined && highlightState !== undefined) {
+        if (datumStyle == null && datumIndex !== undefined && highlightState !== undefined) {
             return this.get(highlightState, selectionState, candidateState);
         }
-        return this.finish(this.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState));
+        return this.finish(
+            this.itemLayered(
+                datumIndex,
+                isHighlight,
+                highlightState,
+                selectionState,
+                candidateState,
+                undefined,
+                datumStyle
+            )
+        );
+    }
+
+    /**
+     * The style of an item with an item styler: its {@link itemStyle} under the result of `itemStyler`, which is called
+     * once per `itemId` with the `params` of the item's style before the result goes over it.
+     */
+    styledItem(
+        itemStyler: Callback,
+        itemId: unknown,
+        params: (layered: TStyle) => object,
+        datumIndex: number | undefined,
+        isHighlight: boolean,
+        highlightState: number | undefined,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
+    ): TStyle {
+        const layered = this.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        );
+        const { series } = this.source;
+        const item = series.cachedDatumCallback(itemId, () =>
+            this.itemResult(series.callWithContext(itemStyler, params(layered)) as PlainObject | undefined)
+        );
+        return this.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            datumStyle
+        );
     }
 
     /** The {@link itemStyle} of an item before it is finished, which its item styler result goes over. */

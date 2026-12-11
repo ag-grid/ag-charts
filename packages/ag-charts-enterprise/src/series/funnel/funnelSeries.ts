@@ -141,21 +141,20 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            stageColours
-        );
-        if (itemStyler == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        if (itemStyler == null) {
+            return styleView.itemStyle(
+                datumIndex,
+                isHighlight,
+                highlightState,
+                selectionState,
+                candidateState,
+                stageColours
+            );
+        }
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => ({
+            (layered) => ({
                 seriesId,
                 datum,
                 shadow: this.getStylerShadow(options.shadow, highlightState),
@@ -164,11 +163,7 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
                 stageKey,
                 valueKey,
                 ...layered,
-            })
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+            }),
             datumIndex,
             isHighlight,
             highlightState,

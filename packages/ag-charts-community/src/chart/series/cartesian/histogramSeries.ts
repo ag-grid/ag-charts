@@ -994,13 +994,16 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
             return styleView.itemStyle(datumIndex, isHighlight, highlightState, undefined, undefined);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, undefined, undefined);
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(bin, isHighlight, layered)
+            (layered) => this.makeItemStylerParams(bin, isHighlight, layered),
+            datumIndex,
+            isHighlight,
+            highlightState,
+            undefined,
+            undefined
         );
-        return styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, undefined, undefined);
     }
 
     private readonly styleView = this.createStyleView();

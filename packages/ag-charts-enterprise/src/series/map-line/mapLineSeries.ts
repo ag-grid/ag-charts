@@ -541,25 +541,20 @@ export class MapLineSeries
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            datumStyle
-        );
-        if (itemStyler == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        if (itemStyler == null) {
+            return styleView.itemStyle(
+                datumIndex,
+                isHighlight,
+                highlightState,
+                selectionState,
+                candidateState,
+                datumStyle
+            );
+        }
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+            (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
             datumIndex,
             isHighlight,
             highlightState,

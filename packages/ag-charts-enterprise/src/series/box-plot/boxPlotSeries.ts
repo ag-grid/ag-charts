@@ -832,15 +832,10 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+            (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
             datumIndex,
             isHighlight,
             highlightState,

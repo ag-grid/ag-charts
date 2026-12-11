@@ -1930,15 +1930,11 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-        const itemId = createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node');
-        const item = styleView.itemOverrides(itemStyler, itemId, () =>
-            this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered),
             datumIndex,
             isHighlight,
             highlightState,
