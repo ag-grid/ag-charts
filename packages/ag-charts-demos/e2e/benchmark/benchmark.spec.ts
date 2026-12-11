@@ -53,6 +53,7 @@ interface ResultRow {
     renderDeltas: number[][];
     chartCounts: number[];
     paintedTransitions: number[];
+    fontsLoaded: number[];
     warnings: string[];
 }
 
@@ -79,6 +80,7 @@ function row(rows: Map<string, ResultRow>, testCase: string, params: Record<stri
             renderDeltas: [],
             chartCounts: [],
             paintedTransitions: [],
+            fontsLoaded: [],
             warnings: [],
         };
         rows.set(key, entry);
@@ -125,21 +127,32 @@ async function waitQuiet(page: Page) {
     return (await bench(page)).evaluate((b) => b.result());
 }
 
-function record(rows: Map<string, ResultRow>, testCase: string, step: string | undefined, sample: BenchSample) {
+function record(
+    rows: Map<string, ResultRow>,
+    scenario: Scenario,
+    step: string | undefined,
+    sample: BenchSample
+) {
+    const testCase = scenario.id;
     const { inputAt, paintedAt, finishedAt } = sample;
     if (inputAt == null || paintedAt == null || finishedAt == null) {
         throw new Error(`${testCase} ${step ?? ''}: incomplete sample ${JSON.stringify(sample)}`);
     }
-    const base = step ? { step } : {};
-    for (const [endpoint, end] of [
-        ['painted', paintedAt],
-        ['finished', finishedAt],
-    ] as const) {
+    const base: Record<string, string> = step ? { step } : {};
+    // With chart animation off (trading-terminal) the two end points are the same instant: one row.
+    const endpoints = scenario.animated
+        ? ([
+              ['painted', paintedAt],
+              ['finished', finishedAt],
+          ] as const)
+        : ([['settled', finishedAt]] as const);
+    for (const [endpoint, end] of endpoints) {
         const entry = row(rows, testCase, { ...base, endpoint });
         entry.timings.push(end - inputAt);
         entry.renderDeltas.push(sample.renderDeltas);
         entry.chartCounts.push(sample.charts);
         entry.paintedTransitions.push(sample.paintedTransitions);
+        entry.fontsLoaded.push(sample.fontsLoaded);
     }
 }
 
@@ -155,8 +168,8 @@ async function runLoad(browser: Browser, scenario: Scenario, rows: Map<string, R
             await page.goto(url);
             await DEMO_STATES[scenario.demo].ready(page);
             const sample = await waitQuiet(page);
-            if (i >= WARMUP) record(rows, scenario.id, undefined, sample);
-            for (const endpoint of ['painted', 'finished']) row(rows, scenario.id, { endpoint }).warnings.push(...warnings);
+            if (i >= WARMUP) record(rows, scenario, undefined, sample);
+            for (const entry of rows.values()) entry.warnings.push(...warnings);
         } finally {
             await context.close();
         }
@@ -185,7 +198,7 @@ async function runSteps(browser: Browser, scenario: Scenario, rows: Map<string, 
         for (let i = 0; i < WARMUP + ITERATIONS; i++) {
             for (const step of scenario.steps ?? []) {
                 const sample = await runStep(page, step);
-                if (i >= WARMUP) record(rows, scenario.id, step.name, sample);
+                if (i >= WARMUP) record(rows, scenario, step.name, sample);
             }
         }
         for (const entry of rows.values()) entry.warnings.push(...warnings);

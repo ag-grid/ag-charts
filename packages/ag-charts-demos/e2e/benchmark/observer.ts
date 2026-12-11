@@ -40,6 +40,8 @@ export interface BenchSample {
     renderDeltas: number[];
     /** Times the painted condition turned true after the input; more than one means it flickered. */
     paintedTransitions: number;
+    /** Font faces loaded in the document; 0 on web-analytics means the pinned fonts did not load. */
+    fontsLoaded: number;
 }
 
 export function installObserver() {
@@ -153,6 +155,7 @@ export function installObserver() {
                 charts: wrappers.length,
                 renderDeltas: wrappers.map((el) => (renders(el) || 0) - (state.before.get(el) ?? 0)),
                 paintedTransitions: state.paintedTransitions,
+                fontsLoaded: [...document.fonts].filter((face) => face.status === 'loaded').length,
             };
         },
     };

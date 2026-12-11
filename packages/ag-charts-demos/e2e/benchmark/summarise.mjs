@@ -60,6 +60,7 @@ function loadSide(side) {
             renderTotals: [Math.min(...totals), Math.max(...totals)],
             unknownOption: [...new Set(runs.flatMap((run) => run.warnings).filter((w) => w.includes('Unknown option')))],
             warnings: [...new Set(runs.flatMap((run) => run.warnings))],
+            fontsLoaded: Math.min(...runs.flatMap((run) => run.fontsLoaded ?? [])),
             samples: runs.reduce((s, run) => s + run.timings.length, 0),
         });
     }
@@ -106,6 +107,10 @@ lines.push('');
 for (const pass of meta.passes) {
     lines.push(`- run ${pass.run} ${pass.side}: ${pass.load1Before} → ${pass.load1After}, ${(pass.ms / 1000).toFixed(0)} s`);
 }
+lines.push('');
+lines.push('Fewest font faces loaded at the end of any sample (0 on web-analytics would mean the pinned fonts failed):');
+lines.push('');
+for (const [k, b] of base.stats) lines.push(`- ${k}: base ${b.fontsLoaded}, compare ${compare.stats.get(k)?.fontsLoaded}`);
 const warnings = new Set([...base.stats.values(), ...compare.stats.values()].flatMap((s) => s.warnings));
 lines.push('');
 lines.push(`Console warnings and errors seen: ${warnings.size === 0 ? 'none' : [...warnings].map((w) => `\`${w}\``).join('; ')}`);

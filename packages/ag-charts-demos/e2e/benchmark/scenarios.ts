@@ -28,6 +28,8 @@ export interface Scenario {
      * `steps`: one page, loaded and settled once; each iteration runs every step in order.
      */
     kind: 'load' | 'steps';
+    /** Chart animation runs (the demo's theme), so painted and finished are reported apart. */
+    animated: boolean;
     /** For `load`: charts that must be mounted for the page to count as painted. */
     minCharts?: number;
     steps?: Step[];
@@ -73,12 +75,13 @@ const TT_CHARTS = 36;
 const WA_CHARTS = { Overview: 7, Audience: 7, Behavior: 5 } as const;
 
 export const SCENARIOS: Scenario[] = [
-    { demo: 'trading-terminal', id: 'cold-load', kind: 'load', minCharts: TT_CHARTS },
-    { demo: 'web-analytics', id: 'cold-load', kind: 'load', minCharts: WA_CHARTS.Overview },
+    { demo: 'trading-terminal', id: 'cold-load', kind: 'load', animated: false, minCharts: TT_CHARTS },
+    { demo: 'web-analytics', id: 'cold-load', kind: 'load', animated: true, minCharts: WA_CHARTS.Overview },
     {
         demo: 'web-analytics',
         id: 'tab-switch',
         kind: 'steps',
+        animated: true,
         steps: [
             { name: 'to-audience', minCharts: WA_CHARTS.Audience, act: parityDriver('web-analytics', 'audience') },
             { name: 'to-behavior', minCharts: WA_CHARTS.Behavior, act: parityDriver('web-analytics', 'behavior') },
@@ -89,6 +92,7 @@ export const SCENARIOS: Scenario[] = [
         demo: 'web-analytics',
         id: 'date-range',
         kind: 'steps',
+        animated: true,
         steps: [
             {
                 name: '7-to-90-days',
@@ -108,6 +112,7 @@ export const SCENARIOS: Scenario[] = [
         demo: 'trading-terminal',
         id: 'instrument-select',
         kind: 'steps',
+        animated: false,
         steps: [
             { name: 'to-nova', minCharts: TT_CHARTS, act: parityDriver('trading-terminal', 'instrument-selected') },
             { name: 'to-acme', minCharts: TT_CHARTS, act: (page) => selectInstrument(page, 'ACME', 'Acme Robotics') },
@@ -117,6 +122,7 @@ export const SCENARIOS: Scenario[] = [
         demo: 'trading-terminal',
         id: 'range-button',
         kind: 'steps',
+        animated: false,
         steps: [
             { name: 'to-1h', minCharts: TT_CHARTS, act: parityDriver('trading-terminal', 'range-1h') },
             { name: 'to-2h', minCharts: TT_CHARTS, act: (page) => selectRange(page, '2H') },

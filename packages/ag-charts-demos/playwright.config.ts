@@ -9,8 +9,9 @@ const baseURL = process.env.DEMOS_BASE_URL?.replace(/\/+$/, '') ?? `http://local
 
 export default defineConfig({
     testDir: './e2e',
-    // The parity harness has its own config (playwright.parity.config.ts) and servers.
-    testIgnore: '**/parity/**',
+    // The parity harness and the showcase benchmark have their own configs and servers
+    // (playwright.parity.config.ts, e2e/benchmark/playwright.config.ts).
+    testIgnore: ['**/parity/**', '**/benchmark/**'],
     fullyParallel: true,
     forbidOnly: isCI,
     retries: isCI ? 2 : 0,
