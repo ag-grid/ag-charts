@@ -1,4 +1,5 @@
 import type {
+    AgDrawingMode,
     AgHeatmapSeriesItemStylerParams,
     AgHeatmapSeriesLabelFormatterParams,
     AgItemShadowStyle,
@@ -1067,9 +1068,11 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<HeatmapNodeDatum, Rect<HeatmapNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const xAxis = this.axes[ChartAxisDirection.X];
         const [visibleMin, visibleMax] = xAxis?.visibleRange ?? [];
@@ -1109,6 +1112,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             );
 
             rect.crisp = crisp;
+            rect.drawingMode = drawingMode;
             rect.cornerRadius = cornerRadius;
             rect.x = point.x - width / 2;
             rect.y = point.y - height / 2;

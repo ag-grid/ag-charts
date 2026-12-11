@@ -1,4 +1,5 @@
 import {
+    type AgDrawingMode,
     type AgItemShadowStyle,
     type AgRangeBarSeriesItemStylerParams,
     type AgRangeBarSeriesLabelFormatterParams,
@@ -1425,9 +1426,11 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<RangeBarNodeDatum, Rect<RangeBarNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1449,7 +1452,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
 
             // Batched static property updates - write directly to backing fields to reduce markDirty() calls
             rect.setStaticProperties(
-                'overlay',
+                drawingMode,
                 style.cornerRadius ?? 0,
                 style.cornerRadius ?? 0,
                 style.cornerRadius ?? 0,
