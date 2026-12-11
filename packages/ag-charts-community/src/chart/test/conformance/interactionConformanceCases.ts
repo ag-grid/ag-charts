@@ -217,14 +217,22 @@ function dimmedItems(
 }
 
 type HighlightOpacities = {
-    highlight?: { unhighlightedItem?: { opacity?: number }; unhighlightedSeries?: { opacity?: number } };
+    highlight?: Partial<
+        Record<'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries', { opacity?: number }>
+    >;
 };
 
-/** Whether the highlight options dim some drawn item other than `target`: its own series' items, or other series. */
+/**
+ * Whether the highlight options dim some drawn item other than `target`: other items of its series (a hierarchy series
+ * also dims other branches), or other series.
+ */
 function optionsDimOthers(chart: ChartOrProxy<any>, alphas: Map<Shape, ShapeAlpha & ItemRef>, target: ItemRef) {
     const dims = (seriesId: string | undefined, own: boolean) => {
         const { highlight } = getSeriesOptions<HighlightOpacities>(chart, seriesIndexOf(chart, seriesId));
-        return ((own ? highlight?.unhighlightedItem : highlight?.unhighlightedSeries)?.opacity ?? 1) < 1;
+        const buckets = own
+            ? [highlight?.unhighlightedItem, highlight?.unhighlightedBranch]
+            : [highlight?.unhighlightedSeries];
+        return buckets.some((bucket) => (bucket?.opacity ?? 1) < 1);
     };
     return [...alphas.values()].some(
         (item) => !sameItem(item, target) && dims(item.seriesId, item.seriesId === target.seriesId)
