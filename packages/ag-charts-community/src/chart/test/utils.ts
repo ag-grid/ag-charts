@@ -628,6 +628,12 @@ export function getAxisLabelDatums(chartOrProxy: ChartOrProxy<any>, position: st
     return Array.from(tickLabelGroupSelection.nodes(), (node) => node.datum);
 }
 
+/** The fill colours of the axis at `position`'s tick label nodes. */
+export function getAxisLabelFills(chartOrProxy: ChartOrProxy<any>, position: string): (string | undefined)[] {
+    const { tickLabelGroupSelection } = findAxisInternals(chartOrProxy, position);
+    return Array.from(tickLabelGroupSelection.nodes(), (node) => node.fill);
+}
+
 /** Counts the tick layouts the axis at `position` calculates, rather than reuses, from now on. */
 export function spyOnAxisTickLayout(chartOrProxy: ChartOrProxy<any>, position: string) {
     return vi.spyOn(findAxisInternals(chartOrProxy, position), 'calculateTickLayout');
@@ -1977,10 +1983,14 @@ const liveSceneAccessor: SceneNodeAccessor<Node<any>> = {
  */
 export function createSceneGeometrySampler(
     chartOrProxy: ChartOrProxy<any>,
-    { includeChrome = false, drawnOnly = false }: { includeChrome?: boolean } & SceneWalkOptions = {}
+    {
+        includeChrome = false,
+        drawnOnly = false,
+        pathOutline = false,
+    }: { includeChrome?: boolean } & SceneWalkOptions = {}
 ): () => SceneGeometrySample {
     // One walk per sampler so its key WeakMap pins node keys across the frames a trajectory capture samples.
-    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly });
+    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly, pathOutline });
 
     return function sampleSceneGeometry(): SceneGeometrySample {
         const chart = deproxy(chartOrProxy);

@@ -28,7 +28,7 @@ export * from './chart/test/findTarget';
 export * from './chart/test/freezableMock';
 export * from './chart/test/legendBackground';
 export * from './chart/test/legendItemName';
-export { themeOptionsDefFor } from './chart/mapping/themes';
+export { themeOptionsDefFor, themes } from './chart/mapping/themes';
 export { isPresetOverridesType } from './chart/themes/chartTheme';
 export * from './chart/test/shadowFixtures';
 export * from './chart/test/glowCases';
