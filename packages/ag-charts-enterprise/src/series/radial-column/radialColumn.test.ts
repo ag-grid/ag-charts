@@ -569,7 +569,7 @@ describe('RadialColumnSeries', () => {
                     {
                         ...singleSeries('value'),
                         ...WIDE_OUTLINED_COLUMN,
-                        itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<CategoryDatum>) => ({
+                        itemStyler: ({ datum }: { datum: CategoryDatum }) => ({
                             cornerRadius: datum.value > 35 ? 80 : 12,
                         }),
                     },
@@ -637,7 +637,7 @@ describe('RadialColumnSeries', () => {
                         type: 'radial-column',
                         angleKey: 'quarter',
                         radiusKey: 'software',
-                        itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<(typeof STACK_DATA)[number]>) => ({
+                        itemStyler: ({ datum }: { datum: (typeof STACK_DATA)[number] }) => ({
                             cornerRadius: datum.quarter === 'Q1' ? 0 : 25,
                         }),
                     },
