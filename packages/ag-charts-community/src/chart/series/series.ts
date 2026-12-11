@@ -2031,7 +2031,8 @@ export abstract class Series<
         let pathOrder: number | undefined;
         let optionsPath: string[] = [];
         const supplied: { [K in SeriesSuppliedSourceKey]: PropertyDescriptor } = {
-            options: { get: () => spec.options ?? series.options },
+            // Read on every state lookup, so whether the spec has its own is decided once.
+            options: { get: 'options' in spec ? () => spec.options : () => series.options },
             styleOptions: {
                 get: () => spec.styleOptions ?? (path.length === 0 ? undefined : getPath(series.options, path)),
             },
