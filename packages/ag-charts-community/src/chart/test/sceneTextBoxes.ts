@@ -111,8 +111,3 @@ export function walkSceneText(chartOrProxy: ChartOrProxy<any>): SceneTextWalk {
     walk(root, undefined, undefined);
     return result;
 }
-
-/** Every visible, non-empty text node the chart draws on its canvas; see {@link walkSceneText}. */
-export function getSceneTextBoxes(chartOrProxy: ChartOrProxy<any>): SceneTextBox[] {
-    return walkSceneText(chartOrProxy).boxes;
-}

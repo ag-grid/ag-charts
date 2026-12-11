@@ -17,25 +17,27 @@ type SweepSize = (typeof SWEEP_SIZES)[number];
 const sizeName = ({ width, height }: SweepSize) => `${width}x${height}`;
 
 /**
- * Warnings a fixture's own options rightly raise at a sweep size, by series type and size; any other warning fails the
- * case. Errors need no check here: the mock console fails every test that logs one.
+ * Warnings a fixture's own options rightly raise at a sweep step, by series type and step. Each step must log exactly
+ * these, in order, so a missing or an extra warning fails. Errors need no check here: the mock console fails every test
+ * that logs one.
  */
 const EXPECTED_WARNINGS: Record<string, Record<string, RegExp[]>> = {
     // The fixture sets an x axis interval step, which is finer than a pixel at this width.
     histogram: {
         '80x60': [/^AG Charts - the configured interval results in more than 1 item per pixel/],
     },
-    // Chord leaves the series out, and says so, when the chart has no room for it.
+    // Chord leaves the series out, and says so once, when the chart has no room for it.
     chord: {
         '150x100': [/^AG Charts - There was insufficient space to display the Chord Series/],
     },
 };
 
-function expectOnlyExpectedWarnings(seriesType: string, sizeKey: string) {
-    const expected = EXPECTED_WARNINGS[seriesType]?.[sizeKey] ?? [];
-    // `(?!)` matches nothing, so with no expected warning every warning fails.
-    const anyExpected = new RegExp(expected.length === 0 ? '(?!)' : expected.map(({ source }) => source).join('|'));
-    expectWarningsCalls().not.toContainEqual(expect.objectContaining({ 0: expect.not.stringMatching(anyExpected) }));
+/** `expectWarningsCalls()` clears the warnings it reads, so each step sees only its own. */
+function expectStepWarnings(seriesType: string, step: string) {
+    const expected = EXPECTED_WARNINGS[seriesType]?.[step] ?? [];
+    expectWarningsCalls().toEqual(
+        expected.map((pattern) => expect.objectContaining({ 0: expect.stringMatching(pattern) }))
+    );
 }
 
 /** The map fixtures have no axes, legend, captions or labels, so they draw no text on the canvas. */
@@ -81,6 +83,7 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
             const entry = known[text];
             return (
                 textOverflowKey(text) === textOverflowKey(box.text) &&
+                (entry.wrapped ?? false) === box.text.includes('\n') &&
                 entry.owner === box.owner &&
                 entry.past === past &&
                 remaining.get(text)! > 0
@@ -96,8 +99,8 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
     const fixed = [...remaining]
         .filter(([, count]) => count > 0)
         .map(([text, count]) => {
-            const { owner, past, defect } = known[text];
-            return `${count} × ${owner} ${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
+            const { owner, past, defect, wrapped } = known[text];
+            return `${count} × ${owner} ${wrapped ? 'wrapped ' : ''}${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
         });
 
     expect(unexpected, `text outside the ${sizeName(size)} chart`).toEqual([]);
@@ -116,23 +119,24 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
         const { seriesType } = fixture;
         const sample = sceneSampler(chart);
         const before = sample();
+        expectStepWarnings(seriesType, 'created');
         expect(drawnTextBoxes(chart).length > 0, 'draws text at the fixture size').toBe(!DRAWS_NO_TEXT.has(seriesType));
 
         const shrinking = new Map<SweepSize, SceneGeometrySample>();
-        const resizeTo = async (size: SweepSize) => {
+        const resizeTo = async (size: SweepSize, step: string) => {
             await chart.updateDelta(size);
             await driver.settle();
-            expectOnlyExpectedWarnings(seriesType, sizeName(size));
+            expectStepWarnings(seriesType, step);
             expectOnlyKnownTextOutside(seriesType, chart, size);
         };
 
         try {
             for (const size of SWEEP_SIZES) {
-                await resizeTo(size);
+                await resizeTo(size, sizeName(size));
                 shrinking.set(size, sample());
             }
             for (const size of SWEEP_SIZES.toReversed().slice(1)) {
-                await resizeTo(size);
+                await resizeTo(size, `${sizeName(size)} growing`);
                 expectSceneSamplesMatch(sample(), shrinking.get(size)!);
             }
         } finally {
@@ -140,7 +144,7 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             await chart.updateDelta({ width, height });
             await driver.settle();
         }
-        expectOnlyExpectedWarnings(seriesType, 'restored');
+        expectStepWarnings(seriesType, 'restored');
         expectSceneSamplesMatch(sample(), before);
     },
 };

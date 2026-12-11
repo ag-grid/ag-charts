@@ -21,11 +21,12 @@ const DEFECTS = {
 export type TextOverflowDefect = keyof typeof DEFECTS;
 
 /**
- * A known overflow: what drew the text, the chart edges it crosses (space-separated, in the order left, top, right,
- * bottom), and how many such texts there are (one unless given).
+ * A known overflow: what drew the text, whether it is drawn wrapped onto several lines, the chart edges it crosses
+ * (space-separated, in the order left, top, right, bottom), and how many such texts there are (one unless given).
  */
 export interface KnownTextOverflow {
     owner: SceneTextOwner;
+    wrapped?: true;
     past: string;
     defect: TextOverflowDefect;
     count?: number;
@@ -59,7 +60,7 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
     bar: {
         '150x100': { '£/week': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' } },
         '80x60': {
-            '£/week': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            '£/week': { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitleWrapped' },
             '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             '1000': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
@@ -68,7 +69,7 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
     bubble: {
         '150x100': { Longitude: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' } },
         '80x60': {
-            Longitude: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            Longitude: { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitleWrapped' },
             Latitude: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             '-180': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             '180': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
@@ -80,7 +81,7 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
     },
     histogram: {
         '150x100': {
-            'Engine Size (Cubic inches)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
+            'Engine Size (Cubic inches)': { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitle' },
             Frequency: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             '120': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
@@ -88,7 +89,12 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
             '360': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
         },
         '80x60': {
-            'Engine Size (Cubic inches)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            'Engine Size (Cubic inches)': {
+                owner: 'axis',
+                wrapped: true,
+                past: 'bottom',
+                defect: 'bottomAxisTitleWrapped',
+            },
             Frequency: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             '400': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
@@ -97,13 +103,13 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
         },
     },
     line: {
-        '300x200': { 'Price in pence': { owner: 'axis', past: 'left', defect: 'leftAxisTitleWrap' } },
+        '300x200': { 'Price in pence': { owner: 'axis', wrapped: true, past: 'left', defect: 'leftAxisTitleWrap' } },
         '150x100': {
             Date: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
             'Price in pence': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
         },
         '80x60': {
-            Date: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            Date: { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitleWrapped' },
             'Price in pence': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
@@ -112,13 +118,13 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
         '80x60': { 'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' } },
     },
     scatter: {
-        '300x200': { 'Height (inches)': { owner: 'axis', past: 'left', defect: 'leftAxisTitleWrap' } },
+        '300x200': { 'Height (inches)': { owner: 'axis', wrapped: true, past: 'left', defect: 'leftAxisTitleWrap' } },
         '150x100': {
-            'Weight (pounds)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
+            'Weight (pounds)': { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitle' },
             'Height (inches)': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
         },
         '80x60': {
-            'Weight (pounds)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            'Weight (pounds)': { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitleWrapped' },
             'Height (inches)': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             '100': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
             '300': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
