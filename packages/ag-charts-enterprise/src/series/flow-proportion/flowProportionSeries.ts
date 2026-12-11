@@ -1,5 +1,6 @@
 import {
     type AgActiveItemState,
+    type AgDrawingMode,
     type AgItemShadowStyle,
     type FillOptions,
     type LineDashOptions,
@@ -94,8 +95,8 @@ export abstract class FlowProportionSeries<
     TLinkDatum extends FlowProportionLinkDatum<TNodeDatum, TLinkDatum>,
     TLabel,
     TOptions extends NormalisedFlowProportionSeriesKeys,
-    TNode extends Node<TNodeDatum> & DistantObject,
-    TLink extends Node<TLinkDatum> & DistantObject,
+    TNode extends Node<TNodeDatum> & DistantObject & { drawingMode: AgDrawingMode },
+    TLink extends Node<TLinkDatum> & DistantObject & { drawingMode: AgDrawingMode },
 > extends Series<
     TDatum<TNodeDatum, TLinkDatum>,
     TOptions,
@@ -538,6 +539,19 @@ export abstract class FlowProportionSeries<
             datumSelection: this.highlightNodeSelection,
         });
         this.updateNodeNodes({ datumSelection: this.highlightNodeSelection, isHighlight: true });
+
+        // Only copies of the hovered item erase what is beneath them, so that crossing focus links still blend.
+        const drawingMode = this.getChartHighlightDrawingMode();
+        const setFocusDrawingMode = (node: TLink | TNode, datum: TNodeDatum | TLinkDatum) => {
+            node.drawingMode = datum === highlightedDatum ? drawingMode : 'overlay';
+        };
+        const setDrawingMode = (node: TLink | TNode) => {
+            node.drawingMode = drawingMode;
+        };
+        this.focusLinkSelection.each(setFocusDrawingMode);
+        this.focusNodeSelection.each(setFocusDrawingMode);
+        this.highlightLinkSelection.each(setDrawingMode);
+        this.highlightNodeSelection.each(setDrawingMode);
     }
 
     protected getHighlightedDatum(): TDatum<TNodeDatum, TLinkDatum> | undefined {

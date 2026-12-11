@@ -10,7 +10,7 @@ import {
     plainFillColour,
 } from 'ag-charts-core';
 import type { NormalisedLineDash } from 'ag-charts-core';
-import type { CssColor } from 'ag-charts-types';
+import type { AgDrawingMode, CssColor } from 'ag-charts-types';
 
 import { type OhlcNodeDatum, OhlcSeriesBase, type OhlcSeriesBaseTypes } from '../ohlc/ohlcSeriesBase';
 import { CandlestickNode } from './candlestickNode';
@@ -61,9 +61,11 @@ export class CandlestickSeries extends OhlcSeriesBase<CandlestickSeriesTypes> {
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<OhlcNodeDatum, CandlestickSeriesTypes['node']>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData, options } = this;
         if (!contextNodeData) {
@@ -123,6 +125,7 @@ export class CandlestickSeries extends OhlcSeriesBase<CandlestickSeriesTypes> {
             );
 
             node.wickStrokeAlignment = baseStyle.wick?.strokeWidth ?? baseStyle.strokeWidth;
+            node.drawingMode = drawingMode;
         });
     }
 

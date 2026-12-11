@@ -423,6 +423,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         // No itemStyler: style is a pure function of (highlightState, selectionState); cache by state.
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
@@ -472,6 +473,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                     isGradientFill(fill) && fill.bounds !== 'item' ? { centerX: 0, centerY: 0 } : undefined;
 
                 node.setStyleProperties(style as NormalisedRadialSeriesStyle, fillBBox, fillParams);
+                node.drawingMode = drawingMode;
 
                 node.fillShadow = this.resolveItemShadow(
                     shadow,

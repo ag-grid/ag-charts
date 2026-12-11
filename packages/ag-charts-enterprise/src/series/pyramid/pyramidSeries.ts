@@ -989,8 +989,10 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             ? { series: bounds, axis: bounds }
             : undefined;
 
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
         datumSelection.each((connector, nodeDatum) => {
             connector.setStyleProperties(nodeDatum.style, fillBBox);
+            connector.drawingMode = drawingMode;
 
             applyPyramidDatum(connector, nodeDatum);
 
