@@ -1,5 +1,6 @@
 import { compareImageSnapshot } from '../utils';
 import { type FreshConformanceCase, type SharedConformanceCase, expectUnchangedBy } from './conformanceCase';
+import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
 import type { SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
@@ -34,4 +35,4 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
 ];
 
-export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [C1_EXAMPLE_RENDER];
+export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [C1_EXAMPLE_RENDER, C12_SIZE_SWEEP];
