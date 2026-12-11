@@ -1069,6 +1069,23 @@ export function dispatchHoverEvents(
     dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
 }
 
+/** Leaves every element the last pointer move entered, as a pointer moving off the chart does. */
+export function dispatchPointerLeaveEvents(chartOrProxy: ChartOrProxy) {
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain?: MockEvent['bubbleChain'] };
+    const bubbleChain = testChart.testLastMouseMoveBubbleChain ?? [];
+    testChart.testLastMouseMoveBubbleChain = [];
+    if (bubbleChain.length === 0) return;
+    const leave: MockEvent = {
+        bubbleChain,
+        target: bubbleChain[0],
+        offsetX: -1,
+        offsetY: -1,
+        clientX: -1,
+        clientY: -1,
+    };
+    dispatchEventToChain(leave, mouseLeaveEvent(leave, -1, -1));
+}
+
 export function hoverAction(
     canvasX: number,
     canvasY: number,

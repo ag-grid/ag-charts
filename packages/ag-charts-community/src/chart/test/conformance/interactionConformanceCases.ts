@@ -28,6 +28,7 @@ import {
     clickElementAction,
     compareImageSnapshot,
     deproxy,
+    dispatchPointerLeaveEvents,
     expectSceneSamplesMatch,
     expectWarningsCalls,
     focusIndicatorContainsCanvasPoint,
@@ -144,6 +145,9 @@ async function datumTarget(chart: AgChartInstance<any>, driver: ConformanceDrive
     const middle = middleDatum(chart);
     if (middle) return middle;
     await driver.tabIn();
+    // Tabbing in resumes where an earlier case left keyboard focus, so start from the first datum. Home pans a
+    // chart with a viewport (organization) instead.
+    if (!deproxy(chart).hasViewportSupport()) await driver.pressKey('Home');
     await driver.pressKey('ArrowRight');
     const target = { ...highlighted(chart), point: focusedDatumPoint(chart) };
     await leaveKeyboardFocus(driver);
@@ -275,6 +279,7 @@ const C4_HOVER: SharedConformanceCase = {
     name: 'C4 hover shows the highlight, the tooltip and the series cursor',
     applies: isInteractive,
     run: async ({ fixture, chart, canvas, driver }: SharedCaseContext) => {
+        await resetInput(chart, driver);
         const target = await datumTarget(chart, driver);
         expect(target.seriesId, 'a datum to hover').toBeDefined();
         const alphas = datumAlphas(chart);
@@ -323,6 +328,7 @@ const C5_CLICK_ACTION: FreshConformanceCase = {
     run: async ({ fixture, create, driver: driverFor }: FreshCaseContext) => {
         const chart = await create(fixture.options);
         const driver = driverFor(chart);
+        await resetInput(chart, driver);
         const target = await datumTarget(chart, driver);
         const drawnNodes = () => [...sceneSampler(chart)().keys()];
         const [nodes, state] = [drawnNodes(), chart.getState()];
@@ -358,10 +364,18 @@ async function leaveKeyboardFocus(driver: ConformanceDriver) {
     await driver.leave();
 }
 
+/** Starts a case with no hover, no keyboard focus and the pointer off the chart, whatever an earlier case left. */
+async function resetInput(chart: ChartOrProxy<any>, driver: ConformanceDriver) {
+    await leaveKeyboardFocus(driver);
+    dispatchPointerLeaveEvents(chart);
+    await driver.settle();
+}
+
 const C6_KEYBOARD_FOCUS: SharedConformanceCase = {
     name: 'C6 keyboard focus reaches a datum, and the tooltip and focus box agree with it',
     applies: ({ capabilities }) => capabilities.keyboard,
     run: async ({ fixture, chart, driver }: SharedCaseContext) => {
+        await resetInput(chart, driver);
         await driver.tabIn();
         await driver.pressKey('ArrowRight');
 
@@ -431,6 +445,7 @@ const C4_SHARED_TOOLTIP: FreshConformanceCase = {
     run: async ({ fixture, create, driver }: FreshCaseContext) => {
         const chart = await create(withLegend(fixture.options, { tooltip: { mode: 'shared' } }));
         const chartDriver = driver(chart);
+        await resetInput(chart, chartDriver);
         await hoverAt(chartDriver, (await datumTarget(chart, chartDriver)).point);
 
         const active = getActiveHighlight(chart);
@@ -545,6 +560,7 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
     run: async ({ fixture, canvas, create, driver: driverFor }: FreshCaseContext) => {
         const chart = await create(withLegend(withGapInNextSeries(fixture.options), { tooltip: { mode: 'shared' } }));
         const driver = driverFor(chart);
+        await resetInput(chart, driver);
         const items = legendItems(chart);
         expect(items.length).toBeGreaterThan(0);
 
@@ -619,13 +635,14 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
     name: 'C7 series sharing a legendItemName show it on their legend items and toggle together',
     applies: (fixture) =>
         fixture.kind === 'chart' && fixture.capabilities.legend === 'series' && supportsLegendItemName(fixture),
-    run: async ({ fixture, create }: FreshCaseContext) => {
+    run: async ({ fixture, create, driver }: FreshCaseContext) => {
         const options = fixture.options as AgChartOptions;
         const [first, second = first, ...rest] = options.series ?? [];
         const series = [first, second, ...rest].map((s, index) =>
             index < 2 ? { ...s, legendItemName: SHARED_NAME } : s
         );
         const chart = await create(withLegend({ ...options, series } as AgChartOptions));
+        await resetInput(chart, driver(chart));
 
         // The fill warning depends on whether the two series take different colours, which this case does not check.
         const fillWarning = `AG Charts - legend item '${SHARED_NAME}' has multiple fill colours, this may cause unexpected behaviour.`;
