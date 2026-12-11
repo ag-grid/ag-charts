@@ -24,6 +24,24 @@ function ownerOf(layer: Node, seriesRoot: Node): SceneTextOwner {
     return 'other';
 }
 
+/** The clip for a group's children, in canvas pixels; `undefined` when the group clips everything away. */
+function childClipOf(group: Group, clip: BBox | undefined): { clip: BBox | undefined } | undefined {
+    const localClip = groupClipRect(group);
+    if (localClip == null) return { clip };
+    const canvasClip = Transformable.toCanvas(group, localClip);
+    const childClip = clip == null ? canvasClip : clip.intersection(canvasClip);
+    return childClip == null ? undefined : { clip: childClip };
+}
+
+function textBoxOf(text: Text, clip: BBox | undefined, owner: SceneTextOwner): SceneTextBox | undefined {
+    if (text.opacity <= 0) return undefined;
+    const plain = text.getPlainText();
+    if (plain === '') return undefined;
+    const box = Transformable.toCanvas(text);
+    const bbox = clip == null || !box.isFinite() ? box : box.intersection(clip);
+    return bbox == null ? undefined : { text: plain, bbox, owner };
+}
+
 /**
  * Every visible, non-empty text node the chart draws on its canvas. A text wholly clipped away is left out; a box that
  * is not finite is kept, so that a caller can report it.
@@ -36,25 +54,16 @@ export function getSceneTextBoxes(chartOrProxy: ChartOrProxy<any>): SceneTextBox
 
     const walk = (node: Node, clip: BBox | undefined, owner: SceneTextOwner | undefined) => {
         if (!node.visible) return;
-        if (node instanceof Group) {
-            if (node.opacity <= 0) return;
-            const localClip = groupClipRect(node);
-            let childClip = clip;
-            if (localClip != null) {
-                const canvasClip = Transformable.toCanvas(node, localClip);
-                childClip = clip == null ? canvasClip : clip.intersection(canvasClip);
-                if (childClip == null) return;
-            }
-            for (const child of node.children()) {
-                walk(child, childClip, owner ?? (node === root ? ownerOf(child, seriesRoot) : undefined));
-            }
-        } else if (node instanceof Text && node.opacity > 0) {
-            const text = node.getPlainText();
-            if (text === '') return;
-            const box = Transformable.toCanvas(node);
-            const bbox = clip == null || !box.isFinite() ? box : box.intersection(clip);
-            if (bbox == null) return;
-            result.push({ text, bbox, owner: owner ?? 'other' });
+        if (node instanceof Text) {
+            const box = textBoxOf(node, clip, owner ?? 'other');
+            if (box != null) result.push(box);
+            return;
+        }
+        if (!(node instanceof Group) || node.opacity <= 0) return;
+        const children = childClipOf(node, clip);
+        if (children == null) return;
+        for (const child of node.children()) {
+            walk(child, children.clip, owner ?? (node === root ? ownerOf(child, seriesRoot) : undefined));
         }
     };
 

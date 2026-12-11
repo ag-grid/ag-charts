@@ -1,5 +1,6 @@
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 
+import { expectWarningsCalls } from '../../../util/test/mockConsole';
 import { type SceneTextBox, getSceneTextBoxes } from '../sceneTextBoxes';
 import { type ChartOrProxy, type SceneGeometrySample, expectSceneSamplesMatch } from '../utils';
 import { type SharedConformanceCase, sceneSampler } from './conformanceCase';
@@ -50,9 +51,12 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
     const unexpected = outside
         .filter(({ box, past }) => known[box.text]?.past !== past)
         .map(({ box, past }) => describeBox(box, past));
-    const fixed = Object.entries(known)
-        .filter(([text, { past }]) => !outside.some((o) => o.box.text === text && o.past === past))
-        .map(([text, { past, defect }]) => `${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`);
+    const fixed = Object.keys(known)
+        .filter((text) => !outside.some((o) => o.box.text === text && o.past === known[text].past))
+        .map((text) => {
+            const { past, defect } = known[text];
+            return `${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
+        });
 
     expect(unexpected, `text outside the ${sizeName} chart`).toEqual([]);
     expect(fixed, `known overflows no longer outside the ${sizeName} chart`).toEqual([]);
@@ -90,11 +94,12 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             await driver.settle();
         }
 
-        const warn = vi.mocked(console.warn);
-        const unexpected = warn.mock.calls
-            .map(([message]) => String(message))
-            .filter((message) => !EXPECTED_SMALL_SIZE_WARNINGS.some((pattern) => pattern.test(message)));
-        warn.mockClear();
-        expect(unexpected, 'unexpected warnings').toEqual([]);
+        expectWarningsCalls().toSatisfy(
+            (calls: unknown[][]) =>
+                calls.every(([message]) =>
+                    EXPECTED_SMALL_SIZE_WARNINGS.some((pattern) => pattern.test(String(message)))
+                ),
+            'only the expected small-size warnings'
+        );
     },
 };
