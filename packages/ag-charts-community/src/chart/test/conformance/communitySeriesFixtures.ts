@@ -74,7 +74,10 @@ export const COMMUNITY_SERIES_FIXTURES = {
         testFile: `${SERIES_DIR}/cartesian/histogramSeries.test.ts`,
         options: examples.SIMPLE_HISTOGRAM_CHART_EXAMPLE,
         labels: enableLabels(examples.SIMPLE_HISTOGRAM_CHART_EXAMPLE, ['label']),
-        examples: { 'histogram with specified bins': examples.HISTOGRAM_WITH_SPECIFIED_BINS_EXAMPLE },
+        examples: {
+            'histogram with specified bins': examples.HISTOGRAM_WITH_SPECIFIED_BINS_EXAMPLE,
+            'xy histogram with mean': examples.XY_HISTOGRAM_WITH_MEAN_EXAMPLE,
+        },
         capabilities: CARTESIAN,
     }),
     line: defineSeriesFixture({

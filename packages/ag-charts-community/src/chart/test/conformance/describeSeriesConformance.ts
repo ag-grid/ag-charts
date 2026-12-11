@@ -1,6 +1,6 @@
-import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
+import type { AgChartInstance, AgChartOptions, AgChartState, AgGaugeOptions } from 'ag-charts-types';
 
 import type { AgCharts } from '../../../api/agCharts';
 import { setupMockCanvas, setupSharedMockCanvas } from '../../../util/test/mockCanvas';
@@ -16,6 +16,8 @@ import {
     type ConformanceCaseBase,
     type ConformanceChartOpts,
     type FreshCaseContext,
+    type FreshConformanceCase,
+    type SharedConformanceCase,
     sceneSampler,
 } from './conformanceCase';
 import { FRESH_CONFORMANCE_CASES, SHARED_CONFORMANCE_CASES } from './conformanceCases';
@@ -58,20 +60,27 @@ function createInstance(
 export function describeSeriesConformance(
     fixture: SeriesConformanceFixture,
     agCharts: ConformanceChartFactory,
-    { shared = SHARED_CONFORMANCE_CASES, fresh = FRESH_CONFORMANCE_CASES } = {}
+    {
+        shared = SHARED_CONFORMANCE_CASES,
+        fresh = FRESH_CONFORMANCE_CASES,
+    }: { shared?: SharedConformanceCase[]; fresh?: FreshConformanceCase<any>[] } = {}
 ) {
     const applies = ({ applies: appliesTo }: ConformanceCaseBase) => appliesTo?.(fixture) ?? true;
     const sharedCases = shared.filter(applies);
     const freshTests = fresh.filter(applies).flatMap((testCase) => {
         const rows = testCase.each?.(fixture);
         if (rows === undefined) {
-            return [{ name: testCase.name, run: (context: FreshCaseContext) => testCase.run(context) }];
+            return [{ name: testCase.name, run: (context: FreshCaseContext) => testCase.run(context, undefined) }];
         }
         return Object.keys(rows).map((key) => ({
             name: `${testCase.name}: ${key}`,
             run: (context: FreshCaseContext) => testCase.run(context, rows[key]),
         }));
     });
+
+    if (sharedCases.length === 0 && freshTests.length === 0) {
+        throw new Error(`${fixture.seriesType} series conformance: no case applies, so the call tests nothing`);
+    }
 
     describe(`${fixture.seriesType} series conformance`, () => {
         setupMockConsole();
@@ -82,22 +91,28 @@ export function describeSeriesConformance(
                 const canvas = setupSharedMockCanvas();
 
                 let chart: AgChartInstance<any>;
-                let created: SceneGeometrySample;
+                let created: {
+                    scene: SceneGeometrySample;
+                    image: ReturnType<typeof canvas.snapshot>;
+                    state: AgChartState;
+                };
 
                 beforeAll(async () => {
                     chart = createInstance(agCharts, fixture, prepare(fixture, fixture.options));
                     await waitForChartStability(chart);
-                    created = sceneSampler(chart)();
+                    created = { scene: sceneSampler(chart)(), image: canvas.snapshot(), state: chart.getState() };
                 });
 
                 afterAll(() => {
                     chart?.destroy();
                 });
 
+                // Each case must leave the chart as it was created: no highlight, active item or focus box left behind.
                 afterEach(async () => {
                     await waitForChartStability(chart);
-                    // A fresh sampler, so that a node recreated by a change and its undo keeps its key.
-                    expectSceneSamplesMatch(sceneSampler(chart)(), created);
+                    expectSceneSamplesMatch(sceneSampler(chart)(), created.scene);
+                    expect(canvas.snapshot()).toMatchImage(created.image);
+                    expect(chart.getState()).toEqual(created.state);
                 });
 
                 for (const testCase of sharedCases) {

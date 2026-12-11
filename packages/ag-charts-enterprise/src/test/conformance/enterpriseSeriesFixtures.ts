@@ -103,7 +103,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'chord',
             testFile: `${SERIES_DIR}/chord/chordSeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_CHORD_EXAMPLE.options,
-            capabilities: { ...STANDALONE, ...STILL },
+            capabilities: { ...STANDALONE, ...STILL, legend: 'static' },
         }),
         ['label']
     ),
@@ -120,7 +120,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             'heatmap',
             'heatmap/heatmap.test.ts',
             glowCaseOptions('heatmap'),
-            { ...CARTESIAN, ...STILL },
+            { ...CARTESIAN, ...STILL, legend: 'gradient' },
             'pixels'
         ),
         ['label']
@@ -132,7 +132,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'linear-gauge',
             testFile: `${SERIES_DIR}/linear-gauge/linearGaugeSeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_LINEAR_GAUGE_EXAMPLE.options,
-            capabilities: BACKGROUND,
+            capabilities: { ...BACKGROUND, keyboard: true },
         }),
         ['label']
     ),
@@ -173,7 +173,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             'map-shape',
             'map-shape/mapShapeSeries.test.ts',
             withSeries(glowCaseOptions('map-shape'), { colorKey: 'population' }),
-            { ...MAP, ...STILL },
+            { ...MAP, ...STILL, legend: 'gradient' },
             'pixels'
         ),
         ['label'],
@@ -195,7 +195,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         'organization',
         'organization/organizationSeries.test.ts',
         ORGANIZATION,
-        { ...STANDALONE, ...STILL },
+        { ...STANDALONE, ...STILL, legend: 'none', tooltip: false },
         'nothing'
     ),
     pyramid: withLabels(chartFixture('pyramid', 'pyramid/pyramid.test.ts', glowCaseOptions('pyramid'), STANDALONE), [
@@ -224,7 +224,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'radial-gauge',
             testFile: `${SERIES_DIR}/radial-gauge/radialGaugeSeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_RADIAL_GAUGE_EXAMPLE.options,
-            capabilities: BACKGROUND,
+            capabilities: { ...BACKGROUND, keyboard: true },
             alternativeChanges: 'pixels',
         }),
         ['label', 'secondaryLabel']
@@ -243,7 +243,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'sankey',
             testFile: `${SERIES_DIR}/sankey/sankeySeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_SANKEY_EXAMPLE.options,
-            capabilities: { ...STANDALONE, ...STILL },
+            capabilities: { ...STANDALONE, ...STILL, legend: 'static' },
         }),
         ['label']
     ),
@@ -253,7 +253,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'sunburst',
             testFile: `${SERIES_DIR}/sunburst/sunburstSeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options,
-            capabilities: STANDALONE,
+            capabilities: { ...STANDALONE, legend: 'gradient' },
         }),
         ['label', 'secondaryLabel']
     ),
@@ -263,12 +263,15 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'treemap',
             testFile: `${SERIES_DIR}/treemap/treemapSeries.test.ts`,
             options: GALLERY_EXAMPLES.TREEMAP_WITH_COLOR_RANGE_EXAMPLE.options,
-            capabilities: { ...STANDALONE, ...STILL },
+            capabilities: { ...STANDALONE, ...STILL, legend: 'gradient' },
         }),
         ['group.label', 'tile.label', 'tile.secondaryLabel']
     ),
     waterfall: withLabels(
-        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), CARTESIAN),
+        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), {
+            ...CARTESIAN,
+            legend: 'static',
+        }),
         ['item.positive.label', 'item.negative.label', 'item.total.label']
     ),
 };
