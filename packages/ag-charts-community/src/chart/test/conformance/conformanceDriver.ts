@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import type { OffsetPoint } from 'ag-charts-core';
 
 import { nextAnimationFrame, removeHoverExitDelays } from '../chartAccessors';
@@ -24,8 +26,33 @@ export interface ConformanceDriver {
     hoverLegendItem(index: number): Promise<void>;
     /** Moves onto the legend item at `index` and clicks it; the pointer stays on the item. */
     clickLegendItem(index: number): Promise<void>;
+    /**
+     * Tabs into the chart as a keyboard user: the focus indicator reads `:focus-visible` as set, so the focused datum is
+     * highlighted, its tooltip shown and the focus box drawn. The series area does not tell Tab from Shift+Tab.
+     */
     tabIn(): Promise<void>;
     pressKey(key: string, modifiers?: KeyboardEventInit): Promise<void>;
+}
+
+/**
+ * Runs `focus` with the focus indicator's parent reporting the opacity that its `:focus-visible` rule gives it, as a
+ * browser does after a keyboard focus; jsdom never matches `:focus-visible`. Every other element is styled as usual, so
+ * `FocusIndicator.onFocus` and the rest of the focus path run unchanged.
+ */
+async function withFocusVisible(focus: () => Promise<void>) {
+    const getComputedStyle = globalThis.getComputedStyle.bind(globalThis);
+    const spy = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudoElement) => {
+        const style = getComputedStyle(element, pseudoElement);
+        if (!element.querySelector(':scope > .ag-charts-focus-indicator')) return style;
+        return new Proxy(style, {
+            get: (target, property) => (property === 'opacity' ? '1' : Reflect.get(target, property, target)),
+        });
+    });
+    try {
+        await focus();
+    } finally {
+        spy.mockRestore();
+    }
 }
 
 export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDriver {
@@ -51,7 +78,7 @@ export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDr
                 dispatchHoverEvents(chart, x, y);
                 dispatchClickEvents(chart, x, y);
             }),
-        tabIn: () => tabIntoChart(chart),
+        tabIn: () => withFocusVisible(() => tabIntoChart(chart)),
         pressKey: (key, modifiers) => pressKey(chart, key, modifiers),
     };
 }

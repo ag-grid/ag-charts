@@ -25,13 +25,15 @@ const CARTESIAN: SeriesConformanceCapabilities = {
 const POLAR: SeriesConformanceCapabilities = { ...CARTESIAN, zoom: false };
 const STANDALONE: SeriesConformanceCapabilities = { ...POLAR, legend: 'item' };
 const MAP: SeriesConformanceCapabilities = { ...POLAR, legend: 'series' };
+/** Series types whose chart draws every step at once, so nothing animates. */
+const STILL = { animation: false } as const;
 const BACKGROUND: SeriesConformanceCapabilities = {
     legend: 'none',
     tooltip: false,
     keyboard: false,
     zoom: false,
     seriesTypeSwitches: [],
-    animation: false,
+    animation: true,
 };
 
 /** The chart that the glow and shadow suite draws for a series, without its shadow and glow. */
@@ -91,19 +93,17 @@ const ORGANIZATION: AgChartOptions = {
 /** The fixtures of the series types that ag-charts-enterprise registers, keyed by series type. */
 export const ENTERPRISE_SERIES_FIXTURES = {
     'box-plot': chartFixture('box-plot', 'box-plot/boxPlotSeries.test.ts', glowCaseOptions('box-plot'), CARTESIAN),
-    candlestick: chartFixture(
-        'candlestick',
-        'candlestick/candlestickSeries.test.ts',
-        glowCaseOptions('candlestick'),
-        CARTESIAN
-    ),
+    candlestick: chartFixture('candlestick', 'candlestick/candlestickSeries.test.ts', glowCaseOptions('candlestick'), {
+        ...CARTESIAN,
+        ...STILL,
+    }),
     chord: withLabels(
         defineSeriesFixture({
             kind: 'chart',
             seriesType: 'chord',
             testFile: `${SERIES_DIR}/chord/chordSeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_CHORD_EXAMPLE.options,
-            capabilities: STANDALONE,
+            capabilities: { ...STANDALONE, ...STILL },
         }),
         ['label']
     ),
@@ -116,7 +116,13 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         'stageLabel',
     ]),
     heatmap: withLabels(
-        chartFixture('heatmap', 'heatmap/heatmap.test.ts', glowCaseOptions('heatmap'), CARTESIAN, 'pixels'),
+        chartFixture(
+            'heatmap',
+            'heatmap/heatmap.test.ts',
+            glowCaseOptions('heatmap'),
+            { ...CARTESIAN, ...STILL },
+            'pixels'
+        ),
         ['label']
     ),
     hlc: chartFixture('hlc', 'hlc/hlcSeries.test.ts', glowCaseOptions('hlc markers'), CARTESIAN),
@@ -139,7 +145,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
                 topology: ukRoadTopology,
                 series: [{ type: 'map-line', idKey: 'name', sizeKey: 'dailyVehicles' }],
             },
-            MAP,
+            { ...MAP, ...STILL },
             'pixels'
         ),
         ['label'],
@@ -167,7 +173,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             'map-shape',
             'map-shape/mapShapeSeries.test.ts',
             withSeries(glowCaseOptions('map-shape'), { colorKey: 'population' }),
-            MAP,
+            { ...MAP, ...STILL },
             'pixels'
         ),
         ['label'],
@@ -184,12 +190,12 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         chartFixture('nightingale', 'nightingale/nightingale.test.ts', glowCaseOptions('nightingale'), POLAR),
         ['label']
     ),
-    ohlc: chartFixture('ohlc', 'ohlc/ohlcSeries.test.ts', glowCaseOptions('ohlc'), CARTESIAN),
+    ohlc: chartFixture('ohlc', 'ohlc/ohlcSeries.test.ts', glowCaseOptions('ohlc'), { ...CARTESIAN, ...STILL }),
     organization: chartFixture(
         'organization',
         'organization/organizationSeries.test.ts',
         ORGANIZATION,
-        STANDALONE,
+        { ...STANDALONE, ...STILL },
         'nothing'
     ),
     pyramid: withLabels(chartFixture('pyramid', 'pyramid/pyramid.test.ts', glowCaseOptions('pyramid'), STANDALONE), [
@@ -237,7 +243,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'sankey',
             testFile: `${SERIES_DIR}/sankey/sankeySeries.test.ts`,
             options: GALLERY_EXAMPLES.SIMPLE_SANKEY_EXAMPLE.options,
-            capabilities: STANDALONE,
+            capabilities: { ...STANDALONE, ...STILL },
         }),
         ['label']
     ),
@@ -257,12 +263,15 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             seriesType: 'treemap',
             testFile: `${SERIES_DIR}/treemap/treemapSeries.test.ts`,
             options: GALLERY_EXAMPLES.TREEMAP_WITH_COLOR_RANGE_EXAMPLE.options,
-            capabilities: STANDALONE,
+            capabilities: { ...STANDALONE, ...STILL },
         }),
         ['group.label', 'tile.label', 'tile.secondaryLabel']
     ),
     waterfall: withLabels(
-        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), CARTESIAN),
+        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), {
+            ...CARTESIAN,
+            ...STILL,
+        }),
         ['item.positive.label', 'item.negative.label', 'item.total.label']
     ),
 };
