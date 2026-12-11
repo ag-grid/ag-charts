@@ -195,7 +195,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         'organization',
         'organization/organizationSeries.test.ts',
         ORGANIZATION,
-        { ...STANDALONE, ...STILL, legend: 'none', tooltip: false },
+        { ...STANDALONE, ...STILL, legend: 'none', tooltip: false, clickAction: true },
         'nothing'
     ),
     pyramid: withLabels(chartFixture('pyramid', 'pyramid/pyramid.test.ts', glowCaseOptions('pyramid'), STANDALONE), [
