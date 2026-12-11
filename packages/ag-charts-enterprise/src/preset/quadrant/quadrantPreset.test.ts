@@ -25,6 +25,8 @@ import type {
     AgBubbleSeriesOptions,
     AgChartInstance,
     AgChartOptions,
+    AgChartTheme,
+    AgChartThemeName,
     AgQuadrantChartOptions,
     AgQuadrantRegion,
     AgQuadrantRegionLabelOptions,
@@ -1068,5 +1070,37 @@ describe('Quadrant Preset context menu region', () => {
         expect(getItems).toHaveBeenCalledTimes(1);
         expect(getItems.mock.results[0].value).toBeUndefined();
         expect(document.body.getElementsByClassName(DEFAULT_CONTEXT_MENU_CLASS)).toMatchSnapshot();
+    });
+});
+
+// The stock Opal theme, rather than the test theme, since its series-level `fill` must not outrank the regions.
+describe('Quadrant Preset stock Opal theme', () => {
+    setupMockConsole();
+    const ctx = setupMockCanvas();
+    let chart: AgChartInstance | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    // A theme override of the user's must still apply to every region, unlike the theme's own.
+    const USER_OVERRIDES: AgChartTheme = {
+        baseTheme: 'ag-opal',
+        overrides: { scatter: { series: { fill: 'crimson', stroke: 'black' } } },
+    };
+
+    const CASES: [string, AgQuadrantChartOptions, AgChartTheme | AgChartThemeName][] = [
+        ['scatter', NUMERIC, 'ag-opal'],
+        ['bubble', BUBBLE_SIZED_NUMERIC, 'ag-opal'],
+        ['scatter with user theme overrides', NUMERIC, USER_OVERRIDES],
+    ];
+
+    it.each(CASES)('draws %s markers', async (_name, options, theme) => {
+        const opalOptions = prepareEnterpriseTestOptions({ ...options });
+        opalOptions.theme = theme;
+
+        chart = AgCharts.createQuadrantChart(opalOptions);
+        await compareImageSnapshot(chart, ctx);
     });
 });

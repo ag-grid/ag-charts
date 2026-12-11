@@ -23,6 +23,7 @@ import {
     nestAtOptionsPath,
     solidFillColour,
     themeBorderColor,
+    without,
 } from 'ag-charts-core';
 import type {
     AgChartAllThemeParams,
@@ -52,6 +53,29 @@ const PRESET_OVERRIDES_TYPES: Record<keyof AgPresetOverrides, true> = {
 
 export function isPresetOverridesType(type: string): type is keyof AgPresetOverrides {
     return PRESET_OVERRIDES_TYPES[type as keyof AgPresetOverrides] === true;
+}
+
+/**
+ * Takes the series keys that a preset treats as theme defaults (`removeThemeSeriesKeys`) off a built-in theme's own
+ * overrides, so that a built-in theme sits beneath a preset's derived values as the series theme template does.
+ * Only the theme's own overrides belong here: the user's overrides always apply.
+ */
+export function withoutPresetThemeSeriesKeys<T extends object>(
+    overrides: T,
+    presetName: string | undefined,
+    moduleRegistry: ModuleScope = ModuleRegistry.resolveModuleScope()
+): T {
+    const keys = presetName == null ? undefined : moduleRegistry.getPresetModule(presetName)?.removeThemeSeriesKeys;
+    if (keys == null || keys.length === 0) return overrides;
+
+    const result: PlainObject = {};
+    for (const type of Object.keys(overrides)) {
+        const typeOverrides = (overrides as PlainObject)[type];
+        const series = (typeOverrides as { series?: object } | undefined)?.series;
+        result[type] =
+            type === 'common' || series == null ? typeOverrides : { ...typeOverrides, series: without(series, keys) };
+    }
+    return result as T;
 }
 
 /**

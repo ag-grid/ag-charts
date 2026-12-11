@@ -48,7 +48,9 @@ export class OpalLight extends ChartTheme {
                 OPAL_LIGHT_FILLS,
                 OPAL_LIGHT_STROKES,
                 FIBONACCI_STROKES_LIGHT,
-                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT
+                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT,
+                presetName,
+                moduleRegistry
             ),
             presetName,
             moduleRegistry

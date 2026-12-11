@@ -49,7 +49,9 @@ export class OpalDark extends DarkTheme {
                 OPAL_DARK_FILLS,
                 OPAL_DARK_STROKES,
                 FIBONACCI_STROKES_DARK,
-                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK
+                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
+                presetName,
+                moduleRegistry
             ),
             presetName,
             moduleRegistry

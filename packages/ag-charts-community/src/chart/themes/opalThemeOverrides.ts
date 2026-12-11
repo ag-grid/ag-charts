@@ -4,6 +4,7 @@ import {
     FILL_GRADIENT_LINEAR_KEYED_DEFAULTS,
     FILL_IMAGE_DEFAULTS,
     FILL_PATTERN_KEYED_DEFAULTS,
+    type ModuleScope,
     POLAR_AXIS_TYPE,
     SAFE_FILL_OPERATION,
     fillSolidDefaults,
@@ -23,6 +24,8 @@ import type {
     Operation,
     WithThemeParams,
 } from 'ag-charts-types';
+
+import { withoutPresetThemeSeriesKeys } from './chartTheme';
 
 const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'circle',
@@ -458,14 +461,21 @@ export function withOpalTheme(
     fills: Record<string, string>,
     strokes: Record<string, string>,
     fibonacciStrokes: string[],
-    navigatorTrackFillOpacity: number
+    navigatorTrackFillOpacity: number,
+    presetName?: string,
+    moduleRegistry?: ModuleScope
 ): AgChartTheme {
     return {
         ...options,
         palette: { ...opalPalette(fills, strokes), ...options.palette },
         overrides: mergeDefaultsShallowOperations(
             options.overrides,
-            opalThemeOverrides(fibonacciStrokes, navigatorTrackFillOpacity)
+            // The preset can only tell a theme default from a user value before the two are merged.
+            withoutPresetThemeSeriesKeys(
+                opalThemeOverrides(fibonacciStrokes, navigatorTrackFillOpacity),
+                presetName,
+                moduleRegistry
+            )
         ),
     };
 }

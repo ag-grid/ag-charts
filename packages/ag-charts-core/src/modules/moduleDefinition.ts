@@ -172,7 +172,8 @@ export interface PresetModuleDefinition<TOptions> extends ModuleDefinition<
     /** The public entry point the preset is reached through, named in the missing-module warning. */
     readonly apiName?: string;
 
-    // Remove these keys from the compiled theme to treat them as `undefined` with priority over the series theme.
+    // Remove these keys from the series theme template and the built-in theme's own overrides, but not the user's, to
+    // treat them as `undefined` with priority over the series theme.
     removeThemeSeriesKeys?: string[];
 
     create(this: void, options: unknown, ...args: any[]): any;
