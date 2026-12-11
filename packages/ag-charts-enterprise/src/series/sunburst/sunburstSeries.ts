@@ -807,8 +807,11 @@ export class SunburstSeries extends HierarchySeries<
             }
         });
         for (const sector of branchSectors) sector.fillGlow = CUT_ONLY_GLOW;
+        // The highlight copy erases the in-place copy beneath it, so a translucent sector is not painted twice.
+        const highlightDrawingMode = this.getChartHighlightDrawingMode();
         this.highlightSelection.each((rect, datum) => {
             updateSector(datum, rect, true);
+            rect.drawingMode = highlightDrawingMode;
         });
         this.highlightGlowSelection.update(glowCopies, undefined, (node) => node.datumIndex);
         this.highlightGlowSelection.each((rect, datum) => {

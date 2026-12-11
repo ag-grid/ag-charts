@@ -949,7 +949,12 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         });
         for (const rect of branchRects) rect.fillGlow = CUT_ONLY_GLOW;
 
-        this.highlightSelection.each((rect, datum) => updateRectFn(datum, rect, true));
+        // The highlight copy erases the in-place copy beneath it, so a translucent tile is not painted twice.
+        const highlightDrawingMode = this.getChartHighlightDrawingMode();
+        this.highlightSelection.each((rect, datum) => {
+            updateRectFn(datum, rect, true);
+            rect.drawingMode = highlightDrawingMode;
+        });
         this.highlightGlowSelection.update(glowCopies, undefined, (node) => node.datumIndex);
         this.highlightGlowSelection.each((rect, datum) => {
             updateRectFn(datum, rect, datum.datumIndex === highlightedNode?.datumIndex, true);
