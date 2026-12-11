@@ -949,11 +949,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         });
         for (const rect of branchRects) rect.fillGlow = CUT_ONLY_GLOW;
 
-        const highlightDrawingMode = this.getChartHighlightDrawingMode();
-        this.highlightSelection.each((rect, datum) => {
-            updateRectFn(datum, rect, true);
-            rect.drawingMode = highlightDrawingMode;
-        });
+        this.highlightSelection.each((rect, datum) => updateRectFn(datum, rect, true));
         this.highlightGlowSelection.update(glowCopies, undefined, (node) => node.datumIndex);
         this.highlightGlowSelection.each((rect, datum) => {
             updateRectFn(datum, rect, datum.datumIndex === highlightedNode?.datumIndex, true);
