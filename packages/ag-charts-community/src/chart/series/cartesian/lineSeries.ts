@@ -1008,11 +1008,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        const style =
-            item?.dependents == null
-                ? layered
-                : markerView.layer(highlightState, selectionState, candidateState, item.dependents);
-        return markerView.withItem(item, style);
+        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
     };
 
     /** How each marker is styled per state, without an itemStyler. */

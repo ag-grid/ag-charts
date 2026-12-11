@@ -467,11 +467,7 @@ export class SunburstSeries extends HierarchySeries<
                     this.getNodeStylerGlow(highlightState)
                 )
         );
-        const style =
-            item?.dependents == null
-                ? layered
-                : styleView.layer(highlightState, selectionState, candidateState, item.dependents, datumStyle);
-        return styleView.withItem(item, style);
+        return styleView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its root's palette colours. */
