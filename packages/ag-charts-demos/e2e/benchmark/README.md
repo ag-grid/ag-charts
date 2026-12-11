@@ -93,8 +93,8 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
 
 - **Gate.** `run.mjs --floor <a-a-results-dir>` (or `summarise.mjs <dir> --floor <a-a-dir>`) gates
   each row on a stored same-build run (`stats.mjs`). The floor is the largest gap between the
-  medians of any even split of its passes; a change counts when it exceeds 1.5 × that floor in
-  both % and ms. Repeat `--floor` to
+  medians of any even split of its passes; a change counts when it exceeds both 1.5 × that floor
+  and a minimum of 6% and 1 ms (`stats.mjs` says why). Repeat `--floor` to
   gate each row on the widest gate among several stored runs.
 - **Contention.** Before each pass `run.mjs` waits for the 1-minute load to fall to `--max-load`
   (default 8). A pass is rerun (up to twice) when any load sample in it (before, after, or around

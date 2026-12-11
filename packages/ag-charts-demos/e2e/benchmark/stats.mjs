@@ -33,9 +33,17 @@ export function splitFloor(passMedians) {
 
 /** One stored A/A undersamples the noise's tail, so a change must clear its split floor by half again. */
 export const GATE_MARGIN = 1.5;
+/**
+ * Two slow passes of three move a side's median about 5% on a quiet Mac, rarely enough that a
+ * 6-pass floor misses it; the minimum gave no false trip across three held-out same-build runs.
+ */
+export const GATE_MIN = { pct: 0.06, ms: 1 };
 
 /** The smallest change, in % and ms, that the gate counts, from a stored A/A's pass medians. */
 export function gateOf(passMedians) {
     const floor = splitFloor(passMedians);
-    return { pct: GATE_MARGIN * floor.pct, ms: GATE_MARGIN * floor.ms };
+    return {
+        pct: Math.max(GATE_MIN.pct, GATE_MARGIN * floor.pct),
+        ms: Math.max(GATE_MIN.ms, GATE_MARGIN * floor.ms),
+    };
 }
