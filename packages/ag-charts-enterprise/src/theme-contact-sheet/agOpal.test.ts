@@ -3,4 +3,4 @@ import { describeThemeContactSheet } from '../test/themeContactSheet';
 
 setupEnterpriseModules();
 
-describeThemeContactSheet('ag-opal', { background: '#ffffff', firstLineStroke: '#346cae' });
+describeThemeContactSheet('ag-opal');

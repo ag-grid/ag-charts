@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+
 import {
     type AgCartesianSeriesOptions,
     type AgChartInstance,
@@ -11,10 +13,13 @@ import {
     IMAGE_SNAPSHOT_DEFAULTS,
     chartImageData,
     composeContactSheet,
+    differingContactSheetCells,
+    getAxisLabelFills,
     getSeriesOptions,
     prepareRealThemeTestOptions,
     setupMockConsole,
     setupSharedMockCanvas,
+    themes,
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
@@ -44,13 +49,43 @@ export interface ThemeSheetCheck {
     run(render: ThemeSheetRender): void | Promise<void>;
 }
 
+// The label contrast check registers itself here.
 export const THEME_SHEET_CHECKS: ThemeSheetCheck[] = [];
 
 /** What the theme resolves to, unlike the light test params that `prepareTestOptions` substitutes. */
 export interface RealThemeExpectation {
     background: string;
     firstLineStroke: string;
+    axisLabelColor: string;
 }
+
+/** The themes with a sheet: the ag-default and Opal families, where most theme-only differences live. */
+const SHEET_THEMES = {
+    'ag-default': { background: '#ffffff', firstLineStroke: '#5090dc', axisLabelColor: '#181d1f' },
+    'ag-default-dark': { background: '#192232', firstLineStroke: '#5090dc', axisLabelColor: '#fff' },
+    'ag-opal': { background: '#ffffff', firstLineStroke: '#346cae', axisLabelColor: '#333333' },
+    'ag-opal-dark': { background: '#000000', firstLineStroke: '#7acdff', axisLabelColor: '#b3b3b3' },
+    'ag-opal-financial-dark': { background: '#000000', firstLineStroke: '#7acdff', axisLabelColor: '#b3b3b3' },
+} satisfies Partial<Record<AgChartThemeName, RealThemeExpectation>>;
+
+export type SheetThemeName = keyof typeof SHEET_THEMES;
+
+const PALETTE_VARIATION = 'a palette variation on ag-default, whose sheets show the shared layout';
+
+/** Why each other theme has no sheet, so a new theme has to be classified one way or the other. */
+const THEMES_WITHOUT_SHEETS = {
+    'ag-sheets': PALETTE_VARIATION,
+    'ag-sheets-dark': PALETTE_VARIATION,
+    'ag-polychroma': PALETTE_VARIATION,
+    'ag-polychroma-dark': PALETTE_VARIATION,
+    'ag-vivid': PALETTE_VARIATION,
+    'ag-vivid-dark': PALETTE_VARIATION,
+    'ag-material': PALETTE_VARIATION,
+    'ag-material-dark': PALETTE_VARIATION,
+    'ag-financial': "the financial layout of ag-default, outside the sheets' scope",
+    'ag-financial-dark': "the financial layout of ag-default-dark, outside the sheets' scope",
+    'ag-opal-financial': 'the light variant of ag-opal-financial-dark, which has a sheet',
+} satisfies Partial<Record<AgChartThemeName, string>>;
 
 // The data and series of the Opal docs example `opal-theme-series-types`, with labels on wherever the series has them.
 const QUARTERS = [
@@ -156,11 +191,55 @@ const OPAL_EXAMPLE_TILES: readonly ThemeSheetTile[] = [
 
 const OPAL_EXAMPLE_TYPES = new Set(OPAL_EXAMPLE_TILES.map(({ seriesType }) => seriesType));
 
+/** The fixture tiles' place on the sheet; a series type missing here goes at the end, so existing tiles keep theirs. */
+const FIXTURE_TILE_ORDER = [
+    'box-plot',
+    'bubble',
+    'candlestick',
+    'chord',
+    'cone-funnel',
+    'funnel',
+    'histogram',
+    'hlc',
+    'linear-gauge',
+    'map-line',
+    'map-line-background',
+    'map-marker',
+    'map-shape',
+    'map-shape-background',
+    'nightingale',
+    'ohlc',
+    'organization',
+    'pie',
+    'pyramid',
+    'radar-area',
+    'radar-line',
+    'radial-bar',
+    'radial-column',
+    'radial-gauge',
+    'range-area',
+    'range-bar',
+    'sankey',
+    'scatter',
+    'sunburst',
+    'waterfall',
+];
+
+const byName = (a: string, b: string) => a.localeCompare(b);
+
+const tilePlace = (seriesType: string) => {
+    const index = FIXTURE_TILE_ORDER.indexOf(seriesType);
+    return index === -1 ? FIXTURE_TILE_ORDER.length : index;
+};
+
 /** A tile for every other series type, from its conformance fixture, with its labels on where it draws any. */
 // The chord tile draws no labels: at tile size their inset leaves too little radius, so the series drops them.
 const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES })
     .filter(({ seriesType }) => !OPAL_EXAMPLE_TYPES.has(seriesType))
-    .sort((a, b) => a.seriesType.localeCompare(b.seriesType))
+    .sort((a, b) => {
+        const byPlace = tilePlace(a.seriesType) - tilePlace(b.seriesType);
+        return byPlace === 0 ? byName(a.seriesType, b.seriesType) : byPlace;
+    })
     .map((fixture) => {
         const { seriesType } = fixture;
         return fixture.kind === 'gauge'
@@ -182,15 +261,20 @@ const hex = (pixel: ArrayLike<number>) =>
         .slice(0, 3)
         .join('')}`;
 
+// Exact pixels: a palette colour moved a few steps stays under the default per-pixel colour threshold.
+const SHEET_SNAPSHOT_OPTIONS = { ...IMAGE_SNAPSHOT_DEFAULTS, customDiffConfig: { threshold: 0 } };
+
 /**
  * Renders every tile once in the real `theme`, compares them as one contact-sheet image, then runs each check on the
  * same renders. Call it once per theme, from that theme's own test file.
  */
 export function describeThemeContactSheet(
-    theme: AgChartThemeName,
-    expected: RealThemeExpectation,
+    theme: SheetThemeName,
     { tiles = THEME_SHEET_TILES, checks = THEME_SHEET_CHECKS } = {}
 ) {
+    const expected: RealThemeExpectation = SHEET_THEMES[theme];
+    const snapshotIdentifier = `${theme}-contact-sheet`;
+
     describe(`${theme} contact sheet`, () => {
         setupMockConsole();
         setupSharedMockCanvas({ width: TILE_WIDTH, height: TILE_HEIGHT });
@@ -223,9 +307,19 @@ export function describeThemeContactSheet(
         });
 
         it('has a tile for every registered series type', () => {
-            const byName = (a: string, b: string) => a.localeCompare(b);
             const registered = [...ModuleRegistry.listModulesByType(ModuleType.Series)].map(({ name }) => name);
             expect(tiles.map(({ seriesType }) => seriesType).toSorted(byName)).toEqual(registered.toSorted(byName));
+        });
+
+        it('classifies every theme as on a sheet or not', () => {
+            const classified = { ...SHEET_THEMES, ...THEMES_WITHOUT_SHEETS } satisfies Record<
+                AgChartThemeName,
+                unknown
+            >;
+            const registered = Object.keys(themes).filter((name) => name.startsWith('ag-'));
+            const onBoth = Object.keys(SHEET_THEMES).filter((name) => name in THEMES_WITHOUT_SHEETS);
+            expect(onBoth).toEqual([]);
+            expect(Object.keys(classified).toSorted(byName)).toEqual(registered.toSorted(byName));
         });
 
         it('renders the real theme', () => {
@@ -237,14 +331,29 @@ export function describeThemeContactSheet(
 
             // A bar chart leaves its corner to the background, in every theme's layout.
             expect(hex(render('bar').image.data.subarray(0, 4))).toBe(expected.background);
+
+            const axisLabelFills = getAxisLabelFills(render('bar').chart, 'left');
+            expect(axisLabelFills.length).toBeGreaterThan(0);
+            expect(new Set(axisLabelFills)).toEqual(new Set([expected.axisLabelColor]));
         });
 
-        it('contact sheet', () => {
-            const sheet = composeContactSheet(
-                renders.map(({ image }) => image),
-                COLUMNS
-            );
-            expect(sheet).toMatchImageSnapshot(IMAGE_SNAPSHOT_DEFAULTS);
+        it('contact sheet', async () => {
+            const images = renders.map(({ image }) => image);
+            try {
+                expect(composeContactSheet(images, COLUMNS)).toMatchImageSnapshot({
+                    ...SHEET_SNAPSHOT_OPTIONS,
+                    customSnapshotIdentifier: snapshotIdentifier,
+                });
+            } catch (error) {
+                const stored = join(
+                    dirname(expect.getState().testPath!),
+                    '__image_snapshots__',
+                    `${snapshotIdentifier}.png`
+                );
+                const differing = await differingContactSheetCells(images, COLUMNS, stored);
+                const names = differing.map((index) => renders[index].tile.name).join(', ');
+                throw new Error(`Tiles that differ: ${names}\n${String(error)}`, { cause: error });
+            }
         });
 
         for (const check of checks) {
