@@ -4,6 +4,7 @@ import {
     FILL_GRADIENT_LINEAR_KEYED_DEFAULTS,
     FILL_IMAGE_DEFAULTS,
     FILL_PATTERN_KEYED_DEFAULTS,
+    GLOW_THEME_DEFAULTS,
     POLAR_AXIS_TYPE,
     SAFE_FILL_OPERATION,
     fillSolidDefaults,
@@ -450,6 +451,11 @@ function opalThemeOverrides(
                         fontSize: { $rem: 1 },
                     },
                 },
+            },
+        },
+        'box-plot': {
+            series: {
+                glow: { fillOpacity: GLOW_THEME_DEFAULTS.fillOpacity },
             },
         },
     };
