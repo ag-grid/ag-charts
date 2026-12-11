@@ -232,6 +232,16 @@ const tilePlace = (seriesType: string) => {
     return index === -1 ? FIXTURE_TILE_ORDER.length : index;
 };
 
+/** Chart options a fixture needs at tile size for its labels to draw. */
+const TILE_CHART_OPTIONS: Partial<Record<string, AgChartOptions>> = {
+    // Room for the pie's sector labels to fit, in every theme's font.
+    pie: { footnote: { enabled: false }, padding: { top: 10, right: 10, bottom: 10, left: 10 } },
+};
+
+function withTileOptions(options: AgChartOptions, tileOptions: AgChartOptions | undefined): AgChartOptions {
+    return tileOptions ? ({ ...options, ...tileOptions } as AgChartOptions) : options;
+}
+
 /** A tile for every other series type, from its conformance fixture, with its labels on where it draws any. */
 // The chord tile draws no labels: at tile size their inset leaves too little radius, so the series drops them.
 const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES })
@@ -244,7 +254,12 @@ const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXT
         const { seriesType } = fixture;
         return fixture.kind === 'gauge'
             ? { name: seriesType, seriesType, kind: 'gauge', options: fixture.labels ?? fixture.options }
-            : { name: seriesType, seriesType, kind: 'chart', options: fixture.labels ?? fixture.options };
+            : {
+                  name: seriesType,
+                  seriesType,
+                  kind: 'chart',
+                  options: withTileOptions(fixture.labels ?? fixture.options, TILE_CHART_OPTIONS[seriesType]),
+              };
     });
 
 export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [...OPAL_EXAMPLE_TILES, ...FIXTURE_TILES];
