@@ -34,6 +34,17 @@ one report per side and run (`base-run1.json`, …), `compare.log` and `compare.
 comparator, `summary.md` from `summarise.mjs`, and `run-meta.json` (load average per pass, total
 time).
 
+## Environment of one pass
+
+`run.mjs` sets these for `benchmark.spec.ts`. Set them yourself only to run one pass by hand:
+
+- `BENCH_URL`: where the side's demos are served (`<BENCH_URL>/<demo>/dist/`). Required.
+- `BENCH_OUT`: the report file to write. Required.
+- `BENCH_SIDE`: a label for the side.
+- `BENCH_ITERATIONS`, `BENCH_WARMUP`: timed and warm-up iterations.
+- `BENCH_FILTER`: a substring of `<demo>/<scenario>`.
+- `BENCH_PIN_CACHE`: where third-party responses are pinned on disk.
+
 ## What it builds
 
 `build-sides.mjs` copies `seeds/<demo>/react` to `dist/demo-benchmark/<side>/<demo>`, points every

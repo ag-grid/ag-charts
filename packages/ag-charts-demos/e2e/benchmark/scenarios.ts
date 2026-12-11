@@ -5,10 +5,7 @@ import { DEMO_STATES, openTab } from '../parity/states';
 import type { BenchWindow } from './observer';
 import type { TickWindow } from './ticks';
 
-// The scenarios of the showcase benchmark. Where the parity harness already drives a state
-// (e2e/parity/states.ts), its driver is the step; the steps that undo one (back to ACME, back to
-// 2H, back to Overview) and the date range, which parity does not photograph, follow the same
-// pattern with the controls a user has.
+// Each scenario cycles back to its starting state so every iteration times the same transitions.
 
 export interface Step {
     /** Recorded as the `step` param of each result row. */

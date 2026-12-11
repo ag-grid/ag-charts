@@ -10,13 +10,7 @@ import { type BenchSample, type BenchWindow, installObserver } from './observer'
 import { SCENARIOS, type Scenario, type Step, prepareScenario } from './scenarios';
 import { installTickCapture } from './ticks';
 
-// One pass of the showcase benchmark over one side: every scenario, warm-up iterations then timed
-// ones, in one Playwright worker. run.mjs starts it once per side and run, interleaved, and the
-// report it writes is the shape tools/benchmark/compare-browser-results.js reads.
-//
-// Environment: BENCH_URL (where the side's demos are served: <BENCH_URL>/<demo>/dist/), BENCH_OUT (the
-// report file), BENCH_SIDE (a label), BENCH_ITERATIONS, BENCH_WARMUP, BENCH_FILTER (a substring of
-// `<demo>/<scenario>`), BENCH_PIN_CACHE (where third-party responses are pinned on disk).
+// Report shape must stay what tools/benchmark/compare-browser-results.js reads; env vars are listed in README.md.
 
 const URL_ROOT = required('BENCH_URL');
 const OUT = required('BENCH_OUT');
