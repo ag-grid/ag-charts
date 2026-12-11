@@ -1057,9 +1057,9 @@ type HighlightOptions = { highlight?: Partial<Record<Bucket, { opacity?: number 
 /**
  * The resolved default opacity of each highlight bucket, by series type, under the test theme the shared conformance
  * chart uses. The C4 dimming check reads these options to decide which items a hover dims, so a theme default that
- * stopped dimming would pass it; this table pins them. A treemap keeps its tile highlight under `tile`.
+ * stopped dimming would pass it; this table pins them.
  */
-const EXPECTED: Record<string, Opacities> = {
+const EXPECTED: Record<string, Opacities & { group?: Opacities }> = {
     area: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
     bar: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
     bubble: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
@@ -1092,31 +1092,38 @@ const EXPECTED: Record<string, Opacities> = {
     'range-bar': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
     sankey: { unhighlightedItem: 0.3 },
     sunburst: { unhighlightedBranch: 0.5 },
-    treemap: { unhighlightedBranch: 0.5 },
+    treemap: { unhighlightedBranch: 0.5, group: {} },
     waterfall: { unhighlightedItem: 1 },
 };
 
 const FIXTURES = { ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES };
 
-function opacities(series: HighlightOptions & { tile?: HighlightOptions }): Opacities {
+function opacities(highlight: HighlightOptions['highlight']): Opacities {
     const result: Opacities = {};
     for (const bucket of ['unhighlightedItem', 'unhighlightedBranch', 'unhighlightedSeries'] as const) {
-        const opacity = series.highlight?.[bucket]?.opacity ?? series.tile?.highlight?.[bucket]?.opacity;
+        const opacity = highlight?.[bucket]?.opacity;
         if (opacity != null) result[bucket] = opacity;
     }
     return result;
 }
 
+/** A treemap keeps its highlight under `tile`, and the one it applies while a group is hovered under `group`. */
+function seriesOpacities(series: HighlightOptions & { tile?: HighlightOptions; group?: HighlightOptions }) {
+    const result: Opacities & { group?: Opacities } = opacities(series.tile?.highlight ?? series.highlight);
+    if (series.group?.highlight != null) result.group = opacities(series.group.highlight);
+    return result;
+}
+
 describe('Series highlight default opacities', () => {
     it('pins the resolved unhighlighted opacities the C4 dimming check reads', () => {
-        const actual: Record<string, Opacities> = {};
+        const actual: Record<string, Opacities & { group?: Opacities }> = {};
         for (const [type, fixture] of Object.entries(FIXTURES)) {
             // Gauges take no series options.
             const options = prepareTestOptions({ ...fixture.options } as Parameters<typeof prepareTestOptions>[0]);
             const series = (prepareProcessedOptions(options).processedOptions as { series?: HighlightOptions[] })
                 .series;
             if (series == null || series.length === 0) continue;
-            const [first, ...rest] = series.map(opacities);
+            const [first, ...rest] = series.map(seriesOpacities);
             for (const other of rest) expect(other, `${type}: every series resolves the same`).toEqual(first);
             actual[type] = first;
         }

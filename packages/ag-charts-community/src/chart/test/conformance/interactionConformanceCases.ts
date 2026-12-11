@@ -229,7 +229,9 @@ function dimmedItems(
 }
 
 type HighlightBucket = 'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries';
-type HighlightOpacities = { highlight?: Partial<Record<HighlightBucket, { opacity?: number }>> };
+type HighlightOpacities = {
+    highlight?: Partial<Record<HighlightBucket, { opacity?: number; fillOpacity?: number; strokeOpacity?: number }>>;
+};
 
 /**
  * The highlight bucket that styles `item` while `target` is hovered: another series takes `unhighlightedSeries`; in a
@@ -249,16 +251,18 @@ function itemsOptionsDim(
     alphas: Map<Shape, ShapeAlpha & ItemRef & DatumPath>,
     hovered: ItemRef
 ) {
-    const target = { ...hovered, path: branchOf(datumShapesOf(chart, hovered)[0]) };
-    const highlightOf = (seriesId: string | undefined) =>
-        getSeriesOptions<HighlightOpacities & { tile?: HighlightOpacities }>(chart, seriesIndexOf(chart, seriesId));
+    const [hoveredShape] = datumShapesOf(chart, hovered);
+    const target = { ...hovered, path: branchOf(hoveredShape) };
+    const hoversGroup = ((hoveredShape?.datum as { children?: unknown[] } | undefined)?.children?.length ?? 0) > 0;
+    type Parts = HighlightOpacities & { tile?: HighlightOpacities; group?: HighlightOpacities };
     const dims = (item: ItemRef) => {
         const bucket = bucketOf(item, target);
         if (bucket == null) return false;
-        // A treemap keeps its tile highlight under `tile`.
-        const options = highlightOf(item.seriesId);
-        const opacity = options.highlight?.[bucket]?.opacity ?? options.tile?.highlight?.[bucket]?.opacity ?? 1;
-        return opacity < 1;
+        const options = getSeriesOptions<Parts>(chart, seriesIndexOf(chart, item.seriesId));
+        // A treemap styles every item from `group.highlight` while a group is hovered, else from `tile.highlight`.
+        const highlight = (hoversGroup ? options.group : undefined) ?? options.tile ?? options;
+        const { opacity = 1, fillOpacity = 1, strokeOpacity = 1 } = highlight.highlight?.[bucket] ?? {};
+        return Math.min(opacity, fillOpacity, strokeOpacity) < 1;
     };
     const expected = new Set<string>();
     for (const item of alphas.values()) {
