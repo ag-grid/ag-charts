@@ -70,11 +70,11 @@ export interface FreshConformanceCase extends ConformanceCaseBase {
 }
 
 /**
- * Samples the chart's scene geometry. A sampler keys a node it has not seen before with a suffix, so a node recreated
- * since its first sample gets a new key: compare samples from separate samplers to compare scenes that were rebuilt.
+ * Samples the geometry of what the chart draws. Each sample walks the scene afresh, numbering unnamed siblings over
+ * drawn nodes only, so a resize or re-create that rebuilds or hides nodes does not change the keys of the rest.
  */
-export function sceneSampler(chart: AgChartInstance<any>) {
-    return createSceneGeometrySampler(chart, { includeChrome: true });
+export function sceneSampler(chart: AgChartInstance<any>): () => SceneGeometrySample {
+    return () => createSceneGeometrySampler(chart, { includeChrome: true, drawnOnly: true })();
 }
 
 /** The geometry of every node, without the node keys, in a fixed order: two scenes that differ only in order match. */
