@@ -39,6 +39,7 @@ async function expectSameAsFresh(
         paintOrderDiffers
     );
     expect(updated.getState()).toEqual(fresh.getState());
+    return fresh;
 }
 
 /**
@@ -164,6 +165,8 @@ interface ZoomedDataSwap {
     expectZoom: (ratioX: ZoomRatio) => void;
     /** Whether the new data puts the datums in another order. */
     reorders: boolean;
+    /** Whether the window stays narrower than the full range after the swap. */
+    staysZoomed: boolean;
 }
 
 function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, ZoomedDataSwap> {
@@ -176,16 +179,19 @@ function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, Zoom
                 expect(end - start, 'the zoom was reset').toBeLessThan(1);
             },
             reorders: true,
+            staysZoomed: true,
         };
     }
     // Without an x key, as on a map, no subset of the data is known to fall outside the window.
     if (!BAND_X_AXIS_TYPES.has(fixture.seriesType) && xKeyOf(fixture.options) != null) {
+        const keepsWindow = hasFixedXDomain(fixture.options);
         rows['to data outside the window'] = {
             data: ({ options }) => lowestXDatums(options, 0.4),
-            expectZoom: hasFixedXDomain(fixture.options)
+            expectZoom: keepsWindow
                 ? (ratioX) => expect(ratioX, 'a fixed domain keeps the window').toEqual(ZOOMED_IN.ratioX)
                 : (ratioX) => expect(ratioX, 'a window that misses the data resets').toEqual({ start: 0, end: 1 }),
             reorders: false,
+            staysZoomed: keepsWindow,
         };
     }
     if (Object.keys(rows).length === 0) {
@@ -210,7 +216,7 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap>
         ModuleRegistry.hasModule('zoom') &&
         (alternativeChanges !== 'nothing' || xKeyOf(options) != null),
     each: zoomedDataSwaps,
-    run: async ({ fixture, create, update }, { data, expectZoom, reorders }) => {
+    run: async ({ fixture, create, update }, { data, expectZoom, reorders, staysZoomed }) => {
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
         expect(chart.getState().zoom?.ratioX, 'the chart starts zoomed in').toEqual(ZOOMED_IN.ratioX);
         await update(chart, withZoom(data(fixture)));
@@ -219,9 +225,15 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap>
         const ratioX = chart.getState().zoom?.ratioX;
         expect(ratioX, 'the state reports the zoom').toBeDefined();
         expectZoom(ratioX!);
-        await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
+        const fresh = await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
             paintOrderDiffers: reorders && fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
         });
+
+        // Pixels, not the scene sample, which records some paths (map lines) without their extent.
+        const unzoomed = await create(withZoom(data(fixture)));
+        expect(differingBytes(canvasImage(fresh), canvasImage(unzoomed)) > 0, 'the zoom changes the drawing').toBe(
+            staysZoomed
+        );
     },
 };
 
