@@ -727,12 +727,11 @@ export function topLabelAnchorGap(series: PlacedLabelGeometry): number {
 }
 
 /**
- * Get the tooltip DOM element rendered for `chart`, or `null` if the tooltip has not been
- * attached. Scoped to the chart's container so concurrent charts in the same test environment
- * don't interfere.
+ * Get the tooltip DOM element rendered for `chart`, or `null` if the tooltip has not been attached. Scoped to the
+ * chart's own tooltip root: test charts share `document.body` as their container.
  */
 export function getTooltipElement(chart: Chart): Element | null {
-    return chart.container?.querySelector('.ag-charts-tooltip') ?? null;
+    return chart.ctx.domManager.getParent('tooltip-container').querySelector('.ag-charts-tooltip');
 }
 
 /**

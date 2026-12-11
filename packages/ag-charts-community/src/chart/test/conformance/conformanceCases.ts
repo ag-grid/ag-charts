@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
-import { getActiveHighlight } from '../seriesAccessors';
-import { compareImageSnapshot, deproxy, isTooltipVisible } from '../utils';
+import { getActiveHighlight, getFocusedDatumCanvasPoint } from '../seriesAccessors';
+import { compareImageSnapshot, deproxy, getCursor, isTooltipVisible } from '../utils';
 import {
     type FreshConformanceCase,
     type SharedConformanceCase,
@@ -100,7 +100,7 @@ function legendDataKind(chart: Parameters<typeof deproxy>[0]): ConformanceLegend
 const CAPABILITIES_MATCH: FreshConformanceCase = {
     name: 'fixture capabilities match the chart',
     run: async ({ fixture, create, driver }) => {
-        const { legend, keyboard, tooltip } = fixture.capabilities;
+        const { legend, keyboard, tooltip, clickAction = false } = fixture.capabilities;
         const options = fixture.kind === 'chart' ? { ...fixture.options, legend: { enabled: true } } : fixture.options;
         const chart = await create(options);
         const drive = driver(chart);
@@ -112,6 +112,20 @@ const CAPABILITIES_MATCH: FreshConformanceCase = {
         await drive.tabIn();
         expect(getActiveHighlight(chart) != null, 'keyboard reaches a series item').toBe(keyboard);
         expect(isTooltipVisible(deproxy(chart)), 'tooltip on the focused item').toBe(keyboard && tooltip);
+
+        // The focused datum is the one clicked, so a series the keyboard cannot reach cannot declare a click action.
+        let cursor = 'default';
+        let clickChanges = false;
+        if (keyboard) {
+            const [x, y] = getFocusedDatumCanvasPoint(chart);
+            await drive.hover(x, y);
+            cursor = getCursor(deproxy(chart));
+            const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
+            await drive.click(x, y);
+            clickChanges = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]) !== hovered;
+        }
+        expect(cursor, 'hover cursor on a datum').toBe(clickAction ? 'pointer' : 'default');
+        expect(clickChanges, 'a click on a datum changes the chart').toBe(clickAction);
 
         const togglable = legend === 'series' || legend === 'item' || legend === 'static';
         const before = JSON.stringify(chart.getState().legend);
