@@ -1270,7 +1270,6 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                 lineHeight: text.lineHeight,
                 showAllChildren: text.showAllChildren,
                 showDirectChildren: text.showDirectChildren,
-                textAlign: text.textAlign,
             },
         };
     }

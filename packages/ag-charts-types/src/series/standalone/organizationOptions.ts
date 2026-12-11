@@ -145,7 +145,6 @@ export interface AgOrganizationSeriesExpanderTextStyle extends FontOptions {
      * Default: `false`
      */
     showDirectChildren?: boolean;
-    textAlign?: TextAlign;
 }
 
 export interface AgOrganizationSeriesOptionsExpanderText<

@@ -701,7 +701,7 @@ class OrganizationExpanderNode extends TranslatableGroup {
         this.countNode.text = expanderText;
 
         this.countNode.y = styles.expander.padding.top;
-        applyTextStyles(this.countNode, styles.expander.text);
+        applyTextStyles(this.countNode, { ...styles.expander.text, textAlign: 'left' });
     }
 
     private removeCountNode() {

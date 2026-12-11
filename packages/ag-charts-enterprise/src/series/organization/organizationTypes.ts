@@ -87,7 +87,7 @@ export type NormalisedOrganizationSeriesExpanderStyle = Normalised<
 
 type NormalisedOrganizationSeriesExpanderTextStyle = Normalised<
     AgOrganizationSeriesExpanderTextStyle,
-    'fontSize' | 'showAllChildren' | 'showDirectChildren' | 'textAlign',
+    'fontSize' | 'showAllChildren' | 'showDirectChildren',
     { color: CssColor }
 >;
 

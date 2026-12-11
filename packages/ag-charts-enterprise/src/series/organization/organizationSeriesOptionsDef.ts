@@ -97,7 +97,6 @@ const expander: OptionsDefs<AgOrganizationSeriesOptionsExpander> = {
             ...fontOptionsDef,
             showAllChildren: boolean,
             showDirectChildren: boolean,
-            textAlign: textAlign,
         },
     }),
     padding: padding,
@@ -106,7 +105,6 @@ const expander: OptionsDefs<AgOrganizationSeriesOptionsExpander> = {
         formatter: callbackOf(textOrSegments),
         showAllChildren: boolean,
         showDirectChildren: boolean,
-        textAlign: textAlign,
     },
 };
 

@@ -71,7 +71,6 @@ export const organizationSeriesTheme: ExtensibleSeriesTheme<'organization'> = {
                 fontWeight: 'normal',
                 showAllChildren: true,
                 showDirectChildren: false,
-                textAlign: 'left',
             },
         },
         highlight: {

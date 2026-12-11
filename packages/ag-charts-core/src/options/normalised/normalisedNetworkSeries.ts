@@ -24,7 +24,7 @@ export type NormalisedNetworkSeriesTreeLayoutOptions = Normalised<
 
 export type NormalisedOrganizationSeriesExpanderTextOptions = Normalised<
     AgOrganizationSeriesOptionsExpanderText<unknown, unknown>,
-    'fontFamily' | 'fontSize' | 'fontStyle' | 'fontWeight' | 'showAllChildren' | 'showDirectChildren' | 'textAlign',
+    'fontFamily' | 'fontSize' | 'fontStyle' | 'fontWeight' | 'showAllChildren' | 'showDirectChildren',
     { color: CssColor }
 >;
 
