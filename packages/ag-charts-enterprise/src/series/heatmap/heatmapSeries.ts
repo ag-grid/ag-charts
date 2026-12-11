@@ -932,9 +932,16 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         } else {
             fill = 'transparent';
         }
-        // The data fill sits under a selection or highlight fill. The copy is the cell's own, so overrides write into it.
-        let layered = styleView.layered(highlightState, selectionState, candidateState);
-        let style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
+        // A scratch datum style; the layered style is the cell's own copy, so overrides write into it.
+        const datumStyle = this.cellDatumStyle;
+        datumStyle.fill = fill;
+        let style = styleView.layer(
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        ) as Required<NormalisedHeatmapSeriesStyle>;
 
         if (itemStyler != null && datumIndex != null) {
             const stateStyle = style;
@@ -943,8 +950,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 this.makeItemStylerParams(datum, datumIndex, isHighlight, stateStyle)
             );
             if (item?.dependents != null) {
-                layered = styleView.layer(highlightState, selectionState, candidateState, item.dependents);
-                style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
+                style = styleView.layer(
+                    highlightState,
+                    selectionState,
+                    candidateState,
+                    item.dependents,
+                    datumStyle
+                ) as Required<NormalisedHeatmapSeriesStyle>;
             }
             if (item != null) return applyOverrides(style, item.overrides);
         }
@@ -952,6 +964,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         return style;
     }
 
+    private readonly cellDatumStyle: { fill: string } = { fill: 'transparent' };
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {

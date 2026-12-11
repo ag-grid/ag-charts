@@ -29,7 +29,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from './funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, withStageColours } from './funnelUtil';
+import { STAGE_STYLE_KEYS, stageColoursOf } from './funnelUtil';
 
 const {
     resetBarSelectionsFn,
@@ -140,8 +140,17 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null) return withStageColours(styleView.finish(layered), fills, strokes, datumIndex);
+        const stageColours = stageColoursOf(fills, strokes, datumIndex);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            stageColours
+        );
+        if (itemStyler == null) return styleView.finish(layered);
 
         const item = styleView.itemOverrides(
             itemStyler,
@@ -154,14 +163,18 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
                 highlightState: _ModuleSupport.toHighlightString(highlightState),
                 stageKey,
                 valueKey,
-                ...withStageColours(layered, fills, strokes, datumIndex),
+                ...layered,
             })
         );
-        return withStageColours(
-            styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState),
-            fills,
-            strokes,
-            datumIndex
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            stageColours
         );
     }
 

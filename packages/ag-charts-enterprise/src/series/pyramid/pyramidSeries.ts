@@ -64,7 +64,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from '../funnel/funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, withStageColours } from '../funnel/funnelUtil';
+import { STAGE_STYLE_KEYS, stageColoursOf } from '../funnel/funnelUtil';
 import { applyPyramidDatum, preparePyramidAnimationFunctions } from './pyramidUtil';
 
 const {
@@ -894,28 +894,32 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageIndex = datumIndex ?? 0;
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return withStageColours(styleView.finish(layered), fills, strokes, stageIndex);
-        }
+        const stageColours = stageColoursOf(fills, strokes, datumIndex ?? 0);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            stageColours
+        );
+        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
 
         const item = styleView.itemOverrides(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () =>
-                this.makeItemStylerParams(
-                    datum,
-                    datumIndex,
-                    isHighlight,
-                    withStageColours(layered, fills, strokes, datumIndex)
-                )
+            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
         );
-        return withStageColours(
-            styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState),
-            fills,
-            strokes,
-            datumIndex
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            stageColours
         );
     }
 
