@@ -20,6 +20,7 @@ import type {
     SeriesConformanceFixture,
     SeriesConformanceFixtureOptions,
 } from './seriesConformanceFixture';
+import { UPDATE_EQUALS_FRESH_CASES } from './updateEqualsFreshCases';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
@@ -344,4 +345,5 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
+    ...UPDATE_EQUALS_FRESH_CASES,
 ];
