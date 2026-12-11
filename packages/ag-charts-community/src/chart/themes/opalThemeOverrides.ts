@@ -156,8 +156,11 @@ const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SI
 // Outlines each filled shape in its series colour, which meets 3:1 against the background.
 const STROKE = { strokeWidth: 1 };
 
+// Matches the stroke width Opal uses elsewhere (line, ohlc, candlestick, gauges).
+const ERROR_BAR = { strokeWidth: 2 };
+
 const BACKGROUND_STROKE: Operation = { $ref: 'chartBackgroundColor' };
-export const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
+const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
 const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
 const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
 
@@ -303,7 +306,7 @@ function opalThemeOverrides(
             },
         },
         line: {
-            series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE }, strokeWidth: 2 },
+            series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE }, strokeWidth: 2, errorBar: ERROR_BAR },
             legend: { item: { line: { length: 48 } } },
         },
         area: {
@@ -319,7 +322,7 @@ function opalThemeOverrides(
             },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
-        scatter: { series: SCATTER_MARKER },
+        scatter: { series: { ...SCATTER_MARKER, errorBar: ERROR_BAR } },
         bubble: { series: { ...OVERLAP_FILL, minSize: POINT_MARKER_SIZE } },
         'range-area': {
             series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
@@ -330,7 +333,7 @@ function opalThemeOverrides(
             series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
             legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
         },
-        bar: { series: STROKE },
+        bar: { series: { ...STROKE, errorBar: { ...ERROR_BAR, cap: { lengthRatio: 0.4 } } } },
         'range-bar': { series: STROKE },
         waterfall: {
             series: {

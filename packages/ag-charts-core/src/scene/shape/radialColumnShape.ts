@@ -55,7 +55,7 @@ export class RadialColumnShape<D = any> extends Path<D> {
     axisOuterRadius: number = 0;
 
     set cornerRadius(_value: number) {
-        // TODO implement cornerRadius support
+        // Corner radius is not supported by this shape.
     }
 
     // A bevelled column starts its inner arc closer to the centre than `innerRadius`, outside the bounds.

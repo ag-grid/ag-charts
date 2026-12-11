@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { isFiniteNumber } from 'ag-charts-core';
-import { testLogger } from 'ag-charts-test';
 
 import { DATA_BROWSER_MARKET_SHARE } from '../../../test/data';
 import { expectWarningsCalls, setupMockConsole } from '../../../test/utils';
 import type { DataModelOptions } from '../../dataModel';
-import { DataModel } from '../../dataModel';
-import { DataSet } from '../../dataSet';
-import { basicDataSet, categoryKey, extractGroupValues, scopedSum, scopedValue, sum, value } from '../test/testUtils';
+import {
+    basicDataSet,
+    categoryKey,
+    createDataModel,
+    dataSetsByScope,
+    extractGroupValues,
+    scopedSum,
+    scopedValue,
+    sum,
+    value,
+} from '../test/testUtils';
 
 function mutilatedBrowserData() {
     const datumKeys = ['ie', 'chrome', 'firefox', 'safari'] as const;
@@ -36,18 +43,15 @@ describe('DataExtractor', () => {
                 missingValue: null,
                 validation: isFiniteNumber,
             };
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [
-                        categoryKey('year'),
-                        { ...DEFAULTS, ...value('ie') },
-                        { ...DEFAULTS, ...value('chrome') },
-                        { ...DEFAULTS, ...value('firefox') },
-                        { ...DEFAULTS, ...value('safari') },
-                    ],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('year'),
+                    { ...DEFAULTS, ...value('ie') },
+                    { ...DEFAULTS, ...value('chrome') },
+                    { ...DEFAULTS, ...value('firefox') },
+                    { ...DEFAULTS, ...value('safari') },
+                ],
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -59,19 +63,16 @@ describe('DataExtractor', () => {
         describe('property tests', () => {
             const defaults = { missingValue: null, invalidValue: Number.NaN };
             const validated = { ...defaults, validation: (v: unknown) => typeof v === 'number' };
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp'),
-                        { ...value('vp1', 'group1'), ...validated },
-                        { ...value('vp2', 'group1'), ...validated },
-                        { ...value('vp3', 'group2'), ...defaults },
-                        sum('group1'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp'),
+                    { ...value('vp1', 'group1'), ...validated },
+                    { ...value('vp2', 'group1'), ...validated },
+                    { ...value('vp3', 'group2'), ...defaults },
+                    sum('group1'),
+                ],
+                groupByKeys: true,
+            });
             const data = basicDataSet([
                 { kp: 'Q1', /* vp1: 5,*/ vp2: 7, vp3: 1 },
                 { kp: 'Q1', vp1: 1, vp2: 'illegal value', vp3: 2 },
@@ -93,27 +94,25 @@ describe('DataExtractor', () => {
     describe('missing and invalid data processing - multiple scopes', () => {
         it('should generated the expected results', () => {
             const rawData = mutilatedBrowserData();
-            const data = new Map()
-                .set('test', new DataSet(rawData, testLogger))
-                .set('series-a', new DataSet(rawData, testLogger))
-                .set('series-b', new DataSet(rawData, testLogger))
-                .set('series-c', new DataSet(rawData, testLogger));
+            const data = dataSetsByScope({
+                test: rawData,
+                'series-a': rawData,
+                'series-b': rawData,
+                'series-c': rawData,
+            });
             const DEFAULTS = {
                 missingValue: null,
                 validation: isFiniteNumber,
             };
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [
-                        categoryKey('year'),
-                        { ...DEFAULTS, ...scopedValue('test', 'ie') },
-                        { ...DEFAULTS, ...scopedValue('series-a', 'chrome') },
-                        { ...DEFAULTS, ...scopedValue('series-b', 'firefox') },
-                        { ...DEFAULTS, ...scopedValue('series-c', 'safari') },
-                    ],
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('year'),
+                    { ...DEFAULTS, ...scopedValue('test', 'ie') },
+                    { ...DEFAULTS, ...scopedValue('series-a', 'chrome') },
+                    { ...DEFAULTS, ...scopedValue('series-b', 'firefox') },
+                    { ...DEFAULTS, ...scopedValue('series-c', 'safari') },
+                ],
+            });
 
             expect(dataModel.processData(data)).toMatchSnapshot({
                 time: expect.any(Number),
@@ -152,28 +151,23 @@ describe('DataExtractor', () => {
 
         describe('property tests', () => {
             const validated = { validation: (v: unknown) => typeof v === 'number' };
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('kp', ['test', 'scope-1', 'scope-2']),
-                        { ...scopedValue('test', 'vp1', 'group1'), ...validated },
-                        { ...scopedValue('scope-1', 'vp2', 'group1'), ...validated },
-                        { ...scopedValue('scope-2', 'vp3', 'group2') },
-                        scopedSum(['scope-1'], 'group1'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('kp', ['test', 'scope-1', 'scope-2']),
+                    { ...scopedValue('test', 'vp1', 'group1'), ...validated },
+                    { ...scopedValue('scope-1', 'vp2', 'group1'), ...validated },
+                    { ...scopedValue('scope-2', 'vp3', 'group2') },
+                    scopedSum(['scope-1'], 'group1'),
+                ],
+                groupByKeys: true,
+            });
             const rawData = [
                 { kp: 'Q1', vp1: 'illegal value', vp2: 7, vp3: 1 },
                 { kp: 'Q2', vp1: 1, vp2: 'illegal value', vp3: 2 },
                 { kp: 'Q3', vp1: 6, vp2: 9, vp3: 'illegal value' },
                 { kp: 'Q4', vp1: 6, vp2: 9, vp3: 4 },
             ];
-            const data = new Map([
-                ...['test', 'scope-1', 'scope-2'].map((s) => [s, new DataSet(rawData, testLogger)] as const),
-            ]);
+            const data = dataSetsByScope({ test: rawData, 'scope-1': rawData, 'scope-2': rawData });
 
             it('should record per result data validation status per scope', () => {
                 const result = dataModel.processData(data)!;
@@ -229,7 +223,7 @@ describe('DataExtractor', () => {
                     groupByKeys: true,
                 };
 
-                expect(() => new DataModel<any, any, true>(config, testLogger)).toThrowErrorMatchingInlineSnapshot(
+                expect(() => createDataModel(config)).toThrowErrorMatchingInlineSnapshot(
                     `[Error: AG Charts - scopes missing key for grouping, illegal configuration: scope-1,scope-2]`
                 );
             });
@@ -237,13 +231,13 @@ describe('DataExtractor', () => {
     });
 
     describe('empty data set processing', () => {
+        const browserModel = () =>
+            createDataModel({
+                props: [categoryKey('year'), value('ie'), value('chrome'), value('firefox'), value('safari')],
+            });
+
         it('should generated the expected results', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('year'), value('ie'), value('chrome'), value('firefox'), value('safari')],
-                },
-                testLogger
-            );
+            const dataModel = browserModel();
 
             expect(dataModel.processData(basicDataSet([]))).toMatchSnapshot({
                 time: expect.any(Number),
@@ -253,12 +247,7 @@ describe('DataExtractor', () => {
         });
 
         describe('property tests', () => {
-            const dataModel = new DataModel<any, any>(
-                {
-                    props: [categoryKey('year'), value('ie'), value('chrome'), value('firefox'), value('safari')],
-                },
-                testLogger
-            );
+            const dataModel = browserModel();
 
             it('should not generate data extracts', () => {
                 const result = dataModel.processData(basicDataSet([]))!;

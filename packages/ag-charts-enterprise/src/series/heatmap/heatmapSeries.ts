@@ -128,6 +128,11 @@ interface HeatmapPlacedLabelDatum extends PointLabelDatum {
 type ItemStyle = Pick<NormalisedHeatmapSeriesStyle, 'fill'> &
     Required<Omit<NormalisedHeatmapSeriesStyle, 'fill'>> & { opacity: number };
 
+interface HeatmapStylerCasts {
+    readonly shadow: ReturnType<HeatmapSeries['getStylerShadow']>;
+    readonly glow: ReturnType<HeatmapSeries['getStylerGlow']>;
+}
+
 /** OPTIMIZATION: per-pass styling state, hoisted out of the per-cell path to keep styling O(cells). */
 interface HeatmapItemStyleContext {
     readonly colorScaleValid: boolean;
@@ -136,6 +141,8 @@ interface HeatmapItemStyleContext {
     readonly activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined;
     /** Whether the active highlight is in a state other than none for this series. */
     readonly highlightActive: boolean;
+    /** The styler `shadow` and `glow` params by highlight state, resolved once per pass rather than per cell. */
+    readonly stylerCasts: Array<HeatmapStylerCasts | undefined>;
 }
 
 /** What the cell node data was built from, so a later transaction can tell whether only some cells changed. */
@@ -649,6 +656,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             selectionEnabled: this.isSelectionEnabled(),
             activeHighlight,
             highlightActive: this.isHighlightActive(activeHighlight),
+            stylerCasts: [],
         };
     }
 
@@ -953,7 +961,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             // OPTIMIZATION: a numeric key avoids building a string per cell; highlight and node styles are distinct.
             // `NO_OVERRIDES` stands in for `undefined`, which the cache would read as a miss and run the styler again.
             const cached = this.cachedDatumCallback(itemStylerCacheKey(datumIndex, isHighlight), () => {
-                const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
+                const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style, itemStyleContext);
                 return this.resolveItemStylerResult(this.callWithContext(itemStyler, params)) ?? NO_OVERRIDES;
             });
             overrides = cached === NO_OVERRIDES ? undefined : cached;
@@ -977,13 +985,17 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         datum: unknown,
         datumIndex: number,
         isHighlight: boolean,
-        style: Required<NormalisedHeatmapSeriesStyle>
+        style: Required<NormalisedHeatmapSeriesStyle>,
+        itemStyleContext: HeatmapItemStyleContext
     ) {
         const { id: seriesId, options } = this;
         const { xKey, yKey, colorKey } = options;
 
-        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        const castState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const castState = this.getHighlightState(itemStyleContext.activeHighlight, isHighlight, datumIndex);
+        const casts = (itemStyleContext.stylerCasts[castState] ??= {
+            shadow: this.getStylerShadow(options.shadow, castState),
+            glow: this.getStylerGlow(options.glow, castState),
+        });
         const highlightState = _ModuleSupport.toHighlightString(castState);
         const selectionState = this.getSelectionStateString(datumIndex);
         const candidateState = this.getCandidateStateString(datumIndex);
@@ -995,8 +1007,8 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             xKey,
             yKey,
             colorKey,
-            shadow: this.getStylerShadow(options.shadow, castState),
-            glow: this.getStylerGlow(options.glow, castState),
+            shadow: casts.shadow,
+            glow: casts.glow,
             highlightState,
             selectionState,
             candidateState,

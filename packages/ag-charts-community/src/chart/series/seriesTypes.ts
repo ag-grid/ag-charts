@@ -54,9 +54,7 @@ interface ChartAxisLike {
 
 export type DatumIndex = number;
 export type ItemId = string;
-export type ItemType = 'positive' | 'negative' | 'total' | 'subtotal' | 'up' | 'down' | 'low' | 'high' | 'close';
-
-export type SeriesNodeEventTypes = 'nodeContextMenuAction' | 'seriesNodeClick' | 'seriesNodeDoubleClick';
+type ItemType = 'positive' | 'negative' | 'total' | 'subtotal' | 'up' | 'down' | 'low' | 'high' | 'close';
 
 export type DatumRangeReader = (sampledDatumIndex: number) => [number, number] | undefined;
 
@@ -247,7 +245,7 @@ export interface ISeries<TDatum extends SeriesNodeDatum, TOptions extends ISerie
     ensureBucketLookupFeature(): BucketLookupFeature | undefined;
 }
 
-export interface CrosshairSnapConfig {
+interface CrosshairSnapConfig {
     /** Key properties to snap to, or `undefined` when the series has no list. */
     readonly snapTo: readonly string[] | undefined;
     readonly mode: 'all' | 'nearest';

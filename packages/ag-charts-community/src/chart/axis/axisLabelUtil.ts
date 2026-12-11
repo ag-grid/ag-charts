@@ -11,9 +11,9 @@ import type {
 import type { ChartAxisLabelFlipFlag } from '../chartAxis';
 import { FormatManager } from '../formatter/formatManager';
 
-export type FormatterCacheKey = `${DateFormatterStyle}:${'year' | 'month' | 'day' | 'none'}`;
+type FormatterCacheKey = `${DateFormatterStyle}:${'year' | 'month' | 'day' | 'none'}`;
 
-export interface FormatterCache {
+interface FormatterCache {
     type: string;
     mergedFormat: string | Record<string, string>;
     unit: AgTimeIntervalUnit | undefined;

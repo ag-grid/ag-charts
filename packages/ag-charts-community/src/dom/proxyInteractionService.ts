@@ -4,7 +4,6 @@ import {
     type BaseStyleTypeMap,
     BoundedTextWidget,
     ButtonWidget,
-    CleanupRegistry,
     type DynamicContext,
     type ElementID,
     GroupWidget,
@@ -139,19 +138,32 @@ function allocateMeta<T extends keyof ProxyMeta>(ctx: ChartRegistry, params: Pro
     return meta;
 }
 
+function addDestroyListener(widget: Widget, listener: () => void) {
+    const previous = widget.destroyListener;
+    widget.destroyListener = () => {
+        listener();
+        previous?.();
+    };
+}
+
 export class ProxyInteractionService {
-    private readonly cleanup = new CleanupRegistry();
+    private readonly localeListeners = new Set<() => void>();
 
     constructor(private readonly ctx: DynamicContext<ChartRegistry>) {}
 
     destroy() {
-        this.cleanup.flush();
+        for (const off of this.localeListeners) off();
+        this.localeListeners.clear();
     }
 
-    private addLocalisation(fn: () => void) {
+    private addLocalisation(widget: Widget, fn: () => void) {
         fn();
-        // FIXME(olegat) The result of `addListener` must be freed when the HTMLElement goes out of scope.
-        this.cleanup.register(this.ctx.eventsHub.on('locale:change', fn));
+        const off = this.ctx.eventsHub.on('locale:change', fn);
+        this.localeListeners.add(off);
+        addDestroyListener(widget, () => {
+            off();
+            this.localeListeners.delete(off);
+        });
     }
 
     createProxyContainer<T extends ProxyContainerType>(
@@ -164,10 +176,7 @@ export class ProxyInteractionService {
         // TODO: Phase 3 "Common Widget Ancestor" - DOMManager should adopt the Widget rather than its element.
         // eslint-disable-next-line aglint/widget-boundary -- DOMManager.addChild() takes a raw element (Phase 3).
         this.ctx.domManager.addChild('canvas-proxy', params.domManagerId, result.getElement(), insert);
-        result.destroyListener = () => {
-            this.ctx.domManager.removeChild('canvas-proxy', params.domManagerId);
-            result.destroyListener = undefined;
-        };
+        addDestroyListener(result, () => this.ctx.domManager.removeChild('canvas-proxy', params.domManagerId));
         result.addClass(...params.classList, 'ag-charts-proxy-container');
         result.setAriaRole(params.role ?? params.type);
 
@@ -177,7 +186,7 @@ export class ProxyInteractionService {
 
         const { ariaLabel } = params;
         if (ariaLabel) {
-            this.addLocalisation(() => {
+            this.addLocalisation(result, () => {
                 result.setAriaLabel(this.ctx.localeManager.t(ariaLabel.id, ariaLabel.params));
             });
         }
@@ -196,7 +205,7 @@ export class ProxyInteractionService {
                 result.setTextContent(params.textContent);
             } else {
                 const { textContent } = params;
-                this.addLocalisation(() => {
+                this.addLocalisation(result, () => {
                     result.setTextContent(this.ctx.localeManager.t(textContent.id, textContent.params));
                 });
             }
@@ -206,7 +215,7 @@ export class ProxyInteractionService {
         if (checkType('slider', meta)) {
             const { params, result } = meta;
             this.initInteract(params, result);
-            this.addLocalisation(() => {
+            this.addLocalisation(result, () => {
                 result.setAriaLabel(this.ctx.localeManager.t(params.ariaLabel.id, params.ariaLabel.params));
             });
             this.setParent(meta.params, meta.result);
@@ -275,10 +284,7 @@ export class ProxyInteractionService {
             // TODO: Phase 3 "Common Widget Ancestor" - DOMManager should adopt the Widget rather than its element.
             // eslint-disable-next-line aglint/widget-boundary -- DOMManager.addChild() takes a raw element (Phase 3).
             this.ctx.domManager.addChild('canvas-proxy', params.domManagerId, element.getElement(), insert);
-            element.destroyListener = () => {
-                this.ctx.domManager.removeChild('canvas-proxy', params.domManagerId);
-                element.destroyListener = undefined;
-            };
+            addDestroyListener(element, () => this.ctx.domManager.removeChild('canvas-proxy', params.domManagerId));
         }
     }
 }

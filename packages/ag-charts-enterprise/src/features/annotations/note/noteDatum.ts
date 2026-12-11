@@ -2,7 +2,7 @@ import { type FillFields, type StrokeFields, defineAnnotationDatum } from '../an
 import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annotationTypes';
 import { type TextualPointDatum, createTextualPointDatum } from '../datum/textualDatum';
 
-export interface NoteBackgroundDatum extends FillFields, StrokeFields {}
+interface NoteBackgroundDatum extends FillFields, StrokeFields {}
 
 export interface NoteDatum extends TextualPointDatum, FillFields, StrokeFields {
     type: AnnotationType.Note;

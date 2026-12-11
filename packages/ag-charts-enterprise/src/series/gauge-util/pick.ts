@@ -15,7 +15,7 @@ type GaugeSeries = {
         nodeData: SeriesNodeDatum[];
         targetData: SeriesNodeDatum[];
     };
-    data?: Parameters<typeof _ModuleSupport.findNodeDatumInArray>[2];
+    data?: NonNullable<Parameters<typeof _ModuleSupport.findNodeDatumInArray>[2]>;
     datumUnion: SelectionLike;
     targetSelection: SelectionLike;
     pickNodeNearestDistantObject(point: Point, items: Iterable<SceneNode>): SeriesNodePickMatch | undefined;

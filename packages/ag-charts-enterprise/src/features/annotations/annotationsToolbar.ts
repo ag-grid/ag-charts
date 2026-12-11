@@ -26,7 +26,7 @@ interface EventMap {
 
 interface AnnotationsToolbarButtonOptions extends _ModuleSupport.ToolbarButtonOptions {
     value: AnnotationsToolbarButtonValue;
-    checkedOverrides?: AgAnnotationsToolbarSwitch['checkedOverrides'];
+    checkedOverrides?: NonNullable<AgAnnotationsToolbarSwitch['checkedOverrides']>;
 }
 
 type AnnotationsToolbarButtonValue =

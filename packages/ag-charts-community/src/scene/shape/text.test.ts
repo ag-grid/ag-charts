@@ -1057,6 +1057,26 @@ describe('Text', () => {
 
     // A number beside RTL text reorders to `5-` in either paragraph direction, so the marks are
     // driven by the text itself; only the paragraph direction is driven by the scene.
+    describe('serialize', () => {
+        it.each([
+            ['plain string', 'Sales', 'Sales'],
+            ['number', 42, '42'],
+            [
+                'rich text',
+                [
+                    { type: 'text', text: 'Sales ', ...SEGMENT_OPTIONS },
+                    { type: 'text', text: 42, ...SEGMENT_OPTIONS },
+                    { type: 'image', url: 'icon.svg', width: 8, height: 8, alt: '!' },
+                ],
+                'Sales 42!',
+            ],
+            ['undefined', undefined, undefined],
+        ] as const)('serialises %s as its plain text', (_name, text, expected) => {
+            const node = Object.assign(new Text(), BASE_OPTIONS, { text: text as any });
+            expect(node.serialize().props).toMatchObject({ text: expected });
+        });
+    });
+
     describe('directional text runs', () => {
         const HEBREW = '\u05DE\u05DB\u05D9\u05E8\u05D5\u05EA';
         const marked = (text: string) => `${LtrEmbedding}${text}${PopDirectionalFormatting}`;

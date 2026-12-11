@@ -21,7 +21,7 @@ import {
     type TextValue,
 } from 'ag-charts-types';
 
-export type GlobalContextlessFormatterParams =
+type GlobalContextlessFormatterParams =
     | Omit<NumberFormatterParams<any, any>, 'context'>
     | Omit<DateFormatterParams<any, any>, 'context'>
     | Omit<CategoryFormatterParams<any, any>, 'context'>;
@@ -76,7 +76,7 @@ export class FormatManager extends Listeners<'format-changed', () => void> {
         specifier: string | Partial<Record<AgTimeIntervalUnit, string>>,
         unit?: AgTimeIntervalUnit,
         style: DateFormatterStyle = 'long',
-        { truncateDate }: { truncateDate?: FormatParams['truncateDate'] } = {}
+        { truncateDate }: Pick<FormatParams, 'truncateDate'> = {}
     ): ((value: any, fractionDigits?: number) => string) | undefined {
         if (isPlainObject(specifier)) {
             if (type !== 'date') {

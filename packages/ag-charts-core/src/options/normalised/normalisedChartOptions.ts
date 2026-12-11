@@ -51,7 +51,7 @@ export type NormalisedForegroundOptions = {
     visible?: boolean;
     fill?: string;
     fillOpacity?: number;
-    image?: AgChartBackground['image'];
+    image?: NonNullable<AgChartBackground['image']>;
     text?: string;
 };
 

@@ -42,7 +42,7 @@ import {
 
 import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
 
-export const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
+const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
     value: required(numericValue),
     text: string,
     shape: or(
@@ -99,7 +99,7 @@ const linearGaugeScaleOptionsDef: OptionsDefs<NonNullable<AgLinearGaugeThemeable
     ...undocumentedDefs({ defaultFill: color }),
 };
 
-export const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOptions> = {
+const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
     direction: union('horizontal', 'vertical'),
     cornerMode: union('container', 'item'),

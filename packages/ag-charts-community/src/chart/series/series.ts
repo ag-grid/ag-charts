@@ -209,7 +209,7 @@ const HOVER_GLOW = { glow: { enabled: true } };
 const HOVERED_IN_PLACE = -1;
 
 /** The hovered item, whose in-place copy is hidden where its highlight-layer copy is drawn smaller. */
-export type InPlaceHide = { datumIndex: DatumIndex };
+type InPlaceHide = { datumIndex: DatumIndex };
 
 export type SeriesNodeDataContext<S = SeriesNodeDatum, L = S> = {
     itemId: string;
@@ -247,7 +247,7 @@ export type MarkerStyleApply<TSeries, TCtx, TDatum extends { style?: unknown }, 
 ) => TDatum['style'];
 
 /** Styles one item the way the draw path does, in the state the series' lookups answer. */
-export type ItemStyleResolver<TItem> = ItemStyleOf<TItem, RestingItemStyle>;
+type ItemStyleResolver<TItem> = ItemStyleOf<TItem, RestingItemStyle>;
 
 function noItemStyle(): undefined {
     return undefined;
@@ -263,7 +263,7 @@ export interface MarkerStylePassOptions<TSeries, TCtx, TDatum extends { style?: 
 }
 
 /** Option keys of a series; the bare `object` stands for unknown options and admits any key. */
-export type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
+type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
 
 export type SeriesDirectionKeysMapping<TOpts extends object> = {
     [key in ChartAxisDirection | FormatterPropertyType]?: SeriesOptionKey<TOpts>[];
