@@ -64,7 +64,6 @@ describe('Enterprise highlight defaults', () => {
         const fallback = getSeriesNodeData<HighlightNodeDatum>(chartInstance, seriesIndex);
         return fallback[datumIndex] ?? fallback[0];
     };
-    };
 
     const runHighlightSnapshot = async (testCase: HighlightTestCase) => {
         chart = deproxy(await createEnterpriseChart(testCase.options));

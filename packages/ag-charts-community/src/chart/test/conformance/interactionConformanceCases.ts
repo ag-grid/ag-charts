@@ -504,7 +504,11 @@ function withGapInNextSeries(options: SeriesConformanceFixtureOptions) {
     if (!Array.isArray(data) || data.length <= FOCUSED_ROW + 1 || yKey == null || series.some((s) => s.data != null)) {
         return options;
     }
-    const withoutValue = (row: object) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== yKey));
+    const withoutValue = (row: object) => {
+        const copy: Record<string, unknown> = { ...row };
+        delete copy[yKey];
+        return copy;
+    };
     return { ...options, data: data.map((row, index) => (index === FOCUSED_ROW ? withoutValue(row) : row)) };
 }
 
