@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import type { Marker } from '../marker/marker';
+import { hoverDatum } from '../test/glowRender';
 import { getSeriesAt, getSeriesSelectionNodes, spyOnPartialResolves } from '../test/seriesAccessors';
 import { XY_DATA } from '../test/shadowFixtures';
 import { createChart, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
@@ -119,6 +120,28 @@ describe('marker item styler derived style keys', () => {
         const received: object[] = [];
         const [, styled] = await markers(type, {}, { tooltip: tooltipRenderer(received) });
         expect(tooltipParams(1, received)).toMatchObject({ stroke: 'red', strokeWidth: styled.strokeWidth });
+    });
+
+    it('scatter: the tooltip of a hovered item reads the series styler in the highlight state it is drawn in', async () => {
+        const received: object[] = [];
+        chart = await createChart({
+            data: XY_DATA,
+            animation: { enabled: false },
+            series: [
+                {
+                    type: 'scatter',
+                    xKey: 'x',
+                    yKey: 'y',
+                    fill: 'blue',
+                    styler: ({ highlightState }) => (highlightState === 'none' ? { fill: 'red' } : {}),
+                    tooltip: tooltipRenderer(received),
+                },
+            ],
+        });
+        expect(tooltipParams(1, received)).toMatchObject({ fill: 'red' });
+
+        await hoverDatum(chart, 0, 1);
+        expect(tooltipParams(1, received)).toMatchObject({ fill: 'blue' });
     });
 
     it.each(SERIES_TYPES)('%s: a stroke from an item styler keeps the marker strokeWidth option', async (type) => {

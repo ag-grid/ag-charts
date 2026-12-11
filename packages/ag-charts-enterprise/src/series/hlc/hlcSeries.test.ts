@@ -457,7 +457,10 @@ describe('HlcSeries', () => {
                     close: { stroke: 'purple', strokeWidth: 4, marker: { fill: 'purple' } },
                 },
             }));
-            const series = await renderSeries(withSeries({ styler, item: { close: { marker: { enabled: true } } } }));
+            // No tooltip: it styles the hovered item before the redraw clears every callback result.
+            const series = await renderSeries(
+                withSeries({ styler, item: { close: { marker: { enabled: true } } }, tooltip: { enabled: false } })
+            );
             expect(styler.mock.calls[0]).toMatchSnapshot();
             await compare();
             const stateOf = ([params]: [AgHlcSeriesStylerParams<Datum, unknown>]) => params.highlightState;

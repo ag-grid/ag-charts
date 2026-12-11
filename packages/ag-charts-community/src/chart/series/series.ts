@@ -2609,12 +2609,18 @@ export abstract class Series<
         params: object,
         datumStyle?: PlainObject
     ): MarkerLayerStyle {
+        // The states the render pass styles this item in, so both read the same state styles and styler results.
+        const highlightState = this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const layered = view.itemLayered(
             datumIndex,
             isHighlight,
-            undefined,
+            highlightState,
             selectionState,
             candidateState,
             undefined,
@@ -2622,11 +2628,6 @@ export abstract class Series<
         );
         const { itemStyler } = marker;
         if (itemStyler == null) return view.finish(layered);
-        const highlightState = this.getHighlightState(
-            this.ctx.highlightManager?.getActiveHighlight(),
-            isHighlight,
-            datumIndex
-        );
         const result = this.cachedCallWithContext(itemStyler, {
             seriesId: this.id,
             ...layered,
@@ -2644,7 +2645,7 @@ export abstract class Series<
             layered,
             datumIndex,
             isHighlight,
-            undefined,
+            highlightState,
             selectionState,
             candidateState,
             datumStyle
