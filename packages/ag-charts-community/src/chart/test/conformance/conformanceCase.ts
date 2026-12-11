@@ -81,16 +81,18 @@ export function sceneSampler(chart: AgChartInstance<any>): () => SceneGeometrySa
 }
 
 /**
- * The drawn paths whose cached bounding box differs from their drawn outline by more than 1px on any side. Hit-testing,
- * tooltips, culling and shadows read that box, so one that misses drawn area or outlives a resize is a defect.
+ * Compares each drawn path's cached bounding box with its drawn outline, listing the paths that differ by more than 1px
+ * on any side. Hit-testing, tooltips, culling and shadows read that box, so one that misses drawn area is a defect.
  */
-export function pathsWithStaleBounds(chart: AgChartInstance<any>): string[] {
+export function comparePathBounds(chart: AgChartInstance<any>): { compared: number; stale: string[] } {
     const stale: string[] = [];
+    let compared = 0;
     createSceneGeometrySampler(chart, {
         includeChrome: true,
         drawnOnly: true,
         pathOutline: true,
         onPathOutline: (key, cached, outline) => {
+            compared++;
             const sides = [
                 outline.x - cached.x,
                 outline.y - cached.y,
@@ -100,7 +102,7 @@ export function pathsWithStaleBounds(chart: AgChartInstance<any>): string[] {
             if (sides.some((side) => Math.abs(side) > 1)) stale.push(key);
         },
     })();
-    return stale;
+    return { compared, stale };
 }
 
 /** The geometry of every node, without the node keys, in a fixed order: two scenes that differ only in order match. */
