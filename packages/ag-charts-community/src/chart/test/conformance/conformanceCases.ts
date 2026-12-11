@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import type { AgChartInstance } from 'ag-charts-types';
+
 import { getActiveHighlight, getFocusedDatumCanvasPoint } from '../seriesAccessors';
 import { compareImageSnapshot, deproxy, getCursor, isTooltipVisible } from '../utils';
 import {
@@ -10,7 +12,12 @@ import {
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
-import type { ConformanceLegendKind, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
+import type { ConformanceDriver } from './conformanceDriver';
+import type {
+    ConformanceLegendKind,
+    SeriesConformanceFixture,
+    SeriesConformanceFixtureOptions,
+} from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
@@ -95,10 +102,37 @@ function legendDataKind(chart: Parameters<typeof deproxy>[0]): ConformanceLegend
 
 const CAPABILITIES_MATCH_NAME = 'fixture capabilities match the chart';
 
+const STAGE_CONNECTORS_REORDERED =
+    'toggling a stage off and on draws the same connectors with the same pixels, but in a different node order';
+
+/** Series types whose legend toggle does not restore the scene exactly; fixing one fails its entry here. */
+const LEGEND_TOGGLE_NOT_RESTORED: Record<string, string> = {
+    'cone-funnel': STAGE_CONNECTORS_REORDERED,
+    funnel: STAGE_CONNECTORS_REORDERED,
+};
+
+/** Clicks the first legend item, which must toggle it unless the legend is static, and toggles it back. */
+async function expectLegendClickMatches(
+    fixture: SeriesConformanceFixture,
+    chart: AgChartInstance<any>,
+    drive: ConformanceDriver
+) {
+    const { legend } = fixture.capabilities;
+    const toggles = legend === 'series' || legend === 'item';
+    if (!toggles && legend !== 'static') return;
+    if (fixture.kind === 'chart') await chart.updateDelta({ legend: { enabled: true } });
+    await drive.settle();
+    const before = JSON.stringify(chart.getState().legend);
+    await drive.clickLegendItem(0);
+    expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(toggles);
+    if (toggles) await drive.clickLegendItem(0);
+    await drive.leave();
+}
+
 /**
  * Guards the fixture: cases gate on its declared capabilities, so a wrong one would skip coverage without failing. The
- * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only. The chart
- * is restored afterwards, except for a click action, which `CLICK_ACTION_MATCHES` checks on a chart of its own.
+ * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only. Parts
+ * that leave the chart changed run in `CAPABILITIES_MATCH_UNRESTORED` instead.
  */
 const CAPABILITIES_MATCH: SharedConformanceCase = {
     name: CAPABILITIES_MATCH_NAME,
@@ -131,29 +165,34 @@ const CAPABILITIES_MATCH: SharedConformanceCase = {
         await drive.leave();
         await drive.tabOut();
 
-        const toggles = legend === 'series' || legend === 'item';
-        if (toggles || legend === 'static') {
-            if (fixture.kind === 'chart') await chart.updateDelta({ legend: { enabled: true } });
-            await drive.settle();
-            const before = JSON.stringify(chart.getState().legend);
-            await drive.clickLegendItem(0);
-            expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(
-                toggles
-            );
-            if (toggles) await drive.clickLegendItem(0);
-            await drive.leave();
+        if (!(fixture.seriesType in LEGEND_TOGGLE_NOT_RESTORED)) {
+            await expectLegendClickMatches(fixture, chart, drive);
             await chart.update(options());
         }
     },
 };
 
-/** The click half of `CAPABILITIES_MATCH` for a series whose datum click changes the chart, which is not restored. */
-const CLICK_ACTION_MATCHES: FreshConformanceCase = {
+type UnrestoredPart = 'click action' | 'legend toggle';
+
+/** The parts of `CAPABILITIES_MATCH` that leave the chart changed: a datum click action and a non-restoring toggle. */
+const CAPABILITIES_MATCH_UNRESTORED: FreshConformanceCase<UnrestoredPart> = {
     name: CAPABILITIES_MATCH_NAME,
-    each: ({ capabilities }) => (capabilities.clickAction ? { 'click action': undefined } : {}),
-    run: async ({ fixture, create, driver }) => {
+    each: ({ capabilities, seriesType }) => {
+        const rows: Partial<Record<UnrestoredPart, UnrestoredPart>> = {};
+        if (capabilities.clickAction) rows['click action'] = 'click action';
+        if (seriesType in LEGEND_TOGGLE_NOT_RESTORED) rows['legend toggle'] = 'legend toggle';
+        return rows as Record<string, UnrestoredPart>;
+    },
+    run: async ({ fixture, create, update, driver }, part) => {
         const chart = await create(fixture.options);
         const drive = driver(chart);
+        if (part === 'legend toggle') {
+            const keys = [...sceneSampler(chart)().keys()];
+            await expectLegendClickMatches(fixture, chart, drive);
+            await update(chart, fixture.options);
+            expect([...sceneSampler(chart)().keys()], LEGEND_TOGGLE_NOT_RESTORED[fixture.seriesType]).not.toEqual(keys);
+            return;
+        }
         await drive.tabIn();
         const [x, y] = getFocusedDatumCanvasPoint(chart);
         await drive.hover(x, y);
@@ -198,7 +237,7 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
-    CLICK_ACTION_MATCHES,
+    CAPABILITIES_MATCH_UNRESTORED,
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
