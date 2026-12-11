@@ -1,10 +1,10 @@
 import { expect } from 'vitest';
 
 import { expectWarningsCalls } from '../../../util/test/mockConsole';
-import { type SceneTextBox, getSceneTextBoxes } from '../sceneTextBoxes';
+import { type SceneTextBox, countSceneTexts, walkSceneText } from '../sceneTextBoxes';
 import { type ChartOrProxy, type SceneGeometrySample, expectSceneSamplesMatch } from '../utils';
 import { type SharedConformanceCase, sceneSampler } from './conformanceCase';
-import { KNOWN_TEXT_OVERFLOWS, textOverflowReason } from './conformanceTextOverflows';
+import { KNOWN_TEXT_OVERFLOWS, textOverflowKey, textOverflowReason } from './conformanceTextOverflows';
 
 const SWEEP_SIZES = [
     { width: 300, height: 200 },
@@ -14,13 +14,32 @@ const SWEEP_SIZES = [
 
 type SweepSize = (typeof SWEEP_SIZES)[number];
 
-/** Warnings that a fixture's own options rightly raise when the chart is this small; any other warning fails the case. */
-const EXPECTED_SMALL_SIZE_WARNINGS = [
-    /the configured interval results in more than 1 item per pixel/,
+const sizeName = ({ width, height }: SweepSize) => `${width}x${height}`;
+
+/**
+ * Warnings a fixture's own options rightly raise at a sweep size, by series type and size; any other warning fails the
+ * case. Errors need no check here: the mock console fails every test that logs one.
+ */
+const EXPECTED_WARNINGS: Record<string, Record<string, RegExp[]>> = {
+    // The fixture sets an x axis interval step, which is finer than a pixel at this width.
+    histogram: {
+        '80x60': [/^AG Charts - the configured interval results in more than 1 item per pixel/],
+    },
     // Chord leaves the series out, and says so, when the chart has no room for it.
-    /There was insufficient space to display the Chord Series/,
-];
-const ANY_EXPECTED_SMALL_SIZE_WARNING = new RegExp(EXPECTED_SMALL_SIZE_WARNINGS.map(({ source }) => source).join('|'));
+    chord: {
+        '150x100': [/^AG Charts - There was insufficient space to display the Chord Series/],
+    },
+};
+
+function expectOnlyExpectedWarnings(seriesType: string, sizeKey: string) {
+    const expected = EXPECTED_WARNINGS[seriesType]?.[sizeKey] ?? [];
+    // `(?!)` matches nothing, so with no expected warning every warning fails.
+    const anyExpected = new RegExp(expected.length === 0 ? '(?!)' : expected.map(({ source }) => source).join('|'));
+    expectWarningsCalls().not.toContainEqual(expect.objectContaining({ 0: expect.not.stringMatching(anyExpected) }));
+}
+
+/** The map fixtures have no axes, legend, captions or labels, so they draw no text on the canvas. */
+const DRAWS_NO_TEXT = new Set(['map-line', 'map-line-background', 'map-marker', 'map-shape', 'map-shape-background']);
 
 /** Text measurement rounds to whole device pixels at most, so allow half a pixel either way. */
 const TEXT_EDGE_TOLERANCE = 0.5;
@@ -42,42 +61,69 @@ function describeBox({ text, owner, bbox: { x, y, width, height } }: SceneTextBo
     return `${owner} ${JSON.stringify(text)} past ${past}, at x ${span(x, width)}, y ${span(y, height)}`;
 }
 
-function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>, size: SweepSize) {
-    const sizeName = `${size.width}x${size.height}`;
-    const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName] ?? {};
-    const outside = getSceneTextBoxes(chart)
-        .map((box) => ({ box, past: edgesCrossed(box, size) }))
-        .filter(({ past }) => past !== '');
+/** The walk must account for every text node in the scene, drawn or not, so that none escapes the check. */
+function drawnTextBoxes(chart: ChartOrProxy<any>) {
+    const { boxes, skipped } = walkSceneText(chart);
+    const accounted = boxes.length + Object.values(skipped).reduce((sum, n) => sum + n, 0);
+    expect(accounted, 'text nodes the walk accounts for').toBe(countSceneTexts(chart));
+    return boxes;
+}
 
-    const unexpected = outside
-        .filter(({ box, past }) => known[box.text]?.past !== past)
-        .map(({ box, past }) => describeBox(box, past));
-    const fixed = Object.keys(known)
-        .filter((text) => !outside.some((o) => o.box.text === text && o.past === known[text].past))
-        .map((text) => {
-            const { past, defect } = known[text];
-            return `${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
+function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>, size: SweepSize) {
+    const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName(size)] ?? {};
+    const remaining = new Map(Object.keys(known).map((text) => [text, known[text].count ?? 1]));
+    const unexpected: string[] = [];
+
+    for (const box of drawnTextBoxes(chart)) {
+        const past = edgesCrossed(box, size);
+        if (past === '') continue;
+        const match = Object.keys(known).find((text) => {
+            const entry = known[text];
+            return (
+                textOverflowKey(text) === textOverflowKey(box.text) &&
+                entry.owner === box.owner &&
+                entry.past === past &&
+                remaining.get(text)! > 0
+            );
+        });
+        if (match == null) {
+            unexpected.push(describeBox(box, past));
+        } else {
+            remaining.set(match, remaining.get(match)! - 1);
+        }
+    }
+
+    const fixed = [...remaining]
+        .filter(([, count]) => count > 0)
+        .map(([text, count]) => {
+            const { owner, past, defect } = known[text];
+            return `${count} × ${owner} ${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
         });
 
-    expect(unexpected, `text outside the ${sizeName} chart`).toEqual([]);
-    expect(fixed, `known overflows no longer outside the ${sizeName} chart`).toEqual([]);
+    expect(unexpected, `text outside the ${sizeName(size)} chart`).toEqual([]);
+    expect(fixed, `known overflows no longer outside the ${sizeName(size)} chart`).toEqual([]);
 }
 
 /**
- * Shrinks the chart through the sweep sizes and grows it back. Nothing may throw or warn, no text may leave the chart
- * beyond the known overflows, and each size must lay out the same on the way up as on the way down. The chart ends at
- * its original size.
+ * Shrinks the chart through 300×200, 150×100 and 80×60, grows it back to 150×100 and 300×200, then restores its own
+ * size. At every step nothing may throw or log beyond the expected warnings, and no canvas text may leave the chart
+ * beyond the known overflows. 150×100 and 300×200 must lay out the same on the way up as on the way down, and the
+ * restored chart the same as before the sweep. Text in the DOM (overlays, toolbar, tooltips) is not checked.
  */
 export const C12_SIZE_SWEEP: SharedConformanceCase = {
-    name: 'C12 size sweep: no throw, layout settles, text stays inside the chart',
+    name: 'C12 size sweep: no throw, text inside the chart, 150x100 and 300x200 lay out the same growing as shrinking',
     run: async ({ fixture, chart, driver, options }) => {
+        const { seriesType } = fixture;
         const sample = sceneSampler(chart);
-        const shrinking = new Map<SweepSize, SceneGeometrySample>();
+        const before = sample();
+        expect(drawnTextBoxes(chart).length > 0, 'draws text at the fixture size').toBe(!DRAWS_NO_TEXT.has(seriesType));
 
+        const shrinking = new Map<SweepSize, SceneGeometrySample>();
         const resizeTo = async (size: SweepSize) => {
             await chart.updateDelta(size);
             await driver.settle();
-            expectOnlyKnownTextOutside(fixture.seriesType, chart, size);
+            expectOnlyExpectedWarnings(seriesType, sizeName(size));
+            expectOnlyKnownTextOutside(seriesType, chart, size);
         };
 
         try {
@@ -94,9 +140,7 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             await chart.updateDelta({ width, height });
             await driver.settle();
         }
-
-        expectWarningsCalls().not.toContainEqual(
-            expect.objectContaining({ 0: expect.not.stringMatching(ANY_EXPECTED_SMALL_SIZE_WARNING) })
-        );
+        expectOnlyExpectedWarnings(seriesType, 'restored');
+        expectSceneSamplesMatch(sample(), before);
     },
 };

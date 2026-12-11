@@ -1,4 +1,9 @@
-/** Known text overflow defects found by the size sweep, each with the ticket or review finding that tracks it. */
+import type { SceneTextOwner } from '../sceneTextBoxes';
+
+/**
+ * Known text overflow defects found by the size sweep, each with the ticket that tracks it, or the finding id (F-n)
+ * under which it is collated for review with Product before any ticket is raised.
+ */
 const DEFECTS = {
     bottomAxisTitle: 'AG-19807: the bottom axis title is drawn below the chart',
     bottomAxisTitleWrapped:
@@ -15,132 +20,143 @@ const DEFECTS = {
 
 export type TextOverflowDefect = keyof typeof DEFECTS;
 
-/** A known overflow: the chart edges the text crosses, space-separated in the order left, top, right, bottom. */
+/**
+ * A known overflow: what drew the text, the chart edges it crosses (space-separated, in the order left, top, right,
+ * bottom), and how many such texts there are (one unless given).
+ */
 export interface KnownTextOverflow {
+    owner: SceneTextOwner;
     past: string;
     defect: TextOverflowDefect;
+    count?: number;
 }
 
-/** The reason and ticket for a known overflow, for the case's failure message. */
+/** The reason and ticket or finding for a known overflow, for the case's failure message. */
 export function textOverflowReason(defect: TextOverflowDefect) {
     return DEFECTS[defect];
 }
 
+/** The table key for a drawn text: wrapping turns spaces into line breaks, so whitespace is ignored. */
+export function textOverflowKey(text: string) {
+    return text.replaceAll(/\s+/g, '');
+}
+
 /**
- * Every text the size sweep finds outside the chart today, by series type, then size, then text. The case fails when the
- * texts outside the chart, or the edges they cross, differ from this list either way, so a new overflow, or a fixed one,
- * shows in the diff.
+ * Every text the size sweep finds outside the chart today, by series type, then size, then the text as written in the
+ * options (a wrapped text matches it, see {@link textOverflowKey}). The case fails when the texts outside the chart, what
+ * drew them, the edges they cross or how many there are differ from this list either way, so a new overflow, or a
+ * fixed one, shows in the diff.
  */
 export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, KnownTextOverflow>>> = {
     area: {
-        '150x100': { 'Total visitors': { past: 'bottom', defect: 'leftAxisTitle' } },
+        '150x100': { 'Total visitors': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' } },
         '80x60': {
-            'Total visitors': { past: 'bottom', defect: 'leftAxisTitle' },
-            '2006': { past: 'bottom', defect: 'bottomTickLabels' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            'Total visitors': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            '2006': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     bar: {
-        '150x100': { '£/week': { past: 'bottom', defect: 'bottomAxisTitle' } },
+        '150x100': { '£/week': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' } },
         '80x60': {
-            '£/wee\nk': { past: 'bottom', defect: 'bottomAxisTitleWrapped' },
-            '0': { past: 'bottom', defect: 'bottomTickLabels' },
-            '1000': { past: 'bottom', defect: 'bottomTickLabels' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            '£/week': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '1000': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     bubble: {
-        '150x100': { Longitude: { past: 'bottom', defect: 'bottomAxisTitle' } },
+        '150x100': { Longitude: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' } },
         '80x60': {
-            'Lo\nng\nitu\nde': { past: 'bottom', defect: 'bottomAxisTitleWrapped' },
-            Latitude: { past: 'bottom', defect: 'leftAxisTitle' },
-            '-180': { past: 'bottom', defect: 'bottomTickLabels' },
-            '180': { past: 'bottom', defect: 'bottomTickLabels' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            Longitude: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            Latitude: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            '-180': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '180': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     donut: {
-        '80x60': { 'Sou…': { past: 'bottom', defect: 'footnote' } },
+        '80x60': { 'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' } },
     },
     histogram: {
         '150x100': {
-            'Engine Size\n(Cubic\ninches)': { past: 'bottom', defect: 'bottomAxisTitle' },
-            Frequency: { past: 'bottom', defect: 'leftAxisTitle' },
-            '0': { past: 'bottom', defect: 'bottomTickLabels' },
-            '120': { past: 'bottom', defect: 'bottomTickLabels' },
-            '240': { past: 'bottom', defect: 'bottomTickLabels' },
-            '360': { past: 'bottom', defect: 'bottomTickLabels' },
+            'Engine Size (Cubic inches)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
+            Frequency: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '120': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '240': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '360': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
         },
         '80x60': {
-            'En\ngi\nne\nSi\nze\n(C\nub\nic i\nnc\nhe\ns)': { past: 'bottom', defect: 'bottomAxisTitleWrapped' },
-            Frequency: { past: 'bottom', defect: 'leftAxisTitle' },
-            '0': { past: 'bottom', defect: 'bottomTickLabels' },
-            '400': { past: 'bottom', defect: 'bottomTickLabels' },
-            'USA…': { past: 'bottom', defect: 'footnote' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            'Engine Size (Cubic inches)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            Frequency: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '400': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            'USA…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     line: {
-        '300x200': { 'Pri\nce\nin\npe\nnc\ne': { past: 'left', defect: 'leftAxisTitleWrap' } },
+        '300x200': { 'Price in pence': { owner: 'axis', past: 'left', defect: 'leftAxisTitleWrap' } },
         '150x100': {
-            Date: { past: 'bottom', defect: 'bottomAxisTitle' },
-            'Price in pence': { past: 'bottom', defect: 'leftAxisTitle' },
+            Date: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
+            'Price in pence': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
         },
         '80x60': {
-            'D\nat\ne': { past: 'bottom', defect: 'bottomAxisTitleWrapped' },
-            'Price in pence': { past: 'bottom', defect: 'leftAxisTitle' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            Date: { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            'Price in pence': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     pie: {
-        '80x60': { 'Sou…': { past: 'bottom', defect: 'footnote' } },
+        '80x60': { 'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' } },
     },
     scatter: {
-        '300x200': { 'He\nigh\nt (i\nnc\nhe\ns)': { past: 'left', defect: 'leftAxisTitleWrap' } },
+        '300x200': { 'Height (inches)': { owner: 'axis', past: 'left', defect: 'leftAxisTitleWrap' } },
         '150x100': {
-            'Weight\n(pounds)': { past: 'bottom', defect: 'bottomAxisTitle' },
-            'Height (inches)': { past: 'bottom', defect: 'leftAxisTitle' },
+            'Weight (pounds)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitle' },
+            'Height (inches)': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
         },
         '80x60': {
-            'W\nei\ngh\nt (\npo\nun\nds\n)': { past: 'bottom', defect: 'bottomAxisTitleWrapped' },
-            'Height (inches)': { past: 'bottom', defect: 'leftAxisTitle' },
-            '100': { past: 'bottom', defect: 'bottomTickLabels' },
-            '300': { past: 'bottom', defect: 'bottomTickLabels' },
-            'Sou…': { past: 'bottom', defect: 'footnote' },
+            'Weight (pounds)': { owner: 'axis', past: 'bottom', defect: 'bottomAxisTitleWrapped' },
+            'Height (inches)': { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
+            '100': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '300': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            'Sou…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
         },
     },
     'linear-gauge': {
         '80x60': {
-            '0': { past: 'left', defect: 'gaugeScaleLabels' },
-            '70': { past: 'left', defect: 'gaugeScaleLabels' },
+            '0': { owner: 'series', past: 'left', defect: 'gaugeScaleLabels' },
+            '70': { owner: 'series', past: 'left', defect: 'gaugeScaleLabels' },
         },
     },
     nightingale: {
-        '80x60': { Q1: { past: 'top', defect: 'polarAngleLabel' } },
+        '80x60': { Q1: { owner: 'axis', past: 'top', defect: 'polarAngleLabel' } },
     },
     'radar-area': {
-        '80x60': { Q1: { past: 'top', defect: 'polarAngleLabel' } },
+        '80x60': { Q1: { owner: 'axis', past: 'top', defect: 'polarAngleLabel' } },
     },
     'radar-line': {
-        '80x60': { Q1: { past: 'top', defect: 'polarAngleLabel' } },
+        '80x60': { Q1: { owner: 'axis', past: 'top', defect: 'polarAngleLabel' } },
     },
     'radial-column': {
-        '80x60': { Q1: { past: 'top', defect: 'polarAngleLabel' } },
+        '80x60': { Q1: { owner: 'axis', past: 'top', defect: 'polarAngleLabel' } },
     },
     sankey: {
-        '150x100': { 'N. Am…': { past: 'bottom', defect: 'sankeyNodeLabel' } },
+        '150x100': { 'N. Am…': { owner: 'series', past: 'bottom', defect: 'sankeyNodeLabel' } },
     },
     sunburst: {
         '80x60': {
-            'Are…': { past: 'bottom', defect: 'footnote' },
-            '0': { past: 'bottom', defect: 'gradientLegendLabels' },
+            'Are…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
+            '0': { owner: 'legend', past: 'bottom', defect: 'gradientLegendLabels' },
         },
     },
     treemap: {
         '80x60': {
-            'Are…': { past: 'bottom', defect: 'footnote' },
-            '0': { past: 'bottom', defect: 'gradientLegendLabels' },
-            '5': { past: 'bottom', defect: 'gradientLegendLabels' },
+            'Are…': { owner: 'caption', past: 'bottom', defect: 'footnote' },
+            '0': { owner: 'legend', past: 'bottom', defect: 'gradientLegendLabels' },
+            '5': { owner: 'legend', past: 'bottom', defect: 'gradientLegendLabels' },
         },
     },
 };
