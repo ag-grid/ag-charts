@@ -491,12 +491,29 @@ const SWATCH_MISMATCH_FINDINGS: Record<string, string> = {
     'cone-funnel': 'F-14',
 };
 
+// Keyboard focus enters on the first datum, and ArrowRight takes it to the datum of this data row.
+const FOCUSED_ROW = 1;
+
+/**
+ * Drops the second series' value in the focused row, so that hiding the first series leaves focus on an index the next
+ * series has no datum at.
+ */
+function withGapInNextSeries(options: SeriesConformanceFixtureOptions) {
+    const { data, series = [] } = options as { data?: object[]; series?: Array<{ yKey?: string; data?: unknown }> };
+    const yKey = series[1]?.yKey;
+    if (!Array.isArray(data) || data.length <= FOCUSED_ROW + 1 || yKey == null || series.some((s) => s.data != null)) {
+        return options;
+    }
+    const withoutValue = (row: object) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== yKey));
+    return { ...options, data: data.map((row, index) => (index === FOCUSED_ROW ? withoutValue(row) : row)) };
+}
+
 const C7_LEGEND_TOGGLE: FreshConformanceCase = {
     name: 'C7 a legend toggle hides the item from the tooltip, picking and focus, and toggling back restores the chart',
     // A static legend shows its items and their swatches, but they do not toggle.
     applies: ({ capabilities }) => ['series', 'item', 'static'].includes(capabilities.legend),
     run: async ({ fixture, canvas, create, driver: driverFor }: FreshCaseContext) => {
-        const chart = await create(withLegend(fixture.options, { tooltip: { mode: 'shared' } }));
+        const chart = await create(withLegend(withGapInNextSeries(fixture.options), { tooltip: { mode: 'shared' } }));
         const driver = driverFor(chart);
         const items = legendItems(chart);
         expect(items.length).toBeGreaterThan(0);
