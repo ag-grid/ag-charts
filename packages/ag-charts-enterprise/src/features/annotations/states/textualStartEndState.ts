@@ -4,12 +4,11 @@ import type { AnnotationOptionsColorPickerType, DataPoint } from '../annotationT
 import type { AnnotationsStateMachineContext } from '../annotationsSuperTypes';
 import type { TextualStartEndDatum } from '../datum/textualDatum';
 import type { TextualStartEndScene } from '../scenes/textualStartEndScene';
-import { maybeWrapText } from '../text/util';
 import { applyAnnotationOptions } from '../utils/datum';
 import { resizeFont, setColor } from '../utils/styles';
 import { isTextType } from '../utils/types';
 import type { AnnotationStateEvents } from './stateTypes';
-import { guardCancelAndExit, guardSaveAndExit, hasTypedText } from './textualStateUtils';
+import { createTextSaveActions, guardCancelAndExit, guardSaveAndExit } from './textualStateUtils';
 
 const INHERITED_PROPERTIES = ['datum', 'node'] as const;
 
@@ -150,31 +149,7 @@ export abstract class TextualStartEndStateMachine<
             ctx.delete();
         };
 
-        /** Returns whether the annotation was kept, which it is not when its text is empty. */
-        const actionSave = ({ textInputValue, bbox }: { textInputValue?: string; bbox?: BBox }) => {
-            const { datum } = this;
-            if (bbox != null && textInputValue != null && textInputValue.length > 0) {
-                if (!isTextType(datum)) {
-                    return false;
-                }
-
-                const wrappedText = maybeWrapText(datum, textInputValue, bbox.width);
-                datum.text = wrappedText;
-
-                ctx.update();
-                ctx.recordAction(`Create ${datum.type} annotation`);
-                return true;
-            }
-            ctx.delete();
-            return false;
-        };
-
-        // Opens the dialog on the annotation being created. With nothing typed yet it is kept as a draft, which the
-        // dialog deletes when it closes still empty.
-        const actionSettings = ({ sourceEvent, ...saved }: AnnotationStateEvents['toolbarPressSettings']) => {
-            const draft = !hasTypedText(saved);
-            if (draft || actionSave(saved)) ctx.showSettingsAfterEdit(sourceEvent, draft);
-        };
+        const { save: actionSave, saveAndOpenSettings: actionSettings } = createTextSaveActions(ctx, () => this.datum);
 
         super('start', {
             start: {
