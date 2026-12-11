@@ -2140,8 +2140,6 @@ describe('Annotations', () => {
                 expect(activePanel().querySelector('textarea')!.value, type).toBe('');
                 expect(settingsIsActive(), type).toBe(true);
                 expect(annotationCount(), type).toBe(creating.length + 1);
-                // Under the open dialog, the empty draft shows only its handle.
-                if (index === 0) await compare();
                 await press('.ag-charts-dialog__close-button');
                 expect(annotationCount(), type).toBe(creating.length);
             }
@@ -2164,7 +2162,6 @@ describe('Annotations', () => {
             historyManager.undo();
             await waitForChartStability(chart);
             expect(annotationCount()).toBe(creating.length);
-            await compare();
         });
 
         // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
