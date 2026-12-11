@@ -56,10 +56,7 @@ export interface StyleViewSource<TStyle extends PlainObject> {
         applyStyler: boolean,
         dependents: PlainObject | undefined
     ) => TStyle;
-    /**
-     * The highlight style in a highlight state, for a series with states of its own; the highlight state a view takes is
-     * then one of those. Otherwise the `highlight` option's buckets for a `HighlightState`.
-     */
+    /** The highlight style by state, for a series with highlight states of its own; else the `highlight` option's. */
     readonly highlightStyle?: (highlightState: number) => PlainObject | undefined;
     /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
