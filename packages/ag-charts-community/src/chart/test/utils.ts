@@ -1659,7 +1659,8 @@ export function spyOnAnimationManager() {
  * nodes by each series' `applyFn`, so {@link createSceneGeometrySampler} reads the live per-frame
  * values directly.
  */
-function createAnimationFrames() {
+/** `runToEndFrameMs` is the frame interval `runToEnd` steps by; a test that reads only the settled frame can step coarsely. */
+function createAnimationFrames({ runToEndFrameMs = 16 }: { runToEndFrameMs?: number } = {}) {
     const mocks: { mockRestore: () => void }[] = [];
     const rafCbs: Map<number, (time: number) => Promise<void> | void> = new Map();
     let nextRafId = 1;
@@ -1729,7 +1730,7 @@ function createAnimationFrames() {
         await settle(chartOrProxy);
         let i = 0;
         while (rafCbs.size > 0 && i < maxFrames) {
-            await fireFrame(16);
+            await fireFrame(runToEndFrameMs);
             i++;
         }
     };
@@ -1870,8 +1871,8 @@ export function spyOnAnimationFrames() {
 }
 
 /** {@link spyOnAnimationFrames} for the current test only, for a test that cannot declare it at `describe` scope. */
-export function spyOnAnimationFramesInTest() {
-    const { install, restore, frames } = createAnimationFrames();
+export function spyOnAnimationFramesInTest(options?: Parameters<typeof createAnimationFrames>[0]) {
+    const { install, restore, frames } = createAnimationFrames(options);
     install();
     onTestFinished(restore);
     return frames;

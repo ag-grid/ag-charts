@@ -264,7 +264,8 @@ const C15_ANIMATION_END_STATE: FreshConformanceCase = {
     name: 'C15 animation settles at the static render after initial load, update and remove',
     applies: (fixture) => hasDatasets(fixture) && fixture.alternativeChanges !== 'nothing',
     run: async ({ fixture, canvas, create }) => {
-        const frames = spyOnAnimationFramesInTest();
+        // Only the settled frames are compared, so coarse frames reach the same end state in fewer renders.
+        const frames = spyOnAnimationFramesInTest({ runToEndFrameMs: 250 });
         const prepare = (options: SeriesConformanceFixtureOptions) =>
             prepareTestOptions({ ...(withUniqueTotalLabels(withinAnimatableLimit(options)) as AgChartOptions) });
         const updated = isKnownFailure('C15 update', fixture) ? fixture.options : fixture.alternative;
