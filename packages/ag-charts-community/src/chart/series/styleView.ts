@@ -60,6 +60,8 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly highlightStyle?: (highlightState: number) => PlainObject | undefined;
     /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
+    /** Whether {@link merge} takes each key's first defined value whole, never merging nested objects. */
+    readonly flatMerge?: boolean;
     /** Nested styles that take each listed key from the style around them when they have none. */
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
     /** The params of the series `styler`, for a series that has one. */
@@ -265,6 +267,41 @@ export class StyleView<TStyle extends PlainObject> {
         datumStyle?: PlainObject
     ): TStyle {
         const key = this.stateKey(highlightState, selectionState, candidateState);
+        const stateStyle = this.stateStyle(key, highlightState, selectionState, candidateState);
+        if (datumStyle != null && dependents == null) {
+            const spliced = this.spliceDatumStyle(highlightState, selectionState, candidateState, datumStyle, true);
+            if (spliced !== undefined) return spliced;
+        }
+        let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
+        if (ownStyle === undefined) {
+            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, true, dependents);
+            if (dependents == null) this.ownStyles[key] = ownStyle;
+        }
+        return this.merge(stateStyle, datumStyle, ownStyle);
+    }
+
+    /**
+     * As {@link layer} with a `datumStyle`, but the state's shared {@link layered} style, which callers must not modify,
+     * where no datum value changes it.
+     */
+    datumLayered(
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle: PlainObject
+    ): TStyle {
+        return (
+            this.spliceDatumStyle(highlightState, selectionState, candidateState, datumStyle, false) ??
+            this.layer(highlightState, selectionState, candidateState, undefined, datumStyle)
+        );
+    }
+
+    private stateStyle(
+        key: number,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): PlainObject {
         let stateStyle = this.stateStyles[key];
         if (stateStyle === undefined) {
             const { options, highlightStyle } = this.source;
@@ -278,45 +315,37 @@ export class StyleView<TStyle extends PlainObject> {
             );
             this.stateStyles[key] = stateStyle;
         }
-        let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
-        if (ownStyle === undefined) {
-            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, true, dependents);
-            if (dependents == null) this.ownStyles[key] = ownStyle;
-        }
-        if (datumStyle != null && dependents == null && this.source.merge == null) {
-            const spliced = this.spliceDatumStyle(
-                highlightState,
-                selectionState,
-                candidateState,
-                stateStyle,
-                datumStyle
-            );
-            if (spliced !== undefined) return spliced;
-        }
-        return this.merge(stateStyle, datumStyle, ownStyle);
+        return stateStyle;
     }
 
     /**
-     * The merge of `stateStyle` over `datumStyle` over the series' own style, as a copy of the cached layer with the
-     * datum's values set where no state style is; none where nested objects would merge.
+     * The merge of the state styles over `datumStyle` over the series' own style, from the cached {@link layered} style:
+     * each datum value no state style sets replaces its value there, in a copy when `copy` is set or a value changes.
+     * None where the merge would combine nested objects, or is the series' own.
      */
     private spliceDatumStyle(
         highlightState: number,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
-        stateStyle: PlainObject,
-        datumStyle: PlainObject
+        datumStyle: PlainObject,
+        copy: boolean
     ): TStyle | undefined {
+        const { flatMerge = false, merge } = this.source;
+        if (merge != null && !flatMerge) return;
         const layered = this.layered(highlightState, selectionState, candidateState);
-        const spliced: PlainObject = { ...layered };
+        const stateStyle = this.stateStyles[this.stateKey(highlightState, selectionState, candidateState)]!;
+        let spliced: PlainObject | undefined = copy ? { ...layered } : undefined;
         for (const key in datumStyle) {
             const value = datumStyle[key];
-            if (value == null) continue;
+            if (flatMerge ? value === undefined : value == null) continue;
             const stateValue = stateStyle[key];
-            if (isPlainObject(value) && isPlainObject(stateValue ?? layered[key])) return;
-            if (stateValue == null) spliced[key] = value;
+            if (!flatMerge && isPlainObject(value) && isPlainObject(stateValue ?? layered[key])) return;
+            const stateSets = flatMerge ? stateValue !== undefined : stateValue != null;
+            if (stateSets || layered[key] === value) continue;
+            spliced ??= { ...layered };
+            spliced[key] = value;
         }
-        return spliced as TStyle;
+        return (spliced ?? layered) as TStyle;
     }
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
