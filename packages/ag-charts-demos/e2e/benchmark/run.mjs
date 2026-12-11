@@ -13,7 +13,16 @@ const DEMOS_ROOT = resolve(HERE, '../..');
 const REPO_ROOT = resolve(DEMOS_ROOT, '../..');
 
 function readArgs(argv) {
-    const args = { runs: 3, iterations: 8, warmup: 2, ports: [4811, 4812], filter: '', maxLoad: 8, profile: false };
+    const args = {
+        runs: 3,
+        iterations: 8,
+        warmup: 2,
+        ports: [4811, 4812],
+        filter: '',
+        maxLoad: 8,
+        profile: false,
+        floors: [],
+    };
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
         if (flag === '--profile' || flag === '--no-frame-check') {
@@ -31,7 +40,7 @@ function readArgs(argv) {
         else if (flag === '--ports') args.ports = value.split(',').map(Number);
         else if (flag === '--filter') args.filter = value;
         else if (flag === '--max-load') args.maxLoad = Number(value);
-        else if (flag === '--floor') args.floor = resolve(value);
+        else if (flag === '--floor') args.floors.push(resolve(value));
         else throw new Error(`unknown argument ${flag}`);
     }
     if (!args.base || !args.compare || !args.label) throw new Error('--base, --compare and --label are required');
@@ -196,7 +205,11 @@ for (const format of ['table', 'json']) {
     const result = spawnSync(process.execPath, [...compareArgs, '--format', format], { encoding: 'utf8' });
     writeFileSync(join(outDir, `compare.${format === 'json' ? 'json' : 'log'}`), result.stdout + result.stderr);
 }
-spawnSync(process.execPath, [join(HERE, 'summarise.mjs'), outDir, ...(args.floor ? ['--floor', args.floor] : [])], {
-    stdio: 'inherit',
-});
+spawnSync(
+    process.execPath,
+    [join(HERE, 'summarise.mjs'), outDir, ...args.floors.flatMap((floor) => ['--floor', floor])],
+    {
+        stdio: 'inherit',
+    }
+);
 console.log(`total ${(totalMs / 60000).toFixed(1)} min; results in ${outDir}`);

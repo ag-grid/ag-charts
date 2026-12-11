@@ -3,21 +3,13 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dir = process.argv[2];
-if (!dir) throw new Error('usage: summarise.mjs <results-dir> [--floor <a-a-results-dir>]');
-const floorDir = process.argv[3] === '--floor' ? process.argv[4] : undefined;
+import { cv, gateOf, median } from './stats.mjs';
 
-const median = (values) => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-};
-const cv = (values) => {
-    if (values.length < 2) return null;
-    const mean = values.reduce((s, v) => s + v, 0) / values.length;
-    const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / (values.length - 1);
-    return Math.sqrt(variance) / mean;
-};
+const dir = process.argv[2];
+if (!dir) throw new Error('usage: summarise.mjs <results-dir> [--floor <a-a-results-dir> ...]');
+// Later --floor runs only fill rows the earlier ones lack.
+const floorDirs = process.argv.slice(3).filter((_, i, all) => all[i - 1] === '--floor');
+
 const pct = (value) => (value == null ? '—' : `${(value * 100).toFixed(1)}%`);
 
 const key = (example, row) =>
@@ -68,21 +60,14 @@ function loadSide(side, from = dir) {
 const base = loadSide('base');
 const compare = loadSide('compare');
 
-/** A row's gate from a stored same-build run: the smallest change, in % and ms, that counts. */
-function floorOf(aaBase, aaCompare) {
-    if (!aaBase || !aaCompare) return null;
-    const delta = aaCompare.median - aaBase.median;
-    const cvs = [aaBase.crossCv ?? 0, aaCompare.crossCv ?? 0];
-    return {
-        pct: Math.max(2 * Math.max(...cvs), (1.5 * Math.abs(delta)) / aaBase.median),
-        ms: Math.max(1, 1.5 * Math.abs(delta)),
-    };
-}
 const floors = new Map();
-if (floorDir) {
+for (const floorDir of floorDirs) {
     const aaBase = loadSide('base', floorDir).stats;
     const aaCompare = loadSide('compare', floorDir).stats;
-    for (const [k, b] of aaBase) floors.set(k, floorOf(b, aaCompare.get(k)));
+    for (const [k, b] of aaBase) {
+        const c = aaCompare.get(k);
+        if (c && !floors.has(k)) floors.set(k, gateOf([...b.runMedians, ...c.runMedians]));
+    }
 }
 const meta = JSON.parse(readFileSync(join(dir, 'run-meta.json'), 'utf8'));
 
@@ -117,8 +102,8 @@ for (const [k, b] of base.stats) {
     let gate = '—';
     if (floor) {
         const clears = Math.abs(change) > floor.pct && Math.abs(c.median - b.median) > floor.ms;
-        gate = `${clears ? 'yes' : 'no'} (floor ${pct(floor.pct)}, ${floor.ms.toFixed(1)} ms)`;
-    } else if (floorDir) gate = 'no stored floor';
+        gate = `${clears ? 'yes' : 'no'} (gate ${pct(floor.pct)}, ${floor.ms.toFixed(1)} ms)`;
+    } else if (floorDirs.length) gate = 'no stored floor';
     const updates = b.updates == null || c.updates == null ? '—' : `${b.updates}/${c.updates}`;
     lines.push(
         `| ${k} | ${b.median.toFixed(1)} | ${pct(b.crossCv)} | ${pct(b.intraCv)} | ${c.median.toFixed(1)} | ${pct(c.crossCv)} | ${pct(c.intraCv)} | ` +

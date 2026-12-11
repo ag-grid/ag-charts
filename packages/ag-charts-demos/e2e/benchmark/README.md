@@ -92,8 +92,9 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
 ## Gate, contention and sensitivity
 
 - **Gate.** `run.mjs --floor <a-a-results-dir>` (or `summarise.mjs <dir> --floor <a-a-dir>`) gates
-  each row on a stored same-build run: the change must exceed max(2 × its larger cross-run CV,
-  1.5 × its A/A change) and 1.5 × its A/A change in ms (at least 1 ms).
+  each row on a stored same-build run (`stats.mjs`). The floor is the largest gap between the
+  medians of any even split of its passes; a change counts when it exceeds 1.5 × that floor in
+  both % and ms. Repeat `--floor` to fill rows the first run lacks (stream-tick).
 - **Contention.** Before each pass `run.mjs` waits for the 1-minute load to fall to `--max-load`
   (default 8). A pass is rerun (up to twice) when any load sample in it (before, after, or around
   any scenario) was over that, or when web-analytics'

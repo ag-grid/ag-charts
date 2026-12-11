@@ -6,6 +6,8 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { gateOf, median, splitFloor } from './stats.mjs';
+
 const args = { inject: [] };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 2) {
@@ -17,11 +19,6 @@ for (let i = 0; i < argv.length; i += 2) {
 }
 if (!args.aa || !args.profile) throw new Error('--aa and --profile are required');
 
-const median = (values) => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-};
 const key = (example, row) =>
     [example.replace('showcase-', ''), row.testCase, ...Object.values(row.params)].join(' / ');
 
@@ -40,31 +37,14 @@ function passes(dir, side) {
         });
 }
 
-/** Every way to split the same-build passes into two halves: the largest gap between their medians. */
-function splitFloor(perPass) {
-    const n = perPass.length;
-    const half = Math.floor(n / 2);
-    let worst = { pct: 0, ms: 0 };
-    const pick = (mask) => perPass.filter((_, i) => mask & (1 << i));
-    for (let mask = 0; mask < 1 << n; mask++) {
-        if (countBits(mask) !== half || !(mask & 1)) continue;
-        const a = median(pick(mask));
-        const b = median(pick(((1 << n) - 1) & ~mask));
-        const ms = Math.abs(a - b);
-        worst = { pct: Math.max(worst.pct, ms / Math.min(a, b)), ms: Math.max(worst.ms, ms) };
-    }
-    return worst;
-}
-const countBits = (mask) => mask.toString(2).replace(/0/g, '').length;
-
 const aa = passes(args.aa);
 const profiled = passes(args.profile, 'base');
 const rows = [...aa[0].keys()];
 const lines = [
-    '| Row | Untraced median ms | Library ms (upper bound) | Floor % / ms | Updates | ' +
+    '| Row | Untraced median ms | Library ms (upper bound) | Floor % / ms | Gate % / ms | Updates | ' +
         args.inject.map(({ spinMs }) => `${spinMs} ms/update: injected → measured ms (ratio)`).join(' | ') +
         ' | Smallest detectable library regression |',
-    '|---|---:|---:|---:|---:|' + args.inject.map(() => '---:|').join('') + '---|',
+    '|---|---:|---:|---:|---:|---:|' + args.inject.map(() => '---:|').join('') + '---|',
 ];
 for (const row of rows) {
     const runMedians = aa
@@ -74,6 +54,8 @@ for (const row of rows) {
     const untraced = median(runMedians);
     const floor = splitFloor(runMedians);
     const floorMs = Math.max(floor.ms, floor.pct * untraced);
+    const gate = gateOf(runMedians);
+    const gateMs = Math.max(gate.ms, gate.pct * untraced);
     const profile = profiled.map((pass) => pass.get(row)).find((r) => r?.libraryMs?.length);
     const share = profile ? median(profile.libraryMs) / median(profile.timings) : null;
     const libraryMs = share == null ? null : share * untraced;
@@ -103,16 +85,16 @@ for (const row of rows) {
     const smallest = (() => {
         if (updates === 0) return 'not measurable (no performUpdate on the path)';
         if (ratio == null || ratio <= 0.2) return 'not shown (no injection cleared 2× the floor)';
-        const ms = floorMs / ratio;
+        const ms = gateMs / ratio;
         return `${ms.toFixed(1)} ms` + (libraryMs ? ` (${((ms / libraryMs) * 100).toFixed(0)}% of library time)` : '');
     })();
     lines.push(
         `| ${row} | ${untraced.toFixed(1)} | ${libraryMs == null ? '—' : libraryMs.toFixed(1)} | ` +
-            `${(floor.pct * 100).toFixed(1)}% / ${floor.ms.toFixed(1)} | ${updates ?? '—'} | ${cells.join(' | ')} | ${smallest} |`
+            `${(floor.pct * 100).toFixed(1)}% / ${floor.ms.toFixed(1)} | ${(gate.pct * 100).toFixed(1)}% / ${gate.ms.toFixed(1)} | ${updates ?? '—'} | ${cells.join(' | ')} | ${smallest} |`
     );
 }
 const text =
-    `A/A: ${args.aa} (${aa.length} passes; floor = largest gap between the medians of any even split)\n` +
+    `A/A: ${args.aa} (${aa.length} passes; floor = largest gap between the medians of any even split; gate = 1.5 × floor; smallest = gate ÷ transfer ratio)\n` +
     `Profile: ${args.profile}\n\n` +
     lines.join('\n') +
     '\n';
