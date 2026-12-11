@@ -74,7 +74,7 @@ import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
 import { MARKER_STYLE_KEYS, markerDiameter, mergeMarkerLayers } from '../seriesMarker';
 import { isUnselected, stagedSelectionState, toHighlightString, toSelectionString } from '../seriesProperties';
 import { HighlightState, SelectionState } from '../seriesTypes';
-import { type ItemOverrides, splitItemResult } from '../styleView';
+import { type ItemOverrides, STYLE_STATE_COUNT, splitItemResult, styleStateIndex } from '../styleView';
 import { datumStylerProperties } from '../util';
 import { DEFAULT_CARTESIAN_DIRECTION_KEYS, DEFAULT_CARTESIAN_DIRECTION_NAMES } from './cartesianSeries';
 import type { CartesianAnimationDataOf } from './cartesianSeriesTypes';
@@ -187,6 +187,12 @@ type LineStylerPass = MarkerStylePassOptions<
     LineNodeDatum,
     ReturnType<LineSeries['getStyle']>
 >;
+
+/** A series styler result, and the marker keys it returned and derived. */
+interface LineStylerSources {
+    readonly result: NormalisedLineSeriesStylerResult;
+    readonly marker: ItemOverrides;
+}
 
 export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     static override readonly className = 'LineSeries';
@@ -1521,33 +1527,57 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         return new Marker<LineNodeDatum>();
     }
 
-    public getStyle(
-        highlightState: HighlightState | undefined,
-        dependents?: PlainObject
-    ): Required<NormalisedLineSeriesStylerResult> & { marker: Required<NormalisedSeriesMarkerStyle> } {
-        const { styler, marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
-        const { size, shape, fill = 'transparent', fillOpacity } = marker;
-        let stylerResult: NormalisedLineSeriesStylerResult = {};
-        // The marker keys the series styler returned, and those it derived; its other resolved defaults stay below
-        // what an item derives.
-        let styledMarker: ItemOverrides | undefined;
-        if (styler) {
-            const selectionState: SelectionState | undefined = this.getDataSelectionState(undefined);
-            const candidateState: SelectionState | undefined = this.getDataCandidacyState(undefined);
+    private stylerSourceCache: Array<LineStylerSources | undefined> = new Array(STYLE_STATE_COUNT);
+    private stylerSourceGeneration = -1;
+    private stylerSourceOptions: unknown;
+
+    /**
+     * The series styler result in a state, and the marker keys it returned and derived, so that its other resolved
+     * defaults stay below what an item derives. Each state resolves once, until the options or callback results change.
+     */
+    private stylerSources(highlightState: HighlightState | undefined): LineStylerSources | undefined {
+        const { options } = this;
+        const { styler } = options;
+        if (styler == null) return;
+        const { viewGeneration } = this.ctx.optionsGraphService;
+        if (this.stylerSourceGeneration !== viewGeneration || this.stylerSourceOptions !== options) {
+            this.stylerSourceCache = new Array(STYLE_STATE_COUNT);
+            this.stylerSourceGeneration = viewGeneration;
+            this.stylerSourceOptions = options;
+        }
+        const selectionState = this.getDataSelectionState(undefined);
+        const candidateState = this.getDataCandidacyState(undefined);
+        const key = styleStateIndex(highlightState ?? HighlightState.None, selectionState, candidateState);
+        let sources = this.stylerSourceCache[key];
+        if (sources === undefined) {
             const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
             const cbResult = this.cachedCallWithContext(styler, stylerParams) ?? {};
             // resolvePartial has already resolved any colour refs returned by the styler.
-            const resolved = this.ctx.optionsGraphService.resolvePartial(
+            const result: NormalisedLineSeriesStylerResult | undefined = this.ctx.optionsGraphService.resolvePartial(
                 ['series', `${this.declarationOrder}`],
                 cbResult,
                 { pick: false }
             );
-            stylerResult = resolved ?? {};
             const returnedMarker = isPlainObject(cbResult.marker) ? cbResult.marker : {};
-            styledMarker = splitItemResult(returnedMarker, stylerResult.marker ?? {}, MARKER_STYLE_KEYS, marker);
+            sources = {
+                result: result ?? {},
+                marker: splitItemResult(returnedMarker, result?.marker ?? {}, MARKER_STYLE_KEYS, options.marker),
+            };
+            this.stylerSourceCache[key] = sources;
         }
-        const styled: Partial<NormalisedSeriesMarkerStyle> = styledMarker?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = styledMarker?.dependents;
+        return sources;
+    }
+
+    public getStyle(
+        highlightState: HighlightState | undefined,
+        dependents?: PlainObject
+    ): Required<NormalisedLineSeriesStylerResult> & { marker: Required<NormalisedSeriesMarkerStyle> } {
+        const { marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
+        const { size, shape, fill = 'transparent', fillOpacity } = marker;
+        const sources = this.stylerSources(highlightState);
+        const stylerResult: NormalisedLineSeriesStylerResult = sources?.result ?? {};
+        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.marker?.overrides ?? {};
+        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.marker?.dependents;
         return {
             lineDash: stylerResult.lineDash ?? lineDash,
             lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,

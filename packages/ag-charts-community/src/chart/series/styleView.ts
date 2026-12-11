@@ -113,13 +113,30 @@ function selectionSlot(state: SelectionState | undefined): number {
     return state ?? SelectionState.OtherSeries + 1;
 }
 
+/** How many states {@link styleStateIndex} numbers. */
+export const STYLE_STATE_COUNT = HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_SLOTS;
+
+/** A number for each combination of states, to index a cache of styles by state. */
+export function styleStateIndex(
+    highlightState: HighlightState,
+    selectionState: SelectionState | undefined,
+    candidateState: SelectionState | undefined
+): number {
+    return (
+        (highlightState * SELECTION_SLOTS + selectionSlot(selectionState)) * SELECTION_SLOTS +
+        selectionSlot(candidateState)
+    );
+}
+
 /**
  * Item styles by the one precedence rule: item styler result, selection, highlight, then the series' styled style.
  * Each state resolves once, until the options or callback results change.
  */
 export class StyleView<TStyle extends PlainObject> {
-    private layers: Array<TStyle | undefined> = new Array(HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_SLOTS);
-    private styles: Array<TStyle | undefined> = new Array(this.layers.length);
+    private layers: Array<TStyle | undefined> = new Array(STYLE_STATE_COUNT);
+    private styles: Array<TStyle | undefined> = new Array(STYLE_STATE_COUNT);
+    // The series styler result by state, which an item that derives keys layers under afresh.
+    private stylers: Array<ItemOverrides | null | undefined> = new Array(STYLE_STATE_COUNT);
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
     private plainItems = new WeakMap<object, ItemOverrides | null>();
     private plainKeySets: KeySetNode = { next: new Map() };
@@ -182,17 +199,15 @@ export class StyleView<TStyle extends PlainObject> {
         candidateState: SelectionState | undefined
     ): number {
         this.sync();
-        return (
-            (highlightState * SELECTION_SLOTS + selectionSlot(selectionState)) * SELECTION_SLOTS +
-            selectionSlot(candidateState)
-        );
+        return styleStateIndex(highlightState, selectionState, candidateState);
     }
 
     private sync() {
         const { graph, source } = this;
         if (this.generation === graph.viewGeneration && this.options === source.options) return;
-        this.layers = new Array(this.layers.length);
-        this.styles = new Array(this.layers.length);
+        this.layers = new Array(STYLE_STATE_COUNT);
+        this.styles = new Array(STYLE_STATE_COUNT);
+        this.stylers = new Array(STYLE_STATE_COUNT);
         this.plainItems = new WeakMap();
         this.plainKeySets = { next: new Map() };
         this.generation = graph.viewGeneration;
@@ -312,9 +327,14 @@ export class StyleView<TStyle extends PlainObject> {
         const { source } = this;
         const { styler } = source.options;
         if (styler == null) return;
-        const params = source.stylerParams?.(highlightState, selectionState, candidateState) ?? {};
-        const result = source.series.cachedCallWithContext(styler, params) as PlainObject | undefined;
-        if (result == null || isEmptyObject(result)) return;
-        return this.resolveItem(result);
+        const key = this.stateKey(highlightState, selectionState, candidateState);
+        let styled = this.stylers[key];
+        if (styled === undefined) {
+            const params = source.stylerParams?.(highlightState, selectionState, candidateState) ?? {};
+            const result = source.series.cachedCallWithContext(styler, params) as PlainObject | undefined;
+            styled = (result == null || isEmptyObject(result) ? undefined : this.resolveItem(result)) ?? null;
+            this.stylers[key] = styled;
+        }
+        return styled ?? undefined;
     }
 }
