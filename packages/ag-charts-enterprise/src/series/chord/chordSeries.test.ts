@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgCartesianChartOptions,
     AgChartOptions,
@@ -18,6 +19,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectNoAnimation,
     getSeriesAt,
     getSeriesContextNodeData,
@@ -30,6 +32,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { getFlowHighlightNode, getFlowLinkData, getFlowNodeData } from '../../test/enterpriseSeriesAccessors';
 import { describeFlowProportionShadow, flowProportionShadowOptions } from '../../test/flowProportionShadowTests';
 import { SMALL_SHADOW, createEnterpriseChart } from '../../test/utils';
@@ -692,3 +695,5 @@ describe('ChordSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.chord, AgCharts);

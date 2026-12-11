@@ -24,6 +24,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectBarCentresOnCategoryGridlines,
     expectPixelIdenticalAcrossMagnitude,
@@ -47,6 +48,7 @@ import {
 } from 'ag-charts-community-test';
 import type { Rect } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -1811,3 +1813,5 @@ describe('WaterfallSeries redraw with identical data', () => {
         await expectRedrawWithSameDataIsStable(c, ctx, makeData(20), { crisp: true });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.waterfall, AgCharts);

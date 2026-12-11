@@ -9,6 +9,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectSceneTrajectory,
     getSeriesAreaFocus,
     hoverAction,
@@ -22,6 +23,7 @@ import {
 import { type Text, Transformable } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getEnterpriseSelectionNodes,
@@ -671,3 +673,5 @@ describe('LinearGaugeSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['linear-gauge'], AgCharts);

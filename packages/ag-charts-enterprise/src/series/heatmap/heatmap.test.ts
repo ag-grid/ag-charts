@@ -23,6 +23,7 @@ import {
     createSceneGeometrySampler,
     deproxy,
     describeOnV8,
+    describeSeriesConformance,
     expectNoAnimation,
     expectNonBlank,
     expectPixelIdenticalAcrossUpdate,
@@ -47,6 +48,7 @@ import {
 import { CallbackResultMemo, Group, Rect, Transformable } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getHeatmapCellMethods,
@@ -4038,3 +4040,5 @@ describe('HeatmapSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.heatmap, AgCharts);

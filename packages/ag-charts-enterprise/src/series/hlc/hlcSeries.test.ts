@@ -23,6 +23,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     dragAction,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
@@ -45,6 +46,7 @@ import {
 } from 'ag-charts-community-test';
 import { AGGREGATION_INDEX_UNSET, ChartAxisDirection, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getHlcAggregationFilter,
@@ -816,3 +818,5 @@ describe('HlcSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.hlc, AgCharts);
