@@ -168,7 +168,8 @@
     --ag-charts-border: var(--ag-charts-border-width) solid var(--ag-charts-border-color);
 
     /* Focus Indicator */
-    --ag-charts-focus-border: 1px solid var(--ag-charts-accent-color);
+    /* The inner tone of the two-tone ring (the accent `focusShadow` is the outer), as in `focusStyles.css`. */
+    --ag-charts-focus-border: 1px solid var(--ag-charts-chrome-background-color);
 
     /******************************************************************************************************************
      * Global Variables.
