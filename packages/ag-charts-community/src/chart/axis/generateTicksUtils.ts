@@ -93,8 +93,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     alongBounds?: [number, number];
     /** Slide labels running across the axis inside `alongBounds` too, rather than only those running along it. */
     slideAcrossLabels?: boolean;
-    /** Label options with the `itemStyler` overrides for one label, so a label is fitted and measured as it renders. */
-    labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
+    /** Label options with the `itemStyler` overrides for one label, or `undefined` when it overrides nothing. */
+    labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel | undefined;
     isVertical?: boolean;
     inRange?: (value: number) => boolean;
     /**
