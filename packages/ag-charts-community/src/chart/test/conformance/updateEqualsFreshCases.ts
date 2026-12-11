@@ -15,6 +15,11 @@ import {
 import { mapDatasets } from './conformanceData';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
+function drawsMoreThanOneColour(rgba: Uint8ClampedArray) {
+    const pixels = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.byteLength / 4);
+    return pixels.some((pixel) => pixel !== pixels[0]);
+}
+
 /** An updated chart looks and behaves as a chart created with the options it was updated to. */
 async function expectSameAsFresh(
     updated: AgChartInstance<any>,
@@ -29,10 +34,7 @@ async function expectSameAsFresh(
 
     expectSceneSamplesMatch(sceneSampler(updated)(), sceneSampler(fresh)());
     const expected = canvasImage(fresh);
-    expect(
-        expected.data.some((byte) => byte !== expected.data[0]),
-        'the fresh chart drew nothing'
-    ).toBe(true);
+    expect(drawsMoreThanOneColour(expected.data), 'the fresh chart drew nothing').toBe(true);
     expect(differingBytes(canvasImage(updated), expected) > 0, 'the updated chart paints differently').toBe(
         paintOrderDiffers
     );
@@ -132,8 +134,8 @@ const ZOOMED_IN: ZoomState = { ratioX: { start: 0.6, end: 1 } };
 type ZoomRatio = NonNullable<ZoomState['ratioX']>;
 
 /**
- * Series types on a band x axis, which keep their zoom ratio when the data leaves the window. F-5: whether they should
- * reset like a continuous axis awaits a Product ruling, so nothing is asserted about the window they keep.
+ * Series types on a band x axis. F-5: whether their window should reset when the data leaves it awaits a Product ruling,
+ * so they skip the row that moves the data out of the window.
  */
 const BAND_X_AXIS_TYPES = new Set([
     'bar',
@@ -161,31 +163,28 @@ interface ZoomedDataSwap {
     reorders: boolean;
 }
 
-function expectZoomedWindow({ start = 0, end = 1 }: ZoomRatio) {
-    expect(end - start, 'the zoomed window is empty').toBeGreaterThan(0);
-}
-
 function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, ZoomedDataSwap> {
-    const windowCanMissData = !BAND_X_AXIS_TYPES.has(fixture.seriesType) && !hasFixedXDomain(fixture.options);
-    const outsideTheWindow: ZoomedDataSwap = {
-        data: ({ options }) => lowestXDatums(options, 0.4),
-        expectZoom: windowCanMissData
-            ? (ratioX) => expect(ratioX, 'a window that misses the data resets').toEqual({ start: 0, end: 1 })
-            : expectZoomedWindow,
-        reorders: false,
-    };
-    if (fixture.alternativeChanges === 'nothing') return { 'to data outside the window': outsideTheWindow };
-    return {
-        'to the alternative data': {
+    const rows: Record<string, ZoomedDataSwap> = {};
+    if (fixture.alternativeChanges !== 'nothing') {
+        rows['to the alternative data'] = {
             data: ({ alternative }) => alternative,
-            expectZoom: (ratioX) => {
-                expectZoomedWindow(ratioX);
-                expect((ratioX.end ?? 1) - (ratioX.start ?? 0), 'the zoom was reset').toBeLessThan(1);
+            expectZoom: ({ start = 0, end = 1 }) => {
+                expect(end - start, 'the zoomed window is empty').toBeGreaterThan(0);
+                expect(end - start, 'the zoom was reset').toBeLessThan(1);
             },
             reorders: true,
-        },
-        'to data outside the window': outsideTheWindow,
-    };
+        };
+    }
+    if (!BAND_X_AXIS_TYPES.has(fixture.seriesType)) {
+        rows['to data outside the window'] = {
+            data: ({ options }) => lowestXDatums(options, 0.4),
+            expectZoom: hasFixedXDomain(fixture.options)
+                ? (ratioX) => expect(ratioX, 'a fixed domain keeps the window').toEqual(ZOOMED_IN.ratioX)
+                : (ratioX) => expect(ratioX, 'a window that misses the data resets').toEqual({ start: 0, end: 1 }),
+            reorders: false,
+        };
+    }
+    return rows;
 }
 
 const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
@@ -203,11 +202,13 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase = {
     run: async ({ fixture, create, update }, row) => {
         const { data, expectZoom, reorders } = row as ZoomedDataSwap;
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
+        expect(chart.getState().zoom?.ratioX, 'the chart starts zoomed in').toEqual(ZOOMED_IN.ratioX);
         await update(chart, withZoom(data(fixture)));
 
         // Only the ratio: a range read back from `getState` does not restore the same window.
-        const ratioX = chart.getState().zoom?.ratioX ?? { start: 0, end: 1 };
-        expectZoom(ratioX);
+        const ratioX = chart.getState().zoom?.ratioX;
+        expect(ratioX, 'the state reports the zoom').toBeDefined();
+        expectZoom(ratioX!);
         await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
             paintOrderDiffers: reorders && fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
         });
