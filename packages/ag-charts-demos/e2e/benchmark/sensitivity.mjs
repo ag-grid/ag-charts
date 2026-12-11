@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 // The smallest chart-library regression each row can detect (README.md, "Sensitivity").
 //
 //   node packages/ag-charts-demos/e2e/benchmark/sensitivity.mjs --aa <a-a-dir> --profile <profile-dir> \
@@ -101,14 +100,12 @@ for (const row of rows) {
     }
     // The ratio from an injection well above the floor; a smaller one is mostly noise.
     const ratio = ratios.length ? Math.max(...ratios) : null;
-    let smallest = '—';
-    if (updates === 0) smallest = 'not measurable (no performUpdate on the path)';
-    else if (ratio == null || ratio <= 0.2) smallest = 'not shown (no injection cleared 2× the floor)';
-    else {
+    const smallest = (() => {
+        if (updates === 0) return 'not measurable (no performUpdate on the path)';
+        if (ratio == null || ratio <= 0.2) return 'not shown (no injection cleared 2× the floor)';
         const ms = floorMs / ratio;
-        smallest =
-            `${ms.toFixed(1)} ms` + (libraryMs ? ` (${((ms / libraryMs) * 100).toFixed(0)}% of library time)` : '');
-    }
+        return `${ms.toFixed(1)} ms` + (libraryMs ? ` (${((ms / libraryMs) * 100).toFixed(0)}% of library time)` : '');
+    })();
     lines.push(
         `| ${row} | ${untraced.toFixed(1)} | ${libraryMs == null ? '—' : libraryMs.toFixed(1)} | ` +
             `${(floor.pct * 100).toFixed(1)}% / ${floor.ms.toFixed(1)} | ${updates ?? '—'} | ${cells.join(' | ')} | ${smallest} |`
