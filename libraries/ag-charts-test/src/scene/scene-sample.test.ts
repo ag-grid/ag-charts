@@ -53,3 +53,39 @@ describe('createSceneWalk', () => {
         expect(sample(moved, true)).not.toEqual(sample(scene, true));
     });
 });
+
+const ring = (radius: number, cachedWidth: number): SerializedSceneNode => ({
+    state: {
+        type: 'path',
+        props: {
+            ...{ x: -cachedWidth / 2, y: -radius, width: cachedWidth, height: 2 * radius, opacity: 1, visible: true },
+            ...{
+                drawingMode: 'overlay',
+                hasFill: false,
+                hasStroke: true,
+                clip: false,
+                clipX: Number.NaN,
+                clipY: Number.NaN,
+            },
+        },
+        svgPath: `M ${-radius} 0 L 0 ${-radius} L ${radius} 0 L 0 ${radius} Z`,
+    },
+    children: [],
+});
+
+describe('createSceneWalk with pathOutline', () => {
+    const sampleRing = (node: SerializedSceneNode, pathOutline: boolean) => {
+        const result: SceneGeometrySample = new Map();
+        createSceneWalk(accessor, { pathOutline })(result, 'root', group([node]));
+        return [...result].find(([key]) => key !== 'root')?.[1];
+    };
+
+    it('reads the extent from the outline, ignoring a stale cached bounding box', () => {
+        expect(sampleRing(ring(2, 250), true)).toEqual(sampleRing(ring(2, 4), true));
+        expect(sampleRing(ring(2, 250), false)).not.toEqual(sampleRing(ring(2, 4), false));
+    });
+
+    it('still sees a change to the outline', () => {
+        expect(sampleRing(ring(3, 4), true)).not.toEqual(sampleRing(ring(2, 4), true));
+    });
+});

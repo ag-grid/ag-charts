@@ -1977,10 +1977,14 @@ const liveSceneAccessor: SceneNodeAccessor<Node<any>> = {
  */
 export function createSceneGeometrySampler(
     chartOrProxy: ChartOrProxy<any>,
-    { includeChrome = false, drawnOnly = false }: { includeChrome?: boolean } & SceneWalkOptions = {}
+    {
+        includeChrome = false,
+        drawnOnly = false,
+        pathOutline = false,
+    }: { includeChrome?: boolean } & SceneWalkOptions = {}
 ): () => SceneGeometrySample {
     // One walk per sampler so its key WeakMap pins node keys across the frames a trajectory capture samples.
-    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly });
+    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly, pathOutline });
 
     return function sampleSceneGeometry(): SceneGeometrySample {
         const chart = deproxy(chartOrProxy);

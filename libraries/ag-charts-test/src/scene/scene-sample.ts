@@ -308,11 +308,13 @@ export interface SceneNodeAccessor<N extends object> {
 export interface SceneWalkOptions {
     /** Skips nodes that draw nothing, being hidden or fully transparent, themselves or through an ancestor. */
     drawnOnly?: boolean;
+    /** Reads a path's extent from its drawn outline rather than its cached bounding box, which can be stale. */
+    pathOutline?: boolean;
 }
 
 export function createSceneWalk<N extends object>(
     accessor: SceneNodeAccessor<N>,
-    { drawnOnly = false }: SceneWalkOptions = {}
+    { drawnOnly = false, pathOutline = false }: SceneWalkOptions = {}
 ) {
     const nodeKeys = new WeakMap<N, string>();
     const keyCounts = new Map<string, number>();
@@ -379,6 +381,10 @@ export function createSceneWalk<N extends object>(
                 }
             } else if (geometry != null) {
                 const identity = datumKeyOf(accessor.datumId(node), state);
+                if (pathOutline && state.type === 'path' && 'width' in geometry.props) {
+                    const { minX, minY, maxX, maxY } = polylineBounds(flattenPathPolylines(state.svgPath));
+                    Object.assign(geometry.props, { x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+                }
                 const baseKey = `${rootPath}/${geometry.label}[${identity ?? ''}]`;
                 sample.set(assignKey(node, baseKey), geometry.props);
             } else if (state.type === 'group') {
