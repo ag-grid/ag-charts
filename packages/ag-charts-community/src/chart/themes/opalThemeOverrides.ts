@@ -462,8 +462,8 @@ export function withOpalTheme(
     strokes: Record<string, string>,
     fibonacciStrokes: string[],
     navigatorTrackFillOpacity: number,
-    presetName?: string,
-    moduleRegistry?: ModuleScope
+    presetName: string | undefined,
+    moduleRegistry: ModuleScope | undefined
 ): AgChartTheme {
     return {
         ...options,

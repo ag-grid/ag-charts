@@ -1084,13 +1084,13 @@ describe('Quadrant Preset stock Opal theme', () => {
         chart = undefined;
     });
 
-    // Only the first case fails without the fix. The others guard what must stay: bubble sets no fill of its own, and
-    // a theme override of the user's must still apply to every region, unlike the theme's own.
     const USER_OVERRIDES: AgChartTheme = {
         baseTheme: 'ag-opal',
         overrides: { scatter: { series: { fill: 'crimson', stroke: 'black' } } },
     };
 
+    // Only the first case fails without the fix. The others guard what must stay: bubble sets no fill of its own, and
+    // a theme override of the user's must still apply to every region, unlike the theme's own.
     const CASES: [string, AgQuadrantChartOptions, AgChartTheme | AgChartThemeName][] = [
         ['scatter', NUMERIC, 'ag-opal'],
         ['scatter (dark)', NUMERIC, 'ag-opal-dark'],
