@@ -35,7 +35,7 @@ export interface DemoStates {
 }
 
 /** Switch to a tab, then wait for its charts to mount and settle. */
-async function openTab(page: Page, name: string) {
+export async function openTab(page: Page, name: string) {
     const tab = page.getByRole('tab', { name, exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
