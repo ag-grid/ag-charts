@@ -256,7 +256,15 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     {
         reference: 'AG-19820',
         defect: 'an invalid value warns as out of Number range and reaches the label formatter',
-        seriesTypes: ['pyramid', 'sunburst', 'treemap'],
+        seriesTypes: ['pyramid'],
+        values: ['undefined', 'string'],
+        checks: ['warning'],
+    },
+    {
+        reference: 'AG-19820',
+        defect: 'an invalid value warns as out of Number range and reaches the label formatter',
+        seriesTypes: ['sunburst', 'treemap'],
+        values: ['string'],
         checks: ['warning'],
     },
     {
@@ -291,6 +299,14 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         defect: 'an invalid colour value is drawn with no warning',
         seriesTypes: ['heatmap', 'map-shape'],
         rows: ['colorKey'],
+        checks: ['warning'],
+    },
+    {
+        reference: 'F-7',
+        defect: 'a null, undefined or NaN colour value is drawn with no warning',
+        seriesTypes: ['sunburst', 'treemap'],
+        rows: ['colorKey'],
+        values: ['null', 'undefined', 'NaN'],
         checks: ['warning'],
     },
 ];
