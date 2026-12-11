@@ -50,7 +50,16 @@ export class SankeyLink<D = unknown> extends Path<D> {
         return new BBox(x, y, width, height);
     }
 
+    private silhouetteBBox: BBox | undefined = undefined;
+
+    protected override getSilhouetteBBox(): BBox {
+        this.updatePathIfDirty();
+        this.silhouetteBBox ??= this.path.computeBBox();
+        return this.silhouetteBBox;
+    }
+
     override updatePath(): void {
+        this.silhouetteBBox = undefined;
         const { path, inset, startEdge, endEdge } = this;
 
         path.clear();
