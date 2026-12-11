@@ -1,10 +1,13 @@
 import { vi } from 'vitest';
 
 import type { OffsetPoint } from 'ag-charts-core';
+import { WheelDeltaMode, dispatchEvent, wheelEvent } from 'ag-charts-test';
 
 import { nextAnimationFrame, removeHoverExitDelays } from '../chartAccessors';
+import { findChartTarget } from '../findTarget';
 import {
     type ChartOrProxy,
+    deproxy,
     dispatchClickEvents,
     dispatchHoverEvents,
     getLegendItemCentre,
@@ -24,6 +27,8 @@ export interface ConformanceDriver {
     /** Moves the pointer to the top-left corner of the canvas, off every series and legend item. */
     leave(): Promise<void>;
     click(canvasX: number, canvasY: number, opts?: { mousedown?: OffsetPoint }): Promise<void>;
+    /** Turns the mouse wheel by `deltaY` lines at the point; a negative delta scrolls up, which zooms in. */
+    scroll(canvasX: number, canvasY: number, deltaY: number): Promise<void>;
     hoverLegendItem(index: number): Promise<void>;
     /** Moves onto the legend item at `index` and clicks it; the pointer stays on the item. */
     clickLegendItem(index: number): Promise<void>;
@@ -32,6 +37,8 @@ export interface ConformanceDriver {
      * highlighted, its tooltip shown and the focus box drawn. The series area does not tell Tab from Shift+Tab.
      */
     tabIn(): Promise<void>;
+    /** Moves keyboard focus off the chart, as a keyboard user tabbing out does. */
+    tabOut(): Promise<void>;
     pressKey(key: string, modifiers?: KeyboardEventInit): Promise<void>;
 }
 
@@ -77,6 +84,11 @@ export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDr
         hover,
         leave: () => hover(0, 0),
         click: (x, y, opts) => pointer(() => dispatchClickEvents(chart, x, y, opts)),
+        scroll: (x, y, deltaY) =>
+            pointer(() => {
+                const target = findChartTarget(deproxy(chart), x, y);
+                dispatchEvent(target, wheelEvent(target, { deltaY, deltaX: 0, deltaMode: WheelDeltaMode.Lines }));
+            }),
         hoverLegendItem: (index) => hover(...getLegendItemCentre(chart, index)),
         clickLegendItem: (index) =>
             pointer(() => {
@@ -85,6 +97,10 @@ export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDr
                 dispatchClickEvents(chart, x, y);
             }),
         tabIn: () => withFocusVisible(() => tabIntoChart(chart)),
+        tabOut: async () => {
+            (document.activeElement as HTMLElement | null)?.blur();
+            await settle();
+        },
         pressKey: (key, modifiers) => pressKey(chart, key, modifiers),
     };
 }
