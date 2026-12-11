@@ -25,7 +25,6 @@ import {
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
 
 import { ENTERPRISE_SERIES_FIXTURES } from './conformance/enterpriseSeriesFixtures';
-
 import { LABEL_CONTRAST_CHECK } from './themeSheetLabelContrast';
 
 /** One chart of the contact sheet. */
