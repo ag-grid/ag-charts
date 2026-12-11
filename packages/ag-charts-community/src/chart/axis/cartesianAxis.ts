@@ -444,10 +444,10 @@ export abstract class CartesianAxis<
             labelStyle:
                 label.itemStyler == null
                     ? undefined
-                    : (value, formattedValue) => ({
-                          ...label,
-                          ...this.getLabelStyles({ value, formattedValue }, undefined, label),
-                      }),
+                    : (value, formattedValue) => {
+                          const styles = this.getItemStyledLabelStyles({ value, formattedValue }, label);
+                          return styles == null ? undefined : { ...label, ...styles };
+                      },
             inRange: (translation: number) => this.inRange(translation, 0.001),
             labelBaseline: this.resolveLabelBaseline(label.verticalAlign),
             labelTextAlign,

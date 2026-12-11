@@ -691,29 +691,25 @@ export abstract class Axis<
     }
 
     protected getLabelStyles(
-        params: {
-            value: unknown;
-            formattedValue: NormalisedTextOrSegments | undefined;
-            depth?: number;
-            index?: number;
-        },
+        params: AxisLabelStylerParams,
         additionalStyles?: AgBaseAxisLabelStyleOptions,
         label: NormalisedBaseAxisLabelOptions = this.options.label
     ) {
-        const defaultStyle = {
-            border: label.border,
-            color: label.color,
-            cornerRadius: label.cornerRadius,
-            fill: label.fill,
-            fillOpacity: label.fillOpacity,
-            fontFamily: label.fontFamily,
-            fontSize: label.fontSize,
-            fontStyle: label.fontStyle,
-            fontWeight: label.fontWeight,
-            lineHeight: label.lineHeight,
-            padding: label.padding,
-            spacing: label.spacing,
-        } satisfies Normalised<AgBaseAxisLabelStyleOptions, 'fontSize' | 'fontFamily' | 'spacing'>;
+        const defaultStyle = axisLabelDefaultStyle(label);
+        return this.labelStyleOverrides(params, additionalStyles, label, defaultStyle) ?? defaultStyle;
+    }
+
+    /** The label's styles for one tick, or `undefined` when its `itemStyler` overrides nothing. */
+    protected getItemStyledLabelStyles(params: AxisLabelStylerParams, label: NormalisedBaseAxisLabelOptions) {
+        return this.labelStyleOverrides(params, undefined, label, axisLabelDefaultStyle(label));
+    }
+
+    private labelStyleOverrides(
+        params: AxisLabelStylerParams,
+        additionalStyles: AgBaseAxisLabelStyleOptions | undefined,
+        label: NormalisedBaseAxisLabelOptions,
+        defaultStyle: ReturnType<typeof axisLabelDefaultStyle>
+    ) {
         let stylerOutput: AgBaseAxisLabelStyleOptions | undefined;
         if (label.itemStyler) {
             const lineHeight = drawnLineHeight(label);
@@ -724,8 +720,7 @@ export abstract class Axis<
             });
             if (stylerOutput) stylerOutput = stylerLineHeightOverrides(stylerOutput, label, lineHeight);
         }
-        // OPTIMIZATION: with nothing to merge over it, `defaultStyle` is already the resolved style.
-        if (stylerOutput == null && additionalStyles == null) return defaultStyle;
+        if (stylerOutput == null && additionalStyles == null) return;
         const merged = mergeDefaults(stylerOutput, additionalStyles, defaultStyle);
         return {
             border: merged.border,
@@ -1828,4 +1823,28 @@ export abstract class Axis<
         return <F extends Callback>(fn: F, params: CallbackParam<F>): ReturnType<F> =>
             callWithContext([contextProvider, this, chartService], fn, params);
     }
+}
+
+type AxisLabelStylerParams = {
+    value: unknown;
+    formattedValue: NormalisedTextOrSegments | undefined;
+    depth?: number;
+    index?: number;
+};
+
+function axisLabelDefaultStyle(label: NormalisedBaseAxisLabelOptions) {
+    return {
+        border: label.border,
+        color: label.color,
+        cornerRadius: label.cornerRadius,
+        fill: label.fill,
+        fillOpacity: label.fillOpacity,
+        fontFamily: label.fontFamily,
+        fontSize: label.fontSize,
+        fontStyle: label.fontStyle,
+        fontWeight: label.fontWeight,
+        lineHeight: label.lineHeight,
+        padding: label.padding,
+        spacing: label.spacing,
+    } satisfies Normalised<AgBaseAxisLabelStyleOptions, 'fontSize' | 'fontFamily' | 'spacing'>;
 }
