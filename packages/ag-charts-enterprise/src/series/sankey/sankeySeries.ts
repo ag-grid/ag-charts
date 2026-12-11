@@ -12,8 +12,6 @@ import {
     type LabelFit,
     type LabelObstacle,
     type NormalisedChartLabelStyleOptions,
-    type NormalisedSankeySeriesLinkOptions,
-    type NormalisedSankeySeriesNodeOptions,
     type NormalisedSankeySeriesNodeStyle,
     type NormalisedSankeySeriesOwnOptions,
     type OverflowStrategy,
@@ -29,7 +27,6 @@ import {
     fontWithSize,
     lineHeightAtSize,
     measureLabelText,
-    mergeDefaults,
     resolveLabelAvoidance,
     toPlainText,
     writeLabelBoxCentre,
@@ -48,10 +45,12 @@ import {
     type FlowProportionNodeDatum,
     FlowProportionSeries,
 } from '../flow-proportion/flowProportionSeries';
-import type { NodeGraphEntry } from '../flow-proportion/flowProportionUtil';
+import { FLOW_PART_STYLE_KEYS, type FlowPart, type NodeGraphEntry } from '../flow-proportion/flowProportionUtil';
 import { SankeyLink, type SankeyLinkNodeEdge } from './sankeyLink';
 
 const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles } = _ModuleSupport;
+
+type SankeyPartStyle = Required<NormalisedSankeySeriesNodeStyle>;
 
 interface SankeyNodeDatum extends FlowProportionNodeDatum<SankeyNodeDatum, SankeyLinkDatum> {
     size: number;
@@ -187,22 +186,99 @@ export class SankeySeries extends FlowProportionSeries<
         return new Rect<SankeyNodeDatum>();
     }
 
-    /** The themed style of one node or link, its palette colours cycled by the source node offset. */
-    private itemStyle(
-        part: NormalisedSankeySeriesNodeOptions | NormalisedSankeySeriesLinkOptions,
-        index: number
-    ): Required<NormalisedSankeySeriesNodeStyle> {
-        const { fills, strokes } = this.options;
-        const {
-            fillOpacity,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            fill = fills[index % fills.length],
-            stroke = strokes[index % strokes.length],
-        } = part;
-        return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
+    private readonly nodeStyleView = this.createPartStyleView('node');
+    private readonly linkStyleView = this.createPartStyleView('link');
+
+    private createPartStyleView(part: FlowPart) {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<SankeyPartStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, part];
+            },
+            get styleOptions() {
+                return series.options[part];
+            },
+            styleKeys: FLOW_PART_STYLE_KEYS,
+            series,
+        });
+    }
+
+    /** The style of one node or link, its palette colours cycled by the source node offset. */
+    private partStyle(
+        part: FlowPart,
+        datumIndex: number | undefined,
+        fromNodeDatumIndex: FlowNodeDatumIndex,
+        isHighlight: boolean,
+        stylerParams?: (style: SankeyPartStyle, highlightState: _ModuleSupport.HighlightState) => object
+    ) {
+        const { options } = this;
+        const { fills, strokes, defaultColorRange, defaultPatternFills } = options;
+        const { fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = options;
+        const partOptions = options[part];
+        const view = part === 'node' ? this.nodeStyleView : this.linkStyleView;
+
+        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
+        let gradientDefaults = fillGradientDefaults;
+        let patternDefaults = fillPatternDefaults;
+        if (partOptions.fill == null) {
+            const colorStops = defaultColorRange[nodeOffset % defaultColorRange.length].map((color) => ({ color }));
+            const patternFill = defaultPatternFills[nodeOffset % defaultPatternFills.length];
+            gradientDefaults = { ...fillGradientDefaults, colorStops };
+            patternDefaults = { ...fillPatternDefaults, fill: patternFill, stroke: patternFill };
+        }
+
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const palette = {
+            fill: partOptions.fill ?? fills[nodeOffset % fills.length],
+            stroke: partOptions.stroke ?? strokes[nodeOffset % strokes.length],
+        };
+        const layered = view.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            palette
+        );
+        let style = getShapeStyle(view.finish(layered), gradientDefaults, patternDefaults, fillImageDefaults);
+
+        const { itemStyler } = partOptions;
+        if (itemStyler != null && stylerParams != null && datumIndex != null) {
+            const item = view.itemOverrides(
+                itemStyler,
+                createDatumId(datumIndex, part, isHighlight ? 'highlight' : 'node'),
+                () => stylerParams(style, highlightState)
+            );
+            if (item != null) {
+                style = getShapeStyle(
+                    view.styleItem(
+                        item,
+                        layered,
+                        datumIndex,
+                        isHighlight,
+                        highlightState,
+                        selectionState,
+                        candidateState,
+                        palette
+                    ),
+                    gradientDefaults,
+                    patternDefaults,
+                    fillImageDefaults
+                );
+            }
+        }
+
+        // The palette makes every path a fresh merge, so `style` is this call's own to set opacity on.
+        const owned = style as SankeyPartStyle & { opacity: number } & AgItemShadowStyle;
+        owned.opacity = 1;
+        return owned;
     }
 
     override createNodeData() {
@@ -1056,56 +1132,11 @@ export class SankeySeries extends FlowProportionSeries<
         fromNodeDatumIndex: FlowNodeDatumIndex,
         isHighlight: boolean
     ) {
-        const { options } = this;
-        const { defaultColorRange, defaultPatternFills, fillGradientDefaults, fillPatternDefaults, fillImageDefaults } =
-            options;
-        const { itemStyler } = options.node;
-
-        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
-        const defaultColorStops = defaultColorRange[nodeOffset % defaultColorRange.length].map((color) => ({
-            color,
-        }));
-        const defaultPatternFill = defaultPatternFills[nodeOffset % defaultPatternFills.length];
-
-        const highlightStyle = this.getHighlightStyle(isHighlight, nodeDatum.datumIndex);
-        const selectionStyle = this.getSelectionStyle(nodeDatum.datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(options.node, nodeOffset));
-        const hasNodeFill = options.node.fill != null;
-        let style = getShapeStyle(
-            baseStyle,
-            hasNodeFill ? fillGradientDefaults : { ...fillGradientDefaults, colorStops: defaultColorStops },
-            hasNodeFill
-                ? fillPatternDefaults
-                : { ...fillPatternDefaults, fill: defaultPatternFill, stroke: defaultPatternFill },
-            fillImageDefaults
-        );
-
-        if (itemStyler != null && nodeDatum.datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(nodeDatum.datumIndex, 'node', isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(nodeDatum, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'node'],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(
-                    overrides,
-                    style,
-                    { ...fillGradientDefaults, colorStops: defaultColorStops },
-                    { ...fillPatternDefaults, fill: defaultPatternFill, stroke: defaultPatternFill },
-                    fillImageDefaults
-                );
-            }
-        }
-
-        style.opacity = 1;
-
-        return style as typeof style & AgItemShadowStyle;
+        const stylerParams =
+            this.options.node.itemStyler == null
+                ? undefined
+                : (style: SankeyPartStyle) => this.makeItemStylerParams(nodeDatum, isHighlight, style);
+        return this.partStyle('node', nodeDatum.datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
     }
 
     private makeItemStylerParams(
@@ -1206,63 +1237,18 @@ export class SankeySeries extends FlowProportionSeries<
         isHighlight: boolean
     ) {
         const { id: seriesId, options } = this;
-        const { defaultColorRange, defaultPatternFills, fillGradientDefaults, fillPatternDefaults, fillImageDefaults } =
-            options;
-        const { itemStyler } = options.link;
-
-        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
-        const defaultColorStops = defaultColorRange[nodeOffset % defaultColorRange.length].map((color) => ({
-            color,
-        }));
-        const defaultPatternFill = defaultPatternFills[nodeOffset % defaultPatternFills.length];
-
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(options.link, nodeOffset));
-        const hasLinkFill = options.link.fill != null;
-        let style = getShapeStyle(
-            baseStyle,
-            hasLinkFill ? fillGradientDefaults : { ...fillGradientDefaults, colorStops: defaultColorStops },
-            hasLinkFill
-                ? fillPatternDefaults
-                : { ...fillPatternDefaults, fill: defaultPatternFill, stroke: defaultPatternFill },
-            fillImageDefaults
-        );
-
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, 'link', isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-                    const castState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'link'],
-                        this.callWithContext(itemStyler, {
-                            seriesId,
-                            datum,
-                            shadow: this.getStylerShadow(this.options.link.shadow, castState),
-                            glow: this.getStylerGlow(this.options.link.glow, castState),
-                            highlightState: _ModuleSupport.toHighlightString(castState),
-                            ...style,
-                        })
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(
-                    overrides,
-                    style,
-                    { ...fillGradientDefaults, colorStops: defaultColorStops },
-                    { ...fillPatternDefaults, fill: defaultPatternFill, stroke: defaultPatternFill },
-                    fillImageDefaults
-                );
-            }
-        }
-
-        style.opacity = 1;
-        return style as typeof style & AgItemShadowStyle;
+        const stylerParams =
+            options.link.itemStyler == null
+                ? undefined
+                : (style: SankeyPartStyle, highlightState: _ModuleSupport.HighlightState) => ({
+                      seriesId,
+                      datum,
+                      shadow: this.getStylerShadow(options.link.shadow, highlightState),
+                      glow: this.getStylerGlow(options.link.glow, highlightState),
+                      highlightState: _ModuleSupport.toHighlightString(highlightState),
+                      ...style,
+                  });
+        return this.partStyle('link', datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
     }
 
     protected updateLinkNodes(opts: {
