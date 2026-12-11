@@ -1,17 +1,26 @@
 import { expect } from 'vitest';
 
+import { ModuleRegistry, ModuleType } from 'ag-charts-core';
+import type { AgChartInstance } from 'ag-charts-types';
+
 import { getActiveHighlight, getFocusedDatumCanvasPoint } from '../seriesAccessors';
-import { compareImageSnapshot, deproxy, getCursor, isTooltipVisible } from '../utils';
+import { compareImageSnapshot, deproxy, expectSceneSamplesMatch, getCursor, isTooltipVisible } from '../utils';
 import {
     type FreshConformanceCase,
+    type MockCanvasContext,
     type SharedConformanceCase,
+    comparePathBounds,
     expectUnchangedBy,
-    pathsWithStaleBounds,
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
 import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
-import type { ConformanceLegendKind, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
+import type { ConformanceDriver } from './conformanceDriver';
+import type {
+    ConformanceLegendKind,
+    SeriesConformanceFixture,
+    SeriesConformanceFixtureOptions,
+} from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
@@ -94,72 +103,232 @@ function legendDataKind(chart: Parameters<typeof deproxy>[0]): ConformanceLegend
     return new Set(items.map((item) => item.seriesId)).size === items.length ? 'series' : 'item';
 }
 
+const CAPABILITIES_MATCH_NAME = 'fixture capabilities match the chart';
+
+const STAGE_CONNECTORS_REORDERED =
+    'toggling a stage off and on draws the same connectors with the same pixels, but in a different node order';
+
+/** Series types whose legend toggle does not restore the scene exactly; fixing one fails its entry here. */
+const LEGEND_TOGGLE_NOT_RESTORED: Record<string, string> = {
+    'cone-funnel': STAGE_CONNECTORS_REORDERED,
+    funnel: STAGE_CONNECTORS_REORDERED,
+};
+
+/** The chart's scene and state, to compare after steps that must leave the chart as they found it. */
+function sceneAndState(chart: AgChartInstance<any>) {
+    return { scene: sceneSampler(chart)(), state: chart.getState() };
+}
+
+function expectSameSceneAndState(
+    chart: AgChartInstance<any>,
+    expected: ReturnType<typeof sceneAndState>,
+    what: string
+) {
+    const actual = sceneAndState(chart);
+    expectSceneSamplesMatch(actual.scene, expected.scene);
+    expect(actual.state, what).toEqual(expected.state);
+}
+
+/** The centre of the first drawn series node with an extent, or of the series area, in canvas coordinates. */
+function seriesNodeCentre(chart: AgChartInstance<any>): [number, number] {
+    for (const [key, { x, y, width, height, x1, y1, x2, y2 }] of sceneSampler(chart)()) {
+        if (!/^series\[\d+\]\//.test(key) || /\/text\[/.test(key)) continue;
+        if ([x, y, width, height].every((value) => typeof value === 'number')) return [x + width / 2, y + height / 2];
+        if ([x1, y1, x2, y2].every((value) => typeof value === 'number')) return [(x1 + x2) / 2, (y1 + y2) / 2];
+    }
+    // Map line paths are sampled without an extent; the series covers the series area, so its centre is on it.
+    const { x, y, width, height } = deproxy(chart).seriesRect!;
+    return [x + width / 2, y + height / 2];
+}
+
+/**
+ * Clicks the first legend item, which must toggle it unless the legend is static, and toggles it back. With
+ * `restores`, the scene and state must then match the chart before the first click.
+ */
+async function expectLegendClickMatches(
+    fixture: SeriesConformanceFixture,
+    chart: AgChartInstance<any>,
+    drive: ConformanceDriver,
+    restores: boolean
+) {
+    const { legend } = fixture.capabilities;
+    const toggles = legend === 'series' || legend === 'item';
+    if (!toggles && legend !== 'static') return false;
+    if (fixture.kind === 'chart') await chart.updateDelta({ legend: { enabled: true } });
+    await drive.settle();
+    const before = sceneAndState(chart);
+    await drive.clickLegendItem(0);
+    expect(
+        JSON.stringify(chart.getState().legend) !== JSON.stringify(before.state.legend),
+        'clicking a legend item toggles it'
+    ).toBe(toggles);
+    if (toggles) await drive.clickLegendItem(0);
+    await drive.leave();
+    if (restores) expectSameSceneAndState(chart, before, 'toggling a legend item off and on');
+    return true;
+}
+
+const zoomModuleRegistered = () =>
+    Array.from(ModuleRegistry.listModulesByType(ModuleType.Plugin)).some(({ name }) => name === 'zoom');
+
+/** The drawn series and the pixels: map lines are sampled without an extent, so only their pixels show a zoom. */
+const seriesGeometry = (chart: AgChartInstance<any>, canvas: MockCanvasContext) =>
+    JSON.stringify([...sceneSampler(chart)()].filter(([key]) => key.startsWith('series'))) +
+    Buffer.from(canvas.snapshot().data).toString('base64');
+
+/** With zoom enabled, whether a wheel scroll over the series area changes the zoom state and the drawn series. */
+async function scrollZooms(chart: AgChartInstance<any>, canvas: MockCanvasContext, drive: ConformanceDriver) {
+    await chart.updateDelta({ zoom: { enabled: true } });
+    await drive.settle();
+    const { x, y, width, height } = deproxy(chart).seriesRect!;
+    const before = { state: JSON.stringify(chart.getState().zoom), geometry: seriesGeometry(chart, canvas) };
+    await drive.scroll(x + width / 2, y + height / 2, -3);
+    return {
+        state: JSON.stringify(chart.getState().zoom) !== before.state,
+        geometry: seriesGeometry(chart, canvas) !== before.geometry,
+    };
+}
+
 /**
  * Guards the fixture: cases gate on its declared capabilities, so a wrong one would skip coverage without failing. The
- * tooltip is checked as keyboard focus shows it, and zoom is not derived: the zoom module is enterprise only.
+ * tooltip is checked on the focused item, or on a hovered one where the keyboard reaches none; zoom is checked only
+ * where the zoom module is registered. Parts that leave the chart changed run in `CAPABILITIES_MATCH_UNRESTORED`.
  */
-const CAPABILITIES_MATCH: FreshConformanceCase = {
-    name: 'fixture capabilities match the chart',
-    run: async ({ fixture, create, driver }) => {
-        const { legend, keyboard, tooltip, clickAction = false } = fixture.capabilities;
-        const options = fixture.kind === 'chart' ? { ...fixture.options, legend: { enabled: true } } : fixture.options;
-        const chart = await create(options);
-        const drive = driver(chart);
+const CAPABILITIES_MATCH: SharedConformanceCase = {
+    name: CAPABILITIES_MATCH_NAME,
+    run: async ({ fixture, chart, canvas, driver: drive, options }) => {
+        const { legend, keyboard, tooltip, zoom, clickAction = false } = fixture.capabilities;
         const dataKind = legendDataKind(chart);
         expect(dataKind === 'series' || dataKind === 'item' ? [dataKind, 'static'] : [dataKind], 'legend').toContain(
             legend
         );
+        const created = sceneAndState(chart);
 
         await drive.tabIn();
         expect(getActiveHighlight(chart) != null, 'keyboard reaches a series item').toBe(keyboard);
-        expect(isTooltipVisible(deproxy(chart)), 'tooltip on the focused item').toBe(keyboard && tooltip);
-
-        // The focused datum is the one clicked, so a series the keyboard cannot reach cannot declare a click action.
-        let cursor = 'default';
-        let clickChanges = false;
+        // The focused datum is the one hovered, so a series the keyboard cannot reach cannot declare a click action.
+        const [x, y] = keyboard ? getFocusedDatumCanvasPoint(chart) : seriesNodeCentre(chart);
+        if (!keyboard) await drive.hover(x, y);
+        expect(isTooltipVisible(deproxy(chart)), 'tooltip on a series item').toBe(tooltip);
         if (keyboard) {
-            const [x, y] = getFocusedDatumCanvasPoint(chart);
             await drive.hover(x, y);
-            cursor = getCursor(deproxy(chart));
-            const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
-            await drive.click(x, y);
-            clickChanges = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]) !== hovered;
+            expect(getCursor(deproxy(chart)), 'hover cursor on a datum').toBe(clickAction ? 'pointer' : 'default');
+            if (!clickAction) {
+                const hovered = sceneAndState(chart);
+                await drive.click(x, y);
+                expectSameSceneAndState(chart, hovered, 'a click on a datum');
+            }
+        } else {
+            expect(clickAction, 'click action').toBe(false);
         }
-        expect(cursor, 'hover cursor on a datum').toBe(clickAction ? 'pointer' : 'default');
-        expect(clickChanges, 'a click on a datum changes the chart').toBe(clickAction);
+        await drive.leave();
+        await drive.tabOut();
+        expectSameSceneAndState(chart, created, 'keyboard, hover and click leave nothing behind');
 
-        const togglable = legend === 'series' || legend === 'item' || legend === 'static';
-        const before = JSON.stringify(chart.getState().legend);
-        if (togglable) await drive.clickLegendItem(0);
-        expect(JSON.stringify(chart.getState().legend) !== before, 'clicking a legend item toggles it').toBe(
-            legend === 'series' || legend === 'item'
-        );
+        let changed = false;
+        if (zoomModuleRegistered() && fixture.kind === 'chart') {
+            const zoomed = await scrollZooms(chart, canvas, drive);
+            expect(zoomed.state, 'a wheel scroll zooms').toBe(zoom);
+            expect(zoomed.geometry, 'a zoom changes the drawn series or the pixels').toBe(zoomed.state);
+            changed = true;
+        }
+        if (!(fixture.seriesType in LEGEND_TOGGLE_NOT_RESTORED)) {
+            changed = (await expectLegendClickMatches(fixture, chart, drive, true)) || changed;
+        }
+        if (changed) await chart.update(options());
     },
 };
 
-const POLAR_GRID_RINGS_STALE =
-    'the polar axis line and grid rings keep the bounding box of the size before a resize (review finding F-13)';
+type UnrestoredPart = 'click action' | 'legend toggle';
 
-/** Series types known to leave a path bounding box that does not match its outline; fixing one fails its entry here. */
-const STALE_BOUNDS_AFTER_RESIZE: Record<string, string> = {
-    'box-plot': 'the box and whisker paths have a bounding box 2px wider than their outline; cause not established',
-    nightingale: POLAR_GRID_RINGS_STALE,
-    'radar-area': POLAR_GRID_RINGS_STALE,
-    'radar-line': POLAR_GRID_RINGS_STALE,
-    'radial-bar': POLAR_GRID_RINGS_STALE,
-    'radial-column': `${POLAR_GRID_RINGS_STALE}; the column paths also draw beyond their bounding box towards the centre, cause not established`,
+/** The parts of `CAPABILITIES_MATCH` that leave the chart changed: a datum click action and a non-restoring toggle. */
+const CAPABILITIES_MATCH_UNRESTORED: FreshConformanceCase<UnrestoredPart> = {
+    name: CAPABILITIES_MATCH_NAME,
+    each: ({ capabilities, seriesType }) => {
+        const rows: Partial<Record<UnrestoredPart, UnrestoredPart>> = {};
+        if (capabilities.clickAction) rows['click action'] = 'click action';
+        if (seriesType in LEGEND_TOGGLE_NOT_RESTORED) rows['legend toggle'] = 'legend toggle';
+        return rows;
+    },
+    run: async ({ fixture, create, update, driver }, part) => {
+        const chart = await create(fixture.options);
+        const drive = driver(chart);
+        if (part === 'legend toggle') {
+            const keys = [...sceneSampler(chart)().keys()];
+            await expectLegendClickMatches(fixture, chart, drive, false);
+            await update(chart, fixture.options);
+            expect([...sceneSampler(chart)().keys()], LEGEND_TOGGLE_NOT_RESTORED[fixture.seriesType]).not.toEqual(keys);
+            return;
+        }
+        await drive.tabIn();
+        const [x, y] = getFocusedDatumCanvasPoint(chart);
+        await drive.hover(x, y);
+        const hovered = JSON.stringify([[...sceneSampler(chart)()], chart.getState()]);
+        await drive.click(x, y);
+        expect(JSON.stringify([[...sceneSampler(chart)()], chart.getState()]), 'a click on a datum').not.toBe(hovered);
+    },
 };
 
+const F13 = 'F-13: the polar axis line and grid rings keep the bounding box of the size before a resize';
+const F19 = 'F-19: the column paths draw beyond their cached bounding box towards the centre';
+const F20 = 'F-20: the box and whisker paths have a cached bounding box 2px wider than their outline';
+
+const polarAxisAndRings = (...rings: string[]) =>
+    Object.fromEntries(
+        ['axis[unknown]/path[stroke]', ...rings.map((ring) => `axis[unknown]/grid/path[l:${ring}]`)].map((key) => [
+            key,
+            F13,
+        ])
+    );
+
+/** Path keys known to keep a bounding box that does not match their outline; fixing one fails its entry here. */
+const STALE_BOUNDS_AFTER_RESIZE: Record<string, Record<string, string>> = {
+    'box-plot': { 'series[0]/path[]': F20, 'series[0]/path[#2]': F20 },
+    nightingale: polarAxisAndRings('2', '4', '6'),
+    'radar-area': polarAxisAndRings('2', '4', '6'),
+    'radar-line': polarAxisAndRings('2', '4', '6'),
+    'radial-bar': polarAxisAndRings('Q1', 'Q2', 'Q3'),
+    'radial-column': {
+        ...polarAxisAndRings('0', '5'),
+        'series[0]/path[Q1]': F19,
+        'series[0]/path[Q2]': F19,
+        'series[0]/path[Q3]': F19,
+    },
+};
+
+/** Series types whose chart draws its data as rects, sectors, markers or lines, so no path is compared. */
+const DRAWS_NO_PATHS = new Set([
+    'bar',
+    'bubble',
+    'donut',
+    'heatmap',
+    'histogram',
+    'linear-gauge',
+    'map-line',
+    'map-line-background',
+    'map-marker',
+    'pie',
+    'radial-gauge',
+    'range-bar',
+    'scatter',
+    'sunburst',
+    'treemap',
+]);
+
 /** A resize re-lays out every path, so a path whose cached bounding box is not recomputed shows here. */
-const BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE: FreshConformanceCase = {
+const BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE: SharedConformanceCase = {
     name: 'path bounding boxes match the drawn outlines after a resize',
-    run: async ({ fixture, create, driver }) => {
-        const chart = await create(fixture.options);
+    run: async ({ fixture, chart, driver, options }) => {
         await chart.updateDelta({ width: 500, height: 350 });
-        await driver(chart).settle();
-        const stale = pathsWithStaleBounds(chart);
-        const known = STALE_BOUNDS_AFTER_RESIZE[fixture.seriesType];
-        expect(stale.length > 0, known ?? `stale bounding boxes: ${stale.join(', ')}`).toBe(known != null);
+        await driver.settle();
+        const { compared, stale } = comparePathBounds(chart);
+        await chart.update(options());
+        const known = STALE_BOUNDS_AFTER_RESIZE[fixture.seriesType] ?? {};
+        const byText = (a: string, b: string) => a.localeCompare(b);
+        expect(compared > 0, 'paths compared').toBe(!DRAWS_NO_PATHS.has(fixture.seriesType));
+        expect(stale.toSorted(byText), `stale bounding boxes: ${stale.join(', ')}`).toEqual(
+            Object.keys(known).toSorted(byText)
+        );
     },
 };
 
@@ -167,12 +336,13 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C1_DEFAULT_RENDER,
     C2_UPDATE_WITH_SAME_OPTIONS,
     C3_SET_EMPTY_STATE,
+    CAPABILITIES_MATCH,
+    BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
     C12_SIZE_SWEEP,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
-    CAPABILITIES_MATCH,
-    BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    CAPABILITIES_MATCH_UNRESTORED,
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
