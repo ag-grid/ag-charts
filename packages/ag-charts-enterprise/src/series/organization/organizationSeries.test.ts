@@ -14,12 +14,14 @@ import {
     type ChartOrProxy,
     type ChartTestCase,
     type SceneGeometrySample,
+    canvasImage,
     clickAction,
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
     doubleClickAction,
     dragAction,
+    expectSamePixels,
     expectSceneSamplesMatch,
     expectWarningsCalls,
     getChartAriaLabel,
@@ -1194,6 +1196,40 @@ describe('OrganizationSeries', () => {
             chart = AgCharts.create(options);
             await chart.setState({ version: '13.3.0', collapsed: ['cto'] });
             await compare();
+        });
+    });
+
+    describe('expander text', () => {
+        it('should ignore the removed textAlign option, in both the base and the itemStyler', async () => {
+            const [series] = SIMPLE_ORG_CHART.series;
+            const expander = { text: { showAllChildren: true, showDirectChildren: true } };
+            const renderWith = async (expanderOptions: object) => {
+                chart = await createEnterpriseChart({
+                    ...SIMPLE_ORG_CHART,
+                    series: [{ ...series, expander: expanderOptions }],
+                } as any);
+                await waitForChartStability(chart);
+                return canvasImage(chart);
+            };
+
+            const expected = await renderWith(expander);
+            chart.destroy();
+            const actual = await renderWith({
+                text: { ...expander.text, textAlign: 'right' },
+                itemStyler: () => ({ text: { textAlign: 'center' } }),
+            });
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+              [
+                [
+                  "AG Charts - Unknown option \`series[0].expander.text.textAlign\`, ignoring.",
+                ],
+                [
+                  "AG Charts - Callback \`series[0].expander.itemStyler\` returned an unknown property \`series[0].expander.itemStyler.text.textAlign\`, ignoring.",
+                ],
+              ]
+            `);
+            expectSamePixels(actual, expected);
         });
     });
 
