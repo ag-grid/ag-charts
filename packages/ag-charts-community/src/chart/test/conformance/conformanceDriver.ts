@@ -15,7 +15,8 @@ import {
 
 /**
  * Drives a chart as a user would, and resolves once the chart is stable again rather than after a fixed sleep. Every
- * action dispatches synchronously, so the next action sees the chart the last one left.
+ * action dispatches synchronously, so the next action sees the chart the last one left. Pointer actions zero the
+ * highlight and tooltip exit delays, so a case cannot assert how long either takes to leave.
  */
 export interface ConformanceDriver {
     settle(): Promise<void>;
@@ -44,8 +45,13 @@ async function withFocusVisible(focus: () => Promise<void>) {
     const spy = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudoElement) => {
         const style = getComputedStyle(element, pseudoElement);
         if (!element.querySelector(':scope > .ag-charts-focus-indicator')) return style;
+        const getPropertyValue = (name: string) => (name === 'opacity' ? '1' : style.getPropertyValue(name));
         return new Proxy(style, {
-            get: (target, property) => (property === 'opacity' ? '1' : Reflect.get(target, property, target)),
+            get: (target, property) => {
+                if (property === 'opacity') return '1';
+                if (property === 'getPropertyValue') return getPropertyValue;
+                return Reflect.get(target, property, target);
+            },
         });
     });
     try {
