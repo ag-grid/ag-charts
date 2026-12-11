@@ -1465,9 +1465,14 @@ export function contextMenuElementAction(element: Element): (chart: ChartOrProxy
     };
 }
 
+// The chart's own keyboard elements: a chart left undestroyed by an earlier test is also in the document.
+function keyboardRoot(chart: ChartOrProxy): HTMLElement {
+    return deproxy(chart).ctx.domManager.getParent('canvas-proxy');
+}
+
 // Tab lands on the swap-chain's active announcer, which initialises the series focus.
 export async function tabIntoChart(chart: ChartOrProxy) {
-    const announcer = document.querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
+    const announcer = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
     expect(announcer).not.toBeNull();
     announcer!.focus();
     await waitForChartStability(chart);
@@ -1517,14 +1522,14 @@ export function getChartAriaDescription(chart: ChartOrProxy) {
 
 // The series-area widget handles keyboard navigation.
 export async function pressKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = document.querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
 }
 
 export async function releaseKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = document.querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
@@ -1987,10 +1992,11 @@ export function createSceneGeometrySampler(
         includeChrome = false,
         drawnOnly = false,
         pathOutline = false,
+        onPathOutline,
     }: { includeChrome?: boolean } & SceneWalkOptions = {}
 ): () => SceneGeometrySample {
     // One walk per sampler so its key WeakMap pins node keys across the frames a trajectory capture samples.
-    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly, pathOutline });
+    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly, pathOutline, onPathOutline });
 
     return function sampleSceneGeometry(): SceneGeometrySample {
         const chart = deproxy(chartOrProxy);

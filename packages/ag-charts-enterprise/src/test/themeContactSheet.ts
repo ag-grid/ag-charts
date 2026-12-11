@@ -191,7 +191,7 @@ const OPAL_EXAMPLE_TILES: readonly ThemeSheetTile[] = [
 
 const OPAL_EXAMPLE_TYPES = new Set(OPAL_EXAMPLE_TILES.map(({ seriesType }) => seriesType));
 
-/** The fixture tiles' place on the sheet; a series type missing here goes at the end, so existing tiles keep theirs. */
+/** The fixture tiles' place on the sheet; append a new series type at the end, so existing tiles keep theirs. */
 const FIXTURE_TILE_ORDER = [
     'box-plot',
     'bubble',
@@ -227,10 +227,7 @@ const FIXTURE_TILE_ORDER = [
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
-const tilePlace = (seriesType: string) => {
-    const index = FIXTURE_TILE_ORDER.indexOf(seriesType);
-    return index === -1 ? FIXTURE_TILE_ORDER.length : index;
-};
+const tilePlace = (seriesType: string) => FIXTURE_TILE_ORDER.indexOf(seriesType);
 
 /** Chart options a fixture needs at tile size for its labels to draw. */
 const TILE_CHART_OPTIONS: Partial<Record<string, AgChartOptions>> = {
@@ -246,10 +243,7 @@ function withTileOptions(options: AgChartOptions, tileOptions: AgChartOptions | 
 // The chord tile draws no labels: at tile size their inset leaves too little radius, so the series drops them.
 const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES })
     .filter(({ seriesType }) => !OPAL_EXAMPLE_TYPES.has(seriesType))
-    .sort((a, b) => {
-        const byPlace = tilePlace(a.seriesType) - tilePlace(b.seriesType);
-        return byPlace === 0 ? byName(a.seriesType, b.seriesType) : byPlace;
-    })
+    .sort((a, b) => tilePlace(a.seriesType) - tilePlace(b.seriesType))
     .map((fixture) => {
         const { seriesType } = fixture;
         return fixture.kind === 'gauge'
@@ -326,12 +320,21 @@ export function describeThemeContactSheet(
             expect(tiles.map(({ seriesType }) => seriesType).toSorted(byName)).toEqual(registered.toSorted(byName));
         });
 
+        it('gives every series type a fixed place on the sheet', () => {
+            const unplaced = tiles
+                .map(({ seriesType }) => seriesType)
+                .filter(
+                    (seriesType) => !OPAL_EXAMPLE_TYPES.has(seriesType) && !FIXTURE_TILE_ORDER.includes(seriesType)
+                );
+            expect(unplaced).toEqual([]);
+        });
+
         it('classifies every theme as on a sheet or not', () => {
             const classified = { ...SHEET_THEMES, ...THEMES_WITHOUT_SHEETS } satisfies Record<
                 AgChartThemeName,
                 unknown
             >;
-            const registered = Object.keys(themes).filter((name) => name.startsWith('ag-'));
+            const registered = Object.keys(themes);
             const onBoth = Object.keys(SHEET_THEMES).filter((name) => name in THEMES_WITHOUT_SHEETS);
             expect(onBoth).toEqual([]);
             expect(Object.keys(classified).toSorted(byName)).toEqual(registered.toSorted(byName));

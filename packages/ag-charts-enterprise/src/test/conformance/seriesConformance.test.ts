@@ -1,14 +1,17 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { COMMUNITY_SERIES_FIXTURES, type SeriesConformanceFixture } from 'ag-charts-community-test';
+import { COMMUNITY_SERIES_FIXTURES, GALLERY_EXAMPLES, type SeriesConformanceFixture } from 'ag-charts-community-test';
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
 
 import { ENTERPRISE_SERIES_FIXTURES } from './enterpriseSeriesFixtures';
 
 /** Registered series types the conformance suite does not cover, each with the reason. */
 const EXEMPTIONS: Record<string, string> = {};
+
+/** Gallery examples that no fixture renders, each with the reason. */
+const DROPPED_GALLERY_EXAMPLES: Record<string, string> = {};
 
 const FIXTURES: Record<string, SeriesConformanceFixture> = {
     ...COMMUNITY_SERIES_FIXTURES,
@@ -24,11 +27,37 @@ const registeredSeriesTypes = Array.from(ModuleRegistry.listModulesByType(Module
     (a, b) => a.localeCompare(b)
 );
 
+/** The test file's source without comments, so a commented-out call does not count. */
+function testSource(seriesType: string) {
+    const source = readFileSync(resolve(REPO_ROOT, FIXTURES[seriesType].testFile), 'utf8');
+    return source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/.*$/gm, '');
+}
+
+/** A call at the top level of the file: one inside a skipped `describe` or a conditional block is indented. */
 function callsConformance(seriesType: string) {
-    const { testFile } = FIXTURES[seriesType];
-    const source = readFileSync(resolve(REPO_ROOT, testFile), 'utf8');
     const reference = /^[a-z]+$/.test(seriesType) ? `\\.${seriesType}\\b` : `\\['${seriesType}'\\]`;
-    return new RegExp(`describeSeriesConformance\\(\\s*${REGISTRY_NAME[seriesType]}${reference}`).test(source);
+    const call = new RegExp(`^describeSeriesConformance\\(\\s*${REGISTRY_NAME[seriesType]}${reference}`, 'm');
+    return call.test(testSource(seriesType));
+}
+
+/** Calls that skip or focus a whole block; `it.skip` cannot wrap the suite, so the files may keep their own. */
+function blockSkipsOrFocuses(seriesType: string) {
+    return (
+        testSource(seriesType).match(/\b(?:describe\.(?:skip|skipIf|runIf|todo)|(?:describe|it|test)\.only)\(/g) ?? []
+    );
+}
+
+const kebab = (text: string) =>
+    text
+        .replaceAll(/([a-z0-9])([A-Z])/g, '$1-$2')
+        .replaceAll(/[^a-zA-Z0-9]+/g, '-')
+        .toLowerCase();
+
+/** The image C1 renders on the shared chart, which exists only once the suite has run for the series type. */
+function defaultRenderImage(seriesType: string) {
+    const testFile = resolve(REPO_ROOT, FIXTURES[seriesType].testFile);
+    const name = `${kebab(basename(testFile))}-${seriesType}-series-conformance-on-one-shared-chart-c-1-default-render-1-snap.png`;
+    return resolve(dirname(testFile), '__image_snapshots__', name);
 }
 
 describe('series conformance coverage', () => {
@@ -40,12 +69,29 @@ describe('series conformance coverage', () => {
         '%s has a fixture whose test file runs the suite',
         (seriesType) => {
             expect(FIXTURES[seriesType]?.seriesType).toBe(seriesType);
-            expect(callsConformance(seriesType)).toBe(true);
+            expect(callsConformance(seriesType), 'top-level describeSeriesConformance call').toBe(true);
+            expect(blockSkipsOrFocuses(seriesType), 'skipped or focused blocks').toEqual([]);
+            expect(existsSync(defaultRenderImage(seriesType)), 'C1 default render image').toBe(true);
         }
     );
 
     it('has a fixture only for registered series types', () => {
         expect(Object.keys(FIXTURES).filter((type) => !registeredSeriesTypes.includes(type))).toEqual([]);
+    });
+
+    it('renders every gallery example in a fixture', () => {
+        const rendered = new Set(
+            Object.values(FIXTURES).flatMap(({ options, examples = {} }) =>
+                [options, ...Object.values(examples)].map((o) => JSON.stringify(o))
+            )
+        );
+        const unmapped = Object.keys(GALLERY_EXAMPLES).filter(
+            (name) =>
+                DROPPED_GALLERY_EXAMPLES[name] == null &&
+                !rendered.has(JSON.stringify(GALLERY_EXAMPLES[name as keyof typeof GALLERY_EXAMPLES].options))
+        );
+        expect(unmapped).toEqual([]);
+        expect(DROPPED_GALLERY_EXAMPLES).toMatchInlineSnapshot(`{}`);
     });
 
     it('lists every exemption with its reason', () => {
