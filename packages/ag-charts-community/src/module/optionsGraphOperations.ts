@@ -1145,7 +1145,7 @@ function applyCycleOperation(graph: OptionsGraphInterface, vertex: VertexInterfa
     const pathArray = graph.getPathArray(vertex);
     const userOption = graph.dangerouslyGetUserOption(pathArray);
     const themeOverride = graph.dangerouslyGetThemeOverride(pathArray);
-    const graftEdge = userOption == null ? undefined : USER_OPTIONS_EDGE;
+    const graftEdge = userOption == null ? DEFAULTS_EDGE : USER_OPTIONS_EDGE;
 
     const overrideValues = Array.isArray(themeOverride) ? themeOverride : undefined;
     const cycledValues = userOption ?? overrideValues ?? graph.resolveVertexValue(vertex, defaultValuesVertex);
