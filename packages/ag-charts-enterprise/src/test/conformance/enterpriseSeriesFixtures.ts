@@ -268,10 +268,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
         ['group.label', 'tile.label', 'tile.secondaryLabel']
     ),
     waterfall: withLabels(
-        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), {
-            ...CARTESIAN,
-            ...STILL,
-        }),
+        chartFixture('waterfall', 'waterfall/waterfall.test.ts', glowCaseOptions('waterfall'), CARTESIAN),
         ['item.positive.label', 'item.negative.label', 'item.total.label']
     ),
 };
