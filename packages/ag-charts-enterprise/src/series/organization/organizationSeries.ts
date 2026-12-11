@@ -90,6 +90,8 @@ const EXPANDER_PAINT_KEYS = [
 // Text parts reconcile a restyled `fontSize` with their line height themselves, so they take no dependents.
 const NO_STYLE_KEYS = [] as const;
 
+type NodeTextPart = 'title' | 'subtitle' | number;
+
 const NODE_PAINT_KEYS = [
     'cornerRadius',
     'fill',
@@ -1153,25 +1155,25 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         });
     }
 
-    private readonly textStyleViews = new Map<string, ReturnType<typeof this.createTextStyleView>>();
+    private readonly textStyleViews = new Map<NodeTextPart, ReturnType<typeof this.createTextStyleView>>();
 
-    /** The style view of a node text part, at `part` under the node options. */
-    private textStyleView(part: string[]) {
-        const key = part.join('.');
-        let view = this.textStyleViews.get(key);
+    /** The style view of a node text part: the title, the subtitle, or the label tier at an index. */
+    private textStyleView(part: NodeTextPart) {
+        let view = this.textStyleViews.get(part);
         if (view == null) {
             view = this.createTextStyleView(part);
-            this.textStyleViews.set(key, view);
+            this.textStyleViews.set(part, view);
         }
         return view;
     }
 
-    private createTextStyleView(part: string[]) {
+    private createTextStyleView(part: NodeTextPart) {
         const series = this;
+        const partPath = typeof part === 'number' ? ['labels', `${part}`] : [part];
         return this.ctx.optionsGraphService.styleView<NormalisedOrganizationNodeTextStyle>({
             options: NO_STATE_OPTIONS,
             get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'node', ...part];
+                return ['series', `${series.declarationOrder}`, 'node', ...partPath];
             },
             styleKeys: NO_STYLE_KEYS,
             series,
@@ -1230,7 +1232,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         style.title = this.getNodeTextItemStylerStyle(
             titleStyler,
             style.title,
-            ['title'],
+            'title',
             'title',
             dataModel,
             processedData,
@@ -1241,7 +1243,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         style.subtitle = this.getNodeTextItemStylerStyle(
             subtitleStyler,
             style.subtitle,
-            ['subtitle'],
+            'subtitle',
             'subtitle',
             dataModel,
             processedData,
@@ -1271,7 +1273,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             style.labels[labelIndex] = this.getNodeTextItemStylerStyle(
                 labelStyler,
                 style.labels[labelIndex],
-                ['labels', `${labelIndex}`],
+                labelIndex,
                 _ModuleSupport.createDatumId('label', labelIndex),
                 dataModel,
                 processedData,
@@ -1478,7 +1480,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             | Styler<AgOrganizationSeriesNodeTextStylerParams<unknown, unknown>, AgOrganizationSeriesNodeTextStyle>
             | undefined,
         style: NormalisedOrganizationNodeTextStyle,
-        part: string[],
+        part: NodeTextPart,
         datumIdSuffix: string,
         dataModel: _ModuleSupport.DataModel<any, any, any> | undefined,
         processedData: _ModuleSupport.ProcessedData<any> | undefined,

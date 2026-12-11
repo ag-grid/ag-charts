@@ -333,7 +333,8 @@ export class StyleView<TStyle extends PlainObject> {
         const { flatMerge = false, merge } = this.source;
         if (merge != null && !flatMerge) return;
         const layered = this.layered(highlightState, selectionState, candidateState);
-        const stateStyle = this.stateStyles[this.stateKey(highlightState, selectionState, candidateState)]!;
+        const stateKey = this.stateKey(highlightState, selectionState, candidateState);
+        const stateStyle = this.stateStyle(stateKey, highlightState, selectionState, candidateState);
         let spliced: PlainObject | undefined = copy ? { ...layered } : undefined;
         for (const key in datumStyle) {
             const value = datumStyle[key];
