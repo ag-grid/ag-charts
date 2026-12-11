@@ -4,8 +4,11 @@ import type { AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
 
 import { alternativeDataset, copyOptions, invalidDataset } from './conformanceData';
 
-/** How the legend represents the series: one item per series, one per datum, a gradient, or no legend at all. */
-export type ConformanceLegendKind = 'series' | 'item' | 'gradient' | 'none';
+/**
+ * How the legend represents the series: one item per series or one per datum, each toggling what it stands for; items
+ * that show but do not toggle; a gradient; or no legend at all.
+ */
+export type ConformanceLegendKind = 'series' | 'item' | 'static' | 'gradient' | 'none';
 
 export interface SeriesConformanceCapabilities {
     legend: ConformanceLegendKind;

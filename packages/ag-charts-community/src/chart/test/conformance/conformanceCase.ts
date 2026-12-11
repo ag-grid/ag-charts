@@ -62,11 +62,13 @@ export interface FreshCaseContext {
     driver: (chart: AgChartInstance<any>) => ConformanceDriver;
 }
 
-/** A case that needs charts of its own: one that changes the chart, or renders more than one. */
-export interface FreshConformanceCase extends ConformanceCaseBase {
-    /** Rows to run the case for, each as its own test, named by its key; defaults to one run. */
-    each?: (fixture: SeriesConformanceFixture) => Record<string, unknown>;
-    run(context: FreshCaseContext, row?: unknown): Promise<void>;
+/**
+ * A case that needs charts of its own: one that changes the chart, or renders more than one. With `each`, it runs once
+ * per row, each as its own test named by the row's key; without, it runs once with `row` undefined.
+ */
+export interface FreshConformanceCase<Row = undefined> extends ConformanceCaseBase {
+    each?: (fixture: SeriesConformanceFixture) => Record<string, Row>;
+    run(context: FreshCaseContext, row: Row): Promise<void>;
 }
 
 /**
@@ -76,6 +78,29 @@ export interface FreshConformanceCase extends ConformanceCaseBase {
  */
 export function sceneSampler(chart: AgChartInstance<any>): () => SceneGeometrySample {
     return () => createSceneGeometrySampler(chart, { includeChrome: true, drawnOnly: true, pathOutline: true })();
+}
+
+/**
+ * The drawn paths whose cached bounding box differs from their drawn outline by more than 1px on any side. Hit-testing,
+ * tooltips, culling and shadows read that box, so one that misses drawn area or outlives a resize is a defect.
+ */
+export function pathsWithStaleBounds(chart: AgChartInstance<any>): string[] {
+    const stale: string[] = [];
+    createSceneGeometrySampler(chart, {
+        includeChrome: true,
+        drawnOnly: true,
+        pathOutline: true,
+        onPathOutline: (key, cached, outline) => {
+            const sides = [
+                outline.x - cached.x,
+                outline.y - cached.y,
+                outline.x + outline.width - (cached.x + cached.width),
+                outline.y + outline.height - (cached.y + cached.height),
+            ];
+            if (sides.some((side) => Math.abs(side) > 1)) stale.push(key);
+        },
+    })();
+    return stale;
 }
 
 /** The geometry of every node, without the node keys, in a fixed order: two scenes that differ only in order match. */
