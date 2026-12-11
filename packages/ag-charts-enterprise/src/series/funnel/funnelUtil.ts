@@ -9,12 +9,18 @@ const { NODE_UPDATE_STATE_TO_PHASE_MAPPING } = _ModuleSupport;
 export const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
 /** A stage's cycled fill and stroke, which sit under its state styles and item styler result. */
-export function stageColoursOf<TFill, TStroke>(
-    fills: ReadonlyArray<TFill>,
-    strokes: ReadonlyArray<TStroke>,
+export type StageColours = { fill: unknown; stroke: unknown };
+
+/** Writes the cycled fill and stroke of stage `index` into `scratch`, a series' own, and returns it. */
+export function stageColoursOf(
+    scratch: StageColours,
+    fills: ReadonlyArray<unknown>,
+    strokes: ReadonlyArray<unknown>,
     index: number
-): { fill: TFill; stroke: TStroke } {
-    return { fill: cycledValue(fills, index), stroke: cycledValue(strokes, index) };
+): StageColours {
+    scratch.fill = cycledValue(fills, index);
+    scratch.stroke = cycledValue(strokes, index);
+    return scratch;
 }
 
 type AnimatableConnectorDatum = {

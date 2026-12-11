@@ -296,6 +296,17 @@ export class StyleView<TStyle extends PlainObject> {
         );
     }
 
+    /** Whether the state styles set `key`, so a datum value for it would never show. */
+    stateSets(
+        key: string,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): boolean {
+        const stateKey = this.stateKey(highlightState, selectionState, candidateState);
+        return this.stateStyle(stateKey, highlightState, selectionState, candidateState)[key] != null;
+    }
+
     private stateStyle(
         key: number,
         highlightState: number,

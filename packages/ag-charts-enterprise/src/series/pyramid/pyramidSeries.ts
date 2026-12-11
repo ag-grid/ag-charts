@@ -64,7 +64,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from '../funnel/funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, stageColoursOf } from '../funnel/funnelUtil';
+import { STAGE_STYLE_KEYS, type StageColours, stageColoursOf } from '../funnel/funnelUtil';
 import { applyPyramidDatum, preparePyramidAnimationFunctions } from './pyramidUtil';
 
 const {
@@ -894,7 +894,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageColours = stageColoursOf(fills, strokes, datumIndex ?? 0);
+        const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex ?? 0);
         const layered = styleView.itemLayered(
             datumIndex,
             isHighlight,
@@ -924,6 +924,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     }
 
     private readonly styleView = this.createStyleView();
+    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
         const series = this;

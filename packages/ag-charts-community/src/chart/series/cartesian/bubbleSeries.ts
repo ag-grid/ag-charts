@@ -208,6 +208,8 @@ interface BubbleStylerPassCtx extends BubbleNoStylerPassCtx {
 interface BubbleNoStylerTemplate {
     /** The candidate state the pass styles this template's state in. */
     candidateState: SelectionState | undefined;
+    /** The state styles set the fill, so the colour-scale fill is not computed. */
+    stateFilled: boolean;
 }
 type BubbleNoStylerCompute = MarkerStyleCompute<
     BubbleSeries,
@@ -1285,9 +1287,17 @@ export abstract class BubbleScatterSeries<
         return datumSelection.update(nodeData, undefined, getId);
     }
 
-    private static readonly computeNoStylerMarkerTemplate: BubbleNoStylerCompute = (series, _ctx, _h, _s, datum) => ({
-        candidateState: series.getDataCandidacyState(datum.datumIndex),
-    });
+    private static readonly computeNoStylerMarkerTemplate: BubbleNoStylerCompute = (
+        series,
+        _ctx,
+        highlightState,
+        selectionState,
+        datum
+    ) => {
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        const stateFilled = series.markerView.stateSets('fill', highlightState, selectionState, candidateState);
+        return { candidateState, stateFilled };
+    };
 
     private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (
         series,
@@ -1314,7 +1324,10 @@ export abstract class BubbleScatterSeries<
     ) => {
         const { markerView } = series;
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
-        const datumStyle = series.markerDatumStyle(datum, series.datumFill(datum, ctx.colorScaleValid));
+        const datumStyle = series.markerDatumStyle(
+            datum,
+            template.stateFilled ? undefined : series.datumFill(datum, ctx.colorScaleValid)
+        );
         const layered = markerView.datumLayered(highlightState, selectionState, template.candidateState, datumStyle);
         const { itemStyler } = ctx.marker;
         if (itemStyler == null) return layered;

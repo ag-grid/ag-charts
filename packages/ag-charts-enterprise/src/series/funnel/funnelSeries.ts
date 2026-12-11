@@ -29,7 +29,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from './funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, stageColoursOf } from './funnelUtil';
+import { STAGE_STYLE_KEYS, type StageColours, stageColoursOf } from './funnelUtil';
 
 const {
     resetBarSelectionsFn,
@@ -140,7 +140,7 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageColours = stageColoursOf(fills, strokes, datumIndex);
+        const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex);
         const layered = styleView.itemLayered(
             datumIndex,
             isHighlight,
@@ -179,6 +179,7 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     }
 
     private readonly styleView = this.createStyleView();
+    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
         const series = this;
