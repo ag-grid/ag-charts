@@ -184,6 +184,9 @@ function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, Zoom
             reorders: false,
         };
     }
+    if (Object.keys(rows).length === 0) {
+        throw new Error(`C11 has no data swap to test on ${fixture.seriesType}: exclude it in applies with a reason`);
+    }
     return rows;
 }
 
