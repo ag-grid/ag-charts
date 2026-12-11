@@ -2,7 +2,7 @@ import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { type Image as SkiaImage, loadImage as skiaLoadImage } from 'skia-canvas';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
 
 import {
     BBox,
@@ -1659,7 +1659,7 @@ export function spyOnAnimationManager() {
  * nodes by each series' `applyFn`, so {@link createSceneGeometrySampler} reads the live per-frame
  * values directly.
  */
-export function spyOnAnimationFrames() {
+function createAnimationFrames() {
     const mocks: { mockRestore: () => void }[] = [];
     const rafCbs: Map<number, (time: number) => Promise<void> | void> = new Map();
     let nextRafId = 1;
@@ -1679,7 +1679,7 @@ export function spyOnAnimationFrames() {
         await deproxy(chartOrProxy).waitForUpdate(5000, true);
     };
 
-    beforeEach(() => {
+    const install = () => {
         // Drop the environment terms (`!rafAvailable`, `skipAnimations`) but preserve batch-level
         // skips: product snap paths (resize, skipCurrentBatch) must still skip.
         const isSkippedMock = vi.spyOn(AnimationManager.prototype, 'isSkipped').mockImplementation(function (
@@ -1714,15 +1714,15 @@ export function spyOnAnimationFrames() {
         // NOTE: `forceTimeJump` is deliberately NOT mocked — its default `false` keeps animations in the
         // batch so they progress frame-by-frame as `fireFrame` is called.
         mocks.push(isSkippedMock, skippingFramesMock, safMock, cancelMock);
-    });
+    };
 
-    afterEach(() => {
+    const restore = () => {
         for (const mock of mocks) {
             mock.mockRestore();
         }
         mocks.length = 0;
         rafCbs.clear();
-    });
+    };
 
     /** Fire frames until the animation batch is idle (safety-capped), establishing a stable rendered state. */
     const runToEnd = async (chartOrProxy: ChartOrProxy<any>, maxFrames = 1000) => {
@@ -1852,7 +1852,29 @@ export function spyOnAnimationFrames() {
         return capture;
     };
 
-    return { runToEnd, captureAnimationFrames, captureUpdate, captureSnap };
+    /** Whether an animation batch is running, so that a test of the animated path can fail when nothing animates. */
+    const isAnimating = (chartOrProxy: ChartOrProxy<any>) => currentPhaseIndex(chartOrProxy) < PHASE_ORDER.length;
+
+    return {
+        install,
+        restore,
+        frames: { runToEnd, captureAnimationFrames, captureUpdate, captureSnap, isAnimating },
+    };
+}
+
+export function spyOnAnimationFrames() {
+    const { install, restore, frames } = createAnimationFrames();
+    beforeEach(install);
+    afterEach(restore);
+    return frames;
+}
+
+/** {@link spyOnAnimationFrames} for the current test only, for a test that cannot declare it at `describe` scope. */
+export function spyOnAnimationFramesInTest() {
+    const { install, restore, frames } = createAnimationFrames();
+    install();
+    onTestFinished(restore);
+    return frames;
 }
 
 // Guards against a vacuously-identical comparison: a chart that failed to render leaves the

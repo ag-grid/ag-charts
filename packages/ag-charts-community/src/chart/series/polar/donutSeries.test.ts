@@ -436,52 +436,12 @@ describe('DonutSeries', () => {
     });
 
     describe('null category key', () => {
-        it('should reject null category key with warning', async () => {
-            const opts: AgChartOptions = examples.DONUT_NULL_ANGLE_KEY_EXAMPLE;
-
-            chart = deproxy(await createChart(opts));
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [object] for [DonutSeries-1 / calloutLabelKey] ignored:",
-    "[null]",
-  ],
-  [
-    "AG Charts - invalid value of type [object] for [DonutSeries-1 / calloutLabelValue] ignored:",
-    "[null]",
-  ],
-]
-`);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const opts: AgChartOptions = examples.DONUT_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
 
             chart = deproxy(await createChart(opts));
 
             expectWarningsCalls().toMatchInlineSnapshot(`[]`);
-            await compare();
-        });
-
-        it('should reject undefined category key with warning', async () => {
-            const opts: AgChartOptions = examples.DONUT_UNDEFINED_CATEGORY_KEY_EXAMPLE;
-
-            chart = deproxy(await createChart(opts));
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [undefined] for [DonutSeries-1 / calloutLabelKey] ignored:",
-    "[undefined]",
-  ],
-  [
-    "AG Charts - invalid value of type [undefined] for [DonutSeries-1 / calloutLabelValue] ignored:",
-    "[undefined]",
-  ],
-]
-`);
             await compare();
         });
 

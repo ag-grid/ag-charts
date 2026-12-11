@@ -1075,15 +1075,6 @@ describe('HistogramSeries', () => {
         });
 
         // The animated route must settle at exactly the pixels a snapped render of the same options produces.
-        it('sanity: data update endpoints match static renders', async () => {
-            const options = preparedHistogramOptions();
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: DATA_B.map((x) => ({ x })),
-            });
-        });
-
         it('sanity: binning change endpoints match static renders', async () => {
             const options = preparedHistogramOptions();
             chart = AgCharts.create(options);

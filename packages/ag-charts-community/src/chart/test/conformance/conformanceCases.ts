@@ -8,6 +8,7 @@ import {
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
+import { DATA_CONFORMANCE_CASES } from './dataConformanceCases';
 import type { SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
@@ -69,4 +70,8 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
 ];
 
-export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [ALTERNATIVE_DATASET_DIFFERS, C1_C2_EXAMPLE];
+export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [
+    ALTERNATIVE_DATASET_DIFFERS,
+    C1_C2_EXAMPLE,
+    ...DATA_CONFORMANCE_CASES,
+];

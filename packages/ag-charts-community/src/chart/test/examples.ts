@@ -4264,15 +4264,6 @@ export const BUBBLE_NULL_CATEGORY_KEY_EXAMPLE: AgCartesianChartOptions = {
     series: [{ type: 'bubble', xKey: 'x', yKey: 'y', sizeKey: 'y' }],
 };
 
-export const SCATTER_NULL_CATEGORY_KEY_EXAMPLE: AgCartesianChartOptions = {
-    data: DATA_NULL_CATEGORY_KEY,
-    axes: {
-        x: { type: 'category', position: 'bottom' },
-        y: { type: 'number', position: 'left' },
-    },
-    series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }],
-};
-
 // NULL CATEGORY KEY ALLOWED TEST EXAMPLES (with allowNullKeys: true) =============================
 
 export const BAR_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgCartesianChartOptions = {
@@ -4320,24 +4311,6 @@ export const SCATTER_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgCartesianChartOptions 
     series: [{ type: 'scatter', xKey: 'x', yKey: 'y', allowNullKeys: true } as any],
 };
 
-export const PIE_NULL_ANGLE_KEY_EXAMPLE: AgStandaloneChartOptions = {
-    data: [
-        { label: 'A', value: 10 },
-        { label: null, value: 20 },
-        { label: 'B', value: 15 },
-    ],
-    series: [{ type: 'pie', angleKey: 'value', calloutLabelKey: 'label' }],
-};
-
-export const DONUT_NULL_ANGLE_KEY_EXAMPLE: AgStandaloneChartOptions = {
-    data: [
-        { label: 'A', value: 10 },
-        { label: null, value: 20 },
-        { label: 'B', value: 15 },
-    ],
-    series: [{ type: 'donut', angleKey: 'value', calloutLabelKey: 'label' }],
-};
-
 export const PIE_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions = {
     data: [
         { asset: null, amount: 60000 },
@@ -4371,24 +4344,6 @@ export const DONUT_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions =
 };
 
 // PIE/DONUT UNDEFINED CATEGORY KEY EXAMPLES ======================================================
-
-export const PIE_UNDEFINED_CATEGORY_KEY_EXAMPLE: AgStandaloneChartOptions = {
-    data: [
-        { label: 'A', value: 10 },
-        { label: undefined, value: 20 },
-        { label: 'B', value: 15 },
-    ],
-    series: [{ type: 'pie', angleKey: 'value', calloutLabelKey: 'label' }],
-};
-
-export const DONUT_UNDEFINED_CATEGORY_KEY_EXAMPLE: AgStandaloneChartOptions = {
-    data: [
-        { label: 'A', value: 10 },
-        { label: undefined, value: 20 },
-        { label: 'B', value: 15 },
-    ],
-    series: [{ type: 'donut', angleKey: 'value', calloutLabelKey: 'label' }],
-};
 
 export const PIE_UNDEFINED_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions = {
     data: [

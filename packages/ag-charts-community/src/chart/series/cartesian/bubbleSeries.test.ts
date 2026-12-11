@@ -731,15 +731,6 @@ describe('BubbleSeries', () => {
                 data: MOVED,
             });
         });
-
-        it('sanity: remove points endpoints match static renders', async () => {
-            const options = preparedBubbleOptions(DATA);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: DATA.slice(0, 3),
-            });
-        });
     });
 
     describe('AG-11673 styler', () => {

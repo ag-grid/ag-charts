@@ -547,26 +547,6 @@ describe('PieSeries', () => {
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // (skipAnimations) render of the same options produces, in both directions.
         // Bespoke: the prepared options are reused for the static render.
-        it('sanity: update-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: doubleIos(DATA_MARKET_SHARE),
-            });
-        });
-
-        it('sanity: remove-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: dropLastTwo(DATA_MARKET_SHARE),
-            });
-        });
-
         it('sanity: add-data endpoints match static renders', async () => {
             const before = preparedPieOptions(dropLastTwo(DATA_MARKET_SHARE));
             const proxy = AgCharts.create(before);
@@ -740,52 +720,12 @@ describe('PieSeries', () => {
     });
 
     describe('null category key', () => {
-        it('should reject null category key with warning', async () => {
-            const opts: AgChartOptions = examples.PIE_NULL_ANGLE_KEY_EXAMPLE;
-
-            chart = deproxy(await createChart(opts));
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [object] for [PieSeries-1 / calloutLabelKey] ignored:",
-    "[null]",
-  ],
-  [
-    "AG Charts - invalid value of type [object] for [PieSeries-1 / calloutLabelValue] ignored:",
-    "[null]",
-  ],
-]
-`);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const opts: AgChartOptions = examples.PIE_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
 
             chart = deproxy(await createChart(opts));
 
             expectWarningsCalls().toMatchInlineSnapshot(`[]`);
-            await compare();
-        });
-
-        it('should reject undefined category key with warning', async () => {
-            const opts: AgChartOptions = examples.PIE_UNDEFINED_CATEGORY_KEY_EXAMPLE;
-
-            chart = deproxy(await createChart(opts));
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [undefined] for [PieSeries-1 / calloutLabelKey] ignored:",
-    "[undefined]",
-  ],
-  [
-    "AG Charts - invalid value of type [undefined] for [PieSeries-1 / calloutLabelValue] ignored:",
-    "[undefined]",
-  ],
-]
-`);
             await compare();
         });
 

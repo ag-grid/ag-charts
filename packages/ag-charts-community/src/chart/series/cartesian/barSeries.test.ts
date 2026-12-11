@@ -1374,18 +1374,6 @@ describe('BarSeries', () => {
 
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // render of the same options produces (see expectAnimatedEndpointsMatchStatic).
-        it('sanity: randomise endpoints match static renders', async () => {
-            const options = preparedGroupedOptions();
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: [
-                    { quarter: 'Q1', iphone: 70, mac: 40, services: 110 },
-                    { quarter: 'Q2', iphone: 90, mac: 140, services: 15 },
-                ],
-            });
-        });
-
         it('sanity: remove series endpoints match static renders', async () => {
             const options = preparedGroupedOptions();
             chart = AgCharts.create(options);
@@ -4260,21 +4248,6 @@ describe('BarSeries', () => {
     });
 
     describe('null category key', () => {
-        it('should reject null category key with warning', async () => {
-            const options: AgChartOptions = examples.BAR_NULL_CATEGORY_KEY_EXAMPLE;
-            chart = await createChart(options);
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-              [
-                [
-                  "AG Charts - invalid value of type [object] for [BarSeries-1 / xValue] ignored:",
-                  "[null]",
-                ],
-              ]
-            `);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = examples.BAR_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
             chart = await createChart(options);
