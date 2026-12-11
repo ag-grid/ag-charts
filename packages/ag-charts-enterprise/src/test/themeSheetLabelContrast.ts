@@ -45,10 +45,10 @@ const UNLABELLED_TILES = new Set([
     'map-shape-background',
 ]);
 
-const CHORD_LABELS_DROPPED = 'chord labels are dropped at 400x300';
+const CHORD_LABELS_DROPPED = 'at 400x300 the label inset leaves too little ring radius for any chord label';
 const BUBBLE_LABELS_MISSING = 'bubble draws no labels in this theme at 400x300';
 
-/** Tiles that should draw labels but draw none today, by theme, with why. An entry fails once the tile draws labels. */
+/** Tiles that draw no labels in a theme, with why. An entry fails once the tile draws labels. */
 export const LABELS_MISSING: Partial<Record<ContrastTheme, Record<string, string>>> = {
     'ag-default': { chord: CHORD_LABELS_DROPPED },
     'ag-default-dark': { chord: CHORD_LABELS_DROPPED },
