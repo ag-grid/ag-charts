@@ -478,6 +478,8 @@ export abstract class RadialColumnSeriesBase<
         // No itemStyler: style is a pure function of (highlightState, selectionState); cache by state.
         const styleCache =
             hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
+        // The highlight copy erases the in-place copy beneath it, so a translucent item is not painted twice.
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
@@ -529,6 +531,7 @@ export abstract class RadialColumnSeriesBase<
                 this.updateItemPath(node, nodeDatum, isHighlight);
 
                 node.setStyleProperties(style as NormalisedRadialSeriesStyle, fillBBox, fillParams);
+                node.drawingMode = drawingMode;
 
                 node.fillShadow = this.resolveItemShadow(
                     shadow,
