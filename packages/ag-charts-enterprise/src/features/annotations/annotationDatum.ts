@@ -123,9 +123,7 @@ export interface StartEndFields extends SelectionAxesFields {
     handle: HandleDatum;
 }
 
-export interface PointFields extends SelectionAxesFields {
-    x?: DataPoint['x'];
-    y?: DataPoint['y'];
+export interface PointFields extends SelectionAxesFields, Pick<DataPoint, 'x' | 'y'> {
     handle: HandleDatum;
 }
 
