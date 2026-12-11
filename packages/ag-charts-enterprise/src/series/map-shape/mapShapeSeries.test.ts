@@ -1,6 +1,7 @@
 import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgCartesianChartOptions,
     AgChartOptions,
@@ -16,6 +17,7 @@ import {
     clickLegendItem,
     compareImageSnapshot,
     deproxy,
+    describeSeriesConformance,
     expectWarningMessages,
     expectWarningsCalls,
     getSeriesOptions,
@@ -30,6 +32,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable, ambientLogger } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     DEFAULT_DISABLED_SHADOW,
     SMALL_SHADOW,
@@ -1106,3 +1109,5 @@ describe('MapShapeSeries', () => {
         expect(getSeriesOptions<{ fillOpacity: number }>(chart).fillOpacity).toBe(1);
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-shape'], AgCharts);

@@ -18,6 +18,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     doubleClickAction,
     dragAction,
     expectSceneSamplesMatch,
@@ -38,6 +39,7 @@ import { BBox, Group, Rect, Text, Transformable } from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     getNetworkContentBBox,
     getNetworkLayout,
@@ -4073,3 +4075,5 @@ describe('OrganizationSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.organization, AgCharts);

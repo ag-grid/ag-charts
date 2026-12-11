@@ -21,6 +21,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectNoAnimation,
     expectWarningsCalls,
     getSeriesAt,
@@ -35,6 +36,7 @@ import {
 } from 'ag-charts-community-test';
 import { type Text, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     getFlowHighlightNode,
     getFlowLinkData,
@@ -1320,3 +1322,5 @@ describe('SankeySeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.sankey, AgCharts);
