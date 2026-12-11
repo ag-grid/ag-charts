@@ -949,7 +949,6 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         });
         for (const rect of branchRects) rect.fillGlow = CUT_ONLY_GLOW;
 
-        // The highlight copy erases the in-place copy beneath it, so a translucent tile is not painted twice.
         const highlightDrawingMode = this.getChartHighlightDrawingMode();
         this.highlightSelection.each((rect, datum) => {
             updateRectFn(datum, rect, true);

@@ -989,7 +989,6 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             ? { series: bounds, axis: bounds }
             : undefined;
 
-        // The highlight copy erases the in-place copy beneath it, so a translucent item is not painted twice.
         const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
         datumSelection.each((connector, nodeDatum) => {
             connector.setStyleProperties(nodeDatum.style, fillBBox);

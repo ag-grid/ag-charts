@@ -540,8 +540,7 @@ export abstract class FlowProportionSeries<
         });
         this.updateNodeNodes({ datumSelection: this.highlightNodeSelection, isHighlight: true });
 
-        // Copies of the hovered item erase what is beneath them, so a translucent item is painted once. Other focus copies
-        // stay in overlay so that crossing links still blend.
+        // Only copies of the hovered item erase what is beneath them, so that crossing focus links still blend.
         const drawingMode = this.getChartHighlightDrawingMode();
         const setFocusDrawingMode = (node: TLink | TNode, datum: TNodeDatum | TLinkDatum) => {
             node.drawingMode = datum === highlightedDatum ? drawingMode : 'overlay';
