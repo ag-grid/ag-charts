@@ -2018,7 +2018,7 @@ describe('HeatmapSeries', () => {
                 expect(strokeWidths(chart)).toEqual([2, 2, 2, 2]);
             });
 
-            it('resolves each distinct flat result once, not once per cell', async () => {
+            it('resolves the first flat result with a set of keys, and not the later ones', async () => {
                 const data = Array.from({ length: 12 }, (_, i) => ({ year: `${2000 + i}`, person: 'A', spending: i }));
                 const itemStyler = ({ datum }: StylerParams) => ({ strokeWidth: 1 + (datum.spending % 3) });
                 const options = rawOptions({ itemStyler }, data);
@@ -2033,7 +2033,7 @@ describe('HeatmapSeries', () => {
                     await waitForChartStability(chart);
 
                     expect(strokeWidths(chart)).toEqual(data.map((d) => 1 + (d.spending % 3)));
-                    expect(resolvePartial).toHaveBeenCalledTimes(3);
+                    expect(resolvePartial).toHaveBeenCalledTimes(1);
                 } finally {
                     resolvePartial.mockRestore();
                 }
@@ -2358,7 +2358,7 @@ describe('HeatmapSeries', () => {
                 return resolvePartial;
             }
 
-            it('applies about 256 distinct fills to the cells that asked for them, resolving each fill once', async () => {
+            it('applies about 256 distinct fills to the cells that asked for them, resolving only the first', async () => {
                 const DISTINCT = 256;
                 const data = Array.from({ length: DISTINCT * 2 }, (_, i) => ({
                     year: `${2000 + (i % 40)}`,
@@ -2371,7 +2371,7 @@ describe('HeatmapSeries', () => {
 
                 const resolvePartial = await updateWatchingResolvePartial(options);
                 try {
-                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(DISTINCT);
+                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(1);
                     const fills = cellFills(chart);
                     expect(fills).toHaveLength(data.length);
                     expect(new Set(fills).size).toBe(DISTINCT);
@@ -2380,6 +2380,19 @@ describe('HeatmapSeries', () => {
                     expect(fills).toEqual(expected);
                     expect(fills[0]).toBe(fills[DISTINCT]);
                     expect(fills[1]).not.toBe(fills[0]);
+                } finally {
+                    resolvePartial.mockRestore();
+                }
+            });
+
+            it('draws the cells of an item styler returning an empty result without resolving it', async () => {
+                const options = rawOptions({ itemStyler: () => ({}) });
+                const unstyled = await freshCellFills(rawOptions({}));
+
+                const resolvePartial = await updateWatchingResolvePartial(options);
+                try {
+                    expect(resolvePartial).not.toHaveBeenCalled();
+                    expect(cellFills(chart)).toEqual(unstyled);
                 } finally {
                     resolvePartial.mockRestore();
                 }

@@ -1,4 +1,11 @@
-import { type Callback, type PlainObject, isPlainResult, mergeDefaults, objectsEqual } from 'ag-charts-core';
+import {
+    type Callback,
+    type PlainObject,
+    isEmptyObject,
+    isPlainResult,
+    mergeDefaults,
+    objectsEqual,
+} from 'ag-charts-core';
 
 import {
     type HighlightStyleOptionKey,
@@ -84,11 +91,17 @@ function splitItemResult(
     }
     let dependents: PlainObject | undefined;
     for (const key of styleKeys) {
-        if (key in result || objectsEqual(resolved[key], options[key])) continue;
+        if (key in result || !(key in resolved) || objectsEqual(resolved[key], options[key])) continue;
         dependents ??= {};
         dependents[key] = resolved[key];
     }
     return { overrides, dependents };
+}
+
+/** Plain results by their keys in order, and whether the options graph returned the first of them unchanged. */
+interface KeySetNode {
+    readonly next: Map<string, KeySetNode>;
+    passthrough?: boolean;
 }
 
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
@@ -108,6 +121,7 @@ export class StyleView<TStyle extends PlainObject> {
     private styles: Array<TStyle | undefined> = new Array(this.layers.length);
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
     private plainItems = new WeakMap<object, ItemOverrides | null>();
+    private plainKeySets: KeySetNode = { next: new Map() };
     private options: StyleViewOptions | undefined;
     private generation = -1;
 
@@ -179,6 +193,7 @@ export class StyleView<TStyle extends PlainObject> {
         this.layers = new Array(this.layers.length);
         this.styles = new Array(this.layers.length);
         this.plainItems = new WeakMap();
+        this.plainKeySets = { next: new Map() };
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
@@ -235,15 +250,35 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
     itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
-        if (result == null) return;
+        if (result == null || isEmptyObject(result)) return;
         if (!isPlainResult(result)) return this.resolveItem(result);
         this.sync();
         let item = this.plainItems.get(result);
         if (item === undefined) {
-            item = this.resolveItem(result) ?? null;
+            item = this.resolvePlainItem(result) ?? null;
             this.plainItems.set(result, item);
         }
         return item ?? undefined;
+    }
+
+    /**
+     * Resolves the first plain result with each set of keys; when the graph returns it unchanged and derives nothing
+     * from it, later plain results with the same keys skip the graph.
+     */
+    private resolvePlainItem(result: PlainObject): ItemOverrides | undefined {
+        let keySet = this.plainKeySets;
+        for (const key in result) {
+            let next = keySet.next.get(key);
+            if (next == null) {
+                next = { next: new Map() };
+                keySet.next.set(key, next);
+            }
+            keySet = next;
+        }
+        if (keySet.passthrough === true) return { overrides: result };
+        const item = this.resolveItem(result);
+        keySet.passthrough ??= item != null && item.dependents == null && objectsEqual(item.overrides, result);
+        return item;
     }
 
     private resolveItem(result: PlainObject): ItemOverrides | undefined {

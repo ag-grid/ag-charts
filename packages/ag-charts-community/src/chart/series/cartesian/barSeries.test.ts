@@ -2865,6 +2865,27 @@ describe('BarSeries', () => {
             expect(february.strokeWidth).toBe(expected.styled);
             expect(january.strokeWidth).toBe(expected.plain);
         });
+        test('every bar with its own stroke from an item styler takes the strokeWidth its theme gives', async () => {
+            const strokes: Record<string, string> = { January: 'red', February: 'green', March: 'blue' };
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        itemStyler: ({ xValue }) => ({ stroke: strokes[xValue] }),
+                    },
+                ],
+            });
+
+            const nodes = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(nodes.map((node) => [node.stroke, node.strokeWidth])).toEqual([
+                ['red', 2],
+                ['green', 2],
+                ['blue', 2],
+            ]);
+        });
         test('a highlight strokeWidth outranks the one a stroke from an item styler gives a bar', async () => {
             chart = await createChart({
                 data,
