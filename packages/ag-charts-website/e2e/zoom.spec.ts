@@ -18,6 +18,29 @@ import {
     waitForAllChartUpdates,
 } from './util';
 
+/** Moves the rendered chart into a `<form>` that counts, and cancels, its submissions. */
+async function wrapChartInForm(page: Page) {
+    await page.evaluate(() => {
+        const container = document.getElementById('myChart')!;
+        const form = document.createElement('form');
+        (window as any).formSubmitCount = 0;
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            (window as any).formSubmitCount += 1;
+        });
+        container.replaceWith(form);
+        form.append(container);
+    });
+}
+
+function getFormSubmitCount(page: Page) {
+    return page.evaluate(() => (window as any).formSubmitCount);
+}
+
+function getZoomInButton(page: Page) {
+    return page.getByTitle('Zoom in');
+}
+
 test.describe('zoom', () => {
     setupIntrinsicAssertions(test);
 
@@ -470,5 +493,32 @@ test.describe('zoom', () => {
             await waitForAllChartUpdates(page);
         }
         await expectChartScreenshot(page, page, 'zoom-range-cross-line-clipped.png', { animations: 'disabled' });
+    });
+
+    test.describe('buttons inside a <form>', () => {
+        test.beforeEach(async ({ page }) => {
+            const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
+            await gotoExample(page, url);
+            await wrapChartInForm(page);
+            await expect(page.getByTitle('Pan left')).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test.afterEach(async ({ page }) => {
+            // "Pan left" is enabled only once the chart has zoomed in.
+            await expect(page.getByTitle('Pan left')).toHaveAttribute('aria-disabled', 'false');
+            expect(await getFormSubmitCount(page)).toBe(0);
+        });
+
+        test('clicking a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).click();
+        });
+
+        test('pressing Enter on a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).press('Enter');
+        });
+
+        test('pressing Space on a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).press('Space');
+        });
     });
 });
