@@ -93,10 +93,8 @@ export interface GenerateTicksOptions<TScale extends Scale<TDatum, number, TickI
     alongBounds?: [number, number];
     /** Slide labels running across the axis inside `alongBounds` too, rather than only those running along it. */
     slideAcrossLabels?: boolean;
-    /** Label options with the `itemStyler` overrides for one label; set only when fitting, so a label is fitted as it renders. */
-    labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel;
-    /** Whether one label draws a background box with its `itemStyler` overrides; set only with a styler. */
-    labelBoxed?: (tick: TickDatum) => boolean;
+    /** Label options with the `itemStyler` overrides for one label, or `undefined` when it overrides nothing. */
+    labelStyle?: (tick: unknown, formattedValue: NormalisedTextOrSegments) => ChartAxisLabel | undefined;
     isVertical?: boolean;
     inRange?: (value: number) => boolean;
     /**
@@ -280,28 +278,36 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             };
         };
         const fitOptions = isLabelFitEnabled(label) ? fitBounds(label) : undefined;
-        // Wrapped labels too big for the room are fitted to it instead, truncating if need be.
-        const roomFit =
-            fitOptions == null && label.truncate === true && Number.isFinite(room)
-                ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, label.wrapping ?? 'never')
-                : undefined;
-        const exceedsFiniteRoom = Number.isFinite(room)
-            ? roomExceeded(label, isVertical, room, firstRotation)
-            : undefined;
-        const exceedsRoom = roomFit == null ? undefined : exceedsFiniteRoom;
-        // A label the wrap cannot fit to its band is drawn on one line, so it still has to stop at the room.
-        const oneLineFit = Number.isFinite(room)
-            ? axisLabelFit(label, isVertical, room, Infinity, firstRotation, 'never')
-            : undefined;
+        const finiteRoomExceeded = (wrapLabel: ChartAxisLabel) =>
+            Number.isFinite(room) ? roomExceeded(wrapLabel, isVertical, room, firstRotation) : undefined;
+        const axisRoomExceeded = finiteRoomExceeded(label);
+        const labelRoomExceeded = (wrapLabel: ChartAxisLabel) =>
+            wrapLabel === label ? axisRoomExceeded : finiteRoomExceeded(wrapLabel);
+        const wrapBounds = (wrapLabel: ChartAxisLabel, wrap: WrapOptions) => {
+            // Wrapped labels too big for the room are fitted to it instead, truncating if need be.
+            const roomFit =
+                fitOptions == null && wrapLabel.truncate === true && Number.isFinite(room)
+                    ? axisLabelFit(wrapLabel, isVertical, room, Infinity, firstRotation, wrapLabel.wrapping ?? 'never')
+                    : undefined;
+            return {
+                wrap,
+                roomFit,
+                exceedsRoom: roomFit == null ? undefined : labelRoomExceeded(wrapLabel),
+                // A label the wrap cannot fit to its band is drawn on one line, so it still has to stop at the room.
+                oneLineFit: Number.isFinite(room)
+                    ? axisLabelFit(wrapLabel, isVertical, room, Infinity, firstRotation, 'never')
+                    : undefined,
+            };
+        };
+        const axisWrapBounds = wrapBounds(label, wrapOptions);
         // Always-shown labels are never thinned, so they keep their lines, a long word overhanging the band.
         const keepsWrap = label.collision.alwaysShow;
-        const preserveWrapOptions: WrapOptions = { ...wrapOptions, maxHeight: undefined, overflow: 'preserve' };
         // The kept lines may overhang the band, but not the room or the label's own size caps.
         const keptWithinLimits = (text: NormalisedTextOrSegments | null, font: ChartAxisLabel, fontSize?: number) => {
             if (text == null) return null;
             const size = measureFittedLabel(text, font, fontSize, font === label ? measurer : undefined);
             const overCap = size.width > (font.maxWidth ?? Infinity) || size.height > (font.maxHeight ?? Infinity);
-            return overCap || exceedsFiniteRoom?.(size) ? null : text;
+            return overCap || labelRoomExceeded(font)?.(size) ? null : text;
         };
         const keptBandFit = (text: NormalisedTextOrSegments, banded: LabelFit, fitLabel: ChartAxisLabel) => {
             const kept = fitAxisLabel(options, text, { ...banded, overflowStrategy: undefined }, fitLabel);
@@ -320,10 +326,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
 
             let wrappedLabel: NormalisedTextOrSegments | null = null;
             let fontSize: number | undefined;
-            let labelStyle: ChartAxisLabel | undefined;
+            const labelStyle = isPrimary ? undefined : options.labelStyle?.(tick, inputText);
+            const fitLabel = labelStyle ?? label;
+            const labelMeasurer = labelStyle == null ? measurer : undefined;
             if (fitOptions != null && !isPrimary) {
-                labelStyle = options.labelStyle?.(tick, inputText);
-                const fitLabel = labelStyle ?? label;
                 const bounds = labelStyle == null ? fitOptions : fitBounds(labelStyle);
                 let fitted = fitAxisLabel(options, inputText, bounds.banded, fitLabel);
                 // Labels overflowing their band even at `minimumFontSize` stay full width unless always shown, so they
@@ -337,22 +343,31 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 }
                 ({ text: wrappedLabel, fontSize } = fitted);
             } else {
-                const wrapped = wrapTextOrSegments(inputText, wrapOptions);
+                const { wrap, roomFit, exceedsRoom, oneLineFit } =
+                    labelStyle == null
+                        ? axisWrapBounds
+                        : wrapBounds(labelStyle, {
+                              ...wrapOptions,
+                              font: labelStyle,
+                              lineHeight: labelStyle.lineHeight,
+                          });
+                const wrapped = wrapTextOrSegments(inputText, wrap);
                 wrappedLabel = toWrappedLabel(wrapped);
                 if (
                     roomFit != null &&
-                    exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, label, undefined, measurer))
+                    exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
                 ) {
-                    ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, label));
+                    ({ text: wrappedLabel, fontSize } = fitAxisLabel(options, inputText, roomFit, fitLabel));
                 } else if (wrappedLabel == null) {
                     if (keepsWrap) {
+                        const preserveWrap: WrapOptions = { ...wrap, maxHeight: undefined, overflow: 'preserve' };
                         wrappedLabel = keptWithinLimits(
-                            toWrappedLabel(wrapTextOrSegments(inputText, preserveWrapOptions)),
-                            label
+                            toWrappedLabel(wrapTextOrSegments(inputText, preserveWrap)),
+                            fitLabel
                         );
                     }
                     if (wrappedLabel == null && oneLineFit != null) {
-                        wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, label));
+                        wrappedLabel = toWrappedLabel(fitLabelText(inputText, oneLineFit, fitLabel));
                     }
                 }
             }
@@ -380,10 +395,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 fitSource: tickLabel === inputText ? undefined : inputText,
                 fontSize,
                 labelStyle,
-                textMetrics:
-                    labelStyle == null
-                        ? measureFittedLabel(tickLabel, label, fontSize, measurer)
-                        : measureFittedLabel(tickLabel, labelStyle, fontSize),
+                textMetrics: measureFittedLabel(tickLabel, fitLabel, fontSize, labelMeasurer),
                 translation: BandScale.is(scale) ? translation : Math.floor(translation),
             });
         }
