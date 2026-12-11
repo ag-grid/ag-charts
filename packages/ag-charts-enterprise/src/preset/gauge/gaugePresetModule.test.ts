@@ -1,32 +1,44 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { linearGaugeSeriesOptionsDef } from '../../series/linear-gauge/linearGaugeSeriesOptionsDef';
-import { radialGaugeSeriesOptionsDef } from '../../series/radial-gauge/radialGaugeSeriesOptionsDef';
-import { GaugePresetModule } from './gaugePresetModule';
+import { AgCharts } from 'ag-charts-community';
+import {
+    expectWarningsCalls,
+    setupMockCanvas,
+    setupMockConsole,
+    waitForChartStability,
+} from 'ag-charts-community-test';
+import type { AgChartInstance, AgGaugeOptions } from 'ag-charts-types';
 
-function replacedDefPaths(seriesDefs: object, presetDefs: object, prefix = ''): string[] {
-    const preset = new Map(Object.entries(presetDefs));
-    return Object.entries(seriesDefs).flatMap(([key, def]) => {
-        const presetDef = preset.get(key);
-        if (presetDef === def) return [];
-        const isNested = typeof def === 'object' && typeof presetDef === 'object';
-        return isNested ? replacedDefPaths(def, presetDef, `${prefix}${key}.`) : [`${prefix}${key}`];
+import { prepareEnterpriseTestOptions } from '../../test/utils';
+
+describe('gauge preset', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
     });
-}
 
-describe('GaugePresetModule', () => {
-    // `reportsSeriesAdvisories` silences the series pass, so any series def the preset replaces loses its advisories.
-    it.each([
-        ['linear-gauge', linearGaugeSeriesOptionsDef],
-        ['radial-gauge', radialGaugeSeriesOptionsDef],
-    ] as const)('keeps every %s series def so its advisories still report', (type, seriesDefs) => {
-        const presetDefs = new Map(Object.entries(GaugePresetModule.options)).get(type) ?? {};
+    it.each(['linear-gauge', 'radial-gauge'])(
+        'reports each deprecated %s series option once through createGauge',
+        async (type) => {
+            // Bespoke: gauges are created through `createGauge`, which the shared factories do not cover.
+            const options = {
+                type,
+                value: 50,
+                scale: { min: 0, max: 100, label: { minSpacing: 5, avoidCollisions: false } },
+            } as AgGaugeOptions;
+            prepareEnterpriseTestOptions(options);
+            chart = AgCharts.createGauge(options);
+            await waitForChartStability(chart);
 
-        expect(replacedDefPaths(seriesDefs, presetDefs)).toEqual([
-            'context',
-            'tooltip.range',
-            'tooltip.position.anchorTo',
-            'type',
-        ]);
-    });
+            expectWarningsCalls().toEqual([
+                [expect.stringContaining('scale.label.minSpacing` is deprecated')],
+                [expect.stringContaining('scale.label.avoidCollisions` is deprecated')],
+            ]);
+        }
+    );
 });
