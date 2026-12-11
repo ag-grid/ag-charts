@@ -366,6 +366,9 @@ describe('RadialColumnSeries', () => {
     });
 
     describe('cornerRadius', () => {
+        type StackKey = 'software' | 'hardware' | 'services';
+        type CategoryDatum = { category: string; value: number };
+
         const STACK_DATA = [
             { quarter: 'Q1', software: 4.35, hardware: 2.14, services: 0.15 },
             { quarter: 'Q2', software: 4.28, hardware: 3.13, services: null },
@@ -373,13 +376,17 @@ describe('RadialColumnSeries', () => {
             { quarter: 'Q4', software: 3.48, hardware: 0.1, services: 0 },
             { quarter: 'Q5', software: 3.35, hardware: 3.14, services: 2.1 },
         ];
-        const stackSeries = (overrides: Partial<AgRadialColumnSeriesOptions> = {}) =>
+        const stackSeries = ({
+            hidden,
+            ...overrides
+        }: Partial<AgRadialColumnSeriesOptions> & { hidden?: StackKey } = {}) =>
             (['software', 'hardware', 'services'] as const).map((radiusKey): AgRadialColumnSeriesOptions => ({
                 type: 'radial-column',
                 angleKey: 'quarter',
                 radiusKey,
                 stacked: true,
                 cornerRadius: 12,
+                visible: radiusKey !== hidden,
                 ...overrides,
             }));
         const roundedExampleSeries = (EXAMPLE_OPTIONS.series as AgRadialColumnSeriesOptions[]).map((series) => ({
@@ -399,8 +406,6 @@ describe('RadialColumnSeries', () => {
             radiusKey,
             cornerRadius,
         });
-        const mixedSignStackSeries = (overrides: Partial<AgRadialColumnSeriesOptions> = {}) =>
-            ['value', 'other'].map((radiusKey) => ({ ...singleSeries(radiusKey), stacked: true, ...overrides }));
         const POLYGON_AXES: AgPolarChartOptions['axes'] = {
             angle: { type: 'angle-category' },
             radius: { type: 'radius-number', shape: 'polygon' },
@@ -409,133 +414,255 @@ describe('RadialColumnSeries', () => {
             angle: { type: 'angle-category' },
             radius: { type: 'radius-number', reverse: true },
         };
+        const WIDE_OUTLINED_COLUMN = {
+            columnWidthRatio: 1,
+            maxColumnWidthRatio: 1,
+            fillOpacity: 0.5,
+            stroke: 'black',
+            strokeWidth: 1,
+        };
 
-        it.each<[string, AgChartOptions]>([
-            ['grouped positive values', { ...EXAMPLE_OPTIONS, series: roundedExampleSeries }],
-            [
-                'grouped positive values on a polygon radius axis',
-                { ...EXAMPLE_OPTIONS, series: roundedExampleSeries, axes: POLYGON_AXES },
-            ],
-            ['mixed-sign values', { data: MIXED_SIGN_DATA, series: [singleSeries('value')] }],
-            [
-                'mixed-sign values on a polygon radius axis',
-                { data: MIXED_SIGN_DATA, series: [singleSeries('value')], axes: POLYGON_AXES },
-            ],
-            [
-                'mixed-sign values with a reversed radius axis',
-                { data: MIXED_SIGN_DATA, series: [singleSeries('value')], axes: REVERSED_RADIUS_AXES },
-            ],
-            [
-                'all negative values ending on the inner circle',
-                {
-                    data: MIXED_SIGN_DATA.map(({ category, value }) => ({ category, value: -Math.abs(value) })),
-                    series: [singleSeries('value')],
-                },
-            ],
-            [
-                'stacked series with thin, null and zero top segments',
-                { data: STACK_DATA, series: stackSeries(), axes: { radius: { type: 'radius-number', nice: false } } },
-            ],
-            [
-                'stacked series with the top series hidden',
-                {
-                    data: STACK_DATA,
-                    series: stackSeries().map((series) =>
-                        series.radiusKey === 'services' ? { ...series, visible: false } : series
-                    ),
-                },
-            ],
-            [
-                'stroked mixed-sign stacked series',
-                {
-                    data: MIXED_SIGN_DATA,
-                    series: mixedSignStackSeries({ cornerRadius: 6 }).map((series, i) => ({
-                        ...series,
-                        strokeWidth: i === 0 ? 6 : 1,
-                    })),
-                },
-            ],
-            [
-                'two stack groups',
-                {
-                    data: STACK_DATA,
-                    series: stackSeries().map((series) => ({
-                        ...series,
-                        stacked: undefined,
-                        stackGroup: series.radiusKey === 'software' ? 'a' : 'b',
-                    })),
-                },
-            ],
-            ['normalised stacks', { data: STACK_DATA, series: stackSeries({ normalizedTo: 100 }) }],
-            [
-                'wide stacked columns clipped by the outer circle',
-                {
-                    data: STACK_DATA.slice(0, 3),
-                    series: stackSeries({ cornerRadius: 30 }),
-                    axes: { radius: { type: 'radius-number', nice: false } },
-                },
-            ],
-            [
-                'wide columns on a high inner radius ratio',
-                {
-                    data: [40, 8, 30, 8, 40].map((value, i) => ({ category: MIXED_SIGN_DATA[i].category, value })),
-                    series: [
-                        {
-                            ...singleSeries('value'),
-                            columnWidthRatio: 1,
-                            maxColumnWidthRatio: 1,
-                            fillOpacity: 0.5,
-                            stroke: 'black',
-                            strokeWidth: 1,
-                            itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<any>) => ({
-                                cornerRadius: datum.value > 35 ? 80 : 12,
-                            }),
-                        },
-                    ],
-                    axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, max: 10 } },
-                },
-            ],
-            [
-                'a radius axis maximum below the data',
-                {
-                    data: STACK_DATA,
-                    series: stackSeries(),
-                    axes: { radius: { type: 'radius-number', max: 6 } },
-                },
-            ],
-            [
-                'per-item cornerRadius from itemStyler and styler',
-                {
-                    data: STACK_DATA,
-                    series: [
-                        {
-                            type: 'radial-column',
-                            angleKey: 'quarter',
-                            radiusKey: 'software',
-                            itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<any>) => ({
-                                cornerRadius: datum.quarter === 'Q1' ? 0 : 25,
-                            }),
-                        },
-                        {
-                            type: 'radial-column',
-                            angleKey: 'quarter',
-                            radiusKey: 'hardware',
-                            styler: () => ({ cornerRadius: 6 }),
-                        },
-                    ],
-                },
-            ],
-        ])('should render %s', async (_name, options) => {
-            chart = await createEnterpriseChart(options);
+        it('should render grouped positive values', async () => {
+            chart = await createEnterpriseChart({ ...EXAMPLE_OPTIONS, series: roundedExampleSeries });
             await compare();
         });
 
+        it('should render grouped positive values on a polygon radius axis', async () => {
+            chart = await createEnterpriseChart({
+                ...EXAMPLE_OPTIONS,
+                series: roundedExampleSeries,
+                axes: POLYGON_AXES,
+            });
+            await compare();
+        });
+
+        it('should render mixed-sign values', async () => {
+            chart = await createEnterpriseChart({ data: MIXED_SIGN_DATA, series: [singleSeries('value')] });
+            await compare();
+        });
+
+        it('should render mixed-sign values on a polygon radius axis', async () => {
+            chart = await createEnterpriseChart({
+                data: MIXED_SIGN_DATA,
+                series: [singleSeries('value')],
+                axes: POLYGON_AXES,
+            });
+            await compare();
+        });
+
+        it('should render mixed-sign values with a reversed radius axis', async () => {
+            chart = await createEnterpriseChart({
+                data: MIXED_SIGN_DATA,
+                series: [singleSeries('value')],
+                axes: REVERSED_RADIUS_AXES,
+            });
+            await compare();
+        });
+
+        it('should render all negative values ending on the inner circle', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { category: 'A', value: -10 },
+                    { category: 'B', value: -15 },
+                    { category: 'C', value: -8 },
+                    { category: 'D', value: -12 },
+                    { category: 'E', value: -6 },
+                ],
+                series: [singleSeries('value')],
+            });
+            await compare();
+        });
+
+        it('should render stacked series with thin, null and zero top segments', async () => {
+            chart = await createEnterpriseChart({
+                data: STACK_DATA,
+                series: stackSeries(),
+                axes: { radius: { type: 'radius-number', nice: false } },
+            });
+            await compare();
+        });
+
+        it('should render stacked series with the top series hidden', async () => {
+            chart = await createEnterpriseChart({ data: STACK_DATA, series: stackSeries({ hidden: 'services' }) });
+            await compare();
+        });
+
+        it('should render stroked mixed-sign stacked series', async () => {
+            chart = await createEnterpriseChart({
+                data: MIXED_SIGN_DATA,
+                series: [
+                    {
+                        type: 'radial-column',
+                        angleKey: 'category',
+                        radiusKey: 'value',
+                        stacked: true,
+                        cornerRadius: 6,
+                        strokeWidth: 6,
+                    },
+                    {
+                        type: 'radial-column',
+                        angleKey: 'category',
+                        radiusKey: 'other',
+                        stacked: true,
+                        cornerRadius: 6,
+                        strokeWidth: 1,
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('should render two stack groups', async () => {
+            chart = await createEnterpriseChart({
+                data: STACK_DATA,
+                series: [
+                    {
+                        type: 'radial-column',
+                        angleKey: 'quarter',
+                        radiusKey: 'software',
+                        stackGroup: 'a',
+                        cornerRadius: 12,
+                    },
+                    {
+                        type: 'radial-column',
+                        angleKey: 'quarter',
+                        radiusKey: 'hardware',
+                        stackGroup: 'b',
+                        cornerRadius: 12,
+                    },
+                    {
+                        type: 'radial-column',
+                        angleKey: 'quarter',
+                        radiusKey: 'services',
+                        stackGroup: 'b',
+                        cornerRadius: 12,
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('should render normalised stacks', async () => {
+            chart = await createEnterpriseChart({ data: STACK_DATA, series: stackSeries({ normalizedTo: 100 }) });
+            await compare();
+        });
+
+        it('should render wide stacked columns clipped by the outer circle', async () => {
+            chart = await createEnterpriseChart({
+                data: STACK_DATA.slice(0, 3),
+                series: stackSeries({ cornerRadius: 30 }),
+                axes: { radius: { type: 'radius-number', nice: false } },
+            });
+            await compare();
+        });
+
+        it('should render wide columns on a high inner radius ratio', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { category: 'A', value: 40 },
+                    { category: 'B', value: 8 },
+                    { category: 'C', value: 30 },
+                    { category: 'D', value: 8 },
+                    { category: 'E', value: 40 },
+                ],
+                series: [
+                    {
+                        ...singleSeries('value'),
+                        ...WIDE_OUTLINED_COLUMN,
+                        itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<CategoryDatum>) => ({
+                            cornerRadius: datum.value > 35 ? 80 : 12,
+                        }),
+                    },
+                ],
+                axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, max: 10 } },
+            });
+            await compare();
+        });
+
+        it('should render wide inward columns on a high inner radius ratio', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { category: 'A', value: -10 },
+                    { category: 'B', value: -4 },
+                    { category: 'C', value: -10 },
+                    { category: 'D', value: -7 },
+                    { category: 'E', value: -10 },
+                ],
+                series: [{ ...singleSeries('value', 40), ...WIDE_OUTLINED_COLUMN }],
+                axes: { radius: { type: 'radius-number', innerRadiusRatio: 0.9, min: -10, max: 0 } },
+            });
+            await compare();
+        });
+
+        it('should render short, wide columns at the outer circle with square corners', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { category: 'A', value: -1 },
+                    { category: 'B', value: -2 },
+                    { category: 'C', value: -4 },
+                ],
+                series: [{ ...singleSeries('value', 0), ...WIDE_OUTLINED_COLUMN }],
+                axes: { radius: { type: 'radius-number', min: -10, max: 0 } },
+            });
+            await compare();
+        });
+
+        it('should render short, wide columns at the outer circle with rounded corners', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { category: 'A', value: -1 },
+                    { category: 'B', value: -2 },
+                    { category: 'C', value: -4 },
+                ],
+                series: [{ ...singleSeries('value', 30), ...WIDE_OUTLINED_COLUMN }],
+                axes: { radius: { type: 'radius-number', min: -10, max: 0 } },
+            });
+            await compare();
+        });
+
+        it('should render a radius axis maximum below the data', async () => {
+            chart = await createEnterpriseChart({
+                data: STACK_DATA,
+                series: stackSeries(),
+                axes: { radius: { type: 'radius-number', max: 6 } },
+            });
+            await compare();
+        });
+
+        it('should render per-item cornerRadius from itemStyler and styler', async () => {
+            chart = await createEnterpriseChart({
+                data: STACK_DATA,
+                series: [
+                    {
+                        type: 'radial-column',
+                        angleKey: 'quarter',
+                        radiusKey: 'software',
+                        itemStyler: ({ datum }: AgRadialSeriesItemStylerParams<(typeof STACK_DATA)[number]>) => ({
+                            cornerRadius: datum.quarter === 'Q1' ? 0 : 25,
+                        }),
+                    },
+                    {
+                        type: 'radial-column',
+                        angleKey: 'quarter',
+                        radiusKey: 'hardware',
+                        styler: () => ({ cornerRadius: 6 }),
+                    },
+                ],
+            });
+            await compare();
+        });
         describe('initial animation', () => {
             const animate = spyOnAnimationManager();
 
             it('should round each column as it grows from zero', async () => {
                 animate(1200, 0.5);
-                const options: AgChartOptions = { data: MIXED_SIGN_DATA, series: mixedSignStackSeries() };
+                const options: AgChartOptions = {
+                    data: MIXED_SIGN_DATA,
+                    series: [
+                        { ...singleSeries('value'), stacked: true },
+                        { ...singleSeries('other'), stacked: true },
+                    ],
+                };
                 prepareEnterpriseTestOptions(options);
                 chart = AgCharts.create(options);
                 await waitForChartStability(chart);
