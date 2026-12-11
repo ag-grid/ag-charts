@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+
+import type { AgCartesianChartOptions } from 'ag-charts-types';
+
+import { setupMockCanvas } from '../../util/test/mockCanvas';
+import { setupMockConsole } from '../../util/test/mockConsole';
+import { labelsBelowThreshold, measureSeriesLabelContrast, withSeriesLabelsEnabled } from './seriesLabelContrast';
+import { countChartPixels, createChart } from './utils';
+
+/** The background and the bars: the labels cover some of it, so redrawing without them would show more. */
+const BLACK = [0, 0, 0, 255];
+
+const barOptions = (fill: string, color: string): AgCartesianChartOptions =>
+    withSeriesLabelsEnabled({
+        background: { fill: 'black' },
+        data: [
+            { x: 'a', y: 1 },
+            { x: 'b', y: 2 },
+        ],
+        series: [{ type: 'bar', xKey: 'x', yKey: 'y', fill, label: { color, placement: 'inside-center' } }],
+    });
+
+describe('measureSeriesLabelContrast', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    it.each([
+        { name: 'white labels on black bars', fill: 'black', color: 'white', expected: 21 },
+        { name: 'labels the colour of their bars', fill: 'red', color: 'red', expected: 1 },
+    ])('measures $name against the bars, not the glyphs', async ({ fill, color, expected }) => {
+        const measured = measureSeriesLabelContrast(await createChart(barOptions(fill, color)));
+
+        expect(measured.map(({ text }) => text)).toEqual(['1', '2']);
+        for (const { contrast } of measured) expect(contrast).toBeCloseTo(expected, 1);
+    });
+
+    it('measures a chart that is not the first in the test, and redraws its labels', async () => {
+        await createChart(barOptions('red', 'red'));
+        const chart = await createChart(barOptions('black', 'white'));
+        const blackPixels = countChartPixels(chart, BLACK);
+
+        const measured = measureSeriesLabelContrast(chart);
+
+        expect(measured.map(({ contrast }) => contrast.toFixed(0))).toEqual(['21', '21']);
+        expect(countChartPixels(chart, BLACK)).toBe(blackPixels);
+    });
+
+    it('reports the labels below a threshold, worst first', async () => {
+        const measured = measureSeriesLabelContrast(await createChart(barOptions('red', 'red')));
+
+        expect(labelsBelowThreshold(measured, { normal: 4.5, large: 3 }, 1)).toEqual(['"1" 1.00:1']);
+    });
+});
