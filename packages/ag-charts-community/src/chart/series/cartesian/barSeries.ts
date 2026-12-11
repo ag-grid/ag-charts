@@ -1993,9 +1993,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 

@@ -965,10 +965,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
             },
             styleKeys: HEATMAP_STYLE_KEYS,
             styleDefaults: { fillOpacity: 1, opacity: 1 },
-            stylerParams: () => ({}),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 

@@ -1589,9 +1589,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             merge: mergeMarkerLayers,
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 

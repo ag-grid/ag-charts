@@ -897,9 +897,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             inherits: { whisker: WHISKER_INHERITED_KEYS },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 

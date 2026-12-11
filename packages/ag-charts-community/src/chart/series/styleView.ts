@@ -45,11 +45,18 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Nested styles that take each listed key from the style around them when they have none. */
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
-    stylerParams(
+    /** The params of the series `styler`, for a series that has one. */
+    readonly stylerParams?: (
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): object;
+    ) => object;
+    /** Calls the stylers in the series' context. */
+    readonly series: StyleViewCallbacks;
+}
+
+/** How a {@link StyleView} calls a series' stylers. */
+export interface StyleViewCallbacks {
     cachedCallWithContext(fn: Callback, params: object): unknown;
     callWithContext(fn: Callback, params: object): unknown;
     cachedDatumCallback<T>(id: unknown, fn: () => T): T | undefined;
@@ -215,9 +222,9 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link withItem}. */
     itemOverrides(itemStyler: Callback, itemId: unknown, params: () => object): ItemOverrides | undefined {
-        const { source } = this;
-        return source.cachedDatumCallback(itemId, () =>
-            this.itemResult(source.callWithContext(itemStyler, params()) as PlainObject | undefined)
+        const { series } = this.source;
+        return series.cachedDatumCallback(itemId, () =>
+            this.itemResult(series.callWithContext(itemStyler, params()) as PlainObject | undefined)
         );
     }
 
@@ -259,8 +266,8 @@ export class StyleView<TStyle extends PlainObject> {
         const { source } = this;
         const { styler } = source.options;
         if (styler == null) return;
-        const params = source.stylerParams(highlightState, selectionState, candidateState);
-        const result = source.cachedCallWithContext(styler, params) as PlainObject | undefined;
+        const params = source.stylerParams?.(highlightState, selectionState, candidateState) ?? {};
+        const result = source.series.cachedCallWithContext(styler, params) as PlainObject | undefined;
         return this.graph.resolvePartial(source.optionsPath, result ?? {}, { pick: false });
     }
 }

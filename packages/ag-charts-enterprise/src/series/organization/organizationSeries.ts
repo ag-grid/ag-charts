@@ -1102,10 +1102,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                 return series.options.link;
             },
             styleKeys: LINK_STYLE_KEYS,
-            stylerParams: () => ({}),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 
@@ -1126,10 +1123,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             styleKeys: NODE_PAINT_KEYS,
             baseStyle: (_highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getNodeBaseStyle(dependents),
-            stylerParams: () => ({}),
-            cachedCallWithContext: (fn, params) => series.cachedCallWithContext(fn, params),
-            callWithContext: (fn, params) => series.callWithContext(fn, params),
-            cachedDatumCallback: (id, fn) => series.cachedDatumCallback(id, fn),
+            series,
         });
     }
 
