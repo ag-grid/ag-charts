@@ -5,7 +5,7 @@ import type { AgChartInstance, AgChartOptions, AgChartTheme } from 'ag-charts-ty
 
 import { differingBytes } from '../expectSamePixels';
 import { canvasImage } from '../glowRender';
-import { type SceneGeometrySample, expectSceneSamplesMatch, waitForChartStability } from '../utils';
+import { expectSceneSamplesMatch, waitForChartStability } from '../utils';
 import {
     type ConformanceTheme,
     type FreshCaseContext,
@@ -14,23 +14,6 @@ import {
 } from './conformanceCase';
 import { mapDatasets } from './conformanceData';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
-
-/**
- * The visible nodes, with the `#n` suffixes of repeated names counted over them alone: a hidden node may keep whatever
- * text and geometry it last had, and its name would otherwise shift the suffixes of the visible nodes.
- */
-function visibleNodes(sample: SceneGeometrySample): SceneGeometrySample {
-    const seen = new Map<string, number>();
-    const visible: SceneGeometrySample = new Map();
-    for (const [key, props] of sample) {
-        if (props.visible === 0) continue;
-        const name = key.replace(/#\d+]$/, ']');
-        const count = (seen.get(name) ?? 0) + 1;
-        seen.set(name, count);
-        visible.set(count === 1 ? name : name.replace(/]$/, `#${count}]`), props);
-    }
-    return visible;
-}
 
 /** An updated chart looks and behaves as a chart created with the options it was updated to. */
 async function expectSameAsFresh(
@@ -44,7 +27,7 @@ async function expectSameAsFresh(
     resetIds();
     const fresh = await create(options, { theme });
 
-    expectSceneSamplesMatch(visibleNodes(sceneSampler(updated)()), visibleNodes(sceneSampler(fresh)()));
+    expectSceneSamplesMatch(sceneSampler(updated)(), sceneSampler(fresh)());
     const expected = canvasImage(fresh);
     expect(
         expected.data.some((byte) => byte !== expected.data[0]),
@@ -152,7 +135,17 @@ type ZoomRatio = NonNullable<ZoomState['ratioX']>;
  * Series types on a band x axis, which keep their zoom ratio when the data leaves the window. F-5: whether they should
  * reset like a continuous axis awaits a Product ruling, so nothing is asserted about the window they keep.
  */
-const BAND_X_AXIS_TYPES = new Set(['bar', 'box-plot', 'heatmap', 'waterfall', 'range-bar', 'range-area', 'candlestick', 'ohlc', 'hlc']);
+const BAND_X_AXIS_TYPES = new Set([
+    'bar',
+    'box-plot',
+    'heatmap',
+    'waterfall',
+    'range-bar',
+    'range-area',
+    'candlestick',
+    'ohlc',
+    'hlc',
+]);
 
 /** An x axis with a fixed `min` and `max` keeps its domain whatever the data, so the window cannot miss it. */
 function hasFixedXDomain(options: SeriesConformanceFixtureOptions) {
