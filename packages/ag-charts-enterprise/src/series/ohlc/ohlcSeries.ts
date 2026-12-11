@@ -24,6 +24,14 @@ interface OhlcSeriesTypes extends OhlcSeriesBaseTypes {
 }
 
 export class OhlcSeries extends OhlcSeriesBase<OhlcSeriesTypes> {
+    protected readonly itemStyleKeys = [
+        'stroke',
+        'strokeWidth',
+        'strokeOpacity',
+        'lineDash',
+        'lineDashOffset',
+    ] as const;
+
     static override readonly className = 'OhlcSeries';
     static readonly type = 'ohlc' as const;
 
