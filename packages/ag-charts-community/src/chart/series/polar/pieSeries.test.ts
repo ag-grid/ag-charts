@@ -8,6 +8,8 @@ import { AgCharts } from '../../../api/agCharts';
 import type { Chart } from '../../chart';
 import type { AgChartProxy } from '../../chartProxy';
 import { toggleSeriesLegendItem, withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockPieCalloutLineItemStyler, newFreezableMock } from '../../test/freezableMock';
 import { getLegendItemNodes } from '../../test/seriesAccessors';
@@ -1946,3 +1948,5 @@ describe('PieSeries', () => {
         vi.restoreAllMocks();
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.pie, AgCharts);

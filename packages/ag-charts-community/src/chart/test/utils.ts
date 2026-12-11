@@ -356,6 +356,28 @@ export function prepareTestOptions<T extends AgChartOptions<any, any> | AgGaugeO
     return options;
 }
 
+/**
+ * Like {@link prepareTestOptions}, but the theme keeps its own palette and params, so that a test sees the colours a
+ * user would. Only `fontFamily` is pinned, to the bundled test font. Without a theme, the chart gets `ag-default`.
+ */
+export function prepareRealThemeTestOptions<T extends AgChartOptions<any, any> | AgGaugeOptions>(
+    options: T,
+    container: HTMLElement = getDocument('body')
+): T {
+    options.width = CANVAS_WIDTH;
+    options.height = CANVAS_HEIGHT;
+    options.container = container;
+
+    const fontFamily = 'Verdana, sans-serif';
+    const theme = options.theme ?? 'ag-default';
+    options.theme =
+        typeof theme === 'string'
+            ? { baseTheme: theme, params: { fontFamily } }
+            : { ...theme, params: { ...theme.params, fontFamily } };
+
+    return options;
+}
+
 function isChartInstance(chartOrProxy: ChartOrProxy): chartOrProxy is Chart {
     return !chartOrProxy.constructor.name.endsWith('AgChartInstanceProxy') || (chartOrProxy as Chart).className != null;
 }
@@ -1010,40 +1032,50 @@ const checkTargetValid = ({ target }: MockEvent) => {
     if (!target.isConnected) throw new Error('Chart must be configured with a container for event testing to work');
 };
 
+/** Dispatches the pointer events of a move to the canvas point, entering and leaving elements as a pointer would. */
+export function dispatchHoverEvents(
+    chartOrProxy: ChartOrProxy,
+    canvasX: number,
+    canvasY: number,
+    modifiers?: EventModifierInit
+) {
+    const chart = deproxy(chartOrProxy);
+    const testTarget = findChartTarget(chart, canvasX, canvasY);
+    checkTargetValid(testTarget);
+
+    // Implement 'mouseenter' and 'mouseleave' events on this chart.
+    // TODO: the testLastMouseMoveBubbleChain property should be correctly set up & torn down by test fixtures.
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain: MockEvent['bubbleChain'] };
+    const enterChain: MockEvent['bubbleChain'] = [];
+    const leaveChain: MockEvent['bubbleChain'] = [];
+    testChart.testLastMouseMoveBubbleChain ??= [];
+    for (const element of testTarget.bubbleChain) {
+        if (!testChart.testLastMouseMoveBubbleChain.includes(element)) {
+            enterChain.push(element);
+        }
+    }
+    for (const element of testChart.testLastMouseMoveBubbleChain) {
+        if (!testTarget.bubbleChain.includes(element)) {
+            leaveChain.push(element);
+        }
+    }
+    const leaveTarget: MockEvent = { ...testTarget, bubbleChain: leaveChain };
+    const enterTarget: MockEvent = { ...testTarget, bubbleChain: enterChain };
+    testChart.testLastMouseMoveBubbleChain = testTarget.bubbleChain;
+
+    dispatchEventToChain(leaveTarget, mouseLeaveEvent(leaveTarget, canvasX, canvasY, modifiers));
+    dispatchEventToChain(enterTarget, mouseEnterEvent(enterTarget, canvasX, canvasY, modifiers));
+    dispatchPointerEvent(testTarget, pointerMoveEvent(testTarget, canvasX, canvasY, modifiers));
+    dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
+}
+
 export function hoverAction(
     canvasX: number,
     canvasY: number,
     modifiers?: EventModifierInit
 ): (chart: ChartOrProxy) => Promise<void> {
     return async (chartOrProxy) => {
-        const chart = deproxy(chartOrProxy);
-        const testTarget = findChartTarget(chart, canvasX, canvasY);
-        checkTargetValid(testTarget);
-
-        // Implement 'mouseenter' and 'mouseleave' events on this chart.
-        // TODO: the testLastMouseMoveBubbleChain property should be correctly set up & torn down by test fixtures.
-        const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain: MockEvent['bubbleChain'] };
-        const enterChain: MockEvent['bubbleChain'] = [];
-        const leaveChain: MockEvent['bubbleChain'] = [];
-        testChart.testLastMouseMoveBubbleChain ??= [];
-        for (const element of testTarget.bubbleChain) {
-            if (!testChart.testLastMouseMoveBubbleChain.includes(element)) {
-                enterChain.push(element);
-            }
-        }
-        for (const element of testChart.testLastMouseMoveBubbleChain) {
-            if (!testTarget.bubbleChain.includes(element)) {
-                leaveChain.push(element);
-            }
-        }
-        const leaveTarget: MockEvent = { ...testTarget, bubbleChain: leaveChain };
-        const enterTarget: MockEvent = { ...testTarget, bubbleChain: enterChain };
-        testChart.testLastMouseMoveBubbleChain = testTarget.bubbleChain;
-
-        dispatchEventToChain(leaveTarget, mouseLeaveEvent(leaveTarget, canvasX, canvasY, modifiers));
-        dispatchEventToChain(enterTarget, mouseEnterEvent(enterTarget, canvasX, canvasY, modifiers));
-        dispatchPointerEvent(testTarget, pointerMoveEvent(testTarget, canvasX, canvasY, modifiers));
-        dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
+        dispatchHoverEvents(chartOrProxy, canvasX, canvasY, modifiers);
         return delay(50);
     };
 }
@@ -1088,22 +1120,28 @@ export function clickAction(
     opts?: { mousedown?: OffsetPoint } & EventModifierInit
 ): (chart: ChartOrProxy) => Promise<void> {
     return async (chartOrProxy) => {
-        const chart = deproxy(chartOrProxy);
-        const testTarget = findChartTarget(
-            chart,
-            opts?.mousedown?.offsetX ?? canvasX,
-            opts?.mousedown?.offsetY ?? canvasY
-        );
-        checkTargetValid(testTarget);
-
-        const mousedownOffset = opts?.mousedown ? { ...testTarget, ...opts.mousedown } : testTarget;
-        dispatchPointerEvent(testTarget, pointerDownEvent(mousedownOffset, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, mouseDownEvent(mousedownOffset, canvasX, canvasY, opts));
-        dispatchPointerEvent(testTarget, pointerUpEvent(testTarget, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, mouseUpEvent(testTarget, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, clickEvent(testTarget, canvasX, canvasY, opts));
+        dispatchClickEvents(chartOrProxy, canvasX, canvasY, opts);
         return delay(50);
     };
+}
+
+/** Dispatches the pointer events of a click at the canvas point, pressed at `opts.mousedown` where given. */
+export function dispatchClickEvents(
+    chartOrProxy: ChartOrProxy,
+    canvasX: number,
+    canvasY: number,
+    opts?: { mousedown?: OffsetPoint } & EventModifierInit
+) {
+    const chart = deproxy(chartOrProxy);
+    const testTarget = findChartTarget(chart, opts?.mousedown?.offsetX ?? canvasX, opts?.mousedown?.offsetY ?? canvasY);
+    checkTargetValid(testTarget);
+
+    const mousedownOffset = opts?.mousedown ? { ...testTarget, ...opts.mousedown } : testTarget;
+    dispatchPointerEvent(testTarget, pointerDownEvent(mousedownOffset, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, mouseDownEvent(mousedownOffset, canvasX, canvasY, opts));
+    dispatchPointerEvent(testTarget, pointerUpEvent(testTarget, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, mouseUpEvent(testTarget, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, clickEvent(testTarget, canvasX, canvasY, opts));
 }
 
 /**
@@ -2692,7 +2730,8 @@ export async function hoverLegendItem(chartOrProxy: ChartOrProxy<any>, index: nu
     await hoverAction(centreX, centreY)(chartOrProxy);
 }
 
-function getLegendItemCentre(chartOrProxy: ChartOrProxy<any>, index: number): [number, number] {
+/** The canvas point at the centre of the legend item at `index` (legend order). */
+export function getLegendItemCentre(chartOrProxy: ChartOrProxy<any>, index: number): [number, number] {
     const items = getLegendModule(deproxy(chartOrProxy)).itemSelection.nodes();
     expect(items.length).toBeGreaterThan(index);
 

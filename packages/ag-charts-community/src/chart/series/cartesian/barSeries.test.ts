@@ -39,6 +39,8 @@ import {
     withUndocumentedChartOptions,
     withUndocumentedOptions,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
     DATA_INVALID_DOMAIN_LOG_AXIS,
@@ -5648,3 +5650,5 @@ describe('BarSeries stacked stroke wider than the visible segment', () => {
         await compareImageSnapshot(chart, ctx);
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.bar, AgCharts);
