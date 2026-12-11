@@ -50,3 +50,4 @@ export * from './chart/test/conformance/conformanceDriver';
 export * from './chart/test/conformance/describeSeriesConformance';
 export * from './chart/test/conformance/communitySeriesFixtures';
 export { setupSharedMockCanvas } from './util/test/mockCanvas';
+export * from './chart/test/contactSheet';
