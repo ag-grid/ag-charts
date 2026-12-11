@@ -256,11 +256,10 @@ jobs:
                   PUBLIC_HTTPS_SERVER: 'false'
               # The benchmark-only build target skips all non-benchmark static
               # paths and the thumbnail generation. Refs that predate it (older
-              # release-branch bases) fall back to the full site build. Yarn 4 has
-              # no `--silent` flag, and jq reads all of nx's output, so the probe
-              # cannot be killed early by SIGPIPE under `pipefail`.
+              # release-branch bases) fall back to the full site build. No
+              # `yarn --silent` here: Yarn 4 rejects it, so the probe never matched.
               run: |
-                  if yarn nx show project ag-charts-website --json 2>/dev/null | jq -e '.targets["build:benchmarks"]' >/dev/null 2>&1; then
+                  if yarn nx show project ag-charts-website --json 2>/dev/null | grep -q '"build:benchmarks"'; then
                     yarn nx build:benchmarks ag-charts-website
                   else
                     echo "build:benchmarks target not present on this ref; running full site build"
