@@ -7,6 +7,7 @@ import { getActiveHighlight, getFocusedDatumCanvasPoint } from '../seriesAccesso
 import { compareImageSnapshot, deproxy, expectSceneSamplesMatch, getCursor, isTooltipVisible } from '../utils';
 import {
     type FreshConformanceCase,
+    type MockCanvasContext,
     type SharedConformanceCase,
     comparePathBounds,
     expectUnchangedBy,
@@ -170,14 +171,22 @@ async function expectLegendClickMatches(
 const zoomModuleRegistered = () =>
     Array.from(ModuleRegistry.listModulesByType(ModuleType.Plugin)).some(({ name }) => name === 'zoom');
 
-/** With zoom enabled, whether a wheel scroll over the series area changes the zoom. */
-async function scrollZooms(chart: AgChartInstance<any>, drive: ConformanceDriver) {
+/** The drawn series and the pixels: map lines are sampled without an extent, so only their pixels show a zoom. */
+const seriesGeometry = (chart: AgChartInstance<any>, canvas: MockCanvasContext) =>
+    JSON.stringify([...sceneSampler(chart)()].filter(([key]) => key.startsWith('series'))) +
+    Buffer.from(canvas.snapshot().data).toString('base64');
+
+/** With zoom enabled, whether a wheel scroll over the series area changes the zoom state and the drawn series. */
+async function scrollZooms(chart: AgChartInstance<any>, canvas: MockCanvasContext, drive: ConformanceDriver) {
     await chart.updateDelta({ zoom: { enabled: true } });
     await drive.settle();
     const { x, y, width, height } = deproxy(chart).seriesRect!;
-    const before = JSON.stringify(chart.getState().zoom);
+    const before = { state: JSON.stringify(chart.getState().zoom), geometry: seriesGeometry(chart, canvas) };
     await drive.scroll(x + width / 2, y + height / 2, -3);
-    return JSON.stringify(chart.getState().zoom) !== before;
+    return {
+        state: JSON.stringify(chart.getState().zoom) !== before.state,
+        geometry: seriesGeometry(chart, canvas) !== before.geometry,
+    };
 }
 
 /**
@@ -187,7 +196,7 @@ async function scrollZooms(chart: AgChartInstance<any>, drive: ConformanceDriver
  */
 const CAPABILITIES_MATCH: SharedConformanceCase = {
     name: CAPABILITIES_MATCH_NAME,
-    run: async ({ fixture, chart, driver: drive, options }) => {
+    run: async ({ fixture, chart, canvas, driver: drive, options }) => {
         const { legend, keyboard, tooltip, zoom, clickAction = false } = fixture.capabilities;
         const dataKind = legendDataKind(chart);
         expect(dataKind === 'series' || dataKind === 'item' ? [dataKind, 'static'] : [dataKind], 'legend').toContain(
@@ -218,7 +227,9 @@ const CAPABILITIES_MATCH: SharedConformanceCase = {
 
         let changed = false;
         if (zoomModuleRegistered() && fixture.kind === 'chart') {
-            expect(await scrollZooms(chart, drive), 'a wheel scroll zooms').toBe(zoom);
+            const zoomed = await scrollZooms(chart, canvas, drive);
+            expect(zoomed.state, 'a wheel scroll zooms').toBe(zoom);
+            expect(zoomed.geometry, 'a zoom changes the drawn series or the pixels').toBe(zoomed.state);
             changed = true;
         }
         if (!(fixture.seriesType in LEGEND_TOGGLE_NOT_RESTORED)) {
