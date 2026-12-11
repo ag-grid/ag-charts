@@ -9,6 +9,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectNonBlank,
     expectSceneTrajectory,
     getSeriesOptions,
@@ -21,6 +22,7 @@ import { Selection, Text } from 'ag-charts-core';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesGroup, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { RadialGaugeSeries } from './radialGaugeSeries';
@@ -541,3 +543,5 @@ describe('RadialGaugeSeries', () => {
         await compareImageDataUrl(proxy);
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['radial-gauge'], AgCharts);

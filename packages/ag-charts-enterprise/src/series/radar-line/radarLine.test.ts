@@ -23,6 +23,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectSceneTrajectory,
     expectWarningsCalls,
@@ -38,6 +39,7 @@ import {
 } from 'ag-charts-community-test';
 import type { NonNullablePath } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesLabelTexts } from '../../test/enterpriseSeriesAccessors';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
 
@@ -1046,3 +1048,5 @@ describe('RadarLineSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['radar-line'], AgCharts);

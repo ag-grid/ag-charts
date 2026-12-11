@@ -21,8 +21,19 @@ interface FixtureOptions<O extends AgChartOptions | AgGaugeOptions> {
     options: O;
     /** `options` with another dataset of the same shape. */
     alternative: O;
+    /**
+     * What `alternative` changes in the render: node geometry (the default); only pixels, such as the colours of a
+     * heatmap, which a geometry comparison cannot see; or nothing, for a series that draws no data values. A case that
+     * compares the two datasets skips a fixture whose alternative changes nothing.
+     */
+    alternativeChanges?: 'geometry' | 'pixels' | 'nothing';
     /** `options` with a dataset that holds null, undefined and invalid values. */
     invalid: O;
+    /**
+     * `options` with every kind of series label the series type draws turned on. A case that needs labels skips a
+     * fixture without it.
+     */
+    labels?: O;
     /** Further charts of the series type, each rendered once by the default render case, keyed by image name. */
     examples?: Record<string, O>;
     imageSnapshotDefaults?: MatchImageSnapshotOptions;

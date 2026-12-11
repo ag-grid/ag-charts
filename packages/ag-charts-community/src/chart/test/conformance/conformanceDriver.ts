@@ -1,5 +1,6 @@
 import type { OffsetPoint } from 'ag-charts-core';
 
+import { nextAnimationFrame, removeHoverExitDelays } from '../chartAccessors';
 import {
     type ChartOrProxy,
     dispatchClickEvents,
@@ -29,26 +30,27 @@ export interface ConformanceDriver {
 
 export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDriver {
     const settle = () => waitForChartStability(chart);
-    const hover = (x: number, y: number) => {
-        dispatchHoverEvents(chart, x, y);
-        return settle();
+    // Pointer moves are applied on the next animation frame, and a highlight or tooltip leaves without the usual delay.
+    const pointer = async (dispatch: () => void) => {
+        removeHoverExitDelays(chart);
+        dispatch();
+        await nextAnimationFrame(chart);
+        await settle();
     };
+    const hover = (x: number, y: number) => pointer(() => dispatchHoverEvents(chart, x, y));
 
     return {
         settle,
         hover,
         leave: () => hover(0, 0),
-        click: (x, y, opts) => {
-            dispatchClickEvents(chart, x, y, opts);
-            return settle();
-        },
+        click: (x, y, opts) => pointer(() => dispatchClickEvents(chart, x, y, opts)),
         hoverLegendItem: (index) => hover(...getLegendItemCentre(chart, index)),
-        clickLegendItem: async (index) => {
-            const [x, y] = getLegendItemCentre(chart, index);
-            dispatchHoverEvents(chart, x, y);
-            dispatchClickEvents(chart, x, y);
-            await settle();
-        },
+        clickLegendItem: (index) =>
+            pointer(() => {
+                const [x, y] = getLegendItemCentre(chart, index);
+                dispatchHoverEvents(chart, x, y);
+                dispatchClickEvents(chart, x, y);
+            }),
         tabIn: () => tabIntoChart(chart),
         pressKey: (key, modifiers) => pressKey(chart, key, modifiers),
     };

@@ -1,5 +1,13 @@
+import { expect } from 'vitest';
+
 import { compareImageSnapshot } from '../utils';
-import { type FreshConformanceCase, type SharedConformanceCase, expectUnchangedBy } from './conformanceCase';
+import {
+    type FreshConformanceCase,
+    type SharedConformanceCase,
+    expectUnchangedBy,
+    sceneSampler,
+    unorderedGeometry,
+} from './conformanceCase';
 import type { SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
@@ -28,10 +36,31 @@ const C3_SET_EMPTY_STATE: SharedConformanceCase = {
         expectUnchangedBy(context, () => context.chart.setState({ version: context.chart.getState().version })),
 };
 
+/**
+ * Guards the fixture, not the series: a case comparing the alternative dataset against the canonical one is not
+ * vacuous. Geometry is compared without draw order, so a dataset that only reorders the same points does not pass.
+ */
+const ALTERNATIVE_DATASET_DIFFERS: FreshConformanceCase = {
+    name: 'fixture alternative dataset changes the render',
+    applies: ({ alternativeChanges }) => alternativeChanges !== 'nothing',
+    run: async ({ fixture, canvas, create, update }) => {
+        const chart = await create(fixture.options);
+        const sample = sceneSampler(chart);
+        const geometry = unorderedGeometry(sample());
+        const pixels = Buffer.from(canvas.snapshot().data);
+        await update(chart, fixture.alternative);
+        if (fixture.alternativeChanges === 'pixels') {
+            expect(Buffer.from(canvas.snapshot().data).equals(pixels)).toBe(false);
+        } else {
+            expect(unorderedGeometry(sample())).not.toEqual(geometry);
+        }
+    },
+};
+
 export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C1_DEFAULT_RENDER,
     C2_UPDATE_WITH_SAME_OPTIONS,
     C3_SET_EMPTY_STATE,
 ];
 
-export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [C1_EXAMPLE_RENDER];
+export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [ALTERNATIVE_DATASET_DIFFERS, C1_EXAMPLE_RENDER];

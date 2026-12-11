@@ -26,6 +26,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     dragAction,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
@@ -52,6 +53,7 @@ import { PointerEvents, Selection, Transformable, TransformableText } from 'ag-c
 import type { Group, Sector } from 'ag-charts-core';
 import { classCast } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { getEnterpriseSelectionNodes, getSeriesGroup } from '../../test/enterpriseSeriesAccessors';
 import { getHierarchyRootNode } from '../../test/seriesAccessors';
 import {
@@ -2791,3 +2793,5 @@ describe('SunburstSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.sunburst, AgCharts);
