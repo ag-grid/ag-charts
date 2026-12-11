@@ -3,12 +3,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgChartOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
 import {
+    COMMUNITY_SERIES_FIXTURES,
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
     deproxy,
     getSeriesNodeData,
+    prepareProcessedOptions,
+    prepareTestOptions,
     setupMockCanvas,
     setupMockConsole,
 } from 'ag-charts-community-test';
@@ -17,6 +20,7 @@ import { ukData } from './series/map-test/ukData';
 import { ukRoadData } from './series/map-test/ukRoadData';
 import ukRoadTopology from './series/map-test/ukRoadTopology.json';
 import ukTopology from './series/map-test/ukTopology.json';
+import { ENTERPRISE_SERIES_FIXTURES } from './test/conformance/enterpriseSeriesFixtures';
 import { getSeriesNodeDataContext } from './test/featureAccessors';
 import { getHierarchyRootNode } from './test/seriesAccessors';
 import { createEnterpriseChart } from './test/utils';
@@ -1043,5 +1047,79 @@ describe('Enterprise highlight defaults', () => {
                 await compare();
             });
         });
+    });
+});
+
+type Bucket = 'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries';
+type Opacities = Partial<Record<Bucket, number>>;
+type HighlightOptions = { highlight?: Partial<Record<Bucket, { opacity?: number }>> };
+
+/**
+ * The resolved default opacity of each highlight bucket, by series type, under the test theme the shared conformance
+ * chart uses. The C4 dimming check reads these options to decide which items a hover dims, so a theme default that
+ * stopped dimming would pass it; this table pins them. A treemap keeps its tile highlight under `tile`.
+ */
+const EXPECTED: Record<string, Opacities> = {
+    area: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    bar: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    bubble: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    histogram: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    line: { unhighlightedItem: 1, unhighlightedSeries: 0.2 },
+    scatter: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    donut: { unhighlightedItem: 0.5, unhighlightedSeries: 0.5 },
+    pie: { unhighlightedItem: 0.5, unhighlightedSeries: 0.5 },
+    'box-plot': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    candlestick: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    chord: { unhighlightedItem: 0.3 },
+    'cone-funnel': { unhighlightedItem: 1 },
+    funnel: { unhighlightedItem: 1 },
+    heatmap: { unhighlightedItem: 1 },
+    hlc: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'map-line': { unhighlightedItem: 0.6, unhighlightedSeries: 0.2 },
+    'map-line-background': {},
+    'map-marker': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'map-shape': { unhighlightedSeries: 0.5 },
+    'map-shape-background': {},
+    nightingale: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    ohlc: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    organization: {},
+    pyramid: { unhighlightedItem: 1 },
+    'radar-area': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'radar-line': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'radial-bar': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    'radial-column': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    'range-area': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'range-bar': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    sankey: { unhighlightedItem: 0.3 },
+    sunburst: { unhighlightedBranch: 0.5 },
+    treemap: { unhighlightedBranch: 0.5 },
+    waterfall: { unhighlightedItem: 1 },
+};
+
+const FIXTURES = { ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES };
+
+function opacities(series: HighlightOptions & { tile?: HighlightOptions }): Opacities {
+    const result: Opacities = {};
+    for (const bucket of ['unhighlightedItem', 'unhighlightedBranch', 'unhighlightedSeries'] as const) {
+        const opacity = series.highlight?.[bucket]?.opacity ?? series.tile?.highlight?.[bucket]?.opacity;
+        if (opacity != null) result[bucket] = opacity;
+    }
+    return result;
+}
+
+describe('Series highlight default opacities', () => {
+    it('pins the resolved unhighlighted opacities the C4 dimming check reads', () => {
+        const actual: Record<string, Opacities> = {};
+        for (const [type, fixture] of Object.entries(FIXTURES)) {
+            // Gauges take no series options.
+            const options = prepareTestOptions({ ...fixture.options } as Parameters<typeof prepareTestOptions>[0]);
+            const series = (prepareProcessedOptions(options).processedOptions as { series?: HighlightOptions[] })
+                .series;
+            if (series == null || series.length === 0) continue;
+            const [first, ...rest] = series.map(opacities);
+            for (const other of rest) expect(other, `${type}: every series resolves the same`).toEqual(first);
+            actual[type] = first;
+        }
+        expect(actual).toEqual(EXPECTED);
     });
 });

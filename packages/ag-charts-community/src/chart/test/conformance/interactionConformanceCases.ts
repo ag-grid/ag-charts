@@ -62,15 +62,17 @@ function chartTooltip(chart: ChartOrProxy<any>) {
 }
 
 /**
- * Where to point at the datum keyboard focus is on: the shared focused-datum point where the datum's drawn shape covers
- * it, else a point in the focus box that the shape covers (a map-line road misses the box centre, and a treemap
- * group's midpoint sits on its edge).
+ * Where to point at the datum keyboard focus is on: the shared focused-datum point where both the datum's drawn shape
+ * and the focus box cover it, else a point in the focus box that the shape covers (a map-line road misses the box
+ * centre, and the inset focus outline of a thin sunburst wedge starts well outside its apex).
  */
 function focusedDatumPoint(chart: ChartOrProxy<any>): CanvasPoint {
     const [canvasX, canvasY] = getFocusedDatumCanvasPoint(chart);
     const active = getActiveHighlight(chart)!;
     const shapes = datumShapesOf(chart, { seriesId: active.series.id, datumIndex: active.datumIndex });
-    return pointOnShapes(shapes, { canvasX, canvasY }, getFocusIndicatorCanvasBBox(chart));
+    const box = getFocusIndicatorCanvasBBox(chart);
+    if (box.containsPoint(canvasX, canvasY)) return pointOnShapes(shapes, { canvasX, canvasY }, box);
+    return pointCoveredBy(shapes, box) ?? { canvasX, canvasY };
 }
 
 type ItemRef = { seriesId?: string; datumIndex?: unknown };
@@ -178,10 +180,14 @@ function picksTarget(chart: ChartOrProxy<any>, target: ItemRef & { point: Canvas
 }
 
 type ShapeAlpha = { opacity: number; fillOpacity: number; strokeOpacity: number };
+/** A hierarchy datum's path of child indices from the root, whose first entry names its branch. */
+type DatumPath = { path?: number[] };
+
+const branchOf = (shape: Shape | undefined) => (shape?.datum as DatumPath | undefined)?.path;
 
 /** The opacity each drawn datum shape is composited at, with its fill and stroke opacity, keyed by shape. */
 function datumAlphas(chart: ChartOrProxy<any>) {
-    const alphas = new Map<Shape, ShapeAlpha & ItemRef>();
+    const alphas = new Map<Shape, ShapeAlpha & ItemRef & DatumPath>();
     for (const series of deproxy(chart).series) {
         for (const group of series.getRenderGroups()) {
             for (const shape of datumShapes(group, undefined, [], true)) {
@@ -189,7 +195,8 @@ function datumAlphas(chart: ChartOrProxy<any>) {
                 for (const node of shape.traverseUp(true)) opacity *= (node as { opacity?: number }).opacity ?? 1;
                 const { datumIndex } = shape.datum as { datumIndex?: unknown };
                 const { fillOpacity, strokeOpacity } = shape;
-                alphas.set(shape, { seriesId: series.id, datumIndex, opacity, fillOpacity, strokeOpacity });
+                const path = branchOf(shape);
+                alphas.set(shape, { seriesId: series.id, datumIndex, path, opacity, fillOpacity, strokeOpacity });
             }
         }
     }
@@ -201,7 +208,12 @@ const isDimmed = (before: ShapeAlpha, after: ShapeAlpha) =>
     after.fillOpacity < before.fillOpacity - 1e-6 ||
     after.strokeOpacity < before.strokeOpacity - 1e-6;
 
-/** The items other than `target` whose shapes the hover dimmed, as `seriesId[datumIndex]`. */
+const itemKey = ({ seriesId, datumIndex }: ItemRef) => `${seriesId}[${JSON.stringify(datumIndex)}]`;
+
+/**
+ * The items other than `target` whose shapes the hover dimmed, as `seriesId[datumIndex]`. Dimming read from opacity,
+ * fill opacity and stroke opacity: a highlight style that dims through the alpha of a fill colour would not register.
+ */
 function dimmedItems(
     before: Map<Shape, ShapeAlpha & ItemRef>,
     after: Map<Shape, ShapeAlpha & ItemRef>,
@@ -211,32 +223,48 @@ function dimmedItems(
     for (const [shape, alpha] of after) {
         const previous = before.get(shape);
         if (previous == null || sameItem(alpha, target) || !isDimmed(previous, alpha)) continue;
-        dimmed.add(`${alpha.seriesId}[${JSON.stringify(alpha.datumIndex)}]`);
+        dimmed.add(itemKey(alpha));
     }
-    return [...dimmed];
+    return [...dimmed].sort((a, b) => a.localeCompare(b));
 }
 
-type HighlightOpacities = {
-    highlight?: Partial<
-        Record<'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries', { opacity?: number }>
-    >;
-};
+type HighlightBucket = 'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries';
+type HighlightOpacities = { highlight?: Partial<Record<HighlightBucket, { opacity?: number }>> };
 
 /**
- * Whether the highlight options dim some drawn item other than `target`: other items of its series (a hierarchy series
- * also dims other branches), or other series.
+ * The highlight bucket that styles `item` while `target` is hovered: another series takes `unhighlightedSeries`; in a
+ * hierarchy series an item under another branch takes `unhighlightedBranch`, one in the same branch `unhighlightedItem`
+ * and the root none; elsewhere another item of the series takes `unhighlightedItem`.
  */
-function optionsDimOthers(chart: ChartOrProxy<any>, alphas: Map<Shape, ShapeAlpha & ItemRef>, target: ItemRef) {
-    const dims = (seriesId: string | undefined, own: boolean) => {
-        const { highlight } = getSeriesOptions<HighlightOpacities>(chart, seriesIndexOf(chart, seriesId));
-        const buckets = own
-            ? [highlight?.unhighlightedItem, highlight?.unhighlightedBranch]
-            : [highlight?.unhighlightedSeries];
-        return buckets.some((bucket) => (bucket?.opacity ?? 1) < 1);
+function bucketOf(item: ItemRef & DatumPath, target: ItemRef & DatumPath): HighlightBucket | undefined {
+    if (item.seriesId !== target.seriesId) return 'unhighlightedSeries';
+    if (item.path == null || target.path == null) return 'unhighlightedItem';
+    if (item.path.length === 0 || target.path.length === 0) return;
+    return item.path[0] === target.path[0] ? 'unhighlightedItem' : 'unhighlightedBranch';
+}
+
+/** The drawn items other than `target` that the resolved highlight options dim, as `seriesId[datumIndex]`. */
+function itemsOptionsDim(
+    chart: ChartOrProxy<any>,
+    alphas: Map<Shape, ShapeAlpha & ItemRef & DatumPath>,
+    hovered: ItemRef
+) {
+    const target = { ...hovered, path: branchOf(datumShapesOf(chart, hovered)[0]) };
+    const highlightOf = (seriesId: string | undefined) =>
+        getSeriesOptions<HighlightOpacities & { tile?: HighlightOpacities }>(chart, seriesIndexOf(chart, seriesId));
+    const dims = (item: ItemRef) => {
+        const bucket = bucketOf(item, target);
+        if (bucket == null) return false;
+        // A treemap keeps its tile highlight under `tile`.
+        const options = highlightOf(item.seriesId);
+        const opacity = options.highlight?.[bucket]?.opacity ?? options.tile?.highlight?.[bucket]?.opacity ?? 1;
+        return opacity < 1;
     };
-    return [...alphas.values()].some(
-        (item) => !sameItem(item, target) && dims(item.seriesId, item.seriesId === target.seriesId)
-    );
+    const expected = new Set<string>();
+    for (const item of alphas.values()) {
+        if (!sameItem(item, target) && dims(item)) expected.add(itemKey(item));
+    }
+    return [...expected].sort((a, b) => a.localeCompare(b));
 }
 
 const C4_HOVER: SharedConformanceCase = {
@@ -252,9 +280,8 @@ const C4_HOVER: SharedConformanceCase = {
             picksTarget(chart, target),
             `hover picks ${JSON.stringify(highlighted(chart))}, not ${JSON.stringify(target)} or a datum drawn over it`
         ).toBe(true);
-        const dimmed = dimmedItems(alphas, datumAlphas(chart), target);
-        expect(dimmed.length > 0, `the hover dims ${JSON.stringify(dimmed.slice(0, 5))}`).toBe(
-            optionsDimOthers(chart, alphas, target)
+        expect(dimmedItems(alphas, datumAlphas(chart), target), 'the items the hover dims').toEqual(
+            itemsOptionsDim(chart, alphas, target)
         );
         const tooltip = chartTooltip(chart);
         expect(tooltip.presented).toBe(fixture.capabilities.tooltip);
@@ -267,31 +294,18 @@ const C4_HOVER: SharedConformanceCase = {
         expect(deproxy(chart).ctx.domManager.getCursor()).toBe(fixture.capabilities.clickAction ? 'pointer' : cursor);
         await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
 
-        await expectClearedBy(chart, () => driver.leave());
-        expect(deproxy(chart).ctx.domManager.getCursor()).toBe('default');
-    },
-};
-
-const C5_CLICK_IN_PLACE: SharedConformanceCase = {
-    name: 'C5 a click with no pointer move keeps the hover state',
-    // A click that acts (an organization node collapses) moves the datum from under the pointer: C5_CLICK_ACTION.
-    applies: (fixture) => isInteractive(fixture) && !fixture.capabilities.clickAction,
-    run: async ({ fixture, chart, driver }: SharedCaseContext) => {
-        const target = await datumTarget(chart, driver);
-        await hoverAt(driver, target.point);
-        const hovered = highlighted(chart);
-        const tooltip = chartTooltip(chart);
-        expect(hovered.seriesId).toBeDefined();
-        expect(tooltip.presented).toBe(fixture.capabilities.tooltip);
-
-        // A stale pick can survive two clicks and drop the hover only on the third.
-        for (const click of [1, 2, 3]) {
-            await clickAt(driver, target.point);
-            expect(highlighted(chart), `click ${click}`).toEqual(hovered);
-            expect(chartTooltip(chart), `click ${click}`).toEqual(tooltip);
+        // Three clicks in place keep the hover: a stale pick can survive two and drop it on the third.
+        if (!fixture.capabilities.clickAction) {
+            const hovered = highlighted(chart);
+            for (const click of [1, 2, 3]) {
+                await clickAt(driver, target.point);
+                expect(highlighted(chart), `click ${click}`).toEqual(hovered);
+                expect(chartTooltip(chart), `click ${click}`).toEqual(tooltip);
+            }
         }
 
         await expectClearedBy(chart, () => driver.leave());
+        expect(deproxy(chart).ctx.domManager.getCursor()).toBe('default');
     },
 };
 
@@ -642,7 +656,7 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
     },
 };
 
-export const INTERACTION_SHARED_CASES: SharedConformanceCase[] = [C4_HOVER, C5_CLICK_IN_PLACE, C6_KEYBOARD_FOCUS];
+export const INTERACTION_SHARED_CASES: SharedConformanceCase[] = [C4_HOVER, C6_KEYBOARD_FOCUS];
 
 export const INTERACTION_FRESH_CASES: FreshConformanceCase[] = [
     C4_SHARED_TOOLTIP,
