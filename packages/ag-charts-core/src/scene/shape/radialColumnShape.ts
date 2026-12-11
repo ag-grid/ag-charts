@@ -15,6 +15,14 @@ function filletHalfWidth(t: number, filletT: number, halfWidth: number, radius: 
     return halfWidth - radius + Math.sqrt(Math.max(radius * radius - (t - filletT) ** 2, 0));
 }
 
+/** The `t` at which a fillet centred at (`filletX`, `filletT`) crosses a circle about the centre, moving away from it. */
+function filletCircleCrossing(filletX: number, filletT: number, radius: number, circleRadius: number) {
+    const centreDistance = Math.hypot(filletX, filletT);
+    const cos = (circleRadius * circleRadius - centreDistance ** 2 - radius * radius) / (2 * radius * centreDistance);
+    const angle = Math.atan2(filletT, filletX) - Math.acos(clamp(-1, cos, 1));
+    return filletT + radius * Math.sin(angle);
+}
+
 function rotatePoint(x: number, y: number, rotation: number) {
     const radius = Math.hypot(x, y);
     const angle = Math.atan2(y, x);
@@ -208,22 +216,6 @@ export class RadialColumnShape<D = any> extends Path<D> {
         return { left: leftInt, right: rightInt };
     }
 
-    private calculateAxisOuterIntersections(left: number, right: number, axisOuterRadius: number) {
-        const axisOuterRadiusSquared = axisOuterRadius * axisOuterRadius;
-        const axisOuterLeft = this.calculateCircleIntersection(left, axisOuterRadiusSquared);
-        const axisOuterRight = this.calculateCircleIntersection(right, axisOuterRadiusSquared);
-
-        if (!axisOuterLeft || !axisOuterRight) {
-            return null;
-        }
-
-        return {
-            left: axisOuterLeft,
-            right: axisOuterRight,
-            radiusSquared: axisOuterRadiusSquared,
-        };
-    }
-
     private moveToRotated(x: number, y: number, rotation: number) {
         const point = rotatePoint(x, y, rotation);
         this.path.moveTo(point.x, point.y);
@@ -234,32 +226,32 @@ export class RadialColumnShape<D = any> extends Path<D> {
         this.path.lineTo(point.x, point.y);
     }
 
-    private renderTopWithCornerClipping(
-        axisOuterRadius: number,
-        axisOuter: { left: CircleIntersection; right: CircleIntersection; radiusSquared: number },
-        geometry: BevelGeometry
-    ) {
-        const { path } = this;
-        const { right, top, rotation } = geometry;
-        const topSquared = top * top;
-        const topIntersectionSquared = axisOuter.radiusSquared - topSquared;
+    /** Draws the axis outer circle from `rightAngle` back to `leftAngle`, cut straight across at `top` if it reaches it. */
+    private arcAxisOuter(rightAngle: number, leftAngle: number, top: number, rotation: number) {
+        const { path, axisOuterRadius } = this;
+        const topIntersectionSquared = axisOuterRadius * axisOuterRadius - top * top;
 
         if (topIntersectionSquared <= 0) {
-            // Top edge is entirely outside the axis outer radius - use continuous arc
-            this.lineToRotated(right, axisOuter.right.y, rotation);
-            path.arc(0, 0, axisOuterRadius, rotation + axisOuter.right.angle, rotation + axisOuter.left.angle, true);
-        } else {
-            // Top edge intersects the circle - straight section with clipped corners
-            const topIntersectionX = Math.sqrt(topIntersectionSquared);
-            const topRightAngle = Math.atan2(top, topIntersectionX);
-            const topLeftAngle = Math.atan2(top, -topIntersectionX);
-
-            this.lineToRotated(right, axisOuter.right.y, rotation);
-            path.arc(0, 0, axisOuterRadius, rotation + axisOuter.right.angle, rotation + topRightAngle, true);
-
-            this.lineToRotated(-topIntersectionX, top, rotation);
-            path.arc(0, 0, axisOuterRadius, rotation + topLeftAngle, rotation + axisOuter.left.angle, true);
+            path.arc(0, 0, axisOuterRadius, rotation + rightAngle, rotation + leftAngle, true);
+            return;
         }
+
+        const topIntersectionX = Math.sqrt(topIntersectionSquared);
+        path.arc(0, 0, axisOuterRadius, rotation + rightAngle, rotation + Math.atan2(top, topIntersectionX), true);
+        this.lineToRotated(-topIntersectionX, top, rotation);
+        path.arc(0, 0, axisOuterRadius, rotation + Math.atan2(top, -topIntersectionX), rotation + leftAngle, true);
+    }
+
+    /** Draws the part of a column, wider than the axis outer circle at `bottom`, that lies inside that circle. */
+    private drawOuterCircleBand(bottom: number, top: number, rotation: number) {
+        const { axisOuterRadius } = this;
+        if (bottom >= axisOuterRadius) return;
+
+        const x = Math.sqrt(axisOuterRadius * axisOuterRadius - bottom * bottom);
+        this.moveToRotated(-x, -bottom, rotation);
+        this.lineToRotated(x, -bottom, rotation);
+        this.arcAxisOuter(Math.atan2(-bottom, x), Math.atan2(-bottom, -x), -top, rotation);
+        this.path.closePath();
     }
 
     private getEffectiveCornerRadius() {
@@ -379,11 +371,19 @@ export class RadialColumnShape<D = any> extends Path<D> {
         if (halfWidth * halfWidth + filletT * filletT >= circleRadiusSquared) {
             return Math.sqrt(circleRadiusSquared - halfWidth * halfWidth);
         }
-        // Solve |fillet centre + radius * (cos a, sin a)| = circleRadius on the arc where that distance rises.
-        const centreDistance = Math.hypot(filletX, filletT);
-        const cos = (circleRadiusSquared - centreDistance ** 2 - radius * radius) / (2 * radius * centreDistance);
-        const angle = Math.atan2(filletT, filletX) - Math.acos(clamp(-1, cos, 1));
-        return filletT + radius * Math.sin(angle);
+        return filletCircleCrossing(filletX, filletT, radius, circleRadius);
+    }
+
+    /** The `t` beyond which a column rounded at its inner end by fillets centred at `filletT` leaves the axis outer circle. */
+    private innerFilletsOuterCrossing(halfWidth: number, radius: number, filletX: number, filletT: number) {
+        const { axisOuterRadius } = this;
+        const circleRadiusSquared = axisOuterRadius * axisOuterRadius;
+        if (halfWidth * halfWidth + filletT * filletT <= circleRadiusSquared) {
+            return Math.sqrt(circleRadiusSquared - halfWidth * halfWidth);
+        }
+        const filletBottom = filletT - radius;
+        if (filletX * filletX + filletBottom * filletBottom >= circleRadiusSquared) return filletBottom;
+        return filletCircleCrossing(filletX, filletT, radius, axisOuterRadius);
     }
 
     private updateInnerRoundedPath(radius: number, innerRadius: number, outerRadius: number, rotation: number) {
@@ -402,9 +402,15 @@ export class RadialColumnShape<D = any> extends Path<D> {
         path.clear(true);
         if (innerRadius >= outerRadius) return;
 
-        let start = innerRadius;
-        if (onCircle && isNumberEqual(innerRadius, axisInnerRadius)) {
-            start = filletT - radius;
+        const onInnerCircle = onCircle && isNumberEqual(innerRadius, axisInnerRadius);
+        const start = onInnerCircle ? filletT - radius : innerRadius;
+        const crossing = isBeveled ? this.innerFilletsOuterCrossing(halfWidth, radius, filletX, filletT) : Infinity;
+        if (start >= crossing) {
+            this.drawOuterCircleBand(start, outerRadius, rotation);
+            return;
+        }
+
+        if (onInnerCircle) {
             const tangentAngle = Math.atan2(filletT, filletX);
             this.moveToRotated(-filletX, -start, rotation);
             this.arcRotated(-filletX, filletT, radius, -Math.PI / 2, -tangentAngle, rotation);
@@ -416,10 +422,13 @@ export class RadialColumnShape<D = any> extends Path<D> {
             this.lineToRotated(x, -start, rotation);
         }
 
-        const end = Math.min(outerRadius, filletT);
+        const end = Math.min(outerRadius, filletT, crossing);
         this.arcSpan(filletX, filletT, radius, -Math.PI / 2, 0, start, end, false, rotation);
 
-        if (outerRadius > filletT) {
+        if (crossing < Math.min(outerRadius, filletT)) {
+            const x = Math.sqrt(axisOuterRadius * axisOuterRadius - crossing * crossing);
+            this.arcAxisOuter(Math.atan2(-crossing, x), Math.atan2(-crossing, -x), -outerRadius, rotation);
+        } else if (outerRadius > filletT) {
             const geometry: BevelGeometry = { left, right, top: -outerRadius, bottom: -innerRadius, rotation };
             const isTouchingOuter = isBeveled && isNumberEqual(outerRadius, axisOuterRadius);
             const topCornersBreach = isBeveled && Math.hypot(right, outerRadius) > axisOuterRadius;
@@ -427,7 +436,7 @@ export class RadialColumnShape<D = any> extends Path<D> {
                 geometry,
                 outerRadius,
                 isTouchingOuter ? this.calculateBothIntersections(left, right, outerRadius) : null,
-                topCornersBreach ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null
+                topCornersBreach ? this.calculateBothIntersections(left, right, axisOuterRadius) : null
             );
             if (start < filletT) this.lineToRotated(left, -filletT, rotation);
         } else {
@@ -475,9 +484,9 @@ export class RadialColumnShape<D = any> extends Path<D> {
         geometry: BevelGeometry,
         outerRadius: number,
         outer: { left: CircleIntersection; right: CircleIntersection } | null,
-        axisOuter: { left: CircleIntersection; right: CircleIntersection; radiusSquared: number } | null
+        axisOuter: { left: CircleIntersection; right: CircleIntersection } | null
     ) {
-        const { path, axisOuterRadius } = this;
+        const { path } = this;
         const { left, right, top, rotation } = geometry;
         if (outer) {
             // Simple outer arc case
@@ -485,7 +494,8 @@ export class RadialColumnShape<D = any> extends Path<D> {
             path.arc(0, 0, outerRadius, rotation + outer.right.angle, rotation + outer.left.angle, true);
         } else if (axisOuter) {
             // Corner clipping case
-            this.renderTopWithCornerClipping(axisOuterRadius, axisOuter, geometry);
+            this.lineToRotated(right, axisOuter.right.y, rotation);
+            this.arcAxisOuter(axisOuter.right.angle, axisOuter.left.angle, top, rotation);
         } else {
             // Straight top case
             this.lineToRotated(right, top, rotation);
@@ -507,6 +517,12 @@ export class RadialColumnShape<D = any> extends Path<D> {
         const rotation = this.getRotation();
 
         const isTouchingInner = isNumberEqual(innerRadius, axisInnerRadius);
+        if (!isTouchingInner && Math.hypot(right, innerRadius) > axisOuterRadius) {
+            path.clear(true);
+            this.drawOuterCircleBand(innerRadius, outerRadius, rotation);
+            return;
+        }
+
         const isTouchingOuter = isNumberEqual(outerRadius, axisOuterRadius);
         const topCornersBreach = Math.hypot(left, top) > axisOuterRadius || Math.hypot(right, top) > axisOuterRadius;
 
@@ -519,7 +535,7 @@ export class RadialColumnShape<D = any> extends Path<D> {
         // Calculate only the intersections we need
         const inner = isTouchingInner ? this.calculateBothIntersections(left, right, innerRadius) : null;
         const outer = isTouchingOuter ? this.calculateBothIntersections(left, right, outerRadius) : null;
-        const axisOuter = topCornersBreach ? this.calculateAxisOuterIntersections(left, right, axisOuterRadius) : null;
+        const axisOuter = topCornersBreach ? this.calculateBothIntersections(left, right, axisOuterRadius) : null;
 
         // Single validation point: if expected intersections are missing, fall back
         if ((isTouchingInner && !inner) || (isTouchingOuter && !outer) || (topCornersBreach && !axisOuter)) {
