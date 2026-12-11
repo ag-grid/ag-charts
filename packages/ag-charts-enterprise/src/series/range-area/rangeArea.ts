@@ -1824,15 +1824,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         const allowNullKeys = this.options.allowNullKeys ?? false;
         if (xValue === undefined && !allowNullKeys) return; // eslint-disable-line sonarjs/different-types-comparison
 
-        const stylerStyle = this.getStyle(undefined);
-        const params = this.makeItemStylerParams(itemType);
-        const format = this.getMarkerStyle(
+        const format = this.markerItemStyle(
+            this.markerViews[itemType],
             this.itemMarkers[itemType],
-            { datumIndex, datum },
-            params,
-            { isHighlight: false, resolveMarkerSubPath: ['item', itemType, 'marker'] },
-            stylerStyle.item[itemType].marker
-        ) as RequireOptional<AgSeriesMarkerStyle>;
+            datumIndex,
+            datum,
+            false,
+            this.makeItemStylerParams(itemType)
+        );
 
         const value = `${this.getAxisValueText(yAxis, 'tooltip', yLowValue, datum, yLowKey, legendItemName)} - ${this.getAxisValueText(yAxis, 'tooltip', yHighValue, datum, yHighKey, legendItemName)}`;
         return this.formatTooltipWithContext(
@@ -2053,16 +2052,15 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
     }
 
     public getFormattedMarkerStyle(datum: RangeAreaMarkerDatum) {
-        const stylerStyle = this.getStyle(undefined);
-        const params = this.makeItemStylerParams(datum.itemType);
-
-        return this.getMarkerStyle(
-            this.itemMarkers[datum.itemType],
-            datum,
-            params,
-            { isHighlight: true, resolveMarkerSubPath: ['item', datum.itemType, 'marker'] },
-            undefined,
-            stylerStyle
+        const { itemType } = datum;
+        return this.markerItemStyle(
+            this.markerViews[itemType],
+            this.itemMarkers[itemType],
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.makeItemStylerParams(itemType),
+            { size: datum.point.size }
         );
     }
 

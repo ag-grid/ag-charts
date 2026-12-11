@@ -209,6 +209,8 @@ interface BubbleNoStylerTemplate {
     style: MarkerLayerStyle;
     /** The selection or highlight state sets the size, so it replaces the data-driven `point.size`. */
     stateSized: boolean;
+    /** The selection or highlight state sets the fill, so it replaces the colour-scale fill. */
+    stateFilled: boolean;
 }
 type BubbleNoStylerCompute = MarkerStyleCompute<
     BubbleSeries,
@@ -570,12 +572,12 @@ export abstract class BubbleScatterSeries<
     }
 
     /** The colour-scale or missing-data fill `datum` is drawn with, under its states and item styler. */
-    private datumFill(datum: BubbleScatterNodeDatum, colorScaleValid: boolean): PlainObject | undefined {
+    private datumFill(datum: BubbleScatterNodeDatum, colorScaleValid: boolean): string | undefined {
         const missingDataFill = this.options.colorScale?.missingDataFill;
         if (colorScaleValid && datum.colorValue != null) {
-            return { fill: this.colorScale.convert(datum.colorValue) };
+            return this.colorScale.convert(datum.colorValue);
         } else if (this.options.colorKey != null && datum.colorValue == null && missingDataFill != null) {
-            return { fill: missingDataFill };
+            return missingDataFill;
         }
     }
 
@@ -1303,11 +1305,15 @@ export abstract class BubbleScatterSeries<
             datum.datumIndex,
             highlightState
         );
-        return { style, stateSized: (selectionStyle?.size ?? highlightStyle.size) != null };
+        return {
+            style,
+            stateSized: (selectionStyle?.size ?? highlightStyle.size) != null,
+            stateFilled: (selectionStyle?.fill ?? highlightStyle.fill) != null,
+        };
     };
 
     private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (series, _ctx, datum, _h, _s, template) => {
-        return series.sizedStyle(template.style, template, datum);
+        return series.datumStyle(template.style, template, datum, undefined);
     };
 
     private static readonly applyPerDatumStyle: BubbleStylerApply = (
@@ -1320,14 +1326,8 @@ export abstract class BubbleScatterSeries<
     ) => {
         const { markerView } = series;
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
-        const datumFill = series.datumFill(datum, ctx.colorScaleValid);
-        const layered = series.sizedStyle(
-            datumFill == null
-                ? template.style
-                : markerView.layer(highlightState, selectionState, candidateState, undefined, datumFill),
-            template,
-            datum
-        );
+        const fill = template.stateFilled ? undefined : series.datumFill(datum, ctx.colorScaleValid);
+        const layered = series.datumStyle(template.style, template, datum, fill);
         const { itemStyler } = ctx.marker;
         if (itemStyler == null) return layered;
         const result = series.cachedCallWithContext(itemStyler, {
@@ -1346,19 +1346,30 @@ export abstract class BubbleScatterSeries<
         const style =
             item?.dependents == null
                 ? layered
-                : series.sizedStyle(
-                      markerView.layer(highlightState, selectionState, candidateState, item.dependents, datumFill),
+                : series.datumStyle(
+                      markerView.layer(highlightState, selectionState, candidateState, item.dependents),
                       template,
-                      datum
+                      datum,
+                      fill
                   );
         return markerView.withItem(item, style);
     };
 
-    /** `style` at the data-driven size of `datum`, unless its state sets the size. */
-    private sizedStyle(style: MarkerLayerStyle, template: BubbleNoStylerTemplate, datum: BubbleScatterNodeDatum) {
-        // Reuse the style directly when the size matches (e.g. ScatterSeries with fixed size).
+    /** `style` at the data-driven size of `datum` and with `fill`, each unless its state sets it. */
+    private datumStyle(
+        style: MarkerLayerStyle,
+        template: BubbleNoStylerTemplate,
+        datum: BubbleScatterNodeDatum,
+        fill: string | undefined
+    ): MarkerLayerStyle {
         const size = this.markerSizeOf(datum);
-        return template.stateSized || style.size === size ? style : { ...style, size };
+        const resize = !template.stateSized && style.size !== size;
+        // Reuse the style directly when neither changes it, e.g. ScatterSeries with a fixed size.
+        if (!resize && fill == null) return style;
+        const styled = { ...style };
+        if (resize) styled.size = size;
+        if (fill != null) styled.fill = fill;
+        return styled;
     }
 
     /** Whether markers are styled per datum, under an itemStyler or colour scale, not from a per-state template. */
@@ -1844,16 +1855,15 @@ export abstract class BubbleScatterSeries<
             }
         }
 
-        const activeStyle = this.getMarkerStyle<BubbleScatterMarkerParams>(
+        const activeStyle = this.markerItemStyle(
+            this.markerView,
             marker,
-            { datum, datumIndex },
-            { xKey, yKey, sizeKey, labelKey, colorKey },
-            { resolveMarkerSubPath: [] }
+            datumIndex,
+            datum,
+            false,
+            this.markerPassParams(),
+            resolvedColorFill == null ? undefined : { fill: resolvedColorFill }
         );
-        if (resolvedColorFill != null) {
-            // `getMarkerStyle` omits the colour-scale fill, so apply it here to match the on-canvas marker.
-            activeStyle.fill = resolvedColorFill;
-        }
 
         return this.formatTooltipWithContext(
             tooltip,
@@ -2083,12 +2093,14 @@ export abstract class BubbleScatterSeries<
     }
 
     public getFormattedMarkerStyle(datum: BubbleScatterNodeDatum) {
-        const { xKey, yKey, sizeKey, labelKey, colorKey } = this.options;
-        return this.getMarkerStyle<BubbleScatterMarkerParams>(
+        return this.markerItemStyle(
+            this.markerView,
             this.marker,
-            datum,
-            { xKey, yKey, sizeKey, labelKey, colorKey },
-            { isHighlight: true, resolveMarkerSubPath: [] }
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.markerPassParams(),
+            { size: datum.point.size, fill: this.datumFill(datum, this.isColorScaleValid()) }
         );
     }
 

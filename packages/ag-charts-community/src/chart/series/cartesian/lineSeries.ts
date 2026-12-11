@@ -1264,13 +1264,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         const stylerStyle = this.getStyle(undefined);
         const params = this.makeItemStylerParams(dataModel, processedData, datumIndex, stylerStyle.marker);
 
-        const format = this.getMarkerStyle(
-            this.options.marker,
-            { datumIndex, datum },
-            params,
-            { isHighlight: false },
-            stylerStyle.marker
-        ) as RequireOptional<NormalisedSeriesMarkerStyle>;
+        const format = this.markerItemStyle(this.markerView, this.options.marker, datumIndex, datum, false, params);
 
         return this.formatTooltipWithContext(
             tooltip,
@@ -1599,7 +1593,9 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             stylerStyle.marker
         );
 
-        return this.getMarkerStyle(this.options.marker, datum, params, { isHighlight: true }, undefined, stylerStyle);
+        return this.markerItemStyle(this.markerView, this.options.marker, datum.datumIndex, datum.datum, true, params, {
+            size: datum.point.size,
+        });
     }
 
     protected computeFocusBounds(opts: PickFocusInputs): BBox | undefined {

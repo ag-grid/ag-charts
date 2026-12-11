@@ -308,17 +308,19 @@ export class StyleView<TStyle extends PlainObject> {
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
-        dependents?: PlainObject
+        dependents?: PlainObject,
+        datumStyle?: PlainObject
     ): TStyle {
         if (datumIndex !== undefined && highlightState !== undefined) {
-            return dependents == null
+            return dependents == null && datumStyle == null
                 ? this.layered(highlightState, selectionState, candidateState)
-                : this.layer(highlightState, selectionState, candidateState, dependents);
+                : this.layer(highlightState, selectionState, candidateState, dependents, datumStyle);
         }
         const { series } = this.source;
         return this.merge(
             series.getSelectionStyle(datumIndex, selectionState, candidateState),
             series.getHighlightStyle(isHighlight, datumIndex, highlightState),
+            datumStyle,
             this.seriesStyle(
                 highlightState ?? HighlightState.None,
                 selectionState,
@@ -337,7 +339,8 @@ export class StyleView<TStyle extends PlainObject> {
         isHighlight: boolean,
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
     ): TStyle {
         const style =
             item?.dependents == null
@@ -348,7 +351,8 @@ export class StyleView<TStyle extends PlainObject> {
                       highlightState,
                       selectionState,
                       candidateState,
-                      item.dependents
+                      item.dependents,
+                      datumStyle
                   );
         return this.withItem(item, style);
     }

@@ -1339,13 +1339,14 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         if (xValue === undefined && !allowNullKeys) return; // eslint-disable-line sonarjs/different-types-comparison
 
         const stylerStyle = this.getStyle(undefined);
-        const format = this.getMarkerStyle(
+        const format = this.markerItemStyle(
+            this.markerViews[itemType],
             this.itemMarkers[itemType],
-            { datumIndex, datum },
-            this.makeItemStylerParams(itemType),
-            { isHighlight: false, resolveMarkerSubPath: ['item', itemType, 'marker'] },
-            stylerStyle.item[itemType].marker
-        ) as RequireOptional<AgSeriesMarkerStyle>;
+            datumIndex,
+            datum,
+            false,
+            this.makeItemStylerParams(itemType)
+        );
 
         const row = (
             type: AgHlcSeriesItemType,
@@ -1544,21 +1545,16 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         });
     }
 
-    private inheritedMarkerStyle(stylerStyle: StylerResult, itemType: AgHlcSeriesItemType) {
-        const { stroke, strokeWidth, strokeOpacity } = stylerStyle.item[itemType];
-        return { fill: stroke, stroke, strokeWidth, strokeOpacity };
-    }
-
     public getFormattedMarkerStyle(datum: HlcMarkerDatum) {
-        const stylerStyle = this.getStyle(undefined);
-
-        return this.getMarkerStyle(
-            this.itemMarkers[datum.itemType],
-            datum,
-            this.makeItemStylerParams(datum.itemType),
-            { isHighlight: true, resolveMarkerSubPath: ['item', datum.itemType, 'marker'] },
-            undefined,
-            this.inheritedMarkerStyle(stylerStyle, datum.itemType)
+        const { itemType } = datum;
+        return this.markerItemStyle(
+            this.markerViews[itemType],
+            this.itemMarkers[itemType],
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.makeItemStylerParams(itemType),
+            { size: datum.point.size }
         );
     }
 
