@@ -13,10 +13,13 @@ export interface CpuProfile {
 
 const CHARTS_CHUNK = /\/assets\/ag-charts-[^/]*\.js/;
 
+/** A sample stands for at most this long; a longer gap is the profiler's own start-up or a pause. */
+const MAX_SAMPLE_US = 1000;
+
 /**
- * Library and sampled milliseconds between `from` and `to` (both `performance.now()`). `profileStart`
- * is `performance.now()` either side of `console.profile()`; the profile's start time is taken as
- * their midpoint, so the window edges are good to about half their gap.
+ * Library and sampled milliseconds between `from` and `to` (both `performance.now()`). The profile's
+ * start time is the moment `console.profile()` was called (`profileStart[0]`); its first sample comes
+ * only after the profiler has started, which took about 200 ms on the reference Mac.
  */
 export function libraryTime(profile: CpuProfile, profileStart: [number, number], from: number, to: number) {
     const parent = new Map<number, number>();
@@ -40,7 +43,7 @@ export function libraryTime(profile: CpuProfile, profileStart: [number, number],
         return result;
     };
 
-    const origin = (profileStart[0] + profileStart[1]) / 2;
+    const origin = profileStart[0];
     let at = profile.startTime;
     let libraryMs = 0;
     let sampledMs = 0;
@@ -49,7 +52,7 @@ export function libraryTime(profile: CpuProfile, profileStart: [number, number],
         at += delta;
         const now = origin + (at - profile.startTime) / 1000;
         if (now < from || now > to) continue;
-        const ms = delta / 1000;
+        const ms = Math.min(Math.max(delta, 0), MAX_SAMPLE_US) / 1000;
         const name = byId.get(profile.samples[i])?.callFrame.functionName;
         if (name === '(idle)') continue;
         sampledMs += ms;
