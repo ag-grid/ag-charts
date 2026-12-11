@@ -29,8 +29,8 @@ const F18 = 'F-18: glyphs cross a line, stroke, marker or hatch pattern beneath 
 const PIE_FIXTURE_COLOURS = "the fixture's own fills and white sector labels";
 
 /**
- * Labels below the theme's threshold today, by theme and tile name, with the ticket, finding or reason. The labels
- * below must match an entry exactly, so a label that starts or stops failing fails the check.
+ * Labels below the theme's threshold today, by theme and tile name, with the ticket, finding or reason. A label more than
+ * `BAND` below the threshold must be listed, and a listed label more than `BAND` above it must be removed.
  */
 export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<string, Exemption>>> = {
     'ag-default-dark': {
@@ -75,12 +75,11 @@ export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<str
         'radial-bar': { reason: F10, labels: ['3', '5', '8'] },
         'radial-column': { reason: F18, labels: ['5'] },
         sankey: { reason: F18, labels: ['Conv…'] },
-        treemap: {
-            reason: 'the tile title overlaps the first group label, as this theme lays the chart out edge to edge',
-            labels: ['Services'],
-        },
     },
 };
+
+/** How far either side of the threshold a label may measure without changing whether it is exempt, for font differences. */
+const BAND = 0.1;
 
 /** Tiles of series types that have no label option. */
 const UNLABELLED_TILES = new Set([
@@ -109,15 +108,17 @@ export const LABEL_CONTRAST_CHECK: LabelContrastCheck = {
     run: ({ theme, tile, chart }) => {
         const measured = measureSeriesLabelContrast(chart);
         const threshold = LABEL_CONTRAST_THRESHOLDS[theme as ContrastTheme];
-        const below = threshold == null ? [] : labelsBelowThreshold(measured, threshold);
         const exempt = LABEL_CONTRAST_EXEMPTIONS[theme as ContrastTheme]?.[tile.name]?.labels ?? [];
         const missing = LABELS_MISSING[theme as ContrastTheme]?.[tile.name];
+        const below = threshold == null ? [] : labelsBelowThreshold(measured, threshold, BAND);
+        const notClear = threshold == null ? [] : labelsBelowThreshold(measured, threshold, -BAND);
+        const notClearTexts = new Set(notClear.map(({ text }) => text));
 
         expect({ drawn: measured.length > 0, missing }).toEqual({ drawn: missing == null, missing });
-        const byText = (a: string, b: string) => a.localeCompare(b);
-        const belowLabels = [...new Set(below.map(({ text }) => text))].sort(byText);
+        const unlisted = [...new Set(below.map(({ text }) => text))].filter((text) => !exempt.includes(text));
+        const fixed = exempt.filter((text) => !notClearTexts.has(text));
         // `worst` is the same on both sides, so the failure diff shows the measured ratios beside the labels.
-        const worst = describeLabels(below);
-        expect({ below: belowLabels, worst }).toEqual({ below: [...exempt].sort(byText), worst });
+        const worst = describeLabels(notClear);
+        expect({ unlisted, fixed, worst }).toEqual({ unlisted: [], fixed: [], worst });
     },
 };

@@ -74,6 +74,48 @@ describe('measureSeriesLabelContrast', () => {
         expect(measureSeriesLabelContrast(chart).map(({ contrast }) => contrast.toFixed(0))).toEqual(['1', '1']);
     });
 
+    const caption = { title: { text: 'Title' }, subtitle: { text: 'Subtitle' }, footnote: { text: 'Footnote' } };
+
+    it.each([
+        {
+            name: 'pie sector and callout labels',
+            options: {
+                ...caption,
+                data: [
+                    { fruit: 'Apples', count: 40 },
+                    { fruit: 'Pears', count: 35 },
+                ],
+                series: [
+                    {
+                        type: 'pie' as const,
+                        angleKey: 'count',
+                        calloutLabelKey: 'fruit',
+                        sectorLabelKey: 'count',
+                        legendItemKey: 'fruit',
+                    },
+                ],
+            },
+            expected: ['35', '40', 'Apples', 'Pears'],
+        },
+        {
+            name: 'bar labels, without axis titles, legend or captions',
+            options: {
+                ...withSeriesLabelsEnabled(barOptions('black', 'white')),
+                ...caption,
+                legend: { enabled: true },
+                axes: {
+                    x: { type: 'category' as const, position: 'bottom' as const, title: { text: 'X title' } },
+                    y: { type: 'number' as const, position: 'left' as const, title: { text: 'Y title' } },
+                },
+            },
+            expected: ['1', '2'],
+        },
+    ])('measures exactly the $name', async ({ options, expected }) => {
+        const measured = measureSeriesLabelContrast(await createChart(options));
+
+        expect(measured.map(({ text }) => text).sort((a, b) => a.localeCompare(b))).toEqual(expected);
+    });
+
     it('reports every label below a threshold, worst first', async () => {
         const measured = measureSeriesLabelContrast(await createChart(barOptions('red', 'red')));
         const below = labelsBelowThreshold(measured, { normal: 4.5, large: 3 });
