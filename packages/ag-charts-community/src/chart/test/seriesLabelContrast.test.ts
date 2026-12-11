@@ -4,7 +4,12 @@ import type { AgCartesianChartOptions } from 'ag-charts-types';
 
 import { setupMockCanvas } from '../../util/test/mockCanvas';
 import { setupMockConsole } from '../../util/test/mockConsole';
-import { labelsBelowThreshold, measureSeriesLabelContrast, withSeriesLabelsEnabled } from './seriesLabelContrast';
+import {
+    describeLabels,
+    labelsBelowThreshold,
+    measureSeriesLabelContrast,
+    withSeriesLabelsEnabled,
+} from './seriesLabelContrast';
 import { countChartPixels, createChart } from './utils';
 
 /** The background and the bars: the labels cover some of it, so redrawing without them would show more. */
@@ -24,6 +29,7 @@ describe('measureSeriesLabelContrast', () => {
     setupMockConsole();
     setupMockCanvas();
 
+    // White on black measures 21:1 only if the render without text holds none of the labels' white pixels.
     it.each([
         { name: 'white labels on black bars', fill: 'black', color: 'white', expected: 21 },
         { name: 'labels the colour of their bars', fill: 'red', color: 'red', expected: 1 },
@@ -45,9 +51,34 @@ describe('measureSeriesLabelContrast', () => {
         expect(countChartPixels(chart, BLACK)).toBe(blackPixels);
     });
 
-    it('reports the labels below a threshold, worst first', async () => {
-        const measured = measureSeriesLabelContrast(await createChart(barOptions('red', 'red')));
+    it('measures a label at the glyphs that cross a line in its own colour, though most of its box is clear', async () => {
+        const chart = await createChart({
+            background: { fill: 'black' },
+            data: [
+                { x: 'a', y: 1 },
+                { x: 'b', y: 1 },
+            ],
+            series: [
+                {
+                    type: 'line',
+                    xKey: 'x',
+                    yKey: 'y',
+                    stroke: 'white',
+                    strokeWidth: 40,
+                    marker: { enabled: false },
+                    label: { enabled: true, color: 'white', fontSize: 40 },
+                },
+            ],
+        });
 
-        expect(labelsBelowThreshold(measured, { normal: 4.5, large: 3 }, 1)).toEqual(['"1" 1.00:1']);
+        expect(measureSeriesLabelContrast(chart).map(({ contrast }) => contrast.toFixed(0))).toEqual(['1', '1']);
+    });
+
+    it('reports every label below a threshold, worst first', async () => {
+        const measured = measureSeriesLabelContrast(await createChart(barOptions('red', 'red')));
+        const below = labelsBelowThreshold(measured, { normal: 4.5, large: 3 });
+
+        expect(below.map(({ text }) => text)).toEqual(['1', '2']);
+        expect(describeLabels(below, 1)).toBe('"1" 1.00:1');
     });
 });

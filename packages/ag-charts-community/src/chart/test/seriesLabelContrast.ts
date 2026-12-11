@@ -50,15 +50,12 @@ export function withSeriesLabelsEnabled<T extends { series?: object[] }>(options
 
 export interface LabelContrast {
     text: string;
-    /** The median, over the label's box, of the contrast between its colour and the pixel beneath. */
+    /**
+     * The 10th percentile, over the pixels the label's glyphs cover, of the contrast between its colour and the pixel
+     * beneath. Labels whose glyphs cover no pixel are left out.
+     */
     contrast: number;
     large: boolean;
-}
-
-interface SeriesGroups {
-    contentGroup: Group;
-    labelGroup?: Group;
-    backgroundGroup?: Group;
 }
 
 function* textNodes(node: Node): Generator<Text> {
@@ -75,35 +72,50 @@ function isDrawn(node: Node) {
     return true;
 }
 
+/** Every drawn text under the series and annotation roots, which hold all series content and no axes. */
 function getDrawnSeriesLabels(chart: AgChartInstance<any>): Text[] {
+    const { seriesRoot, annotationRoot } = deproxy(chart);
     const labels: Text[] = [];
-    for (const series of deproxy(chart).series as unknown as SeriesGroups[]) {
-        for (const group of [series.contentGroup, series.labelGroup, series.backgroundGroup]) {
-            if (group == null) continue;
-            for (const text of textNodes(group)) {
-                if (text.text != null && text.text !== '' && isDrawn(text)) labels.push(text);
-            }
+    for (const root of [seriesRoot, annotationRoot]) {
+        for (const text of textNodes(root)) {
+            if (text.text != null && text.text !== '' && isDrawn(text)) labels.push(text);
         }
     }
     return labels;
 }
 
-/** Redraws the chart without glyphs, keeping label backgrounds; the next render draws the labels again. */
-function renderWithoutText(chart: AgChartInstance<any>, labels: Text[]): ImageData {
+/** A colour series never use, so the mask render changes every pixel a glyph covers. */
+const MASK_COLOUR = '#ff00fe';
+
+/**
+ * Renders the chart twice, without glyphs and with every glyph in `MASK_COLOUR`, keeping label backgrounds; the chart is
+ * then drawn again as it was. Text strokes are dropped from both and their contrast is not measured, which can only
+ * lower the result.
+ */
+function renderWithoutAndMaskedText(chart: AgChartInstance<any>, labels: Text[]) {
     const { scene } = deproxy(chart).ctx;
     const { context, element } = scene.canvas;
-    const prototype = Object.getPrototypeOf(context) as CanvasRenderingContext2D;
-    const fillText = vi.spyOn(prototype, 'fillText').mockImplementation(() => {});
-    const strokeText = vi.spyOn(prototype, 'strokeText').mockImplementation(() => {});
-    try {
+    const render = () => {
         for (const label of labels) label.markDirty();
         scene.render();
         return context.getImageData(0, 0, element.width, element.height);
+    };
+    // The spies are on the prototype every mock canvas context shares, so restore them before any other chart draws.
+    const prototype = Object.getPrototypeOf(context) as CanvasRenderingContext2D;
+    const fillText = Reflect.get<CanvasRenderingContext2D, 'fillText'>(prototype, 'fillText');
+    const fillTextSpy = vi.spyOn(prototype, 'fillText').mockImplementation(() => {});
+    const strokeTextSpy = vi.spyOn(prototype, 'strokeText').mockImplementation(() => {});
+    try {
+        const beneath = render();
+        fillTextSpy.mockImplementation(function (this: CanvasRenderingContext2D, ...args) {
+            this.fillStyle = MASK_COLOUR;
+            fillText.apply(this, args);
+        });
+        return { beneath, masked: render() };
     } finally {
-        fillText.mockRestore();
-        strokeText.mockRestore();
-        for (const label of labels) label.markDirty();
-        scene.render();
+        fillTextSpy.mockRestore();
+        strokeTextSpy.mockRestore();
+        render();
     }
 }
 
@@ -123,19 +135,29 @@ function contrastRatio(a: number, b: number) {
 }
 
 function isLarge({ fontSize, fontWeight }: Text) {
-    const bold = fontWeight === 'bold' || fontWeight === 'bolder' || Number(fontWeight) >= 700;
+    // 'bolder' is relative to the parent's weight, so it is not taken as bold.
+    const bold = fontWeight === 'bold' || Number(fontWeight) >= 700;
     return fontSize >= 24 || (bold && fontSize >= 18.66);
 }
 
-function labelContrast(label: Text, beneath: ImageData, scale: number) {
-    const colour = Color.fromString(String(label.fill));
+function labelColour(label: Text) {
+    if (typeof label.fill !== 'string') {
+        throw new Error(
+            `Label "${String(label.text)}" has a gradient or pattern fill, which the contrast check cannot measure.`
+        );
+    }
+    const colour = Color.fromString(label.fill);
     let alpha = colour.a * (label.fillOpacity ?? 1);
     for (const node of label.traverseUp(true)) {
         alpha *= node instanceof Group || node instanceof Text ? node.opacity : 1;
     }
-    const [r, g, b] = [colour.r * 255 * alpha, colour.g * 255 * alpha, colour.b * 255 * alpha];
+    return { r: colour.r * 255 * alpha, g: colour.g * 255 * alpha, b: colour.b * 255 * alpha, alpha };
+}
 
-    const { data, width: imageWidth, height: imageHeight } = beneath;
+/** The contrast at the pixels the label's glyphs cover, or `undefined` when they cover none. */
+function labelContrast(label: Text, masked: ImageData, beneath: ImageData, scale: number) {
+    const { r, g, b, alpha } = labelColour(label);
+    const { width: imageWidth, height: imageHeight } = beneath;
     const { x, y, width, height } = Transformable.toCanvas(label);
     const [x0, x1] = [Math.max(0, Math.floor(x * scale)), Math.min(imageWidth, Math.ceil((x + width) * scale))];
     const [y0, y1] = [Math.max(0, Math.floor(y * scale)), Math.min(imageHeight, Math.ceil((y + height) * scale))];
@@ -143,36 +165,44 @@ function labelContrast(label: Text, beneath: ImageData, scale: number) {
     const ratios: number[] = [];
     for (let py = y0; py < y1; py++) {
         for (let i = (py * imageWidth + x0) * 4, end = (py * imageWidth + x1) * 4; i < end; i += 4) {
-            const [ur, ug, ub] = [data[i], data[i + 1], data[i + 2]];
-            const text = luminance(r + ur * (1 - alpha), g + ug * (1 - alpha), b + ub * (1 - alpha));
+            const [ur, ug, ub] = [beneath.data[i], beneath.data[i + 1], beneath.data[i + 2]];
+            if (masked.data[i] === ur && masked.data[i + 1] === ug && masked.data[i + 2] === ub) continue;
+            const [tr, tg, tb] = [r + ur * (1 - alpha), g + ug * (1 - alpha), b + ub * (1 - alpha)];
+            const text = luminance(tr, tg, tb);
             ratios.push(contrastRatio(text, luminance(ur, ug, ub)));
         }
     }
     ratios.sort((p, q) => p - q);
-    return ratios[Math.floor(ratios.length / 2)] ?? 1;
+    return ratios.length === 0 ? undefined : ratios[Math.floor(ratios.length / 10)];
 }
 
 /**
- * The contrast of each series label the chart draws against what it is drawn over: the text box and colour come from
- * the scene, and what is beneath from a render without text. Works on any chart, not only the first in a test.
+ * The contrast of each series label the chart draws against what it is drawn over. The label's colour and box come from
+ * the scene; its glyphs are the pixels in the box that a render with text in a mask colour changes, and what is beneath
+ * each glyph pixel comes from a render without text. Works on any chart, not only the first in a test.
  */
 export function measureSeriesLabelContrast(chart: AgChartInstance<any>): LabelContrast[] {
     const labels = getDrawnSeriesLabels(chart);
     const { scene } = deproxy(chart).ctx;
-    const beneath = renderWithoutText(chart, labels);
+    const { beneath, masked } = renderWithoutAndMaskedText(chart, labels);
     const scale = beneath.width / scene.width;
-    return labels.map((label) => ({
-        text: String(label.text),
-        contrast: labelContrast(label, beneath, scale),
-        large: isLarge(label),
-    }));
+    return labels.flatMap((label) => {
+        const contrast = labelContrast(label, masked, beneath, scale);
+        return contrast == null ? [] : [{ text: String(label.text), contrast, large: isLarge(label) }];
+    });
 }
 
-/** Up to `limit` labels below the threshold, worst first, as `"<text>" <ratio>:1`. */
-export function labelsBelowThreshold(measured: LabelContrast[], threshold: ContrastThreshold, limit = 3): string[] {
+/** Every label below the threshold, worst first. */
+export function labelsBelowThreshold(measured: LabelContrast[], threshold: ContrastThreshold): LabelContrast[] {
     return measured
         .filter(({ contrast, large }) => contrast < (large ? threshold.large : threshold.normal))
-        .sort((a, b) => a.contrast - b.contrast)
+        .sort((a, b) => a.contrast - b.contrast);
+}
+
+/** Up to `limit` labels as `"<text>" <ratio>:1`, for a failure message. */
+export function describeLabels(labels: LabelContrast[], limit = 3): string {
+    return labels
         .slice(0, limit)
-        .map(({ text, contrast }) => `${JSON.stringify(text)} ${contrast.toFixed(2)}:1`);
+        .map(({ text, contrast }) => `${JSON.stringify(text)} ${contrast.toFixed(2)}:1`)
+        .join(', ');
 }

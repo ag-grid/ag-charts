@@ -1,5 +1,10 @@
 import type { AgChartInstance } from 'ag-charts-community';
-import { LABEL_CONTRAST_THRESHOLDS, labelsBelowThreshold, measureSeriesLabelContrast } from 'ag-charts-community-test';
+import {
+    LABEL_CONTRAST_THRESHOLDS,
+    describeLabels,
+    labelsBelowThreshold,
+    measureSeriesLabelContrast,
+} from 'ag-charts-community-test';
 
 /** The part of a `ThemeSheetCheck` this check uses, declared here because `themeContactSheet.ts` imports this file. */
 interface LabelContrastCheck {
@@ -10,37 +15,70 @@ interface LabelContrastCheck {
 
 type ContrastTheme = keyof typeof LABEL_CONTRAST_THRESHOLDS;
 
-const FINDINGS = {
-    linearGauge: 'F-9: the value label over the bar gradient',
-    radialBar: "F-10: inside labels over the theme's fills",
-    coneFunnel: 'F-11: stage labels',
-    sunburst: 'F-12: a truncated segment label',
-};
+/** Why some labels in a tile are below the theme's threshold today, and which labels, by text. */
+interface Exemption {
+    reason: string;
+    labels: string[];
+}
 
+const F9 = 'F-9: the value label over the bar gradient';
+const F10 = "F-10: inside labels over the theme's fills";
+const F11 = 'F-11: stage labels';
+/** Labels on a readable background whose glyphs cross a line, stroke, marker or hatch pattern drawn beneath them. */
+const F18 = 'F-18: glyphs cross a line, stroke, marker or hatch pattern beneath the label';
 const PIE_FIXTURE_COLOURS = "the fixture's own fills and white sector labels";
 
 /**
- * Tiles whose labels are below the theme's threshold today, by theme and tile name, with the ticket, finding or reason.
- * An entry fails once the labels pass, so that it is removed.
+ * Labels below the theme's threshold today, by theme and tile name, with the ticket, finding or reason. The labels
+ * below must match an entry exactly, so a label that starts or stops failing fails the check.
  */
-export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<string, string>>> = {
+export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<string, Exemption>>> = {
     'ag-default-dark': {
-        area: "AG-19811: labels over the theme's own area fill",
-        heatmap: "AG-19811: labels over the theme's own cell colours",
-        histogram: "the fixture's fillOpacity of 0.5 on the theme's fills",
-        pie: PIE_FIXTURE_COLOURS,
+        area: { reason: "AG-19811: labels over the theme's own area fill", labels: ['14', '16', '20', '24'] },
+        heatmap: {
+            reason: "AG-19811: labels over the theme's own cell colours",
+            labels: ['12', '14', '16', '18', '20', '24', '30'],
+        },
+        histogram: {
+            reason: "the fixture's fillOpacity of 0.5 on the theme's fills",
+            labels: ['28', '36', '43', '61'],
+        },
+        line: { reason: F18, labels: ['14', '18'] },
+        pie: { reason: PIE_FIXTURE_COLOURS, labels: ['2,274,000', '4,159,000'] },
     },
-    'ag-opal': { 'linear-gauge': FINDINGS.linearGauge, pie: PIE_FIXTURE_COLOURS, 'radial-bar': FINDINGS.radialBar },
+    'ag-opal': {
+        line: { reason: F18, labels: ['14', '16', '36'] },
+        'linear-gauge': { reason: F9, labels: ['80'] },
+        'map-line': { reason: F18, labels: ['M1', 'M18', 'M20', 'M3', 'M5', 'M6', 'M8'] },
+        nightingale: { reason: F18, labels: ['3'] },
+        pie: { reason: PIE_FIXTURE_COLOURS, labels: ['4,159,000'] },
+        'radial-bar': { reason: F10, labels: ['3', '5', '8'] },
+    },
     'ag-opal-dark': {
-        'cone-funnel': FINDINGS.coneFunnel,
-        'linear-gauge': FINDINGS.linearGauge,
-        'radial-bar': FINDINGS.radialBar,
+        area: { reason: F18, labels: ['24', '36'] },
+        'cone-funnel': { reason: F11, labels: ['100', '20', '60'] },
+        line: { reason: F18, labels: ['14', '16', '20', '36'] },
+        'linear-gauge': { reason: F9, labels: ['80'] },
+        'map-line': { reason: F18, labels: ['M1', 'M18', 'M20', 'M3', 'M5', 'M6', 'M8'] },
+        nightingale: { reason: F18, labels: ['3'] },
+        'radial-bar': { reason: F10, labels: ['3', '5', '8'] },
+        'radial-column': { reason: F18, labels: ['5'] },
+        sankey: { reason: F18, labels: ['Co…'] },
     },
     'ag-opal-financial-dark': {
-        'cone-funnel': FINDINGS.coneFunnel,
-        'linear-gauge': FINDINGS.linearGauge,
-        'radial-bar': FINDINGS.radialBar,
-        sunburst: FINDINGS.sunburst,
+        area: { reason: F18, labels: ['14', '36'] },
+        'cone-funnel': { reason: F11, labels: ['100', '20', '60'] },
+        line: { reason: F18, labels: ['14', '16', '18'] },
+        'linear-gauge': { reason: F9, labels: ['80'] },
+        'map-line': { reason: F18, labels: ['M1', 'M18', 'M20', 'M3', 'M5', 'M6', 'M60', 'M8'] },
+        nightingale: { reason: F18, labels: ['5', '8'] },
+        'radial-bar': { reason: F10, labels: ['3', '5', '8'] },
+        'radial-column': { reason: F18, labels: ['5'] },
+        sankey: { reason: F18, labels: ['Conv…'] },
+        treemap: {
+            reason: 'the tile title overlaps the first group label, as this theme lays the chart out edge to edge',
+            labels: ['Services'],
+        },
     },
 };
 
@@ -72,10 +110,14 @@ export const LABEL_CONTRAST_CHECK: LabelContrastCheck = {
         const measured = measureSeriesLabelContrast(chart);
         const threshold = LABEL_CONTRAST_THRESHOLDS[theme as ContrastTheme];
         const below = threshold == null ? [] : labelsBelowThreshold(measured, threshold);
-        const exemption = LABEL_CONTRAST_EXEMPTIONS[theme as ContrastTheme]?.[tile.name];
+        const exempt = LABEL_CONTRAST_EXEMPTIONS[theme as ContrastTheme]?.[tile.name]?.labels ?? [];
         const missing = LABELS_MISSING[theme as ContrastTheme]?.[tile.name];
 
         expect({ drawn: measured.length > 0, missing }).toEqual({ drawn: missing == null, missing });
-        expect({ exempt: exemption != null, below }).toEqual({ exempt: below.length > 0, below });
+        const byText = (a: string, b: string) => a.localeCompare(b);
+        const belowLabels = [...new Set(below.map(({ text }) => text))].sort(byText);
+        // `worst` is the same on both sides, so the failure diff shows the measured ratios beside the labels.
+        const worst = describeLabels(below);
+        expect({ below: belowLabels, worst }).toEqual({ below: [...exempt].sort(byText), worst });
     },
 };
