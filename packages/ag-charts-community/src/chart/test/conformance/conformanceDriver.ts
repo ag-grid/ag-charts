@@ -32,6 +32,8 @@ export interface ConformanceDriver {
      * highlighted, its tooltip shown and the focus box drawn. The series area does not tell Tab from Shift+Tab.
      */
     tabIn(): Promise<void>;
+    /** Moves keyboard focus off the chart, as a keyboard user tabbing out does. */
+    tabOut(): Promise<void>;
     pressKey(key: string, modifiers?: KeyboardEventInit): Promise<void>;
 }
 
@@ -85,6 +87,10 @@ export function createConformanceDriver(chart: ChartOrProxy<any>): ConformanceDr
                 dispatchClickEvents(chart, x, y);
             }),
         tabIn: () => withFocusVisible(() => tabIntoChart(chart)),
+        tabOut: async () => {
+            (document.activeElement as HTMLElement | null)?.blur();
+            await settle();
+        },
         pressKey: (key, modifiers) => pressKey(chart, key, modifiers),
     };
 }
