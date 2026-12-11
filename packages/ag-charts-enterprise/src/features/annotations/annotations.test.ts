@@ -2071,6 +2071,99 @@ describe('Annotations', () => {
             await compare();
         });
 
+        it('opens the dialog from the options toolbar while a new text annotation is still being typed', async () => {
+            const creating = families.slice(0, 4).map(({ annotation, tabs }) => {
+                const type = annotation.type as 'text' | 'comment' | 'note' | 'callout';
+                return {
+                    type,
+                    label: type.charAt(0).toUpperCase() + type.slice(1),
+                    clicks: type === 'callout' ? 2 : 1,
+                    tabs,
+                };
+            });
+            await prepareChart(undefined, {
+                ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                annotations: {
+                    enabled: true,
+                    toolbar: {
+                        enabled: true,
+                        buttons: creating.map(({ type, label }) => ({ value: type, label })),
+                    },
+                },
+            });
+            const { historyManager } = deproxy(chart).ctx;
+            const annotationCount = () => chart.getState().annotations?.length ?? 0;
+            const settingsIsActive = () =>
+                chartBody()
+                    .querySelector('button[title="Settings"]')
+                    ?.classList.contains('ag-charts-toolbar__button--active');
+
+            async function create(index: number, row: number, value: string) {
+                const { type, label, clicks } = creating[index];
+                const button = Array.from(
+                    chartBody().querySelectorAll<HTMLElement>('.ag-charts-shared-toolbar button')
+                ).find((candidate) => candidate.textContent === label);
+                expect(button, type).toBeDefined();
+                button!.click();
+                await waitForChartStability(chart);
+
+                const start = pointAt(`2024-0${index * 2 + 1}-15`, row);
+                await clickAt(start);
+                if (clicks > 1) await clickAt({ x: start.x + 60, y: start.y - 40 });
+
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea');
+                expect(textArea, type).not.toBeNull();
+                textArea!.innerText = value;
+                textArea!.dispatchEvent(new Event('input'));
+                await waitForChartStability(chart);
+            }
+
+            for (const [index, { type, tabs }] of creating.entries()) {
+                await create(index, 85 - index * 20, `Typed ${type}`);
+                await press('button[title="Settings"]');
+
+                expect(chartBody().querySelector('.ag-charts-text-input__textarea'), type).toBeNull();
+                expect(tabNames(), type).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value, type).toBe(`Typed ${type}`);
+                expect(settingsIsActive(), type).toBe(true);
+                expect(chart.getState().annotations?.at(-1), type).toMatchObject({ type, text: `Typed ${type}` });
+                await press('.ag-charts-dialog__close-button');
+            }
+            await compare();
+
+            // Nothing typed yet: the annotation stays as a draft under the dialog, and goes if it is closed empty.
+            for (const [index, { type, tabs }] of creating.entries()) {
+                await create(index, 10, '');
+                await press('button[title="Settings"]');
+
+                expect(tabNames(), type).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value, type).toBe('');
+                expect(settingsIsActive(), type).toBe(true);
+                expect(annotationCount(), type).toBe(creating.length + 1);
+                await press('.ag-charts-dialog__close-button');
+                expect(annotationCount(), type).toBe(creating.length);
+            }
+
+            // The draft was never recorded, so closing it leaves no step of its own: undo steps back over the last
+            // typed annotation, and redo returns it.
+            historyManager.undo();
+            await waitForChartStability(chart);
+            expect(annotationCount()).toBe(creating.length - 1);
+            historyManager.redo();
+            await waitForChartStability(chart);
+            expect(annotationCount()).toBe(creating.length);
+
+            // Typing into the dialog keeps the draft as a new annotation, which one undo removes.
+            await create(0, 10, '');
+            await press('button[title="Settings"]');
+            await typeText('Typed in the dialog');
+            await press('.ag-charts-dialog__close-button');
+            expect(chart.getState().annotations?.at(-1)).toMatchObject({ type: 'text', text: 'Typed in the dialog' });
+            historyManager.undo();
+            await waitForChartStability(chart);
+            expect(annotationCount()).toBe(creating.length);
+        });
+
         // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
         const leaveEditor = {
             'the chart is resized': () => resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 }),

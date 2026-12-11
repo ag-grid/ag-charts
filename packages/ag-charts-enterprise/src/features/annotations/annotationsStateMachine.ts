@@ -168,10 +168,11 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
     protected node?: AnnotationScene;
 
     /**
-     * Set by the text input's Settings transition so that its `onExit` keeps the annotation selected under the dialog.
-     * Relies on a transition's action running before the exit of the state it leaves, and `onExit` clears it.
+     * Set by the Settings transition of a text input, whether of an existing annotation or one being created, so that
+     * its exit keeps the annotation selected under the dialog. Relies on a transition's action running before the exit
+     * of the state it leaves; the exit clears it.
      */
-    private keepsSelectionOnTextInputExit = false;
+    private keepsSelectionOnEditExit = false;
 
     override inheritedProperties() {
         return ANNOTATIONS_MAIN_STATE_MACHINE_INHERITED_PROPERTIES;
@@ -206,7 +207,17 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             showTextInput: () => {
                 if (this.active != null) ctx.showTextInput(this.active);
             },
+            showSettingsAfterEdit: (sourceEvent: Event, draft: boolean) => {
+                const { active, datum } = this;
+                if (active == null || !datum || !hasSettings(datum) || isEphemeralType(datum)) return;
+                this.keepsSelectionOnEditExit = true;
+                ctx.showAnnotationSettings(active, sourceEvent, undefined, draft);
+            },
             deselect: () => {
+                if (this.keepsSelectionOnEditExit) {
+                    this.keepsSelectionOnEditExit = false;
+                    return;
+                }
                 const prevActive = this.active;
                 this.updateActive(undefined);
                 this.hovered = undefined;
@@ -635,7 +646,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                         // Saving empty text deletes the annotation, leaving nothing to open the dialog on, so the
                         // exit deselects as it does for every other way out.
                         if (!actionSaveText(saved) || this.active == null) return;
-                        this.keepsSelectionOnTextInputExit = true;
+                        this.keepsSelectionOnEditExit = true;
                         ctx.showAnnotationSettings(this.active, sourceEvent);
                     },
                 },
@@ -645,12 +656,12 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                     ctx.hideTextInput();
 
                     const wasActive = this.active;
-                    if (!this.keepsSelectionOnTextInputExit) {
+                    if (!this.keepsSelectionOnEditExit) {
                         this.hovered = undefined;
                         this.updateActive(undefined);
                         ctx.select(this.active, wasActive);
                     }
-                    this.keepsSelectionOnTextInputExit = false;
+                    this.keepsSelectionOnEditExit = false;
 
                     if (wasActive == null) return;
 
