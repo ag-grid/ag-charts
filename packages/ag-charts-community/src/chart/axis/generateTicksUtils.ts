@@ -20,6 +20,7 @@ import {
     buildDateFormatter,
     cachedTextMeasurer,
     compareDates,
+    countLines,
     createIdsGenerator,
     drawnLineHeight,
     dropFirstWhile,
@@ -355,7 +356,9 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                           });
                 const lineWrap: WrapOptions = oneLine ? { ...wrap, textWrap: 'never' } : wrap;
                 const isWrapped = (text: NormalisedTextOrSegments | null) =>
-                    text != null && text !== inputText && lineCount(text) > lineCount(inputText);
+                    text != null &&
+                    text !== inputText &&
+                    countLines(toPlainText(text)) > countLines(toPlainText(inputText));
                 wrappedLabel = toWrappedLabel(wrapTextOrSegments(inputText, lineWrap));
                 wrapped ||= isWrapped(wrappedLabel);
                 if (
@@ -436,10 +439,6 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     });
 
     return ticks;
-}
-
-function lineCount(text: NormalisedTextOrSegments) {
-    return toPlainText(text).split('\n').length;
 }
 
 /** A label's band widened by the unlabelled bands up to its nearest neighbour, so thinned labels wrap to their room. */
