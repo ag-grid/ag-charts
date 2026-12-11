@@ -14,7 +14,11 @@ const SWEEP_SIZES = [
 type SweepSize = (typeof SWEEP_SIZES)[number];
 
 /** Warnings that a fixture's own options rightly raise when the chart is this small; any other warning fails the case. */
-const EXPECTED_SMALL_SIZE_WARNINGS = [/the configured interval results in more than 1 item per pixel/];
+const EXPECTED_SMALL_SIZE_WARNINGS = [
+    /the configured interval results in more than 1 item per pixel/,
+    // Chord leaves the series out, and says so, when the chart has no room for it.
+    /There was insufficient space to display the Chord Series/,
+];
 
 /** Text measurement rounds to whole device pixels at most, so allow half a pixel either way. */
 const TEXT_EDGE_TOLERANCE = 0.5;
@@ -72,17 +76,20 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             expectOnlyKnownTextOutside(fixture.seriesType, chart, size);
         };
 
-        for (const size of SWEEP_SIZES) {
-            await resizeTo(size);
-            shrinking.set(size, sample());
+        try {
+            for (const size of SWEEP_SIZES) {
+                await resizeTo(size);
+                shrinking.set(size, sample());
+            }
+            for (const size of SWEEP_SIZES.toReversed().slice(1)) {
+                await resizeTo(size);
+                expectSceneSamplesMatch(sample(), shrinking.get(size)!);
+            }
+        } finally {
+            const { width, height } = options();
+            await chart.updateDelta({ width, height });
+            await driver.settle();
         }
-        for (const size of SWEEP_SIZES.toReversed().slice(1)) {
-            await resizeTo(size);
-            expectSceneSamplesMatch(sample(), shrinking.get(size)!);
-        }
-
-        const { width, height } = options();
-        await chart.updateDelta({ width, height });
 
         const warn = vi.mocked(console.warn);
         const unexpected = warn.mock.calls
