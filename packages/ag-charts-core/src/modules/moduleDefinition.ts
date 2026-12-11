@@ -1,5 +1,6 @@
 import type {
     AgChartThemeName,
+    AgPaletteColors,
     DatumDefault,
     ExtensibleSeriesTheme,
     ExtensibleTheme,
@@ -159,6 +160,11 @@ export interface ChartModuleDefinition<TOptions, E extends ChartTypeEnv = any> e
     defaultAxes?: NonNullable<SeriesDefaultAxes<SeriesType>>;
 
     create(this: void, host: ChartTypeHost<E>): ChartTypeInstance<E>;
+}
+
+/** The part of the chart's theme a preset's `create` reads. */
+export interface PresetTheme {
+    readonly palette: { readonly up: AgPaletteColors; readonly down: AgPaletteColors };
 }
 
 export interface PresetModuleDefinition<TOptions> extends ModuleDefinition<

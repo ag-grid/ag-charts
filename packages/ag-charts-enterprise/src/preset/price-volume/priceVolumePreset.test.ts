@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AgCharts, _Theme } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-community';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
@@ -22,7 +22,7 @@ import {
     tabIntoChart,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import type { Rect } from 'ag-charts-core';
+import type { PresetTheme, Rect } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 import type {
     AgAnnotationsToolbarButton,
@@ -41,8 +41,6 @@ import { getStockData } from '../test/stockData';
 import { totalSegmentBlocks, totalSegmentLabels } from '../test/totalSegment';
 import { getIrregularVolumeProfile, getRegularVolumeProfile } from '../test/volumeProfileData';
 import { priceVolume } from './priceVolumePreset';
-
-type ChartTheme = InstanceType<typeof _Theme.ChartTheme>;
 
 const volumeProfile = { data: getRegularVolumeProfile(), upKey: 'upVolume', downKey: 'downVolume' };
 
@@ -1235,7 +1233,7 @@ describe('priceVolumePreset', () => {
             const { annotations } = priceVolume(
                 { data, ...options },
                 undefined,
-                () => ({}) as ChartTheme,
+                () => ({}) as PresetTheme,
                 undefined,
                 testLogger
             ) as { annotations?: { lastPriceLine?: unknown } };
@@ -1252,7 +1250,7 @@ describe('priceVolumePreset', () => {
         ];
 
         const presetButtons = (overrides?: AgThemeOverrides) =>
-            priceVolume({ data: getStockData() }, undefined, () => ({}) as ChartTheme, overrides, testLogger)
+            priceVolume({ data: getStockData() }, undefined, () => ({}) as PresetTheme, overrides, testLogger)
                 .annotations?.toolbar?.buttons;
 
         it('prefers the user-specified buttons from the theme overrides', () => {

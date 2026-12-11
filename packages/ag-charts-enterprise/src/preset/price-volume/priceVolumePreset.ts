@@ -1,5 +1,4 @@
-import { _Theme } from 'ag-charts-community';
-import { type Logger, datumKeyReader } from 'ag-charts-core';
+import { type Logger, type PresetTheme, datumKeyReader } from 'ag-charts-core';
 import type {
     AgAnnotationsOptions,
     AgAnnotationsToolbarItem,
@@ -35,8 +34,6 @@ import {
     resolveVolumeProfileTickSize,
 } from '../volume-profile/volumeProfile';
 import type { VolumeProfileDatum } from '../volume-profile/volumeProfileUtils';
-
-type ChartTheme = InstanceType<typeof _Theme.ChartTheme>;
 
 const PRICE_AXIS_KEY = 'y';
 
@@ -85,7 +82,7 @@ const toolbarButtons: AgAnnotationsToolbarItem[] = [
 export function priceVolume(
     opts: AgPriceVolumePreset & AgBaseFinancialPresetOptions,
     _presetTheme: unknown,
-    getTheme: () => ChartTheme,
+    getTheme: () => PresetTheme,
     themeOverrides: AgThemeOverrides | undefined,
     logger: Logger
 ): AgCartesianChartOptions<DatumDefault, never> {
@@ -270,7 +267,7 @@ function createPriceSeriesCandlestick(common: PriceSeriesCommon, keys: PriceSeri
 }
 
 function createVolumeSeries(
-    getTheme: () => ChartTheme,
+    getTheme: () => PresetTheme,
     { xKey, openKey, closeKey }: PriceSeriesKeys,
     volumeKey: string | undefined,
     suppressFieldDotNotation: boolean
@@ -302,7 +299,7 @@ function createVolumeSeries(
 }
 
 function createPriceVolumeProfileSeries(
-    getTheme: () => ChartTheme,
+    getTheme: () => PresetTheme,
     levels: VolumeProfileDatum[] | undefined,
     volumeProfile: AgVolumeProfileOptions | undefined
 ) {

@@ -8,7 +8,7 @@ import {
 import type { ParamType } from '@ag-website-shared/theming/api';
 import { type Theme, createPart, createSharedTheme } from 'ag-stack';
 
-import { _Theme } from 'ag-charts-community';
+import { AgChartsCommunityModule } from 'ag-charts-community';
 import type { AgChartThemeName, AgPaletteColors } from 'ag-charts-community';
 
 import { themeLogger } from './themeLogger';
@@ -117,11 +117,10 @@ export const toStackParamValue = (property: string, value: ChartsParamValue): un
     );
 };
 
-/**
- * AG Charts' public catalogue. Read from the static defaults rather than a theme
- * instance, whose `params` also carry private ones such as `focusColor`.
- */
-export const PUBLIC_PARAM_NAMES = Object.keys(_Theme.ChartTheme.getDefaultPublicParameters());
+const { themes } = AgChartsCommunityModule;
+
+/** AG Charts' public param catalogue. */
+export const PUBLIC_PARAM_NAMES = Object.keys(themes.get('ag-default').params);
 
 /** Unset by default, so text keeps its font's natural line height. */
 export const UNSET_BY_DEFAULT_PARAMS = new Set(['lineHeight']);
@@ -137,16 +136,14 @@ export const chartsParamType = (property: string): ParamType | undefined =>
 export const MEMBER_DERIVED_BORDER_PARAMS = new Set(['scrollbarThumbHoverBorder']);
 
 const getThemeInstance = (themeName: AgChartThemeName) => {
-    const theme = _Theme.themes[themeName]?.();
-    if (!theme) {
+    if (!themes.names.includes(themeName)) {
         throw new Error(`Unknown AG Charts theme "${themeName}"`);
     }
-    return theme;
+    return themes.get(themeName);
 };
 
 /** A stock theme's public params, in ag-stack's value format. */
 export const getStackParams = (themeName: AgChartThemeName): Record<string, unknown> => {
-    // Read through the public catalogue, `params` including private ones.
     const params = getThemeInstance(themeName).params as Record<string, unknown>;
     return Object.fromEntries(
         PUBLIC_PARAM_NAMES.map((property) => [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AgChartThemeName, _Theme } from 'ag-charts-community';
+import { type AgChartThemeName, AgChartsCommunityModule } from 'ag-charts-community';
 
 import { PUBLIC_PARAM_NAMES, getStackParams } from './chartsTheme';
 import {
@@ -110,9 +110,7 @@ describe('params with an inherited value', () => {
             'ag-opal-financial',
             'ag-opal-financial-dark',
         ];
-        const names = (Object.keys(_Theme.themes) as AgChartThemeName[]).filter(
-            (name) => !literalParamThemes.includes(name)
-        );
+        const names = AgChartsCommunityModule.themes.names.filter((name) => !literalParamThemes.includes(name));
         expect(names.length).toBeGreaterThan(1);
         for (const name of names) {
             expect([...inheritedKeysOf(getStackParams(name))].toSorted(), name).toEqual([...INHERITED_KEYS].toSorted());

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { _Theme } from 'ag-charts-community';
+import type { PresetTheme } from 'ag-charts-core';
 import type { AgVolumeProfileChartPreset } from 'ag-charts-types';
 
 import { createVolumeProfileSeries } from './volumeProfile';
 import { volumeProfileChart } from './volumeProfilePreset';
 import { normaliseVolumeProfile } from './volumeProfileUtils';
-
-type ChartTheme = InstanceType<typeof _Theme.ChartTheme>;
 
 interface VolumeAxes {
     yVolumeProfile: { label: { formatter: (params: { value: number }) => string } };
@@ -45,7 +43,7 @@ describe('volume profile levels', () => {
 
 describe('volume profile tooltips', () => {
     // The tooltip renderers do not read the theme.
-    const getTheme = () => ({}) as ChartTheme;
+    const getTheme = () => ({}) as PresetTheme;
     const [upSeries, downSeries] = createVolumeProfileSeries(getTheme, 'x');
 
     const [level] = normaliseVolumeProfile([{ price: 150, up: 56617298, down: 68115020 }], KEYS, 10, false);
@@ -92,7 +90,7 @@ describe('volume profile volume axis', () => {
     const options = { data: [], upKey: 'up', downKey: 'down' } as AgVolumeProfileChartPreset;
     // The preset returns its axes keyed by id, which the cartesian axes option type does not model. The axes do not
     // read the theme, so an empty one stands in.
-    const { yVolumeProfile } = volumeProfileChart(options, undefined, () => ({}) as ChartTheme)
+    const { yVolumeProfile } = volumeProfileChart(options, undefined, () => ({}) as PresetTheme)
         .axes as unknown as VolumeAxes;
 
     it('should abbreviate large volumes', () => {
