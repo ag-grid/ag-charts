@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type Group, Rect, Shape } from 'ag-charts-core';
-import type { AgChartOptions, AgGlowOptions } from 'ag-charts-types';
+import type { AgGlowOptions } from 'ag-charts-types';
 
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
 import { COMMUNITY_GLOW_SERIES, glowCaseNamed, glowSeries } from '../test/glowCases';
-import { endHover, hoverDatum } from '../test/glowRender';
+import { endHover, hoverDatum, hoverOptions } from '../test/glowRender';
 import { useGlowCharts } from '../test/glowRenderSuite';
 import { getSeriesAt, getSeriesOptions } from '../test/seriesAccessors';
 import {
@@ -19,15 +19,7 @@ import {
     shapesOf,
     uncastGlows,
 } from '../test/shadowFixtures';
-import {
-    SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-    createChart,
-    deproxy,
-    expectWarningMessages,
-    setupMockCanvas,
-    setupMockConsole,
-    waitForChartStability,
-} from '../test/utils';
+import { SINGLE_HIGHLIGHT_SHARED_TOOLTIP, createChart, deproxy, expectWarningMessages } from '../test/utils';
 
 const DATA = XY_DATA.map(({ x, y }, i) => ({ x, v: y, w: i + 2 }));
 
@@ -315,25 +307,16 @@ describe.each(Object.keys(SHAPES).map((name) => glowCaseNamed(COMMUNITY_GLOW_SER
 );
 
 describe('series-level glow on phantom nodes', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
 
     let chart: Chart;
-    afterEach(() => chart?.destroy());
 
     // The phantoms draw the filtered-out part of each item, one for each item.
     const PHANTOM_DATA = DATA.map((datum) => ({ ...datum, f: datum.v / 2 }));
 
     const phantomChart = async (series: object) => {
-        chart = deproxy(
-            await createChart({
-                data: PHANTOM_DATA,
-                animation: { enabled: false },
-                legend: { enabled: false },
-                series: [{ ...series, glow: SERIES_GLOW, highlight: { highlightedItem: { glow: { blur: 9 } } } }],
-            } as AgChartOptions)
-        );
-        await waitForChartStability(chart);
+        const options = { ...series, glow: SERIES_GLOW, highlight: { highlightedItem: { glow: { blur: 9 } } } };
+        chart = deproxy(await charts.create([options], PHANTOM_DATA, hoverOptions({})));
         return getSeriesAt(chart);
     };
     const glowing = (root: Group) =>
@@ -385,11 +368,9 @@ describe('series-level glow on phantom nodes', () => {
 });
 
 describe('series-level glow on a custom marker', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
 
     let chart: Chart;
-    afterEach(() => chart?.destroy());
 
     it.each([
         ['scatter', { type: 'scatter', xKey: 'x', yKey: 'v', shape: customMarkerShape }],
@@ -397,15 +378,7 @@ describe('series-level glow on a custom marker', () => {
     ])('casts none from a %s marker', async (_name, series) => {
         const glow = SERIES_GLOW;
         const withGlow = 'marker' in series ? { ...series, marker: { ...series.marker, glow } } : { ...series, glow };
-        chart = deproxy(
-            await createChart({
-                data: DATA,
-                animation: { enabled: false },
-                legend: { enabled: false },
-                series: [withGlow],
-            } as AgChartOptions)
-        );
-        await waitForChartStability(chart);
+        chart = deproxy(await charts.create([withGlow], DATA, hoverOptions({})));
 
         const markers = shapesOf(getSeriesAt(chart).contentGroup, Marker);
         expect(markers).toHaveLength(XY_DATA.length);

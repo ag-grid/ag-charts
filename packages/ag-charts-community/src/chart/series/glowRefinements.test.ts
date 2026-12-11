@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Group, Rect, Sector, Transformable } from 'ag-charts-core';
 import type { AgGlowOptions } from 'ag-charts-types';
@@ -8,18 +8,11 @@ import { Marker } from '../marker/marker';
 import { expectSamePixels } from '../test/expectSamePixels';
 import { classRuns } from '../test/glowGapFixtures';
 import { HARD_GAP_GLOW, ROOM, canvasImage, endHover, hoverDatum, hoverSeries } from '../test/glowRender';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import { expectSectorGlowJoins } from '../test/sectorGlowJoins';
 import { getSeriesAt } from '../test/seriesAccessors';
 import { SERIES_SHADOW, shapesOf } from '../test/shadowFixtures';
-import {
-    chartPixelAt,
-    createChart,
-    deproxy,
-    hoverLegendItem,
-    setupMockCanvas,
-    setupMockConsole,
-    waitForChartStability,
-} from '../test/utils';
+import { chartPixelAt, createChart, deproxy, hoverLegendItem, waitForChartStability } from '../test/utils';
 
 const RED = [255, 0, 0, 255];
 const BLUE = [0, 0, 255, 255];
@@ -44,18 +37,11 @@ const CENTRED = {
 };
 
 describe('glow refinements', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     const create = async (options: object) => {
-        chart?.destroy();
-        chart = deproxy(await createChart({ ...ROOM, ...options } as any));
-        await waitForChartStability(chart);
+        chart = deproxy(await charts.createFrom({ ...ROOM, ...options }));
         return chart;
     };
 
@@ -860,10 +846,8 @@ describe('glow refinements', () => {
         it('renders as a chart that never had a glow once the glow is removed', async () => {
             // Both are rendered by an update, as that draws the chart a little differently from its creation.
             const updated = async (before: object) => {
-                chart?.destroy();
-                const instance = await createChart({ ...ROOM, data: DATA, series: [before] } as any);
+                const instance = await charts.createFrom({ ...ROOM, data: DATA, series: [before] });
                 chart = deproxy(instance);
-                await waitForChartStability(chart);
                 await instance.update({ ...ROOM, data: DATA, series: [SERIES] } as any);
                 await waitForChartStability(chart);
                 return canvasImage(chart);

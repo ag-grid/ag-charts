@@ -17,6 +17,7 @@ import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
 import { differingBytes, expectSamePixels } from '../test/expectSamePixels';
 import { canvasImage } from '../test/glowRender';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import {
     getSeriesAt,
     getSeriesHasChangesOnHighlight,
@@ -37,7 +38,7 @@ import {
     recordParamsByHighlightState,
     shapesOf,
 } from '../test/shadowFixtures';
-import { createChart, deproxy, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
+import { createChart, deproxy, waitForChartStability } from '../test/utils';
 import { HighlightState } from './seriesTypes';
 
 /** The four highlight styles that accept a `glow` on a series with series states. */
@@ -136,15 +137,9 @@ const SERIES: SeriesCase[] = [
 ];
 
 describe('highlight glow', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart, { restoreMocks: true });
 
     let chart: Chart;
-
-    afterEach(() => {
-        chart?.destroy();
-        vi.restoreAllMocks();
-    });
 
     const hoverFirstItem = async (
         testCase: SeriesCase,
@@ -159,7 +154,7 @@ describe('highlight glow', () => {
             highlight: { drawingMode },
             series: [testCase.series(shadow, { highlight })],
         } as AgChartOptions;
-        const proxy = await createChart(options);
+        const proxy = await charts.createFrom(options);
         chart = deproxy(proxy);
 
         const series = getSeriesAt(chart);
@@ -219,7 +214,7 @@ describe('highlight glow', () => {
             overrideShadowOfPart();
             await hoverFirstItem(SERIES[0], shadow, highlight);
             const pixels = canvasImage(chart);
-            chart.destroy();
+            charts.chart().destroy();
             vi.restoreAllMocks();
             return pixels;
         };
@@ -418,9 +413,7 @@ describe('highlight glow', () => {
             }) as AgChartOptions;
 
         const create = async (options: AgChartOptions) => {
-            chart?.destroy();
-            chart = deproxy(await createChart(options));
-            await waitForChartStability(chart);
+            chart = deproxy(await charts.createFrom(options));
         };
 
         const box = (seriesIndex: number) => {
@@ -569,12 +562,12 @@ describe('highlight glow', () => {
 
         const createBar = async (theme: 'ag-default' | 'ag-default-dark', glow?: AgGlowOptions) => {
             chart = deproxy(
-                await createChart({
+                await charts.createFrom({
                     theme,
                     data: CATEGORY_DATA,
                     animation: { enabled: false },
                     series: [{ type: 'bar', xKey: 'category', yKey: 'value', glow }],
-                } as AgChartOptions)
+                })
             );
         };
 
@@ -604,7 +597,7 @@ describe('highlight glow', () => {
 
         it.each(BUCKETS)('keeps the %s glow off where it sets enabled false itself', async (bucket) => {
             chart = deproxy(
-                await createChart({
+                await charts.createFrom({
                     data: CATEGORY_DATA,
                     animation: { enabled: false },
                     series: [
@@ -616,7 +609,7 @@ describe('highlight glow', () => {
                             highlight: { [bucket]: { glow: { enabled: false } } },
                         },
                     ],
-                } as AgChartOptions)
+                })
             );
 
             expect(resolvedGlow(bucket)).toEqual({ enabled: false });
@@ -650,12 +643,12 @@ describe('highlight glow', () => {
 
         const createWith = async (series: object) => {
             chart = deproxy(
-                await createChart({
+                await charts.createFrom({
                     data: CATEGORY_DATA,
                     animation: { enabled: false },
                     legend: { enabled: false },
                     series: [series],
-                } as AgChartOptions)
+                })
             );
             await waitForChartStability(chart);
         };
@@ -728,7 +721,7 @@ describe('highlight glow', () => {
 
             it('swaps the shadow of the markers of an area, and leaves the shadow of its fill alone', async () => {
                 chart = deproxy(
-                    await createChart({
+                    await charts.createFrom({
                         data: XY_DATA,
                         animation: { enabled: false },
                         legend: { enabled: false },
@@ -742,7 +735,7 @@ describe('highlight glow', () => {
                                 highlight: { highlightedItem: { shadow: HIGHLIGHT_SHADOW } },
                             },
                         ],
-                    } as AgChartOptions)
+                    })
                 );
                 const series = getSeriesAt(chart);
                 chart.ctx.highlightManager.updateHighlight(chart.id, getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
@@ -767,7 +760,7 @@ describe('highlight glow', () => {
             ])('on %s', (_name, series, data) => {
                 it('draws no marker on hover, so there is none to cast the shadow', async () => {
                     chart = deproxy(
-                        await createChart({
+                        await charts.createFrom({
                             data,
                             animation: { enabled: false },
                             legend: { enabled: false },
@@ -779,7 +772,7 @@ describe('highlight glow', () => {
                                     highlight: { highlightedItem: { shadow: HIGHLIGHT_SHADOW } },
                                 },
                             ],
-                        } as AgChartOptions)
+                        })
                     );
                     expect(shapesOf(chart.seriesRoot, Marker)).toEqual([]);
                     chart.ctx.highlightManager.updateHighlight(
@@ -803,7 +796,6 @@ describe('highlight glow', () => {
                         highlightedItem: { shadow: { fill: '#ff0000' } },
                     });
                     expect(filled.inPlace[0].fillShadow).toMatchObject({ fill: '#ff0000', fillOpacity: 1 });
-                    chart.destroy();
 
                     const sized = await hoverFirstItem(bar, SHADOW_WITH_OPACITY, {
                         highlightedItem: { shadow: { blur: 1 } },
@@ -969,7 +961,6 @@ describe('highlight glow', () => {
                     highlightedItem: { glow: { ...GLOW, fillOpacity: 0.7 } },
                 });
                 expect(set.highlighted[0].getCastShadow('glow')?.fillOpacity).toBe(0.7);
-                chart.destroy();
 
                 const unset = await hoverFirstItem(testCase, undefined, { highlightedItem: { glow: GLOW } });
                 expect(unset.highlighted[0].getCastShadow('glow')?.fillOpacity).toBe(0.6);
@@ -1270,7 +1261,6 @@ describe('highlight glow', () => {
                 const column = async (testCase: SeriesCase, options: object, bucketGlow: object) => {
                     const pixels = await hoveredPixels(testCase, options, bucketGlow);
                     const sampled = Array.from({ length: 14 }, (_, offset) => pixels.above(offset));
-                    chart.destroy();
                     return sampled;
                 };
                 const covered = (sampled: number[][]) => sampled.map((pixel) => pixel.join() !== WHITE.join());
@@ -1320,7 +1310,6 @@ describe('highlight glow', () => {
                     overrideTintableShadows(canTint);
                     const pixels = await hoveredPixels(testCase, TRANSLUCENT, bucketGlow, drawingMode);
                     const pixel = pixels.above(2);
-                    chart.destroy();
                     return pixel;
                 };
 
@@ -1405,7 +1394,6 @@ describe('highlight glow', () => {
                     overrideTintableShadows(canTint);
                     const pixels = await hoveredPixels(testCase, options, bucketGlow, drawingMode);
                     const region = pixels.region();
-                    chart.destroy();
                     return region;
                 };
 
@@ -1458,7 +1446,6 @@ describe('highlight glow', () => {
                             overrideTintableShadows(canTint);
                             const pixels = await hoveredPixels(testCase, options, bucketGlow, 'overlay');
                             const sampled = [pixels.inside(2), pixels.inside(-3)];
-                            chart.destroy();
                             return sampled;
                         };
                         const cast = await sample(ZERO);
