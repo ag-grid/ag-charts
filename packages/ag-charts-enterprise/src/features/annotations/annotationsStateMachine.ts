@@ -207,10 +207,11 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             showTextInput: () => {
                 if (this.active != null) ctx.showTextInput(this.active);
             },
-            showSettingsAfterEdit: (sourceEvent: Event) => {
-                if (this.active == null) return;
+            showSettingsAfterEdit: (sourceEvent: Event, draft: boolean) => {
+                const { active, datum } = this;
+                if (active == null || !datum || !hasSettings(datum) || isEphemeralType(datum)) return;
                 this.keepsSelectionOnEditExit = true;
-                ctx.showAnnotationSettings(this.active, sourceEvent);
+                ctx.showAnnotationSettings(active, sourceEvent, undefined, draft);
             },
             deselect: () => {
                 if (this.keepsSelectionOnEditExit) {

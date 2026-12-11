@@ -113,7 +113,13 @@ export interface AnnotationsStateMachineContext {
     updateTextInputBBox: (bbox?: BBox) => void;
 
     showAnnotationOptions: (index: number) => void;
-    showAnnotationSettings: (index: number, sourceEvent?: Event, initialTab?: 'line' | 'text') => void;
+    showAnnotationSettings: (
+        index: number,
+        sourceEvent?: Event,
+        initialTab?: 'line' | 'text',
+        /** An annotation still being created with no text yet, so never recorded in the history. */
+        draft?: boolean
+    ) => void;
 
     recordAction: (label: string) => void;
 
@@ -151,6 +157,6 @@ export type AnnotationsCreateStateMachineContext = AnnotationsStateMachineContex
     deselect: () => void;
     showAnnotationOptions: () => void;
     /** Opens the settings dialog on the annotation being created and keeps it selected as its editing ends. */
-    showSettingsAfterEdit: (sourceEvent: Event) => void;
+    showSettingsAfterEdit: (sourceEvent: Event, draft: boolean) => void;
     showTextInput: () => void;
 };

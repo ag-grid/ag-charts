@@ -8,7 +8,7 @@ import { maybeWrapText } from '../text/util';
 import { resizeFont, setColor } from '../utils/styles';
 import { isTextType } from '../utils/types';
 import type { AnnotationStateEvents } from './stateTypes';
-import { guardCancelAndExit, guardSaveAndExit } from './textualStateUtils';
+import { guardCancelAndExit, guardSaveAndExit, hasTypedText } from './textualStateUtils';
 
 const INHERITED_PROPERTIES = ['datum', 'node'] as const;
 
@@ -143,9 +143,8 @@ export abstract class TextualPointStateMachine<
         // Opens the dialog on the annotation being created. With nothing typed yet it is kept as a draft, which the
         // dialog deletes when it closes still empty.
         const actionSettings = ({ sourceEvent, ...saved }: AnnotationStateEvents['toolbarPressSettings']) => {
-            if (saved.textInputValue == null || saved.textInputValue.length === 0 || actionSave(saved)) {
-                ctx.showSettingsAfterEdit(sourceEvent);
-            }
+            const draft = !hasTypedText(saved);
+            if (draft || actionSave(saved)) ctx.showSettingsAfterEdit(sourceEvent, draft);
         };
 
         super('start', {
