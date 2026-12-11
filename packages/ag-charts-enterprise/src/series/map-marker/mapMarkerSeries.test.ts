@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgChartOptions,
     AgMapMarkerSeriesOptions,
@@ -18,6 +19,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectMonotonic,
     expectPixelIdenticalAcrossUpdate,
     expectProgresses,
@@ -35,6 +37,7 @@ import { Shape, Transformable } from 'ag-charts-core';
 import { AG_CHARTS_LOCALE_EN_US, AG_CHARTS_LOCALE_FR_FR } from 'ag-charts-locale';
 import { classCast } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getEnterpriseSelectionNodes,
@@ -1351,3 +1354,5 @@ describe('MapMarkerSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-marker'], AgCharts);

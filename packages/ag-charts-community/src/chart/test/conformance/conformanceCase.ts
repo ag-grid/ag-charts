@@ -3,7 +3,12 @@ import { expect } from 'vitest';
 import type { AgChartInstance, AgChartTheme, AgChartThemeName } from 'ag-charts-types';
 
 import type { setupMockCanvas } from '../../../util/test/mockCanvas';
-import { createSceneGeometrySampler, expectSceneSamplesMatch, waitForChartStability } from '../utils';
+import {
+    type SceneGeometrySample,
+    createSceneGeometrySampler,
+    expectSceneSamplesMatch,
+    waitForChartStability,
+} from '../utils';
 import type { ConformanceDriver } from './conformanceDriver';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
@@ -33,17 +38,26 @@ export interface SharedConformanceCase extends ConformanceCaseBase {
     run(context: SharedCaseContext): Promise<void>;
 }
 
+/**
+ * How a case's chart is prepared. Without `theme`, it gets the test theme like the shared chart; with one, the theme keeps
+ * its real palette and params. Animation is off, whatever the options say, unless `animation` is true.
+ */
+export interface ConformanceChartOpts {
+    theme?: ConformanceTheme;
+    animation?: boolean;
+}
+
 export interface FreshCaseContext {
     fixture: SeriesConformanceFixture;
     canvas: MockCanvasContext;
-    /**
-     * Creates a chart that is destroyed after the case. Without `theme`, it gets the test theme like the shared chart; with
-     * one, the theme keeps its real palette and params. Only the first chart a case creates draws onto `canvas`.
-     */
-    create: (
+    /** Creates a chart that is destroyed after the case. Only the first chart a case creates draws onto `canvas`. */
+    create: (options: SeriesConformanceFixtureOptions, opts?: ConformanceChartOpts) => Promise<AgChartInstance<any>>;
+    /** Prepares `options` exactly as `create` does, updates the chart with them and waits for it to be stable. */
+    update: (
+        chart: AgChartInstance<any>,
         options: SeriesConformanceFixtureOptions,
-        opts?: { theme?: ConformanceTheme }
-    ) => Promise<AgChartInstance<any>>;
+        opts?: ConformanceChartOpts
+    ) => Promise<void>;
     driver: (chart: AgChartInstance<any>) => ConformanceDriver;
 }
 
@@ -54,8 +68,23 @@ export interface FreshConformanceCase extends ConformanceCaseBase {
     run(context: FreshCaseContext, row?: unknown): Promise<void>;
 }
 
+/**
+ * Samples the chart's scene geometry. A sampler keys a node it has not seen before with a suffix, so a node recreated
+ * since its first sample gets a new key: compare samples from separate samplers to compare scenes that were rebuilt.
+ */
 export function sceneSampler(chart: AgChartInstance<any>) {
     return createSceneGeometrySampler(chart, { includeChrome: true });
+}
+
+/** The geometry of every node, without the node keys, in a fixed order: two scenes that differ only in order match. */
+export function unorderedGeometry(sample: SceneGeometrySample): string[] {
+    const byText = (a: string, b: string) => a.localeCompare(b);
+    return [...sample.values()]
+        .map((geometry) => {
+            const keys = Object.keys(geometry).sort(byText);
+            return JSON.stringify(keys.map((key) => [key, geometry[key]]));
+        })
+        .sort(byText);
 }
 
 /** Two renders of one chart are the same: the same scene and the same pixels. */
@@ -64,15 +93,14 @@ export async function expectUnchangedBy(
     action: () => Promise<void>
 ) {
     await waitForChartStability(chart);
-    const sample = sceneSampler(chart);
-    const scene = sample();
+    const scene = sceneSampler(chart)();
     const image = canvas.snapshot();
     const state = chart.getState();
 
     await action();
     await waitForChartStability(chart);
 
-    expectSceneSamplesMatch(sample(), scene);
+    expectSceneSamplesMatch(sceneSampler(chart)(), scene);
     expect(canvas.snapshot()).toMatchImage(image);
     expect(chart.getState()).toEqual(state);
 }

@@ -31,6 +31,7 @@ import {
     clickAction,
     compareImageSnapshot,
     createSceneGeometrySampler,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectBarCentresOnCategoryGridlines,
     expectBarCentresRenderedOnCategoryGridlines,
@@ -64,6 +65,7 @@ import {
 import { Shape, Transformable, roundTo } from 'ag-charts-core';
 import { classCast } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesInstance, getSeriesLabelTexts } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -2574,3 +2576,5 @@ describe('RangeBarSeries redraw with identical data', () => {
         await expectRedrawWithSameDataIsStable(c, ctx, makeData(20), { crisp: true });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['range-bar'], AgCharts);

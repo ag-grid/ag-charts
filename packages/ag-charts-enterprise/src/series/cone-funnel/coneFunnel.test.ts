@@ -16,6 +16,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectSceneTrajectory,
     expectWarningsCalls,
@@ -36,6 +37,7 @@ import {
 import { Transformable } from 'ag-charts-core';
 import type { Shape } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     type StageNodeDatum,
     destroyChart,
@@ -719,3 +721,5 @@ describe('ConeFunnelSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['cone-funnel'], AgCharts);

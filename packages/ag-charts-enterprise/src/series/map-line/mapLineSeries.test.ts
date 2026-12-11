@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgCartesianChartOptions,
     AgChartOptions,
@@ -13,6 +14,7 @@ import {
     clickAction,
     compareImageSnapshot,
     deproxy,
+    describeSeriesConformance,
     expectPixelIdenticalAcrossUpdate,
     expectWarningMessages,
     expectWarningsCalls,
@@ -24,6 +26,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { createEnterpriseChart, itemNodes } from '../../test/utils';
 import { ukRoadData } from '../map-test/ukRoadData';
 import ukRoadTopology from '../map-test/ukRoadTopology.json';
@@ -690,3 +693,5 @@ describe('MapLineSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-line'], AgCharts);

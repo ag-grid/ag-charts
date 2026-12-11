@@ -7,6 +7,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectDrawnAtFullRange,
     expectNoAnimation,
@@ -16,6 +17,7 @@ import {
     waitForChartStability,
 } from 'ag-charts-community-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     DEFAULT_DISABLED_SHADOW,
     SHADOW,
@@ -596,3 +598,5 @@ describe('CandlestickSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.candlestick, AgCharts);

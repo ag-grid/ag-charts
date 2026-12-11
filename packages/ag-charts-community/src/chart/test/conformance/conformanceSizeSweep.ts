@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 
 import { type SceneTextBox, getSceneTextBoxes } from '../sceneTextBoxes';
 import { type ChartOrProxy, type SceneGeometrySample, expectSceneSamplesMatch } from '../utils';
-import { type FreshConformanceCase, sceneSampler } from './conformanceCase';
+import { type SharedConformanceCase, sceneSampler } from './conformanceCase';
 import { KNOWN_TEXT_OVERFLOWS, textOverflowReason } from './conformanceTextOverflows';
 
 const SWEEP_SIZES = [
@@ -56,13 +56,12 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
 
 /**
  * Shrinks the chart through the sweep sizes and grows it back. Nothing may throw or warn, no text may leave the chart
- * beyond the known overflows, and each size must lay out the same on the way up as on the way down.
+ * beyond the known overflows, and each size must lay out the same on the way up as on the way down. The chart ends at
+ * its original size.
  */
-export const C12_SIZE_SWEEP: FreshConformanceCase = {
+export const C12_SIZE_SWEEP: SharedConformanceCase = {
     name: 'C12 size sweep: no throw, layout settles, text stays inside the chart',
-    run: async ({ fixture, create, driver: driverFor }) => {
-        const chart = await create(fixture.options);
-        const driver = driverFor(chart);
+    run: async ({ fixture, chart, driver, options }) => {
         // A resize may replace nodes, and one sampler keys a replacement apart from the node it replaced.
         const sample = () => sceneSampler(chart)();
         const shrinking = new Map<SweepSize, SceneGeometrySample>();
@@ -81,6 +80,9 @@ export const C12_SIZE_SWEEP: FreshConformanceCase = {
             await resizeTo(size);
             expectSceneSamplesMatch(sample(), shrinking.get(size)!);
         }
+
+        const { width, height } = options();
+        await chart.updateDelta({ width, height });
 
         const warn = vi.mocked(console.warn);
         const unexpected = warn.mock.calls

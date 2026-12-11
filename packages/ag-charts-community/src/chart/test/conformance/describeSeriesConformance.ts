@@ -14,7 +14,7 @@ import {
 } from '../utils';
 import {
     type ConformanceCaseBase,
-    type ConformanceTheme,
+    type ConformanceChartOpts,
     type FreshCaseContext,
     sceneSampler,
 } from './conformanceCase';
@@ -25,12 +25,12 @@ import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from '
 function prepare(
     { kind }: SeriesConformanceFixture,
     options: SeriesConformanceFixtureOptions,
-    theme?: ConformanceTheme
+    { theme, animation = false }: ConformanceChartOpts = {}
 ): SeriesConformanceFixtureOptions {
-    if (theme !== undefined) return prepareRealThemeTestOptions({ ...options, theme });
-    return kind === 'gauge'
-        ? prepareTestOptions({ ...(options as AgGaugeOptions) })
-        : prepareTestOptions({ ...(options as AgChartOptions) });
+    // Enterprise runs have no animation mock, so a chart that animates is captured part way through.
+    const copy = { ...options, animation: { ...options.animation, enabled: animation } };
+    if (theme !== undefined) return prepareRealThemeTestOptions({ ...copy, theme });
+    return kind === 'gauge' ? prepareTestOptions(copy as AgGaugeOptions) : prepareTestOptions(copy as AgChartOptions);
 }
 
 /** The `AgCharts` of the package whose modules the series needs: community or enterprise. */
@@ -58,76 +58,88 @@ export function describeSeriesConformance(
     { shared = SHARED_CONFORMANCE_CASES, fresh = FRESH_CONFORMANCE_CASES } = {}
 ) {
     const applies = ({ applies: appliesTo }: ConformanceCaseBase) => appliesTo?.(fixture) ?? true;
+    const sharedCases = shared.filter(applies);
+    const freshTests = fresh.filter(applies).flatMap((testCase) => {
+        const rows = testCase.each?.(fixture);
+        if (rows === undefined) {
+            return [{ name: testCase.name, run: (context: FreshCaseContext) => testCase.run(context) }];
+        }
+        return Object.keys(rows).map((key) => ({
+            name: `${testCase.name}: ${key}`,
+            run: (context: FreshCaseContext) => testCase.run(context, rows[key]),
+        }));
+    });
 
     describe(`${fixture.seriesType} series conformance`, () => {
         setupMockConsole();
 
-        describe('on one shared chart', () => {
-            const canvas = setupSharedMockCanvas();
+        // A describe without tests fails, and the shared chart is not worth creating for none.
+        if (sharedCases.length > 0) {
+            describe('on one shared chart', () => {
+                const canvas = setupSharedMockCanvas();
 
-            let chart: AgChartInstance<any>;
-            let sample: () => SceneGeometrySample;
-            let created: SceneGeometrySample;
+                let chart: AgChartInstance<any>;
+                let created: SceneGeometrySample;
 
-            beforeAll(async () => {
-                chart = createInstance(agCharts, fixture, prepare(fixture, fixture.options));
-                await waitForChartStability(chart);
-                sample = sceneSampler(chart);
-                created = sample();
-            });
-
-            afterAll(() => {
-                chart?.destroy();
-            });
-
-            afterEach(async () => {
-                await waitForChartStability(chart);
-                expectSceneSamplesMatch(sample(), created);
-            });
-
-            for (const testCase of shared.filter(applies)) {
-                it(testCase.name, () =>
-                    testCase.run({
-                        fixture,
-                        chart,
-                        canvas,
-                        driver: createConformanceDriver(chart),
-                        options: () => prepare(fixture, fixture.options),
-                    })
-                );
-            }
-        });
-
-        describe('on charts of their own', () => {
-            const canvas = setupMockCanvas();
-            const charts: AgChartInstance<any>[] = [];
-
-            afterEach(() => {
-                for (const chart of charts.splice(0)) chart.destroy();
-            });
-
-            const context: FreshCaseContext = {
-                fixture,
-                canvas,
-                create: async (options, { theme } = {}) => {
-                    const chart = createInstance(agCharts, fixture, prepare(fixture, options, theme));
-                    charts.push(chart);
+                beforeAll(async () => {
+                    chart = createInstance(agCharts, fixture, prepare(fixture, fixture.options));
                     await waitForChartStability(chart);
-                    return chart;
-                },
-                driver: createConformanceDriver,
-            };
+                    created = sceneSampler(chart)();
+                });
 
-            for (const testCase of fresh.filter(applies)) {
-                const rows = testCase.each?.(fixture);
-                if (rows === undefined) {
-                    it(testCase.name, () => testCase.run(context));
-                } else {
-                    for (const key of Object.keys(rows)) {
-                        it(`${testCase.name}: ${key}`, () => testCase.run(context, rows[key]));
-                    }
+                afterAll(() => {
+                    chart?.destroy();
+                });
+
+                afterEach(async () => {
+                    await waitForChartStability(chart);
+                    // A fresh sampler, so that a node recreated by a change and its undo keeps its key.
+                    expectSceneSamplesMatch(sceneSampler(chart)(), created);
+                });
+
+                for (const testCase of sharedCases) {
+                    it(testCase.name, () =>
+                        testCase.run({
+                            fixture,
+                            chart,
+                            canvas,
+                            driver: createConformanceDriver(chart),
+                            options: () => prepare(fixture, fixture.options),
+                        })
+                    );
                 }
-            }
-        });
+            });
+        }
+
+        if (freshTests.length > 0) {
+            describe('on charts of their own', () => {
+                const canvas = setupMockCanvas();
+                const charts: AgChartInstance<any>[] = [];
+
+                afterEach(() => {
+                    for (const chart of charts.splice(0)) chart.destroy();
+                });
+
+                const context: FreshCaseContext = {
+                    fixture,
+                    canvas,
+                    create: async (options, opts) => {
+                        const chart = createInstance(agCharts, fixture, prepare(fixture, options, opts));
+                        charts.push(chart);
+                        await waitForChartStability(chart);
+                        return chart;
+                    },
+                    update: async (chart, options, opts) => {
+                        await chart.update(prepare(fixture, options, opts) as any);
+                        await waitForChartStability(chart);
+                    },
+                    driver: createConformanceDriver,
+                };
+
+                for (const { name, run } of freshTests) {
+                    it(name, () => run(context));
+                }
+            });
+        }
     });
 }
