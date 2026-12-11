@@ -229,7 +229,7 @@ function withUniqueTotalLabels(options: SeriesConformanceFixtureOptions): Series
                   })),
               }
             : series;
-    return { ...options, series: seriesOf(options).map(relabel) } as SeriesConformanceFixtureOptions;
+    return Object.assign({ ...options }, { series: seriesOf(options).map(relabel) });
 }
 
 type AnimationStep = 'initial' | 'update' | 'remove';
