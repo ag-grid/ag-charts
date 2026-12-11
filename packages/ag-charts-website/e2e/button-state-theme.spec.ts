@@ -201,6 +201,28 @@ test.describe('button state theme params', () => {
         await expect(menuRow).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
         await expect(menu).toHaveScreenshot('focus-shadow-menu-row.png', { animations: 'disabled' });
     });
+
+    test('a focused zoom button shows a two-tone ring that stands out over bars of the accent colour', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('zoom-e2e', 'zoom-buttons-over-bars', 'vanilla');
+        await gotoExample(page, url);
+
+        // Zooming in enables "Reset the zoom". Then a key press, so that moving focus programmatically matches
+        // `:focus-visible` as it does for Tab, and the pointer leaves the button so it is not also hovered.
+        await page.getByTitle('Zoom in').click();
+        const reset = page.getByTitle('Reset the zoom');
+        await expect(reset).toHaveAttribute('aria-disabled', 'false');
+        await page.mouse.move(0, 0);
+        await page.keyboard.press('Tab');
+        await reset.focus();
+
+        // The inner tone is the chrome background, as for a focused series node, not the accent of the outer ring.
+        await expect(reset).toHaveCSS('outline-color', 'rgb(250, 250, 251)');
+        await expect(page.locator(SELECTORS.wrapper)).toHaveScreenshot('focus-ring-zoom-button-over-bars.png', {
+            animations: 'disabled',
+        });
+    });
 });
 
 test.describe('shared toolbar button state', () => {
