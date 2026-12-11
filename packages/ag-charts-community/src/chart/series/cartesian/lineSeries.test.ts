@@ -39,7 +39,6 @@ import {
 } from '../../test/data';
 import * as examples from '../../test/examples';
 import { type MockLineStyler, newFreezableMock } from '../../test/freezableMock';
-import { testLegendItemName } from '../../test/legendItemName';
 import { getSeriesContextNodeData, getSeriesOptions, getSeriesSelectionNodes } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase } from '../../test/utils';
 import {
@@ -2927,21 +2926,6 @@ describe('LineSeries', () => {
             await hoverAction(220, 250)(chart);
             await waitForChartStability(chart);
             await compare();
-        });
-    });
-
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createChart(o)),
-            compare,
-            chartOptions: {
-                data: [{ x: 'Value', s1: 100, s2: 200, s3: 300 }],
-                series: [
-                    { type: 'line', xKey: 'x', yKey: 's1', yName: 'series 1' },
-                    { type: 'line', xKey: 'x', yKey: 's2', yName: 'series 2' },
-                    { type: 'line', xKey: 'x', yKey: 's3', yName: 'series 3' },
-                ],
-            },
         });
     });
 

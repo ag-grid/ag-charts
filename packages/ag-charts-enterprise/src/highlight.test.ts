@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgChartOptions, AgStandaloneChartOptions } from 'ag-charts-community';
+import type { AgChartOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
 import {
+    COMMUNITY_SERIES_FIXTURES,
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
     deproxy,
     getSeriesNodeData,
+    prepareProcessedOptions,
+    prepareTestOptions,
     setupMockCanvas,
     setupMockConsole,
 } from 'ag-charts-community-test';
@@ -17,6 +20,7 @@ import { ukData } from './series/map-test/ukData';
 import { ukRoadData } from './series/map-test/ukRoadData';
 import ukRoadTopology from './series/map-test/ukRoadTopology.json';
 import ukTopology from './series/map-test/ukTopology.json';
+import { ENTERPRISE_SERIES_FIXTURES } from './test/conformance/enterpriseSeriesFixtures';
 import { getSeriesNodeDataContext } from './test/featureAccessors';
 import { getHierarchyRootNode } from './test/seriesAccessors';
 import { createEnterpriseChart } from './test/utils';
@@ -63,15 +67,6 @@ describe('Enterprise highlight defaults', () => {
 
         const fallback = getSeriesNodeData<HighlightNodeDatum>(chartInstance, seriesIndex);
         return fallback[datumIndex] ?? fallback[0];
-    };
-
-    // The first node datum of the series' context that `isPreferred` accepts, else the first datum it holds.
-    const firstNodeDatum = (
-        chartInstance: Chart,
-        isPreferred: (datum: HighlightNodeDatum & { type?: unknown; datum?: unknown }) => boolean
-    ): HighlightNodeDatum | undefined => {
-        const nodeData = getSeriesNodeDataContext<HighlightNodeDatum>(chartInstance)?.nodeData;
-        return nodeData?.find(isPreferred) ?? nodeData?.[0];
     };
 
     const runHighlightSnapshot = async (testCase: HighlightTestCase) => {
@@ -191,52 +186,6 @@ describe('Enterprise highlight defaults', () => {
         { direction: 'E', metricA: 24, metricB: 19 },
         { direction: 'S', metricA: 32, metricB: 27 },
         { direction: 'W', metricA: 26, metricB: 21 },
-    ];
-
-    const heatmapData = [
-        { weekday: 'Mon', period: 'Morning', intensity: 2 },
-        { weekday: 'Mon', period: 'Afternoon', intensity: 4 },
-        { weekday: 'Tue', period: 'Morning', intensity: 5 },
-        { weekday: 'Tue', period: 'Afternoon', intensity: 3 },
-        { weekday: 'Wed', period: 'Morning', intensity: 6 },
-        { weekday: 'Wed', period: 'Afternoon', intensity: 2 },
-    ];
-
-    const waterfallData = [
-        { stage: 'Revenue', value: 250 },
-        { stage: 'COGS', value: -120 },
-        { stage: 'Operating', value: -60 },
-        { stage: 'Other', value: 25 },
-        { stage: 'Net', value: 95 },
-    ];
-
-    const sankeyData = [
-        { from: 'Marketing', to: 'Leads', value: 120 },
-        { from: 'Leads', to: 'Opportunities', value: 80 },
-        { from: 'Opportunities', to: 'Closed', value: 45 },
-        { from: 'Marketing', to: 'Awareness', value: 60 },
-    ];
-
-    const chordData = [
-        { from: 'North', to: 'East', value: 12 },
-        { from: 'East', to: 'South', value: 10 },
-        { from: 'South', to: 'West', value: 14 },
-        { from: 'West', to: 'North', value: 9 },
-        { from: 'North', to: 'South', value: 7 },
-    ];
-
-    const funnelStages = [
-        { stage: 'Visitors', value: 1000 },
-        { stage: 'Signups', value: 600 },
-        { stage: 'Trials', value: 260 },
-        { stage: 'Customers', value: 120 },
-    ];
-
-    const pyramidStages = [
-        { stage: 'Prospects', value: 900 },
-        { stage: 'Qualified', value: 520 },
-        { stage: 'Proposal', value: 270 },
-        { stage: 'Closed', value: 140 },
     ];
 
     const multiSeriesCases: HighlightTestCase[] = [
@@ -604,137 +553,6 @@ describe('Enterprise highlight defaults', () => {
         },
     ];
 
-    const sankeyOptions: AgStandaloneChartOptions = {
-        data: sankeyData,
-        series: [
-            {
-                type: 'sankey',
-                fromKey: 'from',
-                toKey: 'to',
-                sizeKey: 'value',
-                label: { enabled: true },
-                link: { strokeWidth: 1 },
-            },
-        ],
-    };
-
-    const chordOptions: AgStandaloneChartOptions = {
-        data: chordData,
-        series: [
-            {
-                type: 'chord',
-                fromKey: 'from',
-                toKey: 'to',
-                sizeKey: 'value',
-                label: { enabled: true },
-            },
-        ],
-    };
-
-    const pyramidOptions: AgStandaloneChartOptions = {
-        data: pyramidStages,
-        series: [
-            {
-                type: 'pyramid',
-                stageKey: 'stage',
-                valueKey: 'value',
-                label: { enabled: true },
-                stageLabel: { enabled: true },
-            },
-        ],
-    };
-
-    const singleSeriesCases: HighlightTestCase[] = [
-        {
-            name: 'heatmap',
-            options: {
-                data: heatmapData,
-                series: [
-                    {
-                        type: 'heatmap',
-                        xKey: 'weekday',
-                        yKey: 'period',
-                        colorKey: 'intensity',
-                        label: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'waterfall',
-            options: {
-                data: waterfallData,
-                series: [
-                    {
-                        type: 'waterfall',
-                        xKey: 'stage',
-                        yKey: 'value',
-                        item: {
-                            positive: { label: { enabled: true } },
-                            negative: { label: { enabled: true } },
-                            total: { label: { enabled: true } },
-                        },
-                        totals: [{ index: waterfallData.length, axisLabel: 'Net', totalType: 'total' }],
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 3,
-        },
-        {
-            name: 'sankey',
-            options: sankeyOptions,
-            getDatum: (chartInstance) => firstNodeDatum(chartInstance, (datum) => datum.type != null),
-        },
-        {
-            name: 'chord',
-            options: chordOptions,
-            getDatum: (chartInstance) => firstNodeDatum(chartInstance, (datum) => datum.datum != null),
-        },
-        {
-            name: 'funnel',
-            options: {
-                data: funnelStages,
-                series: [
-                    {
-                        type: 'funnel',
-                        stageKey: 'stage',
-                        valueKey: 'value',
-                        label: { enabled: true },
-                        stageLabel: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'cone-funnel',
-            options: {
-                data: funnelStages,
-                series: [
-                    {
-                        type: 'cone-funnel',
-                        stageKey: 'stage',
-                        valueKey: 'value',
-                        label: { enabled: true },
-                        stageLabel: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-        {
-            name: 'pyramid',
-            options: pyramidOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
     it.each([2, 4])('defaults both modes to single on a polar chart with %i series', async (count) => {
         chart = deproxy(
             await createEnterpriseChart({
@@ -759,14 +577,6 @@ describe('Enterprise highlight defaults', () => {
 
     describe('multi series', () => {
         for (const testCase of multiSeriesCases) {
-            it(`${testCase.name} series dims unhighlighted items`, async () => {
-                await runHighlightSnapshot(testCase);
-            });
-        }
-    });
-
-    describe('single series', () => {
-        for (const testCase of singleSeriesCases) {
             it(`${testCase.name} series dims unhighlighted items`, async () => {
                 await runHighlightSnapshot(testCase);
             });
@@ -1237,5 +1047,86 @@ describe('Enterprise highlight defaults', () => {
                 await compare();
             });
         });
+    });
+});
+
+type Bucket = 'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries';
+type Opacities = Partial<Record<Bucket, number>>;
+type HighlightOptions = { highlight?: Partial<Record<Bucket, { opacity?: number }>> };
+
+/**
+ * The resolved default opacity of each highlight bucket, by series type, under the test theme the shared conformance
+ * chart uses. The C4 dimming check reads these options to decide which items a hover dims, so a theme default that
+ * stopped dimming would pass it; this table pins them.
+ */
+const EXPECTED: Record<string, Opacities & { group?: Opacities }> = {
+    area: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    bar: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    bubble: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    histogram: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    line: { unhighlightedItem: 1, unhighlightedSeries: 0.2 },
+    scatter: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    donut: { unhighlightedItem: 0.5, unhighlightedSeries: 0.5 },
+    pie: { unhighlightedItem: 0.5, unhighlightedSeries: 0.5 },
+    'box-plot': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    candlestick: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    chord: { unhighlightedItem: 0.3 },
+    'cone-funnel': { unhighlightedItem: 1 },
+    funnel: { unhighlightedItem: 1 },
+    heatmap: { unhighlightedItem: 1 },
+    hlc: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'map-line': { unhighlightedItem: 0.6, unhighlightedSeries: 0.2 },
+    'map-line-background': {},
+    'map-marker': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'map-shape': { unhighlightedSeries: 0.5 },
+    'map-shape-background': {},
+    nightingale: { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    ohlc: { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    organization: {},
+    pyramid: { unhighlightedItem: 1 },
+    'radar-area': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'radar-line': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'radial-bar': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    'radial-column': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    'range-area': { unhighlightedItem: 1, unhighlightedSeries: 0.3 },
+    'range-bar': { unhighlightedItem: 1, unhighlightedSeries: 0.5 },
+    sankey: { unhighlightedItem: 0.3 },
+    sunburst: { unhighlightedBranch: 0.5 },
+    treemap: { unhighlightedBranch: 0.5, group: {} },
+    waterfall: { unhighlightedItem: 1 },
+};
+
+const FIXTURES = { ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES };
+
+function opacities(highlight: HighlightOptions['highlight']): Opacities {
+    const result: Opacities = {};
+    for (const bucket of ['unhighlightedItem', 'unhighlightedBranch', 'unhighlightedSeries'] as const) {
+        const opacity = highlight?.[bucket]?.opacity;
+        if (opacity != null) result[bucket] = opacity;
+    }
+    return result;
+}
+
+/** A treemap keeps its highlight under `tile`, and the one it applies while a group is hovered under `group`. */
+function seriesOpacities(series: HighlightOptions & { tile?: HighlightOptions; group?: HighlightOptions }) {
+    const result: Opacities & { group?: Opacities } = opacities(series.tile?.highlight ?? series.highlight);
+    if (series.group?.highlight != null) result.group = opacities(series.group.highlight);
+    return result;
+}
+
+describe('Series highlight default opacities', () => {
+    it('pins the resolved unhighlighted opacities the C4 dimming check reads', () => {
+        const actual: Record<string, Opacities & { group?: Opacities }> = {};
+        for (const [type, fixture] of Object.entries(FIXTURES)) {
+            // Gauges take no series options.
+            const options = prepareTestOptions({ ...fixture.options } as Parameters<typeof prepareTestOptions>[0]);
+            const series = (prepareProcessedOptions(options).processedOptions as { series?: HighlightOptions[] })
+                .series;
+            if (series == null || series.length === 0) continue;
+            const [first, ...rest] = series.map(seriesOpacities);
+            for (const other of rest) expect(other, `${type}: every series resolves the same`).toEqual(first);
+            actual[type] = first;
+        }
+        expect(actual).toEqual(EXPECTED);
     });
 });

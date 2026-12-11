@@ -51,7 +51,6 @@ import {
 import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
 import { HARD_GLOW } from '../../test/glowRender';
-import { testLegendItemName } from '../../test/legendItemName';
 import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
 import {
@@ -3682,21 +3681,6 @@ describe('BarSeries', () => {
 
             await hoverAction(135, 330)(chart);
             await compare();
-        });
-    });
-
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createChart(o)),
-            compare,
-            chartOptions: {
-                data: [{ x: 'Value', s1: 100, s2: 200, s3: 300 }],
-                series: [
-                    { type: 'bar', xKey: 'x', yKey: 's1', yName: 'series 1' },
-                    { type: 'bar', xKey: 'x', yKey: 's2', yName: 'series 2' },
-                    { type: 'bar', xKey: 'x', yKey: 's3', yName: 'series 3' },
-                ],
-            },
         });
     });
 

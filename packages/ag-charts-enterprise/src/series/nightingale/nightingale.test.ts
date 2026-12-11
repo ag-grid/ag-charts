@@ -37,7 +37,6 @@ import {
     setupMockConsole,
     spyOnAnimationFrames,
     tapAction,
-    testLegendItemName,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -853,21 +852,6 @@ describe('NightingaleSeries', () => {
                     expect(popCalls()).toMatchSnapshot();
                 });
             });
-        });
-    });
-
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createEnterpriseChart(o)),
-            compare,
-            chartOptions: {
-                data: [{ x: 'Value', s1: 100, s2: 200, s3: 300 }],
-                series: [
-                    { type: 'nightingale', angleKey: 'x', radiusKey: 's1', radiusName: 'series 1' },
-                    { type: 'nightingale', angleKey: 'x', radiusKey: 's2', radiusName: 'series 2' },
-                    { type: 'nightingale', angleKey: 'x', radiusKey: 's3', radiusName: 'series 3' },
-                ],
-            },
         });
     });
 

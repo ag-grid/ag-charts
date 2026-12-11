@@ -15,6 +15,7 @@ import {
     unorderedGeometry,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
+import { INTERACTION_FRESH_CASES, INTERACTION_SHARED_CASES } from './interactionConformanceCases';
 import type {
     ConformanceLegendKind,
     SeriesConformanceFixture,
@@ -337,6 +338,7 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
     CAPABILITIES_MATCH,
     BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    ...INTERACTION_SHARED_CASES,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
@@ -344,4 +346,5 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
+    ...INTERACTION_FRESH_CASES,
 ];
