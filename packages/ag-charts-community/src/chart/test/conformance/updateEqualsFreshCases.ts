@@ -114,9 +114,12 @@ const C10_SERIES_TYPE_CHANGED: FreshConformanceCase<string> = {
 
 const toComparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
 
+const xKeyOf = (options: SeriesConformanceFixtureOptions) =>
+    ((options as AgChartOptions).series?.[0] as { xKey?: string } | undefined)?.xKey;
+
 /** The datums with the lowest x values, or the first ones for categories, so that a window over the end misses them. */
 function lowestXDatums(options: SeriesConformanceFixtureOptions, fraction: number) {
-    const xKey = ((options as AgChartOptions).series?.[0] as { xKey?: string } | undefined)?.xKey;
+    const xKey = xKeyOf(options);
     return mapDatasets(options, (data) => {
         const values = data.map((datum) => toComparable(xKey == null ? undefined : datum[xKey]));
         if (!values.every((value): value is number => typeof value === 'number')) {
@@ -175,7 +178,8 @@ function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, Zoom
             reorders: true,
         };
     }
-    if (!BAND_X_AXIS_TYPES.has(fixture.seriesType)) {
+    // Without an x key, as on a map, no subset of the data is known to fall outside the window.
+    if (!BAND_X_AXIS_TYPES.has(fixture.seriesType) && xKeyOf(fixture.options) != null) {
         rows['to data outside the window'] = {
             data: ({ options }) => lowestXDatums(options, 0.4),
             expectZoom: hasFixedXDomain(fixture.options)
@@ -200,7 +204,11 @@ const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
 /** Needs the zoom module, so it runs only where the enterprise modules are registered. */
 export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap> = {
     name: 'C11 data swapped while zoomed equals a fresh zoomed chart',
-    applies: ({ capabilities }) => capabilities.zoom && ModuleRegistry.hasModule('zoom'),
+    // A background series draws no data values, so no data swap changes it.
+    applies: ({ capabilities, alternativeChanges, options }) =>
+        capabilities.zoom &&
+        ModuleRegistry.hasModule('zoom') &&
+        (alternativeChanges !== 'nothing' || xKeyOf(options) != null),
     each: zoomedDataSwaps,
     run: async ({ fixture, create, update }, { data, expectZoom, reorders }) => {
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
