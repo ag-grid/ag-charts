@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContext, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, type CDPSession, type Page, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { dirname } from 'node:path';
@@ -7,6 +7,7 @@ import { waitForAllChartUpdates } from '../chart-assertions';
 import { CONTEXT_OPTIONS, applyPins } from '../parity/pins';
 import { DEMO_STATES, settle } from '../parity/states';
 import { type BenchSample, type BenchWindow, installObserver } from './observer';
+import { type CpuProfile, libraryTime } from './profile';
 import { SCENARIOS, type Scenario, type Step, prepareScenario } from './scenarios';
 import { installTickCapture } from './ticks';
 
@@ -19,6 +20,8 @@ const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 8);
 const WARMUP = Number(process.env.BENCH_WARMUP ?? 2);
 const FILTER = process.env.BENCH_FILTER ?? '';
 const PIN_CACHE = process.env.BENCH_PIN_CACHE;
+/** Profile mode: each iteration runs under a CPU profile, for chart-library time; its timings are not comparable. */
+const PROFILE = process.env.BENCH_PROFILE === '1';
 
 const VIEWPORT = { width: 1440, height: 900 };
 /** A scenario has ended once every chart is finished and no wrapper attribute changed for this long. */
@@ -51,6 +54,11 @@ interface ResultRow {
     paintedTransitions: number[];
     fontsLoaded: number[];
     warnings: string[];
+    /** `performUpdate` calls from the input to the end point (counting builds only). */
+    updates: number[];
+    /** Profile mode: chart-library and sampled milliseconds from the input to the end point. */
+    libraryMs: number[];
+    sampledMs: number[];
 }
 
 const examples: Record<string, { status: string; data: { version?: string; results: ResultRow[] } }> = {};
@@ -77,6 +85,9 @@ function row(rows: Map<string, ResultRow>, testCase: string, params: Record<stri
             paintedTransitions: [],
             fontsLoaded: [],
             warnings: [],
+            updates: [],
+            libraryMs: [],
+            sampledMs: [],
         };
         rows.set(key, entry);
     }
@@ -96,6 +107,7 @@ function finish(scenario: Scenario, rows: Map<string, ResultRow>) {
 async function newContext(browser: Browser): Promise<BrowserContext> {
     const context = await browser.newContext({ ...CONTEXT_OPTIONS, viewport: VIEWPORT });
     await applyPins(context, PIN_CACHE);
+    if (PROFILE) await context.addInitScript(() => ((window as unknown as BenchWindow).__agBenchProfile = true));
     await context.addInitScript(installObserver);
     await context.addInitScript(installTickCapture);
     return context;
@@ -123,27 +135,109 @@ async function waitQuiet(page: Page) {
     return (await bench(page)).evaluate((b) => b.result());
 }
 
-function record(rows: Map<string, ResultRow>, scenario: Scenario, step: string | undefined, sample: BenchSample) {
-    const testCase = scenario.id;
+interface Profiler {
+    session: CDPSession;
+    next(): Promise<CpuProfile>;
+}
+
+async function startProfiler(page: Page): Promise<Profiler | undefined> {
+    if (!PROFILE) return undefined;
+    const session = await page.context().newCDPSession(page);
+    const finished: CpuProfile[] = [];
+    session.on('Profiler.consoleProfileFinished', (event) => finished.push(event.profile as CpuProfile));
+    await session.send('Profiler.enable');
+    await session.send('Profiler.setSamplingInterval', { interval: 100 });
+    return {
+        session,
+        async next() {
+            await (await bench(page)).evaluate((b) => b.endProfile());
+            for (let i = 0; i < 100 && finished.length === 0; i++) await page.waitForTimeout(50);
+            const profile = finished.shift();
+            if (!profile) throw new Error('no profile arrived after console.profileEnd()');
+            return profile;
+        },
+    };
+}
+
+/** One end point of a sample, as a row's measurements. */
+interface Measured {
+    ms: number;
+    updates: number;
+    libraryMs?: number;
+    sampledMs?: number;
+}
+
+function measure(sample: BenchSample, end: number, updates: number, profile?: CpuProfile): Measured {
+    const inputAt = sample.inputAt!;
+    const measured: Measured = { ms: end - inputAt, updates };
+    if (profile && sample.profileStart) {
+        Object.assign(measured, libraryTime(profile, sample.profileStart, inputAt, end));
+    }
+    return measured;
+}
+
+function endpointsOf(scenario: Scenario, sample: BenchSample, profile?: CpuProfile): [string, Measured][] {
     const { inputAt, paintedAt, finishedAt } = sample;
     if (inputAt == null || paintedAt == null || finishedAt == null) {
-        throw new Error(`${testCase} ${step ?? ''}: incomplete sample ${JSON.stringify(sample)}`);
+        throw new Error(`${scenario.id}: incomplete sample ${JSON.stringify(sample)}`);
     }
-    const base: Record<string, string> = step == null ? {} : { step };
     // With chart animation off (trading-terminal) the two end points are the same instant: one row.
-    const endpoints = scenario.animated
-        ? ([
-              ['painted', paintedAt],
-              ['finished', finishedAt],
-          ] as const)
-        : ([['settled', finishedAt]] as const);
-    for (const [endpoint, end] of endpoints) {
-        const entry = row(rows, testCase, { ...base, endpoint });
-        entry.timings.push(end - inputAt);
+    return scenario.animated
+        ? [
+              ['painted', measure(sample, paintedAt, sample.updatesToPainted, profile)],
+              ['finished', measure(sample, finishedAt, sample.updatesToFinished, profile)],
+          ]
+        : [['settled', measure(sample, finishedAt, sample.updatesToFinished, profile)]];
+}
+
+function push(entry: ResultRow, measured: Measured) {
+    entry.timings.push(measured.ms);
+    entry.updates.push(measured.updates);
+    if (measured.libraryMs != null) entry.libraryMs.push(measured.libraryMs);
+    if (measured.sampledMs != null) entry.sampledMs.push(measured.sampledMs);
+}
+
+function record(
+    rows: Map<string, ResultRow>,
+    scenario: Scenario,
+    step: string | undefined,
+    sample: BenchSample,
+    profile?: CpuProfile
+): [string, Measured][] {
+    const endpoints = endpointsOf(scenario, sample, profile);
+    for (const [endpoint, measured] of endpoints) {
+        const entry = row(rows, scenario.id, step == null ? { endpoint } : { step, endpoint });
+        push(entry, measured);
         entry.renderDeltas.push(sample.renderDeltas);
         entry.chartCounts.push(sample.charts);
         entry.paintedTransitions.push(sample.paintedTransitions);
         entry.fontsLoaded.push(sample.fontsLoaded);
+    }
+    return endpoints;
+}
+
+/** The `step=pooled` row: one iteration's steps summed, per end point, so the toggle's directions gate as one. */
+function recordPooled(
+    rows: Map<string, ResultRow>,
+    scenario: Scenario,
+    iteration: [string, Measured][][],
+    samples: BenchSample[]
+) {
+    if (iteration.length < 2) return;
+    for (const [index, [endpoint]] of iteration[0].entries()) {
+        const sum = (pick: (m: Measured) => number | undefined) =>
+            iteration.reduce((total, endpoints) => total + (pick(endpoints[index][1]) ?? 0), 0);
+        const entry = row(rows, scenario.id, { step: 'pooled', endpoint });
+        push(entry, {
+            ms: sum((m) => m.ms),
+            updates: sum((m) => m.updates),
+            libraryMs: PROFILE ? sum((m) => m.libraryMs) : undefined,
+            sampledMs: PROFILE ? sum((m) => m.sampledMs) : undefined,
+        });
+        entry.renderDeltas.push(samples.flatMap((sample) => sample.renderDeltas));
+        entry.chartCounts.push(samples.reduce((total, sample) => total + sample.charts, 0));
+        entry.paintedTransitions.push(samples.reduce((total, sample) => total + sample.paintedTransitions, 0));
+        entry.fontsLoaded.push(Math.min(...samples.map((sample) => sample.fontsLoaded)));
     }
 }
 
@@ -159,10 +253,12 @@ async function runLoad(browser: Browser, scenario: Scenario, rows: Map<string, R
             const page = await context.newPage();
             const warnings: string[] = [];
             collectWarnings(page, warnings);
+            const profiler = await startProfiler(page);
             await page.goto(url);
             await DEMO_STATES[scenario.demo].ready(page);
             const sample = await waitQuiet(page);
-            if (i >= WARMUP) record(rows, scenario, undefined, sample);
+            const profile = await profiler?.next();
+            if (i >= WARMUP) record(rows, scenario, undefined, sample, profile);
             for (const entry of rows.values()) entry.warnings.push(...warnings);
         } finally {
             await context.close();
@@ -170,12 +266,13 @@ async function runLoad(browser: Browser, scenario: Scenario, rows: Map<string, R
     }
 }
 
-async function runStep(page: Page, step: Step) {
+async function runStep(page: Page, step: Step, profiler?: Profiler) {
     await step.prepare?.(page);
     // A step fired in-page arms the timer itself, in the same task as its input.
     if (!step.armsItself) await (await bench(page)).evaluate((b, min) => b.arm(min, 'input'), step.minCharts);
     await step.act(page);
-    return waitQuiet(page);
+    const sample = await waitQuiet(page);
+    return { sample, profile: await profiler?.next() };
 }
 
 async function runSteps(browser: Browser, scenario: Scenario, rows: Map<string, ResultRow>) {
@@ -190,11 +287,17 @@ async function runSteps(browser: Browser, scenario: Scenario, rows: Map<string, 
         await settle(page);
         await prepareScenario(page, scenario);
         await settle(page);
+        const profiler = await startProfiler(page);
         for (let i = 0; i < WARMUP + ITERATIONS; i++) {
+            const iteration: [string, Measured][][] = [];
+            const samples: BenchSample[] = [];
             for (const step of scenario.steps ?? []) {
-                const sample = await runStep(page, step);
-                if (i >= WARMUP) record(rows, scenario, step.name, sample);
+                const { sample, profile } = await runStep(page, step, profiler);
+                if (i < WARMUP) continue;
+                iteration.push(record(rows, scenario, step.name, sample, profile));
+                samples.push(sample);
             }
+            if (i >= WARMUP) recordPooled(rows, scenario, iteration, samples);
         }
         for (const entry of rows.values()) entry.warnings.push(...warnings);
     } finally {
@@ -229,7 +332,15 @@ test.afterAll(() => {
     writeFileSync(
         OUT,
         JSON.stringify(
-            { side: SIDE, url: URL_ROOT, iterations: ITERATIONS, warmup: WARMUP, load: loadSamples, examples },
+            {
+                side: SIDE,
+                url: URL_ROOT,
+                iterations: ITERATIONS,
+                warmup: WARMUP,
+                profile: PROFILE,
+                load: loadSamples,
+                examples,
+            },
             null,
             2
         ) + '\n'

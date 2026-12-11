@@ -4,7 +4,7 @@
 // showcase benchmark (see README.md beside this file).
 //
 //   node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs \
-//       --side base=npm:15.0.0 --side head=local [--demo trading-terminal --demo web-analytics] [--out <dir>]
+//       --side base=npm:15.0.0 --side head=local [--demo trading-terminal --demo web-analytics --demo procurement] [--out <dir>]
 //
 // A side is `npm:<version>` (the published packages) or `local` (the tarballs `nx pack <pkg>
 // --configuration production` leaves in dist/packages, as tools/benchmark/swap-local-lib.sh uses;
@@ -59,7 +59,7 @@ function readArgs(argv) {
         else throw new Error(`unknown argument ${flag}`);
     }
     if (args.sides.length === 0) throw new Error('name at least one --side');
-    if (args.demos.length === 0) args.demos = ['trading-terminal', 'web-analytics'];
+    if (args.demos.length === 0) args.demos = ['trading-terminal', 'web-analytics', 'procurement'];
     return args;
 }
 
@@ -227,7 +227,10 @@ for (const demo of args.demos) {
 // Each side is served from its own root (e2e/parity/serve-dist.mjs needs an index.html there), with
 // every demo at <root>/<demo>/dist/.
 for (const side of args.sides) {
-    const links = args.demos.map((demo) => `<li><a href="./${demo}/dist/?deterministic=1">${demo}</a></li>`);
+    const built = readdirSync(join(args.out, side.name)).filter((demo) =>
+        existsSync(join(args.out, side.name, demo, 'dist'))
+    );
+    const links = built.map((demo) => `<li><a href="./${demo}/dist/?deterministic=1">${demo}</a></li>`);
     writeFileSync(join(args.out, side.name, 'index.html'), `<!doctype html>\n<ul>${links.join('')}</ul>\n`);
 }
 

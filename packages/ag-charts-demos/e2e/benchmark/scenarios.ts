@@ -36,6 +36,8 @@ export interface Scenario {
     steps?: Step[];
     /** Left out of a run unless BENCH_FILTER names it. */
     optIn?: boolean;
+    /** Untimed setup on the settled page before the first iteration, such as opening a tab. */
+    prepare?: (page: Page) => Promise<void>;
 }
 
 /** A parity state's driver, by demo and state name. */
@@ -71,6 +73,53 @@ async function pickDateRange(page: Page, label: string) {
     await expect(rangeSelect(page)).toContainText(label);
     await waitForAllChartUpdates(page);
 }
+
+/** Pick one option of a Radix toggle group (procurement's `ToggleGroup`, seeds/procurement/react/src/ui.tsx). */
+async function pickToggle(page: Page, group: string, option: string) {
+    const item = page
+        .getByRole('radiogroup', { name: group, exact: true })
+        .getByRole('radio', { name: option, exact: true });
+    await item.click();
+    await expect(item).toHaveAttribute('aria-checked', 'true');
+    await waitForAllChartUpdates(page);
+}
+
+/** The first supplier's selector in the scorecard grid; pressing it again clears the selection. */
+async function toggleSupplier(page: Page, pressed: boolean) {
+    const button = page.locator('.ag-row .pc-supplier-main').first();
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', String(pressed));
+    await waitForAllChartUpdates(page);
+}
+
+/** procurement charts per tab at 1440×900 (My suppliers includes the scorecard's grid sparklines). */
+const PC_CHARTS = { orders: 3, suppliers: 13, spend: 6 } as const;
+
+/**
+ * A procurement toggle as one scenario: both directions as steps, so the pooled row covers the
+ * toggle. `charts` is the count after each direction.
+ */
+function procurementToggle(
+    id: string,
+    tab: string | undefined,
+    group: string,
+    [first, second]: [string, string],
+    charts: [number, number]
+): Scenario {
+    return {
+        demo: 'procurement',
+        id,
+        kind: 'steps',
+        animated: true,
+        prepare: tab == null ? undefined : (page) => openTab(page, tab),
+        steps: [
+            { name: `to-${slug(second)}`, minCharts: charts[1], act: (page) => pickToggle(page, group, second) },
+            { name: `to-${slug(first)}`, minCharts: charts[0], act: (page) => pickToggle(page, group, first) },
+        ],
+    };
+}
+
+const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** trading-terminal at 1440×900: 6 charts outside the grid and 30 sparklines in grid cells. */
 const TT_CHARTS = 36;
@@ -131,6 +180,64 @@ export const SCENARIOS: Scenario[] = [
             { name: 'to-2h', minCharts: TT_CHARTS, act: (page) => selectRange(page, '2H') },
         ],
     },
+    { demo: 'procurement', id: 'cold-load', kind: 'load', animated: true, minCharts: PC_CHARTS.orders },
+    {
+        demo: 'procurement',
+        id: 'tab-switch',
+        kind: 'steps',
+        animated: true,
+        steps: [
+            { name: 'to-suppliers', minCharts: PC_CHARTS.suppliers, act: parityDriver('procurement', 'my-suppliers') },
+            { name: 'to-spend', minCharts: PC_CHARTS.spend, act: parityDriver('procurement', 'my-spend') },
+            { name: 'to-orders', minCharts: PC_CHARTS.orders, act: (page) => openTab(page, 'My orders') },
+        ],
+    },
+    procurementToggle(
+        'schedule-view',
+        undefined,
+        'View as: arrival schedule',
+        ['Range bar', 'Table'],
+        [PC_CHARTS.orders, PC_CHARTS.orders - 1]
+    ),
+    procurementToggle(
+        'trend-metric',
+        'My suppliers',
+        'Trend metric',
+        ['Price', 'On time'],
+        [PC_CHARTS.suppliers, PC_CHARTS.suppliers]
+    ),
+    procurementToggle(
+        'spend-split',
+        'My spend',
+        'Split by',
+        ['Material', 'Supplier'],
+        [PC_CHARTS.spend, PC_CHARTS.spend]
+    ),
+    procurementToggle(
+        'breakdown-view',
+        'My spend',
+        'View as: breakdown',
+        ['Sunburst', 'Grouped table'],
+        [PC_CHARTS.spend, PC_CHARTS.spend - 1]
+    ),
+    procurementToggle(
+        'concentration-view',
+        'My spend',
+        'View as: concentration',
+        ['Heatmap', 'Stacked bar'],
+        [PC_CHARTS.spend, PC_CHARTS.spend]
+    ),
+    {
+        demo: 'procurement',
+        id: 'supplier-select',
+        kind: 'steps',
+        animated: true,
+        prepare: (page) => openTab(page, 'My suppliers'),
+        steps: [
+            { name: 'select', minCharts: PC_CHARTS.suppliers, act: (page) => toggleSupplier(page, true) },
+            { name: 'clear', minCharts: PC_CHARTS.suppliers, act: (page) => toggleSupplier(page, false) },
+        ],
+    },
     {
         // Feasibility check: one stream tick, stepped from the harness (ticks.ts), to all charts settled.
         demo: 'trading-terminal',
@@ -157,6 +264,7 @@ export const SCENARIOS: Scenario[] = [
 
 /** Untimed setup before a `steps` scenario's first iteration. */
 export async function prepareScenario(page: Page, scenario: Scenario) {
+    await scenario.prepare?.(page);
     if (scenario.id === 'date-range') {
         // The page opens on 30 days; the steps alternate between 7 and 90.
         await openDateRange(page);

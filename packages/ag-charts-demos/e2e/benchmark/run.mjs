@@ -1,17 +1,8 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
-// Runs the showcase benchmark: serves two sides built by build-sides.mjs, runs benchmark.spec.ts
-// over each side `--runs` times, interleaved and alternating which side goes first, then feeds the
-// reports to tools/benchmark/compare-browser-results.js and summarise.mjs.
-//
-//   node packages/ag-charts-demos/e2e/benchmark/run.mjs --base <side-root> --compare <side-root> \
-//       --label <name> [--runs 3] [--iterations 8] [--warmup 2] [--ports 4811,4812] [--filter <text>]
-//
-// A side root is `<build-sides --out>/<side>`. For an A/A run, pass the same root twice. Results go
-// to `<repo>/dist/demo-benchmark/results/<label>/`. The 1-minute load average is recorded before
-// and after every pass; other work on the machine shows up there.
+// Runs the showcase benchmark over two sides, interleaved; options and contention reruns: README.md.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,9 +13,13 @@ const DEMOS_ROOT = resolve(HERE, '../..');
 const REPO_ROOT = resolve(DEMOS_ROOT, '../..');
 
 function readArgs(argv) {
-    const args = { runs: 3, iterations: 8, warmup: 2, ports: [4811, 4812], filter: '' };
+    const args = { runs: 3, iterations: 8, warmup: 2, ports: [4811, 4812], filter: '', maxLoad: 8, profile: false };
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
+        if (flag === '--profile' || flag === '--no-frame-check') {
+            args[flag === '--profile' ? 'profile' : 'noFrameCheck'] = true;
+            continue;
+        }
         const value = argv[++i];
         if (value == null) throw new Error(`${flag} needs a value`);
         if (flag === '--base') args.base = resolve(value);
@@ -35,6 +30,8 @@ function readArgs(argv) {
         else if (flag === '--warmup') args.warmup = Number(value);
         else if (flag === '--ports') args.ports = value.split(',').map(Number);
         else if (flag === '--filter') args.filter = value;
+        else if (flag === '--max-load') args.maxLoad = Number(value);
+        else if (flag === '--floor') args.floor = resolve(value);
         else throw new Error(`unknown argument ${flag}`);
     }
     if (!args.base || !args.compare || !args.label) throw new Error('--base, --compare and --label are required');
@@ -73,6 +70,33 @@ async function serve(dir, port) {
 
 const load1 = () => Math.round(loadavg()[0] * 100) / 100;
 
+async function waitForQuiet(maxLoad) {
+    const deadline = Date.now() + 10 * 60_000;
+    while (load1() > maxLoad && Date.now() < deadline) {
+        console.log(`   load ${load1()} > ${maxLoad}; waiting`);
+        await new Promise((r) => setTimeout(r, 15_000));
+    }
+    return load1() <= maxLoad;
+}
+
+/**
+ * Why a pass looks contended, or null. Load alone misses short bursts, so the pass's own evidence
+ * counts too: web-analytics animates by the clock, and its cold-load render total falls with the
+ * frame rate (about 1160 at full rate on the reference Mac; about half under heavy load).
+ */
+function contention(report, before, after, maxLoad, frameCheck) {
+    if (before > maxLoad || after > maxLoad * 1.5) return `load ${before} -> ${after}`;
+    if (!frameCheck) return null;
+    const rows = JSON.parse(readFileSync(report, 'utf8')).examples['showcase-web-analytics']?.data.results ?? [];
+    const coldLoad = rows.find((row) => row.testCase === 'cold-load' && row.params.endpoint === 'painted');
+    if (coldLoad && coldLoad.renderDeltas.length > 0) {
+        const totals = coldLoad.renderDeltas.map((deltas) => deltas.reduce((s, v) => s + v, 0)).sort((a, b) => a - b);
+        const median = totals[Math.floor(totals.length / 2)];
+        if (median < 1000) return `web-analytics cold-load render total ${median} < 1000 (frame rate fell)`;
+    }
+    return null;
+}
+
 const args = readArgs(process.argv.slice(2));
 const outDir = join(REPO_ROOT, 'dist/demo-benchmark/results', args.label);
 mkdirSync(outDir, { recursive: true });
@@ -101,33 +125,42 @@ try {
         const order = run % 2 === 1 ? sides : [...sides].reverse();
         for (const side of order) {
             const out = join(outDir, `${side.name}-run${run}.json`);
-            const before = load1();
-            const passStarted = Date.now();
-            console.log(`== run ${run} ${side.name} (${side.root}) load ${before}`);
-            const result = spawnSync('npx', ['playwright', 'test', '-c', 'e2e/benchmark/playwright.config.ts'], {
-                cwd: DEMOS_ROOT,
-                stdio: 'inherit',
-                env: {
-                    ...process.env,
-                    BENCH_URL: `http://localhost:${side.port}`,
-                    BENCH_OUT: out,
-                    BENCH_SIDE: side.name,
-                    BENCH_ITERATIONS: String(args.iterations),
-                    BENCH_WARMUP: String(args.warmup),
-                    BENCH_FILTER: args.filter,
-                    BENCH_PIN_CACHE: join(REPO_ROOT, 'dist/demo-benchmark/pins'),
-                },
-            });
-            const pass = {
-                run,
-                side: side.name,
-                load1Before: before,
-                load1After: load1(),
-                ms: Date.now() - passStarted,
-            };
-            passes.push(pass);
-            console.log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
-            if (result.status !== 0) throw new Error(`run ${run} ${side.name} failed`);
+            for (let attempt = 1; ; attempt++) {
+                const quiet = await waitForQuiet(args.maxLoad);
+                const before = load1();
+                const passStarted = Date.now();
+                console.log(`== run ${run} ${side.name} (${side.root}) load ${before}${quiet ? '' : ' (never fell)'}`);
+                const result = spawnSync('npx', ['playwright', 'test', '-c', 'e2e/benchmark/playwright.config.ts'], {
+                    cwd: DEMOS_ROOT,
+                    stdio: 'inherit',
+                    env: {
+                        ...process.env,
+                        BENCH_URL: `http://localhost:${side.port}`,
+                        BENCH_OUT: out,
+                        BENCH_SIDE: side.name,
+                        BENCH_ITERATIONS: String(args.iterations),
+                        BENCH_WARMUP: String(args.warmup),
+                        BENCH_FILTER: args.filter,
+                        BENCH_PIN_CACHE: join(REPO_ROOT, 'dist/demo-benchmark/pins'),
+                        BENCH_PROFILE: args.profile ? '1' : '',
+                    },
+                });
+                const pass = {
+                    run,
+                    side: side.name,
+                    attempt,
+                    load1Before: before,
+                    load1After: load1(),
+                    ms: Date.now() - passStarted,
+                };
+                passes.push(pass);
+                console.log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
+                if (result.status !== 0) throw new Error(`run ${run} ${side.name} failed`);
+                pass.contended = contention(out, before, pass.load1After, args.maxLoad, !args.noFrameCheck);
+                if (pass.contended == null || attempt === 3) break;
+                console.log(`   contended (${pass.contended}); rerunning`);
+                renameSync(out, join(outDir, `contended-${side.name}-run${run}-${attempt}.json`));
+            }
             side.reports.push(out);
         }
     }
@@ -153,5 +186,7 @@ for (const format of ['table', 'json']) {
     const result = spawnSync(process.execPath, [...compareArgs, '--format', format], { encoding: 'utf8' });
     writeFileSync(join(outDir, `compare.${format === 'json' ? 'json' : 'log'}`), result.stdout + result.stderr);
 }
-spawnSync(process.execPath, [join(HERE, 'summarise.mjs'), outDir], { stdio: 'inherit' });
+spawnSync(process.execPath, [join(HERE, 'summarise.mjs'), outDir, ...(args.floor ? ['--floor', args.floor] : [])], {
+    stdio: 'inherit',
+});
 console.log(`total ${(totalMs / 60000).toFixed(1)} min; results in ${outDir}`);

@@ -74,16 +74,38 @@ when, after the input, every chart (at least the scenario's expected count) is:
 The input time is the first `pointerdown` or `keydown` after the step is armed, or 0 (navigation
 start) for a cold load. Each end point is the _last_ time its condition turned true before the page
 went quiet (finished, and no wrapper attribute changed for 500 ms); the number of times "painted"
-turned true is kept as `paintedTransitions`. No tracing or CDP profiling runs.
+turned true is kept as `paintedTransitions`. No tracing or CDP profiling runs, outside profile mode.
 
-Scenarios (`scenarios.ts`): cold load of both demos (fresh context per iteration); web-analytics
+Scenarios (`scenarios.ts`): cold load of every demo (fresh context per iteration); web-analytics
 tab switch (Overview → Audience → Behavior → Overview) and date range (7 ↔ 90 days);
-trading-terminal instrument selection (ACME ↔ NOVA) and range button (2H ↔ 1H).
+trading-terminal instrument selection (ACME ↔ NOVA) and range button (2H ↔ 1H); procurement tab
+switch (orders → suppliers → spend → orders), its five view toggles and supplier select ↔ clear.
+A scenario with more than one step also gets a `step=pooled` row: each iteration's steps summed,
+so a toggle's two directions gate as one row. trading-terminal `stream-tick` (one stepped 500 ms
+stream tick, `ticks.ts`) is opt-in: name it with `--filter stream-tick`.
 
 Each result row also carries, beside the fields the comparator reads: `renderDeltas` (scene renders
 per chart for each sample), `chartCounts`, `paintedTransitions`, `fontsLoaded` and `warnings`
 (console warnings and errors of the scenario, licence banners excluded). `summarise.mjs` marks a
 scenario non-comparable when an `Unknown option` warning appears on one side only.
+
+## Gate, contention and sensitivity
+
+- **Gate.** `run.mjs --floor <a-a-results-dir>` (or `summarise.mjs <dir> --floor <a-a-dir>`) gates
+  each row on a stored same-build run: the change must exceed max(2 × its larger cross-run CV,
+  1.5 × its A/A change) and 1.5 × its A/A change in ms (at least 1 ms).
+- **Contention.** Before each pass `run.mjs` waits for the 1-minute load to fall to `--max-load`
+  (default 8). A pass is rerun (up to twice) when the load was over that, or when web-analytics'
+  cold-load render total fell under 1000 (it animates by the clock, so the total tracks the frame
+  rate). The contended report is kept as `contended-<side>-run<n>-<attempt>.json`.
+- **Sensitivity.** `inject-slowdown.mjs --from <side> --to <side> --spin-ms <D>` copies a side and
+  adds a D ms busy-wait to every `Chart.performUpdate()`, counting the calls; the rows' `updates`
+  then give the injected library time. Compare a `--spin-ms 0` copy (the counting control) with
+  slower ones.
+- **Library time.** `run.mjs --profile` runs each iteration under a V8 CPU profile opened in-page
+  (`console.profile()` at the input) and records the chart-library milliseconds to each end point
+  (`profile.ts`: samples whose innermost scripted frame is the charts chunk). Profiled timings are
+  inflated; use the library share, not the times.
 
 ## Known limits
 

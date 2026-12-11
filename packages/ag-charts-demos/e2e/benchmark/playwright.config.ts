@@ -10,5 +10,7 @@ export default defineConfig({
     workers: 1,
     retries: 0,
     reporter: [['line']],
+    // A driver that cannot find its control fails the pass rather than waiting for the test timeout.
+    use: { actionTimeout: 15_000 },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });

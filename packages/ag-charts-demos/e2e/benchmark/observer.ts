@@ -26,7 +26,13 @@ export interface BenchWindow {
         arm(minCharts: number, mode: 'load' | 'input' | 'now'): void;
         quietFor(ms: number): boolean;
         result(): BenchSample;
+        /** Ends the profile window opened by `arm()` when `__agBenchProfile` is set. */
+        endProfile(): void;
     };
+    /** `performUpdate` calls so far; only builds from inject-slowdown.mjs count them. */
+    __agBenchUpdates?: number;
+    /** Set by the harness's profile mode: `arm()` opens a `console.profile()` window. */
+    __agBenchProfile?: boolean;
 }
 
 export interface BenchSample {
@@ -43,6 +49,11 @@ export interface BenchSample {
     paintedTransitions: number;
     /** Font faces loaded in the document; 0 on web-analytics means the pinned fonts did not load. */
     fontsLoaded: number;
+    /** `performUpdate` calls from `arm()` to each end point; 0 unless the build counts them. */
+    updatesToPainted: number;
+    updatesToFinished: number;
+    /** `performance.now()` just before and after `console.profile()`, when profiling. */
+    profileStart: [number, number] | null;
 }
 
 export function installObserver() {
@@ -61,7 +72,12 @@ export function installObserver() {
         paintedTransitions: 0,
         lastChangeAt: 0,
         before: new WeakMap<Element, number>(),
+        updatesAtArm: 0,
+        updatesToPainted: 0,
+        updatesToFinished: 0,
+        profileStart: null as [number, number] | null,
     };
+    const updates = () => (window as unknown as BenchWindow).__agBenchUpdates ?? 0;
 
     const renders = (el: Element) => Number(el.getAttribute('data-scene-renders') ?? 'NaN');
     /** The render count, or 0 before the chart has written one. */
@@ -91,10 +107,14 @@ export function installObserver() {
         }
         if (painted && !state.painted) {
             state.paintedAt = now;
+            state.updatesToPainted = updates() - state.updatesAtArm;
             state.firstPaintedAt ??= now;
             state.paintedTransitions++;
         }
-        if (finished && !state.finished) state.finishedAt = now;
+        if (finished && !state.finished) {
+            state.finishedAt = now;
+            state.updatesToFinished = updates() - state.updatesAtArm;
+        }
         state.painted = painted;
         state.finished = finished;
     }
@@ -147,6 +167,13 @@ export function installObserver() {
             state.paintedTransitions = 0;
             state.lastChangeAt = performance.now();
             state.before = new WeakMap();
+            state.updatesAtArm = updates();
+            state.updatesToPainted = state.updatesToFinished = 0;
+            if ((window as unknown as BenchWindow).__agBenchProfile) {
+                const before = performance.now();
+                console.profile('agbench');
+                state.profileStart = [before, performance.now()];
+            }
             for (const el of document.querySelectorAll(SELECTOR)) state.before.set(el, rendersOrZero(el));
             evaluate();
         },
@@ -165,7 +192,13 @@ export function installObserver() {
                 renderDeltas: wrappers.map((el) => rendersOrZero(el) - (state.before.get(el) ?? 0)),
                 paintedTransitions: state.paintedTransitions,
                 fontsLoaded: [...document.fonts].filter((face) => face.status === 'loaded').length,
+                updatesToPainted: state.updatesToPainted,
+                updatesToFinished: state.updatesToFinished,
+                profileStart: state.profileStart,
             };
+        },
+        endProfile() {
+            if (state.profileStart != null) console.profileEnd('agbench');
         },
     };
 }
