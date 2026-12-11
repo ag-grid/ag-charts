@@ -96,7 +96,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         options: examples.SIMPLE_SCATTER_CHART_EXAMPLE,
         labels: enableLabels(examples.SIMPLE_SCATTER_CHART_EXAMPLE, ['label'], { labelKey: 'team' }),
         imageSnapshotDefaults: PATTERN_SNAPSHOT_DEFAULTS,
-        capabilities: { ...CARTESIAN, animation: false },
+        capabilities: CARTESIAN,
     }),
     donut: defineSeriesFixture({
         kind: 'chart',
