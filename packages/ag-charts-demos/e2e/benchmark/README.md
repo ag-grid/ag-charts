@@ -95,7 +95,8 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
   each row on a stored same-build run: the change must exceed max(2 × its larger cross-run CV,
   1.5 × its A/A change) and 1.5 × its A/A change in ms (at least 1 ms).
 - **Contention.** Before each pass `run.mjs` waits for the 1-minute load to fall to `--max-load`
-  (default 8). A pass is rerun (up to twice) when the load was over that, or when web-analytics'
+  (default 8). A pass is rerun (up to twice) when any load sample in it (before, after, or around
+  any scenario) was over that, or when web-analytics'
   cold-load render total fell under 1000 (it animates by the clock, so the total tracks the frame
   rate). The contended report is kept as `contended-<side>-run<n>-<attempt>.json`.
 - **Sensitivity.** `inject-slowdown.mjs --from <side> --to <side> --spin-ms <D>` copies a side and

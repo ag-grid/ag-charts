@@ -88,7 +88,7 @@ function contention(report, before, after, maxLoad, frameCheck) {
     const parsed = JSON.parse(readFileSync(report, 'utf8'));
     // Each scenario's own before/after sample catches a burst inside a long pass.
     const peak = Math.max(before, after, ...parsed.load.flatMap((sample) => [sample.before[0], sample.after[0]]));
-    if (before > maxLoad || peak > maxLoad * 1.5) return `load ${before} -> ${after}, peak ${peak.toFixed(2)}`;
+    if (peak > maxLoad) return `load ${before} -> ${after}, peak ${peak.toFixed(2)}`;
     if (!frameCheck) return null;
     const rows = parsed.examples['showcase-web-analytics']?.data.results ?? [];
     const coldLoad = rows.find((row) => row.testCase === 'cold-load' && row.params.endpoint === 'painted');
