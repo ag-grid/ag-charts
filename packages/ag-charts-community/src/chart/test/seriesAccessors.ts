@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 
-import { Group, type Node } from 'ag-charts-core';
+import { BBox, Group, type Node, Transformable } from 'ag-charts-core';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { SeriesNodeDataContext, UnknownSeries } from '../series/series';
@@ -153,6 +153,33 @@ export async function countContentLayerRepaintsDuring(
 /** The datum the chart currently highlights, if any. */
 export function getActiveHighlight(chartOrProxy: ChartOrProxy<any>): HighlightNodeDatum | undefined {
     return deproxy(chartOrProxy).ctx.highlightManager.getActiveHighlight();
+}
+
+/**
+ * Where a pointer would hover or click the datum the keyboard focuses: its mid point, or, for a series whose datums
+ * have none, the centre of the box the series gives its focus indicator. In canvas coordinates.
+ */
+export function getFocusedDatumCanvasPoint(chartOrProxy: ChartOrProxy<any>): [number, number] {
+    const chart = deproxy(chartOrProxy);
+    const datum = chart.ctx.highlightManager.getActiveHighlight();
+    const series = chart.series.find(({ id }) => id === datum?.series.id);
+    expect(datum, 'focused datum').toBeDefined();
+    expect(series, 'focused series').toBeDefined();
+    const midPoint = datum!.midPoint ?? datum!.series.datumMidPoint?.(datum!);
+    if (midPoint != null) {
+        const { canvasX, canvasY } = Transformable.toCanvasPoint(series!.contentGroup, midPoint.x, midPoint.y);
+        return [canvasX, canvasY];
+    }
+    const { seriesIndex, datumIndex } = getSeriesAreaFocus(chart);
+    const bounds = series!.pickFocus({
+        datumIndex,
+        datumIndexDelta: 0,
+        otherIndex: seriesIndex,
+        otherIndexDelta: 0,
+    })?.bounds;
+    expect(bounds, 'focus indicator box').toBeInstanceOf(BBox);
+    const { x, y, width, height } = bounds as BBox;
+    return [x + width / 2, y + height / 2];
 }
 
 /** The scene selections of a series that tests read the drawn nodes through. */
