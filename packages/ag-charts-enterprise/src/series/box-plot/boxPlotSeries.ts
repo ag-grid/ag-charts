@@ -17,7 +17,6 @@ import type {
     Normalised,
     NormalisedBoxPlotSeriesOwnOptions,
     NormalisedLineDash,
-    PlainObject,
     RequireOptional,
     Selection,
     Text,
@@ -26,7 +25,6 @@ import {
     ChartAxisDirection,
     deepClone,
     isNumericValue,
-    mergeDefaults,
     readDatumKey,
     toNumber,
     upsertNodeDatum,
@@ -810,15 +808,13 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         ignoreStylerCallback: boolean,
         highlightState: _ModuleSupport.HighlightState | undefined,
         selectionState: _ModuleSupport.SelectionState | undefined,
-        candidateState: _ModuleSupport.SelectionState | undefined,
-        dependents?: PlainObject
+        candidateState: _ModuleSupport.SelectionState | undefined
     ) {
         return this.styleView.seriesStyle(
             highlightState ?? HighlightState.None,
             selectionState,
             candidateState,
-            !ignoreStylerCallback,
-            dependents
+            !ignoreStylerCallback
         );
     }
 
@@ -833,51 +829,23 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         const { itemStyler } = this.options;
 
         if (itemStyler == null || datumIndex == null) {
-            if (datumIndex !== undefined && highlightState !== undefined) {
-                return styleView.get(highlightState, selectionState, candidateState);
-            }
-            return styleView.finish(
-                this.layerUnknownState(datumIndex, isHighlight, highlightState, selectionState, candidateState)
-            );
+            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        const layered =
-            highlightState === undefined
-                ? this.layerUnknownState(datumIndex, isHighlight, highlightState, selectionState, candidateState)
-                : styleView.layered(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         const item = styleView.itemOverrides(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
             () => this.makeItemStylerParams(datumIndex, isHighlight, layered)
         );
-        if (item?.dependents == null) return styleView.withItem(item, layered);
-        const relayered =
-            highlightState === undefined
-                ? this.layerUnknownState(
-                      datumIndex,
-                      isHighlight,
-                      highlightState,
-                      selectionState,
-                      candidateState,
-                      item.dependents
-                  )
-                : styleView.layer(highlightState, selectionState, candidateState, item.dependents);
-        return styleView.withItem(item, relayered);
-    }
-
-    /** The layered style for a caller that leaves the states to look up from the datum. */
-    private layerUnknownState(
-        datumIndex: number | undefined,
-        isHighlight: boolean,
-        highlightState: _ModuleSupport.HighlightState | undefined,
-        selectionState: _ModuleSupport.SelectionState | undefined,
-        candidateState: _ModuleSupport.SelectionState | undefined,
-        dependents?: PlainObject
-    ) {
-        return mergeDefaults(
-            this.getSelectionStyle(datumIndex, selectionState, candidateState),
-            this.getHighlightStyle(isHighlight, datumIndex, highlightState),
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState, dependents)
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState
         );
     }
 

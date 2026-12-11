@@ -1,7 +1,11 @@
 import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-charts-core';
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
+import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './series/seriesMarker';
 import { StyleView, type StyleViewSource } from './series/styleView';
+
+/** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -26,6 +30,30 @@ export class OptionsGraphService {
     /** A view of the styles `source` resolves through the options graph. */
     styleView<TStyle extends PlainObject>(source: StyleViewSource<TStyle>): StyleView<TStyle> {
         return new StyleView(this, source);
+    }
+
+    /** A {@link styleView} of the marker style `source` resolves. */
+    markerStyleView(source: MarkerStyleViewSource): StyleView<MarkerLayerStyle> {
+        return new StyleView<MarkerLayerStyle>(this, {
+            get options() {
+                return source.options;
+            },
+            get optionsPath() {
+                return source.optionsPath;
+            },
+            get styleOptions() {
+                return source.styleOptions;
+            },
+            get styleDefaults() {
+                return source.styleDefaults;
+            },
+            stylerPath: source.stylerPath,
+            styleKeys: MARKER_STYLE_KEYS,
+            baseStyle: source.baseStyle,
+            merge: mergeMarkerLayers,
+            stylerParams: source.stylerParams,
+            series: source.series,
+        });
     }
 
     updateCallback(

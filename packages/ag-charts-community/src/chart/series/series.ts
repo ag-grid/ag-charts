@@ -2490,6 +2490,14 @@ export abstract class Series<
         }
     }
 
+    /** Whether an item in `selectionState`, staged by `candidateState`, is unselected, as `hideWithSize0` hides it. */
+    protected isUnselectedItem(
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): boolean {
+        return isUnselected(stagedSelectionState(selectionState, candidateState));
+    }
+
     public getMarkerStyle<TParams>(
         marker: NormalisedSeriesMarkerOptions<TParams>,
         { datumIndex, datum, point }: Partial<TDatum>,
@@ -2522,7 +2530,7 @@ export abstract class Series<
             opts?.selectionState ?? this.getDataSelectionState(datumIndex);
         const candidateState: SelectionState | undefined = this.getDataCandidacyState(datumIndex);
 
-        if (hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+        if (hideWithSize0 && this.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
 

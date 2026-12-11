@@ -11,7 +11,6 @@ import type {
     NormalisedBarSeriesStyle,
     NormalisedTextOrSegments,
     PlacedLabel,
-    PlainObject,
     Point,
     PointLabelDatum,
     PositionedCandidateResolver,
@@ -1893,15 +1892,13 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         ignoreStylerCallback: boolean,
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined,
-        dependents?: PlainObject
+        candidateState: SelectionState | undefined
     ) {
         return this.styleView.seriesStyle(
             highlightState ?? HighlightState.None,
             selectionState,
             candidateState,
-            !ignoreStylerCallback,
-            dependents
+            !ignoreStylerCallback
         );
     }
 
@@ -1928,53 +1925,25 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             );
         }
 
-        // An item drawn in a known state shares that state's style; the other callers leave a state for it to look up.
-        const knownState = datumIndex !== undefined && highlightState !== undefined;
-        let style = knownState
-            ? this.styleView.get(highlightState, selectionState, candidateState)
-            : this.layerUnknownState(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-
-        if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
-            const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-            const itemId = createDatumId(
-                this.getDatumId({ xValue, phantom: false }),
-                isHighlight ? 'highlight' : 'node'
-            );
-            const stateStyle = style;
-            const item = this.styleView.itemOverrides(itemStyler, itemId, () =>
-                this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, stateStyle)
-            );
-            if (item?.dependents != null) {
-                style = knownState
-                    ? this.styleView.layer(highlightState, selectionState, candidateState, item.dependents)
-                    : this.layerUnknownState(
-                          datumIndex,
-                          isHighlight,
-                          highlightState,
-                          selectionState,
-                          candidateState,
-                          item.dependents
-                      );
-            }
-            style = this.styleView.withItem(item, style);
+        const { styleView } = this;
+        if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
+            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        return style;
-    }
-
-    /** The layered style for a caller that leaves the states to look up from the datum. */
-    private layerUnknownState(
-        datumIndex: number | undefined,
-        isHighlight: boolean,
-        highlightState: HighlightState | undefined,
-        selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined,
-        dependents?: PlainObject
-    ) {
-        return mergeDefaults(
-            this.getSelectionStyle(datumIndex, selectionState, candidateState),
-            this.getHighlightStyle(isHighlight, datumIndex, highlightState),
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState, dependents)
+        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
+        const itemId = createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node');
+        const item = styleView.itemOverrides(itemStyler, itemId, () =>
+            this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered)
+        );
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState
         );
     }
 
