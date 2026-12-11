@@ -14,8 +14,8 @@ import {
     sceneSampler,
     unorderedGeometry,
 } from './conformanceCase';
-import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
 import type { ConformanceDriver } from './conformanceDriver';
+import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
 import type {
     ConformanceLegendKind,
     SeriesConformanceFixture,
