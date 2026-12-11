@@ -305,7 +305,15 @@ export interface SceneNodeAccessor<N extends object> {
  * The returned `sampleInto` carries the WeakMap, so a live sampler that reuses one instance across
  * frames keeps keys stable, while a single-shot capture uses a fresh instance per call.
  */
-export function createSceneWalk<N extends object>(accessor: SceneNodeAccessor<N>) {
+export interface SceneWalkOptions {
+    /** Skips nodes that draw nothing, being hidden or fully transparent, themselves or through an ancestor. */
+    drawnOnly?: boolean;
+}
+
+export function createSceneWalk<N extends object>(
+    accessor: SceneNodeAccessor<N>,
+    { drawnOnly = false }: SceneWalkOptions = {}
+) {
     const nodeKeys = new WeakMap<N, string>();
     const keyCounts = new Map<string, number>();
 
@@ -340,6 +348,8 @@ export function createSceneWalk<N extends object>(accessor: SceneNodeAccessor<N>
     const sampleInto = (sample: SceneGeometrySample, rootPath: string, root: N) => {
         const visit = (node: N) => {
             const state = accessor.state(node);
+            if (drawnOnly && (state.props.visible === false || ('opacity' in state.props && state.props.opacity === 0)))
+                return;
             const geometry = readNodeGeometry(state);
             if (state.type === 'rect-batch') {
                 // Each cell samples as the rect it stands in for.

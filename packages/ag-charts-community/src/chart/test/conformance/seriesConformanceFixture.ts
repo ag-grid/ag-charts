@@ -2,7 +2,7 @@ import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 
 import type { AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
 
-import { alternativeDataset, invalidDataset } from './conformanceData';
+import { alternativeDataset, copyOptions, invalidDataset } from './conformanceData';
 
 /** How the legend represents the series: one item per series, one per datum, a gradient, or no legend at all. */
 export type ConformanceLegendKind = 'series' | 'item' | 'gradient' | 'none';
@@ -62,11 +62,16 @@ type FixtureDefinition<F> = F extends SeriesConformanceFixture
     ? Omit<F, 'alternative' | 'invalid'> & Partial<Pick<F, 'alternative' | 'invalid'>>
     : never;
 
-/** A fixture whose alternative and invalid datasets, where not given, are derived from `options`. */
+/**
+ * A fixture whose alternative and invalid datasets, where not given, are derived from `options`. It holds a deep copy
+ * of the options it is given, taken when the test file loads, so that another test changing a shared example in place
+ * does not change the fixture.
+ */
 export function defineSeriesFixture(definition: FixtureDefinition<SeriesConformanceFixture>): SeriesConformanceFixture {
+    const fixture = copyOptions(definition);
     return {
-        ...definition,
-        alternative: definition.alternative ?? alternativeDataset(definition.options),
-        invalid: definition.invalid ?? invalidDataset(definition.options),
+        ...fixture,
+        alternative: fixture.alternative ?? alternativeDataset(fixture.options),
+        invalid: fixture.invalid ?? invalidDataset(fixture.options),
     } as SeriesConformanceFixture;
 }

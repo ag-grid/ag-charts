@@ -4,8 +4,10 @@ import {
     type AgChartOptions,
     type AgChartThemeName,
     AgCharts,
+    type AgGaugeOptions,
 } from 'ag-charts-community';
 import {
+    COMMUNITY_SERIES_FIXTURES,
     IMAGE_SNAPSHOT_DEFAULTS,
     chartImageData,
     composeContactSheet,
@@ -15,15 +17,18 @@ import {
     setupSharedMockCanvas,
     waitForChartStability,
 } from 'ag-charts-community-test';
+import { ModuleRegistry, ModuleType } from 'ag-charts-core';
+
+import { ENTERPRISE_SERIES_FIXTURES } from './conformance/enterpriseSeriesFixtures';
 
 import { LABEL_CONTRAST_CHECK } from './themeSheetLabelContrast';
 
 /** One chart of the contact sheet. */
-export interface ThemeSheetTile {
+export type ThemeSheetTile = {
+    /** Stable: checks key their exemptions by it. */
     name: string;
     seriesType: string;
-    options: AgChartOptions;
-}
+} & ({ kind: 'chart'; options: AgChartOptions } | { kind: 'gauge'; options: AgGaugeOptions });
 
 /** A tile as rendered once in the theme, for the sheet and every check to share. */
 export interface ThemeSheetRender {
@@ -64,13 +69,13 @@ const CATEGORIES = [
 ] as const;
 
 function cartesianTile(seriesType: string, series: AgCartesianSeriesOptions[]): ThemeSheetTile {
-    return { name: seriesType, seriesType, options: { data: QUARTERS, series } };
+    return { name: seriesType, seriesType, kind: 'chart', options: { data: QUARTERS, series } };
 }
 
 const eachCategory = <T>(build: (yKey: string, yName: string) => T): T[] =>
     CATEGORIES.map(({ key, name }) => build(key, name));
 
-export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [
+const OPAL_EXAMPLE_TILES: readonly ThemeSheetTile[] = [
     cartesianTile(
         'bar',
         eachCategory((yKey, yName) => ({ type: 'bar', xKey: 'quarter', yKey, yName, label: { enabled: true } }))
@@ -100,7 +105,10 @@ export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [
     {
         name: 'donut',
         seriesType: 'donut',
+        kind: 'chart',
         options: {
+            // No legend, so the ring at 400x300 is thick enough for Opal's boxed sector labels to fit and draw.
+            legend: { enabled: false },
             data: CATEGORIES.map(({ key, name }) => ({ category: name, revenue: QUARTERS[3][key] })),
             series: [
                 {
@@ -117,6 +125,7 @@ export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [
     {
         name: 'treemap',
         seriesType: 'treemap',
+        kind: 'chart',
         options: {
             data: CATEGORIES.map(({ key, name }) => ({
                 label: name,
@@ -128,6 +137,7 @@ export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [
     {
         name: 'heatmap',
         seriesType: 'heatmap',
+        kind: 'chart',
         options: {
             data: QUARTERS.flatMap((datum) =>
                 CATEGORIES.map(({ key, name }) => ({ quarter: datum.quarter, category: name, revenue: datum[key] }))
@@ -146,9 +156,24 @@ export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [
     },
 ];
 
+const OPAL_EXAMPLE_TYPES = new Set(OPAL_EXAMPLE_TILES.map(({ seriesType }) => seriesType));
+
+/** A tile for every other series type, from its conformance fixture, with its labels on where it draws any. */
+const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES })
+    .filter(({ seriesType }) => !OPAL_EXAMPLE_TYPES.has(seriesType))
+    .sort((a, b) => a.seriesType.localeCompare(b.seriesType))
+    .map((fixture) => {
+        const { seriesType } = fixture;
+        return fixture.kind === 'gauge'
+            ? { name: seriesType, seriesType, kind: 'gauge', options: fixture.labels ?? fixture.options }
+            : { name: seriesType, seriesType, kind: 'chart', options: fixture.labels ?? fixture.options };
+    });
+
+export const THEME_SHEET_TILES: readonly ThemeSheetTile[] = [...OPAL_EXAMPLE_TILES, ...FIXTURE_TILES];
+
 const TILE_WIDTH = 400;
 const TILE_HEIGHT = 300;
-const COLUMNS = 3;
+const COLUMNS = 6;
 
 /** The light test palette's first fill, which a theme that kept its real palette never resolves to. */
 const TEST_PALETTE_FILL = '#f3622d';
@@ -175,14 +200,20 @@ export function describeThemeContactSheet(
 
         beforeAll(async () => {
             for (const tile of tiles) {
-                const options = prepareRealThemeTestOptions({
-                    ...tile.options,
-                    theme,
-                    title: { text: tile.name },
-                    animation: { enabled: false },
-                });
-                // Bespoke: the size is set after preparation, and every chart lives for the whole `describe`.
-                const chart = AgCharts.create({ ...options, width: TILE_WIDTH, height: TILE_HEIGHT });
+                const overrides = { theme, title: { text: tile.name }, animation: { enabled: false } };
+                const size = { width: TILE_WIDTH, height: TILE_HEIGHT };
+                // Bespoke: gauges need `createGauge`, the size is set after preparation, and every chart lives for
+                // the whole `describe`.
+                const chart =
+                    tile.kind === 'gauge'
+                        ? AgCharts.createGauge({
+                              ...prepareRealThemeTestOptions({ ...tile.options, ...overrides }),
+                              ...size,
+                          })
+                        : AgCharts.create({
+                              ...prepareRealThemeTestOptions({ ...tile.options, ...overrides }),
+                              ...size,
+                          });
                 await waitForChartStability(chart);
                 renders.push({ theme, tile, chart, image: chartImageData(chart) });
             }
@@ -190,6 +221,12 @@ export function describeThemeContactSheet(
 
         afterAll(() => {
             for (const { chart } of renders.splice(0)) chart.destroy();
+        });
+
+        it('has a tile for every registered series type', () => {
+            const byName = (a: string, b: string) => a.localeCompare(b);
+            const registered = [...ModuleRegistry.listModulesByType(ModuleType.Series)].map(({ name }) => name);
+            expect(tiles.map(({ seriesType }) => seriesType).toSorted(byName)).toEqual(registered.toSorted(byName));
         });
 
         it('renders the real theme', () => {
