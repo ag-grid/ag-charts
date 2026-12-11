@@ -1103,7 +1103,6 @@ describe('RadialColumnSeries', () => {
         });
     });
 
-
     describe('null category key', () => {
         const RADIAL_COLUMN_NULL_CATEGORY_KEY_DATA = [
             { category: 'A', value: 10 },

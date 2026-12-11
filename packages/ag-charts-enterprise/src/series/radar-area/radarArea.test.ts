@@ -769,7 +769,6 @@ describe('RadarAreaSeries', () => {
         await compare();
     });
 
-
     describe('null category key', () => {
         const RADAR_AREA_NULL_CATEGORY_KEY_DATA = [
             { subject: 'Maths', gradeA: 7 },

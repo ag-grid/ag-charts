@@ -1898,7 +1898,6 @@ describe('RangeBarSeries', () => {
         });
     });
 
-
     describe('theme overrides', () => {
         const themedSeries = [
             { type: 'range-bar', xKey: 'x', yLowKey: 's1L', yHighKey: 's1H' },

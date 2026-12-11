@@ -855,7 +855,6 @@ describe('NightingaleSeries', () => {
         });
     });
 
-
     describe('null category key', () => {
         const NIGHTINGALE_NULL_CATEGORY_KEY_DATA = [
             { category: 'A', value: 10 },

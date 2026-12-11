@@ -820,7 +820,6 @@ describe('RadarLineSeries', () => {
         expect(highlightNodeCount()).toBe(idleCount);
     });
 
-
     describe('null category key', () => {
         const RADAR_LINE_NULL_CATEGORY_KEY_DATA = [
             { subject: 'Maths', gradeA: 7 },

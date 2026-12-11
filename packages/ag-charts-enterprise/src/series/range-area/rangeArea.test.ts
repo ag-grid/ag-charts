@@ -1576,7 +1576,6 @@ describe('RangeAreaSeries', () => {
         await compare();
     });
 
-
     describe('null category key', () => {
         const RANGE_AREA_NULL_CATEGORY_KEY_DATA = [
             { month: 'Jan', high: 9, low: 4 },

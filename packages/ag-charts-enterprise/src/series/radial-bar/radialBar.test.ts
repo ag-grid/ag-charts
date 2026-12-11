@@ -854,7 +854,6 @@ describe('RadialBarSeries', () => {
         );
     });
 
-
     describe('null category key', () => {
         const RADIAL_BAR_NULL_CATEGORY_KEY_DATA = [
             { category: 'A', value: 10 },
