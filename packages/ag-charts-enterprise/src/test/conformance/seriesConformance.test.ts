@@ -33,11 +33,35 @@ function testSource(seriesType: string) {
     return source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/.*$/gm, '');
 }
 
-/** A call at the top level of the file: one inside a skipped `describe` or a conditional block is indented. */
+/**
+ * A call at the top level of the file, with the fixture and the factory only: one inside a skipped `describe` or a
+ * conditional block is indented, a third argument could pick a subset of the cases, and the line before must end a
+ * statement so a brace-less `if` or loop header cannot guard it.
+ */
 function callsConformance(seriesType: string) {
     const reference = /^[a-z]+$/.test(seriesType) ? `\\.${seriesType}\\b` : `\\['${seriesType}'\\]`;
-    const call = new RegExp(`^describeSeriesConformance\\(\\s*${REGISTRY_NAME[seriesType]}${reference}`, 'm');
-    return call.test(testSource(seriesType));
+    const call = new RegExp(
+        `^describeSeriesConformance\\(\\s*${REGISTRY_NAME[seriesType]}${reference}\\s*,\\s*[\\w$]+\\s*,?\\s*\\);`,
+        'gm'
+    );
+    const source = testSource(seriesType);
+    return Array.from(source.matchAll(call)).some(({ index }) => {
+        const before = source.slice(0, index).trimEnd();
+        return before.endsWith(';') || before.endsWith('}');
+    });
+}
+
+/** The one binding of `describeSeriesConformance` is the import from the conformance module, not a local stand-in. */
+function importsConformance(seriesType: string) {
+    const source = testSource(seriesType);
+    const imported =
+        /import\s*\{[^}]*\bdescribeSeriesConformance\b(?!\s*as\b)[^}]*\}\s*from\s*'(?:ag-charts-community-test|(?:\.\.\/)+test\/conformance\/describeSeriesConformance)';/.test(
+            source
+        );
+    const bindings = source.match(
+        /\b(?:function|const|let|var|class)\s+describeSeriesConformance\b|\bas\s+describeSeriesConformance\b/g
+    );
+    return imported && bindings == null;
 }
 
 /** Calls that skip or focus a whole block; `it.skip` cannot wrap the suite, so the files may keep their own. */
@@ -53,7 +77,7 @@ const kebab = (text: string) =>
         .replaceAll(/[^a-zA-Z0-9]+/g, '-')
         .toLowerCase();
 
-/** The image C1 renders on the shared chart, which exists only once the suite has run for the series type. */
+/** The image C1 renders on the shared chart: it proves the suite ran once for the series type, not that it still runs. */
 function defaultRenderImage(seriesType: string) {
     const testFile = resolve(REPO_ROOT, FIXTURES[seriesType].testFile);
     const name = `${kebab(basename(testFile))}-${seriesType}-series-conformance-on-one-shared-chart-c-1-default-render-1-snap.png`;
@@ -69,6 +93,11 @@ describe('series conformance coverage', () => {
         '%s has a fixture whose test file runs the suite',
         (seriesType) => {
             expect(FIXTURES[seriesType]?.seriesType).toBe(seriesType);
+            expect(FIXTURES[seriesType].testFile, 'test file').toMatch(/\.test\.ts$/);
+            expect(
+                importsConformance(seriesType),
+                'describeSeriesConformance imported from the conformance module'
+            ).toBe(true);
             expect(callsConformance(seriesType), 'top-level describeSeriesConformance call').toBe(true);
             expect(blockSkipsOrFocuses(seriesType), 'skipped or focused blocks').toEqual([]);
             expect(existsSync(defaultRenderImage(seriesType)), 'C1 default render image').toBe(true);
@@ -80,15 +109,20 @@ describe('series conformance coverage', () => {
     });
 
     it('renders every gallery example in a fixture', () => {
+        // Functions are compared by source, which plain `JSON.stringify` would drop.
+        const serialise = (options: unknown) =>
+            JSON.stringify(options, (_key, value: unknown) =>
+                typeof value === 'function' ? `function ${value.toString()}` : value
+            );
         const rendered = new Set(
             Object.values(FIXTURES).flatMap(({ options, examples = {} }) =>
-                [options, ...Object.values(examples)].map((o) => JSON.stringify(o))
+                [options, ...Object.values(examples)].map(serialise)
             )
         );
         const unmapped = Object.keys(GALLERY_EXAMPLES).filter(
             (name) =>
                 DROPPED_GALLERY_EXAMPLES[name] == null &&
-                !rendered.has(JSON.stringify(GALLERY_EXAMPLES[name as keyof typeof GALLERY_EXAMPLES].options))
+                !rendered.has(serialise(GALLERY_EXAMPLES[name as keyof typeof GALLERY_EXAMPLES].options))
         );
         expect(unmapped).toEqual([]);
         expect(DROPPED_GALLERY_EXAMPLES).toMatchInlineSnapshot(`{}`);
