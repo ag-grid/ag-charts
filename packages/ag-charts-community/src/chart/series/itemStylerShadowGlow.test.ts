@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Rect, Sector, Shape } from 'ag-charts-core';
 import type { AgChartOptions, AgDropShadowOptions, AgGlowOptions } from 'ag-charts-types';
@@ -6,6 +6,7 @@ import type { AgChartOptions, AgDropShadowOptions, AgGlowOptions } from 'ag-char
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
 import { endHover, hoverDatum } from '../test/glowRender';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import { getSeriesAt } from '../test/seriesAccessors';
 import {
     CATEGORY_DATA,
@@ -28,15 +29,7 @@ import {
     spyOnCastMerges,
     themeShadow,
 } from '../test/shadowFixtures';
-import {
-    createChart,
-    deproxy,
-    expectWarningMessages,
-    prepareTestOptions,
-    setupMockCanvas,
-    setupMockConsole,
-    waitForChartStability,
-} from '../test/utils';
+import { createChart, deproxy, expectWarningMessages, prepareTestOptions, waitForChartStability } from '../test/utils';
 
 interface SeriesCase {
     name: string;
@@ -132,15 +125,9 @@ const indexByKey = (data: object[], datum: Record<string, unknown>, key: string)
 
 /** Whether a shape casts a shadow or glow in the given slot. */
 describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart, { restoreMocks: true });
 
     let chart: Chart;
-
-    afterEach(() => {
-        chart?.destroy();
-        vi.restoreAllMocks();
-    });
 
     /**
      * A chart whose item styler returns `cast(highlightState)` for the first item, and `others` for the rest; with the
@@ -186,7 +173,7 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
                 },
             ],
         } as AgChartOptions;
-        chart = deproxy(await createChart(options));
+        chart = deproxy(await charts.createFrom(options));
         const series = getSeriesAt(chart);
 
         if (opts.hover) {
@@ -261,7 +248,6 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
                     [undefined, 0.5],
                     ['ag-default-dark', 1],
                 ] as const) {
-                    chart?.destroy();
                     const { inPlace } = await create({ shadow, theme, first: { shadow: { blur: 12 } } });
 
                     expect(inPlace[0].fillShadow).toEqual({ ...themeShadow(opacity), blur: 12 });
@@ -684,7 +670,6 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
             const plain = await create({ shadow: SERIES_SHADOW, glow: SERIES_GLOW });
             const plainShadow = plain.inPlace.map((shape) => shape.fillShadow);
             const plainGlow = plain.inPlace.map((shape) => shape.fillGlow);
-            chart.destroy();
 
             const styled = await create({
                 shadow: SERIES_SHADOW,
@@ -850,12 +835,12 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
             const data = testCase.rows(CAP + 1);
             const styler = blurBy((id) => id + 1);
             chart = deproxy(
-                await createChart({
+                await charts.createFrom({
                     data,
                     animation: { enabled: false },
                     legend: { enabled: false },
                     series: [testCase.series({ itemStyler: styler }), testCase.series({ itemStyler: styler })],
-                } as AgChartOptions)
+                })
             );
 
             const warnings = vi
@@ -906,7 +891,6 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
                 expectWarningMessages([]);
             } finally {
                 merges.restore();
-                chart.destroy();
             }
         });
 
@@ -1012,7 +996,6 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
                 async (c) => {
                     const plain = await create({ ...hovered, first: {} });
                     const expected = castsOf(plain);
-                    chart.destroy();
 
                     const styled = await create({
                         ...hovered,
@@ -1036,7 +1019,6 @@ describe.each(SERIES)('itemStyler shadow and glow ($name)', (testCase) => {
                 const valid = other === 'glow' ? ITEM_GLOW : ITEM_SHADOW;
                 const plain = await create({ ...hovered, first: { [other]: valid } });
                 const expected = castsOf(plain);
-                chart.destroy();
 
                 const styled = await create({
                     ...hovered,

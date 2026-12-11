@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ChartUpdateType, Transformable } from 'ag-charts-core';
 import type { AgCartesianChartOptions, AgChartOptions, AgDropShadowOptions } from 'ag-charts-types';
 
 import { STRIPPED_NUMBER_AXES } from '../test/bigintExamples';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import { CATEGORY_DATA, HISTOGRAM_DATA, SERIES_SHADOW, XY_DATA } from '../test/shadowFixtures';
-import { createChart, deproxy, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
+import { createChart, deproxy, waitForChartStability } from '../test/utils';
 
 interface SeriesCase {
     name: string;
@@ -63,18 +64,13 @@ const SERIES: SeriesCase[] = [
 ];
 
 describe('layer shadow batching of series', () => {
-    setupMockConsole();
-    const ctx = setupMockCanvas();
+    const charts = useGlowCharts(createChart);
+    const { ctx } = charts;
 
     let chart: any;
 
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
-
     const create = async (options: AgChartOptions) => {
-        chart = deproxy(await createChart(options));
+        chart = deproxy(await charts.createFrom(options));
         return chart;
     };
 
@@ -95,7 +91,7 @@ describe('layer shadow batching of series', () => {
         const inUse = ctx
             .getActiveOffscreenCanvasInstances()
             .filter((canvas) => !before.has(canvas) && canvas.width > 0);
-        chart.destroy();
+        charts.chart().destroy();
         return inUse.length;
     };
 
@@ -192,7 +188,6 @@ describe('layer shadow batching of series', () => {
             await createScatter(data, marker);
             const [left, right] = markerCentres().sort((a, b) => a.x - b.x);
             const xOffset = Math.round(right.x - left.x);
-            chart.destroy();
 
             await createScatter(data, { ...marker, shadow: { ...SHADOW, xOffset } });
 
@@ -312,7 +307,6 @@ describe('layer shadow batching of series', () => {
                 ],
             } as AgCartesianChartOptions);
             const pixels = [...chart.ctx.scene.canvas.context.getImageData(0, 0, 800, 600).data];
-            chart.destroy();
             return pixels;
         };
 
@@ -347,7 +341,6 @@ describe('layer shadow batching of series', () => {
             await create(options(undefined));
             const snapshot = () => [...chart.ctx.scene.canvas.context.getImageData(0, 0, 800, 600).data];
             const without = snapshot();
-            chart.destroy();
 
             await create(options({ ...SERIES_SHADOW, enabled: false }));
 

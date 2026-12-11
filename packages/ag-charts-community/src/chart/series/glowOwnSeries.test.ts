@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Sector, Transformable } from 'ag-charts-core';
-import type { AgChartOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
-import { BESIDE_GLOW, besideBars, expectGlowCoversPartsBeside } from '../test/glowRender';
+import { BESIDE_GLOW, besideBars, expectGlowCoversPartsBeside, hoverOptions } from '../test/glowRender';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import { getSeriesAt, getSeriesNodeData } from '../test/seriesAccessors';
 import { shapesOf } from '../test/shadowFixtures';
 import {
@@ -17,8 +17,6 @@ import {
     deproxy,
     hoverLegendItem,
     prepareTestOptions,
-    setupMockCanvas,
-    setupMockConsole,
     waitForChartStability,
 } from '../test/utils';
 import type { DonutSeries } from './polar/donutSeries';
@@ -42,26 +40,12 @@ const series = (type: 'line' | 'area', glow: object | undefined) => ({
 });
 
 describe('a highlight glow of the markers of a series', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     /** The pixels between two markers that are not hovered, on the line and in the area fill beneath it. */
     const hover = async (type: 'line' | 'area', glow: object | undefined) => {
-        chart = deproxy(
-            await createChart({
-                data: DATA,
-                animation: { enabled: false },
-                legend: { enabled: false },
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                series: [series(type, glow)],
-            } as AgChartOptions)
-        );
-        await waitForChartStability(chart);
+        chart = deproxy(await charts.create([series(type, glow)], DATA, hoverOptions()));
         chart.ctx.highlightManager.updateHighlight(chart.id, getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
         await waitForChartStability(chart);
 
@@ -81,7 +65,7 @@ describe('a highlight glow of the markers of a series', () => {
         'casts the glow of a marker that also casts a shadow (%s)',
         async (mode) => {
             chart = deproxy(
-                await createChart({
+                await charts.createFrom({
                     data: DATA,
                     animation: { enabled: false },
                     legend: { enabled: true, position: 'bottom' },
@@ -98,9 +82,8 @@ describe('a highlight glow of the markers of a series', () => {
                             highlight: { highlightedSeries: { glow: GLOW } },
                         },
                     ],
-                } as AgChartOptions)
+                })
             );
-            await waitForChartStability(chart);
             await hoverLegendItem(chart, 0);
             await waitForChartStability(chart);
 
@@ -112,7 +95,6 @@ describe('a highlight glow of the markers of a series', () => {
     // of a hovered marker does. Only the footprint of a marker, which glows, is cut out of it.
     it.each(['line', 'area'] as const)('covers the line and the fill of its own series (%s)', async (type) => {
         const without = await hover(type, undefined);
-        chart.destroy();
         const withGlow = await hover(type, GLOW);
 
         expect(without.line).toEqual(STROKE);
@@ -123,13 +105,8 @@ describe('a highlight glow of the markers of a series', () => {
 });
 
 describe('a highlight glow of the sectors of a donut', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     /**
      * The pixel a little inside the inner edge of the ring, where the glow of its sectors would reach over the inner circle,
@@ -137,7 +114,7 @@ describe('a highlight glow of the sectors of a donut', () => {
      */
     const hoverRing = async (glow: object | undefined) => {
         chart = deproxy(
-            await createChart({
+            await charts.createFrom({
                 data: [
                     { asset: 'Stocks', amount: 30 },
                     { asset: 'Bonds', amount: 25 },
@@ -156,9 +133,8 @@ describe('a highlight glow of the sectors of a donut', () => {
                         highlight: { unhighlightedItem: { opacity: 1, glow } },
                     },
                 ],
-            } as AgChartOptions)
+            })
         );
-        await waitForChartStability(chart);
         await hoverLegendItem(chart, 0);
         await waitForChartStability(chart);
 
@@ -180,7 +156,6 @@ describe('a highlight glow of the sectors of a donut', () => {
     // The inner circle lies beneath the glow overlay, and only labels and error bars cut a series' own glow.
     it('covers the inner circle of its own series, and shows beside the ring', async () => {
         const without = await hoverRing(undefined);
-        chart.destroy();
         const withGlow = await hoverRing(GLOW);
 
         expect(without.inner).toEqual(STROKE);
@@ -191,13 +166,8 @@ describe('a highlight glow of the sectors of a donut', () => {
 });
 
 describe('the labels of a series with a glow', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     it.each([0, 1] as const)(
         'are covered by the glow of the series beside them alone, with series %s glowing',
@@ -205,11 +175,10 @@ describe('the labels of a series with a glow', () => {
     );
 
     it('give the glow back where they were, once they are hidden', async () => {
-        chart = deproxy(await createChart(besideBars(0, 'label', false)));
+        chart = deproxy(await charts.createFrom(besideBars(0, 'label', false)));
         const unlabelled = countChartPixels(chart, BESIDE_GLOW);
-        chart.destroy();
 
-        const instance = await createChart(besideBars(0, 'label'));
+        const instance = await charts.createFrom(besideBars(0, 'label'));
         chart = deproxy(instance);
         const labelledGlow = countChartPixels(chart, BESIDE_GLOW);
         await instance.update(prepareTestOptions(besideBars(0, 'label', false)));
@@ -221,13 +190,8 @@ describe('the labels of a series with a glow', () => {
 });
 
 describe('the glow of the middle of three donut rings', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     it('covers the rings inside and outside it alike, whatever their order', async () => {
         const RINGS: [number, number, string][] = [
@@ -236,7 +200,7 @@ describe('the glow of the middle of three donut rings', () => {
             [0.6, 0.4, '#0000ff'],
         ];
         chart = deproxy(
-            await createChart({
+            await charts.createFrom({
                 data: [{ value: 1 }],
                 animation: { enabled: false },
                 legend: { enabled: false },
@@ -249,7 +213,7 @@ describe('the glow of the middle of three donut rings', () => {
                     strokeWidth: 0,
                     glow: index === 1 ? { ...GLOW, spread: 10 } : undefined,
                 })),
-            } as AgChartOptions)
+            })
         );
 
         const [outer, , inner] = [0, 1, 2].map((index) => shapesOf(getSeriesAt(chart, index).contentGroup, Sector)[0]);

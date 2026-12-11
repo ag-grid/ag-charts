@@ -1,15 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type Node, Shape, Transformable } from 'ag-charts-core';
 import type { AgCartesianChartOptions, AgChartOptions, AgDropShadowOptions } from 'ag-charts-types';
 
-import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
 import { STRIPPED_NUMBER_AXES } from '../test/bigintExamples';
 import { getSeriesPaths } from '../test/communitySeriesAccessors';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import { getSeriesAt, getSeriesSelectionNodes } from '../test/seriesAccessors';
 import { CATEGORY_DATA, HISTOGRAM_DATA, XY_DATA } from '../test/shadowFixtures';
-import { createChart, deproxy, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
+import { createChart, deproxy } from '../test/utils';
 
 interface SeriesCase {
     name: string;
@@ -57,16 +57,7 @@ const SERIES: SeriesCase[] = [
 ];
 
 describe('shadow fill and fillOpacity', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: Chart | undefined;
-
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-        vi.restoreAllMocks();
-    });
+    const charts = useGlowCharts(createChart, { restoreMocks: true });
 
     const warnings = () => vi.mocked(console.warn).mock.calls.map(([message]) => String(message));
     const UNKNOWN_SHADOW_COLOR = expect.stringMatching(/Unknown option `[^`]*\.shadow\.color`/);
@@ -74,18 +65,8 @@ describe('shadow fill and fillOpacity', () => {
         /Unknown option `[^`]*\.shadow\.color`; Did you mean `fill`\?/
     );
 
-    const create = async (options: AgChartOptions) => {
-        const created = deproxy(await createChart(options));
-        chart = created;
-        await waitForChartStability(created);
-        return created;
-    };
-
-    /** The chart under test, asserted to exist. */
-    const current = () => {
-        expect(chart, 'chart').toBeDefined();
-        return chart!;
-    };
+    const create = async (options: AgChartOptions) => deproxy(await charts.createFrom(options));
+    const current = () => deproxy(charts.chart());
 
     /** The shapes of the first series that cast a shadow, including the fill path of an area. */
     const casters = () => {
@@ -221,9 +202,7 @@ describe('shadow fill and fillOpacity', () => {
                 (node) => node.visible
             );
             const { canvasX, canvasY } = Transformable.toCanvasPoint(marker.parentNode!, marker.x, marker.y);
-            const pixel = pixelAt(canvasX + 40, canvasY);
-            current().destroy();
-            return pixel;
+            return pixelAt(canvasX + 40, canvasY);
         };
 
         const expectChannels = (pixel: number[], expected: number[]) => {

@@ -1,20 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type Group, Sector } from 'ag-charts-core';
 import type { AgChartOptions, AgDropShadowOptions, AgGlowOptions } from 'ag-charts-types';
 
-import { canvasImage, hoverDatum } from '../../test/glowRender';
+import { canvasImage, hoverDatum, hoverOptions } from '../../test/glowRender';
+import { useGlowCharts } from '../../test/glowRenderSuite';
 import { getSeriesAt } from '../../test/seriesAccessors';
 import { HIGHLIGHT_GLOW, SERIES_GLOW, shapesOf } from '../../test/shadowFixtures';
-import {
-    type Chart,
-    chartPixelAt,
-    createChart,
-    deproxy,
-    setupMockCanvas,
-    setupMockConsole,
-    waitForChartStability,
-} from '../../test/utils';
+import { type Chart, chartPixelAt, createChart, deproxy } from '../../test/utils';
 
 // A shadow with no blur, so that a pixel is lit by a shadow or it is not. The offset carries it onto the ring around.
 const SHADOW_STRENGTH = 0.5;
@@ -51,19 +44,12 @@ function filteredDonut(series: object = {}): AgChartOptions {
 }
 
 describe('polar series shadow root', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
 
     let chart: Chart | undefined;
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
 
     const create = async (options: AgChartOptions) => {
-        chart?.destroy();
-        chart = deproxy(await createChart({ animation: { enabled: false }, legend: { enabled: false }, ...options }));
-        await waitForChartStability(chart);
+        chart = deproxy(await charts.createFrom(hoverOptions(options)));
         return chart;
     };
 
