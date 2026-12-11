@@ -238,7 +238,8 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     const ticks: TickDatum[] = [];
 
     withTemporaryDomain(scale, niceDomain, () => {
-        const bandwidth = BandScale.is(scale) ? labelBandwidth(scale, rawTicks, alignment) : 0;
+        const convertOptions = { alignment };
+        const bandwidth = BandScale.is(scale) ? labelBandwidth(scale, rawTicks, convertOptions) : 0;
         const maxBandwidth = bandwidth === 0 ? Infinity : bandwidth;
         const halfBandwidth = (scale.bandwidth ?? 0) / 2;
         const axisFormatter = axisTickFormatter(
@@ -320,7 +321,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         let tickWrapped = false;
         const formatTick = (i: number, oneLine: boolean): TickDatum | undefined => {
             const tick = rawTicks[i];
-            const translation = scale.convert(tick, { alignment }) + halfBandwidth;
+            const translation = scale.convert(tick, convertOptions) + halfBandwidth;
 
             if (inRange && !inRange(translation)) return;
 
@@ -358,12 +359,8 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                               lineHeight: labelStyle.lineHeight,
                           });
                 const lineWrap: WrapOptions = oneLine ? { ...wrap, textWrap: 'never' } : wrap;
-                const isWrapped = (text: NormalisedTextOrSegments | null) =>
-                    text != null &&
-                    text !== inputText &&
-                    countLines(toPlainText(text)) > countLines(toPlainText(inputText));
                 wrappedLabel = toWrappedLabel(wrapTextOrSegments(inputText, lineWrap));
-                wrapped ||= isWrapped(wrappedLabel);
+                wrapped ||= isWrapped(wrappedLabel, inputText);
                 if (
                     roomFit != null &&
                     exceedsRoom?.(measureFittedLabel(wrappedLabel ?? inputText, fitLabel, undefined, labelMeasurer))
@@ -381,7 +378,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                             toWrappedLabel(wrapTextOrSegments(inputText, preserveWrap)),
                             fitLabel
                         );
-                        wrapped ||= isWrapped(wrappedLabel);
+                        wrapped ||= isWrapped(wrappedLabel, inputText);
                     }
                     gaveUp ||= wrappedLabel == null && hasRealChars(inputText);
                     if (wrappedLabel == null && oneLineFit != null) {
@@ -443,10 +440,19 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     return ticks;
 }
 
+/** Whether wrapping split a label over more lines than it was formatted with. */
+function isWrapped(text: NormalisedTextOrSegments | null, inputText: NormalisedTextOrSegments) {
+    return text != null && text !== inputText && countLines(toPlainText(text)) > countLines(toPlainText(inputText));
+}
+
 /** A label's band widened by the unlabelled bands up to its nearest neighbour, so thinned labels wrap to their room. */
-function labelBandwidth(scale: BandScale<unknown>, rawTicks: unknown[], alignment: ScaleAlignment | undefined) {
+function labelBandwidth(
+    scale: BandScale<unknown>,
+    rawTicks: unknown[],
+    convertOptions: { alignment: ScaleAlignment | undefined }
+) {
     const { bandwidth, step } = scale;
-    const positions = rawTicks.map((tick) => scale.convert(tick, { alignment })).sort((a, b) => a - b);
+    const positions = rawTicks.map((tick) => scale.convert(tick, convertOptions)).sort((a, b) => a - b);
     let gap = Infinity;
     for (let i = 1; i < positions.length; i++) {
         gap = Math.min(gap, positions[i] - positions[i - 1]);
