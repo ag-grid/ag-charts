@@ -311,10 +311,7 @@ test.describe.configure({ mode: 'serial' });
 
 for (const scenario of SCENARIOS) {
     const name = `${scenario.demo}/${scenario.id}`;
-    const named = FILTER !== '' && name.includes(FILTER);
-    if (FILTER !== '' && !named) continue;
-    // Opt-in scenarios run only when the filter names them.
-    if (scenario.optIn === true && !named) continue;
+    if (FILTER !== '' && !name.includes(FILTER)) continue;
     test(name, async ({ browser }) => {
         test.setTimeout(20 * 60_000);
         const rows = rowsFor(scenario);

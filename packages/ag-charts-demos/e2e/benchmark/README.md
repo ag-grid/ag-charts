@@ -81,8 +81,8 @@ tab switch (Overview → Audience → Behavior → Overview) and date range (7 �
 trading-terminal instrument selection (ACME ↔ NOVA) and range button (2H ↔ 1H); procurement tab
 switch (orders → suppliers → spend → orders), its five view toggles and supplier select ↔ clear.
 A scenario with more than one step also gets a `step=pooled` row: each iteration's steps summed,
-so a toggle's two directions gate as one row. trading-terminal `stream-tick` (one stepped 500 ms
-stream tick, `ticks.ts`) is opt-in: name it with `--filter stream-tick`.
+so a toggle's two directions gate as one row. trading-terminal `stream-tick` times one 500 ms
+stream tick, stepped from the harness (`ticks.ts`).
 
 Each result row also carries, beside the fields the comparator reads: `renderDeltas` (scene renders
 per chart for each sample), `chartCounts`, `paintedTransitions`, `fontsLoaded` and `warnings`

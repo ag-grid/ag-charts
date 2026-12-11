@@ -34,8 +34,6 @@ export interface Scenario {
     /** For `load`: charts that must be mounted for the page to count as painted. */
     minCharts?: number;
     steps?: Step[];
-    /** Left out of a run unless BENCH_FILTER names it. */
-    optIn?: boolean;
     /** Untimed setup on the settled page before the first iteration, such as opening a tab. */
     prepare?: (page: Page) => Promise<void>;
 }
@@ -239,12 +237,11 @@ export const SCENARIOS: Scenario[] = [
         ],
     },
     {
-        // Feasibility check: one stream tick, stepped from the harness (ticks.ts), to all charts settled.
+        // One stream tick, stepped from the harness (ticks.ts), to all charts settled.
         demo: 'trading-terminal',
         id: 'stream-tick',
         kind: 'steps',
         animated: false,
-        optIn: true,
         steps: [
             {
                 name: 'one-tick',
