@@ -32,7 +32,7 @@ export interface TickDatum {
     fitSource?: NormalisedTextOrSegments;
     /** Font size a label shrank to towards `minimumFontSize`; unset when it keeps the label's own size. */
     fontSize?: number;
-    /** Label options with this label's `itemStyler` overrides, which it was fitted with; unset without a styler. */
+    /** Label options with this label's `itemStyler` overrides, which it was fitted and measured with; unset without a styler. */
     labelStyle?: ChartAxisLabel;
     isPrimary: boolean;
     textMetrics: Size;
