@@ -1382,7 +1382,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         let minY = 0;
         let maxX = (canvasWidth ?? 0) + spread * pixelRatio;
         let maxY = canvasHeight ?? 0;
-        if (this.measureSilhouette(slot, matrix, spread, silhouetteBounds, bboxOverride)) {
+        const bounded = bboxOverride != null || this.hasBoundedSilhouette();
+        if (bounded && this.measureSilhouette(slot, matrix, spread, silhouetteBounds, bboxOverride)) {
             ({ minX, minY, maxX, maxY } = silhouetteBounds);
 
             if (canvasWidth != null && canvasHeight != null) {
