@@ -157,6 +157,13 @@ export function installObserver() {
 
     (window as unknown as BenchWindow).__agBench = {
         arm(minCharts, mode) {
+            // Profiler start-up takes ~200 ms, so it runs before an `arm('now')` input time is taken.
+            if ((window as unknown as BenchWindow).__agBenchProfile) {
+                const before = performance.now();
+                // eslint-disable-next-line no-console -- opens the profile window the harness reads over CDP
+                console.profile('agbench');
+                state.profileStart = [before, performance.now()];
+            }
             state.armed = true;
             state.minCharts = minCharts;
             state.inputBased = mode === 'input';
@@ -169,11 +176,6 @@ export function installObserver() {
             state.before = new WeakMap();
             state.updatesAtArm = updates();
             state.updatesToPainted = state.updatesToFinished = 0;
-            if ((window as unknown as BenchWindow).__agBenchProfile) {
-                const before = performance.now();
-                console.profile('agbench');
-                state.profileStart = [before, performance.now()];
-            }
             for (const el of document.querySelectorAll(SELECTOR)) state.before.set(el, rendersOrZero(el));
             evaluate();
         },
@@ -198,6 +200,7 @@ export function installObserver() {
             };
         },
         endProfile() {
+            // eslint-disable-next-line no-console -- closes the window arm() opened
             if (state.profileStart != null) console.profileEnd('agbench');
         },
     };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 // Runs the showcase benchmark over two sides, interleaved; options and contention reruns: README.md.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { loadavg } from 'node:os';
@@ -85,9 +85,12 @@ async function waitForQuiet(maxLoad) {
  * frame rate (about 1160 at full rate on the reference Mac; about half under heavy load).
  */
 function contention(report, before, after, maxLoad, frameCheck) {
-    if (before > maxLoad || after > maxLoad * 1.5) return `load ${before} -> ${after}`;
+    const parsed = JSON.parse(readFileSync(report, 'utf8'));
+    // Each scenario's own before/after sample catches a burst inside a long pass.
+    const peak = Math.max(before, after, ...parsed.load.flatMap((sample) => [sample.before[0], sample.after[0]]));
+    if (before > maxLoad || peak > maxLoad * 1.5) return `load ${before} -> ${after}, peak ${peak.toFixed(2)}`;
     if (!frameCheck) return null;
-    const rows = JSON.parse(readFileSync(report, 'utf8')).examples['showcase-web-analytics']?.data.results ?? [];
+    const rows = parsed.examples['showcase-web-analytics']?.data.results ?? [];
     const coldLoad = rows.find((row) => row.testCase === 'cold-load' && row.params.endpoint === 'painted');
     if (coldLoad && coldLoad.renderDeltas.length > 0) {
         const totals = coldLoad.renderDeltas.map((deltas) => deltas.reduce((s, v) => s + v, 0)).sort((a, b) => a - b);
@@ -155,7 +158,12 @@ try {
                 };
                 passes.push(pass);
                 console.log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
-                if (result.status !== 0) throw new Error(`run ${run} ${side.name} failed`);
+                if (result.status !== 0) {
+                    pass.failed = true;
+                    if (attempt === 3) throw new Error(`run ${run} ${side.name} failed three times`);
+                    console.log('   failed; rerunning');
+                    continue;
+                }
                 pass.contended = contention(out, before, pass.load1After, args.maxLoad, !args.noFrameCheck);
                 if (pass.contended == null || attempt === 3) break;
                 console.log(`   contended (${pass.contended}); rerunning`);
@@ -169,10 +177,12 @@ try {
 }
 
 const totalMs = Date.now() - started;
-writeFileSync(
-    join(outDir, 'run-meta.json'),
-    JSON.stringify({ ...args, base: args.base, compare: args.compare, totalMs, passes }, null, 2) + '\n'
-);
+const git = (...gitArgs) => execFileSync('git', gitArgs, { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+const harness = {
+    commit: git('rev-parse', 'HEAD'),
+    dirty: git('status', '--porcelain', '--', 'packages/ag-charts-demos/e2e') !== '',
+};
+writeFileSync(join(outDir, 'run-meta.json'), JSON.stringify({ ...args, harness, totalMs, passes }, null, 2) + '\n');
 
 const compareArgs = [
     join(REPO_ROOT, 'tools/benchmark/compare-browser-results.js'),

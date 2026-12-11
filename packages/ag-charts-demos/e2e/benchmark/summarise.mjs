@@ -91,7 +91,8 @@ lines.push(`# ${meta.label}`);
 lines.push('');
 lines.push(
     `base: \`${meta.base}\`, compare: \`${meta.compare}\`; ${base.runCount}+${compare.runCount} passes, ` +
-        `${meta.iterations} timed and ${meta.warmup} warm-up iterations each; total ${(meta.totalMs / 60000).toFixed(1)} min.`
+        `${meta.iterations} timed and ${meta.warmup} warm-up iterations each; total ${(meta.totalMs / 60000).toFixed(1)} min; ` +
+        `harness ${meta.harness ? meta.harness.commit.slice(0, 10) + (meta.harness.dirty ? ' (dirty)' : '') : 'not recorded'}.`
 );
 lines.push('');
 lines.push(
