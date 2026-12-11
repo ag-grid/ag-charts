@@ -60,6 +60,7 @@ import {
     withoutCasts,
 } from 'ag-charts-core';
 import type {
+    AgDrawingMode,
     AgHistogramSeriesBinParams,
     AgHistogramSeriesItemStylerParams,
     AgHistogramSeriesLabelFormatterParams,
@@ -1050,6 +1051,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
     protected override updateDatumNodes(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1068,6 +1070,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
                 datum;
 
             rect.setStyleProperties(style, fillBBox);
+            rect.drawingMode = opts.drawingMode;
             rect.topLeftCornerRadius = topLeftCornerRadius ? cornerRadius : 0;
             rect.topRightCornerRadius = topRightCornerRadius ? cornerRadius : 0;
             rect.bottomRightCornerRadius = bottomRightCornerRadius ? cornerRadius : 0;

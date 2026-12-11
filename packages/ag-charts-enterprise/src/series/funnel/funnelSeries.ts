@@ -1,4 +1,5 @@
 import {
+    type AgDrawingMode,
     type AgFunnelSeriesLabelPlacement,
     type AgFunnelSeriesStyle,
     type AgItemShadowStyle,
@@ -167,9 +168,11 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<FunnelNodeDatum, Rect<FunnelNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -189,6 +192,7 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         datumSelection.each((rect, datum) => {
             const style = atRest?.of(datum) ?? this.getItemStyle(datum, isHighlight);
             rect.setStyleProperties(style, fillBBox);
+            rect.drawingMode = drawingMode;
 
             rect.visible = categoryAlongX ? datum.width > 0 : datum.height > 0;
             rect.crisp = datum.crisp;
