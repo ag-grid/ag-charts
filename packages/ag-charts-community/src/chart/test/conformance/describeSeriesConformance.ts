@@ -19,6 +19,7 @@ import {
     sceneSampler,
 } from './conformanceCase';
 import { FRESH_CONFORMANCE_CASES, SHARED_CONFORMANCE_CASES } from './conformanceCases';
+import { copyOptions } from './conformanceData';
 import { createConformanceDriver } from './conformanceDriver';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
@@ -27,8 +28,10 @@ function prepare(
     options: SeriesConformanceFixtureOptions,
     { theme, animation = false }: ConformanceChartOpts = {}
 ): SeriesConformanceFixtureOptions {
-    // Enterprise runs have no animation mock, so a chart that animates is captured part way through.
-    const copy = { ...options, animation: { ...options.animation, enabled: animation } };
+    // Deep, so neither the chart nor a case can change the fixture's options for later cases.
+    const { animation: given, ...rest } = copyOptions(options);
+    // Enterprise has no animation mock; opting in drops the key, as `enabled` warns in community.
+    const copy = animation ? rest : { ...rest, animation: { ...given, enabled: false } };
     if (theme !== undefined) return prepareRealThemeTestOptions({ ...copy, theme });
     return kind === 'gauge' ? prepareTestOptions(copy as AgGaugeOptions) : prepareTestOptions(copy as AgChartOptions);
 }

@@ -1,13 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgGaugeOptions } from 'ag-charts-community';
+import type { AgChartInstance } from 'ag-charts-community';
 import {
     GALLERY_EXAMPLES,
-    IMAGE_SNAPSHOT_DEFAULTS,
-    type TestCase,
-    compareImageSnapshot,
     getChartAriaLabel,
-    prepareTestOptions,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -16,119 +12,18 @@ import {
 import { AgCharts } from './main';
 import { prepareEnterpriseTestOptions } from './test/utils';
 
-const ENTERPRISE_GALLERY_EXAMPLES = Object.entries(GALLERY_EXAMPLES)
-    .filter(([, v]) => v.enterprise)
-    .reduce<Record<string, TestCase>>((pv, [k, v]) => {
-        pv[k] = v;
-        return pv;
-    }, {});
-
+// The gallery examples are rendered and updated by the series conformance suite, as fixtures of their series types.
 describe('Gallery Examples', () => {
     setupMockConsole();
+    setupMockCanvas();
 
-    let chart: AgChartInstance<AgChartOptions | AgGaugeOptions>;
+    let chart: AgChartInstance | undefined;
     afterEach(() => {
-        if (chart != null) {
-            chart.destroy();
-            (chart as unknown) = undefined;
-        }
-    });
-
-    it('should execute with London timezone', () => {
-        expect(new Date(2023, 0, 1).getTimezoneOffset()).toEqual(0);
-    });
-
-    describe('AgChartV2#create', () => {
-        const ctx = setupMockCanvas();
-
-        for (const [exampleName, example] of Object.entries(ENTERPRISE_GALLERY_EXAMPLES)) {
-            it(`for ${exampleName} it should create chart instance as expected`, async () => {
-                // Bespoke: examples can be gauges, which are created with `AgCharts.createGauge`; the shared factories do
-                // not support that. The render test below also deliberately uses the community test preparation.
-                chart =
-                    example.type === 'gauge'
-                        ? AgCharts.createGauge(prepareEnterpriseTestOptions(example.options))
-                        : AgCharts.create(prepareEnterpriseTestOptions(example.options));
-                await waitForChartStability(chart);
-                await example.assertions(chart);
-            });
-
-            it(`for ${exampleName} it should render to canvas as expected`, async () => {
-                const compare = async () => {
-                    await compareImageSnapshot(chart, ctx, IMAGE_SNAPSHOT_DEFAULTS);
-                };
-
-                chart =
-                    example.type === 'gauge'
-                        ? AgCharts.createGauge(prepareTestOptions({ ...example.options }))
-                        : AgCharts.create(prepareTestOptions({ ...example.options }));
-                await compare();
-
-                if (example.extraScreenshotActions) {
-                    await example.extraScreenshotActions(chart);
-                    await compare();
-                }
-            });
-        }
-    });
-
-    describe('AgChartV2#update', () => {
-        const ctx = setupMockCanvas();
-
-        beforeEach(() => {
-            console.warn = vi.fn();
-        });
-
-        afterEach(() => {
-            expect(console.warn).not.toHaveBeenCalled();
-        });
-
-        for (const [exampleName, example] of Object.entries(ENTERPRISE_GALLERY_EXAMPLES)) {
-            describe(`for ${exampleName}`, () => {
-                let options: AgChartOptions | AgGaugeOptions;
-
-                beforeEach(async () => {
-                    options = { ...example.options };
-
-                    // Bespoke: the examples can be gauges, which the shared factories cannot create, and `options` is
-                    // prepared once here (in place) because the tests reuse it for `update`. The casts pick the option
-                    // variant from `example.type`, which the `options` union does not carry.
-                    chart =
-                        example.type === 'gauge'
-                            ? AgCharts.createGauge(prepareEnterpriseTestOptions(options as AgGaugeOptions))
-                            : AgCharts.create(prepareEnterpriseTestOptions(options as AgChartOptions));
-                    await waitForChartStability(chart);
-                });
-
-                it(`it should update chart instance as expected`, async () => {
-                    await chart.update(options);
-                    await waitForChartStability(chart);
-
-                    await example.assertions(chart);
-                });
-
-                it(`it should render the same after update`, async () => {
-                    const snapshot = async () => {
-                        await waitForChartStability(chart);
-
-                        return ctx.snapshot();
-                    };
-
-                    await chart.update(options);
-
-                    const before = await snapshot();
-                    await chart.update(options);
-                    const after = await snapshot();
-
-                    expect(after).toMatchImage(before);
-                });
-            });
-        }
+        chart?.destroy();
+        chart = undefined;
     });
 
     describe('accessible name', () => {
-        setupMockCanvas();
-
         it.each(['SIMPLE_SANKEY_EXAMPLE', 'SIMPLE_CHORD_EXAMPLE'] as const)(
             'names %s by its series count when it has no captions',
             async (exampleName) => {
