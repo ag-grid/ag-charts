@@ -1,5 +1,5 @@
 @use 'design-system' as *;
-@use 'components/pill/pill-tones' as *;
+@use '../pill/pill-tones' as *;
 
 .conformanceLevel {
     display: inline-block;
