@@ -71,10 +71,11 @@ export interface FreshConformanceCase extends ConformanceCaseBase {
 
 /**
  * Samples the geometry of what the chart draws. Each sample walks the scene afresh, numbering unnamed siblings over
- * drawn nodes only, so a resize or re-create that rebuilds or hides nodes does not change the keys of the rest.
+ * drawn nodes only, so a resize or re-create that rebuilds or hides nodes does not change the keys of the rest. A path's
+ * extent comes from its drawn outline, not its cached bounding box.
  */
 export function sceneSampler(chart: AgChartInstance<any>): () => SceneGeometrySample {
-    return () => createSceneGeometrySampler(chart, { includeChrome: true, drawnOnly: true })();
+    return () => createSceneGeometrySampler(chart, { includeChrome: true, drawnOnly: true, pathOutline: true })();
 }
 
 /** The geometry of every node, without the node keys, in a fixed order: two scenes that differ only in order match. */
