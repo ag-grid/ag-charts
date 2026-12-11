@@ -20,7 +20,11 @@ import { HighlightState, SelectionState } from './seriesTypes';
 /** The options graph a {@link StyleView} resolves styles through. */
 export interface StyleViewGraph {
     readonly viewGeneration: number;
-    resolvePartial(path: string[], partial: PlainObject, options: { pick: false }): PlainObject | undefined;
+    resolvePartial(
+        path: string[],
+        partial: PlainObject,
+        options: { pick: false } & ItemResolveOptions
+    ): PlainObject | undefined;
     dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
@@ -77,6 +81,11 @@ export interface StyleViewCallbacks {
         selectionState?: SelectionState,
         candidateState?: SelectionState
     ): object | undefined;
+}
+
+/** How an item styler result resolves: `proxyPaths` resolves a returned key as if it sat at another path. */
+export interface ItemResolveOptions {
+    readonly proxyPaths?: Record<string, string[]>;
 }
 
 /** An item styler result: the keys it returned, and the style keys the options graph derived from them. */
@@ -369,10 +378,15 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link styleItem}. */
-    itemOverrides(itemStyler: Callback, itemId: unknown, params: () => object): ItemOverrides | undefined {
+    itemOverrides(
+        itemStyler: Callback,
+        itemId: unknown,
+        params: () => object,
+        resolveOptions?: ItemResolveOptions
+    ): ItemOverrides | undefined {
         const { series } = this.source;
         return series.cachedDatumCallback(itemId, () =>
-            this.itemResult(series.callWithContext(itemStyler, params()) as PlainObject | undefined)
+            this.itemResult(series.callWithContext(itemStyler, params()) as PlainObject | undefined, resolveOptions)
         );
     }
 
@@ -382,9 +396,11 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
-    itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
+    itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
-        if (!isPlainResult(result)) return this.resolveItem(result);
+        // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
+        if (resolveOptions?.proxyPaths != null || !isPlainResult(result))
+            return this.resolveItem(result, resolveOptions);
         this.sync();
         let item = this.plainItems.get(result);
         if (item === undefined) {
@@ -420,9 +436,14 @@ export class StyleView<TStyle extends PlainObject> {
         return item;
     }
 
-    private resolveItem(result: PlainObject): ItemOverrides | undefined {
+    private resolveItem(result: PlainObject, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         const { graph, source } = this;
-        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
+        const proxyPaths = resolveOptions?.proxyPaths;
+        // The graph moves each proxied key of the partial it is given, so `result` keeps the keys it returned.
+        const resolved =
+            proxyPaths == null
+                ? graph.resolvePartial(source.optionsPath, result, { pick: false })
+                : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
         return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
     }

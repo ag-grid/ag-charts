@@ -955,6 +955,70 @@ describe('DonutSeries', () => {
         });
     });
 
+    describe('item styler', () => {
+        const styledDonut = (itemStyler: (params: { datum: { cat: string } }) => object) =>
+            createChart({
+                ...options,
+                data: [
+                    { cat: 'a', value: 1 },
+                    { cat: 'b', value: 2 },
+                ],
+                series: [
+                    {
+                        type: 'donut',
+                        angleKey: 'value',
+                        calloutLabelKey: 'cat',
+                        fills: ['red', 'green'],
+                        strokes: ['blue', 'orange'],
+                        strokeWidth: 1,
+                        lineDash: 'dash',
+                        itemStyler,
+                    },
+                ],
+            } as AgStandaloneChartOptions);
+
+        test('a strokeWidth scales the named lineDash over the palette colours', async () => {
+            chart = deproxy(await styledDonut(({ datum }) => (datum.cat === 'b' ? { strokeWidth: 4 } : {})));
+
+            const [plain, styled] = getSeriesSelectionNodes<Sector>(chart, 'itemSelection');
+            expect(plain.lineDash).toEqual([3, 2]);
+            const { strokeWidth, lineDash, fill, stroke } = styled;
+            expect({ strokeWidth, lineDash, fill, stroke }).toEqual({
+                strokeWidth: 4,
+                lineDash: [12, 8],
+                fill: 'green',
+                stroke: 'orange',
+            });
+        });
+
+        test('a returned gradient takes the palette defaults of its own sector', async () => {
+            const sectorFills = () => getSeriesSelectionNodes<Sector>(chart, 'itemSelection').map((node) => node.fill);
+            chart = deproxy(await styledDonut(() => ({ fill: { type: 'gradient' } })));
+            const styled = sectorFills();
+            chart.destroy();
+            chart = deproxy(
+                await createChart({
+                    ...options,
+                    data: [
+                        { cat: 'a', value: 1 },
+                        { cat: 'b', value: 2 },
+                    ],
+                    series: [
+                        {
+                            type: 'donut',
+                            angleKey: 'value',
+                            calloutLabelKey: 'cat',
+                            fills: [{ type: 'gradient' }, { type: 'gradient' }],
+                        },
+                    ],
+                })
+            );
+
+            expect(styled[0]).not.toEqual(styled[1]);
+            expect(styled).toEqual(sectorFills());
+        });
+    });
+
     describe('CRT-1205 legend-linked label highlight', () => {
         // The outer series is the one linked through `legendItemKey` because an inner series' callout labels
         // are hidden when they overlap the surrounding series, which would leave the callout paths unasserted.
