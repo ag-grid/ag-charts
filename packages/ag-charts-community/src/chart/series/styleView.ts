@@ -158,6 +158,9 @@ export function styleStateIndex(
 export class StyleView<TStyle extends PlainObject> {
     private layers: Array<TStyle | undefined> = new Array(STYLE_STATE_COUNT);
     private styles: Array<TStyle | undefined> = new Array(STYLE_STATE_COUNT);
+    // The selection and highlight styles, and the series' own style, by state, which a datum style layers between.
+    private stateStyles: Array<PlainObject | undefined> = new Array(STYLE_STATE_COUNT);
+    private ownStyles: Array<TStyle | undefined> = new Array(STYLE_STATE_COUNT);
     // The series styler result by state, which an item that derives keys layers under afresh.
     private stylers: Array<StylerSources | null | undefined> = new Array(STYLE_STATE_COUNT);
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
@@ -230,6 +233,8 @@ export class StyleView<TStyle extends PlainObject> {
         if (this.generation === graph.viewGeneration && this.options === source.options) return;
         this.layers = new Array(STYLE_STATE_COUNT);
         this.styles = new Array(STYLE_STATE_COUNT);
+        this.stateStyles = new Array(STYLE_STATE_COUNT);
+        this.ownStyles = new Array(STYLE_STATE_COUNT);
         this.stylers = new Array(STYLE_STATE_COUNT);
         this.plainItems = new WeakMap();
         this.plainKeySets = { next: new Map() };
@@ -248,15 +253,21 @@ export class StyleView<TStyle extends PlainObject> {
         dependents?: PlainObject,
         datumStyle?: PlainObject
     ): TStyle {
-        const { options } = this.source;
-        const staged = stagedSelectionState(selectionState, candidateState);
-        const selectionStyle = staged === undefined ? undefined : getSelectionStyle(options.selection, staged);
-        return this.merge(
-            selectionStyle,
-            getHighlightStyle(options.highlight, highlightState),
-            datumStyle,
-            this.seriesStyle(highlightState, selectionState, candidateState, true, dependents)
-        );
+        const key = this.stateKey(highlightState, selectionState, candidateState);
+        let stateStyle = this.stateStyles[key];
+        if (stateStyle === undefined) {
+            const { options } = this.source;
+            const staged = stagedSelectionState(selectionState, candidateState);
+            const selectionStyle = staged === undefined ? undefined : getSelectionStyle(options.selection, staged);
+            stateStyle = this.merge(selectionStyle, getHighlightStyle(options.highlight, highlightState));
+            this.stateStyles[key] = stateStyle;
+        }
+        let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
+        if (ownStyle === undefined) {
+            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, true, dependents);
+            if (dependents == null) this.ownStyles[key] = ownStyle;
+        }
+        return this.merge(stateStyle, datumStyle, ownStyle);
     }
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
