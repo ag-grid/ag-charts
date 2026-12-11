@@ -235,7 +235,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
     const firstRotation = rotations[0];
     const isContinuous = TimeScale.is(scale) || DiscreteTimeScale.is(scale);
     const measurer = cachedTextMeasurer(label);
-    let ticks: TickDatum[] = [];
+    const ticks: TickDatum[] = [];
 
     withTemporaryDomain(scale, niceDomain, () => {
         const bandwidth = BandScale.is(scale) ? labelBandwidth(scale, rawTicks, alignment) : 0;
@@ -315,7 +315,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             return keptText == null ? undefined : { text: keptText, fontSize: kept.fontSize };
         };
 
-        const formatTick = (i: number, oneLine: boolean) => {
+        let wrapGaveUp = false;
+        let wrappedAny = false;
+        let tickWrapped = false;
+        const formatTick = (i: number, oneLine: boolean): TickDatum | undefined => {
             const tick = rawTicks[i];
             const translation = scale.convert(tick, { alignment }) + halfBandwidth;
 
@@ -390,7 +393,10 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
             const tickLabel = wrappedLabel ?? inputText;
             const isTruncated = tickLabel !== inputText && isLabelTruncated(tickLabel);
 
-            const datum: TickDatum = {
+            wrapGaveUp ||= gaveUp;
+            wrappedAny ||= wrapped;
+            tickWrapped = wrapped;
+            return {
                 tick,
                 tickId: '',
                 tickLabel,
@@ -403,28 +409,25 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 textMetrics: measureFittedLabel(tickLabel, fitLabel, fontSize, labelMeasurer),
                 translation: BandScale.is(scale) ? translation : Math.floor(translation),
             };
-            return { datum, wrapped, gaveUp };
         };
 
-        const formatted: Array<{ i: number; datum: TickDatum; wrapped: boolean }> = [];
-        let wrapGaveUp = false;
-        let wrappedAny = false;
+        // Positions in `ticks` of the labels that wrapped.
+        const wrappedPositions: number[] = [];
         for (let i = 0; i < rawTicks.length; i++) {
-            const result = formatTick(i, false);
-            if (result == null) continue;
-            formatted.push({ i, datum: result.datum, wrapped: result.wrapped });
-            wrapGaveUp ||= result.gaveUp;
-            wrappedAny ||= result.wrapped;
+            const datum = formatTick(i, false);
+            if (datum == null) continue;
+            if (tickWrapped) wrappedPositions.push(ticks.length);
+            ticks.push(datum);
         }
         // Labels wrap together or not at all: once one cannot wrap to its band, the wrapped ones go back to one line.
         if (wrapGaveUp && wrappedAny) {
-            for (const entry of formatted) {
-                if (entry.wrapped) entry.datum = formatTick(entry.i, true)!.datum;
+            for (const position of wrappedPositions) {
+                ticks[position] = formatTick(ticks[position].index - rawFirstTickIndex, true)!;
             }
         }
 
         const idGenerator = createIdsGenerator();
-        ticks = formatted.map(({ datum }) => {
+        for (const datum of ticks) {
             const { tick, tickLabel } = datum;
             let tickId: string | undefined;
             if (isContinuous) {
@@ -434,8 +437,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
                 }
             }
             datum.tickId = tickId ?? idGenerator(`l:${isArray(tickLabel) ? toPlainText(tickLabel.flat()) : tickLabel}`);
-            return datum;
-        });
+        }
     });
 
     return ticks;
