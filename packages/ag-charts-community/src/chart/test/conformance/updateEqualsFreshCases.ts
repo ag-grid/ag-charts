@@ -146,16 +146,54 @@ type ZoomState = NonNullable<ReturnType<AgChartInstance['getState']>['zoom']>;
 
 const ZOOMED_IN: ZoomState = { ratioX: { start: 0.6, end: 1 } };
 
+type ZoomRatio = NonNullable<ZoomState['ratioX']>;
+
+/**
+ * Series types on a band x axis, which keep their zoom ratio when the data leaves the window. F-5: whether they should
+ * reset like a continuous axis awaits a Product ruling, so nothing is asserted about the window they keep.
+ */
+const BAND_X_AXIS_TYPES = new Set(['bar', 'box-plot', 'heatmap', 'waterfall', 'range-bar', 'range-area', 'candlestick', 'ohlc', 'hlc']);
+
+/** An x axis with a fixed `min` and `max` keeps its domain whatever the data, so the window cannot miss it. */
+function hasFixedXDomain(options: SeriesConformanceFixtureOptions) {
+    const x = (options as AgChartOptions & { axes?: { x?: { min?: unknown; max?: unknown } } }).axes?.x;
+    return x?.min != null && x?.max != null;
+}
+
 interface ZoomedDataSwap {
     data: (fixture: SeriesConformanceFixture) => SeriesConformanceFixtureOptions;
+    /** What the default `preserveDomain` rule makes of the window, asserted before comparing with a fresh chart. */
+    expectZoom: (ratioX: ZoomRatio) => void;
     /** Whether the new data puts the datums in another order. */
     reorders: boolean;
 }
 
-const ZOOMED_DATA_SWAPS: Record<string, ZoomedDataSwap> = {
-    'to the alternative data': { data: ({ alternative }) => alternative, reorders: true },
-    'to data outside the window': { data: ({ options }) => lowestXDatums(options, 0.4), reorders: false },
-};
+function expectZoomedWindow({ start = 0, end = 1 }: ZoomRatio) {
+    expect(end - start, 'the zoomed window is empty').toBeGreaterThan(0);
+}
+
+function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, ZoomedDataSwap> {
+    const windowCanMissData = !BAND_X_AXIS_TYPES.has(fixture.seriesType) && !hasFixedXDomain(fixture.options);
+    const outsideTheWindow: ZoomedDataSwap = {
+        data: ({ options }) => lowestXDatums(options, 0.4),
+        expectZoom: windowCanMissData
+            ? (ratioX) => expect(ratioX, 'a window that misses the data resets').toEqual({ start: 0, end: 1 })
+            : expectZoomedWindow,
+        reorders: false,
+    };
+    if (fixture.alternativeChanges === 'nothing') return { 'to data outside the window': outsideTheWindow };
+    return {
+        'to the alternative data': {
+            data: ({ alternative }) => alternative,
+            expectZoom: (ratioX) => {
+                expectZoomedWindow(ratioX);
+                expect((ratioX.end ?? 1) - (ratioX.start ?? 0), 'the zoom was reset').toBeLessThan(1);
+            },
+            reorders: true,
+        },
+        'to data outside the window': outsideTheWindow,
+    };
+}
 
 const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
     ({
@@ -168,18 +206,15 @@ const withZoom = (options: SeriesConformanceFixtureOptions, zoom?: ZoomState) =>
 export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase = {
     name: 'C11 data swapped while zoomed equals a fresh zoomed chart',
     applies: ({ capabilities }) => capabilities.zoom && ModuleRegistry.hasModule('zoom'),
-    each: ({ alternativeChanges }) =>
-        alternativeChanges === 'nothing'
-            ? { 'to data outside the window': ZOOMED_DATA_SWAPS['to data outside the window'] }
-            : ZOOMED_DATA_SWAPS,
+    each: zoomedDataSwaps,
     run: async ({ fixture, create, update }, row) => {
-        const { data, reorders } = row as ZoomedDataSwap;
+        const { data, expectZoom, reorders } = row as ZoomedDataSwap;
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
         await update(chart, withZoom(data(fixture)));
 
         // Only the ratio: a range read back from `getState` does not restore the same window.
         const ratioX = chart.getState().zoom?.ratioX ?? { start: 0, end: 1 };
-        expect(ratioX.end - ratioX.start, 'the zoomed window is empty').toBeGreaterThan(0);
+        expectZoom(ratioX);
         await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
             paintOrderDiffers: reorders && fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
         });
