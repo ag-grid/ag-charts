@@ -11,5 +11,6 @@ export function setupMockConsole(opts?: { debugShowOutput?: boolean; includeAllL
     });
 }
 
-const { expectErrorsCalls, expectWarningMessages, expectWarningsCalls, resetMockConsole } = agChartsTest;
-export { expectErrorsCalls, expectWarningMessages, expectWarningsCalls, resetMockConsole };
+const { expectErrorsCalls, expectWarningMessages, expectWarningsCalls, resetMockConsole, takeWarningMessages } =
+    agChartsTest;
+export { expectErrorsCalls, expectWarningMessages, expectWarningsCalls, resetMockConsole, takeWarningMessages };

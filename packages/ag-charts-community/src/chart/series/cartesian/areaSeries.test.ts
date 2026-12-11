@@ -2123,27 +2123,6 @@ describe('AreaSeries', () => {
         });
 
         // The animated route must settle at exactly the pixels a snapped render of the same options gives.
-        it('sanity: single update points endpoints match static renders', async () => {
-            const options = singleOptions([
-                { x: 0, y: 40 },
-                { x: 2, y: 120 },
-                { x: 4, y: 80 },
-                { x: 6, y: 160 },
-                { x: 8, y: 60 },
-            ]);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: [
-                    { x: 0, y: 90 },
-                    { x: 2, y: 50 },
-                    { x: 4, y: 140 },
-                    { x: 6, y: 70 },
-                    { x: 8, y: 110 },
-                ],
-            });
-        });
-
         it('sanity: add series endpoints match static renders', async () => {
             const full = stackedOptions();
             const before = { ...full, series: full.series!.slice(0, 2) };
@@ -3723,21 +3702,6 @@ describe('AreaSeries', () => {
     });
 
     describe('null category key', () => {
-        it('should reject null category key with warning', async () => {
-            const options: AgChartOptions = examples.AREA_NULL_CATEGORY_KEY_EXAMPLE;
-            chart = await createChart(options);
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [object] for [AreaSeries-1 / xValue] ignored:",
-    "[null]",
-  ],
-]
-`);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = examples.AREA_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
             chart = await createChart(options);

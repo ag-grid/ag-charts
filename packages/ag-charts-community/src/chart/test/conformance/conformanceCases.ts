@@ -15,6 +15,7 @@ import {
     unorderedGeometry,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
+import { DATA_CONFORMANCE_CASES } from './dataConformanceCases';
 import type {
     ConformanceLegendKind,
     SeriesConformanceFixture,
@@ -344,4 +345,5 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
+    ...DATA_CONFORMANCE_CASES,
 ];
