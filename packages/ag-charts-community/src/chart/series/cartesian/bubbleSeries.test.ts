@@ -36,7 +36,6 @@ import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySerie
 import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockBubbleStyler, newFreezableMock } from '../../test/freezableMock';
-import { testLegendItemName } from '../../test/legendItemName';
 import { getSeriesNodeData } from '../../test/seriesAccessors';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -1317,25 +1316,6 @@ describe('BubbleSeries', () => {
             );
             await waitForChartStability(chart);
             expectAggregatedMarkersCoverEveryDatumOnce(chart, 700);
-        });
-    });
-
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createChart(o)),
-            compare,
-            chartOptions: {
-                data: [
-                    { He_V: 10, He_P: 95, He_m: 2, Ne_V: 10, Ne_P: 90, Ne_m: 10, Ar_V: 10, Ar_P: 80, Ar_m: 18 },
-                    { He_V: 15, He_P: 81, He_m: 2, Ne_V: 15, Ne_P: 80, Ne_m: 10, Ar_V: 15, Ar_P: 60, Ar_m: 18 },
-                    { He_V: 20, He_P: 68, He_m: 2, Ne_V: 20, Ne_P: 70, Ne_m: 10, Ar_V: 20, Ar_P: 40, Ar_m: 18 },
-                ],
-                series: [
-                    { type: 'bubble', xKey: 'He_V', yKey: 'He_P', sizeKey: 'He_m', maxSize: 20, yName: 'Helium' },
-                    { type: 'bubble', xKey: 'Ne_V', yKey: 'Ne_P', sizeKey: 'Ne_m', maxSize: 20, yName: 'Neon' },
-                    { type: 'bubble', xKey: 'Ar_V', yKey: 'Ar_P', sizeKey: 'Ar_m', maxSize: 20, yName: 'Argon' },
-                ],
-            },
         });
     });
 

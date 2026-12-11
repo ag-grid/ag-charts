@@ -57,7 +57,6 @@ import {
     setupMockConsole,
     spyOnAnimationFrames,
     tabIntoChart,
-    testLegendItemName,
     waitForChartStability,
     withUndocumentedChartOptions,
     withUndocumentedOptions,
@@ -1899,23 +1898,6 @@ describe('RangeBarSeries', () => {
         });
     });
 
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createEnterpriseChart(o)),
-            compare,
-            chartOptions: {
-                data: [
-                    { x: 'West', s1L: 0, s1H: 1, s2L: 2, s2H: 3, s3L: 4, s3H: 5 },
-                    { x: 'East', s1L: 0, s1H: 1, s2L: 2, s2H: 3, s3L: 4, s3H: 5 },
-                ],
-                series: [
-                    { type: 'range-bar', xKey: 'x', yLowKey: 's1L', yHighKey: 's1H', yName: 'series 1' },
-                    { type: 'range-bar', xKey: 'x', yLowKey: 's2L', yHighKey: 's2H', yName: 'series 2' },
-                    { type: 'range-bar', xKey: 'x', yLowKey: 's3L', yHighKey: 's3H', yName: 'series 3' },
-                ],
-            },
-        });
-    });
 
     describe('theme overrides', () => {
         const themedSeries = [

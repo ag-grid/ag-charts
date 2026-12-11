@@ -222,7 +222,7 @@ export function getLegendItemNodes(chartOrProxy: ChartOrProxy<any>): (LegendTest
 // The series-area manager keeps its focus private; `Chart.seriesAreaManager` is protected. The rect it lays out is
 // `Chart.seriesRect`, which `getSeriesRect` (axisAccessors) reads.
 interface SeriesAreaManagerHost {
-    seriesAreaManager?: { focus: { seriesIndex: number; datumIndex: number } };
+    seriesAreaManager?: { focus: { seriesIndex: number; datumIndex: number; series?: { id: string } } };
 }
 
 function getSeriesAreaManager(
@@ -237,6 +237,14 @@ function getSeriesAreaManager(
 export function getSeriesAreaFocus(chartOrProxy: ChartOrProxy<any>): { seriesIndex: number; datumIndex: number } {
     const { seriesIndex, datumIndex } = getSeriesAreaManager(chartOrProxy).focus;
     return { seriesIndex, datumIndex };
+}
+
+/**
+ * The id of the series the keyboard focus is on. `getSeriesAreaFocus().seriesIndex` counts only the focusable visible
+ * series in drawing order, so it is not an index into `chart.series` once a series is hidden or reordered.
+ */
+export function getFocusedSeriesId(chartOrProxy: ChartOrProxy<any>): string | undefined {
+    return getSeriesAreaManager(chartOrProxy).focus.series?.id;
 }
 
 /**

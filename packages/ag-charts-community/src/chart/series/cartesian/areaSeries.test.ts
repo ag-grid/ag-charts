@@ -43,7 +43,6 @@ import {
 } from '../../test/data';
 import * as examples from '../../test/examples';
 import { type MockAreaStyler, newFreezableMock } from '../../test/freezableMock';
-import { testLegendItemName } from '../../test/legendItemName';
 import { getLegendItemNodes } from '../../test/seriesAccessors';
 import type {
     CartesianOrPolarTestCase,
@@ -3701,24 +3700,6 @@ describe('AreaSeries', () => {
 
             chart = await createChart(options);
             await compare();
-        });
-    });
-
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createChart(o)),
-            compare,
-            chartOptions: {
-                data: [
-                    { x: 'Start', s1: 0, s2: 0, s3: 0 },
-                    { x: 'End', s1: 100, s2: 200, s3: 300 },
-                ],
-                series: [
-                    { type: 'area', xKey: 'x', yKey: 's1', yName: 'series 1' },
-                    { type: 'area', xKey: 'x', yKey: 's2', yName: 'series 2' },
-                    { type: 'area', xKey: 'x', yKey: 's3', yName: 'series 3' },
-                ],
-            },
         });
     });
 

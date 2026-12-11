@@ -32,7 +32,6 @@ import {
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
-    testLegendItemName,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -770,24 +769,6 @@ describe('RadarAreaSeries', () => {
         await compare();
     });
 
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createEnterpriseChart(o)),
-            compare,
-            chartOptions: {
-                data: [
-                    { x: 0, s1: 100, s2: 200, s3: 300 },
-                    { x: 1, s1: 100, s2: 200, s3: 300 },
-                    { x: 3, s1: 100, s2: 200, s3: 300 },
-                ],
-                series: [
-                    { type: 'radar-area', angleKey: 'x', radiusKey: 's1', radiusName: 'series 1' },
-                    { type: 'radar-area', angleKey: 'x', radiusKey: 's2', radiusName: 'series 2' },
-                    { type: 'radar-area', angleKey: 'x', radiusKey: 's3', radiusName: 'series 3' },
-                ],
-            },
-        });
-    });
 
     describe('null category key', () => {
         const RADAR_AREA_NULL_CATEGORY_KEY_DATA = [

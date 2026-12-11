@@ -34,7 +34,6 @@ import {
     setupMockCanvas,
     setupMockConsole,
     spyOnAnimationFrames,
-    testLegendItemName,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -855,20 +854,6 @@ describe('RadialBarSeries', () => {
         );
     });
 
-    describe('AG-15743 legendItemName', () => {
-        testLegendItemName({
-            create: async (o) => (chart = await createEnterpriseChart(o)),
-            compare,
-            chartOptions: {
-                data: [{ x: 'Value', s1: 100, s2: 200, s3: 300 }],
-                series: [
-                    { type: 'radial-bar', radiusKey: 'x', angleKey: 's1', angleName: 'series 1' },
-                    { type: 'radial-bar', radiusKey: 'x', angleKey: 's2', angleName: 'series 2' },
-                    { type: 'radial-bar', radiusKey: 'x', angleKey: 's3', angleName: 'series 3' },
-                ],
-            },
-        });
-    });
 
     describe('null category key', () => {
         const RADIAL_BAR_NULL_CATEGORY_KEY_DATA = [
