@@ -29,6 +29,7 @@ import {
     type PointerOpts,
     type SceneGeometrySample,
     type SceneNodeAccessor,
+    type SceneWalkOptions,
     WheelDeltaMode,
     clickEvent,
     contextMenuEvent,
@@ -1976,10 +1977,10 @@ const liveSceneAccessor: SceneNodeAccessor<Node<any>> = {
  */
 export function createSceneGeometrySampler(
     chartOrProxy: ChartOrProxy<any>,
-    { includeChrome = false }: { includeChrome?: boolean } = {}
+    { includeChrome = false, drawnOnly = false }: { includeChrome?: boolean } & SceneWalkOptions = {}
 ): () => SceneGeometrySample {
     // One walk per sampler so its key WeakMap pins node keys across the frames a trajectory capture samples.
-    const sampleInto = createSceneWalk(liveSceneAccessor);
+    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly });
 
     return function sampleSceneGeometry(): SceneGeometrySample {
         const chart = deproxy(chartOrProxy);
