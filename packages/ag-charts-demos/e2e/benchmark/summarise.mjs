@@ -7,7 +7,7 @@ import { cv, gateOf, median } from './stats.mjs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: summarise.mjs <results-dir> [--floor <a-a-results-dir> ...]');
-// Later --floor runs only fill rows the earlier ones lack.
+// With several --floor runs a row takes the widest gate among them.
 const floorDirs = process.argv.slice(3).filter((_, i, all) => all[i - 1] === '--floor');
 
 const pct = (value) => (value == null ? '—' : `${(value * 100).toFixed(1)}%`);
@@ -66,7 +66,10 @@ for (const floorDir of floorDirs) {
     const aaCompare = loadSide('compare', floorDir).stats;
     for (const [k, b] of aaBase) {
         const c = aaCompare.get(k);
-        if (c && !floors.has(k)) floors.set(k, gateOf([...b.runMedians, ...c.runMedians]));
+        if (!c) continue;
+        const gate = gateOf([...b.runMedians, ...c.runMedians]);
+        const prior = floors.get(k);
+        floors.set(k, prior ? { pct: Math.max(prior.pct, gate.pct), ms: Math.max(prior.ms, gate.ms) } : gate);
     }
 }
 const meta = JSON.parse(readFileSync(join(dir, 'run-meta.json'), 'utf8'));
