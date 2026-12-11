@@ -181,7 +181,7 @@ const CAPABILITIES_MATCH_UNRESTORED: FreshConformanceCase<UnrestoredPart> = {
         const rows: Partial<Record<UnrestoredPart, UnrestoredPart>> = {};
         if (capabilities.clickAction) rows['click action'] = 'click action';
         if (seriesType in LEGEND_TOGGLE_NOT_RESTORED) rows['legend toggle'] = 'legend toggle';
-        return rows as Record<string, UnrestoredPart>;
+        return rows;
     },
     run: async ({ fixture, create, update, driver }, part) => {
         const chart = await create(fixture.options);
