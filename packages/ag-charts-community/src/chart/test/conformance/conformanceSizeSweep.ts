@@ -66,8 +66,7 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
 export const C12_SIZE_SWEEP: SharedConformanceCase = {
     name: 'C12 size sweep: no throw, layout settles, text stays inside the chart',
     run: async ({ fixture, chart, driver, options }) => {
-        // A resize may replace nodes, and one sampler keys a replacement apart from the node it replaced.
-        const sample = () => sceneSampler(chart)();
+        const sample = sceneSampler(chart);
         const shrinking = new Map<SweepSize, SceneGeometrySample>();
 
         const resizeTo = async (size: SweepSize) => {
