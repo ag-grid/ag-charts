@@ -1330,18 +1330,11 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<Required<NormalisedRangeBarSeriesStyle> & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<Required<NormalisedRangeBarSeriesStyle> & { opacity: number }>({
             styleKeys: RANGE_BAR_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

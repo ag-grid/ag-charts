@@ -490,18 +490,11 @@ export class SunburstSeries extends HierarchySeries<
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<ItemStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<ItemStyle>({
             styleKeys: ITEM_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             highlightStyle: (state) =>
                 series.getHierarchyHighlightStyles(SUNBURST_SLOT, state, series.options.highlight),
-            series,
         });
     }
 

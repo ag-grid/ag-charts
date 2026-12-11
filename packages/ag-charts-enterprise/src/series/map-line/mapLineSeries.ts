@@ -577,17 +577,9 @@ export class MapLineSeries
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<MapLineStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<MapLineStyle>({
             styleKeys: MAP_LINE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

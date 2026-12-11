@@ -1073,20 +1073,10 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     };
 
     private createStyleView(itemType: 'positive' | 'negative' | 'total') {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<WaterfallStateStyle & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get styleOptions() {
-                return series.options.item[itemType];
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType];
-            },
+        return this.createSeriesStyleView<WaterfallStateStyle & { opacity: number }>({
+            path: ['item', itemType],
             styleKeys: WATERFALL_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

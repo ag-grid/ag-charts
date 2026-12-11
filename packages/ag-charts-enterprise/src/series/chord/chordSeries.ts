@@ -137,19 +137,9 @@ export class ChordSeries extends FlowProportionSeries<
     private readonly linkStyleView = this.createPartStyleView('link', [...FLOW_PART_STYLE_KEYS, 'tension']);
 
     private createPartStyleView(part: FlowPart, styleKeys: ReadonlyArray<keyof ChordPartStyle>) {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<ChordPartStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, part];
-            },
-            get styleOptions() {
-                return series.options[part];
-            },
+        return this.createSeriesStyleView<ChordPartStyle>({
+            path: [part],
             styleKeys,
-            series,
         });
     }
 

@@ -47,7 +47,6 @@ export interface RadialSeriesStyleResult
 interface RadialSectorSeries<D extends BaseNodeDatum> {
     readonly id: string;
     readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>;
-    readonly declarationOrder: number;
     readonly context?: { nodeData: D[] };
     readonly options: {
         readonly angleKey: string;
@@ -82,6 +81,7 @@ interface RadialSectorSeries<D extends BaseNodeDatum> {
         datumIndex?: number
     ): _ModuleSupport.HighlightState;
     getStylerShadow: _ModuleSupport.Series<any, any>['getStylerShadow'];
+    createSeriesStyleView: _ModuleSupport.Series<any, any>['createSeriesStyleView'];
     getStylerGlow: _ModuleSupport.Series<any, any>['getStylerGlow'];
     getSelectionStyle(
         datumIndex?: number,
@@ -139,18 +139,11 @@ export function makeStylerParams(
 
 /** The style view of a radial bar or column series, which the series holds as its `styleView`. */
 export function createRadialStyleView(series: RadialSectorSeries<BaseNodeDatum>) {
-    return series.ctx.optionsGraphService.styleView<RadialSeriesStyleResult>({
-        get options() {
-            return series.options;
-        },
-        get optionsPath() {
-            return ['series', `${series.declarationOrder}`];
-        },
+    return series.createSeriesStyleView<RadialSeriesStyleResult>({
         styleKeys: RADIAL_STYLE_KEYS,
         styleDefaults: { opacity: 1 },
         stylerParams: (highlightState, selectionState, candidateState) =>
             makeStylerParams(series, highlightState, selectionState, candidateState),
-        series,
     });
 }
 

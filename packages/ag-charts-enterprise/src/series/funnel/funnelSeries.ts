@@ -182,17 +182,9 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<FunnelStageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<FunnelStageStyle>({
             styleKeys: STAGE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

@@ -1720,22 +1720,13 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
     private createMarkerView(itemType: AgRangeAreaSeriesItemType) {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.item[itemType].marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
             stylerPath: ['item', itemType, 'marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.itemMarkerStyle(itemType, highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

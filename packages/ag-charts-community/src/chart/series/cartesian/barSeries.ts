@@ -1951,18 +1951,11 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
             styleKeys: BAR_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

@@ -613,17 +613,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     private createStyleView(part: 'tile' | 'group', highlightStyle: (state: number) => HighlightStyle | undefined) {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<PartStyle>({
+        return this.createSeriesStyleView<PartStyle>({
             get options() {
                 return series.options[part];
             },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, part];
-            },
+            path: [part],
             styleKeys: PART_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             highlightStyle,
-            series,
         });
     }
 

@@ -1033,17 +1033,9 @@ export class MapMarkerSeries
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<MapMarkerStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<MapMarkerStyle>({
             styleKeys: MAP_MARKER_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

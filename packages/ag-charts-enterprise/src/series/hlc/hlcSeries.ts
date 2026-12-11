@@ -1224,22 +1224,13 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
 
     private createMarkerView(itemType: AgHlcSeriesItemType) {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.item[itemType].marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
             stylerPath: ['item', itemType, 'marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.itemMarkerStyle(itemType, highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

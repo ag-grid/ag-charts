@@ -190,19 +190,9 @@ export class SankeySeries extends FlowProportionSeries<
     private readonly linkStyleView = this.createPartStyleView('link');
 
     private createPartStyleView(part: FlowPart) {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<SankeyPartStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, part];
-            },
-            get styleOptions() {
-                return series.options[part];
-            },
+        return this.createSeriesStyleView<SankeyPartStyle>({
+            path: [part],
             styleKeys: FLOW_PART_STYLE_KEYS,
-            series,
         });
     }
 

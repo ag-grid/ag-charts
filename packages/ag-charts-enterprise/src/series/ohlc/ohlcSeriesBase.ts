@@ -898,21 +898,12 @@ export abstract class OhlcSeriesBase<
 
     private createItemStyleView(itemType: 'up' | 'down') {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<OhlcBaseStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType];
-            },
-            get styleOptions() {
-                return series.options.item[itemType];
-            },
+        return this.createSeriesStyleView<OhlcBaseStyle>({
+            path: ['item', itemType],
             get styleKeys() {
                 return series.itemStyleKeys;
             },
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

@@ -1100,18 +1100,11 @@ export class OrganizationSeries extends AbstractNetworkSeries<
     private readonly linkStyleView = this.createLinkStyleView();
 
     private createLinkStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<DeepRequired<AgOrganizationSeriesLinkStyle>>({
+        return this.createSeriesStyleView<DeepRequired<AgOrganizationSeriesLinkStyle>>({
             // Links take no highlight or selection state.
             options: NO_STATE_OPTIONS,
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'link'];
-            },
-            get styleOptions() {
-                return series.options.link;
-            },
+            path: ['link'],
             styleKeys: LINK_STYLE_KEYS,
-            series,
         });
     }
 
@@ -1119,20 +1112,11 @@ export class OrganizationSeries extends AbstractNetworkSeries<
 
     private createNodeStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<NormalisedOrganizationNodeStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'node'];
-            },
-            get styleOptions() {
-                return series.options.node;
-            },
+        return this.createSeriesStyleView<NormalisedOrganizationNodeStyle>({
+            path: ['node'],
             styleKeys: NODE_PAINT_KEYS,
             baseStyle: (_highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getNodeBaseStyle(dependents),
-            series,
         });
     }
 
@@ -1140,18 +1124,12 @@ export class OrganizationSeries extends AbstractNetworkSeries<
 
     private createExpanderStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<NormalisedOrganizationSeriesExpanderStyle>({
+        return this.createSeriesStyleView<NormalisedOrganizationSeriesExpanderStyle>({
             options: NO_STATE_OPTIONS,
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'expander'];
-            },
-            get styleOptions() {
-                return series.options.expander;
-            },
+            path: ['expander'],
             styleKeys: EXPANDER_PAINT_KEYS,
             baseStyle: (_highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 mergeDefaults(dependents, series.getExpanderDefaultStyle()),
-            series,
         });
     }
 
@@ -1168,15 +1146,11 @@ export class OrganizationSeries extends AbstractNetworkSeries<
     }
 
     private createTextStyleView(part: NodeTextPart) {
-        const series = this;
         const partPath = typeof part === 'number' ? ['labels', `${part}`] : [part];
-        return this.ctx.optionsGraphService.styleView<NormalisedOrganizationNodeTextStyle>({
+        return this.createSeriesStyleView<NormalisedOrganizationNodeTextStyle>({
             options: NO_STATE_OPTIONS,
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'node', ...partPath];
-            },
+            path: ['node', ...partPath],
             styleKeys: NO_STYLE_KEYS,
-            series,
         });
     }
 

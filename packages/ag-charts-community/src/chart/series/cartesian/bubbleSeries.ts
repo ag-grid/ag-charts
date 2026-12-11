@@ -2041,18 +2041,11 @@ export abstract class BubbleScatterSeries<
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesMarkerView({
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getStyle(highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

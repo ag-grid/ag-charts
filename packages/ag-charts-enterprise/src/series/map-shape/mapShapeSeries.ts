@@ -856,17 +856,9 @@ export class MapShapeSeries
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<MapShapeStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<MapShapeStyle>({
             styleKeys: MAP_SHAPE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

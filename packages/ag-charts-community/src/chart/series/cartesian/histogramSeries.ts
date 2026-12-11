@@ -1007,19 +1007,10 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<
-            RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }
-        >({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }>({
             styleKeys: HISTOGRAM_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState) => series.makeStylerParams(highlightState),
-            series,
         });
     }
 

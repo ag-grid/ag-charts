@@ -55,6 +55,7 @@ import {
     compareZIndex,
     createId,
     datumKeyName,
+    getPath,
     glowToShadow,
     hoverGlowPartKey,
     isGradientFill,
@@ -107,7 +108,7 @@ import { type FormatterCache, type LabelFormatSource, LabelValueFormatter } from
 import type { ChartLegendDatum, ChartLegendType } from '../legend/legendDatum';
 import type { Marker } from '../marker/marker';
 import { markerStrokePickInflation } from '../marker/marker';
-import { getItemCastBase } from '../optionsGraphService';
+import { type MarkerStyleViewSource, getItemCastBase } from '../optionsGraphService';
 import type { TooltipContent, TooltipStructuredContent } from '../tooltip/tooltip';
 import { getItemId } from './pickManager';
 import type {
@@ -145,7 +146,7 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
-import type { StyleView } from './styleView';
+import type { StyleView, StyleViewOptions, StyleViewSource } from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -263,6 +264,19 @@ export interface MarkerStylePassOptions<TSeries, TCtx, TDatum extends { style?: 
     readonly compute: MarkerStyleCompute<TSeries, TCtx, TDatum, TCache>;
     readonly apply: MarkerStyleApply<TSeries, TCtx, TDatum, TCache>;
 }
+
+/** The options of a {@link StyleViewSource} that a series supplies itself; see {@link Series.createSeriesStyleView}. */
+type SeriesSuppliedSourceKey = 'options' | 'optionsPath' | 'styleOptions' | 'series';
+
+/** A {@link StyleViewSource} without what the series supplies, styling the part of the series options at `path`. */
+export type SeriesStyleViewSpec<TSource extends object> = Omit<TSource, SeriesSuppliedSourceKey> & {
+    /** Where the styled part sits under the series options; the series options themselves where unset. */
+    readonly path?: ReadonlyArray<string>;
+    /** The options holding `highlight`, `selection` and `styler`; the series options where unset. */
+    readonly options?: StyleViewOptions;
+    /** The options the style keys read; the options at `path` where unset. */
+    readonly styleOptions?: PlainObject;
+};
 
 /** Option keys of a series; the bare `object` stands for unknown options and admits any key. */
 export type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
@@ -1997,6 +2011,43 @@ export abstract class Series<
             if (size != null) return true;
         }
         return false;
+    }
+
+    /** A view of the styles of this series, or of the part of its options at `spec.path`. */
+    createSeriesStyleView<TStyle extends PlainObject>(
+        spec: SeriesStyleViewSpec<StyleViewSource<TStyle>>
+    ): StyleView<TStyle> {
+        return this.ctx.optionsGraphService.styleView(this.styleViewSource<StyleViewSource<TStyle>>(spec));
+    }
+
+    /** A {@link createSeriesStyleView} of a marker style. */
+    createSeriesMarkerView(spec: SeriesStyleViewSpec<MarkerStyleViewSource>): StyleView<MarkerLayerStyle> {
+        return this.ctx.optionsGraphService.markerStyleView(this.styleViewSource<MarkerStyleViewSource>(spec));
+    }
+
+    private styleViewSource<TSource extends object>(spec: SeriesStyleViewSpec<TSource>): TSource {
+        const series = this;
+        const path = [...(spec.path ?? [])];
+        let pathOrder: number | undefined;
+        let optionsPath: string[] = [];
+        const supplied: { [K in SeriesSuppliedSourceKey]: PropertyDescriptor } = {
+            options: { get: () => spec.options ?? series.options },
+            styleOptions: {
+                get: () => spec.styleOptions ?? (path.length === 0 ? undefined : getPath(series.options, path)),
+            },
+            optionsPath: {
+                get: () => {
+                    if (pathOrder !== series.declarationOrder) {
+                        pathOrder = series.declarationOrder;
+                        optionsPath = ['series', `${pathOrder}`, ...path];
+                    }
+                    return optionsPath;
+                },
+            },
+            series: { value: series },
+        };
+        // The spec is the prototype, so a getter on it, such as one reading options set after construction, stays live.
+        return Object.create(spec, supplied);
     }
 
     /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */

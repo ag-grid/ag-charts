@@ -853,19 +853,12 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
             styleKeys: BOX_PLOT_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             inherits: { whisker: WHISKER_INHERITED_KEYS },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

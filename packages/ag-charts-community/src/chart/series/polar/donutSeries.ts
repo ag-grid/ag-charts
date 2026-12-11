@@ -978,16 +978,8 @@ export class DonutSeries extends PolarSeries<
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<SectorStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<SectorStyle>({
             styleKeys: SECTOR_SERIES_STYLE_KEYS,
-            series,
         });
     }
 
