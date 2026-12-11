@@ -25,6 +25,7 @@ import {
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
 
 import { ENTERPRISE_SERIES_FIXTURES } from './conformance/enterpriseSeriesFixtures';
+import { LABEL_CONTRAST_CHECK } from './themeSheetLabelContrast';
 
 /** One chart of the contact sheet. */
 export type ThemeSheetTile = {
@@ -49,8 +50,7 @@ export interface ThemeSheetCheck {
     run(render: ThemeSheetRender): void | Promise<void>;
 }
 
-// The label contrast check registers itself here.
-export const THEME_SHEET_CHECKS: ThemeSheetCheck[] = [];
+export const THEME_SHEET_CHECKS: ThemeSheetCheck[] = [LABEL_CONTRAST_CHECK];
 
 /** What the theme resolves to, unlike the light test params that `prepareTestOptions` substitutes. */
 export interface RealThemeExpectation {
