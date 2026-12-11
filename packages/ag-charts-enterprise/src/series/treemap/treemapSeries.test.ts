@@ -22,6 +22,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectNoAnimation,
     expectSceneSamplesMatch,
@@ -47,6 +48,7 @@ import {
 import { Transformable, deepClone, toPlainText } from 'ag-charts-core';
 import type { BBox, Rect } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     type TreemapNodeLayout,
     getSeriesLabelTexts,
@@ -2456,3 +2458,5 @@ describe('TreemapSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.treemap, AgCharts);

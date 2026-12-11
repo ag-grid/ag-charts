@@ -79,3 +79,19 @@ interface CaptionProxyElementHost {
 export function getCaptionProxyElement(caption: ChartCaption): HTMLElement | undefined {
     return (caption as unknown as CaptionProxyElementHost).proxyText?.getElement();
 }
+
+/**
+ * Clears a highlight and removes a tooltip as soon as the pointer leaves, as sparklines and synced charts do, so that a
+ * test need not wait out the delays. Options processing can restore them, so call it before each pointer action.
+ */
+export function removeHoverExitDelays(chartOrProxy: ChartOrProxy<any>): void {
+    const { highlightManager, tooltipManager } = deproxy(chartOrProxy).ctx;
+    highlightManager.unhighlightDelay = 0;
+    tooltipManager.removeDelay = 0;
+}
+
+/** Resolves on the chart's next animation frame, after the frame callbacks already scheduled, such as a hover. */
+export function nextAnimationFrame(chartOrProxy: ChartOrProxy<any>): Promise<void> {
+    const document = deproxy(chartOrProxy).ctx.domManager.getDocument();
+    return new Promise((resolve) => document.requestAnimationFrame(() => resolve()));
+}

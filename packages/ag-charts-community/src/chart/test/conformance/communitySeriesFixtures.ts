@@ -1,5 +1,6 @@
 import * as examples from '../examples';
 import { PATTERN_SNAPSHOT_DEFAULTS } from '../utils';
+import { enableLabels } from './conformanceData';
 import { type SeriesConformanceCapabilities, defineSeriesFixture } from './seriesConformanceFixture';
 
 const SERIES_DIR = 'packages/ag-charts-community/src/chart/series';
@@ -29,6 +30,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'area',
         testFile: `${SERIES_DIR}/cartesian/areaSeries.test.ts`,
         options: examples.SIMPLE_AREA_GRAPH_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_AREA_GRAPH_EXAMPLE, ['label']),
         examples: {
             'stacked area': examples.STACKED_AREA_GRAPH_EXAMPLE,
             '100% stacked area': examples.ONE_HUNDRED_PERCENT_STACKED_AREA_GRAPH_EXAMPLE,
@@ -41,6 +43,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'bar',
         testFile: `${SERIES_DIR}/cartesian/barSeries.test.ts`,
         options: examples.BAR_CHART_EXAMPLE,
+        labels: enableLabels(examples.BAR_CHART_EXAMPLE, ['label']),
         examples: {
             'grouped bar': examples.GROUPED_BAR_CHART_EXAMPLE,
             'stacked bar': examples.STACKED_BAR_CHART_EXAMPLE,
@@ -61,6 +64,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'bubble',
         testFile: `${SERIES_DIR}/cartesian/bubbleSeries.test.ts`,
         options: examples.BUBBLE_GRAPH_WITH_NEGATIVE_VALUES_EXAMPLE,
+        labels: enableLabels(examples.BUBBLE_GRAPH_WITH_NEGATIVE_VALUES_EXAMPLE, ['label']),
         examples: { 'bubble with categories': examples.BUBBLE_GRAPH_WITH_CATEGORIES_EXAMPLE },
         capabilities: CARTESIAN,
     }),
@@ -69,6 +73,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'histogram',
         testFile: `${SERIES_DIR}/cartesian/histogramSeries.test.ts`,
         options: examples.SIMPLE_HISTOGRAM_CHART_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_HISTOGRAM_CHART_EXAMPLE, ['label']),
         examples: { 'histogram with specified bins': examples.HISTOGRAM_WITH_SPECIFIED_BINS_EXAMPLE },
         capabilities: CARTESIAN,
     }),
@@ -77,6 +82,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'line',
         testFile: `${SERIES_DIR}/cartesian/lineSeries.test.ts`,
         options: examples.SIMPLE_LINE_CHART_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_LINE_CHART_EXAMPLE, ['label']),
         examples: {
             'line with gaps': examples.LINE_GRAPH_WITH_GAPS_EXAMPLE,
             'time axis with irregular intervals': examples.ADV_TIME_AXIS_WITH_IRREGULAR_INTERVALS,
@@ -88,6 +94,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'scatter',
         testFile: `${SERIES_DIR}/cartesian/scatterSeries.test.ts`,
         options: examples.SIMPLE_SCATTER_CHART_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_SCATTER_CHART_EXAMPLE, ['label'], { labelKey: 'team' }),
         imageSnapshotDefaults: PATTERN_SNAPSHOT_DEFAULTS,
         capabilities: CARTESIAN,
     }),
@@ -96,6 +103,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'donut',
         testFile: `${SERIES_DIR}/polar/donutSeries.test.ts`,
         options: examples.SIMPLE_DONUT_CHART_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_DONUT_CHART_EXAMPLE, ['calloutLabel', 'sectorLabel']),
         capabilities: { ...POLAR, seriesTypeSwitches: ['pie'] },
     }),
     pie: defineSeriesFixture({
@@ -103,6 +111,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
         seriesType: 'pie',
         testFile: `${SERIES_DIR}/polar/pieSeries.test.ts`,
         options: examples.SIMPLE_PIE_CHART_EXAMPLE,
+        labels: enableLabels(examples.SIMPLE_PIE_CHART_EXAMPLE, ['calloutLabel', 'sectorLabel']),
         capabilities: { ...POLAR, seriesTypeSwitches: ['donut'] },
     }),
 };
