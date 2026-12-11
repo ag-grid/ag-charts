@@ -16,12 +16,18 @@ const C1_DEFAULT_RENDER: SharedConformanceCase = {
     run: ({ fixture, chart, canvas }) => compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults),
 };
 
-const C1_EXAMPLE_RENDER: FreshConformanceCase = {
-    name: 'C1 default render',
+/**
+ * C1 and C2 for each further chart of the fixture, on one chart: these replace the gallery examples suite, which
+ * rendered and updated every example.
+ */
+const C1_C2_EXAMPLE: FreshConformanceCase = {
+    name: 'C1 default render and C2 update with the same options',
     each: ({ examples }) => examples ?? {},
-    run: async ({ fixture, canvas, create }, options) => {
-        const chart = await create(options as SeriesConformanceFixtureOptions);
+    run: async ({ fixture, canvas, create, update }, options) => {
+        const example = options as SeriesConformanceFixtureOptions;
+        const chart = await create(example);
         await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
+        await expectUnchangedBy({ chart, canvas }, () => update(chart, example));
     },
 };
 
@@ -66,6 +72,6 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase[] = [
     ALTERNATIVE_DATASET_DIFFERS,
-    C1_EXAMPLE_RENDER,
+    C1_C2_EXAMPLE,
     ...UPDATE_EQUALS_FRESH_CASES,
 ];
