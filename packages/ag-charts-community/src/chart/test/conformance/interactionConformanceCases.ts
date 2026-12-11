@@ -30,7 +30,6 @@ import {
     expectSceneSamplesMatch,
     expectWarningsCalls,
     focusIndicatorContainsCanvasPoint,
-    focusOutsideChartAction,
     getFocusIndicatorCanvasBBox,
     getLegendItemCursors,
     getLegendItemStates,
@@ -125,7 +124,7 @@ async function datumTarget(chart: AgChartInstance<any>, driver: ConformanceDrive
     await driver.tabIn();
     await driver.pressKey('ArrowRight');
     const target = { ...highlighted(chart), point: focusedDatumPoint(chart) };
-    await leaveKeyboardFocus(chart, driver);
+    await leaveKeyboardFocus(driver);
     return target;
 }
 
@@ -217,7 +216,7 @@ const C5_CLICK_ACTION: FreshConformanceCase = {
             datumIndex: target.datumIndex,
         });
         const moved = focusedDatumPoint(chart);
-        await leaveKeyboardFocus(chart, driver);
+        await leaveKeyboardFocus(driver);
         await clickAt(driver, moved);
         expect(drawnNodes(), 'a second click restores the drawn nodes').toEqual(nodes);
         // The zoom state is the viewport, which re-anchors on the datum.
@@ -232,9 +231,9 @@ function seriesIndexOf(chart: ChartOrProxy<any>, seriesId: string | undefined) {
 }
 
 // The driver's leave() removes the exit delays, so the blur's unhighlight is not left pending on a timer.
-async function leaveKeyboardFocus(chart: AgChartInstance<any>, driver: ConformanceDriver) {
+async function leaveKeyboardFocus(driver: ConformanceDriver) {
     await driver.leave();
-    await focusOutsideChartAction()(chart);
+    await driver.tabOut();
     await driver.leave();
 }
 
@@ -266,7 +265,7 @@ const C6_KEYBOARD_FOCUS: SharedConformanceCase = {
             ).toBe(true);
         }
 
-        await leaveKeyboardFocus(chart, driver);
+        await leaveKeyboardFocus(driver);
         expect(getActiveHighlight(chart)).toBeUndefined();
     },
 };
@@ -440,7 +439,7 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         await toggleLegendItemByKeyboard(chart, hiddenIndex);
         expect(getLegendItemStates(chart)[hiddenIndex]).toMatchObject({ enabled: false, checked: false });
         // A focused legend item highlights its own series, so leave the legend before looking at series-area focus.
-        await leaveKeyboardFocus(chart, driver);
+        await leaveKeyboardFocus(driver);
 
         // Re-entry refreshes the focus in place rather than stepping, so it must itself move off the hidden item.
         await driver.tabIn();
@@ -450,7 +449,7 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         expect(active != null, 'keyboard focus reaches a visible item').toBe(anyVisible);
         expect(isOnHidden(active ?? {}, hidden), 'keyboard focus on the hidden item').toBe(false);
         expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
-        await leaveKeyboardFocus(chart, driver);
+        await leaveKeyboardFocus(driver);
 
         await hoverAt(driver, focusedPoint);
         expect(isOnHidden(highlighted(chart), hidden), 'hover on the hidden item').toBe(false);
@@ -458,7 +457,7 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         await driver.leave();
 
         await toggleLegendItemByKeyboard(chart, hiddenIndex);
-        await leaveKeyboardFocus(chart, driver);
+        await leaveKeyboardFocus(driver);
         expect(getLegendItemStates(chart)).toEqual(states);
         expectSceneSamplesMatch(sample(), scene);
         expect(canvas.snapshot()).toMatchImage(image);
