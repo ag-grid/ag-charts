@@ -55,10 +55,16 @@ export function isPresetOverridesType(type: string): type is keyof AgPresetOverr
     return PRESET_OVERRIDES_TYPES[type as keyof AgPresetOverrides] === true;
 }
 
+/** `typeTheme` without the series keys that a preset treats as theme defaults (`removeThemeSeriesKeys`). */
+function withoutSeriesKeys<T extends { series?: object }>(typeTheme: T, keys: readonly string[]): T {
+    return typeTheme.series == null ? typeTheme : { ...typeTheme, series: without(typeTheme.series, keys) };
+}
+
 /**
- * Takes the series keys that a preset treats as theme defaults (`removeThemeSeriesKeys`) off a built-in theme's own
- * overrides, so that a built-in theme sits beneath a preset's derived values as the series theme template does.
- * Only the theme's own overrides belong here: the user's overrides always apply.
+ * Takes the series keys that a preset treats as theme defaults off a built-in theme's own overrides, so that the theme
+ * sits beneath a preset's derived values as the series theme template does. The user's overrides always apply, so only
+ * a theme's own overrides belong here, and every built-in theme that has some must pass them through this before the
+ * user's are merged over them: a theme that does not brings back a theme default outranking the preset.
  */
 export function withoutPresetThemeSeriesKeys<T extends object>(
     overrides: T,
@@ -70,10 +76,8 @@ export function withoutPresetThemeSeriesKeys<T extends object>(
 
     const result: PlainObject = {};
     for (const type of Object.keys(overrides)) {
-        const typeOverrides = (overrides as PlainObject)[type];
-        const series = (typeOverrides as { series?: object } | undefined)?.series;
-        result[type] =
-            type === 'common' || series == null ? typeOverrides : { ...typeOverrides, series: without(series, keys) };
+        const typeTheme = (overrides as PlainObject)[type];
+        result[type] = typeTheme == null ? typeTheme : withoutSeriesKeys(typeTheme, keys);
     }
     return result as T;
 }
@@ -467,12 +471,8 @@ export class ChartTheme {
 
                 // Remove these keys from the compiled theme to treat them as `undefined` in the preset theme with
                 // priority over the series theme.
-                if (presetModule?.removeThemeSeriesKeys && result[seriesType].series) {
-                    for (const key of presetModule.removeThemeSeriesKeys) {
-                        if (key in result[seriesType].series) {
-                            delete (result as any)[seriesType].series[key];
-                        }
-                    }
+                if (presetModule?.removeThemeSeriesKeys) {
+                    result[seriesType] = withoutSeriesKeys(result[seriesType], presetModule.removeThemeSeriesKeys);
                 }
 
                 applyAxisTemplates(result[seriesType], chartType);
