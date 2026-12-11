@@ -40,7 +40,8 @@ export interface SharedConformanceCase extends ConformanceCaseBase {
 
 /**
  * How a case's chart is prepared. Without `theme`, it gets the test theme like the shared chart; with one, the theme keeps
- * its real palette and params. Animation is off, whatever the options say, unless `animation` is true.
+ * its real palette and params. Animation is off, whatever the options say, unless `animation` is true: then the
+ * options' `animation` is dropped and the package default applies, which animates in enterprise and not in community.
  */
 export interface ConformanceChartOpts {
     theme?: ConformanceTheme;

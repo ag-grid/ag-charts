@@ -3,6 +3,18 @@ import type { AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
 export type Datum = Record<string, unknown>;
 export type DatumArrayTransform = (data: Datum[]) => Datum[];
 
+/**
+ * A copy of `value` with every plain object and array copied, deeply; functions, dates and other class instances are
+ * shared. Options hold formatters and dates, which `structuredClone` cannot copy or would change.
+ */
+export function copyOptions<T>(value: T): T {
+    if (Array.isArray(value)) return value.map(copyOptions) as T;
+    if (value == null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    const copy: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) copy[key] = copyOptions((value as Record<string, unknown>)[key]);
+    return copy as T;
+}
+
 const INVALID_VALUES = [null, undefined, Number.NaN, 'invalid'];
 
 const isDatum = (value: unknown): value is Datum => typeof value === 'object' && value != null && !Array.isArray(value);
