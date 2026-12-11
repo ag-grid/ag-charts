@@ -1,15 +1,23 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AgChartOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
+    SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
     deproxy,
+    getSeriesNodeData,
     setupMockCanvas,
     setupMockConsole,
 } from 'ag-charts-community-test';
 
+import { ukData } from './series/map-test/ukData';
+import { ukRoadData } from './series/map-test/ukRoadData';
+import ukRoadTopology from './series/map-test/ukRoadTopology.json';
+import ukTopology from './series/map-test/ukTopology.json';
+import { getSeriesNodeDataContext } from './test/featureAccessors';
 import { getHierarchyRootNode } from './test/seriesAccessors';
 import { createEnterpriseChart } from './test/utils';
 
@@ -31,6 +39,516 @@ describe('Enterprise highlight defaults', () => {
     };
 
     type HighlightNodeDatum = _ModuleSupport.HighlightNodeDatum;
+    type HighlightGetter = (chart: Chart) => HighlightNodeDatum | undefined;
+
+    type HighlightTestCase = {
+        name: string;
+        options: AgChartOptions;
+        seriesIndex?: number;
+        datumIndex?: number;
+        getDatum?: HighlightGetter;
+    };
+
+    const defaultHighlightDatum = (
+        chartInstance: Chart,
+        testCase: HighlightTestCase
+    ): HighlightNodeDatum | undefined => {
+        const seriesIndex = testCase.seriesIndex ?? 0;
+        const datumIndex = testCase.datumIndex ?? 0;
+        const { nodeData } = getSeriesNodeDataContext<HighlightNodeDatum>(chartInstance, seriesIndex) ?? {};
+
+        // A series that keeps a node-data context is highlighted through its datum, else the first one.
+        const candidate = nodeData?.[datumIndex] ?? nodeData?.[0];
+        if (candidate) return candidate;
+
+        const fallback = getSeriesNodeData<HighlightNodeDatum>(chartInstance, seriesIndex);
+        return fallback[datumIndex] ?? fallback[0];
+    };
+    };
+
+    const runHighlightSnapshot = async (testCase: HighlightTestCase) => {
+        chart = deproxy(await createEnterpriseChart(testCase.options));
+        const highlightDatum = testCase.getDatum?.(chart) ?? defaultHighlightDatum(chart, testCase);
+        if (highlightDatum == null) {
+            throw new Error(`No highlight datum found for test case: ${testCase.name}`);
+        }
+        chart.ctx.highlightManager.updateHighlight(chart.id, highlightDatum);
+        await compare();
+    };
+
+    const boxPlotData = [
+        {
+            category: 'Group 1',
+            minA: 2.4,
+            q1A: 3.2,
+            medianA: 3.8,
+            q3A: 4.5,
+            maxA: 5.1,
+            minB: 1.9,
+            q1B: 2.7,
+            medianB: 3.4,
+            q3B: 4,
+            maxB: 4.7,
+        },
+        {
+            category: 'Group 2',
+            minA: 2.1,
+            q1A: 2.9,
+            medianA: 3.7,
+            q3A: 4.1,
+            maxA: 4.8,
+            minB: 1.6,
+            q1B: 2.4,
+            medianB: 3.1,
+            q3B: 3.6,
+            maxB: 4.2,
+        },
+        {
+            category: 'Group 3',
+            minA: 2.8,
+            q1A: 3.5,
+            medianA: 4,
+            q3A: 4.7,
+            maxA: 5.3,
+            minB: 2,
+            q1B: 2.8,
+            medianB: 3.5,
+            q3B: 4.3,
+            maxB: 4.9,
+        },
+    ];
+
+    const financialData = [
+        {
+            date: new Date(2024, 0, 1),
+            openA: 100,
+            highA: 108,
+            lowA: 96,
+            closeA: 104,
+            openB: 92,
+            highB: 100,
+            lowB: 88,
+            closeB: 95,
+        },
+        {
+            date: new Date(2024, 0, 2),
+            openA: 104,
+            highA: 110,
+            lowA: 98,
+            closeA: 101,
+            openB: 95,
+            highB: 102,
+            lowB: 90,
+            closeB: 99,
+        },
+        {
+            date: new Date(2024, 0, 3),
+            openA: 101,
+            highA: 107,
+            lowA: 94,
+            closeA: 96,
+            openB: 99,
+            highB: 106,
+            lowB: 92,
+            closeB: 104,
+        },
+        {
+            date: new Date(2024, 0, 4),
+            openA: 96,
+            highA: 103,
+            lowA: 91,
+            closeA: 99,
+            openB: 104,
+            highB: 110,
+            lowB: 98,
+            closeB: 100,
+        },
+    ];
+
+    const rangeAreaData = [
+        { x: 0, lowA: 2, highA: 5, lowB: 1, highB: 4 },
+        { x: 1, lowA: 1.5, highA: 4.5, lowB: 0.8, highB: 3.8 },
+        { x: 2, lowA: 2.2, highA: 5.1, lowB: 1.4, highB: 4.2 },
+        { x: 3, lowA: 1.8, highA: 4.6, lowB: 1.1, highB: 4 },
+    ];
+
+    const rangeBarData = [
+        { category: 'Q1', lowA: 1, highA: 4, lowB: 0.5, highB: 3.5 },
+        { category: 'Q2', lowA: 1.3, highA: 4.2, lowB: 0.8, highB: 3.9 },
+        { category: 'Q3', lowA: 1.1, highA: 4.4, lowB: 0.7, highB: 4.1 },
+    ];
+
+    const polarCategoryData = [
+        { direction: 'N', metricA: 28, metricB: 22 },
+        { direction: 'E', metricA: 24, metricB: 19 },
+        { direction: 'S', metricA: 32, metricB: 27 },
+        { direction: 'W', metricA: 26, metricB: 21 },
+    ];
+
+    const multiSeriesCases: HighlightTestCase[] = [
+        {
+            name: 'box-plot',
+            options: {
+                data: boxPlotData,
+                series: [
+                    {
+                        type: 'box-plot',
+                        xKey: 'category',
+                        minKey: 'minA',
+                        q1Key: 'q1A',
+                        medianKey: 'medianA',
+                        q3Key: 'q3A',
+                        maxKey: 'maxA',
+                    },
+                    {
+                        type: 'scatter',
+                        xKey: 'category',
+                        yKey: 'minB',
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 2,
+        },
+        {
+            name: 'candlestick',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: financialData,
+                axes: {
+                    x: { type: 'time', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [
+                    {
+                        type: 'candlestick',
+                        xKey: 'date',
+                        openKey: 'openA',
+                        highKey: 'highA',
+                        lowKey: 'lowA',
+                        closeKey: 'closeA',
+                    },
+                    {
+                        type: 'line',
+                        xKey: 'date',
+                        yKey: 'openB',
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[1],
+        },
+        {
+            name: 'ohlc',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: financialData,
+                axes: {
+                    x: { type: 'time', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [
+                    {
+                        type: 'ohlc',
+                        xKey: 'date',
+                        openKey: 'openA',
+                        highKey: 'highA',
+                        lowKey: 'lowA',
+                        closeKey: 'closeA',
+                    },
+                    {
+                        type: 'line',
+                        xKey: 'date',
+                        yKey: 'openB',
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 2,
+        },
+        {
+            name: 'hlc',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: financialData,
+                axes: {
+                    x: { type: 'time', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [
+                    {
+                        type: 'hlc',
+                        xKey: 'date',
+                        highKey: 'highA',
+                        lowKey: 'lowA',
+                        closeKey: 'closeA',
+                        marker: { enabled: true },
+                    },
+                    {
+                        type: 'line',
+                        xKey: 'date',
+                        yKey: 'openB',
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[3],
+        },
+        {
+            name: 'nightingale',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: polarCategoryData,
+                legend: { enabled: false },
+                series: [
+                    {
+                        type: 'nightingale',
+                        angleKey: 'direction',
+                        radiusKey: 'metricA',
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'nightingale',
+                        angleKey: 'direction',
+                        radiusKey: 'metricB',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[1],
+        },
+        {
+            name: 'radar-area',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: polarCategoryData,
+                legend: { enabled: false },
+                axes: { angle: { type: 'angle-category' }, radius: { type: 'radius-number' } },
+                series: [
+                    {
+                        type: 'radar-area',
+                        angleKey: 'direction',
+                        radiusKey: 'metricA',
+                        marker: {
+                            size: 20,
+                        },
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'radar-area',
+                        angleKey: 'direction',
+                        radiusKey: 'metricB',
+                        marker: {
+                            size: 20,
+                        },
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 2,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[2],
+        },
+        {
+            name: 'radar-line',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: polarCategoryData,
+                legend: { enabled: false },
+                axes: { angle: { type: 'angle-category' }, radius: { type: 'radius-number' } },
+                series: [
+                    {
+                        type: 'radar-line',
+                        angleKey: 'direction',
+                        radiusKey: 'metricA',
+                        label: { enabled: true },
+                        marker: { enabled: true },
+                    },
+                    {
+                        type: 'radar-line',
+                        angleKey: 'direction',
+                        radiusKey: 'metricB',
+                        label: { enabled: true },
+                        marker: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[1],
+        },
+        {
+            name: 'radial-bar',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: polarCategoryData,
+                axes: { angle: { type: 'angle-number' }, radius: { type: 'radius-category' } },
+                series: [
+                    {
+                        type: 'radial-bar',
+                        angleKey: 'metricA',
+                        radiusKey: 'direction',
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'radial-bar',
+                        angleKey: 'metricB',
+                        radiusKey: 'direction',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 3,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[3],
+        },
+        {
+            name: 'radial-column',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: polarCategoryData,
+                axes: { angle: { type: 'angle-category' }, radius: { type: 'radius-number' } },
+                series: [
+                    {
+                        type: 'radial-column',
+                        angleKey: 'direction',
+                        radiusKey: 'metricA',
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'radial-column',
+                        angleKey: 'direction',
+                        radiusKey: 'metricB',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 2,
+        },
+        {
+            name: 'range-area',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: rangeAreaData,
+                axes: {
+                    x: { position: 'bottom', type: 'number' },
+                    y: { position: 'left', type: 'number' },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        xKey: 'x',
+                        yLowKey: 'lowA',
+                        yHighKey: 'highA',
+                        marker: { size: 20 },
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'range-area',
+                        xKey: 'x',
+                        yLowKey: 'lowB',
+                        yHighKey: 'highB',
+                        marker: { size: 20 },
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+        },
+        {
+            name: 'range-bar',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: rangeBarData,
+                series: [
+                    {
+                        type: 'range-bar',
+                        xKey: 'category',
+                        yLowKey: 'lowA',
+                        yHighKey: 'highA',
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'range-bar',
+                        xKey: 'category',
+                        yLowKey: 'lowB',
+                        yHighKey: 'highB',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 1,
+        },
+        {
+            name: 'map-shape',
+            options: {
+                topology: ukTopology,
+                legend: { enabled: false },
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-shape',
+                        data: ukData,
+                        idKey: 'name',
+                        labelKey: 'name',
+                        colorKey: 'population',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 1,
+            datumIndex: 0,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 1)[0],
+        },
+        {
+            name: 'map-line',
+            options: {
+                topology: ukRoadTopology,
+                legend: { enabled: false },
+                series: [
+                    {
+                        type: 'map-line',
+                        data: ukRoadData,
+                        idKey: 'name',
+                        label: { enabled: true },
+                        labelKey: 'name',
+                    },
+                ],
+            },
+            seriesIndex: 0,
+            datumIndex: 2,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 0)[2],
+        },
+        {
+            name: 'map-marker',
+            options: {
+                topology: ukTopology,
+                legend: { enabled: false },
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        data: ukData,
+                        idKey: 'name',
+                        sizeKey: 'population',
+                        shape: 'square',
+                        labelKey: 'name',
+                        label: { enabled: true },
+                    },
+                ],
+            },
+            seriesIndex: 1,
+            datumIndex: 1,
+            getDatum: (chartInstance) => getSeriesNodeData<HighlightNodeDatum>(chartInstance, 1)[1],
+        },
+    ];
 
     it.each([2, 4])('defaults both modes to single on a polar chart with %i series', async (count) => {
         chart = deproxy(
@@ -52,6 +570,14 @@ describe('Enterprise highlight defaults', () => {
         const { processedOptions } = chart.chartOptions;
         expect(processedOptions.tooltip?.mode).toBe('single');
         expect(processedOptions.highlight?.mode).toBe('single');
+    });
+
+    describe('multi series', () => {
+        for (const testCase of multiSeriesCases) {
+            it(`${testCase.name} series dims unhighlighted items`, async () => {
+                await runHighlightSnapshot(testCase);
+            });
+        }
     });
 
     describe('hierarchy series', () => {

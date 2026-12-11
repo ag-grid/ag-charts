@@ -123,6 +123,106 @@ describe('Chart highlighting', () => {
         { x: 3, seriesA: 8, seriesB: 6 },
     ];
 
+    const scatterData = [
+        { x: 1, scatterA: 4, scatterB: 2, labelA: 'A', labelB: 'A*', sizeA: 12, sizeB: 8 },
+        { x: 2, scatterA: 6, scatterB: 4, labelA: 'B', labelB: 'B*', sizeA: 16, sizeB: 12 },
+        { x: 3, scatterA: 5, scatterB: 3, labelA: 'C', labelB: 'C*', sizeA: 14, sizeB: 10 },
+        { x: 4, scatterA: 7, scatterB: 5, labelA: 'D', labelB: 'D*', sizeA: 18, sizeB: 14 },
+    ];
+
+    const multiSeriesCases: HighlightTestCase[] = [
+        {
+            name: 'bar',
+            options: {
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data: categoryData,
+                axes: {
+                    x: { position: 'bottom', type: 'category' },
+                    y: { position: 'left', type: 'number' },
+                },
+                legend: { enabled: false },
+                series: [
+                    { type: 'bar', xKey: 'category', yKey: 'apples', label: { enabled: true } },
+                    { type: 'bar', xKey: 'category', yKey: 'oranges', label: { enabled: true } },
+                ],
+            } as AgCartesianChartOptions,
+            seriesIndex: 0,
+            datumIndex: 1,
+        },
+        {
+            name: 'scatter',
+            options: {
+                data: scatterData,
+                axes: {
+                    x: { position: 'bottom', type: 'number' },
+                    y: { position: 'left', type: 'number' },
+                },
+                legend: { enabled: false },
+                series: [
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'scatterA',
+                        labelKey: 'labelA',
+                        size: 15,
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'scatter',
+                        xKey: 'x',
+                        yKey: 'scatterB',
+                        labelKey: 'labelB',
+                        size: 15,
+                        label: { enabled: true },
+                    },
+                ],
+            } as AgCartesianChartOptions,
+            seriesIndex: 0,
+            datumIndex: 1,
+        },
+        {
+            name: 'bubble',
+            options: {
+                data: scatterData,
+                axes: {
+                    x: { position: 'bottom', type: 'number' },
+                    y: { position: 'left', type: 'number' },
+                },
+                legend: { enabled: false },
+                series: [
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'scatterA',
+                        sizeKey: 'sizeA',
+                        labelKey: 'labelA',
+                        label: { enabled: true },
+                    },
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'scatterB',
+                        sizeKey: 'sizeB',
+                        labelKey: 'labelB',
+                        label: { enabled: true },
+                    },
+                ],
+            } as AgCartesianChartOptions,
+            seriesIndex: 0,
+            datumIndex: 1,
+        },
+    ];
+
+    describe('Default highlight dimming', () => {
+        describe('multi series', () => {
+            for (const testCase of multiSeriesCases) {
+                it(`${testCase.name} series dims unhighlighted items`, async () => {
+                    await runHighlightSnapshot(testCase);
+                });
+            }
+        });
+    });
+
     describe('Highlight disabled series', () => {
         it('ignores highlight on a series with highlight.enabled = false', async () => {
             const options = prepareTestOptions<AgCartesianChartOptions>({

@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import {
+    BBox,
     type CanvasPoint,
     Color,
     Group,
@@ -68,20 +69,36 @@ function chartTooltip(chart: ChartOrProxy<any>) {
 function focusedDatumPoint(chart: ChartOrProxy<any>): CanvasPoint {
     const [canvasX, canvasY] = getFocusedDatumCanvasPoint(chart);
     const active = getActiveHighlight(chart)!;
-    const series = getSeriesAt(chart, seriesIndexOf(chart, active.series.id));
-    const shapes = series.getRenderGroups().flatMap((group) => datumShapes(group, active.datumIndex));
-    const point = { canvasX, canvasY };
-    if (shapes.length === 0 || covers(shapes, point)) return point;
-    return pointCoveredBy(shapes, getFocusIndicatorCanvasBBox(chart)) ?? point;
+    const shapes = datumShapesOf(chart, { seriesId: active.series.id, datumIndex: active.datumIndex });
+    return pointOnShapes(shapes, { canvasX, canvasY }, getFocusIndicatorCanvasBBox(chart));
 }
 
-function datumShapes(root: Node, datumIndex: unknown, into: Shape[] = []) {
+type ItemRef = { seriesId?: string; datumIndex?: unknown };
+
+// A datum index can be a path (hierarchy series) that each read rebuilds.
+const sameIndex = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const sameItem = (a: ItemRef, b: ItemRef) => a.seriesId === b.seriesId && sameIndex(a.datumIndex, b.datumIndex);
+
+/** The shapes a datum draws, labels aside, across every group its series paints into. */
+function datumShapesOf(chart: ChartOrProxy<any>, { seriesId, datumIndex }: ItemRef) {
+    const series = getSeriesAt(chart, seriesIndexOf(chart, seriesId));
+    return series.getRenderGroups().flatMap((group) => datumShapes(group, datumIndex));
+}
+
+/** The visible shapes, labels aside, of the datum at `datumIndex`, or of every datum where `anyDatum` is set. */
+function datumShapes(root: Node, datumIndex: unknown, into: Shape[] = [], anyDatum = false) {
     if (!root.visible) return into;
-    if (root instanceof Shape && (root.datum as { datumIndex?: unknown } | undefined)?.datumIndex === datumIndex) {
-        into.push(root);
-    }
-    if (root instanceof Group) for (const child of root.children()) datumShapes(child, datumIndex, into);
+    const index = (root.datum as { datumIndex?: unknown } | undefined)?.datumIndex;
+    const matches = anyDatum ? index !== undefined : sameIndex(index, datumIndex);
+    if (root instanceof Shape && !(root instanceof Text) && matches) into.push(root);
+    if (root instanceof Group) for (const child of root.children()) datumShapes(child, datumIndex, into, anyDatum);
     return into;
+}
+
+/** `preferred` where the shapes cover it, else a point in `box` they cover: a thin datum's midpoint can sit on its edge. */
+function pointOnShapes(shapes: Shape[], preferred: CanvasPoint, box: BBox) {
+    if (shapes.length === 0 || covers(shapes, preferred)) return preferred;
+    return pointCoveredBy(shapes, box) ?? preferred;
 }
 
 const covers = (shapes: Shape[], point: CanvasPoint) =>
@@ -113,8 +130,11 @@ function middleDatum(chart: ChartOrProxy<any>) {
     const nodeData = getSeriesNodeData<HighlightNodeDatum>(chart, seriesIndex);
     const datum = nodeData[Math.floor(nodeData.length / 2)];
     if (datum?.midPoint == null) return;
-    const point = getSeriesAt(chart, seriesIndex).toCanvasFromMidPoint(datum);
-    return { seriesId: getSeriesAt(chart, seriesIndex).id, datumIndex: datum.datumIndex, point };
+    const { id: seriesId } = getSeriesAt(chart, seriesIndex);
+    const shapes = datumShapesOf(chart, { seriesId, datumIndex: datum.datumIndex });
+    const box = BBox.merge(shapes.map((shape) => Transformable.toCanvas(shape)));
+    const point = pointOnShapes(shapes, getSeriesAt(chart, seriesIndex).toCanvasFromMidPoint(datum), box);
+    return { seriesId, datumIndex: datum.datumIndex, point };
 }
 
 /** A datum to point at: the middle one where the series exposes it, else the first that keyboard focus reaches. */
@@ -128,11 +148,12 @@ async function datumTarget(chart: AgChartInstance<any>, driver: ConformanceDrive
     return target;
 }
 
-function highlighted(chart: ChartOrProxy<any>) {
+function highlighted(chart: ChartOrProxy<any>): ItemRef {
     const active = getActiveHighlight(chart);
     return { seriesId: active?.series?.id, datumIndex: active?.datumIndex };
 }
 
+const canvasXY = ({ canvasX, canvasY }: CanvasPoint): [number, number] => [canvasX, canvasY];
 const hoverAt = (driver: ConformanceDriver, { canvasX, canvasY }: CanvasPoint) => driver.hover(canvasX, canvasY);
 const clickAt = (driver: ConformanceDriver, { canvasX, canvasY }: CanvasPoint) => driver.click(canvasX, canvasY);
 
@@ -145,14 +166,88 @@ async function expectClearedBy(chart: AgChartInstance<any>, leave: () => Promise
 // A series with a tooltip or keyboard focus responds to the pointer; the background map series do neither.
 const isInteractive = ({ capabilities }: SeriesConformanceFixture) => capabilities.tooltip || capabilities.keyboard;
 
+/** Whether the hover picked `target`, or a datum drawn over it at the pointer (overlapping scatter markers). */
+function picksTarget(chart: ChartOrProxy<any>, target: ItemRef & { point: CanvasPoint }) {
+    const picked = highlighted(chart);
+    if (sameItem(picked, target)) return true;
+    return (
+        picked.seriesId != null &&
+        covers(datumShapesOf(chart, picked), target.point) &&
+        covers(datumShapesOf(chart, target), target.point)
+    );
+}
+
+type ShapeAlpha = { opacity: number; fillOpacity: number; strokeOpacity: number };
+
+/** The opacity each drawn datum shape is composited at, with its fill and stroke opacity, keyed by shape. */
+function datumAlphas(chart: ChartOrProxy<any>) {
+    const alphas = new Map<Shape, ShapeAlpha & ItemRef>();
+    for (const series of deproxy(chart).series) {
+        for (const group of series.getRenderGroups()) {
+            for (const shape of datumShapes(group, undefined, [], true)) {
+                let opacity = 1;
+                for (const node of shape.traverseUp(true)) opacity *= (node as { opacity?: number }).opacity ?? 1;
+                const { datumIndex } = shape.datum as { datumIndex?: unknown };
+                const { fillOpacity, strokeOpacity } = shape;
+                alphas.set(shape, { seriesId: series.id, datumIndex, opacity, fillOpacity, strokeOpacity });
+            }
+        }
+    }
+    return alphas;
+}
+
+const isDimmed = (before: ShapeAlpha, after: ShapeAlpha) =>
+    after.opacity < before.opacity - 1e-6 ||
+    after.fillOpacity < before.fillOpacity - 1e-6 ||
+    after.strokeOpacity < before.strokeOpacity - 1e-6;
+
+/** The items other than `target` whose shapes the hover dimmed, as `seriesId[datumIndex]`. */
+function dimmedItems(
+    before: Map<Shape, ShapeAlpha & ItemRef>,
+    after: Map<Shape, ShapeAlpha & ItemRef>,
+    target: ItemRef
+) {
+    const dimmed = new Set<string>();
+    for (const [shape, alpha] of after) {
+        const previous = before.get(shape);
+        if (previous == null || sameItem(alpha, target) || !isDimmed(previous, alpha)) continue;
+        dimmed.add(`${alpha.seriesId}[${JSON.stringify(alpha.datumIndex)}]`);
+    }
+    return [...dimmed];
+}
+
+type HighlightOpacities = {
+    highlight?: { unhighlightedItem?: { opacity?: number }; unhighlightedSeries?: { opacity?: number } };
+};
+
+/** Whether the highlight options dim some drawn item other than `target`: its own series' items, or other series. */
+function optionsDimOthers(chart: ChartOrProxy<any>, alphas: Map<Shape, ShapeAlpha & ItemRef>, target: ItemRef) {
+    const dims = (seriesId: string | undefined, own: boolean) => {
+        const { highlight } = getSeriesOptions<HighlightOpacities>(chart, seriesIndexOf(chart, seriesId));
+        return ((own ? highlight?.unhighlightedItem : highlight?.unhighlightedSeries)?.opacity ?? 1) < 1;
+    };
+    return [...alphas.values()].some(
+        (item) => !sameItem(item, target) && dims(item.seriesId, item.seriesId === target.seriesId)
+    );
+}
+
 const C4_HOVER: SharedConformanceCase = {
     name: 'C4 hover shows the highlight, the tooltip and the series cursor',
     applies: isInteractive,
     run: async ({ fixture, chart, canvas, driver }: SharedCaseContext) => {
         const target = await datumTarget(chart, driver);
+        expect(target.seriesId, 'a datum to hover').toBeDefined();
+        const alphas = datumAlphas(chart);
         await hoverAt(driver, target.point);
 
-        expect(highlighted(chart).seriesId).toBe(target.seriesId);
+        expect(
+            picksTarget(chart, target),
+            `hover picks ${JSON.stringify(highlighted(chart))}, not ${JSON.stringify(target)} or a datum drawn over it`
+        ).toBe(true);
+        const dimmed = dimmedItems(alphas, datumAlphas(chart), target);
+        expect(dimmed.length > 0, `the hover dims ${JSON.stringify(dimmed.slice(0, 5))}`).toBe(
+            optionsDimOthers(chart, alphas, target)
+        );
         const tooltip = chartTooltip(chart);
         expect(tooltip.presented).toBe(fixture.capabilities.tooltip);
         if (fixture.capabilities.tooltip) expect(tooltip.text.trim()).not.toBe('');
@@ -254,16 +349,13 @@ const C6_KEYBOARD_FOCUS: SharedConformanceCase = {
         expect(keyboardTooltip.presented).toBe(fixture.capabilities.tooltip);
 
         await hoverAt(driver, point);
-        const hovered = highlighted(chart);
-        if (hovered.seriesId === keyboard.seriesId && hovered.datumIndex === keyboard.datumIndex) {
-            expect(chartTooltip(chart).text).toBe(keyboardTooltip.text);
-        } else {
-            // Overlapping markers: the pick takes the top one, which must then sit under the focus box as well.
-            expect(
-                focusIndicatorContainsCanvasPoint(chart, focusedDatumPoint(chart)),
-                'hover picks a datum outside the focus box'
-            ).toBe(true);
-        }
+        const samePick = sameItem(highlighted(chart), keyboard);
+        // Overlapping markers: the pick takes the top one, which must then sit under the focus box as well.
+        expect(
+            samePick || focusIndicatorContainsCanvasPoint(chart, focusedDatumPoint(chart)),
+            `hover picks ${JSON.stringify(highlighted(chart))}, outside the focus box of ${JSON.stringify(keyboard)}`
+        ).toBe(true);
+        expect(samePick ? chartTooltip(chart).text : keyboardTooltip.text, 'hover tooltip').toBe(keyboardTooltip.text);
 
         await leaveKeyboardFocus(driver);
         expect(getActiveHighlight(chart)).toBeUndefined();
@@ -381,8 +473,6 @@ async function toggleLegendItemByKeyboard(chart: AgChartInstance<any>, index: nu
     await clickElementAction(button)(chart);
 }
 
-type ItemRef = { seriesId?: string; datumIndex?: unknown };
-
 function isOnHidden(item: ItemRef, hidden: { seriesId?: string; itemId?: unknown }) {
     return (
         item.seriesId === hidden.seriesId && (typeof hidden.itemId !== 'number' || item.datumIndex === hidden.itemId)
@@ -438,10 +528,8 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
 
         await toggleLegendItemByKeyboard(chart, hiddenIndex);
         expect(getLegendItemStates(chart)[hiddenIndex]).toMatchObject({ enabled: false, checked: false });
-        // A focused legend item highlights its own series, so leave the legend before looking at series-area focus.
-        await leaveKeyboardFocus(driver);
 
-        // Re-entry refreshes the focus in place rather than stepping, so it must itself move off the hidden item.
+        // Shift+Tab from the legend back to the series area, which refreshes the focus in place rather than stepping.
         await driver.tabIn();
         // With the only series hidden there is nothing left to focus.
         const anyVisible = deproxy(chart).series.some((series) => series.visible);
@@ -449,6 +537,17 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         expect(active != null, 'keyboard focus reaches a visible item').toBe(anyVisible);
         expect(isOnHidden(active ?? {}, hidden), 'keyboard focus on the hidden item').toBe(false);
         expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
+        const box = anyVisible ? getFocusIndicatorCanvasBBox(chart) : undefined;
+        expect(box?.containsPoint(...canvasXY(focusedDatumPoint(chart))) ?? true, 'focus box on the datum').toBe(true);
+        // Another item takes the space of a hidden pie sector, so only a hidden series leaves its point empty.
+        const hidesSeries = typeof hidden.itemId !== 'number';
+        expect(hidesSeries && box?.containsPoint(...canvasXY(focusedPoint)), 'focus box on the hidden series').not.toBe(
+            true
+        );
+        for (const key of ['ArrowRight', 'ArrowDown']) {
+            await driver.pressKey(key);
+            expect(isOnHidden(keyboardActive(chart) ?? {}, hidden), `${key} onto the hidden item`).toBe(false);
+        }
         await leaveKeyboardFocus(driver);
 
         await hoverAt(driver, focusedPoint);

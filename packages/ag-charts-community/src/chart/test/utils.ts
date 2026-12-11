@@ -1564,9 +1564,12 @@ export function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
         .accessProperty('seriesRect')
         .cast(BBox).value;
     // Scoped to the chart, as a chart another test leaves behind keeps its own focus indicator in the page.
-    const root = deproxy(chart).ctx.domManager.getParent('canvas-proxy').closest('.ag-charts-wrapper') ?? document;
-    const pathData = root.querySelector('.ag-charts-focus-indicator > svg > path')?.getAttribute('d');
+    const root = deproxy(chart).ctx.domManager.getParent('canvas-proxy').closest('.ag-charts-wrapper');
+    expect(root, 'chart wrapper').not.toBeNull();
+    const pathData = root!.querySelector('.ag-charts-focus-indicator > svg > path')?.getAttribute('d');
     if (pathData != null) {
+        // Coordinates are read as x,y pairs, which holds only for these commands.
+        expect(pathData.replaceAll(/[^A-Za-z]/g, ''), 'focus indicator path commands').toMatch(/^[MLCZ]*$/);
         const values = pathData.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
         const xs = values.filter((_, i) => i % 2 === 0);
         const ys = values.filter((_, i) => i % 2 === 1);
@@ -1574,7 +1577,7 @@ export function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
         const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
         return new BBox(seriesRect.x + x0, seriesRect.y + y0, Math.max(...xs) - x0, Math.max(...ys) - y0);
     }
-    const indicator = root.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
+    const indicator = root!.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
     expect(indicator).not.toBeNull();
     const { left, top, width, height } = indicator!.style;
     return new BBox(
