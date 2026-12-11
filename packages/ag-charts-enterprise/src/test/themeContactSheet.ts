@@ -157,6 +157,7 @@ const OPAL_EXAMPLE_TILES: readonly ThemeSheetTile[] = [
 const OPAL_EXAMPLE_TYPES = new Set(OPAL_EXAMPLE_TILES.map(({ seriesType }) => seriesType));
 
 /** A tile for every other series type, from its conformance fixture, with its labels on where it draws any. */
+// The chord tile draws no labels: at tile size their inset leaves too little radius, so the series drops them.
 const FIXTURE_TILES: ThemeSheetTile[] = Object.values({ ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES })
     .filter(({ seriesType }) => !OPAL_EXAMPLE_TYPES.has(seriesType))
     .sort((a, b) => a.seriesType.localeCompare(b.seriesType))
