@@ -8,9 +8,19 @@ import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } 
  */
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
+    private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
 
-    updateCallback(resolvePartialCallback: OptionsGraphAccessor['resolvePartial']) {
+    updateCallback(
+        resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
+    ) {
         this.resolvePartialCallback = resolvePartialCallback;
+        this.optionSourceCallback = optionSourceCallback;
+    }
+
+    /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
+    isExplicitOption(path: Array<string>): boolean {
+        return this.optionSourceCallback?.(path) != null;
     }
 
     constructor(private readonly logger: Logger) {}

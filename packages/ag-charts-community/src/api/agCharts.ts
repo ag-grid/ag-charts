@@ -561,16 +561,19 @@ class AgChartsInternal {
         domManager.setDeferredCSSVariables(chartOptions.deferredCssColors);
         if (optionsGraph == null) return;
 
-        optionsGraphService.updateCallback((logger, path, partialOptions, resolveOptions) => {
-            const seen = cssColors?.version;
-            const resolved = optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
-            if (cssColors != null && cssColors.version !== seen) {
-                domManager.updateCSSVariableWatchers(cssColors.watched());
-                // A styler's result is rebuilt on each render, so it only needs a render after the attach.
-                domManager.setDeferredCSSVariables(cssColors.deferredExpressions());
-            }
-            return resolved;
-        });
+        optionsGraphService.updateCallback(
+            (logger, path, partialOptions, resolveOptions) => {
+                const seen = cssColors?.version;
+                const resolved = optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
+                if (cssColors != null && cssColors.version !== seen) {
+                    domManager.updateCSSVariableWatchers(cssColors.watched());
+                    // A styler's result is rebuilt on each render, so it only needs a render after the attach.
+                    domManager.setDeferredCSSVariables(cssColors.deferredExpressions());
+                }
+                return resolved;
+            },
+            (path) => optionsGraph.getOptionSource(path)
+        );
     }
 
     // Re-run on every update: the scope may gain enterprise modules, or a key may have been set since.

@@ -77,10 +77,7 @@ export type NormalisedOrganizationSeriesLayoutOptions = Normalised<
 export type NormalisedOrganizationSeriesNodeImageOptions = Normalised<
     AgOrganizationSeriesOptionsNodeImage,
     'cornerRadius' | 'enabled' | 'key' | 'height' | 'position' | 'spacing' | 'width'
-> & {
-    /** Undocumented: set by the theme when `key` was configured rather than left at its theme default. */
-    _isUserKey?: boolean;
-};
+>;
 
 /** `fill`/`stroke` stay absent when unset, which is how the text tier reports "no backing box". */
 export type NormalisedOrganizationSeriesNodeTextOptions = Normalised<
@@ -103,10 +100,7 @@ export type NormalisedOrganizationSeriesNodeTextOptions = Normalised<
         stroke?: CssColor;
         padding: NormalisedPaddingOptions;
     }
-> & {
-    /** Undocumented: set by the theme when `key` was configured rather than left at its theme default. */
-    _isUserKey?: boolean;
-};
+>;
 
 export type NormalisedOrganizationSeriesNodeOptions = Normalised<
     AgOrganizationSeriesOptionsNode<unknown, unknown>,

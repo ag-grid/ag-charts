@@ -32,6 +32,7 @@ import {
     DEPENDENCY_EDGE,
     OPERATION_EDGE,
     OVERRIDES_EDGE,
+    type OptionSource,
     type OptionsGraphInterface,
     PATH_EDGE,
     PRUNE_EDGE,
@@ -44,6 +45,7 @@ import {
     getPathSafe,
     isRatio,
     resolvePath,
+    setPathSafe,
 } from './optionsGraphUtils';
 
 export type Operation =
@@ -1315,10 +1317,63 @@ function cloneOperation(graph: OptionsGraphInterface, vertex: VertexInterface, v
 
     if (!isPlainObject(value)) return;
 
-    // Graft as the 'user' edge to ensure it takes priority over the default values.
-    graph.graftObject(vertex, value, undefined, USER_OPTIONS_EDGE, undefined, isResolvedOperand(graph, valueVertex));
+    const userSource = isResolvedOperand(graph, valueVertex);
+    const sourcePath = cloneSourcePath(graph, vertex, graph.getVertexValue(valueVertex));
+    if (sourcePath == null) {
+        // Graft as the 'user' edge to ensure it takes priority over the default values.
+        graph.graftObject(vertex, value, undefined, USER_OPTIONS_EDGE, undefined, userSource);
+        return RESOLVED_TO_BRANCH;
+    }
+
+    // Each value keeps the priority of where it was set, so the target's own options at that priority still win;
+    // a default goes ahead of the target's defaults, as the clone is the more specific of the two.
+    const bySource: Partial<Record<OptionSource | 'default', PlainObject>> = {};
+    splitBySource(graph, sourcePath, value, graph.getOptionSource(sourcePath), bySource, []);
+    if (bySource.default) {
+        graph.graftObject(vertex, bySource.default, undefined, DEFAULTS_EDGE, undefined, userSource, 'default');
+    }
+    if (bySource.override) {
+        graph.graftObject(vertex, bySource.override, undefined, OVERRIDES_EDGE, undefined, userSource, 'override');
+    }
+    if (bySource.user) {
+        graph.graftObject(vertex, bySource.user, undefined, USER_OPTIONS_EDGE, undefined, userSource);
+    }
 
     return RESOLVED_TO_BRANCH;
+}
+
+/** The absolute path a `$clone` operand reads, when it is a `$path`, optionally under `$omit`. */
+function cloneSourcePath(graph: OptionsGraphInterface, vertex: VertexInterface, operand: unknown) {
+    const operation = getOperation(operand, graph);
+    if (operation?.operation === TransformOperation.Omit) {
+        return cloneSourcePath(graph, vertex, operation.values[1]);
+    }
+    if (operation?.operation !== LocationOperation.Path || !isString(operation.values[0])) return;
+
+    const path = resolvePath(graph.getPathArray(vertex), operation.values[0]);
+    return path === UNRESOLVABLE_PATH ? undefined : path;
+}
+
+function splitBySource(
+    graph: OptionsGraphInterface,
+    path: Array<string>,
+    object: PlainObject,
+    inherited: OptionSource | undefined,
+    bySource: Partial<Record<OptionSource | 'default', PlainObject>>,
+    keyPath: Array<string>
+) {
+    for (const key of Object.keys(object)) {
+        const value = object[key];
+        const childPath = [...path, key];
+        const source = graph.getOptionSource(childPath) ?? inherited;
+        if (isPlainObject(value)) {
+            splitBySource(graph, childPath, value, source, bySource, [...keyPath, key]);
+        } else {
+            const bucket = bySource[source ?? 'default'] ?? {};
+            bySource[source ?? 'default'] = bucket;
+            setPathSafe(bucket, [...keyPath, key], value);
+        }
+    }
 }
 
 function findFirstSiblingNotOperationOperation(
