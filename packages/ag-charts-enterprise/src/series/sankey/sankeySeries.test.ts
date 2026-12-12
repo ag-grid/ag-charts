@@ -1242,6 +1242,72 @@ describe('SankeySeries', () => {
         });
     });
 
+    describe.each(['sankey', 'chord'] as const)('%s', (type) => {
+        it.each([
+            ['node', 'nodeGroup'],
+            ['link', 'linkGroup'],
+        ] as const)(
+            'a stroke from a %s item styler gives the strokeWidth its theme gives a stroke',
+            async (part, group) => {
+                chart = deproxy(
+                    await createEnterpriseChart({
+                        data: [
+                            { from: 'A', to: 'B', size: 8 },
+                            { from: 'A', to: 'C', size: 4 },
+                        ],
+                        series: [
+                            {
+                                type,
+                                fromKey: 'from',
+                                toKey: 'to',
+                                sizeKey: 'size',
+                                [part]: { itemStyler: () => ({ stroke: 'red' }) },
+                            },
+                        ],
+                    } as AgChartOptions)
+                );
+
+                const shapes = collectShapes(getSeriesGroup(chart, group));
+                expect(shapes.length).toBeGreaterThan(0);
+                for (const shape of shapes) {
+                    expect(shape.stroke).toBe('red');
+                    expect(shape.strokeWidth).toBe(2);
+                }
+            }
+        );
+    });
+
+    it.each([
+        ['node', 'nodeGroup'],
+        ['link', 'linkGroup'],
+    ] as const)('a %s item styler that sets only a stroke keeps the fill of an own gradient', async (part, group) => {
+        const fills = async (itemStyler?: () => object) => {
+            chart?.destroy();
+            chart = deproxy(
+                await createEnterpriseChart({
+                    data: [
+                        { from: 'A', to: 'B', size: 8 },
+                        { from: 'B', to: 'C', size: 4 },
+                    ],
+                    series: [
+                        {
+                            type: 'sankey',
+                            fromKey: 'from',
+                            toKey: 'to',
+                            sizeKey: 'size',
+                            [part]: { fill: { type: 'gradient' }, itemStyler },
+                        },
+                    ],
+                } as AgChartOptions)
+            );
+            return collectShapes(getSeriesGroup(chart, group)).map((shape) => shape.fill);
+        };
+
+        const plain = await fills();
+        expect(plain.length).toBeGreaterThan(0);
+        expect(await fills(() => ({ stroke: 'red' }))).toEqual(plain);
+    });
+
     it('AG-17888 - link.itemStyler datum stays the plain datum on highlight', async () => {
         let highlightedItemDatum: unknown;
         let sawHighlightedItem = false;
