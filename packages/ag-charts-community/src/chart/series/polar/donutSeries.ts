@@ -936,15 +936,8 @@ export class DonutSeries extends PolarSeries<
         const fillIndex = datumIndex % fills.length;
         const strokeIndex = datumIndex % strokes.length;
         const paletteStyle = { fill: fills[fillIndex], stroke: strokes[strokeIndex] };
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            paletteStyle
-        );
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(states, paletteStyle);
         let styled = layered;
         let overrides: AgItemShadowStyle | undefined;
         if (itemStyler != null) {
@@ -955,16 +948,7 @@ export class DonutSeries extends PolarSeries<
                 { proxyPaths: { fill: ['fills', `${fillIndex}`] } }
             );
             overrides = item?.overrides;
-            styled = styleView.styleItem(
-                item,
-                layered,
-                datumIndex,
-                isHighlight,
-                highlightState,
-                selectionState,
-                candidateState,
-                paletteStyle
-            );
+            styled = styleView.layerItem(item, layered, states, paletteStyle);
         }
 
         const style: SectorStyle & AgItemShadowStyle = sectorStyle(styled);

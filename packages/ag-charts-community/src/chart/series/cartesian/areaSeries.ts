@@ -1584,7 +1584,8 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             return HIDDEN_MARKER_STYLE;
         }
         const { markerView } = series;
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const markerStyle = stylerStyle.marker;
         const xValue = ctx.xColumn[datumIndex];
         const yValue = ctx.yColumn[datumIndex];
@@ -1605,7 +1606,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states);
     };
 
     /** How each marker is styled per state, without an itemStyler. */

@@ -869,8 +869,9 @@ export abstract class OhlcSeriesBase<
         );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
         const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
@@ -878,11 +879,7 @@ export abstract class OhlcSeriesBase<
             itemStyler,
             createDatumId(createDatumId(xValue), isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            states
         );
     }
 

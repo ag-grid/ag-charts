@@ -828,19 +828,16 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         const { styleView } = this;
         const { itemStyler } = this.options;
 
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (itemStyler == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
         return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            states
         );
     }
 

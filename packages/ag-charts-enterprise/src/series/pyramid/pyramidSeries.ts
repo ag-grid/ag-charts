@@ -895,25 +895,15 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex ?? 0);
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (itemStyler == null || datumIndex == null) {
-            return styleView.itemStyle(
-                datumIndex,
-                isHighlight,
-                highlightState,
-                selectionState,
-                candidateState,
-                stageColours
-            );
+            return styleView.itemStyle(states, stageColours);
         }
         return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+            states,
             stageColours
         );
     }

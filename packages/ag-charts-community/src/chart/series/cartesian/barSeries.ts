@@ -1926,8 +1926,9 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         }
 
         const { styleView } = this;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
         const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
@@ -1935,11 +1936,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             itemStyler,
             createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            states
         );
     }
 

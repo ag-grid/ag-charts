@@ -452,7 +452,8 @@ export class SunburstSeries extends HierarchySeries<
         const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
         const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
         const datumStyle = this.datumStyle(nodeDatum);
-        const layered = styleView.layer(highlightState, selectionState, candidateState, undefined, datumStyle);
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(states, datumStyle);
         if (itemStyler == null) return layered;
 
         const item = styleView.itemOverrides(
@@ -467,7 +468,7 @@ export class SunburstSeries extends HierarchySeries<
                     this.getNodeStylerGlow(highlightState)
                 )
         );
-        return styleView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
+        return styleView.layerItem(item, layered, states, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its root's palette colours. */

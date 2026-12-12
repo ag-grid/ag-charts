@@ -146,7 +146,7 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
-import type { StyleView, StyleViewOptions, StyleViewSource } from './styleView';
+import { type ItemStates, type StyleView, type StyleViewOptions, type StyleViewSource, itemStates } from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -1057,6 +1057,39 @@ export abstract class Series<
     public getDataCandidacyState(datumIndex: DatumIndex | undefined): SelectionState | undefined {
         if (this.resolvingAtRest) return undefined;
         return this.ctx.dataSelectionService?.getDataCandidateState(this, datumIndex);
+    }
+
+    /** The shared states a style view styles an item in. */
+    public itemStates(
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): ItemStates {
+        return itemStates(highlightState, selectionState, candidateState);
+    }
+
+    /**
+     * As {@link itemStates}, looking up the states of a caller that does not know them all. Without a `datumIndex` the
+     * style is outside the series' items, so the series `styler` does not apply.
+     */
+    public lookUpItemStates(
+        datumIndex: DatumIndex | undefined,
+        isHighlight: boolean,
+        highlightState?: number,
+        selectionState?: SelectionState,
+        candidateState?: SelectionState
+    ): ItemStates {
+        if (datumIndex !== undefined && highlightState !== undefined) {
+            return itemStates(highlightState, selectionState, candidateState);
+        }
+        highlightState ??= this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        selectionState ??= this.getDataSelectionState(datumIndex);
+        candidateState ??= this.getDataCandidacyState(datumIndex);
+        return itemStates(highlightState, selectionState, candidateState, datumIndex !== undefined);
     }
 
     /**
@@ -2669,15 +2702,8 @@ export abstract class Series<
         );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            datumStyle
-        );
+        const states = itemStates(highlightState, selectionState, candidateState);
+        const layered = view.itemLayered(states, datumStyle);
         const { itemStyler } = marker;
         if (itemStyler == null) return view.finish(layered);
         const result = this.cachedCallWithContext(itemStyler, {
@@ -2692,16 +2718,7 @@ export abstract class Series<
             candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
             datum,
         });
-        return view.styleItem(
-            view.itemResult(result),
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            datumStyle
-        );
+        return view.layerItem(view.itemResult(result), layered, states, datumStyle);
     }
 
     protected applyMarkerStyle(

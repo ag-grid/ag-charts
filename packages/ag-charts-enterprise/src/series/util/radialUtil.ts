@@ -70,11 +70,6 @@ interface RadialSectorSeries<D extends BaseNodeDatum> {
     cachedDatumCallback<T>(id: any, fn: () => T): T | undefined;
     filterItemStylerFillParams(fill: AgColorType | undefined): InternalAgColorType | undefined;
     getDatumId(datum: D): string | number | boolean | undefined;
-    getHighlightStyle(
-        isHighlight?: boolean,
-        datumIndex?: number,
-        highlightState?: _ModuleSupport.HighlightState
-    ): AgRadialSeriesStyle;
     getHighlightState(
         datum: _ModuleSupport.HighlightNodeDatum | undefined,
         isHighlight?: boolean,
@@ -82,12 +77,8 @@ interface RadialSectorSeries<D extends BaseNodeDatum> {
     ): _ModuleSupport.HighlightState;
     getStylerShadow: _ModuleSupport.Series<any, any>['getStylerShadow'];
     createSeriesStyleView: _ModuleSupport.Series<any, any>['createSeriesStyleView'];
+    lookUpItemStates: _ModuleSupport.Series<any, any>['lookUpItemStates'];
     getStylerGlow: _ModuleSupport.Series<any, any>['getStylerGlow'];
-    getSelectionStyle(
-        datumIndex?: number,
-        selectionState?: _ModuleSupport.SelectionState,
-        candidateState?: _ModuleSupport.SelectionState
-    ): AgRadialSeriesStyle | undefined;
     getSelectionStateString(datumIndex: number | undefined): SelectionStateString | undefined;
     getCandidateStateString(datumIndex: number | undefined): SelectionStateString | undefined;
 }
@@ -209,18 +200,15 @@ export function getItemStyle<D extends BaseNodeDatum, S extends RadialStyledSeri
     const { styleView, options } = series;
     const { itemStyler } = options;
     const datumIndex = nodeDatum?.datumIndex;
+    const states = series.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
     if (itemStyler == null || nodeDatum == null) {
-        return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        return styleView.itemStyle(states);
     }
 
     return styleView.styledItem(
         itemStyler,
         createDatumId(series.getDatumId(nodeDatum), isHighlight ? 'highlight' : 'node'),
         (layered) => makeItemStylerParams(series, nodeDatum, isHighlight, layered),
-        datumIndex,
-        isHighlight,
-        highlightState,
-        selectionState,
-        candidateState
+        states
     );
 }

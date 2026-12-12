@@ -1036,8 +1036,9 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         const styleView = this.styleViews[itemType === 'subtotal' ? 'total' : itemType];
         const { itemStyler } = this.getItemConfig(itemType);
         const datumIndex = nodeDatum?.datumIndex;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (itemStyler == null || nodeDatum == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
         return styleView.styledItem(
@@ -1053,11 +1054,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                     isHighlight,
                     layered
                 ),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            states
         );
     }
 

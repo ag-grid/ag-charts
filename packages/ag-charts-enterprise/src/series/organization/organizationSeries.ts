@@ -1086,7 +1086,8 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         const { dataModel, processedData, linkStyleView } = this;
         const { itemStyler: linkStyler } = this.options.link;
 
-        const style = linkStyleView.get(HighlightState.None, undefined, undefined);
+        const states = this.itemStates(HighlightState.None, undefined, undefined);
+        const style = linkStyleView.itemStyle(states);
         if (!linkStyler || !dataModel || !processedData || fromIndex == null || toIndex == null) return style;
 
         const item = linkStyleView.itemOverrides(
@@ -1094,7 +1095,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             _ModuleSupport.createDatumId(this.id, fromIndex, toIndex, 'link'),
             () => this.makeLinkItemStylerParams(dataModel, processedData, fromIndex, toIndex, style)
         );
-        return linkStyleView.layerItem(item, style, HighlightState.None, undefined, undefined);
+        return linkStyleView.layerItem(item, style, states);
     }
 
     private readonly linkStyleView = this.createLinkStyleView();
@@ -1180,7 +1181,8 @@ export class OrganizationSeries extends AbstractNetworkSeries<
 
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        let style = nodeStyleView.layered(highlightState, selectionState, candidateState);
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        let style = nodeStyleView.itemLayered(states);
 
         if (itemStyler && dataModel && processedData) {
             const stateStyle = style;
@@ -1197,7 +1199,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                         stateStyle
                     )
             );
-            style = nodeStyleView.layerItem(item, stateStyle, highlightState, selectionState, candidateState);
+            style = nodeStyleView.layerItem(item, stateStyle, states);
         }
 
         // The state style is shared between nodes, so the parts replaced below go on this node's own copy.
@@ -1446,7 +1448,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                     style
                 )
         );
-        return expanderStyleView.layerItem(item, style, HighlightState.None, undefined, undefined);
+        return expanderStyleView.layerItem(item, style, this.itemStates(HighlightState.None, undefined, undefined));
     }
 
     private getNodeTextItemStylerStyle(

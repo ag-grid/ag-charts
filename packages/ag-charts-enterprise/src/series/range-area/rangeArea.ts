@@ -1323,7 +1323,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             return HIDDEN_MARKER_STYLE;
         }
         const markerView = series.markerViews[itemType];
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const marker = series.itemMarkers[itemType];
         const result = series.cachedCallWithContext(marker.itemStyler!, {
             seriesId: series.id,
@@ -1338,7 +1339,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states);
     };
 
     // No itemStyler: style is a pure function of (highlightState, selectionState, itemType).

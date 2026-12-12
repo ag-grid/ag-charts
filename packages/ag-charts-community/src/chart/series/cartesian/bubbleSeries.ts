@@ -1344,7 +1344,8 @@ export abstract class BubbleScatterSeries<
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states, datumStyle);
     };
 
     /** The data-driven size and `fill` of `datum`, in a scratch style that sits under its state styles. */

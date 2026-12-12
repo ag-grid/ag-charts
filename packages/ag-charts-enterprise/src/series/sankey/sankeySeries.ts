@@ -228,15 +228,8 @@ export class SankeySeries extends FlowProportionSeries<
             fill: partOptions.fill ?? fills[nodeOffset % fills.length],
             stroke: partOptions.stroke ?? strokes[nodeOffset % strokes.length],
         };
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            palette
-        );
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = view.itemLayered(states, palette);
         let style = getShapeStyle(view.finish(layered), gradientDefaults, patternDefaults, fillImageDefaults);
 
         const { itemStyler } = partOptions;
@@ -248,16 +241,7 @@ export class SankeySeries extends FlowProportionSeries<
             );
             if (item != null) {
                 style = getShapeStyle(
-                    view.styleItem(
-                        item,
-                        layered,
-                        datumIndex,
-                        isHighlight,
-                        highlightState,
-                        selectionState,
-                        candidateState,
-                        palette
-                    ),
+                    view.layerItem(item, layered, states, palette),
                     gradientDefaults,
                     patternDefaults,
                     fillImageDefaults

@@ -1304,8 +1304,9 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         const { options, dataModel, processedData, styleView } = this;
         const { itemStyler } = options;
 
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
         const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
@@ -1313,11 +1314,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             itemStyler,
             createDatumId(this.getDatumId({ xValue }), isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            states
         );
     }
 

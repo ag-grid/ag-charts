@@ -164,15 +164,8 @@ export class ChordSeries extends FlowProportionSeries<
             fill: partOptions.fill ?? fills[nodeOffset % fills.length],
             stroke: partOptions.stroke ?? strokes[nodeOffset % strokes.length],
         };
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            palette
-        );
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = view.itemLayered(states, palette);
         let style = getShapeStyle(view.finish(layered), fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
 
         const { itemStyler } = partOptions;
@@ -184,16 +177,7 @@ export class ChordSeries extends FlowProportionSeries<
             );
             if (item != null) {
                 style = getShapeStyle(
-                    view.styleItem(
-                        item,
-                        layered,
-                        datumIndex,
-                        isHighlight,
-                        highlightState,
-                        selectionState,
-                        candidateState,
-                        palette
-                    ),
+                    view.layerItem(item, layered, states, palette),
                     fillGradientDefaults,
                     fillPatternDefaults,
                     fillImageDefaults

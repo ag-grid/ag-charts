@@ -486,7 +486,8 @@ export abstract class RadarSeries<
         }
         const { markerView } = series;
         const { marker } = ctx;
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const result = series.cachedCallWithContext(marker.itemStyler!, {
             ...layered,
             fill: series.filterItemStylerFillParams(layered.fill),
@@ -498,15 +499,7 @@ export abstract class RadarSeries<
             candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
             datum: datum.datum,
         });
-        return markerView.styleItem(
-            markerView.itemResult(result),
-            layered,
-            datum.datumIndex,
-            ctx.isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
-        );
+        return markerView.layerItem(markerView.itemResult(result), layered, states);
     };
 
     protected updateDatumStyles(
