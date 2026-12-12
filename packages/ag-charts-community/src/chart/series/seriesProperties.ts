@@ -16,9 +16,9 @@ export const highlightStates = [
     HighlightState.OtherItem,
 ];
 
-type HighlightStyleOptionKey = 'highlightedItem' | 'unhighlightedItem' | 'highlightedSeries' | 'unhighlightedSeries';
+export type HighlightStyleOptionKey = 'highlightedItem' | 'unhighlightedItem' | 'highlightedSeries' | 'unhighlightedSeries';
 
-type SelectionStyleOptionKey = 'selectedItem' | 'unselectedItem' | 'unselectedSeries';
+export type SelectionStyleOptionKey = 'selectedItem' | 'unselectedItem' | 'unselectedSeries';
 
 function getHighlightStyleOptionKeys(highlightState: HighlightState): HighlightStyleOptionKey[] {
     switch (highlightState) {
