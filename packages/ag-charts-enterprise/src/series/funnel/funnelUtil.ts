@@ -1,8 +1,26 @@
 import { _ModuleSupport } from 'ag-charts-community';
+import { cycledValue } from 'ag-charts-core';
 
 import type { FunnelConnector } from './funnelConnector';
 
 const { NODE_UPDATE_STATE_TO_PHASE_MAPPING } = _ModuleSupport;
+
+/** The style keys a funnel or pyramid stage reads from its series; its fill and stroke cycle per stage. */
+export const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
+
+/** `style` with the stage's cycled fill and stroke where no state style or item styler set them. */
+export function withStageColours<T extends { fill?: unknown; stroke?: unknown }>(
+    style: T,
+    fills: ReadonlyArray<T['fill']>,
+    strokes: ReadonlyArray<T['stroke']>,
+    index: number
+): T {
+    return {
+        ...style,
+        fill: style.fill ?? cycledValue(fills, index),
+        stroke: style.stroke ?? cycledValue(strokes, index),
+    };
+}
 
 type AnimatableConnectorDatum = {
     x0: number;

@@ -86,7 +86,7 @@ type Bounds = {
     height: number;
 };
 
-type NormalisedFunnelSeriesStyle = Normalised<AgFunnelSeriesStyle, never, FillStrokeMorph & NormalisedLineDash>;
+export type NormalisedFunnelSeriesStyle = Normalised<AgFunnelSeriesStyle, never, FillStrokeMorph & NormalisedLineDash>;
 
 /** `Rect` scales oversized radii down to fit the shape, so mirror that clamp to match what is drawn. */
 function renderedCornerRadius(cornerRadius: number, { width, height }: Bounds) {
@@ -210,7 +210,7 @@ export abstract class BaseFunnelSeries<
         return highlightedDatum?.datum == null ? undefined : super.getRedrawnDatumIndex(highlightedDatum);
     }
 
-    /** The themed style of one stage, as the base every highlight, selection and styler layer merges onto. */
+    /** The themed style of one stage, as its legend symbol and drop-off connector draw it. */
     protected itemStyle(datumIndex: number): Required<NormalisedFunnelSeriesStyle> & { opacity: number } {
         const { fills, strokes, fillOpacity, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = this.options;
         return {

@@ -19,6 +19,7 @@ import {
     type FunnelAnimationData,
     type FunnelNodeDatum,
     type FunnelStyledItem,
+    type NormalisedFunnelSeriesStyle,
 } from './baseFunnelSeries';
 import {
     FUNNEL_TO_BAR_PLACEMENT,
@@ -28,6 +29,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from './funnelLabelPlacement';
+import { STAGE_STYLE_KEYS, withStageColours } from './funnelUtil';
 
 const {
     resetBarSelectionsFn,
@@ -37,6 +39,8 @@ const {
     pickPlacementStyle,
     motion,
 } = _ModuleSupport;
+
+type FunnelStageStyle = Required<NormalisedFunnelSeriesStyle> & { opacity: number } & AgItemShadowStyle;
 
 /**
  * Consolidated type interface for FunnelSeries.
@@ -125,43 +129,57 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         ReturnType<FunnelSeries['getItemStyle']>
     >;
 
-    protected getItemStyle({ datum, datumIndex }: Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>, isHighlight: boolean) {
-        const { id: seriesId, options } = this;
-        const { stageKey, valueKey, itemStyler } = options;
+    protected getItemStyle(
+        { datum, datumIndex }: Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>,
+        isHighlight: boolean
+    ): FunnelStageStyle {
+        const { styleView, id: seriesId, options } = this;
+        const { stageKey, valueKey, itemStyler, fills, strokes } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(datumIndex));
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null) return withStageColours(styleView.finish(layered), fills, strokes, datumIndex);
 
-        if (itemStyler != null) {
-            const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const castState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, {
-                            seriesId,
-                            datum,
-                            shadow: this.getStylerShadow(options.shadow, castState),
-                            glow: this.getStylerGlow(options.glow, castState),
-                            highlightState: _ModuleSupport.toHighlightString(castState),
-                            stageKey,
-                            valueKey,
-                            ...style,
-                        })
-                    );
-                }
-            );
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => ({
+                seriesId,
+                datum,
+                shadow: this.getStylerShadow(options.shadow, highlightState),
+                glow: this.getStylerGlow(options.glow, highlightState),
+                highlightState: _ModuleSupport.toHighlightString(highlightState),
+                stageKey,
+                valueKey,
+                ...withStageColours(layered, fills, strokes, datumIndex),
+            })
+        );
+        return withStageColours(
+            styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState),
+            fills,
+            strokes,
+            datumIndex
+        );
+    }
 
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
-        }
+    private readonly styleView = this.createStyleView();
 
-        return style;
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<FunnelStageStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: STAGE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
     }
 
     protected override updateDatumNodes({
