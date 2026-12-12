@@ -6,7 +6,7 @@ import {
     numberAxisDatumFormatParams,
     numberAxisVisibleDomain,
 } from 'ag-charts-core';
-import type { AgNumericValue, FormatterParams } from 'ag-charts-types';
+import type { AgFormatterParams, AgNumericValue } from 'ag-charts-types';
 
 import type { NormalisedInsetNumberAxisOptions } from './insetNumberAxisTypes';
 
@@ -63,7 +63,7 @@ export class InsetNumberAxis extends _ModuleSupport.CartesianAxis<
         value: any,
         params: _ModuleSupport.FormatDatumParams,
         fractionDigits?: number
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         const visibleDomain = numberAxisVisibleDomain(params.domain, this.visibleRange);
         return numberAxisDatumFormatParams(value, params, visibleDomain, fractionDigits);
     }

@@ -3,7 +3,7 @@ import { datumKeyReader } from 'ag-charts-core';
 import type { PointType } from '../utils/scale';
 
 /** The part of a series that the last price is read from. */
-export interface LastPriceSeries {
+interface LastPriceSeries {
     readonly data?: {
         size(): number;
         getDatumAt(datumIndex: number): unknown;

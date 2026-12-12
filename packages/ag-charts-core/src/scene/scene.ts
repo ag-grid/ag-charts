@@ -123,7 +123,7 @@ export class Scene extends EventEmitter<EventMap> {
     }
 
     updateDebugFlags() {
-        Debug.inDevelopmentMode(() => (Node._debugEnabled = true));
+        Debug.inDevelopmentMode(() => Node.enableDebug());
     }
 
     clearCanvas() {
