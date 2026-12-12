@@ -1,6 +1,6 @@
 import { OrdinalTimeScale } from 'ag-charts-core';
 
-export interface BandTimeMapping {
+interface BandTimeMapping {
     toTimeRatio(zoomRatio: number): number;
     fromTimeRatio(timeRatio: number): number;
 }

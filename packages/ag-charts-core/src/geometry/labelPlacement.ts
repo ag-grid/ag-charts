@@ -4313,8 +4313,7 @@ let trialFitCount = 0;
 
 /** Empties the cache, dropping every pooled entry's reference to the ladder's text and shape. */
 function releaseTrialFits() {
-    for (let i = 0; i < trialFits.length; i++) {
-        const t = trialFits[i];
+    for (const t of trialFits) {
         t.text = '';
         t.shape = undefined;
     }

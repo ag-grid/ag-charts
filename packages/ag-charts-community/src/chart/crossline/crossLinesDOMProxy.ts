@@ -7,7 +7,7 @@ const DOM_MANAGER_ID = 'cross-lines';
 const FOCUS_PATH_CLASS = 'ag-charts-proxy-cross-line-focus-path';
 
 /** An axis's cross lines, as the keyboard proxies see them. */
-export interface CrossLinesProxySource {
+interface CrossLinesProxySource {
     readonly axisId: AxisID;
     isVisible(): boolean;
     getInstances(): readonly CrossLine[];
@@ -16,7 +16,7 @@ export interface CrossLinesProxySource {
 }
 
 /** The cross line whose proxy has keyboard focus, and the plugin of its axis. */
-export interface CrossLineFocusState {
+interface CrossLineFocusState {
     readonly plugin: CrossLinesProxySource;
     readonly crossLine: CrossLine;
 }

@@ -34,7 +34,7 @@ export interface BubbleAggregation {
     indices: Uint32Array;
 }
 
-export interface BubbleAggregationFilter {
+interface BubbleAggregationFilter {
     sizeRatio: number;
     node: BubbleAggregationNode | null;
 }
@@ -594,7 +594,7 @@ export interface BubbleAggregationOptions {
     sizeMode?: AgMarkerSizeMode;
 }
 
-export interface GroupedAggregation {
+interface GroupedAggregation {
     datumIndex: number;
     count: number;
     area: number;

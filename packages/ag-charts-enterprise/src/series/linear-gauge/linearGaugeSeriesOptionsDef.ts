@@ -16,6 +16,7 @@ import {
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
+    deprecated,
     fillOptionsDef,
     fontOptionsDef,
     greaterThan,
@@ -31,6 +32,7 @@ import {
     required,
     string,
     strokeOptionsDef,
+    tickLabelCollisionOptionsDefs,
     tooltipOptionsDefs,
     undocumentedDefs,
     union,
@@ -40,7 +42,7 @@ import {
 
 import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
 
-export const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
+const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
     value: required(numericValue),
     text: string,
     shape: or(
@@ -79,9 +81,10 @@ const linearGaugeScaleOptionsDef: OptionsDefs<NonNullable<AgLinearGaugeThemeable
         formatter: callback,
         rotation: number,
         spacing: positiveNumber,
-        minSpacing: positiveNumber,
+        minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
         placement: union('before', 'after'),
-        avoidCollisions: boolean,
+        avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
+        collision: tickLabelCollisionOptionsDefs,
         format: numberFormatValidator,
         ...fontOptionsDef,
     },
@@ -96,7 +99,7 @@ const linearGaugeScaleOptionsDef: OptionsDefs<NonNullable<AgLinearGaugeThemeable
     ...undocumentedDefs({ defaultFill: color }),
 };
 
-export const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOptions> = {
+const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
     direction: union('horizontal', 'vertical'),
     cornerMode: union('container', 'item'),

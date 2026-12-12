@@ -10,7 +10,7 @@ export class ChartOverlays {
     readonly unsupportedBrowser = new Overlay('ag-charts-unsupported-browser', 'overlayUnsupportedBrowser');
     readonly validation: Overlay;
 
-    constructor(defaultRenderers?: { loading?: Overlay['renderer']; validation?: Overlay['renderer'] }) {
+    constructor(defaultRenderers?: Partial<Record<'loading' | 'validation', NonNullable<Overlay['renderer']>>>) {
         this.loading = new Overlay('ag-charts-loading-overlay', 'overlayLoadingData', defaultRenderers?.loading);
         this.validation = new Overlay(
             'ag-charts-validation-overlay',
