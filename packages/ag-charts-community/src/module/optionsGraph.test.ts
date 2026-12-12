@@ -716,6 +716,37 @@ describe('OptionsGraph', () => {
                 expect(resolveWithMaxWidth(themeConfig)).not.toHaveProperty('one');
             });
 
+            it.each([
+                ['without', {}, 0],
+                ['with', { strokes: ['red'] }, 2],
+            ])(
+                'should tell a cycled theme default from a user value in a partial, %s user strokes',
+                (_, userStrokes, strokeWidth) => {
+                    const themeConfig = {
+                        line: {
+                            series: {
+                                strokes: { $applyCycle: [['blue', 'green']] },
+                                strokeWidth: { $isUserOption: ['./strokes/0', 2, 0] },
+                            },
+                        },
+                    };
+                    const graph = new OptionsGraph(
+                        themeConfig,
+                        prepareOptions({ series: [{ type: 'line', ...userStrokes }] })
+                    );
+                    graph.resolve(testLogger);
+
+                    const partial = graph.resolvePartial(
+                        testLogger,
+                        ['series', '0'],
+                        { fillOpacity: 0.5 },
+                        { pick: false }
+                    );
+
+                    expect(partial).toMatchObject({ fillOpacity: 0.5, strokeWidth });
+                }
+            );
+
             it('should match any path of a path list', () => {
                 const themeConfig = {
                     line: {
