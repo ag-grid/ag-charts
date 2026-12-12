@@ -467,11 +467,7 @@ export class SunburstSeries extends HierarchySeries<
                     this.getNodeStylerGlow(highlightState)
                 )
         );
-        const style =
-            item?.dependents == null
-                ? layered
-                : styleView.layer(highlightState, selectionState, candidateState, item.dependents, datumStyle);
-        return styleView.withItem(item, style);
+        return styleView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its root's palette colours. */
@@ -1118,7 +1114,8 @@ export class SunburstSeries extends HierarchySeries<
             const baseLabelStyle = primary ? this.options.label : this.options.secondaryLabel;
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
             const params = this.labelFormatterParams(node);
-            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight);
+            const labelPath = ['series', `${this.declarationOrder}`, primary ? 'label' : 'secondaryLabel'];
+            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight, labelPath);
             text.text = label.text;
             text.fontSize = label.fontSize;
             text.lineHeight = label.lineHeight;

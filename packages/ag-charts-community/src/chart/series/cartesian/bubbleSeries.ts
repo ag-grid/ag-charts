@@ -115,7 +115,7 @@ import type { PickFocusInputs, SeriesNodePickMatch } from '../pickTypes';
 import { SeriesNodePickMode } from '../pickTypes';
 import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions, SeriesNodeStyleContext } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
-import { type MarkerLayerStyle, markerDiameter } from '../seriesMarker';
+import { markerDiameter } from '../seriesMarker';
 import { toHighlightString, toSelectionString } from '../seriesProperties';
 import {
     type BucketLookupFeature,
@@ -206,10 +206,9 @@ interface BubbleStylerPassCtx extends BubbleNoStylerPassCtx {
 }
 
 interface BubbleNoStylerTemplate {
-    style: MarkerLayerStyle;
-    /** The selection or highlight state sets the size, so it replaces the data-driven `point.size`. */
-    stateSized: boolean;
-    /** The selection or highlight state sets the fill, so it replaces the colour-scale fill. */
+    /** The candidate state the pass styles this template's state in. */
+    candidateState: SelectionState | undefined;
+    /** The state styles set the fill, so the colour-scale fill is not computed. */
     stateFilled: boolean;
 }
 type BubbleNoStylerCompute = MarkerStyleCompute<
@@ -1290,31 +1289,30 @@ export abstract class BubbleScatterSeries<
 
     private static readonly computeNoStylerMarkerTemplate: BubbleNoStylerCompute = (
         series,
-        ctx,
+        _ctx,
         highlightState,
         selectionState,
         datum
     ) => {
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
-        const style = series.markerView.layered(highlightState, selectionState, candidateState);
-        const selectionStyle: NormalisedSeriesMarkerStyle | undefined = series.isSelectionEnabled()
-            ? series.getSelectionStyle(datum.datumIndex, selectionState)
-            : undefined;
-        const highlightStyle: NormalisedSeriesMarkerStyle = series.getHighlightStyle(
-            ctx.isHighlight,
-            datum.datumIndex,
-            highlightState
-        );
-        return {
-            style,
-            stateSized: (selectionStyle?.size ?? highlightStyle.size) != null,
-            stateFilled: (selectionStyle?.fill ?? highlightStyle.fill) != null,
-        };
+        const stateFilled = series.markerView.stateSets('fill', highlightState, selectionState, candidateState);
+        return { candidateState, stateFilled };
     };
 
-    private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (series, _ctx, datum, _h, _s, template) => {
-        return series.datumStyle(template.style, template, datum, undefined);
-    };
+    private static readonly applyNoStylerTemplate: BubbleNoStylerApply = (
+        series,
+        _ctx,
+        datum,
+        highlightState,
+        selectionState,
+        template
+    ) =>
+        series.markerView.datumLayered(
+            highlightState,
+            selectionState,
+            template.candidateState,
+            series.markerDatumStyle(datum, undefined)
+        );
 
     private static readonly applyPerDatumStyle: BubbleStylerApply = (
         series,
@@ -1326,8 +1324,11 @@ export abstract class BubbleScatterSeries<
     ) => {
         const { markerView } = series;
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
-        const fill = template.stateFilled ? undefined : series.datumFill(datum, ctx.colorScaleValid);
-        const layered = series.datumStyle(template.style, template, datum, fill);
+        const datumStyle = series.markerDatumStyle(
+            datum,
+            template.stateFilled ? undefined : series.datumFill(datum, ctx.colorScaleValid)
+        );
+        const layered = markerView.datumLayered(highlightState, selectionState, template.candidateState, datumStyle);
         const { itemStyler } = ctx.marker;
         if (itemStyler == null) return layered;
         const result = series.cachedCallWithContext(itemStyler, {
@@ -1343,34 +1344,18 @@ export abstract class BubbleScatterSeries<
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        const style =
-            item?.dependents == null
-                ? layered
-                : series.datumStyle(
-                      markerView.layer(highlightState, selectionState, candidateState, item.dependents),
-                      template,
-                      datum,
-                      fill
-                  );
-        return markerView.withItem(item, style);
+        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
     };
 
-    /** `style` at the data-driven size of `datum` and with `fill`, each unless its state sets it. */
-    private datumStyle(
-        style: MarkerLayerStyle,
-        template: BubbleNoStylerTemplate,
-        datum: BubbleScatterNodeDatum,
-        fill: string | undefined
-    ): MarkerLayerStyle {
-        const size = this.markerSizeOf(datum);
-        const resize = !template.stateSized && style.size !== size;
-        // Reuse the style directly when neither changes it, e.g. ScatterSeries with a fixed size.
-        if (!resize && fill == null) return style;
-        const styled = { ...style };
-        if (resize) styled.size = size;
-        if (fill != null) styled.fill = fill;
-        return styled;
+    /** The data-driven size and `fill` of `datum`, in a scratch style that sits under its state styles. */
+    private markerDatumStyle(datum: BubbleScatterNodeDatum, fill: string | undefined): PlainObject {
+        const datumStyle = this.markerDatumScratch;
+        datumStyle.size = this.markerSizeOf(datum);
+        datumStyle.fill = fill;
+        return datumStyle;
     }
+
+    private readonly markerDatumScratch: { size: number; fill: string | undefined } = { size: 0, fill: undefined };
 
     /** Whether markers are styled per datum, under an itemStyler or colour scale, not from a per-state template. */
     private stylesMarkersPerDatum() {

@@ -67,6 +67,20 @@ describe('label placement style (insideStyle/outsideStyle)', () => {
             series: [{ type: 'bar', xKey: 'cat', yKey: 'value', label: { enabled: true, ...labelOptions } }],
         });
 
+        it('keeps the insideStyle keys an itemStyler does not return', async () => {
+            chart = await createChart(
+                barOptions({
+                    placement: 'inside-center',
+                    color: '#000000',
+                    insideStyle: { color: '#ff0000' },
+                    itemStyler: () => ({ fontWeight: 'bold' }),
+                })
+            );
+            const [label] = getVisibleLabelTextNodes(chart, 0);
+            expect(label.fill).toBe('#ff0000');
+            expect(label.fontWeight).toBe('bold');
+        });
+
         it('applies insideStyle.color for an inside-center placement', async () => {
             await renderAndSnapshot(
                 barOptions({

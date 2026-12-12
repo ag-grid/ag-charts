@@ -64,7 +64,7 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from '../funnel/funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, withStageColours } from '../funnel/funnelUtil';
+import { STAGE_STYLE_KEYS, type StageColours, stageColoursOf } from '../funnel/funnelUtil';
 import { applyPyramidDatum, preparePyramidAnimationFunctions } from './pyramidUtil';
 
 const {
@@ -894,32 +894,37 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageIndex = datumIndex ?? 0;
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return withStageColours(styleView.finish(layered), fills, strokes, stageIndex);
-        }
+        const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex ?? 0);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            stageColours
+        );
+        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
 
         const item = styleView.itemOverrides(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () =>
-                this.makeItemStylerParams(
-                    datum,
-                    datumIndex,
-                    isHighlight,
-                    withStageColours(layered, fills, strokes, datumIndex)
-                )
+            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
         );
-        return withStageColours(
-            styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState),
-            fills,
-            strokes,
-            datumIndex
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            stageColours
         );
     }
 
     private readonly styleView = this.createStyleView();
+    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
         const series = this;
@@ -1091,7 +1096,15 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                 isHighlight || (checkActiveHighlight && activeHighlight?.datumIndex === datumIndex);
             const highlightStyle = this.getHighlightStyle(datumIsHighlighted, datumIndex);
 
-            const style = getLabelStyles(this, undefined, params, labelProperties, datumIsHighlighted, activeHighlight);
+            const style = getLabelStyles(
+                this,
+                undefined,
+                params,
+                labelProperties,
+                datumIsHighlighted,
+                activeHighlight,
+                ['series', `${this.declarationOrder}`, 'stageLabel']
+            );
 
             const { color: fill, fontSize, fontStyle, fontWeight, fontFamily, lineHeight } = style;
             label.visible = visible && style.enabled === true;

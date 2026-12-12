@@ -60,6 +60,8 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly highlightStyle?: (highlightState: number) => PlainObject | undefined;
     /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
+    /** Whether {@link merge} takes each key's first defined value whole, never merging nested objects. */
+    readonly flatMerge?: boolean;
     /** Nested styles that take each listed key from the style around them when they have none. */
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
     /** The params of the series `styler`, for a series that has one. */
@@ -160,6 +162,14 @@ export function styleStateIndex(
         (highlightState * SELECTION_SLOTS + selectionSlot(selectionState)) * SELECTION_SLOTS +
         selectionSlot(candidateState)
     );
+}
+
+/** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
+function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
+    for (const key in datumStyle) {
+        if (isPlainObject(datumStyle[key]) && isPlainObject(stateStyle[key] ?? layered[key])) return true;
+    }
+    return false;
 }
 
 /**
@@ -265,6 +275,52 @@ export class StyleView<TStyle extends PlainObject> {
         datumStyle?: PlainObject
     ): TStyle {
         const key = this.stateKey(highlightState, selectionState, candidateState);
+        const stateStyle = this.stateStyle(key, highlightState, selectionState, candidateState);
+        if (datumStyle != null && dependents == null) {
+            const spliced = this.spliceDatumStyle(highlightState, selectionState, candidateState, datumStyle, true);
+            if (spliced !== undefined) return spliced;
+        }
+        let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
+        if (ownStyle === undefined) {
+            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, true, dependents);
+            if (dependents == null) this.ownStyles[key] = ownStyle;
+        }
+        return this.merge(stateStyle, datumStyle, ownStyle);
+    }
+
+    /**
+     * As {@link layer} with a `datumStyle`, but the state's shared {@link layered} style, which callers must not modify,
+     * where no datum value changes it.
+     */
+    datumLayered(
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle: PlainObject
+    ): TStyle {
+        return (
+            this.spliceDatumStyle(highlightState, selectionState, candidateState, datumStyle, false) ??
+            this.layer(highlightState, selectionState, candidateState, undefined, datumStyle)
+        );
+    }
+
+    /** Whether the state styles set `key`, so a datum value for it would never show. */
+    stateSets(
+        key: string,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): boolean {
+        const stateKey = this.stateKey(highlightState, selectionState, candidateState);
+        return this.stateStyle(stateKey, highlightState, selectionState, candidateState)[key] != null;
+    }
+
+    private stateStyle(
+        key: number,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): PlainObject {
         let stateStyle = this.stateStyles[key];
         if (stateStyle === undefined) {
             const { options, highlightStyle } = this.source;
@@ -278,12 +334,38 @@ export class StyleView<TStyle extends PlainObject> {
             );
             this.stateStyles[key] = stateStyle;
         }
-        let ownStyle = dependents == null ? this.ownStyles[key] : undefined;
-        if (ownStyle === undefined) {
-            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, true, dependents);
-            if (dependents == null) this.ownStyles[key] = ownStyle;
+        return stateStyle;
+    }
+
+    /**
+     * The merge of the state styles over `datumStyle` over the series' own style, from the cached {@link layered} style:
+     * each datum value no state style sets replaces its value there, in a copy when `copy` is set or a value changes.
+     * None where the merge would combine nested objects, or is the series' own.
+     */
+    private spliceDatumStyle(
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle: PlainObject,
+        copy: boolean
+    ): TStyle | undefined {
+        const { flatMerge = false, merge } = this.source;
+        if (merge != null && !flatMerge) return;
+        const layered = this.layered(highlightState, selectionState, candidateState);
+        const stateKey = this.stateKey(highlightState, selectionState, candidateState);
+        const stateStyle = this.stateStyle(stateKey, highlightState, selectionState, candidateState);
+        if (!flatMerge && mergesNested(datumStyle, stateStyle, layered)) return;
+        let spliced: PlainObject | undefined;
+        for (const key in datumStyle) {
+            const value = datumStyle[key];
+            if (flatMerge ? value === undefined : value == null) continue;
+            const stateValue = stateStyle[key];
+            const stateSets = flatMerge ? stateValue !== undefined : stateValue != null;
+            if (stateSets || layered[key] === value) continue;
+            spliced ??= { ...layered };
+            spliced[key] = value;
         }
-        return this.merge(stateStyle, datumStyle, ownStyle);
+        return (spliced ?? (copy ? { ...layered } : layered)) as TStyle;
     }
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
@@ -381,6 +463,22 @@ export class StyleView<TStyle extends PlainObject> {
                       item.dependents,
                       datumStyle
                   );
+        return this.withItem(item, style);
+    }
+
+    /** As {@link styleItem}, for an item whose `layered` style came from {@link layer} in the states given. */
+    layerItem(
+        item: ItemOverrides | undefined,
+        layered: TStyle,
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
+    ): TStyle {
+        const style =
+            item?.dependents == null
+                ? layered
+                : this.layer(highlightState, selectionState, candidateState, item.dependents, datumStyle);
         return this.withItem(item, style);
     }
 

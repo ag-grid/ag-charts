@@ -578,11 +578,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
                 );
             }
         );
-        const style =
-            item?.dependents == null
-                ? layered
-                : view.layer(viewState, selectionState, undefined, item.dependents, datumStyle);
-        return view.withItem(item, style);
+        return view.layerItem(item, layered, viewState, selectionState, undefined, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its part's own colours, else its part's palette colours. */

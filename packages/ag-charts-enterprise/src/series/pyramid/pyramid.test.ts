@@ -32,9 +32,14 @@ import {
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { Transformable } from 'ag-charts-core';
+import { type Text, Transformable } from 'ag-charts-core';
 
-import { type StageNodeDatum, destroyChart, getStageHighlightNode } from '../../test/enterpriseSeriesAccessors';
+import {
+    type StageNodeDatum,
+    destroyChart,
+    getEnterpriseSelectionNodes,
+    getStageHighlightNode,
+} from '../../test/enterpriseSeriesAccessors';
 import {
     createEnterpriseChart,
     funnelLabelFadeIn,
@@ -603,6 +608,27 @@ describe('PyramidSeries', () => {
         };
         chart = await createEnterpriseChart(options);
         await compare();
+    });
+
+    it('resolves a stageLabel itemStyler at the stageLabel options', async () => {
+        chart = await createEnterpriseChart({
+            data: [
+                { group: 'Qualify', value: 7910 },
+                { group: 'Develop', value: 8170 },
+            ],
+            series: [
+                {
+                    type: 'pyramid',
+                    stageKey: 'group',
+                    valueKey: 'value',
+                    label: { color: 'purple' },
+                    stageLabel: { color: 'blue', itemStyler: () => ({ fontWeight: 'bold' }) },
+                },
+            ],
+        });
+        const labels = getEnterpriseSelectionNodes<Text>(chart, 'stageLabelSelection').filter((node) => node.visible);
+        expect(labels.length).toBeGreaterThan(0);
+        expect(labels.map((node) => [node.fill, node.fontWeight])).toEqual(labels.map(() => ['blue', 'bold']));
     });
 
     describe('object-valued category data', () => {

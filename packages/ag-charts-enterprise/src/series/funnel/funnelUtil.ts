@@ -8,18 +8,19 @@ const { NODE_UPDATE_STATE_TO_PHASE_MAPPING } = _ModuleSupport;
 /** The style keys a funnel or pyramid stage reads from its series; its fill and stroke cycle per stage. */
 export const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
-/** `style` with the stage's cycled fill and stroke where no state style or item styler set them. */
-export function withStageColours<T extends { fill?: unknown; stroke?: unknown }>(
-    style: T,
-    fills: ReadonlyArray<T['fill']>,
-    strokes: ReadonlyArray<T['stroke']>,
+/** A stage's cycled fill and stroke, which sit under its state styles and item styler result. */
+export type StageColours = { fill: unknown; stroke: unknown };
+
+/** Writes the cycled fill and stroke of stage `index` into `scratch`, a series' own, and returns it. */
+export function stageColoursOf(
+    scratch: StageColours,
+    fills: ReadonlyArray<unknown>,
+    strokes: ReadonlyArray<unknown>,
     index: number
-): T {
-    return {
-        ...style,
-        fill: style.fill ?? cycledValue(fills, index),
-        stroke: style.stroke ?? cycledValue(strokes, index),
-    };
+): StageColours {
+    scratch.fill = cycledValue(fills, index);
+    scratch.stroke = cycledValue(strokes, index);
+    return scratch;
 }
 
 type AnimatableConnectorDatum = {

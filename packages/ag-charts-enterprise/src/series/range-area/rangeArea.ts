@@ -1338,11 +1338,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        const style =
-            item?.dependents == null
-                ? layered
-                : markerView.layer(highlightState, selectionState, candidateState, item.dependents);
-        return markerView.withItem(item, style);
+        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
     };
 
     // No itemStyler: style is a pure function of (highlightState, selectionState, itemType).
