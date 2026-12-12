@@ -7,7 +7,7 @@ const PARTIAL_CACHE_MAX = 512;
 // Depth cap doubles as the cycle guard: a self-referential payload bails out as uncacheable.
 const CACHE_KEY_MAX_DEPTH = 6;
 
-export interface PartialCacheKeyOptions {
+interface PartialCacheKeyOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;

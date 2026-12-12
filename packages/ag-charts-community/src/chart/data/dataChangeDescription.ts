@@ -139,7 +139,7 @@ export function hasOnlyRemovals(indexMap: IndexTransformationMap): boolean {
 }
 
 /** Check if all removals are contiguous starting at index 0. */
-export function hasContiguousRemovalsAtStart(indexMap: IndexTransformationMap): boolean {
+function hasContiguousRemovalsAtStart(indexMap: IndexTransformationMap): boolean {
     return contiguousRemovalCountAtStart(indexMap.removedIndices) > 0;
 }
 

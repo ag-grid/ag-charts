@@ -45,7 +45,7 @@ export interface ToolbarButtonWidgetOptions {
     pressed?: boolean;
 }
 
-export interface ToolbarButtonInteractionOptions {
+interface ToolbarButtonInteractionOptions {
     isRtl: boolean;
     buttonSize?: number;
     /** The toolbar's unsized button size, at which icons are drawn at their natural size. */

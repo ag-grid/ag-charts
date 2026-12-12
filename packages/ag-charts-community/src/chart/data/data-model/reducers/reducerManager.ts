@@ -15,11 +15,11 @@ import { BandedReducer, type ReducerContext } from './bandedReducer';
 /**
  * Extended reducer context with scope information.
  */
-export interface ReducerContextWithScope extends ReducerContext {
+interface ReducerContextWithScope extends ReducerContext {
     scopeId: ScopeId | undefined;
 }
 
-export interface ReducerEvaluationOptions {
+interface ReducerEvaluationOptions {
     reuseCleanBands?: boolean;
     beforeEvaluate?: (bandManager: BandedReducer, context: ReducerContextWithScope) => void;
 }

@@ -77,9 +77,9 @@ const {
 } = _ModuleSupport;
 
 /** The placement vocabularies of the funnel family; each series uses one of them. */
-export type FunnelLabelPlacement = AgFunnelSeriesLabelPlacement | AgConeFunnelSeriesLabelPlacement;
+type FunnelLabelPlacement = AgFunnelSeriesLabelPlacement | AgConeFunnelSeriesLabelPlacement;
 
-export type Bounds = {
+type Bounds = {
     x: number;
     y: number;
     width: number;
@@ -94,7 +94,7 @@ function renderedCornerRadius(cornerRadius: number, { width, height }: Bounds) {
     return Math.min(cornerRadius, width / 2, height / 2);
 }
 
-export type FunnelNodeLabelDatum = Point & {
+type FunnelNodeLabelDatum = Point & {
     datumIndex: number;
     text: NormalisedTextOrSegments;
     /** Text the placement engine fitted to its chosen candidate; rendered in place of `text` when set. */
@@ -126,7 +126,7 @@ export type FunnelNodeLabelDatum = Point & {
  * Everything a funnel-family label needs that is invariant across the datums of one node-data pass:
  * the resolved placement lists, the axis flags they are positioned against, and the fit inputs.
  */
-export interface FunnelLabelContext {
+interface FunnelLabelContext {
     /** Bar-vocabulary placements, index-parallel with {@link reportedPlacements}. */
     placements: readonly _ModuleSupport.BarLabelPlacement[];
     /** The public placement values the label datum and `itemStyler` report. */

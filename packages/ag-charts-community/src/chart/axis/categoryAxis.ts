@@ -8,7 +8,7 @@ import type {
     UnitTimeScale,
 } from 'ag-charts-core';
 import { CategoryScale, ChartUpdateType, isFiniteNumber } from 'ag-charts-core';
-import type { AgTimeInterval, AgTimeIntervalUnit, DateFormatterStyle, FormatterParams } from 'ag-charts-types';
+import type { AgFormatterParams, AgTimeInterval, AgTimeIntervalUnit, DateFormatterStyle } from 'ag-charts-types';
 
 import type { ChartRegistry } from '../../module/moduleContext';
 import type { FormatDatumParams } from '../chartAxis';
@@ -307,7 +307,7 @@ export class CategoryAxis<
         _fractionDigits: number | undefined,
         _timeInterval: AgTimeInterval | AgTimeIntervalUnit | undefined,
         _style: DateFormatterStyle
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         const { datum, seriesId, legendItemName, key, source, property, domain, boundSeries } = params;
         if (Array.isArray(value) && value.some((v) => typeof v !== 'string')) {
             value = value.map(String);

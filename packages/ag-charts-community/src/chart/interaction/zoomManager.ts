@@ -57,12 +57,12 @@ type CoreZoomEntry = ZoomMinMax & { direction: CartesianAxisDirection };
 export type CoreZoomState = Record<AxisID, CoreZoomEntry>;
 export type CoreZoomStateSafeRetrieval = { readonly [K in AxisID]: CoreZoomEntry | undefined };
 
-export type SimpleAxis = {
+type SimpleAxis = {
     id: AxisID;
     direction: CartesianAxisDirection;
 };
 
-export type CartesianAxisLike = SimpleAxis & {
+type CartesianAxisLike = SimpleAxis & {
     type: string;
     visibleRange: [number, number];
     scale: Scale<any, any>;
@@ -106,12 +106,12 @@ export type UpdateZoomSourcing = {
     sourceDetail: ZoomEventSourceDetail;
 };
 export type UpdateZoomChanges = Record<AxisID, ZoomMinMax | undefined>;
-export type UpdateZoomParams = UpdateZoomSourcing & {
+type UpdateZoomParams = UpdateZoomSourcing & {
     isReset: boolean;
     changes: UpdateZoomChanges;
 };
 
-export interface UpdateZoomWithParams {
+interface UpdateZoomWithParams {
     start: Date | number;
     end: Date | number;
     windowStart: Date | number;

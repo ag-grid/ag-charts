@@ -170,7 +170,7 @@ export function setPathSafe(object: PlainObject, path: (string | number)[], valu
         let currentValue = result[part];
 
         if (currentValue == null || !isObjectLike(currentValue)) {
-            // TODO: this is not the best fix, this happens when a default value is a string and the user value is an object
+            // A string default overridden by an object user value leaves a non-object parent, so create the container.
             currentValue = Number.isNaN(Number(nextPart)) ? {} : [];
             result[part] = currentValue;
         }

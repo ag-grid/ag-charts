@@ -1120,7 +1120,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const edgeValue =
             graftedEdge === OVERRIDES_EDGE && this.graftCloneSource === 'override' ? USER_OPTIONS_EDGE : graftedEdge;
 
-        // TODO: should overrides be handle better here? what about the enabledVertex?
         if (edgeValue === DEFAULTS_EDGE && !enabledVertex) return;
         if (edgeValue === USER_OPTIONS_EDGE && enabledVertex) return;
         if (
@@ -1199,10 +1198,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             );
         } else {
             const neighbour = this.findNeighbour(pathVertex, edgeValue);
-            // TODO: this check shouldn't be needed, the duplication is caused by the $applyTheme operation somehow.
-            // Some values can be duplicated for the same edge, e.g. positional axis overrides combined with
-            // non-positional axis overrides. These are legitimate duplications, but should probably be handled
-            // better than the current approach of last added has priority.
+            // Axis overrides can legitimately repeat a value on one edge; the last one added has priority.
             if (neighbour && this.getVertexValue(neighbour) === value) {
                 return;
             }
@@ -1440,9 +1436,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 if (value == null) continue;
                 this.resolved = value;
             } else {
-                // TODO: breaks toBe of context values
-                // Clone object values to prevent nodes from affecting other nodes
-                // const safeValue = isObject(value) ? deepClone(value) : value;
                 setPathSafe(object, pathArray, value);
                 if (object === this.resolved && this.userPartialOptions == null) {
                     this.recordOptionSource(vertex, pathArray, edgeValue);
@@ -1590,8 +1583,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             const childContextPathArray = [...contextPathArray, remoteChildPath];
             const childOrphanPathArray = [...orphanPathArray, remoteChildPath];
 
-            // TODO: Can this use this.buildGraphFromValue() instead?
-
             const orphanChildPathVertex = this.addVertex(remoteChildPath);
             const defaultValue = this.findNeighbourValue(remoteChild, DEFAULTS_EDGE);
 
@@ -1611,7 +1602,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 const orphanChildValueVertex = this.findNeighbour(orphanChildPathVertex, DEFAULTS_EDGE)!;
                 this.addEdge(orphanChildValueVertex, this.addVertex(childContextPathArray), PATH_ARRAY_EDGE);
 
-                // TODO: buildDependencyGraph()?
                 const operation = this.findNeighbourValue(orphanChildValueVertex, OPERATION_EDGE);
 
                 if (isOperation(operation)) {
@@ -1984,7 +1974,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 maxDepth
             );
             index++;
-            // break; // TODO: there should only be 1 operation per vertex
         }
 
         const operationValueVertices = this.neighboursWithEdgeValue(vertex, OPERATION_VALUE_EDGE) ?? [];

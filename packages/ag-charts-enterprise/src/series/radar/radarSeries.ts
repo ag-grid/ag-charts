@@ -68,7 +68,7 @@ const {
     toSelectionString,
 } = _ModuleSupport;
 
-export interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly index: number;
     readonly label?: PolarLabelDatum;
     readonly point: Readonly<SizedPoint>;
