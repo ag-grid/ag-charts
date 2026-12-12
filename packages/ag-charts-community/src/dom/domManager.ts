@@ -36,6 +36,8 @@ import STYLES from '../styles.css';
 import { DOMElementProxy, type DeferredMode } from './domElementProxy';
 import NORMAL_DOM from './domLayout.html';
 
+type CssVariables = Record<string, string | number | undefined>;
+
 const DOM_ELEMENT_CLASSES = [
     'styles',
     'canvas',
@@ -612,7 +614,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.lastThemeParameters = params;
         this.lastThemeParameterCount = paramCount;
 
-        const variables: Record<string, string | number | undefined> = {};
+        const variables: CssVariables = {};
 
         // Flatten theme params into a single object ready for the css variables
         for (const [key, value] of entries(params as Record<string, any>)) {
@@ -640,7 +642,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         module: string,
         component: string | undefined,
         modifier: string | undefined,
-        variables: Record<string, string | number | undefined>,
+        variables: CssVariables,
         numericKeys?: string[]
     ) {
         this.setCSSVariables(`--ag-charts-${module}`, component, modifier, variables, numericKeys);
@@ -650,7 +652,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         prefix: string,
         component: string | undefined,
         modifier: string | undefined,
-        variables: Record<string, string | number | undefined>,
+        variables: CssVariables,
         numericKeys?: string[]
     ) {
         for (const [key, value] of entries(variables)) {

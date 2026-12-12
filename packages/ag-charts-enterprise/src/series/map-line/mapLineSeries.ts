@@ -65,12 +65,12 @@ type MapLineStyle = Required<NormalisedMapLineSeriesStyle> & { opacity: number }
 
 const MAP_LINE_STYLE_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
-export interface MapLineNodeLabelDatum extends PointLabelDatum {
+interface MapLineNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly idValue: string;
 }
 
-export interface MapLineNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface MapLineNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly idValue: string;
     readonly labelValue: string | undefined;
     readonly colorValue: number | undefined;

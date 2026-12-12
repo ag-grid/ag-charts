@@ -12,7 +12,7 @@ import type { AgChartLegendOrientation } from 'ag-charts-types';
 
 import { Marker } from '../marker/marker';
 
-export type PaginationMarkerStyleValues = NormalisedLegendPaginationOptions['activeStyle'];
+type PaginationMarkerStyleValues = NormalisedLegendPaginationOptions['activeStyle'];
 
 export class Pagination {
     static readonly className = 'Pagination';

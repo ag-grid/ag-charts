@@ -49,6 +49,26 @@ export const setStoredPalette = (store: Store, palette: Palette | undefined) => 
 
 export const getStoredPalette = (store: Store) => store.get(paletteAtom);
 
+/** Beside the palette rather than in it, since it holds for every colour and survives editing them. */
+const patternFillsAtom = atomWithJSONStorage<boolean | undefined>('charts-pattern-fills', undefined);
+
+export const usePatternFills = () => {
+    const store = useStore();
+    const [stored, setStored] = useAtom(patternFillsAtom);
+    const setPatternFills = useCallback(
+        (patternFills: boolean) => {
+            setStored(patternFills);
+            addChangedModelItem(store, 'charts-pattern-fills');
+        },
+        [store, setStored]
+    );
+    return [stored ?? false, setPatternFills] as const;
+};
+
+export const setStoredPatternFills = (store: Store, patternFills: boolean) => store.set(patternFillsAtom, patternFills);
+
+export const getStoredPatternFills = (store: Store) => store.get(patternFillsAtom) ?? false;
+
 const resolveParamColor = (param: string) => RGBAColor.reinterpretCss(`var(${paramToVariableName(param)})`);
 
 /**

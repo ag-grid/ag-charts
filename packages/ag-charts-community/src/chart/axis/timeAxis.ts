@@ -22,11 +22,11 @@ import {
     timeValueToNumber,
 } from 'ag-charts-core';
 import type {
+    AgFormatterParams,
     AgTimeInterval,
     AgTimeIntervalUnit,
     AgTimeValue,
     DateFormatterStyle,
-    FormatterParams,
 } from 'ag-charts-types';
 
 import type { ChartRegistry } from '../../module/moduleContext';
@@ -135,7 +135,7 @@ export class TimeAxis<TOptions extends NormalisedTimeAxisOptions = NormalisedTim
         _fractionDigits: number | undefined,
         timeInterval: AgTimeInterval | AgTimeIntervalUnit | undefined,
         style: DateFormatterStyle
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         if (!(value instanceof Date)) {
             value = new Date(timeValueToNumber(value));
         }

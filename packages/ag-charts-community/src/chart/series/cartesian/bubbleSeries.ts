@@ -244,7 +244,7 @@ type BubbleStylerPass = MarkerStylePassOptions<
     BubbleNoStylerTemplate
 >;
 
-export interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDatum {
+interface BubbleScatterNodeDatum extends CartesianSeriesNodeDatum, ErrorBoundSeriesNodeDatum {
     readonly point: Readonly<SizedPoint>;
     readonly sizeValue: any;
     readonly colorValue: any;

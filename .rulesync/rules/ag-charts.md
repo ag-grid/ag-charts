@@ -113,6 +113,7 @@ Two further cloud-only notes: with more than one repository attached the working
 -   **Test:** `yarn nx test <package>`; filter by test name with `yarn nx test <package> -- -t "<name>"`. Always go via `nx test` — it builds the example fixtures the suites load, which bare `npx vitest` skips.
 -   **E2E:** `yarn nx test:e2e ag-charts-website`
 -   **Dev server:** `yarn nx dev`
--   **Clean:** `yarn nx clean` – purge dist folders when switching branches
+-   **Clean:** `yarn nx clean` – purge dist folders and this checkout's `.nx` when switching branches
+-   **Nx cache:** every checkout and worktree of this repo shares one Nx cache in `~/.nx/<repo-hash>/`, capped by `maxCacheSize` in `nx.json` (set `NX_MAX_CACHE_SIZE` to override). `yarn nx reset` clears it for every checkout. CI pins it to the workspace `.nx/cache` with `NX_CACHE_DIRECTORY`. A `.nx/cache` left in an older checkout is no longer read; delete it to reclaim the space.
 -   **Benchmark:** `tools/benchmark/run-browser-benchmarks.sh -- --examples <name>`. Browser-based runs are the only benchmark harness — there is no `nx benchmark` target.
 -   **NX daemon:** Always use `NX_DAEMON=false` for nx commands to avoid pipe hangs. The Claude Code SessionStart hook exports it at startup when `CLAUDE_ENV_FILE` is available; otherwise prefix commands with it yourself

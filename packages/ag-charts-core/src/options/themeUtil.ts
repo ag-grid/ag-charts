@@ -958,8 +958,10 @@ export const NEAREST_NODE_TOOLTIP_THEME: SeriesTooltipTheme = {
     },
 };
 
+const DEFAULT_FILL = { $palette: 'fill' };
+
 /** A `fill` switched on its `type`: solid `defaultFill`, or `gradient`, image or pattern defaults. */
-export function fillThemeTemplate(gradient: unknown, defaultFill: unknown = { $palette: 'fill' }) {
+export function fillThemeTemplate(gradient: unknown, defaultFill: unknown = DEFAULT_FILL) {
     return {
         $applySwitch: [
             { $path: 'type' },

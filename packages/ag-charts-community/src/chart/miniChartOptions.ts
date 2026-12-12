@@ -5,6 +5,7 @@ const MINI_CHART_LABEL_EXCLUDED: ReadonlySet<string> = new Set([
     'interval',
     'autoRotate',
     'autoRotateAngle',
+    'avoidCollisions',
     'itemStyler',
     'minSpacing',
     'rotation',
@@ -64,11 +65,12 @@ export function deriveMiniChartOptions(completeOptions: AgChartOptions): AgChart
     const horizontalLabelOverride: Record<string, unknown> = {};
     for (const key of Object.keys(miniChartLabel ?? {})) {
         if (MINI_CHART_LABEL_EXCLUDED.has(key)) continue;
-        if (key === 'avoidCollisions') {
-            horizontalLabelOverride.collision = { alwaysShow: miniChartLabel![key] === false };
-            continue;
-        }
         horizontalLabelOverride[key] = miniChartLabel![key];
+    }
+    const avoidCollisions = miniChartLabel?.avoidCollisions;
+    if (typeof avoidCollisions === 'boolean') {
+        const collision = horizontalLabelOverride.collision as object | undefined;
+        horizontalLabelOverride.collision = { alwaysShow: !avoidCollisions, ...collision };
     }
     const horizontalIntervalOverride = miniChartLabel?.interval as object | undefined;
 

@@ -58,6 +58,8 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
             node.columnWidth = datum.columnWidth;
             node.axisInnerRadius = datum.axisInnerRadius;
             node.axisOuterRadius = datum.axisOuterRadius;
+            node.stackStartRadius = datum.stackStartRadius;
+            node.stackEndRadius = datum.stackEndRadius;
         }
     }
 

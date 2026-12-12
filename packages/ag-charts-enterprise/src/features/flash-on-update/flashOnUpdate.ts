@@ -24,7 +24,7 @@ export type BandFlashDatum = {
     prevBounds?: BoxBounds;
     phase: FlashAnimationPhase;
 };
-export type FlashAnimationPhase = Extract<_ModuleSupport.AnimationPhase, 'remove' | 'update' | 'add'>;
+type FlashAnimationPhase = Extract<_ModuleSupport.AnimationPhase, 'remove' | 'update' | 'add'>;
 const MAX_ANIMATION_DURATION_RATIO = 2;
 const MIN_BAND_RENDER_PX = 1;
 const MERGE_BAND_THRESHOLD_PX = 2;

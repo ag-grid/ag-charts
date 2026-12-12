@@ -84,7 +84,7 @@ export function isTooltipValueMissing(value: any, allowNull: boolean = false): b
  * Check if tooltip content has all data marked as missing.
  * Used to filter out series with no valid data in shared tooltips.
  */
-export function hasAllMissingData(content: TooltipContent): boolean {
+function hasAllMissingData(content: TooltipContent): boolean {
     if (content.type === 'raw') return false;
     if (!content.data || content.data.length === 0) return false;
     return content.data.every((datum) => datum.missing === true);

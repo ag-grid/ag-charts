@@ -18,9 +18,9 @@ import type {
     AgAxisLabelStylerParams,
     AgBaseAxisLabelStyleOptions,
     AgCartesianAxisPosition,
+    AgFormatterParams,
     AgTimeAxisFormattableLabelUnitFormat,
     AgTimeIntervalUnit,
-    FormatterParams,
     Padding,
     RichFormatter,
     Styler,
@@ -53,7 +53,7 @@ export interface AxisGroups {
     overlayHighNode: Group;
 }
 
-export type FormatDatumParams = Omit<FormatterParams<any>, 'type' | 'value'>;
+export type FormatDatumParams = Omit<AgFormatterParams<any>, 'type' | 'value'>;
 
 export interface ChartLayout {
     padding: NormalisedPaddingOptions;

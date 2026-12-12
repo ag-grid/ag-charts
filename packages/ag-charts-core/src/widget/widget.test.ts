@@ -105,7 +105,7 @@ describe('Widget', () => {
             expect(widget.getTextContent()).toBe('');
             widget.setTextContent('Series 1');
             expect(widget.getTextContent()).toBe('Series 1');
-            widget.setTextContent(undefined);
+            widget.setTextContent();
             expect(widget.getTextContent()).toBe('');
         });
     });
