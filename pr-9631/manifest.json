@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "repo": "ag-grid/ag-charts",
+  "pr": 9631,
+  "sha": "b033e99db4ebba50e8f72e67662a9c652056f0fa",
+  "base": "https://ag-grid.github.io/ag-charts/pr-9631/",
+  "umd": {
+    "ag-charts-community": "ag-charts-community.min.js",
+    "ag-charts-enterprise": "ag-charts-enterprise.min.js"
+  },
+  "packages": {
+    "ag-charts-angular": {
+      "version": "15.0.0",
+      "paths": {
+        "fesm2022/ag-charts-angular.mjs": "ag-charts-angular/fesm2022/ag-charts-angular.mjs"
+      }
+    },
+    "ag-charts-community": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/main.esm.min.mjs": "ag-charts-community/dist/package/main.esm.min.mjs"
+      }
+    },
+    "ag-charts-core": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/main.esm.min.mjs": "ag-charts-core/dist/package/main.esm.min.mjs"
+      }
+    },
+    "ag-charts-enterprise": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/main.esm.min.mjs": "ag-charts-enterprise/dist/package/main.esm.min.mjs"
+      }
+    },
+    "ag-charts-locale": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/main.esm.min.mjs": "ag-charts-locale/dist/package/main.esm.min.mjs"
+      }
+    },
+    "ag-charts-react": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/index.esm.mjs": "ag-charts-react/dist/package/index.esm.mjs"
+      }
+    },
+    "ag-charts-types": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/main.esm.mjs": "ag-charts-types/dist/package/main.esm.mjs"
+      }
+    },
+    "ag-charts-vue3": {
+      "version": "15.0.0",
+      "paths": {
+        "dist/package/index.esm.mjs": "ag-charts-vue3/dist/package/index.esm.mjs"
+      }
+    }
+  }
+}
