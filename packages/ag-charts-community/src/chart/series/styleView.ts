@@ -23,7 +23,7 @@ export interface StyleViewGraph {
     resolvePartial(
         path: string[],
         partial: PlainObject,
-        options: { pick: false } & ItemResolveOptions
+        options: { pick: false; shared?: boolean } & ItemResolveOptions
     ): PlainObject | undefined;
     dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
@@ -196,9 +196,26 @@ const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * 2;
 /** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
 function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
     for (const key in datumStyle) {
-        if (isPlainObject(datumStyle[key]) && isPlainObject(stateStyle[key] ?? layered[key])) return true;
+        const value = datumStyle[key];
+        if (typeof value !== 'object' || value === null) continue;
+        if (isPlainObject(value) && isPlainObject(stateStyle[key] ?? layered[key])) return true;
     }
     return false;
+}
+
+function hasNestedObject(style: PlainObject): boolean {
+    for (const key in style) {
+        if (isPlainObject(style[key])) return true;
+    }
+    return false;
+}
+
+/** What a datum style splices into in one state; see {@link StyleView.spliceDatumStyle}. */
+interface SpliceBase {
+    readonly layered: PlainObject;
+    readonly stateStyle: PlainObject;
+    /** Whether either style holds a nested object a datum value could merge with. */
+    readonly nested: boolean;
 }
 
 /**
@@ -211,6 +228,7 @@ export class StyleView<TStyle extends PlainObject> {
     // The selection and highlight styles, and the series' own style, by state, which a datum style layers between.
     private stateStyles: Array<PlainObject | undefined> = new Array(STYLE_STATE_COUNT);
     private ownStyles: Array<TStyle | undefined> = new Array(ITEM_SLOT_COUNT);
+    private spliceBases: Array<SpliceBase | undefined> = new Array(ITEM_SLOT_COUNT);
     // The series styler result by state, which an item that derives keys layers under afresh.
     private stylers: Array<StylerSources | null | undefined> = new Array(STYLE_STATE_COUNT);
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
@@ -218,11 +236,17 @@ export class StyleView<TStyle extends PlainObject> {
     private plainKeySets: KeySetNode = { next: new Map() };
     private options: StyleViewOptions | undefined;
     private generation = -1;
+    private readonly flatMerge: boolean;
+    // A bespoke merge that is not flat can combine a datum value with anything, so it cannot be spliced.
+    private readonly splices: boolean;
 
     constructor(
         private readonly graph: StyleViewGraph,
         private readonly source: StyleViewSource<TStyle>
-    ) {}
+    ) {
+        this.flatMerge = source.flatMerge === true;
+        this.splices = source.merge == null || this.flatMerge;
+    }
 
     /** The style in a state, which callers must not modify. */
     get(
@@ -264,6 +288,7 @@ export class StyleView<TStyle extends PlainObject> {
         this.styles = new Array(ITEM_SLOT_COUNT);
         this.stateStyles = new Array(STYLE_STATE_COUNT);
         this.ownStyles = new Array(ITEM_SLOT_COUNT);
+        this.spliceBases = new Array(ITEM_SLOT_COUNT);
         this.stylers = new Array(STYLE_STATE_COUNT);
         this.plainItems = new WeakMap();
         this.plainKeySets = { next: new Map() };
@@ -282,15 +307,18 @@ export class StyleView<TStyle extends PlainObject> {
         dependents?: PlainObject,
         datumStyle?: PlainObject
     ): TStyle {
+        this.sync();
         return this.layerStates(itemStates(highlightState, selectionState, candidateState), dependents, datumStyle);
     }
 
+    // The private methods below read the caches without syncing them: each public method syncs once first.
+
     private layerStates(states: ItemStates, dependents?: PlainObject, datumStyle?: PlainObject): TStyle {
-        const stateStyle = this.stateStyle(states);
         if (datumStyle != null && dependents == null) {
             const spliced = this.spliceDatumStyle(states, datumStyle, true);
             if (spliced !== undefined) return spliced;
         }
+        const stateStyle = this.stateStyle(states);
         const { slot } = states;
         let ownStyle = dependents == null ? this.ownStyles[slot] : undefined;
         if (ownStyle === undefined) {
@@ -311,6 +339,7 @@ export class StyleView<TStyle extends PlainObject> {
         candidateState: SelectionState | undefined,
         datumStyle: PlainObject
     ): TStyle {
+        this.sync();
         const states = itemStates(highlightState, selectionState, candidateState);
         return this.spliceDatumStyle(states, datumStyle, false) ?? this.layerStates(states, undefined, datumStyle);
     }
@@ -322,11 +351,11 @@ export class StyleView<TStyle extends PlainObject> {
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): boolean {
+        this.sync();
         return this.stateStyle(itemStates(highlightState, selectionState, candidateState))[key] != null;
     }
 
     private stateStyle(states: ItemStates): PlainObject {
-        this.sync();
         let stateStyle = this.stateStyles[states.key];
         if (stateStyle === undefined) {
             const { options, highlightStyle } = this.source;
@@ -350,11 +379,10 @@ export class StyleView<TStyle extends PlainObject> {
      * None where the merge would combine nested objects, or is the series' own.
      */
     private spliceDatumStyle(states: ItemStates, datumStyle: PlainObject, copy: boolean): TStyle | undefined {
-        const { flatMerge = false, merge } = this.source;
-        if (merge != null && !flatMerge) return;
-        const layered = this.itemLayered(states);
-        const stateStyle = this.stateStyle(states);
-        if (!flatMerge && mergesNested(datumStyle, stateStyle, layered)) return;
+        if (!this.splices) return;
+        const { flatMerge } = this;
+        const { layered, stateStyle, nested } = this.spliceBase(states);
+        if (nested && !flatMerge && mergesNested(datumStyle, stateStyle, layered)) return;
         let spliced: PlainObject | undefined;
         for (const key in datumStyle) {
             const value = datumStyle[key];
@@ -366,6 +394,17 @@ export class StyleView<TStyle extends PlainObject> {
             spliced[key] = value;
         }
         return (spliced ?? (copy ? { ...layered } : layered)) as TStyle;
+    }
+
+    private spliceBase(states: ItemStates): SpliceBase {
+        let base = this.spliceBases[states.slot];
+        if (base === undefined) {
+            const layered = this.layeredStyle(states);
+            const stateStyle = this.stateStyle(states);
+            base = { layered, stateStyle, nested: hasNestedObject(layered) || hasNestedObject(stateStyle) };
+            this.spliceBases[states.slot] = base;
+        }
+        return base;
     }
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
@@ -395,11 +434,11 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The style of an item in `states` without an item styler, which callers must not modify without a `datumStyle`. */
     itemStyle(states: ItemStates, datumStyle?: PlainObject): TStyle {
-        if (datumStyle != null) return this.finish(this.layerStates(states, undefined, datumStyle));
         this.sync();
+        if (datumStyle != null) return this.finish(this.layerStates(states, undefined, datumStyle));
         let style = this.styles[states.slot];
         if (style === undefined) {
-            style = this.finish(this.itemLayered(states));
+            style = this.finish(this.layeredStyle(states));
             this.styles[states.slot] = style;
         }
         return style;
@@ -426,8 +465,11 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The {@link itemStyle} of an item before it is finished, which its item styler result goes over. */
     itemLayered(states: ItemStates, datumStyle?: PlainObject): TStyle {
-        if (datumStyle != null) return this.layerStates(states, undefined, datumStyle);
         this.sync();
+        return datumStyle == null ? this.layeredStyle(states) : this.layerStates(states, undefined, datumStyle);
+    }
+
+    private layeredStyle(states: ItemStates): TStyle {
         let style = this.layers[states.slot];
         if (style === undefined) {
             style = this.layerStates(states);
@@ -438,8 +480,9 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** An item's `layered` style, from {@link itemLayered}, under its item styler result, finished. */
     layerItem(item: ItemOverrides | undefined, layered: TStyle, states: ItemStates, datumStyle?: PlainObject): TStyle {
-        const style = item?.dependents == null ? layered : this.layerStates(states, item.dependents, datumStyle);
-        return this.withItem(item, style);
+        if (item?.dependents == null) return this.withItem(item, layered);
+        this.sync();
+        return this.withItem(item, this.layerStates(states, item.dependents, datumStyle));
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link layerItem}. */
@@ -462,15 +505,16 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
     itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
-        if (result == null || isEmptyObject(result)) return;
+        if (result == null) return;
         // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
         if (resolveOptions?.proxyPaths != null || !isPlainResult(result)) {
-            return this.resolveItem(result, resolveOptions);
+            return isEmptyObject(result) ? undefined : this.resolveItem(result, resolveOptions);
         }
+        // Equal plain results are one object, so the emptiness check runs once per distinct result.
         this.sync();
         let item = this.plainItems.get(result);
         if (item === undefined) {
-            item = this.resolvePlainItem(result) ?? null;
+            item = isEmptyObject(result) ? null : (this.resolvePlainItem(result) ?? null);
             this.plainItems.set(result, item);
         }
         return item ?? undefined;
@@ -508,7 +552,7 @@ export class StyleView<TStyle extends PlainObject> {
         // The graph moves each proxied key of the partial it is given, so `result` keeps the keys it returned.
         const resolved =
             proxyPaths == null
-                ? graph.resolvePartial(source.optionsPath, result, { pick: false })
+                ? graph.resolvePartial(source.optionsPath, result, { pick: false, shared: true })
                 : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
         return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
@@ -546,6 +590,7 @@ export class StyleView<TStyle extends PlainObject> {
         const { optionsPath, stylerPath = [] } = source;
         const resolved = graph.resolvePartial(optionsPath.slice(0, optionsPath.length - stylerPath.length), result, {
             pick: false,
+            shared: true,
         });
         if (resolved == null) return;
         const split = splitItemResult(
