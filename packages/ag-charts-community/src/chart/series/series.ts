@@ -20,6 +20,7 @@ import type {
     NormalisedSeriesTooltipOptions,
     NormalisedTextOrSegments,
     PlacedLabel,
+    PlainObject,
     Point,
     PointLabelDatum,
     PositionedCandidateResolver,
@@ -119,7 +120,7 @@ import type {
     SeriesNodePickMatch,
 } from './pickTypes';
 import { SeriesNodePickMode } from './pickTypes';
-import { mergeMarkerStyles, mergeMarkerStylesPair } from './seriesMarker';
+import { type MarkerLayerStyle, mergeMarkerStyles, mergeMarkerStylesPair } from './seriesMarker';
 import {
     getHighlightGlow,
     getHighlightStyle,
@@ -144,6 +145,7 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
+import type { StyleView } from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -2490,6 +2492,14 @@ export abstract class Series<
         }
     }
 
+    /** Whether an item in `selectionState`, staged by `candidateState`, is unselected, as `hideWithSize0` hides it. */
+    protected isUnselectedItem(
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): boolean {
+        return isUnselected(stagedSelectionState(selectionState, candidateState));
+    }
+
     public getMarkerStyle<TParams>(
         marker: NormalisedSeriesMarkerOptions<TParams>,
         { datumIndex, datum, point }: Partial<TDatum>,
@@ -2522,7 +2532,7 @@ export abstract class Series<
             opts?.selectionState ?? this.getDataSelectionState(datumIndex);
         const candidateState: SelectionState | undefined = this.getDataCandidacyState(datumIndex);
 
-        if (hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+        if (hideWithSize0 && this.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
 
@@ -2584,6 +2594,62 @@ export abstract class Series<
         }
 
         return markerStyle;
+    }
+
+    /**
+     * The style of a marker item through `view`, for callers outside the render pass that draws it. The item styler
+     * sees `params` over the item's layered style; `datumStyle` sits between the state styles and the series' own.
+     */
+    protected markerItemStyle(
+        view: StyleView<MarkerLayerStyle>,
+        marker: Pick<NormalisedSeriesMarkerOptions<unknown>, 'itemStyler' | 'shadow' | 'glow'>,
+        datumIndex: number,
+        datum: unknown,
+        isHighlight: boolean,
+        params: object,
+        datumStyle?: PlainObject
+    ): MarkerLayerStyle {
+        // The states the render pass styles this item in, so both read the same state styles and styler results.
+        const highlightState = this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const layered = view.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        );
+        const { itemStyler } = marker;
+        if (itemStyler == null) return view.finish(layered);
+        const result = this.cachedCallWithContext(itemStyler, {
+            seriesId: this.id,
+            ...layered,
+            fill: this.filterItemStylerFillParams(layered.fill),
+            ...params,
+            shadow: this.getStylerShadow(marker.shadow, highlightState),
+            glow: this.getStylerGlow(marker.glow, highlightState),
+            highlightState: toHighlightString(highlightState),
+            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
+            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
+            datum,
+        });
+        return view.styleItem(
+            view.itemResult(result),
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            datumStyle
+        );
     }
 
     protected applyMarkerStyle(

@@ -26,7 +26,6 @@ import {
     PointerEvents,
     extent,
     isDefined,
-    isPlainObject,
     markerRebuildNeeded,
     mergeDefaults,
     placedLabelFit,
@@ -71,10 +70,9 @@ import { SeriesNodePickMode } from '../pickTypes';
 import type { MarkerStyleApply, MarkerStyleCompute, MarkerStylePassOptions } from '../series';
 import { Series } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation } from '../seriesLabelUtil';
-import { MARKER_STYLE_KEYS, markerDiameter, mergeMarkerLayers } from '../seriesMarker';
-import { isUnselected, stagedSelectionState, toHighlightString, toSelectionString } from '../seriesProperties';
+import { markerDiameter } from '../seriesMarker';
+import { toHighlightString, toSelectionString } from '../seriesProperties';
 import { HighlightState, SelectionState } from '../seriesTypes';
-import { type ItemOverrides, STYLE_STATE_COUNT, splitItemResult, styleStateIndex } from '../styleView';
 import { datumStylerProperties } from '../util';
 import { DEFAULT_CARTESIAN_DIRECTION_KEYS, DEFAULT_CARTESIAN_DIRECTION_NAMES } from './cartesianSeries';
 import type { CartesianAnimationDataOf } from './cartesianSeriesTypes';
@@ -131,8 +129,6 @@ interface LineSeriesTypes extends PlacedLabelSeriesTypes {
 
 type LineAnimationData = CartesianAnimationDataOf<LineSeriesTypes>;
 
-type LineMarkerStyle = ReturnType<typeof mergeMarkerLayers>;
-
 /** Per-pass context shared by both marker-style passes. */
 interface LineMarkerPassCtx {
     marker: NormalisedLineSeriesOptions['marker'];
@@ -187,12 +183,6 @@ type LineStylerPass = MarkerStylePassOptions<
     LineNodeDatum,
     ReturnType<LineSeries['getStyle']>
 >;
-
-/** A series styler result, and the marker keys it returned and derived. */
-interface LineStylerSources {
-    readonly result: NormalisedLineSeriesStylerResult;
-    readonly marker: ItemOverrides;
-}
 
 export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     static override readonly className = 'LineSeries';
@@ -972,7 +962,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
         if (
             hideMarkerWithSize0(ctx.hideWithSize0, ctx.selectedOnly, datum) &&
-            isUnselected(stagedSelectionState(selectionState, candidateState))
+            series.isUnselectedItem(selectionState, candidateState)
         ) {
             return HIDDEN_MARKER_STYLE;
         }
@@ -993,7 +983,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     ) => {
         const { datumIndex } = datum;
         const candidateState = series.getDataCandidacyState(datumIndex);
-        if (ctx.hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
         const { markerView } = series;
@@ -1274,13 +1264,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         const stylerStyle = this.getStyle(undefined);
         const params = this.makeItemStylerParams(dataModel, processedData, datumIndex, stylerStyle.marker);
 
-        const format = this.getMarkerStyle(
-            this.options.marker,
-            { datumIndex, datum },
-            params,
-            { isHighlight: false },
-            stylerStyle.marker
-        ) as RequireOptional<NormalisedSeriesMarkerStyle>;
+        const format = this.markerItemStyle(this.markerView, this.options.marker, datumIndex, datum, false, params);
 
         return this.formatTooltipWithContext(
             tooltip,
@@ -1527,57 +1511,21 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         return new Marker<LineNodeDatum>();
     }
 
-    private stylerSourceCache: Array<LineStylerSources | undefined> = new Array(STYLE_STATE_COUNT);
-    private stylerSourceGeneration = -1;
-    private stylerSourceOptions: unknown;
-
-    /**
-     * The series styler result in a state, and the marker keys it returned and derived, so that its other resolved
-     * defaults stay below what an item derives. Each state resolves once, until the options or callback results change.
-     */
-    private stylerSources(highlightState: HighlightState | undefined): LineStylerSources | undefined {
-        const { options } = this;
-        const { styler } = options;
-        if (styler == null) return;
-        const { viewGeneration } = this.ctx.optionsGraphService;
-        if (this.stylerSourceGeneration !== viewGeneration || this.stylerSourceOptions !== options) {
-            this.stylerSourceCache = new Array(STYLE_STATE_COUNT);
-            this.stylerSourceGeneration = viewGeneration;
-            this.stylerSourceOptions = options;
-        }
-        const selectionState = this.getDataSelectionState(undefined);
-        const candidateState = this.getDataCandidacyState(undefined);
-        const key = styleStateIndex(highlightState ?? HighlightState.None, selectionState, candidateState);
-        let sources = this.stylerSourceCache[key];
-        if (sources === undefined) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            const cbResult = this.cachedCallWithContext(styler, stylerParams) ?? {};
-            // resolvePartial has already resolved any colour refs returned by the styler.
-            const result: NormalisedLineSeriesStylerResult | undefined = this.ctx.optionsGraphService.resolvePartial(
-                ['series', `${this.declarationOrder}`],
-                cbResult,
-                { pick: false }
-            );
-            const returnedMarker = isPlainObject(cbResult.marker) ? cbResult.marker : {};
-            sources = {
-                result: result ?? {},
-                marker: splitItemResult(returnedMarker, result?.marker ?? {}, MARKER_STYLE_KEYS, options.marker),
-            };
-            this.stylerSourceCache[key] = sources;
-        }
-        return sources;
-    }
-
     public getStyle(
         highlightState: HighlightState | undefined,
         dependents?: PlainObject
     ): Required<NormalisedLineSeriesStylerResult> & { marker: Required<NormalisedSeriesMarkerStyle> } {
         const { marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
         const { size, shape, fill = 'transparent', fillOpacity } = marker;
-        const sources = this.stylerSources(highlightState);
+        const sources = this.markerView.styler(
+            highlightState ?? HighlightState.None,
+            this.getDataSelectionState(undefined),
+            this.getDataCandidacyState(undefined)
+        );
+        // The marker keys the series styler returned rank above those an item derives, and those it derived below.
         const stylerResult: NormalisedLineSeriesStylerResult = sources?.result ?? {};
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.marker?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.marker?.dependents;
+        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
+        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
         return {
             lineDash: stylerResult.lineDash ?? lineDash,
             lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
@@ -1617,7 +1565,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<LineMarkerStyle>({
+        return this.ctx.optionsGraphService.markerStyleView({
             get options() {
                 return series.options;
             },
@@ -1627,10 +1575,9 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             get styleOptions() {
                 return series.options.marker as PlainObject;
             },
-            styleKeys: MARKER_STYLE_KEYS,
+            stylerPath: ['marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getStyle(highlightState, dependents).marker,
-            merge: mergeMarkerLayers,
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
             series,
@@ -1646,7 +1593,9 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             stylerStyle.marker
         );
 
-        return this.getMarkerStyle(this.options.marker, datum, params, { isHighlight: true }, undefined, stylerStyle);
+        return this.markerItemStyle(this.markerView, this.options.marker, datum.datumIndex, datum.datum, true, params, {
+            size: datum.point.size,
+        });
     }
 
     protected computeFocusBounds(opts: PickFocusInputs): BBox | undefined {

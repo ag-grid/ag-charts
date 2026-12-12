@@ -88,10 +88,13 @@ export const MARKER_STYLE_KEYS = [
 
 const MARKER_LAYER_KEYS = [...MARKER_STYLE_KEYS, 'opacity'] as const;
 
+/** A marker style merged by {@link mergeMarkerLayers} over a base layer that sets every style key. */
+export type MarkerLayerStyle = Required<NormalisedSeriesMarkerStyle> & { opacity?: number } & AgItemShadowStyle;
+
 /** {@link mergeMarkerStyles} over any number of layers; `shadow` and `glow` come only from a layer that sets them. */
 export function mergeMarkerLayers(
     ...layers: Array<(MergeMarkerStyleSource & AgItemShadowStyle) | undefined>
-): MergeMarkerStyleResult & AgItemShadowStyle {
+): MarkerLayerStyle {
     const merged: PlainObject = {};
     for (const key of MARKER_LAYER_KEYS) {
         let value;
@@ -105,7 +108,7 @@ export function mergeMarkerLayers(
         if (layer?.shadow != null) merged.shadow ??= layer.shadow;
         if (layer?.glow != null) merged.glow ??= layer.glow;
     }
-    return merged as MergeMarkerStyleResult & AgItemShadowStyle;
+    return merged as MarkerLayerStyle;
 }
 
 /** Two-source flat merge: applied after itemStyler resolution to overlay the user style on the base. */

@@ -411,6 +411,37 @@ describe('WaterfallSeries', () => {
         }
     });
 
+    it.each([
+        ['the strokeWidth its theme gives a stroked bar', {}, { styled: 2, plain: 0 }],
+        ['the item strokeWidth', { strokeWidth: 5 }, { styled: 5, plain: 5 }],
+    ])('an item styler that sets only a stroke draws the bar with %s', async (_name, itemOptions, expected) => {
+        chart = await createEnterpriseChart({
+            data: [
+                { x: 'a', y: 10 },
+                { x: 'b', y: 5 },
+            ],
+            series: [
+                {
+                    type: 'waterfall',
+                    xKey: 'x',
+                    yKey: 'y',
+                    item: {
+                        positive: {
+                            ...itemOptions,
+                            itemStyler: ({ datum }: { datum: { x: string } }) =>
+                                datum.x === 'b' ? { stroke: 'red' } : {},
+                        },
+                    },
+                },
+            ],
+        });
+
+        const [plain, styled] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+        expect(styled.stroke).toBe('red');
+        expect(styled.strokeWidth).toBe(expected.styled);
+        expect(plain.strokeWidth).toBe(expected.plain);
+    });
+
     it(`should render a horizontal waterfall chart as expected`, async () => {
         const options: AgChartOptions = { ...switchSeriesType(WATERFALL_COLUMN_OPTIONS, 'horizontal') };
 

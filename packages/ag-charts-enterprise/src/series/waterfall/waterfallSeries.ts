@@ -48,7 +48,6 @@ import {
     isContinuous,
     maxValue,
     measureLabelText,
-    mergeDefaults,
     minValue,
     resolveLabelAvoidance,
     resolveLabelFit,
@@ -144,6 +143,17 @@ export interface WaterfallNodeDatum extends _ModuleSupport.CartesianSeriesNodeDa
     readonly opacity?: number;
     style?: Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle;
 }
+
+const WATERFALL_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 type WaterfallStateStyle = Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle;
 
@@ -1000,24 +1010,6 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         }
     }
 
-    private itemStyle(
-        itemType: AgWaterfallSeriesItemType
-    ): Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & { opacity: number } {
-        const { fillOpacity, strokeWidth, strokeOpacity, fill, stroke, lineDash, lineDashOffset, cornerRadius } =
-            this.getItemConfig(itemType);
-        return {
-            fill,
-            fillOpacity,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            cornerRadius,
-            opacity: 1,
-        };
-    }
-
     protected override updateDatumSelection(opts: {
         nodeData: WaterfallNodeDatum[];
         datumSelection: Selection<WaterfallNodeDatum, Rect<WaterfallNodeDatum>>;
@@ -1038,48 +1030,64 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         isHighlight: boolean,
         highlightState?: _ModuleSupport.HighlightState,
         itemType: AgWaterfallSeriesItemType = 'total',
-        selectionState?: _ModuleSupport.SelectionState
-    ): Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle {
-        const { datumIndex = 0, datum, totalValue } = nodeDatum ?? {};
-
-        const propertyItemId = itemType === 'subtotal' ? 'total' : itemType;
-        const item = this.options.item[propertyItemId];
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const resolvedSelectionState = selectionState ?? this.getDataSelectionState(datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex, resolvedSelectionState);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(itemType));
-
-        const { itemStyler } = item;
-
-        let style: Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle =
-            baseStyle;
-
-        if (itemStyler != null && nodeDatum != null) {
-            const itemId = getItemId(nodeDatum, this.data);
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        itemType,
-                        datumIndex,
-                        datum,
-                        itemId,
-                        totalValue,
-                        isHighlight,
-                        style
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'item', propertyItemId],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        selectionState?: _ModuleSupport.SelectionState,
+        candidateState?: _ModuleSupport.SelectionState
+    ): WaterfallStateStyle {
+        const styleView = this.styleViews[itemType === 'subtotal' ? 'total' : itemType];
+        const { itemStyler } = this.getItemConfig(itemType);
+        const datumIndex = nodeDatum?.datumIndex;
+        if (itemStyler == null || nodeDatum == null) {
+            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         }
 
-        return style;
+        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
+            () =>
+                this.makeItemStylerParams(
+                    itemType,
+                    nodeDatum.datumIndex,
+                    nodeDatum.datum,
+                    getItemId(nodeDatum, this.data),
+                    nodeDatum.totalValue,
+                    isHighlight,
+                    layered
+                )
+        );
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState
+        );
+    }
+
+    private readonly styleViews = {
+        positive: this.createStyleView('positive'),
+        negative: this.createStyleView('negative'),
+        total: this.createStyleView('total'),
+    };
+
+    private createStyleView(itemType: 'positive' | 'negative' | 'total') {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<WaterfallStateStyle & { opacity: number }>({
+            get options() {
+                return series.options;
+            },
+            get styleOptions() {
+                return series.options.item[itemType];
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, 'item', itemType];
+            },
+            styleKeys: WATERFALL_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
     }
 
     private makeItemStylerParams(
@@ -1121,37 +1129,26 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
 
     protected override itemStyleResolver() {
         const series = this;
-        const styleByState = this.styleByStateCache();
         return function waterfallStyleAtRest(datum: WaterfallNodeDatum) {
-            return series.datumStyle(datum, false, undefined, styleByState);
+            return series.datumStyle(datum, false, undefined);
         };
-    }
-
-    /** A cache of styles by item type and state, when no itemStyler makes a style per datum. */
-    private styleByStateCache(): Map<string, WaterfallStateStyle> | undefined {
-        const { positive, negative, total } = this.options.item;
-        const hasItemStyler = positive.itemStyler != null || negative.itemStyler != null || total.itemStyler != null;
-        return hasItemStyler ? undefined : new Map();
     }
 
     /** The style a bar is drawn with in the state the series' lookups answer. */
     private datumStyle(
         datum: WaterfallNodeDatum,
         isHighlight: boolean,
-        highlightedDatum: _ModuleSupport.HighlightNodeDatum | undefined,
-        styleByState: Map<string, WaterfallStateStyle> | undefined
+        highlightedDatum: _ModuleSupport.HighlightNodeDatum | undefined
     ) {
-        if (styleByState == null) return this.getItemStyle(datum, isHighlight, undefined, datum.itemType);
-        // No itemStyler: style is a pure function of (itemType, highlightState, selectionState).
-        const highlightState = this.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
-        const selectionState = this.getDataSelectionState(datum.datumIndex);
-        const stateKey = `${datum.itemType}:${highlightState}:${selectionState ?? '-'}`;
-        let style = styleByState.get(stateKey);
-        if (style === undefined) {
-            style = this.getItemStyle(undefined, isHighlight, highlightState, datum.itemType, selectionState);
-            styleByState.set(stateKey, style);
-        }
-        return style;
+        const { datumIndex, itemType } = datum;
+        return this.getItemStyle(
+            datum,
+            isHighlight,
+            this.getHighlightState(highlightedDatum, isHighlight, datumIndex),
+            itemType,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
     }
 
     declare protected readonly restingStyles: RestingItemStyles<WaterfallNodeDatum, WaterfallStateStyle>;
@@ -1164,12 +1161,10 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
-        const styleByState = this.styleByStateCache();
         const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         const thisSeries = this;
         datumSelection.each(function updateDatumSelectionStyles(_, datum) {
-            datum.style =
-                atRest?.of(datum) ?? thisSeries.datumStyle(datum, isHighlight, highlightedDatum, styleByState);
+            datum.style = atRest?.of(datum) ?? thisSeries.datumStyle(datum, isHighlight, highlightedDatum);
         });
     }
 

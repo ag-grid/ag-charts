@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import type { Marker } from '../marker/marker';
-import { getSeriesSelectionNodes, spyOnPartialResolves } from '../test/seriesAccessors';
+import { hoverDatum } from '../test/glowRender';
+import { getSeriesAt, getSeriesSelectionNodes, spyOnPartialResolves } from '../test/seriesAccessors';
 import { XY_DATA } from '../test/shadowFixtures';
 import { createChart, setupMockCanvas, setupMockConsole, waitForChartStability } from '../test/utils';
 
-// Area, hlc and range-area pass their styled marker as one base, which keeps derived keys out until they use a style view.
-const SERIES_TYPES = ['line'] as const;
+// Hlc and range-area item markers read only series-level marker options, so an item result derives no keys there.
+const SERIES_TYPES = ['line', 'area'] as const;
 
 describe('marker item styler derived style keys', () => {
     setupMockConsole();
@@ -19,6 +20,23 @@ describe('marker item styler derived style keys', () => {
         chart?.destroy();
         chart = undefined;
     });
+
+    /** The params the tooltip renderer of the first series receives for the item at `datumIndex`. */
+    function tooltipParams(datumIndex: number, received: object[]) {
+        received.length = 0;
+        getSeriesAt(chart!).getTooltipContent(datumIndex, undefined);
+        expect(received).toHaveLength(1);
+        return received[0];
+    }
+
+    function tooltipRenderer(received: object[]) {
+        return {
+            renderer: (params: object) => {
+                received.push(params);
+                return {};
+            },
+        };
+    }
 
     async function markers(type: (typeof SERIES_TYPES)[number], marker: object, series: object = {}) {
         const options: AgChartOptions = {
@@ -98,9 +116,69 @@ describe('marker item styler derived style keys', () => {
         }
     );
 
+    it.each(SERIES_TYPES)('%s: the tooltip renderer receives the style the marker is drawn with', async (type) => {
+        const received: object[] = [];
+        const [, styled] = await markers(type, {}, { tooltip: tooltipRenderer(received) });
+        expect(tooltipParams(1, received)).toMatchObject({ stroke: 'red', strokeWidth: styled.strokeWidth });
+    });
+
+    it('scatter: the tooltip of a hovered item reads the series styler in the highlight state it is drawn in', async () => {
+        const received: object[] = [];
+        chart = await createChart({
+            data: XY_DATA,
+            animation: { enabled: false },
+            series: [
+                {
+                    type: 'scatter',
+                    xKey: 'x',
+                    yKey: 'y',
+                    fill: 'blue',
+                    styler: ({ highlightState }) => (highlightState === 'none' ? { fill: 'red' } : {}),
+                    tooltip: tooltipRenderer(received),
+                },
+            ],
+        });
+        expect(tooltipParams(1, received)).toMatchObject({ fill: 'red' });
+
+        await hoverDatum(chart, 0, 1);
+        expect(tooltipParams(1, received)).toMatchObject({ fill: 'blue' });
+    });
+
     it.each(SERIES_TYPES)('%s: a stroke from an item styler keeps the marker strokeWidth option', async (type) => {
         const [plain, styled] = await markers(type, { strokeWidth: 4 });
         expect(styled.strokeWidth).toBe(4);
         expect(plain.strokeWidth).toBe(4);
     });
+
+    it.each(['scatter', 'bubble'] as const)(
+        '%s: a strokeWidth from an item styler scales the named lineDash',
+        async (type) => {
+            const received: object[] = [];
+            const created = await createChart({
+                data: XY_DATA,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        xKey: 'x',
+                        yKey: 'y',
+                        ...(type === 'bubble' ? { sizeKey: 'size' } : {}),
+                        lineDash: 'dash',
+                        itemStyler: ({ datum }: { datum: { x: number } }) => (datum.x === 2 ? { strokeWidth: 4 } : {}),
+                        tooltip: tooltipRenderer(received),
+                    },
+                ],
+            } as AgChartOptions);
+            chart = created;
+            const nodes = getSeriesSelectionNodes<Marker<{ datum: { x: number } }>>(created, 'datumSelection');
+            const plain = nodes.find((node) => node.datum.datum.x === 1)!;
+            const styled = nodes.find((node) => node.datum.datum.x === 2)!;
+            expect(styled.strokeWidth).toBe(4);
+            expect(styled.lineDash).toEqual(plain.lineDash!.map((dash) => dash * 4));
+            expect(tooltipParams(styled.datum.datumIndex, received)).toMatchObject({
+                strokeWidth: 4,
+                lineDash: styled.lineDash,
+            });
+        }
+    );
 });
