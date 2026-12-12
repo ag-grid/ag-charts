@@ -8,11 +8,8 @@ import {
     type AgOrganizationSeriesLinkItemStylerParams,
     type AgOrganizationSeriesLinkStyle,
     type AgOrganizationSeriesNodeItemStylerParams,
-    type AgOrganizationSeriesNodeStyle,
     type AgOrganizationSeriesNodeTextStyle,
     type AgOrganizationSeriesNodeTextStylerParams,
-    type CssColor,
-    type PaddingOptions,
     type RichFormatter,
     type Styler,
     _ModuleSupport,
@@ -25,8 +22,6 @@ import {
     type DeepPartial,
     type DeepRequired,
     type DynamicContext,
-    type Normalised,
-    type NormalisedColorType,
     type NormalisedOrganizationSeriesNodeTextOptions,
     type NormalisedOrganizationSeriesOwnOptions,
     type NormalisedSeriesOptions,
@@ -41,7 +36,7 @@ import {
     stylerLineHeightOverrides,
     toPlainText,
 } from 'ag-charts-core';
-import type { Node, Selection } from 'ag-charts-core';
+import type { Node, PlainObject, Selection } from 'ag-charts-core';
 
 import { NetworkLinkNode } from '../network/networkLinkNode';
 import { AbstractNetworkSeries } from '../network/networkSeries';
@@ -61,13 +56,36 @@ import type {
     OrganizationVertexID,
 } from './organizationTypes';
 
-const { hasStateStyle, keyProperty, valueProperty } = _ModuleSupport;
+const { HighlightState, hasStateStyle, keyProperty, valueProperty } = _ModuleSupport;
 
 /** Highlight part naming the expander pill, as distinct from the card behind it. */
 const EXPANDER_HIGHLIGHT_PART = 'expander';
 
 // Below this on-screen card height, in pixels, the card's text and image are unreadable and become bars.
 export const MIN_DETAIL_CARD_HEIGHT = 20;
+
+const NO_STATE_OPTIONS = {};
+
+const LINK_STYLE_KEYS = [
+    'interpolation',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
+
+// The node keys an item styler result can change by returning another key, such as a named dash by its width.
+const NODE_PAINT_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 // Shared so a series with no label tiers allocates nothing per node.
 const NO_LABEL_TIERS: NormalisedOrganizationSeriesNodeTextOptions[] = [];
@@ -336,7 +354,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
             isCollapsed,
         };
 
-        const styles = this.getNodeStyle(datumIndex, isHighlight, highlightState, datumState, isExpanderHovered);
+        const styles = this.getNodeStyle(datumIndex, highlightState, datumState, isExpanderHovered);
         node.opacity = this.getNodeOpacity(datumIndex, isHighlight, highlightState);
 
         const fields = this.resolveVertexFields(datum.vertex);
@@ -1049,69 +1067,117 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         fromIndex: number | undefined,
         toIndex: number | undefined
     ): DeepRequired<AgOrganizationSeriesLinkStyle> {
-        const { dataModel, processedData } = this;
+        const { dataModel, processedData, linkStyleView } = this;
         const { itemStyler: linkStyler } = this.options.link;
 
-        let style = this.getLinkDefaultStyle();
+        let style = linkStyleView.get(HighlightState.None, undefined, undefined);
 
         if (linkStyler && dataModel && processedData && fromIndex != null && toIndex != null) {
-            const overrides = this.cachedDatumCallback(
+            const baseStyle = style;
+            const item = linkStyleView.itemOverrides(
+                linkStyler,
                 _ModuleSupport.createDatumId(this.id, fromIndex, toIndex, 'link'),
-                () => {
-                    const params = this.makeLinkItemStylerParams(dataModel, processedData, fromIndex, toIndex, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'link'],
-                        this.callWithContext(linkStyler, params)
-                    );
-                }
+                () => this.makeLinkItemStylerParams(dataModel, processedData, fromIndex, toIndex, baseStyle)
             );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
+            if (item?.dependents != null) {
+                style = linkStyleView.layer(HighlightState.None, undefined, undefined, item.dependents);
             }
+            style = linkStyleView.withItem(item, style);
         }
 
         return style;
     }
 
+    private readonly linkStyleView = this.createLinkStyleView();
+
+    private createLinkStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<DeepRequired<AgOrganizationSeriesLinkStyle>>({
+            // Links take no highlight or selection state.
+            options: NO_STATE_OPTIONS,
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, 'link'];
+            },
+            get styleOptions() {
+                return series.options.link;
+            },
+            styleKeys: LINK_STYLE_KEYS,
+            series,
+        });
+    }
+
+    private readonly nodeStyleView = this.createNodeStyleView();
+
+    private createNodeStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<NormalisedOrganizationNodeStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, 'node'];
+            },
+            get styleOptions() {
+                return series.options.node;
+            },
+            styleKeys: NODE_PAINT_KEYS,
+            baseStyle: (_highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
+                series.getNodeBaseStyle(dependents),
+            series,
+        });
+    }
+
+    /** The node's own style, its parts included, with any `dependents` in place of the node options. */
+    private getNodeBaseStyle(dependents: PlainObject | undefined): NormalisedOrganizationNodeStyle {
+        const { title, subtitle, labels = NO_LABEL_TIERS } = this.options.node;
+        return mergeDefaults(dependents, this.getNodeDefaultStyle(), {
+            title: this.getNodeTextDefaultStyle(title),
+            subtitle: this.getNodeTextDefaultStyle(subtitle),
+            labels: labels.map((label) => this.getNodeTextDefaultStyle(label)),
+            expander: this.getExpanderDefaultStyle(),
+        });
+    }
+
     private getNodeStyle(
         datumIndex: number,
-        isHighlight: boolean,
-        highlightState: _ModuleSupport.HighlightState | undefined,
+        highlightState: _ModuleSupport.HighlightState,
         datumState: DatumCallbackState,
         isExpanderHovered: boolean
     ): NormalisedOrganizationNodeStyle {
-        const { dataModel, processedData } = this;
+        const { dataModel, processedData, nodeStyleView } = this;
         const { node, expander } = this.options;
         const { itemStyler, title, subtitle, labels = NO_LABEL_TIERS } = node;
         const { itemStyler: titleStyler } = title;
         const { itemStyler: subtitleStyler } = subtitle;
         const { itemStyler: expanderStyler } = expander;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        let style = nodeStyleView.layered(highlightState, selectionState, candidateState);
 
-        let style: NormalisedOrganizationNodeStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getNodeDefaultStyle(),
-            {
-                title: this.getNodeTextDefaultStyle(title),
-                subtitle: this.getNodeTextDefaultStyle(subtitle),
-                labels: labels.map((label) => this.getNodeTextDefaultStyle(label)),
-                expander: this.getExpanderDefaultStyle(),
+        if (itemStyler && dataModel && processedData) {
+            const stateStyle = style;
+            const item = nodeStyleView.itemOverrides(
+                itemStyler,
+                _ModuleSupport.createDatumId(this.id, datumIndex, 'node', datumState.isCollapsed),
+                () =>
+                    this.makeNodeItemStylerParams(
+                        dataModel,
+                        processedData,
+                        datumIndex,
+                        highlightState,
+                        datumState,
+                        stateStyle
+                    )
+            );
+            if (item?.dependents != null) {
+                style = nodeStyleView.layer(highlightState, selectionState, candidateState, item.dependents);
             }
-        );
+            style = nodeStyleView.withItem(item, style);
+        }
 
-        style = this.getNodeItemStylerStyle(
-            itemStyler,
-            style,
-            dataModel,
-            processedData,
-            datumIndex,
-            highlightState,
-            datumState
-        );
+        // The state style is shared between nodes, so the parts replaced below go on this node's own copy.
+        style = { ...style, labels: [...style.labels] };
 
         style.title = this.getNodeTextItemStylerStyle(
             titleStyler,
@@ -1182,11 +1248,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         );
     }
 
-    private getNodeDefaultStyle(): Normalised<
-        DeepRequired<Omit<AgOrganizationSeriesNodeStyle, 'padding'> & { padding: PaddingOptions }>,
-        never,
-        { fill: NormalisedColorType; stroke: CssColor }
-    > {
+    private getNodeDefaultStyle(): Omit<NormalisedOrganizationNodeStyle, 'expander' | 'labels' | 'subtitle' | 'title'> {
         const {
             cornerRadius,
             fill,
@@ -1298,18 +1360,6 @@ export class OrganizationSeries extends AbstractNetworkSeries<
         };
     }
 
-    private getLinkDefaultStyle(): DeepRequired<AgOrganizationSeriesLinkStyle> {
-        const { interpolation, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options.link;
-        return {
-            interpolation,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-        };
-    }
-
     private getNodeTextDefaultStyle(
         props: NormalisedOrganizationSeriesNodeTextOptions
     ): NormalisedOrganizationNodeTextStyle {
@@ -1338,46 +1388,6 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                 left: props.padding.left,
             },
         };
-    }
-
-    private getNodeItemStylerStyle(
-        styler:
-            | Styler<AgOrganizationSeriesNodeItemStylerParams<unknown, unknown>, AgOrganizationSeriesNodeStyle>
-            | undefined,
-        style: NormalisedOrganizationNodeStyle,
-        dataModel: _ModuleSupport.DataModel<any, any, any> | undefined,
-        processedData: _ModuleSupport.ProcessedData<any> | undefined,
-        datumIndex: number | undefined,
-        highlightState: _ModuleSupport.HighlightState | undefined,
-        datumState: DatumCallbackState
-    ) {
-        if (!styler || !dataModel || !processedData || datumIndex == null) {
-            return style;
-        }
-
-        const overrides = this.cachedDatumCallback(
-            _ModuleSupport.createDatumId(this.id, datumIndex, 'node', datumState.isCollapsed),
-            () => {
-                const params = this.makeNodeItemStylerParams(
-                    dataModel,
-                    processedData,
-                    datumIndex,
-                    highlightState,
-                    datumState,
-                    style
-                );
-                return this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`, 'node'],
-                    this.callWithContext(styler, params)
-                );
-            }
-        );
-
-        if (overrides) {
-            style = mergeDefaults(overrides, style);
-        }
-
-        return style;
     }
 
     private getExpanderItemStylerStyle(

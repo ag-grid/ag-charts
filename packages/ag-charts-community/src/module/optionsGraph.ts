@@ -58,6 +58,21 @@ import { OptionsPartialCache } from './optionsPartialCache';
 
 const debug = Debug.create('opts', 'options-graph');
 
+/** The edges from an option to what its value is made of: its children, its sources, operation values and dependencies. */
+const VALUE_SOURCE_EDGES = new Set<unknown>([
+    PATH_EDGE,
+    DEFAULTS_EDGE,
+    OVERRIDES_EDGE,
+    USER_OPTIONS_EDGE,
+    USER_PARTIAL_OPTIONS_EDGE,
+    OPERATION_VALUE_EDGE,
+    DEPENDENCY_EDGE,
+]);
+
+function startsWithPath(path: ReadonlyArray<string>, prefix: ReadonlyArray<string>) {
+    return prefix.length <= path.length && prefix.every((segment, index) => path[index] === segment);
+}
+
 /** A colour option whose CSS expression has no colour, so the next source of that option applies instead. */
 const UNRESOLVED_CSS_COLOR = Symbol('unresolved-css-color');
 
@@ -75,6 +90,7 @@ export interface OptionsGraphAccessor {
     ): Resolved<Partial<T>> | undefined;
     clearSafe(): void;
     getOptionSource(path: Array<string>): OptionSource | undefined;
+    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
 export interface OptionsGraphAccessorResolvePartialOptions {
@@ -206,6 +222,9 @@ export function createOptionsGraph(
             },
             getOptionSource(path) {
                 return optionsGraph.getOptionSource(path);
+            },
+            dependsOnAny(path, keys, sources) {
+                return optionsGraph.dependsOnAny(path, keys, sources);
             },
         };
     });
@@ -614,6 +633,37 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         if (!vertex) return;
         this.cachedPathVertices.set(key, vertex);
         return vertex;
+    }
+
+    /**
+     * Whether an option at `path` and one of `keys` reads, through an operation that records a dependency such as
+     * `$path`, an option at or under `path` and one of `sources`, directly or through other options.
+     */
+    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
+        const sourcePaths = sources.map((source) => [...path, source]);
+        const reads = (target: Array<string>) =>
+            target.length >= path.length &&
+            sourcePaths.some((source) => startsWithPath(target, source) || startsWithPath(source, target));
+
+        const stack: Array<Vertex<unknown>> = [];
+        for (const key of keys) {
+            const vertex = this.findVertexAtPath([...path, key]);
+            if (vertex != null) stack.push(vertex);
+        }
+        const visited = new Set<Vertex<unknown>>();
+        while (stack.length > 0) {
+            const vertex = stack.pop()!;
+            if (visited.has(vertex)) continue;
+            visited.add(vertex);
+            for (const [edge, neighbours] of vertex.edges) {
+                if (!VALUE_SOURCE_EDGES.has(edge)) continue;
+                for (const neighbour of neighbours) {
+                    if (edge === DEPENDENCY_EDGE && reads(this.getPathArray(neighbour))) return true;
+                    stack.push(neighbour);
+                }
+            }
+        }
+        return false;
     }
 
     hasUserParam(name: string) {

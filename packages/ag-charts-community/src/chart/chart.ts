@@ -801,6 +801,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
     private clearCallbackCache() {
         this.ctx.callbackCache.invalidateCache();
+        this.ctx.optionsGraphService.invalidateViews();
         for (const series of this.series) {
             series.resetDatumCallbackCache();
         }

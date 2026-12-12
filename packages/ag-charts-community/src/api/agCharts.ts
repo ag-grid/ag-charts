@@ -572,7 +572,8 @@ class AgChartsInternal {
                 }
                 return resolved;
             },
-            (path) => optionsGraph.getOptionSource(path)
+            (path) => optionsGraph.getOptionSource(path),
+            (path, keys, sources) => optionsGraph.dependsOnAny(path, keys, sources)
         );
     }
 

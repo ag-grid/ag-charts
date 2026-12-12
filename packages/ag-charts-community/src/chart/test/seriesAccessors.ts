@@ -7,6 +7,14 @@ import type { SeriesNodeDataContext, UnknownSeries } from '../series/series';
 import type { SeriesNodeDatum } from '../series/seriesTypes';
 import { type ChartOrProxy, type LegendTestInternals, type LegendTestItemNode, deproxy } from './utils';
 
+/**
+ * Watches the partial options a chart resolves through its options graph, for a test of how often styles resolve,
+ * which the drawn chart cannot show. Restore the spy when done.
+ */
+export function spyOnPartialResolves(chartOrProxy: ChartOrProxy<any>) {
+    return vi.spyOn(deproxy(chartOrProxy).ctx.optionsGraphService, 'resolvePartial');
+}
+
 /** The series at `index`, asserted to exist: a series the chart did not create fails here, not on a later read. */
 export function getSeriesAt(chartOrProxy: ChartOrProxy<any>, index = 0): UnknownSeries {
     const series = deproxy(chartOrProxy).series[index];

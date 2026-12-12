@@ -11,6 +11,7 @@ import type {
     NormalisedBarSeriesStyle,
     NormalisedTextOrSegments,
     PlacedLabel,
+    PlainObject,
     Point,
     PointLabelDatum,
     PositionedCandidateResolver,
@@ -361,6 +362,17 @@ interface BarSeriesTypes {
 }
 
 type BarAnimationData = AbstractBarSeriesAnimationData<BarSeriesTypes>;
+
+const BAR_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     static override readonly className = 'BarSeries';
@@ -1881,40 +1893,16 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         ignoreStylerCallback: boolean,
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
-        candidateState: SelectionState | undefined
-    ): Required<NormalisedBarSeriesStyle> & { opacity: number } {
-        const {
-            cornerRadius,
-            fill,
-            fillOpacity,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            styler,
-        } = this.options;
-        let stylerResult: NormalisedBarSeriesStyle = {};
-        if (!ignoreStylerCallback && styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) ?? {};
-        }
-        return {
-            cornerRadius: stylerResult.cornerRadius ?? cornerRadius,
-            fill: stylerResult.fill ?? fill,
-            fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
-            lineDash: stylerResult.lineDash ?? lineDash,
-            lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
-            opacity: 1,
-            stroke: stylerResult.stroke ?? stroke,
-            strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
-            strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-        };
+        candidateState: SelectionState | undefined,
+        dependents?: PlainObject
+    ) {
+        return this.styleView.seriesStyle(
+            highlightState ?? HighlightState.None,
+            selectionState,
+            candidateState,
+            !ignoreStylerCallback,
+            dependents
+        );
     }
 
     private getItemStyle(
@@ -1927,55 +1915,86 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const { options, dataModel, processedData } = this;
         const { itemStyler, simpleItemStyler } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex, selectionState, candidateState);
-
         // Fast path: simpleItemStyler bypasses options graph resolution
         if (simpleItemStyler && processedData != null && datumIndex != null) {
             const datum = processedData.dataSources.get(this.id)?.data?.[datumIndex];
             const overrides = simpleItemStyler(datum);
             // It sees only the datum, so it cannot react to selection; the selected and unselected styles outrank it.
             return mergeDefaults(
-                selectionStyle,
+                this.getSelectionStyle(datumIndex, selectionState, candidateState),
                 overrides,
-                highlightStyle,
+                this.getHighlightStyle(isHighlight, datumIndex, highlightState),
                 this.getStyle(false, highlightState, selectionState, candidateState)
             );
         }
 
-        let style = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
-        );
+        // An item drawn in a known state shares that state's style; the other callers leave a state for it to look up.
+        const knownState = datumIndex !== undefined && highlightState !== undefined;
+        let style = knownState
+            ? this.styleView.get(highlightState, selectionState, candidateState)
+            : this.layerUnknownState(datumIndex, isHighlight, highlightState, selectionState, candidateState);
 
         if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
             const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-
-            const overrides = this.cachedDatumCallback(
-                createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        dataModel,
-                        processedData,
-                        datumIndex,
-                        xValue,
-                        isHighlight,
-                        style
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
+            const itemId = createDatumId(
+                this.getDatumId({ xValue, phantom: false }),
+                isHighlight ? 'highlight' : 'node'
             );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
+            const stateStyle = style;
+            const item = this.styleView.itemOverrides(itemStyler, itemId, () =>
+                this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, stateStyle)
+            );
+            if (item?.dependents != null) {
+                style = knownState
+                    ? this.styleView.layer(highlightState, selectionState, candidateState, item.dependents)
+                    : this.layerUnknownState(
+                          datumIndex,
+                          isHighlight,
+                          highlightState,
+                          selectionState,
+                          candidateState,
+                          item.dependents
+                      );
             }
+            style = this.styleView.withItem(item, style);
         }
 
         return style;
+    }
+
+    /** The layered style for a caller that leaves the states to look up from the datum. */
+    private layerUnknownState(
+        datumIndex: number | undefined,
+        isHighlight: boolean,
+        highlightState: HighlightState | undefined,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        dependents?: PlainObject
+    ) {
+        return mergeDefaults(
+            this.getSelectionStyle(datumIndex, selectionState, candidateState),
+            this.getHighlightStyle(isHighlight, datumIndex, highlightState),
+            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState, dependents)
+        );
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: BAR_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+            series,
+        });
     }
 
     declare protected readonly restingStyles: RestingItemStyles<
