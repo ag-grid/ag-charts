@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ag-grid/ag-charts",
   "pr": 9662,
-  "sha": "7d67879a08d304190cbdfec1ed14eb5e73bf5399",
+  "sha": "dbbac033124f2453a46a916ab85d94074e2807a8",
   "base": "https://ag-grid.github.io/ag-charts/pr-9662/",
   "umd": {
     "ag-charts-community": "ag-charts-community.min.js",
