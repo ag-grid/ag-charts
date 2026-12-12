@@ -190,9 +190,11 @@ export const MARKER_SHAPES: Record<Exclude<AgMarkerShape, AgMarkerShapeFn>, AgMa
             const angle = Math.PI / 2 + (i * 2 * Math.PI) / 3;
             const dx = Math.cos(angle);
             const dy = Math.sin(angle);
-            points.push({ x: x + dx * r - dy * half, y: cy + dy * r + dx * half });
-            points.push({ x: x + dx * r + dy * half, y: cy + dy * r - dx * half });
-            points.push({ x: x - dx * notch, y: cy - dy * notch });
+            points.push(
+                { x: x + dx * r - dy * half, y: cy + dy * r + dx * half },
+                { x: x + dx * r + dy * half, y: cy + dy * r - dx * half },
+                { x: x - dx * notch, y: cy - dy * notch }
+            );
         }
         points.sort((a, b) => Math.atan2(a.y - cy, a.x - x) - Math.atan2(b.y - cy, b.x - x));
         for (let i = 0; i < points.length; i++) {

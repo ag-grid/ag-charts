@@ -72,12 +72,8 @@ export function centreSnapApplies(pixelRatio: number, length: number): boolean {
  *
  * Pass `out` to write into a caller-owned scratch object and avoid per-call allocation on hot paths.
  */
-export function alignCentre(
-    pixelRatio: number,
-    start: number,
-    length: number,
-    out: AlignedInterval = { start: 0, length: 0 }
-): AlignedInterval {
+export function alignCentre(pixelRatio: number, start: number, length: number, out?: AlignedInterval): AlignedInterval {
+    out ??= { start: 0, length: 0 };
     const lengthDev = deviceDimension(pixelRatio, length);
     if (lengthDev <= 1) {
         // See {@link centreSnapApplies}: thin bars edge-snap to stay stable under sub-pixel jitter.

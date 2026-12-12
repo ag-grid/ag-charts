@@ -591,7 +591,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         scale.domain = [scaleOptions.min, scaleOptions.max];
         scale.range = horizontal ? [x0, x1] : [y0, y1];
 
-        const { avoidCollisions, minSpacing, ...scaleLabel } = mergeDefaults(scaleOptions.label, defaultScale.label);
+        const scaleLabel = mergeDefaults(scaleOptions.label, defaultScale.label);
         const { width: sceneWidth, height: sceneHeight } = this.ctx.scene;
         const { fitTextAlign, textBaseline } = this.scaleLabelAlignment();
         const {
@@ -599,11 +599,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         } = generateTicks({
             scale,
             // Fitting lets `alongBounds` slide end labels inside the chart, as it does for cartesian axes.
-            label: {
-                ...scaleLabel,
-                truncate: true,
-                collision: { alwaysShow: !avoidCollisions, threshold: minSpacing },
-            },
+            label: { ...scaleLabel, truncate: true },
             parallel: horizontal,
             interval: { values: scaleOptions.interval?.values, step: toNumberOrUndefined(scaleOptions.interval?.step) },
             tickFormatter: (domain: AgNumericValue[], ticks: AgNumericValue[]) => this.tickFormatter(domain, ticks),
@@ -1314,7 +1310,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 labels.push(targetLabel);
             }
         }
-        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label.enabled));
+        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label));
         return labels;
     }
 

@@ -34,7 +34,7 @@ import { type LabelFormatting, formatSingleLabel, formatStackedLabels } from '..
 import type { RadialGaugeNeedle } from './radialGaugeNeedle';
 import { LabelType, type RadialGaugeLabelDatum } from './radialGaugeTypes';
 
-export function createConicGradient(
+function createConicGradient(
     fills: NormalisedGaugeColorStop[] | undefined,
     fillMode: AgGaugeFillMode,
     defaultColorRange: string[],

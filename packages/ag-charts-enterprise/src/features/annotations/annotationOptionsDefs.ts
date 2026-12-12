@@ -78,7 +78,7 @@ const annotationAxisLabelStylesDef: OptionsDefs<AgAnnotationAxisLabelStyles> = {
     ...lineDashOptionsDef,
 };
 
-export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
+const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
     enabled: boolean,
     ...annotationAxisLabelStylesDef,
 };
@@ -177,7 +177,7 @@ export const annotationCrossLineStyleDefs: OptionsDefs<AgCrossLineAnnotationStyl
     ...strokeOptionsDef,
 };
 
-export const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> = {
+const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> = {
     visible: boolean,
     locked: boolean,
     readOnly: boolean,

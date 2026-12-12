@@ -41,16 +41,19 @@ const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
             max: 1,
             fillMode: 'continuous',
             fillOpacity: 1,
-            stroke: { $path: ['/2', SAFE_STROKE_FILL_OPERATION, { $palette: 'hierarchyColors' }] }, // TODO: mix backgroundColor and foregroundColor?
+            stroke: { $path: ['/2', SAFE_STROKE_FILL_OPERATION, { $palette: 'hierarchyColors' }] },
             strokeWidth: { $isUserOption: ['./stroke', 2, 0] },
             ...STROKE_STYLE_THEME_DEFAULTS,
             label: {
                 enabled: true,
                 spacing: 11,
-                avoidCollisions: true,
+                collision: {
+                    alwaysShow: { $not: { $path: ['../avoidCollisions', true] } },
+                    threshold: { $path: '../minSpacing' },
+                },
             },
             ...undocumentedThemeOptions({
-                defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] }, // TODO: mix backgroundColor and foregroundColor?
+                defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] },
             }),
         },
         bar: {

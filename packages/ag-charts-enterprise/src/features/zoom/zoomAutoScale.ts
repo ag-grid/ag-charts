@@ -10,7 +10,7 @@ import { ChartAxisDirection, isFiniteNumber, objectsEqual, strictObjectKeys } fr
 
 type CartesianAxisLike = ReturnType<_ModuleSupport.ZoomManager['getAxes']>[number];
 
-export interface ZoomAutoScalerCtx {
+interface ZoomAutoScalerCtx {
     readonly zoomManager: _ModuleSupport.ZoomManager;
     readonly eventsHub: _ModuleSupport.EventsHub;
     readonly chartState: ReactiveState<_ModuleSupport.ChartState>;

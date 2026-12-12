@@ -12,7 +12,7 @@ import {
 } from 'ag-charts-core';
 import type { SelectionInterface } from 'ag-charts-core';
 
-export type AnimationMetadata = {
+type AnimationMetadata = {
     animationDuration: number;
     animationDelay: number;
     skipIfNoEarlierAnimations?: boolean;
@@ -62,7 +62,7 @@ export type AnimationValue =
     | undefined
     | Record<string, number | string | boolean | Interpolating | undefined>;
 
-export enum RepeatType {
+enum RepeatType {
     Loop = 'loop',
     Reverse = 'reverse',
 }

@@ -1,5 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 
+import type { ExtensibleTheme, Operation } from 'ag-charts-types';
+
 import type { ChartOrProxy } from './test/utils';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
@@ -8,6 +10,8 @@ import {
     setupMockCanvas,
     setupMockConsole,
 } from './test/utils';
+
+const PARENT_INDEX: Operation = { $value: '$parentIndex' };
 
 const INTEGRATED_THEME = {
     overrides: {
@@ -53,7 +57,7 @@ const INTEGRATED_THEME = {
                         { $palette: 'fills' },
                         {
                             $if: [
-                                { $eq: [{ $value: '$parentIndex' }, 0] },
+                                { $eq: [PARENT_INDEX, 0] },
                                 { $mix: [{ $value: '$1' }, { $ref: 'backgroundColor' }, 0.7] },
                                 { $value: '$1' },
                             ],
@@ -65,7 +69,7 @@ const INTEGRATED_THEME = {
                         { $palette: 'strokes' },
                         {
                             $if: [
-                                { $eq: [{ $value: '$parentIndex' }, 0] },
+                                { $eq: [PARENT_INDEX, 0] },
                                 { $mix: [{ $value: '$1' }, { $ref: 'backgroundColor' }, 0.7] },
                                 { $value: '$1' },
                             ],
@@ -74,7 +78,7 @@ const INTEGRATED_THEME = {
                 },
             },
         },
-    },
+    } satisfies ExtensibleTheme,
 };
 
 describe('Integrated Charts Cross Filtering', () => {
