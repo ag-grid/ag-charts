@@ -22,7 +22,7 @@ interface Link<N extends Node> {
     toNode: N;
 }
 
-export interface LinkedNode<N extends Node, L extends Link<N>> {
+interface LinkedNode<N extends Node, L extends Link<N>> {
     node: NodeGraphEntry<N, L>;
     link: L;
 }

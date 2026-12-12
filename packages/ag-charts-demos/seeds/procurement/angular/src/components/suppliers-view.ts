@@ -1,4 +1,15 @@
-import { Component, ElementRef, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    computed,
+    effect,
+    input,
+    linkedSignal,
+    output,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
 
 import type {
     MaterialQualityCost,
@@ -64,7 +75,7 @@ const METRIC_OPTIONS: { value: TrendMetric; label: string }[] = [
                             [rows]="rows()"
                             [supplierColors]="supplierColors()"
                             [selectedSupplierId]="selectedSupplierId()"
-                            (selectedSupplierChange)="selectedSupplierChange.emit($event)"
+                            (selectedSupplierChange)="reportSelectedSupplier($event)"
                         ></div>
                     } @else {
                         <div
@@ -88,7 +99,7 @@ const METRIC_OPTIONS: { value: TrendMetric; label: string }[] = [
                         [rows]="slipDistributions()"
                         [supplierColors]="supplierColors()"
                         [selectedSupplierId]="selectedSupplierId()"
-                        (selectedSupplierChange)="selectedSupplierChange.emit($event)"
+                        (selectedSupplierChange)="reportSelectedSupplier($event)"
                     ></div>
                 } @else {
                     <div
@@ -123,7 +134,7 @@ const METRIC_OPTIONS: { value: TrendMetric; label: string }[] = [
                             [materialRows]="drilledMaterials()"
                             [supplierColors]="supplierColors()"
                             [selectedSupplierId]="selectedSupplierId()"
-                            (selectedSupplierChange)="selectedSupplierChange.emit($event)"
+                            (selectedSupplierChange)="reportSelectedSupplier($event)"
                             (drill)="onDrill($event)"
                         ></div>
                     } @else {
@@ -157,7 +168,7 @@ const METRIC_OPTIONS: { value: TrendMetric; label: string }[] = [
                         [supplierColors]="supplierColors()"
                         [metric]="metric()"
                         [selectedSupplierId]="selectedSupplierId()"
-                        (selectedSupplierChange)="selectedSupplierChange.emit($event)"
+                        (selectedSupplierChange)="reportSelectedSupplier($event)"
                     ></div>
                 </div>
             </section>
@@ -186,6 +197,8 @@ export class SuppliersView {
     readonly selectedSupplierId = input<string | undefined>();
     /** Every chart and the scorecard share this one selected supplier. */
     readonly selectedSupplierChange = output<string | undefined>();
+    /** The selection as last reported, ahead of `selectedSupplierId` until the parent renders it back. */
+    private readonly currentSelectedSupplierId = linkedSignal(() => this.selectedSupplierId());
     readonly slipDistributions = input.required<SlipDistribution[]>();
     readonly qualityCost = input.required<QualityCost[]>();
     /** Each supplier's rejected cost per material, for drilling into a quality cost bar. */
@@ -236,20 +249,20 @@ export class SuppliersView {
 
         // Mounted only while this tab is shown, so a click elsewhere on the page clears only while it is in view.
         clickAway(
-            () => this.selectedSupplierId() != null,
-            () => this.selectedSupplierChange.emit(undefined)
+            () => this.currentSelectedSupplierId() != null,
+            () => this.reportSelectedSupplier(undefined)
         );
     }
 
     protected onDrill(supplierId: string): void {
         this.drilledSupplierId.set(supplierId);
-        this.selectedSupplierChange.emit(supplierId);
+        this.reportSelectedSupplier(supplierId);
     }
 
     protected onBack(): void {
         this.drilledSupplierId.set(undefined);
         // With nothing selected no drill button replaces Back, so focus moves to the chart rather than the page.
-        if (this.selectedSupplierId() == null) {
+        if (this.currentSelectedSupplierId() == null) {
             this.qualityCostBox().nativeElement.querySelector<HTMLElement>('.ag-charts-series-area')?.focus();
         }
     }
@@ -263,7 +276,12 @@ export class SuppliersView {
 
     // A card has no empty space to click away on, so selecting the selected supplier again clears it.
     protected onToggleSupplier(supplierId: string): void {
-        this.selectedSupplierChange.emit(supplierId === this.selectedSupplierId() ? undefined : supplierId);
+        this.reportSelectedSupplier(supplierId === this.currentSelectedSupplierId() ? undefined : supplierId);
+    }
+
+    protected reportSelectedSupplier(supplierId: string | undefined): void {
+        this.currentSelectedSupplierId.set(supplierId);
+        this.selectedSupplierChange.emit(supplierId);
     }
 
     protected setMetric(value: string): void {

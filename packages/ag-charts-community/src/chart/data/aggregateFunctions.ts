@@ -144,9 +144,9 @@ export function area(id: string, aggFn: AggregatePropertyDefinition<any, any, an
         id,
         matchGroupIds: matchGroupId == null ? undefined : [matchGroupId],
         type: 'aggregate',
-        aggregateFunction: (values, keyRange = [], out) => {
+        aggregateFunction: (values, keyRange, out) => {
             // Subtract bigint key edges before narrowing: narrowing first collapses the width to 0 beyond a double's ULP.
-            const keyWidth = Number(subtractValues(keyRange[1], keyRange[0]));
+            const keyWidth = Number(subtractValues(keyRange?.[1], keyRange?.[0]));
             // Narrow in place: the inner result is `out` when the inner function honours it, else its own tuple.
             const density: [number, number] = aggFn.aggregateFunction(values, undefined, out);
             density[0] = Number(density[0]) / keyWidth;

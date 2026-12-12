@@ -29,7 +29,7 @@ export type AreaFillPathDatum = {
     readonly phantomSpans: LinePathSpan[];
 };
 
-export type AreaStrokePathDatum = {
+type AreaStrokePathDatum = {
     readonly spans: LinePathSpan[];
 };
 
@@ -100,7 +100,7 @@ export function plotAreaPathFill({ path }: Path, { spans, phantomSpans }: AreaFi
     path.closePath();
 }
 
-export function plotInterpolatedAreaSeriesFillSpans(
+function plotInterpolatedAreaSeriesFillSpans(
     ratio: number,
     { path }: Path,
     spans: SpanInterpolation[],

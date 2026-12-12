@@ -91,11 +91,14 @@ export class KpiTiles {
     protected readonly fmtDelta = fmtDelta;
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-    // Selection follows focus, so the roving tabindex above always lands on the active tab.
+    // Selection follows focus, so the roving tabindex above always lands on the active tab. The arrows
+    // step from the focused tab, not `activeKey`, which lags a selection made since the last render.
     protected onKeydown(event: KeyboardEvent): void {
         const kpis = this.kpis();
         const last = kpis.length - 1;
-        const current = kpis.findIndex((kpi) => kpi.key === this.activeKey());
+        const tabs = Array.from(this.host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const current = tabs.indexOf(event.target as HTMLButtonElement);
+        if (current < 0) return;
         let next: number;
         switch (event.key) {
             case 'ArrowRight':
@@ -115,6 +118,6 @@ export class KpiTiles {
         }
         event.preventDefault();
         this.select.emit(kpis[next].key);
-        this.host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+        tabs[next]?.focus();
     }
 }

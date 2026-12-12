@@ -16,6 +16,7 @@ import {
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
+    deprecated,
     fillOptionsDef,
     fontOptionsDef,
     greaterThan,
@@ -30,6 +31,7 @@ import {
     required,
     string,
     strokeOptionsDef,
+    tickLabelCollisionOptionsDefs,
     tooltipOptionsDefs,
     undocumentedDefs,
     union,
@@ -38,7 +40,7 @@ import {
 
 import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
 
-export const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
+const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
     value: required(numericValue),
     text: string,
     shape: or(
@@ -69,7 +71,7 @@ export const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
     ...lineDashOptionsDef,
 };
 
-export const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOptions> = {
+const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
     outerRadius: positiveNumber,
     innerRadius: positiveNumber,
@@ -88,8 +90,9 @@ export const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThem
             formatter: callback,
             rotation: number,
             spacing: positiveNumber,
-            minSpacing: positiveNumber,
-            avoidCollisions: boolean,
+            minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
+            avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
+            collision: tickLabelCollisionOptionsDefs,
             format: numberFormatValidator,
             ...fontOptionsDef,
         },

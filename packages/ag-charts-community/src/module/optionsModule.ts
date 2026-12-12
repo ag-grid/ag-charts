@@ -206,7 +206,6 @@ enum GroupingType {
 
 const stringFormat = (value: string) => `'${value}'`;
 
-// TODO: move this somewhere more appropriate
 const AXIS_ID_PREFIX = '__AXIS_ID_';
 const POSITION_DIRECTIONS = {
     top: ChartAxisDirection.X,
@@ -589,9 +588,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             // No series changes - skip these.
             delete deltaOptions['series'];
         } else {
-            // Need to take full series options in update cases.
+            // Need to take full series options in update cases; copied to keep fast properties, see `validateSeriesOptions`.
             deltaOptions.series = deltaOptions.series.map((s, i) => {
-                return merge(s, baseOptions.series?.[i] ?? {});
+                const full = merge(s, baseOptions.series?.[i] ?? {});
+                return { ...(full as object) } as typeof full;
             });
         }
     }
@@ -698,7 +698,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.soloSeriesIntegrity(options);
 
-        const missingSeriesModules = this.validateSeriesOptions(options, this.validateParams);
+        const seriesParams = presetDef?.reportsSeriesAdvisories
+            ? { ...this.validateParams, silentAdvisories: true }
+            : this.validateParams;
+        const missingSeriesModules = this.validateSeriesOptions(options, seriesParams);
 
         const chartType = detectChartType(options, this.moduleRegistry);
 
@@ -725,9 +728,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.removeDisabledOptions(options);
 
-        // TODO: Chicken-or-egg, ideally should pass themeParameters in here, but this processing needs to happen
-        // first. Practically, it likely doesn't matter. Either way, this should be moved to a "plugin" on the
-        // graph.
         let fontAccumulator = this.processParamFonts(activeTheme.params);
         fontAccumulator = this.processFonts(options, fontAccumulator);
         const { googleFonts } = fontAccumulator;
@@ -746,7 +746,6 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         const annotationThemes = optionsGraph.resolveAnnotationThemes();
         optionsGraph.clearSafe();
 
-        // TODO: move into options graph?
         const processedOptions = mergeDefaults(processedOverrides, resolvedOptions);
         // Grouping was already resolved into `seriesGrouping`, so a themed `grouped` is spent.
         for (const series of processedOptions.series ?? []) {
@@ -1023,7 +1022,9 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             this.logValidationErrors(invalid);
 
             if (!hasRequiredInPath(invalid, keyPath)) {
-                validatedSeriesOptions.push(cleared);
+                // OPTIMIZATION: `validate()` adds keys one at a time, which moves an object of ~20+ keys into V8
+                // dictionary mode; series read these options per datum, so hand them a fast-properties literal.
+                validatedSeriesOptions.push({ ...cleared });
             }
         }
         options.series = validatedSeriesOptions;

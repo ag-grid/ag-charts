@@ -166,7 +166,7 @@ type LogicOperation =
     | { $lessThan: [Leaf<number>, Leaf<number>] };
 
 type NumericOperation =
-    | { $even: Leaf<number> } // Number
+    | { $isEven: Leaf<number> | [Leaf<number>] } // Number
     | { $multiply: [Leaf<number>, Leaf<number>] } // Number | Number — the unrounded product
     | { $rescaleLineDash: [Leaf<number[]>, Leaf<number>, Leaf<number>] }; // Dash | Stroke width it was resolved at | Stroke width it is drawn at
 
@@ -183,4 +183,4 @@ type TransformOperation =
     | { $size: AnyLeaf } // Target vertex
     | { $shallow: Leaf<Array<any>> } // Array value to treat as a shallow value in the graph
     | { $shallowSimple: Leaf<Array<any>> } // Array value to treat as a shallow value in the graph, use when default children are simple objects
-    | { $value: '$1' | '$index' }; // '$1' nearest ancestor value that is not an operation | '$index' nearest ancestor numeric path segment
+    | { $value: '$1' | '$index' | '$parentIndex' }; // '$1' nearest ancestor value that is not an operation | '$index' nearest ancestor numeric path segment | '$parentIndex' the one above it

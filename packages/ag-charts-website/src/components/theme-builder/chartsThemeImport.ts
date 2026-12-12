@@ -16,8 +16,8 @@ import type { Store } from '@ag-website-shared/theming/store';
 import { _Theme } from 'ag-charts-community';
 import type { AgChartThemeName } from 'ag-charts-community';
 
-import { PUBLIC_PARAM_NAMES } from './chartsTheme';
-import { setStoredPalette } from './paletteModel';
+import { PUBLIC_PARAM_NAMES, isPatternFill } from './chartsTheme';
+import { setStoredPalette, setStoredPatternFills } from './paletteModel';
 import { setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 
 /**
@@ -51,15 +51,28 @@ const toAccent = (value: unknown): PaletteAccent | undefined =>
         ? { fill: asColor(value.fill), stroke: asColor(value.stroke), strokeDerived: asColor(value.stroke) == null }
         : undefined;
 
+/** A pattern's colours, in the slots the builder's own pattern fills put them. */
+const patternColors = (fill: unknown): { fill: string; stroke?: string } | undefined => {
+    if (!isPatternFill(fill)) return undefined;
+    const background = asColor(fill.backgroundFill);
+    return background == null ? undefined : { fill: background, stroke: asColor(fill.fill) ?? asColor(fill.stroke) };
+};
+
+type ImportedPalette = { palette: Palette | undefined; patternFills: boolean };
+
+const NO_PALETTE: ImportedPalette = { palette: undefined, patternFills: false };
+
 /**
  * An `AgChartThemePalette` in the editor's shape. Fills and strokes are
  * index-paired, so a fill the editor cannot show - `fills` also admits gradients
- * and patterns - takes its stroke with it rather than shifting the rest along.
+ * and images - takes its stroke with it rather than shifting the rest along. A
+ * pattern is read back as its colours, and turns the pattern switch on: the
+ * builder draws every pattern its own way, as `toPatternFills` does.
  */
-const toEditorPalette = (value: unknown, warnings: string[]): Palette | undefined => {
+const toEditorPalette = (value: unknown, warnings: string[]): ImportedPalette => {
     if (!isPlainObject(value)) {
         warnings.push(`Ignored palette: ${JSON.stringify(value)} is not a palette object`);
-        return undefined;
+        return NO_PALETTE;
     }
 
     const rawFills = Array.isArray(value.fills) ? value.fills : [];
@@ -68,16 +81,21 @@ const toEditorPalette = (value: unknown, warnings: string[]): Palette | undefine
     const strokes: string[] = [];
     const strokesDerived: boolean[] = [];
     let droppedFills = 0;
-    rawFills.forEach((fill, index) => {
-        if (typeof fill !== 'string') {
+    let patternFills = false;
+    rawFills.forEach((rawFill, index) => {
+        const pattern = patternColors(rawFill);
+        const fill = pattern?.fill ?? asColor(rawFill);
+        if (fill == null) {
             droppedFills++;
             return;
         }
+        patternFills ||= pattern != null;
         fills.push(fill);
         // A palette may carry fills alone, and AG Charts then outlines each
         // series in the colour it would have derived anyway. A stroke it names is kept as chosen.
-        strokes.push(asColor(rawStrokes[index]) ?? deriveStroke(fill));
-        strokesDerived.push(asColor(rawStrokes[index]) == null);
+        const stroke = asColor(rawStrokes[index]) ?? pattern?.stroke;
+        strokes.push(stroke ?? deriveStroke(fill));
+        strokesDerived.push(stroke == null);
     });
     if (droppedFills > 0) {
         warnings.push(
@@ -92,7 +110,7 @@ const toEditorPalette = (value: unknown, warnings: string[]): Palette | undefine
         ...accentEntries(value),
     };
 
-    return paletteIsEmpty(palette) ? undefined : palette;
+    return paletteIsEmpty(palette) ? NO_PALETTE : { palette, patternFills };
 };
 
 const accentEntries = (value: Record<string, unknown>) => {
@@ -132,7 +150,7 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
     const { [PALETTE_KEY]: rawPalette, [BASE_THEME_KEY]: rawBaseTheme, ...rawParams } = parseResult.params;
     const ownWarnings: string[] = [];
 
-    const palette = rawPalette === undefined ? undefined : toEditorPalette(rawPalette, ownWarnings);
+    const { palette, patternFills } = rawPalette === undefined ? NO_PALETTE : toEditorPalette(rawPalette, ownWarnings);
 
     let baseTheme: AgChartThemeName | undefined;
     if (rawBaseTheme !== undefined) {
@@ -150,7 +168,7 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
     const paramCount = Object.keys(preset.params).length;
     const found = [
         ...(paramCount > 0 ? [countedParams(paramCount)] : []),
-        ...(palette ? ['a palette'] : []),
+        ...(palette ? [patternFills ? 'a palette with pattern fills' : 'a palette'] : []),
         ...(typeof baseTheme === 'string' ? [`the ${baseTheme} base theme`] : []),
     ];
 
@@ -165,9 +183,10 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
 
     const apply = (store: Store) => {
         // `applyPreset` clears every param the theme does not name - what makes this
-        // an import rather than a merge - and the three below go the same way.
+        // an import rather than a merge - and the four below go the same way.
         applyPreset(store, preset);
         setStoredPalette(store, palette);
+        setStoredPatternFills(store, patternFills);
         setImportedBaseTheme(store, baseTheme);
         setSelectedPresetId(store, null);
     };

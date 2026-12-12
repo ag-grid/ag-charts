@@ -56,6 +56,7 @@ const POPOVER_POSITIONS: ConnectedPosition[] = [
                         cdkConnectedOverlay
                         [cdkConnectedOverlayOrigin]="popoverOrigin()"
                         [cdkConnectedOverlayOpen]="formOpen()"
+                        [cdkConnectedOverlayDisableClose]="true"
                         [cdkConnectedOverlayPositions]="popoverPositions"
                         [cdkConnectedOverlayViewportMargin]="8"
                         (positionChange)="onPopoverPositionChange($event)"
@@ -250,7 +251,11 @@ export class OverviewView {
         this.popoverSide.set(change.connectionPair.overlayY === 'top' ? 'bottom' : 'top');
     }
 
-    /** Radix closes on Escape and hands focus back to the trigger; an outside click closes without it. */
+    /**
+     * Radix closes on Escape and hands focus back to the trigger; an outside click closes without it.
+     * The overlay's own Escape close is off, so the close goes through `formOpen` and a reopen before
+     * the next render still changes the binding.
+     */
     protected onPopoverKeydown(event: KeyboardEvent): void {
         if (event.key !== 'Escape') return;
         event.preventDefault();

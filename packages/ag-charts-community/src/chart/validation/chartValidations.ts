@@ -12,12 +12,12 @@ import { DEFAULT_CONSOLE_ON, DEFAULT_SHOW_OVERLAY_ON, DEFAULT_THROW_ON } from '.
 export type ValidationSeverity = LogLevel;
 export type ValidationIssue = LogIssue;
 export type GroupedValidationIssues = Record<ValidationSeverity, ValidationIssue[]>;
-export type ValidationIssueListener = (event: AgChartValidationIssueEvent) => void;
+type ValidationIssueListener = (event: AgChartValidationIssueEvent) => void;
 /**
  * The phase of an update that re-raises a live issue if it still holds: `data` for data processing, `update`
  * for everything else in a pass that re-evaluates callbacks. An issue raised outside any pass is `update`.
  */
-export type ValidationPass = 'data' | 'update';
+type ValidationPass = 'data' | 'update';
 
 /** The order the overlay renders its severity sections in. */
 export const SEVERITY_ORDER: ValidationSeverity[] = ['error', 'warning', 'deprecation'];

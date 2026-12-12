@@ -16,7 +16,7 @@ type DataModel = _ModuleSupport.DataModel<any, any, any>;
 
 // Type aliases for OHLC-specific usage
 export type OhlcSeriesDataAggregationFilter = ExtremesAggregationFilter;
-export type OhlcPartialAggregationResult = ExtremesPartialAggregationResult;
+type OhlcPartialAggregationResult = ExtremesPartialAggregationResult;
 
 // Adapter layer: scale integration.
 
