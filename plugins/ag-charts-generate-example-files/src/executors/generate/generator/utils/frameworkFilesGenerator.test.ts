@@ -1,11 +1,15 @@
+import { runInNewContext } from 'node:vm';
+import { vi } from 'vitest';
+
 import parser from '../transformation-scripts/chart-vanilla-src-parser';
-import { frameworkFilesGenerator } from './frameworkFilesGenerator';
+import { type TransformEntryFile, frameworkFilesGenerator } from './frameworkFilesGenerator';
+import { getDarkModeSnippet } from './getDarkModeSnippet';
 
 const HTML = `<div id="myChart"></div><div id="lineChart"></div><div id="barChart"></div>`;
 
 const SINGLE_CHART_HTML = `<div id="myChart"></div>`;
 
-const generateVanillaMainJs = async (srcFile: string) => {
+const generateVanillaMainJs = async (srcFile: string, transformEntryFile?: TransformEntryFile) => {
     const { bindings, typedBindings } = parser({
         srcFile,
         html: HTML,
@@ -20,6 +24,7 @@ const generateVanillaMainJs = async (srcFile: string) => {
         typedBindings,
         otherScriptFiles: {},
         styleFileNames: [],
+        transformEntryFile,
         isDev: false,
     });
     return files['main.js'];
@@ -46,7 +51,7 @@ const generateVue3MainTs = async (srcFile: string) => {
 };
 
 describe('frameworkFilesGenerator.vanilla', () => {
-    test('does not destructure modules only referenced by the stripped registration', async () => {
+    it('does not destructure modules only referenced by the stripped registration', async () => {
         const mainJs = await generateVanillaMainJs(`
 import { AgCharts, CategoryAxisModule, LegendModule, ModuleRegistry, NumberAxisModule, RangeBarSeriesModule } from 'ag-charts-community';
 
@@ -61,7 +66,7 @@ AgCharts.create(options);
         expect(mainJs).not.toContain('Module');
     });
 
-    test('does not destructure AllCommunityModule', async () => {
+    it('does not destructure AllCommunityModule', async () => {
         const mainJs = await generateVanillaMainJs(`
 import { AgCharts, AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
 
@@ -76,7 +81,7 @@ AgCharts.create(options);
         expect(mainJs).not.toContain('AllCommunityModule');
     });
 
-    test('keeps modules that are passed per chart', async () => {
+    it('keeps modules that are passed per chart', async () => {
         const mainJs = await generateVanillaMainJs(`
 import { AgCharts, BarSeriesModule, CategoryAxisModule, LineSeriesModule, ModuleRegistry, NumberAxisModule } from 'ag-charts-community';
 
@@ -92,6 +97,46 @@ AgCharts.create(barOptions, { modules: [BarSeriesModule] });
         expect(mainJs).toContain('const { AgCharts, BarSeriesModule, LineSeriesModule } = agCharts;');
         expect(mainJs).not.toContain('CategoryAxisModule');
         expect(mainJs).not.toContain('NumberAxisModule');
+    });
+
+    it.each([
+        {
+            name: 'imports AgCharts',
+            src: `
+import { AgCharts } from 'ag-charts-community';
+
+const options = { container: document.getElementById('myChart') };
+
+AgCharts.create(options);
+`,
+        },
+        {
+            name: 'does not import AgCharts',
+            src: `
+import { AgCartesianChartOptions } from 'ag-charts-community';
+
+declare const agCharts: any;
+
+const options: AgCartesianChartOptions = { container: document.getElementById('myChart') };
+
+agCharts.AgCharts.create(options);
+`,
+        },
+    ])('runs with the dark-mode snippet when the example $name', async ({ src }) => {
+        const mainJs = await generateVanillaMainJs(
+            src,
+            ({ entryFile, chartAPI }) => getDarkModeSnippet({ chartAPI }) + '\n' + entryFile
+        );
+        const AgCharts = { create: vi.fn(), optionsMutationFn: undefined };
+        const document = { documentElement: { dataset: {} }, getElementById: () => ({}) };
+        const MutationObserver = class {
+            observe() {}
+        };
+
+        runInNewContext(mainJs, { agCharts: { AgCharts }, document, MutationObserver });
+
+        expect(AgCharts.optionsMutationFn).toBeTypeOf('function');
+        expect(AgCharts.create).toHaveBeenCalledOnce();
     });
 });
 
@@ -116,7 +161,7 @@ const options = {
 AgCharts.create(options);
 `;
 
-    test('keeps a type-only import and the parameter types of a callback, which the JS bindings drop', async () => {
+    it('keeps a type-only import and the parameter types of a callback, which the JS bindings drop', async () => {
         const mainTs = await generateVue3MainTs(SRC);
 
         expect(mainTs).toContain("import type { Datum } from './data';");

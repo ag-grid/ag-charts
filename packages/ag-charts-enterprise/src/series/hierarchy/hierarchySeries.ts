@@ -103,9 +103,9 @@ type HierarchyAnimationEvent<TDatum, TNode extends Node<TDatum>> = {
     skip: undefined;
 };
 
-export interface HierarchyNodeDatum extends _ModuleSupport.SeriesNodeDatum {}
+interface HierarchyNodeDatum extends _ModuleSupport.SeriesNodeDatum {}
 
-export interface HierarchyAnimationData<_TNode extends Node, _TNodeClass> {}
+interface HierarchyAnimationData<_TNode extends Node, _TNodeClass> {}
 
 export class HierarchyNode<This extends HierarchyNode<This, TDatum> = any, TDatum = Record<string, any>>
     implements HierarchyNodeDatum, Pick<_ModuleSupport.HighlightNodeDatum, 'colorValue'>

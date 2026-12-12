@@ -1,5 +1,5 @@
 import { ModuleRegistry, type ModuleScope, ModuleType } from 'ag-charts-core';
-import type { AgCartesianChartOptions, AgChartOptions } from 'ag-charts-types';
+import type { AgChartOptions } from 'ag-charts-types';
 
 import { getSeriesExpectedChartType } from '../factory/expectedModules';
 
@@ -16,8 +16,4 @@ export function detectChartType(
         getSeriesExpectedChartType(mainSeriesType) ??
         'unknown'
     );
-}
-
-export function isAgCartesianChartOptions(input: AgChartOptions): input is AgCartesianChartOptions {
-    return detectChartType(input) === 'cartesian';
 }

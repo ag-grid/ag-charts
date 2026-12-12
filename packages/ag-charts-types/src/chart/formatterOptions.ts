@@ -77,7 +77,11 @@ interface BaseFormatterParams<TDatum, TContext, Value> {
     context?: TContext;
 }
 
-export interface NumberFormatterParams<TDatum, TContext> extends BaseFormatterParams<TDatum, TContext, AgNumericValue> {
+export interface AgNumberFormatterParams<TDatum, TContext> extends BaseFormatterParams<
+    TDatum,
+    TContext,
+    AgNumericValue
+> {
     /** Configuration for a number-formatted value. */
     type: 'number';
     /** The recommended precision to format the value. */
@@ -112,12 +116,18 @@ export interface CategoryFormatterParams<TDatum, TContext> extends BaseFormatter
     depth?: number;
 }
 
-export type FormatterParams<TDatum = DatumDefault, TContext = ContextDefault> =
-    | NumberFormatterParams<TDatum, TContext>
+export type AgFormatterParams<TDatum = DatumDefault, TContext = ContextDefault> =
+    | AgNumberFormatterParams<TDatum, TContext>
     | DateFormatterParams<TDatum, TContext>
     | CategoryFormatterParams<TDatum, TContext>;
 
-type FunctionFormatter<TDatum, TContext> = (params: FormatterParams<TDatum, TContext>) => TextValue | undefined;
+/** @deprecated Use `AgNumberFormatterParams` instead. Will be removed in the next major version. */
+export interface NumberFormatterParams<TDatum, TContext> extends AgNumberFormatterParams<TDatum, TContext> {}
+
+/** @deprecated Use `AgFormatterParams` instead. Will be removed in the next major version. */
+export type FormatterParams<TDatum = DatumDefault, TContext = ContextDefault> = AgFormatterParams<TDatum, TContext>;
+
+type FunctionFormatter<TDatum, TContext> = (params: AgFormatterParams<TDatum, TContext>) => TextValue | undefined;
 type TimeIntervalFormatter = Record<AgTimeIntervalUnit, string>;
 
 export type FormatterConfiguration<TDatum, TContext = ContextDefault> =

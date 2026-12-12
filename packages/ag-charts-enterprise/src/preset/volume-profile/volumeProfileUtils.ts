@@ -1,7 +1,7 @@
 import { type Logger, datumKeyReader, isFiniteNumber, smallestPositiveGap, stripFloatNoise } from 'ag-charts-core';
 import type { DatumDefault } from 'ag-charts-types';
 
-export interface VolumeProfileKeys {
+interface VolumeProfileKeys {
     priceKey: string;
     upKey: string;
     downKey: string;

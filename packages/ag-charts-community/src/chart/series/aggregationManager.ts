@@ -2,7 +2,7 @@ import { DeferredExecutor, EventEmitter } from 'ag-charts-core';
 
 import { MAX_ANIMATABLE_NODES } from '../data/maxAnimatableNodes';
 
-export interface AggregationManagerEvents {
+interface AggregationManagerEvents {
     filtersChanged: void;
 }
 
@@ -16,7 +16,7 @@ export interface AggregationFilterBase {
 /**
  * Result type for partial aggregation with deferred computation.
  */
-export interface PartialAggregationResult<TFilter> {
+interface PartialAggregationResult<TFilter> {
     immediate: TFilter[];
     computeRemaining?: () => TFilter[];
 }

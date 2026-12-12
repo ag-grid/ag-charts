@@ -41,6 +41,7 @@ import { __clearChartThemeCacheForTests } from '../chart/mapping/themes';
 import { BarSeriesModule } from '../chart/series/cartesian/barSeriesModule';
 import { LineSeriesModule } from '../chart/series/cartesian/lineSeriesModule';
 import * as examples from '../chart/test/examples';
+import { describeOnV8, useFastPropertiesProbe } from '../chart/test/fastProperties';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { captureUncaught } from '../chart/test/utils';
 import { ChartTheme } from '../chart/themes/chartTheme';
@@ -1203,6 +1204,29 @@ describe('ChartOptions', () => {
             } as AgChartOptions);
 
             expect(optionAt(options, 'highlight.mode')).toBe('single');
+        });
+    });
+
+    describeOnV8('series options property layout', () => {
+        // Series read their options per datum; dictionary-mode objects turn each read into a hash lookup. This
+        // covers the options graph output only; the heatmap tests check what a series reads as `this.options`.
+        const hasFastProperties = useFastPropertiesProbe();
+
+        const barOptions = (fill: string): AgChartOptions => ({
+            data: [{ x: 'a', y: 1 }],
+            series: [{ type: 'bar', xKey: 'x', yKey: 'y', fill }],
+        });
+
+        it('keeps fast properties on created and delta-updated series options', () => {
+            const base = new ChartOptions(barOptions('red'), {} as AgChartOptions, {}, {}, {});
+            const [created] = base.processedOptions.series!;
+            expect(Object.keys(created).length).toBeGreaterThan(20);
+            expect(hasFastProperties(created)).toBe(true);
+
+            const updated = new ChartOptions(base, barOptions('blue'), {}, {}, {});
+            const [delta] = updated.processedOptions.series!;
+            expect(delta).toMatchObject({ fill: 'blue' });
+            expect(hasFastProperties(delta)).toBe(true);
         });
     });
 

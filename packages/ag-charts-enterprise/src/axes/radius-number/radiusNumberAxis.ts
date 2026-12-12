@@ -1,4 +1,4 @@
-import { type FormatterParams, _ModuleSupport } from 'ag-charts-community';
+import { type AgFormatterParams, _ModuleSupport } from 'ag-charts-community';
 import type {
     AxisID,
     DomainWithMetadata,
@@ -88,7 +88,7 @@ export class RadiusNumberAxis extends RadiusAxis<LinearScale, AgNumericValue, No
         value: any,
         params: _ModuleSupport.FormatDatumParams,
         fractionDigits?: number
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         const { datum, seriesId, legendItemName, key, source, property, domain, boundSeries } = params;
         return {
             type: 'number',

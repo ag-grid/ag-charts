@@ -4,6 +4,7 @@ import type {
     DynamicContext,
     Feature,
     FeatureCollection,
+    FitRegion,
     FontOptions,
     Geometry,
     ItemLabelClearance,
@@ -44,7 +45,9 @@ import {
     lineHeightAtSize,
     measureLabelText,
     measureTextSegments,
+    memoiseByBand,
     mergeDefaults,
+    objectsEqual,
     resolveLabelFit,
     toPlainText,
     withFitRegion,
@@ -84,7 +87,7 @@ const {
     getLabelStyles,
 } = _ModuleSupport;
 
-export interface MapShapeNodeLabelDatum {
+interface MapShapeNodeLabelDatum {
     readonly x: number;
     readonly y: number;
     readonly text: NormalisedTextOrSegments;
@@ -165,6 +168,71 @@ interface LabelLayout {
     /** Centre of a squarer rect for wrapped text, as the single-line one may hug a strip. `null` once found wanting. */
     wrapAnchor?: { x: number; y: number } | null;
     centroid: Position | undefined;
+    zoomLevel?: ZoomLevelPlacement;
+}
+
+/** A label's placement for one zoom level, a doubling of the unzoomed scale. */
+interface ZoomLevelPlacement {
+    readonly level: number;
+    /** Pixels per projected unit unzoomed, which a legend toggle changes without rebuilding the layout. */
+    readonly restX: number;
+    readonly restY: number;
+    readonly fit: LabelFitDescriptor;
+    readonly inset: ItemLabelClearance;
+    /** The highest of the level's {@link ZOOM_LEVEL_STEPS} search scales tried so far. */
+    step: number;
+    placement: LabelPlacement | undefined;
+}
+
+interface LabelPlacement {
+    readonly anchor: Position;
+    /** The label's offset from its anchor, in projected units. */
+    readonly shift: Position;
+}
+
+/** Searches per level for a label that does not fit at the level's lowest scale, each a quarter-doubling higher. */
+const ZOOM_LEVEL_STEPS = 4;
+
+/** The epsilon keeps an exact doubling from rounding into the level below. */
+function zoomLevelOf(zoom: number) {
+    return Math.max(0, Math.floor(Math.log2(zoom) + 1e-9));
+}
+
+/** The highest search step `zoom` has reached in `level`. */
+function zoomLevelStep(level: number, zoom: number) {
+    const step = Math.floor(ZOOM_LEVEL_STEPS * Math.log2(zoom / 2 ** level) + 1e-9);
+    return Math.min(ZOOM_LEVEL_STEPS - 1, Math.max(0, step));
+}
+
+/** The zoom a level's `step` searches at; the first is the level's lowest zoom, so every fit after it has room. */
+function zoomLevelSearchZoom(level: number, step: number) {
+    return 2 ** (level + step / ZOOM_LEVEL_STEPS);
+}
+
+/** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
+function scaledFitRegion(region: FitRegion, scaleX: number, scaleY: number): FitRegion {
+    return {
+        spanAt: (top, bottom) => {
+            const [left, right] = region.spanAt(top / scaleY, bottom / scaleY);
+            return [left * scaleX, right * scaleX];
+        },
+        extentAbove: region.extentAbove * scaleY,
+        extentBelow: region.extentBelow * scaleY,
+    };
+}
+
+/** The room `region` offers text centred at `(shiftX, shiftY)` from its anchor, kept symmetric so the fit cannot move it. */
+function centredFitRegion(region: FitRegion, shiftX: number, shiftY: number): FitRegion {
+    const extent = Math.max(0, Math.min(region.extentAbove + shiftY, region.extentBelow - shiftY));
+    return {
+        spanAt: memoiseByBand((top, bottom) => {
+            const [left, right] = region.spanAt(top + shiftY, bottom + shiftY);
+            const half = Math.max(0, Math.min(shiftX - left, right - shiftX));
+            return [-half, half];
+        }),
+        extentAbove: extent,
+        extentBelow: extent,
+    };
 }
 
 /** Bisection steps from the anchor towards the centroid when the label does not fit at the centroid itself. */
@@ -446,23 +514,86 @@ export class MapShapeSeries
         return labelLayout.wrapAnchor;
     }
 
-    // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
-    // keeps the single-line anchor; anything else is also tried at the squarer one and the fuller result wins.
-    // The winner then moves as near the centroid as it can while still fitting as well.
+    // The label is fitted in place where its zoom level put it, so it reflows as the shape grows but does not move.
     private placeLabel(
         { layout: labelLayout, polygon }: MapShapeLabelTarget,
-        { text: labelText, policy: fit, font }: LabelFitDescriptor,
+        descriptor: LabelFitDescriptor,
         inset: LabelFitting['inset']
     ): PlacedFit | undefined {
         const { scale } = this;
         if (scale == null) return;
 
+        const placement = this.zoomLevelPlacement(scale, labelLayout, descriptor, inset);
+        if (placement == null) return;
+        const { anchor, shift } = placement;
+        const [x, y] = scale.convert(fixedScale.invert(anchor));
+        const [unitX, unitY] = scale.pixelsPerUnit();
+        const shiftX = shift[0] * unitX;
+        const shiftY = shift[1] * unitY;
+        const region = centredFitRegion(insetItemRegion(polygonFitRegion(polygon, x, y), inset), shiftX, shiftY);
+        const fitted = fitLabelTextToRegionAutoSize(
+            descriptor.text,
+            withFitRegion(descriptor.policy, region),
+            descriptor.font,
+            true
+        );
+        if (!hasRealChars(fitted.text)) return;
+        return { text: fitted.text, x: x + shiftX, y: y + shiftY + fitted.offsetY, fontSize: fitted.fontSize };
+    }
+
+    private zoomLevelPlacement(
+        scale: MercatorScale,
+        labelLayout: LabelLayout,
+        fit: LabelFitDescriptor,
+        inset: ItemLabelClearance
+    ): LabelPlacement | undefined {
+        const [unitX, unitY] = scale.pixelsPerUnit();
+        const [restX, restY] = scale.pixelsPerUnit(scale.unzoomedRange);
+        const zoom = Math.min(unitX / restX, unitY / restY);
+        let cached = labelLayout.zoomLevel;
+        const sameInputs =
+            cached?.restX === restX &&
+            cached.restY === restY &&
+            cached.fit.text === fit.text &&
+            objectsEqual(cached.fit.policy, fit.policy) &&
+            objectsEqual(cached.fit.font, fit.font) &&
+            cached.inset.x === inset.x &&
+            cached.inset.y === inset.y;
+        const level = zoomLevelOf(zoom);
+        if (!sameInputs || cached?.level !== level) {
+            cached = { level, restX, restY, fit, inset, step: -1, placement: undefined };
+            labelLayout.zoomLevel = cached;
+        }
+        const reached = zoomLevelStep(level, zoom);
+        while (cached.placement == null && cached.step < reached) {
+            cached.step += 1;
+            const searchZoom = zoomLevelSearchZoom(level, cached.step);
+            cached.placement = this.searchLabelPlacement(
+                labelLayout,
+                fit,
+                inset,
+                restX * searchZoom,
+                restY * searchZoom
+            );
+        }
+        return cached.placement;
+    }
+
+    // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
+    // keeps the single-line anchor; anything else is also tried at the squarer one and the fuller result wins.
+    // The winner then moves as near the centroid as it can while still fitting as well.
+    private searchLabelPlacement(
+        labelLayout: LabelLayout,
+        { text: labelText, policy: fit, font }: LabelFitDescriptor,
+        inset: ItemLabelClearance,
+        unitX: number,
+        unitY: number
+    ): LabelPlacement | undefined {
         const fitAt = (fixedX: number, fixedY: number) => {
-            const [x, y] = scale.convert(fixedScale.invert([fixedX, fixedY]));
-            const region = insetItemRegion(polygonFitRegion(polygon, x, y), inset);
+            const fixedRegion = polygonFitRegion(labelLayout.fixedPolygon, fixedX, fixedY);
+            const region = insetItemRegion(scaledFitRegion(fixedRegion, unitX, unitY), inset);
             const fitted = fitLabelTextToRegionAutoSize(labelText, withFitRegion(fit, region), font);
-            const kept = keptCharacters(fitted.text);
-            return { fixedX, fixedY, x: x + fitted.offsetX, y: y + fitted.offsetY, fitted, kept };
+            return { fixedX, fixedY, fitted, kept: keptCharacters(fitted.text) };
         };
 
         let placed = fitAt(labelLayout.x, labelLayout.y);
@@ -478,7 +609,8 @@ export class MapShapeSeries
         if (!hasRealChars(placed.fitted.text)) return;
         placed = centreLabel(placed, labelLayout.centroid, fitAt, font.fontSize);
 
-        return { text: placed.fitted.text, x: placed.x, y: placed.y, fontSize: placed.fitted.fontSize };
+        const { offsetX, offsetY } = placed.fitted;
+        return { anchor: [placed.fixedX, placed.fixedY], shift: [offsetX / unitX, offsetY / unitY] };
     }
 
     private resolveColumn<T>(
