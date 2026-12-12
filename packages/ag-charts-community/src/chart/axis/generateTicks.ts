@@ -45,6 +45,7 @@ import {
     axisLabelRotations,
     calculateLabelRotation,
     droppedLabelChars,
+    ellipsisTick,
     fitHidesEveryLabel,
     fitTickAtRotation,
     fitTicksAtRotation,
@@ -279,7 +280,13 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
                 const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
                 tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth, wrapping });
-                if (keptChars(tick.tickLabel) < minChars) return;
+                if (!alwaysShow) {
+                    if (keptChars(tick.tickLabel) < minChars) return;
+                } else if (toPlainText(tick.tickLabel) === '') {
+                    // Labels that cannot be thinned truncate past readability, down to an ellipsis.
+                    tick = ellipsisTick(options, tick);
+                    if (tick.textMetrics.width > maxWidth) return;
+                }
             }
             cleared.push(tick);
         }
@@ -345,15 +352,12 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             fit.overlapCount ??= countOverlaps(candidate, rotationIndex, Infinity);
             return fit.overlapCount;
         },
-        // Fixed ticks are only thinned where their labels overlap past any allowance, never to keep a gap.
         clearStride: (candidate: TickData, rotationIndex: number) => {
             const { ticks } = fitAt(candidate, rotationIndex).tickData;
-            const spacing = Math.min(0, spacingAt(labelFrame(rotationIndex).rotation));
-            if (countLabelOverlaps(ticks, rotationIndex, 1, spacing) === 0) return 1;
+            if (countLabelOverlaps(ticks, rotationIndex, 1) === 0) return 1;
             const labelCount = ticks.filter(isStridedLabel).length;
             for (let stride = 2; stride < labelCount; stride++) {
-                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1, spacing) === 0)
-                    return stride;
+                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1) === 0) return stride;
             }
             return Math.max(1, labelCount);
         },

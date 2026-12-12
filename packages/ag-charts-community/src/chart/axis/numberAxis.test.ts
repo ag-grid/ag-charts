@@ -270,6 +270,6 @@ describe('NumberAxis interval with fitting labels', () => {
         await waitForChartStability(chart);
 
         expect(getAxisDomain(chart, 'left').map(Number)).toEqual([0, 90]);
-        expect(getAxisLabelTexts(chart, 'left')).toEqual(['0', '25', '50', '75']);
+        expect(getAxisLabelTexts(chart, 'left')).toEqual(['0', '50']);
     });
 });
