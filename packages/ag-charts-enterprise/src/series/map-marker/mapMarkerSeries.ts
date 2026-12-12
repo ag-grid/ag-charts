@@ -984,9 +984,7 @@ export class MapMarkerSeries
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return styleView.itemStyle(states, datumStyle);
-        }
+        if (itemStyler == null || datumIndex == null) return styleView.itemStyle(states, datumStyle);
         return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),

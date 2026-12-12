@@ -813,9 +813,7 @@ export class MapShapeSeries
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return styleView.itemStyle(states, colorStyle);
-        }
+        if (itemStyler == null || datumIndex == null) return styleView.itemStyle(states, colorStyle);
         return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),

@@ -142,9 +142,7 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const candidateState = this.getDataCandidacyState(datumIndex);
         const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex);
         const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null) {
-            return styleView.itemStyle(states, stageColours);
-        }
+        if (itemStyler == null) return styleView.itemStyle(states, stageColours);
         return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
