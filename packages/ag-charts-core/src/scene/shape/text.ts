@@ -87,7 +87,7 @@ export class Text<D = unknown> extends Shape<D> {
             ...super.serializeProps(),
             x: this.x,
             y: this.y,
-            text: this.text == null ? undefined : String(this.text),
+            text: this.text == null ? undefined : toPlainText(this.text),
         };
     }
 

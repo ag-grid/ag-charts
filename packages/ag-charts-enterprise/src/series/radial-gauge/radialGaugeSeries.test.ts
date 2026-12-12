@@ -9,6 +9,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    expectNonBlank,
     expectSceneTrajectory,
     getSeriesOptions,
     setupMockCanvas,
@@ -17,6 +18,7 @@ import {
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { Selection, Text } from 'ag-charts-core';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
 import { destroyChart, getSeriesGroup, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
@@ -139,6 +141,19 @@ describe('RadialGaugeSeries', () => {
         });
     });
 
+    describe('scale labels', () => {
+        it('removes scale labels closer than collision.threshold', async () => {
+            const options: AgRadialGaugeOptions = {
+                ...EXAMPLE_OPTIONS,
+                scale: { min: 0, max: 100, interval: { step: 5 }, label: { collision: { threshold: 40 } } },
+            };
+            prepareEnterpriseTestOptions(options);
+
+            chart = deproxy(AgCharts.createGauge(options));
+            await compare();
+        });
+    });
+
     describe('series labels', () => {
         it('should render two series labels', async () => {
             const options: AgRadialGaugeOptions = {
@@ -192,6 +207,125 @@ describe('RadialGaugeSeries', () => {
                 expect(value.visible ? { visible: value.visible, fontSize: value.fontSize } : undefined).toEqual(
                     expected
                 );
+            }
+        );
+    });
+
+    describe('in a small series area', () => {
+        // Bespoke: one gauge updated in place, as the mock canvas snapshots only the first chart in a test.
+        const renderWithAndWithoutLabels = async (seriesAreaSize: number) => {
+            const horizontal = (CANVAS_WIDTH - seriesAreaSize) / 2;
+            const vertical = (CANVAS_HEIGHT - seriesAreaSize) / 2;
+            const gaugeOptions = (labels: boolean) =>
+                prepareEnterpriseTestOptions<AgRadialGaugeOptions>({
+                    ...EXAMPLE_OPTIONS,
+                    padding: { top: vertical, bottom: vertical, left: horizontal, right: horizontal },
+                    scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: labels } },
+                    targets: [{ value: 70, text: 'LIMIT', label: { enabled: labels } }],
+                });
+
+            const gauge = AgCharts.createGauge(gaugeOptions(false));
+            chart = gauge;
+            await waitForChartStability(gauge);
+            const withoutLabels = ctx.snapshot();
+            expectNonBlank(withoutLabels);
+
+            await gauge.update(gaugeOptions(true));
+            await waitForChartStability(gauge);
+            return { withLabels: ctx.snapshot(), withoutLabels };
+        };
+
+        it('keeps the scale and target labels where they leave the arc most of its room', async () => {
+            const { withLabels, withoutLabels } = await renderWithAndWithoutLabels(360);
+            expect(withLabels).not.toMatchImage(withoutLabels, { writeDiff: false });
+        });
+
+        it('drops the scale and target labels and draws the full arc where they would crowd it out', async () => {
+            const { withLabels, withoutLabels } = await renderWithAndWithoutLabels(80);
+            expect(withLabels).toMatchImage(withoutLabels);
+        });
+    });
+
+    describe('at chart sizes around the label drop threshold', () => {
+        const GAUGES: Record<string, AgRadialGaugeOptions> = {
+            'gallery example': { ...EXAMPLE_OPTIONS, targets: [{ value: 70, text: 'LIMIT' }] },
+            'default gauge': { type: 'radial-gauge', value: 0.8 },
+            'gauge without scale labels': {
+                ...EXAMPLE_OPTIONS,
+                scale: { ...EXAMPLE_OPTIONS.scale, label: { enabled: false } },
+                targets: [{ value: 70, text: 'LIMIT', placement: 'outside' }],
+            },
+        };
+        const eachSize = it.each`
+            gauge                           | width  | height | scenario            | labelled
+            ${'gallery example'}            | ${400} | ${400} | ${'normal'}         | ${true}
+            ${'gallery example'}            | ${170} | ${170} | ${'labels kept'}    | ${true}
+            ${'gallery example'}            | ${160} | ${160} | ${'labels dropped'} | ${false}
+            ${'gallery example'}            | ${100} | ${100} | ${'very small'}     | ${false}
+            ${'gallery example'}            | ${400} | ${100} | ${'wide and short'} | ${false}
+            ${'default gauge'}              | ${400} | ${400} | ${'normal'}         | ${true}
+            ${'default gauge'}              | ${160} | ${160} | ${'labels kept'}    | ${true}
+            ${'default gauge'}              | ${150} | ${150} | ${'labels dropped'} | ${false}
+            ${'gauge without scale labels'} | ${170} | ${170} | ${'label kept'}     | ${false}
+            ${'gauge without scale labels'} | ${160} | ${160} | ${'label dropped'}  | ${false}
+            ${'gauge without scale labels'} | ${100} | ${100} | ${'very small'}     | ${false}
+        `;
+
+        // Bespoke: no shared factory creates gauges, and preparation would reset the size.
+        const createSizedGauge = async (gaugeOptions: AgRadialGaugeOptions, width: number, height: number) => {
+            const options = {
+                ...prepareEnterpriseTestOptions<AgRadialGaugeOptions>({ ...gaugeOptions }),
+                width,
+                height,
+            };
+            const created = deproxy(AgCharts.createGauge(options));
+            await waitForChartStability(created);
+            return created;
+        };
+
+        const scaleArcRadius = (c: ChartOrProxy<any>) => {
+            const radii = [...createSceneGeometrySampler(c)()]
+                .filter(([key]) => key.startsWith('series[0]/sector[scale-'))
+                .map(([, sample]) => sample.outerRadius);
+            expect(radii.length).toBeGreaterThan(0);
+            return Math.max(...radii);
+        };
+
+        eachSize('renders the $gauge at $width x $height ($scenario)', async ({ gauge, width, height }) => {
+            chart = await createSizedGauge(GAUGES[gauge], width, height);
+            await compareImageSnapshot(chart, { ...ctx, bbox: { x: 0, y: 0, width, height } });
+        });
+
+        eachSize(
+            'gives the $gauge arc at least half its unlabelled radius, without colliding scale labels or clipped target labels, at $width x $height',
+            async ({ gauge, width, height, labelled }) => {
+                const options = GAUGES[gauge];
+                chart = await createSizedGauge(options, width, height);
+                const labels = Selection.selectByClass(getSeriesGroup(chart, 'tickGroup'), Text)
+                    .filter((node) => node.visible)
+                    .map((node) => node.getBBox());
+                const targetLabels = Selection.selectByClass(getSeriesGroup(chart, 'itemTargetLabelGroup'), Text)
+                    .filter((node) => node.visible)
+                    .map((node) => node.getBBox());
+                const radius = scaleArcRadius(chart);
+                chart = destroyChart(chart);
+
+                const unlabelled = { ...options, scale: { ...options.scale, label: { enabled: false } } };
+                chart = await createSizedGauge(unlabelled, width, height);
+                const unlabelledRadius = scaleArcRadius(chart);
+
+                expect(labels.length > 0).toBe(labelled);
+                expect(radius).toBeGreaterThanOrEqual(unlabelledRadius / 2);
+                // Boxes round a curve clip at the corners; a quarter of a box shared means the text itself collides.
+                const area = (box?: { width: number; height: number }) => (box ? box.width * box.height : 0);
+                const overlaps = labels.flatMap((a, i) =>
+                    labels.slice(i + 1).filter((b) => area(a.intersection(b)) > area(a) / 4)
+                );
+                expect(overlaps).toEqual([]);
+                const clipped = targetLabels.filter(
+                    (box) => box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height
+                );
+                expect(clipped).toEqual([]);
             }
         );
     });
@@ -278,7 +412,7 @@ describe('RadialGaugeSeries', () => {
                 height: 400,
                 animation: { enabled: false },
             };
-            const created = deproxy(AgCharts.createGauge(options));
+            const created = AgCharts.createGauge(options);
             await waitForChartStability(created);
             return created;
         };

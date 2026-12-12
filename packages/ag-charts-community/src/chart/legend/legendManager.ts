@@ -5,8 +5,7 @@ import type { AgInitialStateLegendOptions as DefectAgInitialStateLegendOptions }
 import type { ChartState } from '../chartState';
 import type { CategoryLegendDatum } from './legendDatum';
 
-// FIXME: AG-16068 locally patch API AgInitialStateLegendOptions, but force compilation error if&when
-// AgInitialStateLegendOptions is publicly patched.
+// Widens `itemId` locally; this stops compiling once the public type is widened too.
 type AgInitialStateLegendOptions =
     AreExact<DefectAgInitialStateLegendOptions['itemId'], string | undefined> extends false
         ? never

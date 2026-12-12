@@ -4,7 +4,7 @@ import { _Theme } from 'ag-charts-community';
 
 import { PUBLIC_PARAM_NAMES, getPalette } from './chartsTheme';
 import { CHARTS_FONT_FAMILY_OPTIONS } from './fonts';
-import { PRESETS } from './presets';
+import { PRESETS, findPreset } from './presets';
 
 /**
  * The presets are hand-authored, and nothing checks them at runtime: a mistyped
@@ -25,6 +25,24 @@ describe('charts theme builder presets', () => {
         expect(PRESETS[1]).toMatchObject({ baseTheme: 'ag-default-dark', params: {} });
         expect(PRESETS[0].palette).toEqual(getPalette('ag-default'));
         expect(PRESETS[1].palette).toEqual(getPalette('ag-default-dark'));
+    });
+
+    it('offers the accessible themes untouched, patterns on, and nothing else with patterns', () => {
+        for (const [id, baseTheme] of [
+            ['accessible-light', 'ag-opal'],
+            ['accessible-dark', 'ag-opal-dark'],
+        ] as const) {
+            expect(findPreset(id)).toMatchObject({
+                baseTheme,
+                params: {},
+                palette: getPalette(baseTheme),
+                patternFills: true,
+            });
+        }
+        expect(PRESETS.filter(({ patternFills }) => patternFills).map(({ id }) => id)).toEqual([
+            'accessible-light',
+            'accessible-dark',
+        ]);
     });
 
     it('spans default to spacious, square to rounded, and borders on and off', () => {
@@ -92,9 +110,10 @@ describe('charts theme builder presets', () => {
 
     it('proposes a look, not only a palette', () => {
         // The stock themes differed from one another by palette alone, which is
-        // what made the row read as one theme repeated. Default and Midnight are
-        // the deliberate exceptions - they are the untouched base themes.
-        for (const preset of PRESETS.filter(({ id }) => id !== 'default' && id !== 'midnight')) {
+        // what made the row read as one theme repeated. Default, Midnight and the
+        // accessible pair are the deliberate exceptions - the untouched base themes.
+        const stockPresets = new Set(['default', 'midnight', 'accessible-light', 'accessible-dark']);
+        for (const preset of PRESETS.filter(({ id }) => !stockPresets.has(id))) {
             expect(Object.keys(preset.params), preset.id).toContain('fontFamily');
             expect(Object.keys(preset.params), preset.id).toContain('backgroundColor');
         }

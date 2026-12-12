@@ -94,14 +94,9 @@ function getAllGeneratedExamples(): A11yExample[] {
     return examples;
 }
 
-/** Whether `AG_A11Y_ALL_EXAMPLES` asks for every generated example (the `a11y-all` configuration) rather than the CI set. */
-export function isA11yAllExamples() {
-    const sweepAll = process.env.AG_A11Y_ALL_EXAMPLES;
-    return sweepAll != null && sweepAll !== '';
-}
-
 export function selectA11yExamples(): A11yExample[] {
-    if (isA11yAllExamples()) {
+    const sweepAll = process.env.AG_A11Y_ALL_EXAMPLES;
+    if (sweepAll != null && sweepAll !== '') {
         return getAllGeneratedExamples();
     }
     return POC_EXAMPLES.map(([pageName, example]) => docsExample(pageName, example));
@@ -111,7 +106,11 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 const MAX_HTML_LENGTH = 300;
 
 export async function runAxeScan(page: Page) {
-    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    // A page opts out of rules with an `<!-- axe-disable rule-a rule-b. Reason -->` comment.
+    const disabled = [...(await page.content()).matchAll(/<!-- axe-disable ([\w -]+)\./g)].flatMap((m) =>
+        m[1].split(' ')
+    );
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(disabled).analyze();
 
     const violations: CompactViolation[] = [];
     for (const violation of results.violations) {

@@ -847,7 +847,11 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
     }
 
     private invalidateUpTo(root: Group) {
-        for (let node: Node | undefined = this; node != null && node !== root; node = node.parentNode) {
+        if (this === root) return;
+
+        this.dirty = true;
+        this.fullDirty = true;
+        for (let node = this.parentNode; node != null && node !== root; node = node.parentNode) {
             if (node instanceof Group) {
                 node.dirty = true;
                 node.fullDirty = true;

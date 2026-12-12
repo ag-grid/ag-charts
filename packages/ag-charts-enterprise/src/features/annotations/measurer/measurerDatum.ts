@@ -15,17 +15,17 @@ import {
 import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annotationTypes';
 import { type StartEndDatum, createStartEndDatum } from '../datum/startEndDatum';
 
-export interface MeasurerStatisticsDatum extends FontFields, FillFields, StrokeFields {
+interface MeasurerStatisticsDatum extends FontFields, FillFields, StrokeFields {
     cornerRadius?: number;
     divider: StrokeFields;
 }
 
-export interface MeasurerDirectionDatum extends FillFields, StrokeFields {
+interface MeasurerDirectionDatum extends FillFields, StrokeFields {
     handle: HandleDatum;
     statistics: MeasurerStatisticsDatum;
 }
 
-export interface MeasurerTypeDatum extends StartEndDatum, StrokeFields, LineStyleFields {
+interface MeasurerTypeDatum extends StartEndDatum, StrokeFields, LineStyleFields {
     background: BackgroundDatum;
     statistics: MeasurerStatisticsDatum;
     text: LineTextDatum;
