@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { AgBaseChartOptions, AgCartesianAxisType, AgCartesianChartOptions } from 'ag-charts-types';
 
 import { AgCharts } from '../../api/agCharts';
+import { getAxisLabelNodes, getLabelText } from '../test/axisAccessors';
 import { applyIntervalBetween, applyIntervalOn } from '../test/axisTestCases';
 import { DOCS_EXAMPLES } from '../test/examples';
 import type { ChartOrProxy } from '../test/utils';
@@ -320,6 +321,53 @@ describe('Category Axis', () => {
                 await compare();
             }
         );
+    });
+
+    describe('on a narrow chart', () => {
+        const width = 460;
+        const height = 340;
+        const narrowCtx = setupMockCanvas({ width, height });
+
+        it('does not wrap a thinned label shorter than one drawn on a single line', async () => {
+            const regions = [
+                'North America',
+                'South America',
+                'Western Europe',
+                'Eastern Europe',
+                'Northern Africa',
+                'Southern Africa',
+                'Middle East',
+                'Central Asia',
+                'South Asia',
+                'East Asia',
+                'South-East Asia',
+                'Oceania',
+                'Caribbean',
+                'Central America',
+                'Scandinavia',
+                'Baltic States',
+                'Iberian Peninsula',
+                'British Isles',
+            ];
+            const options = prepareTestOptions<AgCartesianChartOptions>({
+                title: { text: 'rotation: 335' },
+                subtitle: { maxHeight: 60, text: 'Fixed 335° rotation, narrow enough that the labels are thinned' },
+                data: regions.map((region, i) => ({ region, sales: 20 + i })),
+                series: [{ type: 'bar', xKey: 'region', yKey: 'sales' }],
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { rotation: 335 } },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+            chart = deproxy(AgCharts.create({ ...options, width, height }));
+            await compareImageSnapshot(chart, narrowCtx);
+
+            const labels = getAxisLabelNodes(chart, 'bottom').map(getLabelText);
+            expect(labels.length).toBeLessThan(regions.length);
+            const oneLine = labels.filter((text) => !text.includes('\n'));
+            const longestOneLine = Math.max(0, ...oneLine.map((text) => text.length));
+            expect(labels.filter((text) => text.includes('\n') && text.length < longestOneLine)).toEqual([]);
+        });
     });
 
     it('should keep nice disabled after an axis options update', async () => {

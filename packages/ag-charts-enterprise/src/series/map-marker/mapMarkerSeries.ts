@@ -99,7 +99,7 @@ const MAP_MARKER_STYLE_KEYS = [
     'lineDashOffset',
 ] as const;
 
-export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
+interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
 }

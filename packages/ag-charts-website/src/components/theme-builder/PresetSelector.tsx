@@ -4,7 +4,7 @@ import { applyPreset } from '@ag-website-shared/theming/preset';
 import { useStore } from 'jotai';
 
 import { PresetPreview } from './PresetPreview';
-import { completePalette, setStoredPalette } from './paletteModel';
+import { completePalette, setStoredPalette, setStoredPatternFills } from './paletteModel';
 import { setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 import { type ChartsPreset, PRESETS, toSharedPreset } from './presets';
 
@@ -16,10 +16,11 @@ export const PresetSelector = ({ selectedId }: Props) => {
     const store = useStore();
 
     const apply = (preset: ChartsPreset) => {
-        // Neither the palette nor the base theme is part of the shared preset, so
-        // both are applied here - after applyPreset, which resets the change count.
+        // The palette, its pattern fills and the base theme are not part of the shared
+        // preset, so they are applied here - after applyPreset, which resets the change count.
         applyPreset(store, toSharedPreset(preset));
         setStoredPalette(store, completePalette(preset.palette));
+        setStoredPatternFills(store, preset.patternFills ?? false);
         setSelectedPresetId(store, preset.id);
         setImportedBaseTheme(store, undefined);
     };

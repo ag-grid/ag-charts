@@ -3,7 +3,7 @@ import type { Selection } from 'ag-charts-core';
 
 import type { GeoGeometry } from './geoGeometry';
 
-export type AnimatableMapMarkerDatum = {
+type AnimatableMapMarkerDatum = {
     scalingX: number;
     scalingY: number;
 };

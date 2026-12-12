@@ -109,7 +109,7 @@ export function scaleZoomAxisWithAnchor(
     }
 }
 
-export function scaleZoomAxisWithPoint(newState: ZoomMinMax, oldState: ZoomMinMax, origin: number) {
+function scaleZoomAxisWithPoint(newState: ZoomMinMax, oldState: ZoomMinMax, origin: number) {
     const newDelta = newState.max - newState.min;
     const oldDelta = oldState.max - oldState.min;
     const scaledOrigin = origin * (1 - (oldDelta - newDelta));

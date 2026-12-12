@@ -111,13 +111,13 @@ type Bounds = {
 };
 
 /** Bar `beside-*` placements offset a label perpendicular to the value axis, to the side of its segment. */
-export type BesideBarLabelPlacement = `beside-${'before' | 'after'}-${'start' | 'center' | 'end'}`;
+type BesideBarLabelPlacement = `beside-${'before' | 'after'}-${'start' | 'center' | 'end'}`;
 
 export type BarLabelPlacement =
     'inside-center' | 'inside-start' | 'inside-end' | 'outside-start' | 'outside-end' | BesideBarLabelPlacement;
 
 /** A label's resolved inside/outside placement, selecting which placement-style overrides apply. */
-export type ResolvedLabelPlacement = 'inside' | 'outside';
+type ResolvedLabelPlacement = 'inside' | 'outside';
 
 /** The final placement/orientation a series chose for a label, surfaced to `itemStyler` params. */
 type ResolvedPlacement = Pick<AgChartLabelStylerParams<unknown, unknown>, 'placement' | 'orientation'>;
@@ -204,7 +204,7 @@ function boundLabelFit(
 }
 
 /** Inside-marker label geometry resolved from a series' configured placements and marker shape. */
-export interface InsidePlacement {
+interface InsidePlacement {
     /** True when every placement is `inside`, so the text is fitted to the marker up front. */
     readonly insideOnly: boolean;
     /** Centres an `inside` label on the marker's inscribed rectangle; set whenever `inside` is a placement. */
@@ -266,7 +266,7 @@ type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
  * is the `placement` the styler params carry. They differ for series that surface the compass placement
  * itself (line, area, bubble) rather than a coarsened one (range-area's inside/outside band sides).
  */
-export interface CandidatePlacement {
+interface CandidatePlacement {
     readonly style: ResolvedLabelPlacement;
     readonly reported: ResolvedPlacement['placement'];
 }
@@ -371,7 +371,7 @@ export function styledBarLabelBox(
     };
 }
 
-export interface StyledBarLabelBox {
+interface StyledBarLabelBox {
     readonly size: { width: number; height: number };
     readonly font: FontOptions;
     readonly boxPadding: Required<PaddingOptions>;
@@ -380,13 +380,13 @@ export interface StyledBarLabelBox {
 }
 
 /** A bar-family label surface: the placement-styled label every bar/histogram/waterfall/funnel series holds. */
-export type BarLabelSurface<TParams = never> = NormalisedSeriesLabelOptions<TParams> & {
+type BarLabelSurface<TParams = never> = NormalisedSeriesLabelOptions<TParams> & {
     insideStyle?: NormalisedChartLabelPlacementStyleOptions;
     outsideStyle?: NormalisedChartLabelPlacementStyleOptions;
 };
 
 /** The per-series values a bar-family `getLabelData` resolves once before walking its label data. */
-export interface BarLabelDataContext {
+interface BarLabelDataContext {
     /** Per-side extent of the drawn box (padding plus border) around the glyph. */
     readonly box: Required<PaddingOptions>;
     readonly alwaysShow: boolean;
@@ -468,7 +468,7 @@ export function withOverlayLabelObstacles(
 type BakedBarLabel = NonNullable<BakedLabelSource['label']> & { readonly fittedFontSize?: number };
 
 /** The `itemStyler` geometry of one bar-label candidate; see {@link buildBarLabelCandidates}. */
-export type BarCandidateStyleResolver = (
+type BarCandidateStyleResolver = (
     nodeDatum: SeriesNodeDatum,
     placement: BarLabelPlacement,
     orientation: AgChartLabelOrientation
@@ -745,7 +745,7 @@ function isBesidePlacement(placement: BarLabelPlacement): placement is BesideBar
 }
 
 /** The value-axis end an inside/beside placement anchors against, so `spacing` reserves its gap there. */
-export function barValueAnchor(placement: BarLabelPlacement): BarValueAnchor {
+function barValueAnchor(placement: BarLabelPlacement): BarValueAnchor {
     const value = isBesidePlacement(placement) ? besideValuePlacement(placement).valuePlacement : placement;
     if (value.endsWith('-center')) return 'center';
     return value.endsWith('-start') ? 'start' : 'end';
@@ -945,7 +945,7 @@ interface BarCandidateSpec {
  * What distinguishes one candidate within its label's {@link BarCandidateSpec}: enough to rebuild its
  * box under whatever style the `itemStyler` resolves at this placement and orientation.
  */
-export interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
+interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     readonly spec: BarCandidateSpec;
     readonly placement: BarLabelPlacement;
     readonly reportedPlacement: TPlacement;

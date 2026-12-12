@@ -89,6 +89,8 @@ class TreemapNode extends HierarchyNode<TreemapNode> {
     groupTitle: { width: number; height: number; title: GroupTitle | undefined } | undefined = undefined;
 }
 
+type TreemapNodeRef = Pick<TreemapNode, 'path' | 'datumIndex' | 'depth'>;
+
 interface GroupTitle {
     text: string;
     fontSize: number;
@@ -664,7 +666,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     private getGlowState(
         slot: number,
-        node: Pick<TreemapNode, 'path' | 'datumIndex' | 'depth'>,
+        node: TreemapNodeRef,
         isHighlight: boolean,
         highlightedNode: TreemapNode | undefined
     ) {
@@ -709,7 +711,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     /** The glow a node casts without an item styler, from the same slot and state as {@link getNodeGlow}. */
     private getNodeStylerGlow(
-        node: Pick<TreemapNode, 'path' | 'datumIndex' | 'depth'>,
+        node: TreemapNodeRef,
         isLeaf: boolean,
         isHighlight: boolean,
         highlightedNode: TreemapNode | undefined
@@ -1303,7 +1305,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     private getGroupHighlightState(
         isHighlight: boolean,
         highlightedNode: TreemapNode | undefined,
-        nodeDatum: Pick<TreemapNode, 'path' | 'datumIndex' | 'depth'> & Partial<Pick<TreemapNode, 'children'>>
+        nodeDatum: TreemapNodeRef & Partial<Pick<TreemapNode, 'children'>>
     ): HierarchyHighlightState {
         const nodeIndex = nodeDatum.path;
         const highlightedIndex = highlightedNode?.path;

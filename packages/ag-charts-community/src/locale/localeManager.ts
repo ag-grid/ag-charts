@@ -25,7 +25,6 @@ export class LocaleManager {
     }
 
     setLocaleTextFormatter(getLocaleText: Formatter<MessageFormatterParams> | undefined) {
-        this.getLocaleText = getLocaleText;
         if (this.getLocaleText !== getLocaleText) {
             this.getLocaleText = getLocaleText;
             this.eventsHub.emit('locale:change', null);
