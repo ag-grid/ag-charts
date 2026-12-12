@@ -80,7 +80,7 @@ export interface PlacedLabelContext extends LabelMeasureContext {
 }
 
 /** A marker-anchored placed label's series-constant geometry, plus whether it is drawn at all. */
-export type MarkerLabelContext = PlacedLabelContext & { readonly labelsEnabled: boolean };
+type MarkerLabelContext = PlacedLabelContext & { readonly labelsEnabled: boolean };
 
 const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelsEnabled: false,

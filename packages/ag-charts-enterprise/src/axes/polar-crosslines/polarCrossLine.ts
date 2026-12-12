@@ -30,7 +30,7 @@ import type { BBox, ExtendedPath2D, Node, Point } from 'ag-charts-core';
 import { drawPolygonRing } from '../polygonRing';
 
 /** Polar axes reserve no padding, so `overflow: 'pad-chart'` leaves the label at its configured position. */
-export type PolarCrossLineLabelOptions = NormalisedAxisCrossLineLabelOptions;
+type PolarCrossLineLabelOptions = NormalisedAxisCrossLineLabelOptions;
 
 /** Circumradius per unit apothem of a regular `sides`-gon: moving its edges out by `d` grows its radius by `d` times this. */
 function polygonRadiusRatio(sides: number): number {

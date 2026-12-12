@@ -33,7 +33,7 @@ import type {
 import { type QuadtreeCompatibleNode, addHitTestersToQuadtree, findQuadtreeMatch } from './quadtreeUtil';
 
 /** Layout keys the bar family reads off its options; a series without `direction` overrides `isVertical()`. */
-export interface AbstractBarSeriesLayoutOptions {
+interface AbstractBarSeriesLayoutOptions {
     type: string;
     direction?: Direction;
     width?: number;

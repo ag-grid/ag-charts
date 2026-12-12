@@ -256,4 +256,138 @@ describe('convertFunctionalTemplate', () => {
             expect(converted).toBe('<my-button disabled={true}></my-button>');
         });
     });
+
+    describe('selected options', () => {
+        it('moves the selected option value to the select as defaultValue', () => {
+            const converted = convertFunctionalTemplate(
+                '<select onchange="set(this.value)">\n    <option value="0">0ms</option>\n    <option value="300" selected>300ms</option>\n</select>'
+            );
+
+            expect(converted).toBe(
+                '<select onChange={(event) => set(event.currentTarget.value)} defaultValue="300">\n    <option value="0">0ms</option>\n    <option value="300">300ms</option>\n</select>'
+            );
+        });
+
+        it('leaves a select without a selected option unchanged', () => {
+            const template = '<select>\n    <option value="a">A</option>\n    <option value="b">B</option>\n</select>';
+
+            expect(convertFunctionalTemplate(template)).toBe(template);
+        });
+
+        it('converts the serialised empty attribute form', () => {
+            const converted = convertFunctionalTemplate(
+                '<select><option value="a">A</option><option value="b" selected="">B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="b"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('converts selected in any attribute position', () => {
+            const converted = convertFunctionalTemplate(
+                '<select><option selected class="x" value="a">A</option><option value="b">B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="a"><option className="x" value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('gives each select its own selected option', () => {
+            const converted = convertFunctionalTemplate(
+                '<select id="one"><option value="a">A</option><option value="b" selected>B</option></select>' +
+                    '<select id="two"><option value="c">C</option></select>' +
+                    '<select id="three"><option value="d" selected>D</option><option value="e">E</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select id="one" defaultValue="b"><option value="a">A</option><option value="b">B</option></select>' +
+                    '<select id="two"><option value="c">C</option></select>' +
+                    '<select id="three" defaultValue="d"><option value="d">D</option><option value="e">E</option></select>'
+            );
+        });
+
+        it('keeps the quoting of a value containing quotes or spaces', () => {
+            const converted = convertFunctionalTemplate(
+                `<select><option value='say "hi" twice' selected>Hi</option><option value="it's here">Here</option></select>`
+            );
+
+            expect(converted).toBe(
+                `<select defaultValue='say "hi" twice'><option value='say "hi" twice'>Hi</option><option value="it's here">Here</option></select>`
+            );
+        });
+
+        it('quotes an unquoted value', () => {
+            const converted = convertFunctionalTemplate('<select><option value=b selected>B</option></select>');
+
+            expect(converted).toBe('<select defaultValue="b"><option value=b>B</option></select>');
+        });
+
+        it('uses the text of an option without a value, as the browser does', () => {
+            const converted = convertFunctionalTemplate(
+                '<select>\n    <option>Left</option>\n    <option selected>\n        Top  Right\n    </option>\n</select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="Top Right">\n    <option>Left</option>\n    <option>\n        Top  Right\n    </option>\n</select>'
+            );
+        });
+
+        it('quotes option text so that it stays one JSX attribute', () => {
+            const converted = convertFunctionalTemplate(
+                `<select><option selected>The "best" one</option></select><select><option selected>"Both" it's</option></select>`
+            );
+
+            expect(converted).toBe(
+                `<select defaultValue='The "best" one'><option>The "best" one</option></select><select defaultValue={"\\"Both\\" it's"}><option>"Both" it's</option></select>`
+            );
+        });
+
+        it('uses the last selected option, as the browser does for a single select', () => {
+            const converted = convertFunctionalTemplate(
+                '<select><option value="a" selected>A</option><option value="b" selected>B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="b"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('converts tags with a > inside a quoted attribute value', () => {
+            const converted = convertFunctionalTemplate(
+                `<select onchange="setLimit(this.value > 10)" data-x='a>b'><option value="5">5</option><option title="x > y" value="20" selected>20</option></select>`
+            );
+
+            expect(converted).toBe(
+                `<select onChange={(event) => setLimit(event.currentTarget.value > 10)} data-x='a>b' defaultValue="20"><option value="5">5</option><option title="x > y" value="20">20</option></select>`
+            );
+        });
+
+        it('does not mistake value inside another attribute value of the select', () => {
+            const converted = convertFunctionalTemplate(
+                '<select title="pick a value=1"><option value="a">A</option><option value="b" selected>B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select title="pick a value=1" defaultValue="b"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('keeps the value a select already sets and still drops selected from its options', () => {
+            const converted = convertFunctionalTemplate(
+                '<select defaultValue="a"><option value="a">A</option><option value="b" selected>B</option></select>'
+            );
+
+            expect(converted).toBe(
+                '<select defaultValue="a"><option value="a">A</option><option value="b">B</option></select>'
+            );
+        });
+
+        it('does not mistake selected inside another attribute value', () => {
+            const template = '<select><option value="a" title="not selected" data-selected="1">A</option></select>';
+
+            expect(convertFunctionalTemplate(template)).toBe(template);
+        });
+    });
 });

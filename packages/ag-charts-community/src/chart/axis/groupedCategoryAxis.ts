@@ -54,7 +54,7 @@ import {
 } from './generateTicksUtils';
 import { type GroupedCategoryKey, type TreeLayout, treeLayout } from './tree';
 
-export const MIN_CATEGORY_SPACING = 5;
+const MIN_CATEGORY_SPACING = 5;
 
 type TreeNode = TreeLayout['nodes'][number];
 

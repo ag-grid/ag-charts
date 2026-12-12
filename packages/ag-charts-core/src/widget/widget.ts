@@ -122,12 +122,7 @@ export abstract class Widget<
     }
 
     getCanvasOrigin(): CanvasOrigin | undefined {
-        let widget: Widget | undefined = this;
-        while (widget != null) {
-            if (widget.canvasOrigin != null) return widget.canvasOrigin;
-            widget = widget.parent;
-        }
-        return undefined;
+        return this.canvasOrigin ?? this.parent?.getCanvasOrigin();
     }
 
     getBoundingClientRect(): DOMRect {
@@ -195,11 +190,10 @@ export abstract class Widget<
         setElementStyle(this.elem, 'cursor', cursor);
     }
 
-    setTextContent(textContent: string | undefined) {
-        const text = textContent ?? '';
+    setTextContent(textContent = '') {
         // Writing `textContent` also replaces child elements, so only text-only content can skip the write.
-        if (this.elem.childElementCount === 0 && this.elem.textContent === text) return;
-        this.elem.textContent = text;
+        if (this.elem.childElementCount === 0 && this.elem.textContent === textContent) return;
+        this.elem.textContent = textContent;
     }
 
     getTextContent(): string {

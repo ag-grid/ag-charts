@@ -25,7 +25,7 @@ export type ScrollbarLayoutMap = Partial<Record<AxisID, ScrollbarLayout>>;
 /** The width reserved between the axes at each position and the series area. */
 export type SeriesInsetMap = Partial<Record<AgCartesianAxisPosition, number>>;
 
-export interface LayoutState {
+interface LayoutState {
     axes?: Record<string, AxisLayout>;
     clipSeries?: boolean;
     series: { rect: BBox; paddedRect: BBox; visible: boolean };

@@ -281,6 +281,14 @@ export interface AgAxisLabelCollisionOptions {
     alwaysShow?: boolean;
 }
 
+/** Configuration controlling when neighbouring labels collide, and whether colliding labels are removed. */
+export interface AgTickLabelCollisionOptions {
+    /** The gap in pixels below which neighbouring labels are treated as colliding. */
+    threshold?: PixelSize;
+    /** Set to `true` to keep every label, even when labels collide. When `false`, colliding labels are removed. */
+    alwaysShow?: boolean;
+}
+
 export interface AgBaseAxisLabelOptions<TContext = ContextDefault> extends AgBaseAxisLabelStyleOptions {
     /** Set to `false` to hide the axis labels. */
     enabled?: boolean;

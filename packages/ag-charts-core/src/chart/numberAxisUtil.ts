@@ -1,4 +1,4 @@
-import type { AgNumericValue, FormatterParams } from 'ag-charts-types';
+import type { AgFormatterParams, AgNumericValue } from 'ag-charts-types';
 
 import { normalisedExtentWithMetadata } from '../data/extent';
 import type { DomainWithMetadata } from '../types/scales';
@@ -38,10 +38,10 @@ export function numberAxisVisibleDomain(domain: AgNumericValue[], [r0, r1]: [num
 
 export function numberAxisDatumFormatParams(
     value: any,
-    params: Omit<FormatterParams<any>, 'type' | 'value'>,
+    params: Omit<AgFormatterParams<any>, 'type' | 'value'>,
     visibleDomain: [number, number],
     fractionDigits: number | undefined
-): FormatterParams<any> {
+): AgFormatterParams<any> {
     const { datum, seriesId, legendItemName, key, source, property, domain, boundSeries } = params;
     return {
         type: 'number',
