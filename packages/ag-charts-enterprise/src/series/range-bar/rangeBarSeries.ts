@@ -1304,25 +1304,17 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         const { options, dataModel, processedData, styleView } = this;
         const { itemStyler } = options;
 
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(this.getDatumId({ xValue }), isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
+            states
         );
     }
 
@@ -1330,18 +1322,11 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<Required<NormalisedRangeBarSeriesStyle> & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<Required<NormalisedRangeBarSeriesStyle> & { opacity: number }>({
             styleKeys: RANGE_BAR_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

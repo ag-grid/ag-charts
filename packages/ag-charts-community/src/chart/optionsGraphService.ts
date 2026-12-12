@@ -110,11 +110,13 @@ export class OptionsGraphService {
             const noProxies = { ...resolveOptions, proxyPaths: undefined };
             const resolvedCasts = resolve(this.logger, path, casts, noProxies);
             const merged = { ...resolvedRest, ...resolvedCasts } as Resolved<Partial<T>>;
-            return restoreItemCasts(partialOptions, merged);
+            return restoreItemCasts(partialOptions, merged, false);
         }
 
         const resolved = resolve(this.logger, path, partialOptions, resolveOptions);
-        return resolved == null ? resolved : restoreItemCasts(partialOptions, resolved);
+        return resolved == null
+            ? resolved
+            : restoreItemCasts(partialOptions, resolved, resolveOptions?.shared === true);
     }
 }
 
@@ -136,13 +138,22 @@ export function getItemCastBase(restored: object): PlainObject | undefined {
  * Keeps only the fields that an item styler set in its `shadow` and `glow`, so that the highlight state's get to supply
  * the rest; the resolved cast stays on as {@link getItemCastBase}, the bottom layer.
  */
-function restoreItemCasts<T extends PlainObject>(partial: T, resolved: Resolved<Partial<T>>): Resolved<Partial<T>> {
-    // `resolved` is the caller's own top level object (the graph builds it afresh, and its partial cache copies on
-    // both read and write), so the restored casts are assigned onto it without another copy.
-    const target = resolved as PlainObject;
+function restoreItemCasts<T extends PlainObject>(
+    partial: T,
+    resolved: Resolved<Partial<T>>,
+    shared: boolean
+): Resolved<Partial<T>> {
+    // Unless `shared`, `resolved` is the caller's own top level object (the graph builds it afresh, and its partial
+    // cache copies on both read and write), so the restored casts are assigned onto it without another copy.
+    let target = resolved as PlainObject;
+    let owned = !shared;
     for (const key of ITEM_CAST_KEYS) {
         const given = (partial as PlainObject)[key];
         const filled = target[key];
+        if (given === null || (isPlainObject(given) && isPlainObject(filled))) {
+            if (!owned) target = { ...target };
+            owned = true;
+        }
         if (given === null) {
             // Validation sets a cast it dropped as invalid to `null`. The resolved value under it is the series' and
             // the theme's, which the item must not take as its own, so that it casts what its state's cascade does.
@@ -162,5 +173,5 @@ function restoreItemCasts<T extends PlainObject>(partial: T, resolved: Resolved<
         }
         target[key] = own;
     }
-    return resolved;
+    return target as Resolved<Partial<T>>;
 }

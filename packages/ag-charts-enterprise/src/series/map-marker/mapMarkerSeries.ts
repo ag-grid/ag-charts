@@ -983,30 +983,13 @@ export class MapMarkerSeries
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            datumStyle
-        );
-        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) return styleView.itemStyle(states, datumStyle);
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+            (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
+            states,
             datumStyle
         );
     }
@@ -1033,17 +1016,9 @@ export class MapMarkerSeries
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<MapMarkerStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<MapMarkerStyle>({
             styleKeys: MAP_MARKER_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

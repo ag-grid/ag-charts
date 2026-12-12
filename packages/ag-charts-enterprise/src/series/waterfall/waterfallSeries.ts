@@ -1036,15 +1036,15 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         const styleView = this.styleViews[itemType === 'subtotal' ? 'total' : itemType];
         const { itemStyler } = this.getItemConfig(itemType);
         const datumIndex = nodeDatum?.datumIndex;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (itemStyler == null || nodeDatum == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
-            () =>
+            (layered) =>
                 this.makeItemStylerParams(
                     itemType,
                     nodeDatum.datumIndex,
@@ -1053,16 +1053,8 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                     nodeDatum.totalValue,
                     isHighlight,
                     layered
-                )
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+                ),
+            states
         );
     }
 
@@ -1073,20 +1065,10 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     };
 
     private createStyleView(itemType: 'positive' | 'negative' | 'total') {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<WaterfallStateStyle & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get styleOptions() {
-                return series.options.item[itemType];
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType];
-            },
+        return this.createSeriesStyleView<WaterfallStateStyle & { opacity: number }>({
+            path: ['item', itemType],
             styleKeys: WATERFALL_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

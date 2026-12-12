@@ -452,7 +452,8 @@ export class SunburstSeries extends HierarchySeries<
         const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
         const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
         const datumStyle = this.datumStyle(nodeDatum);
-        const layered = styleView.layer(highlightState, selectionState, candidateState, undefined, datumStyle);
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(states, datumStyle);
         if (itemStyler == null) return layered;
 
         const item = styleView.itemOverrides(
@@ -467,7 +468,7 @@ export class SunburstSeries extends HierarchySeries<
                     this.getNodeStylerGlow(highlightState)
                 )
         );
-        return styleView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
+        return styleView.layerItem(item, layered, states, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its root's palette colours. */
@@ -490,18 +491,11 @@ export class SunburstSeries extends HierarchySeries<
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<ItemStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<ItemStyle>({
             styleKeys: ITEM_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             highlightStyle: (state) =>
                 series.getHierarchyHighlightStyles(SUNBURST_SLOT, state, series.options.highlight),
-            series,
         });
     }
 

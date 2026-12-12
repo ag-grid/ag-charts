@@ -895,30 +895,13 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex ?? 0);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            stageColours
-        );
-        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) return styleView.itemStyle(states, stageColours);
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+            (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
+            states,
             stageColours
         );
     }
@@ -927,17 +910,9 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
     private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<PyramidStageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<PyramidStageStyle>({
             styleKeys: STAGE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

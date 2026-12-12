@@ -976,17 +976,9 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<HeatmapCellStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<HeatmapCellStyle>({
             styleKeys: HEATMAP_STYLE_KEYS,
             styleDefaults: { fillOpacity: 1, opacity: 1 },
-            series,
         });
     }
 

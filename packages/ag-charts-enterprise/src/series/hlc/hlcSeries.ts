@@ -989,7 +989,8 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             return HIDDEN_MARKER_STYLE;
         }
         const markerView = series.markerViews[itemType];
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const marker = series.itemMarkers[itemType];
         const result = series.cachedCallWithContext(marker.itemStyler!, {
             seriesId: series.id,
@@ -1004,7 +1005,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states);
     };
 
     protected override updateDatumStyles({
@@ -1224,22 +1225,13 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
 
     private createMarkerView(itemType: AgHlcSeriesItemType) {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.item[itemType].marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
             stylerPath: ['item', itemType, 'marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.itemMarkerStyle(itemType, highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

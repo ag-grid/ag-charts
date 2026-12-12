@@ -944,30 +944,13 @@ export class MapShapeSeries
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            colorStyle
-        );
-        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) return styleView.itemStyle(states, colorStyle);
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+            (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
+            states,
             colorStyle
         );
     }
@@ -988,17 +971,9 @@ export class MapShapeSeries
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<MapShapeStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<MapShapeStyle>({
             styleKeys: MAP_SHAPE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

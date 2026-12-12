@@ -486,7 +486,8 @@ export abstract class RadarSeries<
         }
         const { markerView } = series;
         const { marker } = ctx;
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const result = series.cachedCallWithContext(marker.itemStyler!, {
             ...layered,
             fill: series.filterItemStylerFillParams(layered.fill),
@@ -498,15 +499,7 @@ export abstract class RadarSeries<
             candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
             datum: datum.datum,
         });
-        return markerView.styleItem(
-            markerView.itemResult(result),
-            layered,
-            datum.datumIndex,
-            ctx.isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
-        );
+        return markerView.layerItem(markerView.itemResult(result), layered, states);
     };
 
     protected updateDatumStyles(
@@ -1016,22 +1009,13 @@ export abstract class RadarSeries<
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['marker'],
             stylerPath: ['marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.markerStyle(highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

@@ -137,19 +137,9 @@ export class ChordSeries extends FlowProportionSeries<
     private readonly linkStyleView = this.createPartStyleView('link', [...FLOW_PART_STYLE_KEYS, 'tension']);
 
     private createPartStyleView(part: FlowPart, styleKeys: ReadonlyArray<keyof ChordPartStyle>) {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<ChordPartStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, part];
-            },
-            get styleOptions() {
-                return series.options[part];
-            },
+        return this.createSeriesStyleView<ChordPartStyle>({
+            path: [part],
             styleKeys,
-            series,
         });
     }
 
@@ -174,15 +164,8 @@ export class ChordSeries extends FlowProportionSeries<
             fill: partOptions.fill ?? fills[nodeOffset % fills.length],
             stroke: partOptions.stroke ?? strokes[nodeOffset % strokes.length],
         };
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            palette
-        );
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = view.itemLayered(states, palette);
         let style = getShapeStyle(view.finish(layered), fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
 
         const { itemStyler } = partOptions;
@@ -194,16 +177,7 @@ export class ChordSeries extends FlowProportionSeries<
             );
             if (item != null) {
                 style = getShapeStyle(
-                    view.styleItem(
-                        item,
-                        layered,
-                        datumIndex,
-                        isHighlight,
-                        highlightState,
-                        selectionState,
-                        candidateState,
-                        palette
-                    ),
+                    view.layerItem(item, layered, states, palette),
                     fillGradientDefaults,
                     fillPatternDefaults,
                     fillImageDefaults

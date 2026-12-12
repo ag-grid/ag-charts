@@ -97,6 +97,8 @@ export interface OptionsGraphAccessorResolvePartialOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;
+    /** The caller only reads the result, so a cached one is returned without a copy. */
+    shared?: boolean;
 }
 
 export const createOptionsGraphMemoised = simpleMemorize(createOptionsGraph);
@@ -610,11 +612,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         logger: Logger | undefined,
         path: Array<string>,
         partialOptions?: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        },
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions,
         cssColors?: CssColorResolver
     ): Resolved<Partial<T>> | undefined {
         if (!partialOptions) return;
@@ -1683,11 +1681,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     private resolvePartialInternal<T extends PlainObject>(
         path: Array<string>,
         partialOptions: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        }
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
     ): Resolved<Partial<T>> | undefined {
         // If the graph has been cleared, do not attempt to resolve. This will occur when no `styler` options are provided.
         if (!this.root) return;
@@ -1703,7 +1697,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         this.cachedPartials.invalidateIfStale(this.resolved);
 
         const cacheKey = this.cachedPartials.keyFor(path, partialOptions, resolveOptions);
-        const cached = cacheKey == null ? undefined : this.cachedPartials.read(cacheKey);
+        const cached =
+            cacheKey == null ? undefined : this.cachedPartials.read(cacheKey, resolveOptions?.shared === true);
         if (cached) return cached.value as Resolved<Partial<T>> | undefined;
 
         const resolved = this.resolvePartialUncached(path, partialOptions, resolveOptions);

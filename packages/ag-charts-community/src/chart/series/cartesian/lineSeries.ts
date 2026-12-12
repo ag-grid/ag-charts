@@ -987,7 +987,8 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             return HIDDEN_MARKER_STYLE;
         }
         const { markerView } = series;
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const markerStyle = stylerStyle.marker;
         const xValue = ctx.xColumn[datumIndex];
         const yValue = ctx.yColumn[datumIndex];
@@ -1008,7 +1009,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states);
     };
 
     /** How each marker is styled per state, without an itemStyler. */
@@ -1561,22 +1562,13 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['marker'],
             stylerPath: ['marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getStyle(highlightState, dependents).marker,
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

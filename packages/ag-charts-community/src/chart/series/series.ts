@@ -55,6 +55,7 @@ import {
     compareZIndex,
     createId,
     datumKeyName,
+    getPath,
     glowToShadow,
     hoverGlowPartKey,
     isGradientFill,
@@ -107,7 +108,7 @@ import { type FormatterCache, type LabelFormatSource, LabelValueFormatter } from
 import type { ChartLegendDatum, ChartLegendType } from '../legend/legendDatum';
 import type { Marker } from '../marker/marker';
 import { markerStrokePickInflation } from '../marker/marker';
-import { getItemCastBase } from '../optionsGraphService';
+import { type MarkerStyleViewSource, getItemCastBase } from '../optionsGraphService';
 import type { TooltipContent, TooltipStructuredContent } from '../tooltip/tooltip';
 import { getItemId } from './pickManager';
 import type {
@@ -145,7 +146,7 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
-import type { StyleView } from './styleView';
+import { type ItemStates, type StyleView, type StyleViewOptions, type StyleViewSource, itemStates } from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -263,6 +264,19 @@ export interface MarkerStylePassOptions<TSeries, TCtx, TDatum extends { style?: 
     readonly compute: MarkerStyleCompute<TSeries, TCtx, TDatum, TCache>;
     readonly apply: MarkerStyleApply<TSeries, TCtx, TDatum, TCache>;
 }
+
+/** The options of a {@link StyleViewSource} that a series supplies itself; see {@link Series.createSeriesStyleView}. */
+type SeriesSuppliedSourceKey = 'options' | 'optionsPath' | 'styleOptions' | 'series';
+
+/** A {@link StyleViewSource} without what the series supplies, styling the part of the series options at `path`. */
+export type SeriesStyleViewSpec<TSource extends object> = Omit<TSource, SeriesSuppliedSourceKey> & {
+    /** Where the styled part sits under the series options; the series options themselves where unset. */
+    readonly path?: ReadonlyArray<string>;
+    /** The options holding `highlight`, `selection` and `styler`; the series options where unset. */
+    readonly options?: StyleViewOptions;
+    /** The options the style keys read; the options at `path` where unset. */
+    readonly styleOptions?: PlainObject;
+};
 
 /** Option keys of a series; the bare `object` stands for unknown options and admits any key. */
 type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
@@ -1043,6 +1057,39 @@ export abstract class Series<
     public getDataCandidacyState(datumIndex: DatumIndex | undefined): SelectionState | undefined {
         if (this.resolvingAtRest) return undefined;
         return this.ctx.dataSelectionService?.getDataCandidateState(this, datumIndex);
+    }
+
+    /** The shared states a style view styles an item in. */
+    public itemStates(
+        highlightState: number,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): ItemStates {
+        return itemStates(highlightState, selectionState, candidateState);
+    }
+
+    /**
+     * As {@link itemStates}, looking up the states of a caller that does not know them all. Without a `datumIndex` the
+     * style is outside the series' items, so the series `styler` does not apply.
+     */
+    public lookUpItemStates(
+        datumIndex: DatumIndex | undefined,
+        isHighlight: boolean,
+        highlightState?: number,
+        selectionState?: SelectionState,
+        candidateState?: SelectionState
+    ): ItemStates {
+        if (datumIndex !== undefined && highlightState !== undefined) {
+            return itemStates(highlightState, selectionState, candidateState);
+        }
+        highlightState ??= this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        selectionState ??= this.getDataSelectionState(datumIndex);
+        candidateState ??= this.getDataCandidacyState(datumIndex);
+        return itemStates(highlightState, selectionState, candidateState, datumIndex !== undefined);
     }
 
     /**
@@ -1999,6 +2046,44 @@ export abstract class Series<
         return false;
     }
 
+    /** A view of the styles of this series, or of the part of its options at `spec.path`. */
+    createSeriesStyleView<TStyle extends PlainObject>(
+        spec: SeriesStyleViewSpec<StyleViewSource<TStyle>>
+    ): StyleView<TStyle> {
+        return this.ctx.optionsGraphService.styleView(this.styleViewSource<StyleViewSource<TStyle>>(spec));
+    }
+
+    /** A {@link createSeriesStyleView} of a marker style. */
+    createSeriesMarkerView(spec: SeriesStyleViewSpec<MarkerStyleViewSource>): StyleView<MarkerLayerStyle> {
+        return this.ctx.optionsGraphService.markerStyleView(this.styleViewSource<MarkerStyleViewSource>(spec));
+    }
+
+    private styleViewSource<TSource extends object>(spec: SeriesStyleViewSpec<TSource>): TSource {
+        const series = this;
+        const path = [...(spec.path ?? [])];
+        let pathOrder: number | undefined;
+        let optionsPath: string[] = [];
+        const supplied: { [K in SeriesSuppliedSourceKey]: PropertyDescriptor } = {
+            // Read on every state lookup, so whether the spec has its own is decided once.
+            options: { get: 'options' in spec ? () => spec.options : () => series.options },
+            styleOptions: {
+                get: () => spec.styleOptions ?? (path.length === 0 ? undefined : getPath(series.options, path)),
+            },
+            optionsPath: {
+                get: () => {
+                    if (pathOrder !== series.declarationOrder) {
+                        pathOrder = series.declarationOrder;
+                        optionsPath = ['series', `${pathOrder}`, ...path];
+                    }
+                    return optionsPath;
+                },
+            },
+            series: { value: series },
+        };
+        // The spec is the prototype, so a getter on it, such as one reading options set after construction, stays live.
+        return Object.create(spec, supplied);
+    }
+
     /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */
     protected readonly restingStyles = new RestingItemStyles<TDatum, RestingItemStyle>(
         () => (this.hasItemLabels() || this.hasLabelMarkers()) && this.hasItemStylers(),
@@ -2617,15 +2702,8 @@ export abstract class Series<
         );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            datumStyle
-        );
+        const states = itemStates(highlightState, selectionState, candidateState);
+        const layered = view.itemLayered(states, datumStyle);
         const { itemStyler } = marker;
         if (itemStyler == null) return view.finish(layered);
         const result = this.cachedCallWithContext(itemStyler, {
@@ -2640,16 +2718,7 @@ export abstract class Series<
             candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
             datum,
         });
-        return view.styleItem(
-            view.itemResult(result),
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            datumStyle
-        );
+        return view.layerItem(view.itemResult(result), layered, states, datumStyle);
     }
 
     protected applyMarkerStyle(

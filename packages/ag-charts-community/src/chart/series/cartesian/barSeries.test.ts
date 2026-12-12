@@ -8,6 +8,7 @@ import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
     AgBarSeriesStylerParams,
+    AgBarSeriesTooltipRendererParams,
     AgCartesianChartOptions,
     AgChartInstance,
     AgChartOptions,
@@ -2993,6 +2994,28 @@ describe('BarSeries', () => {
                     expect(popCalls()).toMatchSnapshot();
                 });
             });
+        });
+        test('the tooltip of a hovered bar has the styler style of its highlight state', async () => {
+            const renderer = vi.fn((_params: AgBarSeriesTooltipRendererParams<D>) => ({}));
+            chart = await createChart({
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        styler: ({ highlightState }) => ({ fill: highlightState === 'none' ? 'red' : 'blue' }),
+                        tooltip: { renderer },
+                    },
+                    { type: 'bar', xKey: 'month', yKey: 'expenses' },
+                ],
+            });
+
+            await hoverAction(133, 333)(chart);
+
+            expect(renderer).toHaveBeenCalled();
+            expect(renderer.mock.lastCall?.[0].fill).toBe('blue');
         });
     });
 

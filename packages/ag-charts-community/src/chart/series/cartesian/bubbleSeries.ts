@@ -1344,7 +1344,8 @@ export abstract class BubbleScatterSeries<
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState, datumStyle);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        return markerView.layerItem(item, layered, states, datumStyle);
     };
 
     /** The data-driven size and `fill` of `datum`, in a scratch style that sits under its state styles. */
@@ -2041,18 +2042,11 @@ export abstract class BubbleScatterSeries<
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesMarkerView({
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.getStyle(highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

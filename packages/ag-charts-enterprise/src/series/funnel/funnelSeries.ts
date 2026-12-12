@@ -141,21 +141,12 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
         const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex);
-        const layered = styleView.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            stageColours
-        );
-        if (itemStyler == null) return styleView.finish(layered);
-
-        const item = styleView.itemOverrides(
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null) return styleView.itemStyle(states, stageColours);
+        return styleView.styledItem(
             itemStyler,
             createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () => ({
+            (layered) => ({
                 seriesId,
                 datum,
                 shadow: this.getStylerShadow(options.shadow, highlightState),
@@ -164,16 +155,8 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
                 stageKey,
                 valueKey,
                 ...layered,
-            })
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+            }),
+            states,
             stageColours
         );
     }
@@ -182,17 +165,9 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<FunnelStageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<FunnelStageStyle>({
             styleKeys: STAGE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 

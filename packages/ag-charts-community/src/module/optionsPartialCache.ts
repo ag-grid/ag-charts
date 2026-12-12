@@ -60,9 +60,10 @@ export class OptionsPartialCache {
         return key.join('\u0000');
     }
 
-    read(key: string): PartialCacheEntry | undefined {
+    /** The cached entry for `key`; a `shared` read returns the cached result itself, which the caller must not modify. */
+    read(key: string, shared: boolean): PartialCacheEntry | undefined {
         const entry = this.entries.get(key);
-        if (!entry) return;
+        if (!entry || shared) return entry;
 
         return { value: entry.value && copyResult(entry.value) };
     }
