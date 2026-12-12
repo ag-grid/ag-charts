@@ -86,7 +86,7 @@ const {
     expandLabelBoxExtent,
 } = _ModuleSupport;
 
-export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
+interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
 }

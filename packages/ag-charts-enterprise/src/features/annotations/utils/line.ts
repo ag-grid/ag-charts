@@ -31,7 +31,7 @@ function hasGap(lineDash: PixelSize[]) {
     return pattern.some((length, index) => index % 2 === 1 && length > 0);
 }
 
-export interface LineStyleSource {
+interface LineStyleSource {
     lineDash?: PixelSize[] | AgLineDashName;
     strokeWidth?: number;
 }

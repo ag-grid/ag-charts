@@ -1,4 +1,4 @@
-import { Component, afterRenderEffect, input, output, signal } from '@angular/core';
+import { Component, afterRenderEffect, input, linkedSignal, output, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import type {
     ColDef,
@@ -124,6 +124,8 @@ export class ShipmentScheduleGrid {
     protected readonly getRowId = ({ data }: GetRowIdParams<TrackedShipment>) => data.shipmentId;
 
     private readonly api = signal<GridApi<TrackedShipment> | undefined>(undefined);
+    /** The selection as last reported, ahead of `selectedShipmentIds` until the parent renders it back. */
+    private readonly currentShipmentIds = linkedSignal(() => this.selectedShipmentIds());
 
     constructor() {
         // After render, as the React effect runs after the grid has taken the new row data.
@@ -144,7 +146,8 @@ export class ShipmentScheduleGrid {
         // Our own mirroring echoes back as an api change; reacting to it would loop.
         if (source.startsWith('api') || source === 'rowDataChanged' || source === 'gridInitializing') return;
         const now = new Set(api.getSelectedRows().map((row) => row.shipmentId));
-        const before = new Set(this.selectedShipmentIds());
+        const before = new Set(this.currentShipmentIds());
+        this.currentShipmentIds.set([...now]);
         this.selectionChange.emit({
             added: [...now].filter((id) => !before.has(id)),
             removed: [...before].filter((id) => !now.has(id)),
