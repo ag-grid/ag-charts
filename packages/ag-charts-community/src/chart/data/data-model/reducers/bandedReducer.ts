@@ -2,7 +2,7 @@ import { type BandLike, BandedStructure } from 'ag-charts-core';
 
 import type { BandedDomainConfig } from '../../dataDomain';
 
-export interface ReducerBand extends BandLike {
+interface ReducerBand extends BandLike {
     cachedResult: unknown;
 }
 
@@ -16,7 +16,7 @@ export interface ReducerContext {
  * Minimal reducer definition interface for BandedReducer.
  * This avoids circular dependency with dataModelTypes.ts.
  */
-export interface ReducerDefinition<T = any> {
+interface ReducerDefinition<T = any> {
     initialValue?: T;
     reducer: () => (acc: T, keys: unknown[]) => T;
     needsOverlap?: boolean;

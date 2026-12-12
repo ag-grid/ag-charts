@@ -1,10 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixture';
 import { SELECTORS, gotoExample, gotoUrl, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const BLACK = 'rgb(0, 0, 0)';
 const ORANGE = 'rgb(255, 109, 0)';
+const GREEN = 'rgb(0, 200, 83)';
 const RED = 'rgb(255, 0, 0)';
 const RED_FOCUS_SHADOW = 'rgb(255, 0, 0) 0px 0px 0px 3px';
 
@@ -51,6 +52,13 @@ const finishTransitions = (page: Page) =>
             if (animation instanceof CSSTransition) animation.finish();
         }
     });
+
+/** Draws a horizontal line from the Trend Lines menu and selects it, which shows the annotation toolbar. */
+const drawHorizontalLine = async (page: Page) => {
+    await page.getByTitle('Trend Lines').click();
+    await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
+    await page.locator(SELECTORS.seriesArea).click();
+};
 
 const zoomButtons = (page: Page) => page.locator('.ag-charts-zoom-buttons');
 
@@ -201,6 +209,58 @@ test.describe('button state theme params', () => {
         await expect(menuRow).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
         await expect(menu).toHaveScreenshot('focus-shadow-menu-row.png', { animations: 'disabled' });
     });
+
+    test('selected radio buttons of the annotation settings dialog look like the active toolbar button', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
+        await gotoExample(page, url);
+        await drawHorizontalLine(page);
+
+        // The Settings button is active while the dialog is open, so it is the reference for the active state.
+        const settings = page.getByTitle('Settings');
+        await settings.click();
+        await expect(settings).toHaveClass(ACTIVE_CLASS);
+        await finishTransitions(page);
+
+        const dialog = page.getByRole('dialog', { name: 'Annotation Settings' });
+        const group = (name: string) => dialog.getByRole('radiogroup', { name });
+        const selected = (name: string) => group(name).locator('[aria-checked=true]');
+        const look = (button: Locator) =>
+            button.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return {
+                    background: style.backgroundColor,
+                    color: style.color,
+                    borderColor: style.borderInlineStartColor,
+                    borderWidth: style.borderInlineStartWidth,
+                };
+            });
+
+        const active = await look(settings);
+        expect(active.borderColor).toBe(GREEN);
+
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+        await expect(group('Dash')).toHaveScreenshot('button-state-settings-dialog-dash.png', {
+            animations: 'disabled',
+        });
+
+        // Hovering the selected option must not swap in the hover state.
+        await selected('Dash').hover();
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+
+        await page.mouse.move(0, 0);
+        await page.getByRole('tab', { name: 'Text' }).click();
+        await expect.poll(() => look(selected('Position'))).toEqual(active);
+        await expect.poll(() => look(selected('Align'))).toEqual(active);
+        await finishTransitions(page);
+        await expect(group('Position')).toHaveScreenshot('button-state-settings-dialog-position.png', {
+            animations: 'disabled',
+        });
+        await expect(group('Align')).toHaveScreenshot('button-state-settings-dialog-align.png', {
+            animations: 'disabled',
+        });
+    });
 });
 
 test.describe('shared toolbar button state', () => {
@@ -239,9 +299,7 @@ test.describe('shared toolbar button state', () => {
             { animations: 'disabled' }
         );
 
-        await page.getByTitle('Trend Lines').click();
-        await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
-        await page.locator(SELECTORS.seriesArea).click();
+        await drawHorizontalLine(page);
 
         const lineColor = page.getByTitle('Line Color');
         const settings = page.getByTitle('Settings');

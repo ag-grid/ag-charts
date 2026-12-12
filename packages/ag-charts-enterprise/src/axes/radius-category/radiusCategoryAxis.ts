@@ -1,4 +1,4 @@
-import { type FormatterParams, _ModuleSupport } from 'ag-charts-community';
+import { type AgFormatterParams, _ModuleSupport } from 'ag-charts-community';
 import type {
     AxisID,
     BandScale,
@@ -71,7 +71,7 @@ export class RadiusCategoryAxis extends RadiusAxis<
         return { type: 'category' };
     }
 
-    override datumFormatParams(value: any, params: _ModuleSupport.FormatDatumParams): FormatterParams<any> {
+    override datumFormatParams(value: any, params: _ModuleSupport.FormatDatumParams): AgFormatterParams<any> {
         const { datum, seriesId, legendItemName, key, source, property, domain, boundSeries } = params;
         return { type: 'category', value, datum, seriesId, legendItemName, key, source, property, domain, boundSeries };
     }

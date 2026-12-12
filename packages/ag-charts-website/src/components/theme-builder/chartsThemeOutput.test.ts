@@ -101,3 +101,20 @@ describe('renderChartsThemeCode', () => {
         expect(render({ 'ag-thing': '#fff' })).toContain("'ag-thing': '#fff'");
     });
 });
+
+describe('pattern fills', () => {
+    it('leaves fills as plain colours while the switch is off', () => {
+        expect(toChartTheme({ ...selection, patternFills: false }).palette?.fills).toEqual(['#5090dc', '#ffa03a']);
+        expect(renderChartsThemeCode(selection)).not.toContain('pattern');
+    });
+
+    it('draws each series as a pattern in its stroke over its fill while the switch is on', () => {
+        const palette = toChartTheme({ ...selection, patternFills: true }).palette;
+        expect(palette?.fills).toEqual([
+            expect.objectContaining({ type: 'pattern', fill: deriveStroke('#5090dc'), backgroundFill: '#5090dc' }),
+            expect.objectContaining({ type: 'pattern', fill: '#cc6f10', backgroundFill: '#ffa03a' }),
+        ]);
+        // Still outlined, as without patterns.
+        expect(palette?.strokes).toEqual([deriveStroke('#5090dc'), '#cc6f10']);
+    });
+});

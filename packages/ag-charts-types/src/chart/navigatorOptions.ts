@@ -17,7 +17,7 @@ import type { AgRangeAreaSeriesOptions, AgRangeAreaSeriesThemeableOptions } from
 import type { AgRangeBarSeriesOptions, AgRangeBarSeriesThemeableOptions } from '../series/cartesian/rangeBarOptions';
 import type { AgScatterSeriesOptions, AgScatterSeriesThemeableOptions } from '../series/cartesian/scatterOptions';
 import type { AgWaterfallSeriesOptions, AgWaterfallSeriesThemeableOptions } from '../series/cartesian/waterfallOptions';
-import type { AgAxisLabelFormatterParams } from './axisOptions';
+import type { AgAxisLabelFormatterParams, AgTickLabelCollisionOptions } from './axisOptions';
 import type { RichFormatter } from './callbackOptions';
 import type { AgCssColorOrRef } from './themeParamsOptions';
 import type {
@@ -66,8 +66,14 @@ export interface AgNavigatorMiniChartLabelOptions<TContext = ContextDefault> {
     spacing?: PixelSize;
     /** The colour to use for the labels. A colour string, or a theme-colour reference object. */
     color?: AgCssColorOrRef;
-    /** Avoid axis label collision by automatically reducing the number of labels displayed. If set to `false`, axis labels may collide. */
+    /**
+     * Avoid axis label collision by automatically reducing the number of labels displayed. If set to `false`, axis labels may collide.
+     *
+     * @deprecated v15.1.0 Use `collision.alwaysShow` instead, with the meaning inverted.
+     */
     avoidCollisions?: boolean;
+    /** Configuration controlling when neighbouring axis labels collide, and whether colliding labels are removed. */
+    collision?: AgTickLabelCollisionOptions;
     /** Format string used when rendering labels. */
     format?: string;
     /** Function used to render axis labels. If `value` is a number, `fractionDigits` will also be provided, which indicates the number of fractional digits used in the step between intervals; for example, a tick step of `0.0005` would have `fractionDigits` set to `4`. */

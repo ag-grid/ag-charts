@@ -690,7 +690,6 @@ describe('ScatterSeries', () => {
         beforeEach(() => {
             styler = newFreezableMock<D, C, M>(
                 (params: AgScatterSeriesStylerParams<D, C>): AgScatterSeriesStylerResult | undefined => {
-                    // FIXME: there's no `params.title` value
                     if (params.seriesId === 'ScatterSeries-1') {
                         return {
                             fill: {

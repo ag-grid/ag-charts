@@ -33,7 +33,10 @@ export const GradientLegendModule: PluginModuleDefinition<AgGradientLegendOption
                 lineHeight: themeLineHeight('legendLabelLineHeight'),
                 fontFamily: { $ref: 'legendLabelFontFamily' },
                 fontWeight: { $ref: 'legendLabelFontWeight' },
-                minSpacing: 5,
+                collision: {
+                    alwaysShow: false,
+                    threshold: { $path: ['../minSpacing', 5] },
+                },
             },
             interval: {
                 minSpacing: 15,

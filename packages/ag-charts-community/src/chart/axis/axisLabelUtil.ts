@@ -2,18 +2,18 @@ import { type NormalisedTextOrSegments, type ResolvedTextAlign, isArray, objects
 import type {
     AgAxisLabelFormatterParams,
     AgBaseAxisLabelStyleOptions,
+    AgFormatterParams,
     AgTimeIntervalUnit,
     DateFormatterStyle,
-    FormatterParams,
     VerticalAlign,
 } from 'ag-charts-types';
 
 import type { ChartAxisLabelFlipFlag } from '../chartAxis';
 import { FormatManager } from '../formatter/formatManager';
 
-export type FormatterCacheKey = `${DateFormatterStyle}:${'year' | 'month' | 'day' | 'none'}`;
+type FormatterCacheKey = `${DateFormatterStyle}:${'year' | 'month' | 'day' | 'none'}`;
 
-export interface FormatterCache {
+interface FormatterCache {
     type: string;
     mergedFormat: string | Record<string, string>;
     unit: AgTimeIntervalUnit | undefined;
@@ -137,7 +137,7 @@ export function formatAxisLabelValue(
         formatter: (params: AgAxisLabelFormatterParams) => NormalisedTextOrSegments | undefined,
         params: AgAxisLabelFormatterParams
     ) => NormalisedTextOrSegments | undefined,
-    params: FormatterParams<any>,
+    params: AgFormatterParams<any>,
     index: number,
     options?: {
         specifier?: string | Record<string, string>;

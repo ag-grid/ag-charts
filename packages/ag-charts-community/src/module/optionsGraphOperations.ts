@@ -848,7 +848,7 @@ function paletteOperation(graph: OptionsGraphInterface, vertex: VertexInterface,
     }
 
     if (key === 'gradients') {
-        return graph.palette.sequentialColors; // TODO: `gradients` as a $ref to sequentialColors within palette
+        return graph.palette.sequentialColors;
     }
 
     if (key === 'type') {
@@ -857,7 +857,6 @@ function paletteOperation(graph: OptionsGraphInterface, vertex: VertexInterface,
 
     const value = getPathSafe(graph.palette, key.split('.'));
 
-    // TODO: what is mutating the palette? see integratedChartsCrossFiltering.test.ts
     if (Array.isArray(value)) return [...value];
     if (typeof value === 'object') return { ...value };
     return value;
@@ -892,7 +891,7 @@ function mapPaletteOperation(graph: OptionsGraphInterface, vertex: VertexInterfa
     }
 
     if (key === 'gradients') {
-        return graph.palette.sequentialColors; // TODO: `gradients` as a $ref to sequentialColors within palette
+        return graph.palette.sequentialColors;
     }
 
     if (key === 'type') {
@@ -901,7 +900,6 @@ function mapPaletteOperation(graph: OptionsGraphInterface, vertex: VertexInterfa
 
     const value = getPathSafe(graph.palette, key.split('.'));
 
-    // TODO: what is mutating the palette? see integratedChartsCrossFiltering.test.ts
     if (Array.isArray(value)) return [...value];
     if (typeof value === 'object') return { ...value };
     return value;
@@ -913,8 +911,6 @@ function pathOperationDependenciesFactory(
     values: Array<VertexInterface>
 ) {
     const [relativePathVertex] = values;
-
-    // TODO: skip if custom branch?
 
     const relativePath = graph.getVertexValue(relativePathVertex);
     if (isString(relativePath)) {
@@ -1496,7 +1492,6 @@ function sizeOperation(graph: OptionsGraphInterface, vertex: VertexInterface, va
     return Object.keys(value).length;
 }
 
-// TODO: combine $shallow and $shallowSimple into a single operation
 function shallowSimpleOperation(
     graph: OptionsGraphInterface,
     _vertex: VertexInterface,

@@ -25,6 +25,7 @@ import {
     Transformable,
     TransformableText,
     createBigIntTicks,
+    hideCollidingRadialNumberLabels,
     isBetweenAngles,
     isNumberEqual,
     lineHeightAtSize,
@@ -52,6 +53,7 @@ import {
     type GaugeTargetLabelOptions,
     gaugeLabelPlacements,
     gaugeScaleLabelData,
+    gaugeTargetLabelBox,
     gaugeTargetLabelDatum,
     gaugeTargetMarkerObstacles,
     hideDroppedScaleLabels,
@@ -160,6 +162,44 @@ const insideLabelPlacements: Array<{ textAlign: CanvasTextAlign; textBaseline: C
     { textAlign: 'right', textBaseline: 'top' },
 ];
 
+/** Least share of the radius the arc keeps; scale and outside target labels that would leave it less are dropped. */
+const MIN_ARC_RADIUS_RATIO = 0.5;
+
+/**
+ * How far the radius must shrink to bring `box` inside the series area, for a box that moves out from the centre
+ * by `dxPerRadius`, `dyPerRadius` as the radius grows.
+ */
+function overflowInset(
+    box: { x: number; y: number; width: number; height: number },
+    dxPerRadius: number,
+    dyPerRadius: number,
+    seriesRectWidth: number,
+    seriesRectHeight: number
+) {
+    const minComponent = 1e-6;
+    const overflowLeft = Math.max(0, -box.x);
+    const overflowRight = Math.max(0, box.x + box.width - seriesRectWidth);
+    const overflowTop = Math.max(0, -box.y);
+    const overflowBottom = Math.max(0, box.y + box.height - seriesRectHeight);
+
+    let inset = 0;
+    if (Math.abs(dxPerRadius) > minComponent) {
+        if (overflowRight > 0 && dxPerRadius > 0) {
+            inset = Math.max(inset, overflowRight / dxPerRadius);
+        } else if (overflowLeft > 0 && dxPerRadius < 0) {
+            inset = Math.max(inset, overflowLeft / -dxPerRadius);
+        }
+    }
+    if (Math.abs(dyPerRadius) > minComponent) {
+        if (overflowBottom > 0 && dyPerRadius > 0) {
+            inset = Math.max(inset, overflowBottom / dyPerRadius);
+        } else if (overflowTop > 0 && dyPerRadius < 0) {
+            inset = Math.max(inset, overflowTop / -dyPerRadius);
+        }
+    }
+    return inset;
+}
+
 function targetLabelAnchor({ centerX, centerY, radius, angle }: RadialGaugeTargetDatum) {
     return { x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) };
 }
@@ -185,6 +225,13 @@ export class RadialGaugeSeries
     public verticalAlign: VerticalAlign = 'middle';
 
     public scale = new LinearAngleScale();
+
+    /** Set by {@link layoutScale} when the scale and target labels are dropped to leave room for the arc. */
+    private labelsCrowdOutArc = false;
+    /** Further inset, set by {@link layoutScale}, beyond which an outside target label would crowd out the arc. */
+    private targetLabelInsetLimit = Infinity;
+    private centerXOffset = 0;
+    private centerYOffset = 0;
 
     private readonly scaleGroup = this.contentGroup.appendChild(new Group({ name: 'scaleGroup' }));
     private readonly itemGroup = this.contentGroup.appendChild(new Group({ name: 'itemGroup' }));
@@ -397,7 +444,7 @@ export class RadialGaugeSeries
         }
 
         const baseRadius = 0.5 * unitBoxSize;
-        const labelInset =
+        let labelInset =
             label.enabled && outerRadius == null && tickData.length > 0
                 ? this.getTickLabelInset({
                       tickData,
@@ -410,6 +457,18 @@ export class RadialGaugeSeries
                       rotation: toRadians(label.rotation ?? 0),
                   })
                 : 0;
+
+        // Labels that would take most of the radius leave no gauge to label, so draw the arc without them.
+        this.labelsCrowdOutArc = outerRadius == null && labelInset >= baseRadius * (1 - MIN_ARC_RADIUS_RATIO);
+        if (this.labelsCrowdOutArc) {
+            tickData.length = 0;
+            labelInset = 0;
+        }
+
+        this.targetLabelInsetLimit =
+            outerRadius == null ? baseRadius * (1 - MIN_ARC_RADIUS_RATIO) - labelInset : Infinity;
+        this.centerXOffset = centerXOffset;
+        this.centerYOffset = centerYOffset;
 
         const radiusBounds = Math.max(
             baseRadius - labelInset,
@@ -528,8 +587,30 @@ export class RadialGaugeSeries
             fill,
             textAlign,
             textBaseline,
-            ...layoutGaugeTargetLabel(target.text, label),
+            ...layoutGaugeTargetLabel(this.labelsCrowdOutArc ? undefined : target.text, label),
         };
+    }
+
+    /** Whether fitting an outside target label in the series area would leave the arc too little of the radius. */
+    private outsideTargetLabelCrowdsOutArc(label: GaugeTargetDatumLabel, targetRadius: number, angle: number) {
+        const { targetLabelInsetLimit, centerX, centerY, centerXOffset, centerYOffset } = this;
+        if (label.text == null || targetLabelInsetLimit === Infinity) return false;
+
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const box = gaugeTargetLabelBox(label, centerX + targetRadius * cos, centerY + targetRadius * sin);
+        if (box == null) return false;
+
+        const { seriesRectWidth, seriesRectHeight } = this.nodeDataDependencies;
+        const { outerRadiusRatio } = this.options;
+        const inset = overflowInset(
+            box,
+            centerXOffset + outerRadiusRatio * cos,
+            centerYOffset + outerRadiusRatio * sin,
+            seriesRectWidth,
+            seriesRectHeight
+        );
+        return inset >= targetLabelInsetLimit;
     }
 
     override createNodeData() {
@@ -775,6 +856,13 @@ export class RadialGaugeSeries
             const targetRadius = this.getTargetRadius(target);
             const targetAngle = scale.convert(targetValue);
             const targetRotation = toRadians(target.rotation + targetPlacementRotation[target.placement]);
+            const targetLabel = this.getTargetLabel(target);
+            if (
+                target.placement === 'outside' &&
+                this.outsideTargetLabelCrowdsOutArc(targetLabel, targetRadius, targetAngle)
+            ) {
+                targetLabel.text = undefined;
+            }
 
             targetData.push({
                 series: this,
@@ -795,7 +883,7 @@ export class RadialGaugeSeries
                 angle: targetAngle,
                 rotation: targetRotation,
                 size,
-                label: this.getTargetLabel(target),
+                label: targetLabel,
                 style,
             });
         }
@@ -1122,7 +1210,7 @@ export class RadialGaugeSeries
         tickSelection: Selection<RadialGaugeTickDatum, TransformableText<RadialGaugeTickDatum>>;
     }) {
         const { scale, radius, centerX, centerY, options } = this;
-        const { enabled, color, fontFamily, fontSize, fontStyle, fontWeight, lineHeight, spacing } =
+        const { enabled, color, fontFamily, fontSize, fontStyle, fontWeight, lineHeight, spacing, collision } =
             options.scale.label;
         const rotation = toRadians(options.scale.label.rotation ?? 0);
 
@@ -1155,6 +1243,23 @@ export class RadialGaugeSeries
             label.rotationCenterY = y0;
             label.rotation = rotation;
         });
+
+        if (enabled && !collision.alwaysShow) {
+            this.hideCollidingTickLabels(opts.tickSelection.nodes(), collision.threshold);
+        }
+    }
+
+    private hideCollidingTickLabels(nodes: TransformableText<RadialGaugeTickDatum>[], threshold: number | undefined) {
+        const labels = nodes.map((node) => ({
+            x: node.x,
+            y: node.y,
+            hidden: false,
+            box: Transformable.toCanvas(node),
+        }));
+        hideCollidingRadialNumberLabels(labels, threshold);
+        for (const [i, label] of labels.entries()) {
+            nodes[i].visible = !label.hidden;
+        }
     }
 
     private getTickLabelAlign(tickAngle: number) {
@@ -1209,7 +1314,6 @@ export class RadialGaugeSeries
         tempText.lineHeight = label.lineHeight;
         tempText.rotation = rotation;
 
-        const minComponent = 1e-6;
         let inset = 0;
         for (const datum of tickData) {
             const angle = this.scale.convert(datum.value);
@@ -1230,33 +1334,10 @@ export class RadialGaugeSeries
             const box = rotation === 0 ? tempText.getBBox() : Transformable.toCanvas(tempText);
             if (box == null) continue;
 
-            const minX = box.x;
-            const maxX = box.x + box.width;
-            const minY = box.y;
-            const maxY = box.y + box.height;
-
-            const overflowLeft = Math.max(0, -minX);
-            const overflowRight = Math.max(0, maxX - seriesRectWidth);
-            const overflowTop = Math.max(0, -minY);
-            const overflowBottom = Math.max(0, maxY - seriesRectHeight);
-
-            const dxPerRadius = centerXOffset + cos;
-            if (Math.abs(dxPerRadius) > minComponent) {
-                if (overflowRight > 0 && dxPerRadius > 0) {
-                    inset = Math.max(inset, overflowRight / dxPerRadius);
-                } else if (overflowLeft > 0 && dxPerRadius < 0) {
-                    inset = Math.max(inset, overflowLeft / -dxPerRadius);
-                }
-            }
-
-            const dyPerRadius = centerYOffset + sin;
-            if (Math.abs(dyPerRadius) > minComponent) {
-                if (overflowBottom > 0 && dyPerRadius > 0) {
-                    inset = Math.max(inset, overflowBottom / dyPerRadius);
-                } else if (overflowTop > 0 && dyPerRadius < 0) {
-                    inset = Math.max(inset, overflowTop / -dyPerRadius);
-                }
-            }
+            inset = Math.max(
+                inset,
+                overflowInset(box, centerXOffset + cos, centerYOffset + sin, seriesRectWidth, seriesRectHeight)
+            );
         }
 
         return inset;
@@ -1332,7 +1413,7 @@ export class RadialGaugeSeries
                 labels.push(targetLabel);
             }
         }
-        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label.enabled));
+        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label));
         return labels;
     }
 
