@@ -2000,6 +2000,38 @@ describe('TreemapSeries', () => {
         });
     });
 
+    describe('item styler', () => {
+        const styledRects = async (itemStyler: () => object) => {
+            chart = deproxy(
+                await createEnterpriseChart({
+                    data: [
+                        {
+                            name: 'A',
+                            children: [
+                                { name: 'a1', size: 1 },
+                                { name: 'a2', size: 2 },
+                            ],
+                        },
+                        { name: 'B', children: [{ name: 'b1', size: 3 }] },
+                    ],
+                    series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'size', itemStyler }],
+                    animation: { enabled: false },
+                })
+            );
+            return getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').filter((rect) => rect.visible);
+        };
+
+        it('a returned stroke takes the strokeWidth its part derives for a stroke', async () => {
+            const rects = await styledRects(() => ({ stroke: 'red' }));
+
+            const widths = (isLeaf: boolean) =>
+                rects.filter((rect) => (rect.datum!.children.length === 0) === isLeaf).map((rect) => rect.strokeWidth);
+            expect(widths(true)).toEqual([2, 2, 2]);
+            expect(widths(false)).toEqual([1, 1]);
+            expect(rects.every((rect) => rect.stroke === 'red')).toBe(true);
+        });
+    });
+
     describe('AG-15448', () => {
         const DATA1 = [
             { type: 'Electronics', category: 'Phones', product: 'iPhone', value: 100, status: 1 },
