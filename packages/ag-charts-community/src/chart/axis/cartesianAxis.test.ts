@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    BBox,
     Transformable,
     axisLabelsOverlap,
     getDocument,
@@ -28,6 +29,7 @@ import {
     getAxisBandExtent,
     getAxisBandwidth,
     getAxisLabelNodes,
+    getAxisLabelSource,
     getAxisLabelTexts,
     getAxisLinePosition,
     getAxisSizeLimit,
@@ -4316,6 +4318,16 @@ describe('CartesianAxis', () => {
                 for (const [i, gap] of aligned.entries()) {
                     expect(gap).toBeCloseTo(natural[i], 0);
                 }
+            });
+
+            it.each([
+                ['plain', true],
+                ['boxed', false],
+            ] as const)('offers the lines of %s multi-line labels as obstacles: %s', async (variant, withLines) => {
+                await renderChart(stackedOptions('bottom', variant, 0));
+                const obstacles = getAxisLabelSource(chart, 'bottom').getLabelObstacles(BBox.zero);
+                expect(obstacles.length).toBeGreaterThan(0);
+                expect(obstacles.some((o) => o.kind === 'rect' && o.lines != null)).toBe(withLines);
             });
 
             // The pin moves labels of differing line counts by differing amounts, so collision

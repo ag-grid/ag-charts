@@ -943,6 +943,11 @@ let candidateFitFont: FontOptions | undefined;
 const candidateLineRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
 const lineBoundsBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
 const lineFont: FontOptions = { fontSize: 0 };
+// OPTIMIZATION: a cascade sizes one label at every placement and orientation; its lines are measured once.
+let measuredText: NormalisedTextOrSegments | undefined;
+let measuredAlign: LabelLineAlign | undefined;
+const measuredFont: FontOptions = { fontSize: 0 };
+let measuredCount = 0;
 // The candidate datum's per-category obstacle config, set before each obstacle query.
 let candidateAvoid: LabelAvoidance | undefined;
 // Collision-detection threshold applied to the candidate's own box: positive grows it (more clearance),
@@ -1406,7 +1411,29 @@ function measureCandidateLines(
         lineFont.lineHeight = lineHeightAtSize(lineFontAt, fontSize);
         lineFontAt = lineFont;
     }
+    if (text === measuredText && align === measuredAlign && sameFont(lineFontAt, measuredFont)) {
+        candidateLineCount = measuredCount;
+        return;
+    }
     candidateLineCount = writeLabelLineExtents(candidateLines, text, lineFontAt, align);
+    measuredText = text;
+    measuredAlign = align;
+    measuredFont.fontSize = lineFontAt.fontSize;
+    measuredFont.fontStyle = lineFontAt.fontStyle;
+    measuredFont.fontWeight = lineFontAt.fontWeight;
+    measuredFont.fontFamily = lineFontAt.fontFamily;
+    measuredFont.lineHeight = lineFontAt.lineHeight;
+    measuredCount = candidateLineCount;
+}
+
+function sameFont(a: FontOptions, b: FontOptions): boolean {
+    return (
+        a.fontSize === b.fontSize &&
+        a.fontStyle === b.fontStyle &&
+        a.fontWeight === b.fontWeight &&
+        a.fontFamily === b.fontFamily &&
+        a.lineHeight === b.lineHeight
+    );
 }
 
 /** Turns the candidate's lines by the rotation it is drawn at, unless its layout draws them at its own. */
@@ -2161,6 +2188,7 @@ export function placeLabels(
     pixelRatio = 1
 ) {
     const result: Map<string, PlacedLabel[]> = new Map();
+    measuredText = undefined;
     solvePaintOrder = paintOrder;
     solvePixelRatio = pixelRatio;
 

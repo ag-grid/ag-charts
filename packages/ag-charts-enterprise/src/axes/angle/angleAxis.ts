@@ -357,6 +357,7 @@ export abstract class AngleAxis<
         }
 
         const tempText = new RotatableText();
+        const boxed = _ModuleSupport.labelHasBox(label);
 
         const seriesLeft = seriesRect.x - this.translation.x;
         const seriesRight = seriesRect.x + seriesRect.width - this.translation.x;
@@ -419,7 +420,7 @@ export abstract class AngleAxis<
                 hidden: text === '' || (datum.hidden ?? isLastTickOverFirst),
                 rotation,
                 box,
-                lines: box == null ? undefined : textNodeLineRects(tempText, box),
+                lines: box == null || boxed ? undefined : textNodeLineRects(tempText, box),
             };
         });
 

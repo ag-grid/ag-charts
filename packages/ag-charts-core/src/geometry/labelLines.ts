@@ -75,6 +75,7 @@ function writeSegmentLines(
     font: FontOptions,
     align: LabelLineAlign
 ): number {
+    if (!segmentsBreakLines(segments)) return 0;
     const { width, height, lineMetrics } = measureTextSegments(segments, font);
     if (lineMetrics.length < 2) return 0;
     for (const line of lineMetrics) {
@@ -83,6 +84,13 @@ function writeSegmentLines(
     }
     alignLines(out, lineMetrics.length, align, width, height);
     return lineMetrics.length;
+}
+
+function segmentsBreakLines(segments: Parameters<typeof measureTextSegments>[0]): boolean {
+    for (const segment of segments) {
+        if (segment.type !== 'image' && String(segment.text).includes('\n')) return true;
+    }
+    return false;
 }
 
 /** Stacks the sized lines in `out` top to bottom, each lined up against the widest by `align`. */

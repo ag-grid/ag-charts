@@ -54,7 +54,7 @@ import { resetMotion } from '../../motion/resetMotion';
 import { Caption } from '../caption';
 import type { ChartLayout } from '../chartAxis';
 import type { AnimationManager } from '../interaction/animationManager';
-import { expandLabelBoxExtent } from '../label';
+import { expandLabelBoxExtent, labelHasBox } from '../label';
 import { type AxisLabelShape, AxisLabelSource } from '../layout/axisLabelSource';
 import type { ScrollbarLayout } from '../layout/layoutManager';
 import { Axis, AxisGroupZIndexMap, type AxisPickDatum, type LabelNodeDatum } from './axis';
@@ -935,7 +935,8 @@ export abstract class CartesianAxis<
             labels,
             translation.translationX - seriesRect.x,
             translation.translationY - seriesRect.y,
-            (box, text) => shapes.push({ box, lines: textNodeLineRects(text, box) })
+            (box, text, datum) =>
+                shapes.push({ box, lines: labelHasBox(datum) ? undefined : textNodeLineRects(text, box) })
         );
         return shapes;
     }
@@ -944,7 +945,7 @@ export abstract class CartesianAxis<
         labels: readonly LabelNodeDatum[],
         offsetX: number,
         offsetY: number,
-        visit: (box: BBox, text: TransformableText) => void
+        visit: (box: BBox, text: TransformableText, datum: LabelNodeDatum) => void
     ) {
         const { tempText } = this;
         for (const datum of labels) {
@@ -954,7 +955,7 @@ export abstract class CartesianAxis<
 
             const box = tempText.getBBox();
             if (box != null) {
-                visit(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY), tempText);
+                visit(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY), tempText, datum);
             }
         }
     }
