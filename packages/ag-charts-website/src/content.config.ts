@@ -1,5 +1,8 @@
+import { createAlternativePageSchema } from '@ag-website-shared/components/decision-pages/alternativePageSchema';
+import { createComparisonPageSchema } from '@ag-website-shared/components/decision-pages/comparisonPageSchema';
 import type { IconName } from '@ag-website-shared/components/icon/Icon';
 import { FRAMEWORKS, INTERNAL_FRAMEWORKS } from '@constants';
+import { TECHNICAL_REVIEWER_KEYS } from '@utils/technicalReviewers';
 // NOTE: Use glob, instead of file for single object files unless the file is an
 // array of objects
 import { glob } from 'astro/loaders';
@@ -277,6 +280,24 @@ const landingPages = defineCollection({
     }),
 });
 
+/**
+ * Comparison pages at /compare/ag-charts-vs-{competitor}/. Every competitor claim carries its source
+ * and the date it was checked: the build fails on an unsourced claim and warns on a stale one.
+ */
+const comparePages = defineCollection({
+    loader: glob({ base: './src/content/compare', pattern: '*.json' }),
+    schema: createComparisonPageSchema({ reviewerKeys: TECHNICAL_REVIEWER_KEYS }),
+});
+
+/**
+ * Alternative pages at /alternatives/{competitor}-alternative/. Their feature rows and pricing come
+ * from the comparison page for the same competitor.
+ */
+const alternativePages = defineCollection({
+    loader: glob({ base: './src/content/alternatives', pattern: '*.json' }),
+    schema: createAlternativePageSchema({ reviewerKeys: TECHNICAL_REVIEWER_KEYS }),
+});
+
 // `url` is a raw path, base-prefixed at render.
 const homepageSectionCta = z.object({
     title: z.string(),
@@ -380,4 +401,6 @@ export const collections = {
     moduleMappings,
     landingPages,
     contactResults,
+    comparePages,
+    alternativePages,
 };

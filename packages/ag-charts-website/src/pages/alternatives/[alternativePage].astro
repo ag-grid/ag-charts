@@ -1,0 +1,81 @@
+---
+import AlternativePage from '@ag-website-shared/components/decision-pages/AlternativePage.astro';
+import { buildDecisionPageStructuredData } from '@ag-website-shared/components/decision-pages/decisionPageStructuredData';
+import { alternativePageName } from '@ag-website-shared/components/decision-pages/decisionPageText';
+import TechnicalReviewCredit from '@components/technical-review-credit/TechnicalReviewCredit.astro';
+import { DISABLE_MARKDOWN_DOCS } from '@constants';
+import Layout from '@layouts/Layout.astro';
+import { getDecisionPageCollections } from '@utils/decisionPageCollections';
+import {
+    CHARTS_DECISION_SITE,
+    REACT_CHARTS_HUB_LINK,
+    alternativePagePaths,
+    warnStaleClaims,
+} from '@utils/decisionPages';
+import { buildTechnicalReviewStructuredData } from '@utils/technicalReviewers';
+import { urlWithBaseUrl } from '@utils/urlWithBaseUrl';
+import { type CollectionEntry, getEntry } from 'astro:content';
+
+export async function getStaticPaths() {
+    const collections = await getDecisionPageCollections();
+    // Feature and pricing claims are the comparison page's, which warns about them itself.
+    warnStaleClaims(
+        'alternatives',
+        collections.alternativePages.map(({ id, data }) => ({ id, data: { proseClaims: data.proseClaims } }))
+    );
+    return alternativePagePaths(collections);
+}
+
+type Props = ReturnType<typeof alternativePagePaths>[number]['props'];
+
+const { content, comparison, related } = Astro.props;
+const { alternativePage } = Astro.params;
+const markdownUrl = DISABLE_MARKDOWN_DOCS ? undefined : urlWithBaseUrl(`/alternatives/${alternativePage}.md`);
+const { data: metadata } = (await getEntry('metadata', 'metadata')) as CollectionEntry<'metadata'>;
+
+const site = CHARTS_DECISION_SITE;
+const absolute = (url: string) => new URL(site.resolveUrl(url), metadata.canonicalUrlBase).href;
+// Matches the canonical URL Layout emits, so the WebPage node describes the page being served.
+const pageUrl = new URL(Astro.url.pathname, metadata.canonicalUrlBase).href;
+
+const pageStructuredData = [
+    ...buildDecisionPageStructuredData({
+        canonicalUrlBase: metadata.canonicalUrlBase,
+        pageUrl,
+        title: content.meta.title,
+        description: content.meta.description,
+        lastUpdated: content.lastUpdated,
+        breadcrumbs: [
+            { name: site.productName, url: absolute(site.urls.home) },
+            { name: REACT_CHARTS_HUB_LINK.name, url: absolute(REACT_CHARTS_HUB_LINK.url) },
+            { name: alternativePageName(content.competitor), url: pageUrl },
+        ],
+        faq: content.faq,
+        competitor: content.competitor,
+    }),
+    ...(content.technicalReviewer
+        ? buildTechnicalReviewStructuredData({ pageUrl, reviewer: content.technicalReviewer })
+        : []),
+];
+---
+
+<Layout
+    title={content.meta.title}
+    description={content.meta.description}
+    showDocsNav={false}
+    showSearchBar={true}
+    pageStructuredData={pageStructuredData}
+    markdownUrl={markdownUrl}
+>
+    <AlternativePage
+        content={content}
+        site={site}
+        hub={REACT_CHARTS_HUB_LINK}
+        comparison={comparison}
+        related={related}
+    >
+        {content.technicalReviewer && (
+            <TechnicalReviewCredit slot="review-credit" reviewer={content.technicalReviewer} />
+        )}
+    </AlternativePage>
+</Layout>

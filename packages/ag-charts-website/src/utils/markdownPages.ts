@@ -57,6 +57,14 @@ export const CHARTS_MARKDOWN_PAGE_GROUPS: MarkdownPageGroup[] = [
         pattern: '(?:angular|enterprise|javascript|react|vue)-charts',
     },
     {
+        describes: 'Comparison pages, rendered from the comparePages collection. There is no hub page.',
+        pattern: 'compare/[^/.]+',
+    },
+    {
+        describes: 'Alternative pages, rendered from the alternativePages collection. There is no hub page.',
+        pattern: 'alternatives/[^/.]+',
+    },
+    {
         // The member paths mirror the ones getOptionsStaticPaths fans out over; a fifth added there
         // without a pattern here fails the coverage check rather than silently losing negotiation.
         describes: 'The Options API reference and the union variants with a page of their own.',

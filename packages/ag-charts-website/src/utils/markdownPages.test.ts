@@ -28,6 +28,8 @@ describe('CHARTS_MARKDOWN_PAGE_GROUPS', () => {
         expect(isNegotiable('/roadmap.md')).toBe(false);
         expect(isNegotiable('/gallery/simple-bar.md')).toBe(false);
         expect(isNegotiable('/session/opening-keynote.md')).toBe(false);
+        expect(isNegotiable('/compare/ag-charts-vs-highcharts.md')).toBe(false);
+        expect(isNegotiable('/alternatives/highcharts-alternative.md')).toBe(false);
     });
 
     it('documents every group, so the registry reads as the list it is', () => {
