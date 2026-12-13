@@ -11,6 +11,7 @@ import { _ModuleSupport } from 'ag-charts-community';
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     type CallbackParamRules,
     ChartAxisDirection,
     ColorScale,
@@ -1266,6 +1267,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 positionedCandidates: [candidate],
                 ownBox: region,
                 entityIndex: labelDatum.datumIndex,
+                lineLayout: CANDIDATE_LINE_LAYOUT,
                 target: labelDatum,
             });
         }

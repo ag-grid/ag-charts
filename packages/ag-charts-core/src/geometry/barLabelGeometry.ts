@@ -8,6 +8,7 @@ import type { Point } from '../types/scene';
 import type { FontOptions } from '../types/text';
 import { toDegrees, toRadians } from './angle';
 import type { BoxBounds } from './boxBounds';
+import { CANDIDATE_LINE_LAYOUT } from './labelLines';
 import {
     type LabelAvoidance,
     type LabelFitDescriptor,
@@ -329,6 +330,7 @@ export function buildBarPositionedLabelDatum(
         stackId,
         target,
         styleDatum,
+        lineLayout: CANDIDATE_LINE_LAYOUT,
     };
 }
 

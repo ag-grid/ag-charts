@@ -26,6 +26,7 @@ import type {
     ZIndex,
 } from 'ag-charts-core';
 import {
+    CANDIDATE_LINE_LAYOUT,
     ColorScale,
     Group,
     PointerEvents,
@@ -775,6 +776,7 @@ export class MapShapeSeries
                         fitTo: { anchor, padding, place: (fit) => this.fitLabel(target, fit, inset) },
                     },
                 ],
+                lineLayout: CANDIDATE_LINE_LAYOUT,
                 target,
             });
         }

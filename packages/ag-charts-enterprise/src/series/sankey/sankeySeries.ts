@@ -6,6 +6,7 @@ import {
 } from 'ag-charts-community';
 import {
     BBox,
+    CANDIDATE_LINE_LAYOUT,
     type CallbackParamRules,
     type DynamicContext,
     type FontOptions,
@@ -823,6 +824,7 @@ export class SankeySeries extends FlowProportionSeries<
                     ],
                     ownBox: nodeDatum,
                     entityIndex: nodeDatum.datumIndex,
+                    lineLayout: CANDIDATE_LINE_LAYOUT,
                     target,
                 });
             }

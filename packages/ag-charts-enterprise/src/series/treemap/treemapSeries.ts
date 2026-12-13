@@ -13,6 +13,7 @@ import {
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     CUT_ONLY_GLOW,
     type CallbackParamRules,
     type DeepPartial,
@@ -1154,6 +1155,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             threshold,
             positionedCandidates: [candidate],
             ownBox: room,
+            lineLayout: CANDIDATE_LINE_LAYOUT,
             node,
             tags,
             room,

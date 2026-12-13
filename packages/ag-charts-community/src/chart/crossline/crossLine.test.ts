@@ -2104,7 +2104,7 @@ describe('CrossLine', () => {
         it('shows a hidden label again once a resize clears what it collided with', async () => {
             const container = getDocument().createElement('div');
             getDocument().body.append(container);
-            const options = prepareTestOptions(collisionChart({ values: [4, 6] }), container);
+            const options = prepareTestOptions(collisionChart({ values: [4.5, 6] }), container);
             delete options.width;
             delete options.height;
             // Bespoke: custom container, and the size is removed after preparation.
@@ -2125,7 +2125,7 @@ describe('CrossLine', () => {
             }
         });
 
-        it('keeps the placement least buried by the axis labels when every placement collides', async () => {
+        it('shows a wrapped label whose lines clear the axis labels its box overlaps', async () => {
             const axisLabelChart = (placement: AgCartesianCrossLineLabelPlacement[]): AgCartesianChartOptions => ({
                 data: [182, 175, 198, 204, 221, 246, 268, 259, 231, 214, 205, 240].map((revenue, month) => ({
                     month: new Date(2025, month, 1),
@@ -2143,11 +2143,12 @@ describe('CrossLine', () => {
                                 label: {
                                     text: 'Annual Revenue Target: £250k per Month, reviewed quarterly by the finance team and then by the board of directors',
                                     placement,
+                                    collision: { alwaysShow: false },
                                 },
                             },
                         ],
                     },
-                    // Large enough that both placements overlap the top y-axis label, `top` by less.
+                    // Large enough that the box of each placement overlaps the top y-axis label; only `top`'s lines clear it.
                     y: { type: 'number', label: { fontSize: 16 } },
                 },
             });

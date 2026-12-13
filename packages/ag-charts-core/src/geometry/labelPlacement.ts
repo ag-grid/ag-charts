@@ -34,6 +34,19 @@ import { LineSplitter } from '../types/text';
 import { type BoxBounds, boxCollides, boxContains, isFiniteBox } from './boxBounds';
 import { type FitRegion, InsetMaskFitRegion } from './fitRegion';
 import { drawnStrokeWidth, itemContentInset } from './itemPadding';
+import {
+    LABEL_LINE_STRIDE,
+    type LabelLineAlign,
+    type LabelLineExtents,
+    type LabelLineLayout,
+    hasBoxPadding,
+    labelLineAlign,
+    lineRectBoundsInto,
+    lineRectOverlapsBox,
+    lineRectsOverlap,
+    writeLabelLineExtents,
+    writeLabelLineRect,
+} from './labelLines';
 import { type FittedLabelStack, type LabelStack, fitLabelStack } from './labelStack';
 import {
     type InsideMarkerFit,
@@ -209,6 +222,12 @@ export interface PlacedFit {
  * and least-overflow logic over the opaque list. `box` is in absolute plot coordinates and already
  * carries the rotated footprint, matching {@link PlacedLabel}'s top-left/`width`/`height` convention.
  */
+export interface CandidateLines {
+    readonly text: NormalisedTextOrSegments;
+    readonly font: FontOptions;
+    readonly align?: LabelLineAlign;
+}
+
 export interface PositionedLabelCandidate {
     /** Absolute plot coordinates: top-left of the rotated footprint, with `width`/`height` the footprint size. */
     readonly box: BoxBounds;
@@ -245,6 +264,8 @@ export interface PositionedLabelCandidate {
     readonly size?: { readonly width: number; readonly height: number };
     /** The styler disabled this label at this candidate, so the cascade skips it. */
     readonly hidden?: boolean;
+    /** How an unfitted label is drawn at this candidate, for its lines; the datum's text and line layout when unset. */
+    readonly lines?: CandidateLines;
     /** Ranks a fit that drops text by the text dropped alone, so on equal loss it beats a later candidate's larger font. */
     readonly rankByDroppedText?: boolean;
 }
@@ -372,6 +393,11 @@ export interface PointLabelDatum {
     readonly stackId?: number;
     /** Labels fitted as one box on the positioned path; {@link fit} must describe the first block. */
     readonly stack?: LabelStack;
+    /**
+     * Collides a multi-line label by each of its lines rather than by its box. A fitted label measures its lines in
+     * the font it was fitted at; {@link LabelLineLayout.font} measures the text of one the engine does not fit.
+     */
+    readonly lineLayout?: LabelLineLayout;
 }
 
 /** Obstacles drawn over series shapes: a label sitting on its own shape is not excused from them. */
@@ -410,6 +436,8 @@ export interface SeriesLabelDefaults {
     readonly threshold?: number;
     readonly avoid?: LabelAvoidance;
     readonly placements?: readonly LabelPlacement[];
+    /** The series' {@link PointLabelDatum.lineLayout}, which a datum's own overrides. */
+    readonly lineLayout?: LabelLineLayout;
 }
 
 /**
@@ -554,6 +582,8 @@ export interface PlacedLabel<PLD = PointLabelDatum> extends MeasuredLabel, Reado
     readonly stack?: FittedLabelStack;
     /** The glyph budget a collision shrank the label into, in its candidate's container axes; unset when not shrunk. */
     readonly shrunkTo?: { readonly width: number; readonly height: number };
+    /** Each line of a multi-line label with a {@link PointLabelDatum.lineLayout}, which it collides by. */
+    readonly lines?: LabelLineExtents;
 }
 
 /**
@@ -597,6 +627,8 @@ export type LabelObstacle =
           readonly labelGroup?: string;
           /** Blocks {@link PointLabelDatum.yields yielding} labels too. */
           readonly outranks?: boolean;
+          /** The lines of a multi-line label, which collide in place of {@link box}. */
+          readonly lines?: readonly OrientedRect[];
       }
     | {
           readonly kind: 'orientedRect';
@@ -607,6 +639,8 @@ export type LabelObstacle =
           readonly entityIndex?: number;
           /** Blocks {@link PointLabelDatum.yields yielding} labels too. */
           readonly outranks?: boolean;
+          /** The lines of a multi-line label, which collide in place of {@link rect}. */
+          readonly lines?: readonly OrientedRect[];
       }
     | {
           readonly kind: 'custom';
@@ -867,6 +901,9 @@ interface PooledLabelObstacle {
     tradable: boolean;
     keepPolicy: number;
     baseline: BoxBounds;
+    lines: OrientedRect[] | undefined;
+    // Backing rects for `lines`, reused across solves.
+    lineRects: OrientedRect[];
 }
 
 // Scratch state reused across passes (placeLabels is not reentrant in the single-threaded render loop).
@@ -894,6 +931,21 @@ const candidateRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0,
 // OPTIMIZATION: scratch for `candidateRect` without a positive threshold, for obstacles the threshold skips.
 const unthresholdedRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
 let candidateOriented = false;
+// The candidate's lines when it collides by each of them; with none it collides by its box. See `LabelLineExtents`.
+const candidateLines: number[] = [];
+let candidateLineCount = 0;
+let candidateLineCos = 1;
+let candidateLineSin = 0;
+// The datum's line layout, set for the candidates of one label at a time.
+let candidateLineLayout: LabelLineLayout | undefined;
+// The text alignment of the positioned candidate's fit anchor, its lines' default alignment.
+let candidateAnchorAlign: CanvasTextAlign | undefined;
+// The datum's configured fit font, which measures the lines of text the engine did not refit.
+let candidateFitFont: FontOptions | undefined;
+// OPTIMIZATION: scratch for the line under test and the font a fitted label's lines are measured in.
+const candidateLineRect: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
+const lineBoundsBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+const lineFont: FontOptions = { fontSize: 0 };
 // The candidate datum's per-category obstacle config, set before each obstacle query.
 let candidateAvoid: LabelAvoidance | undefined;
 // Collision-detection threshold applied to the candidate's own box: positive grows it (more clearance),
@@ -1289,9 +1341,11 @@ function obstacleOverlapsBox(o: LabelObstacle, testBox: BoxBounds): boolean {
             );
         }
         case 'rect':
-            return boxCollides(o.box, x, y, width, height);
+            return boxCollides(o.box, x, y, width, height) && (o.lines == null || anyLineOverlapsBox(o.lines, testBox));
         case 'orientedRect':
-            return orientedRectOverlapsBox(o.rect, testBox);
+            return (
+                orientedRectOverlapsBox(o.rect, testBox) && (o.lines == null || anyLineOverlapsBox(o.lines, testBox))
+            );
         case 'custom':
             return o.overlaps(testBox);
     }
@@ -1311,9 +1365,9 @@ function obstacleOverlapsCandidateRect(o: LabelObstacle, testBox: BoxBounds): bo
             );
         }
         case 'rect':
-            return orientedRectOverlapsBox(rect, o.box);
+            return orientedRectOverlapsBox(rect, o.box) && (o.lines == null || anyLineOverlapsRect(o.lines, rect));
         case 'orientedRect':
-            return orientedRectsOverlap(rect, o.rect);
+            return orientedRectsOverlap(rect, o.rect) && (o.lines == null || anyLineOverlapsRect(o.lines, rect));
         case 'custom':
             return o.overlaps(testBox);
     }
@@ -1328,7 +1382,106 @@ function collidesByRotatedRect(candidate: PositionedLabelCandidate | undefined, 
 function obstacleOverlapsCandidate(o: LabelObstacle): boolean {
     if (obstacleExcluded(o)) return false;
     const testBox = obstacleTestBox(o);
-    return testBox != null && obstacleOverlapsBox(o, testBox);
+    if (testBox == null || !obstacleOverlapsBox(o, testBox)) return false;
+    // The lines lie within the box, so only a box that overlaps needs them tested.
+    return candidateLineCount === 0 || candidateLinesOverlap(o, testBox === candidateBox ? 0 : candidateThreshold);
+}
+
+/**
+ * Measures the candidate's lines from its drawn `text`, for a datum with a line layout. `font` is the font a fitted
+ * label was fitted in, at `fontSize` when that shrank it. A candidate drawn in a box collides by that box.
+ */
+function measureCandidateLines(
+    text: NormalisedTextOrSegments,
+    font: FontOptions | undefined,
+    fontSize: number | undefined,
+    padding: Required<PaddingOptions> | undefined
+) {
+    candidateLineCount = 0;
+    const layout = candidateLineLayout;
+    if (layout == null || hasBoxPadding(padding)) return;
+    const anchorAlign = candidateAnchorAlign;
+    const align = layout.align ?? (anchorAlign == null ? undefined : labelLineAlign(anchorAlign));
+    let lineFontAt = font ?? layout.font ?? candidateFitFont;
+    if (align == null || lineFontAt == null) return;
+    if (fontSize != null && fontSize !== lineFontAt.fontSize) {
+        lineFont.fontSize = fontSize;
+        lineFont.fontStyle = lineFontAt.fontStyle;
+        lineFont.fontWeight = lineFontAt.fontWeight;
+        lineFont.fontFamily = lineFontAt.fontFamily;
+        lineFont.lineHeight = lineHeightAtSize(lineFontAt, fontSize);
+        lineFontAt = lineFont;
+    }
+    candidateLineCount = writeLabelLineExtents(candidateLines, text, lineFontAt, align);
+}
+
+/** Turns the candidate's lines by the rotation it is drawn at, unless its layout draws them at its own. */
+function setCandidateLineRotation(rotationDeg: number | undefined) {
+    const rotation = candidateLineLayout?.rotation ?? rotationDeg ?? 0;
+    if (rotation === 0) {
+        candidateLineCos = 1;
+        candidateLineSin = 0;
+    } else {
+        const angle = (rotation * Math.PI) / 180;
+        candidateLineCos = Math.cos(angle);
+        candidateLineSin = Math.sin(angle);
+    }
+}
+
+function candidateLinesSnapshot(): LabelLineExtents | undefined {
+    return candidateLineCount === 0 ? undefined : candidateLines.slice();
+}
+
+/** Whether any of the candidate's lines, grown by `inflate`, overlaps `o`. */
+function candidateLinesOverlap(o: LabelObstacle, inflate: number): boolean {
+    const cx = candidateBox.x + candidateBox.width / 2;
+    const cy = candidateBox.y + candidateBox.height / 2;
+    const rect = candidateLineRect;
+    for (let i = 0; i < candidateLineCount; i++) {
+        if (!writeLabelLineRect(rect, candidateLines, i, cx, cy, candidateLineCos, candidateLineSin, inflate)) continue;
+        if (obstacleOverlapsLineRect(o, rect)) return true;
+    }
+    return false;
+}
+
+function obstacleOverlapsLineRect(o: LabelObstacle, rect: OrientedRect): boolean {
+    switch (o.kind) {
+        case 'circle':
+            return orientedRectOverlapsCircle(rect, o.cx, o.cy, o.r);
+        case 'markerOutline':
+            return (
+                lineRectOverlapsBox(rect, o.box) &&
+                markerOutlineOverlapsRect(
+                    o.outline,
+                    rect.cx,
+                    rect.cy,
+                    rect.halfWidth,
+                    rect.halfHeight,
+                    rect.cos,
+                    rect.sin
+                )
+            );
+        case 'rect':
+            return o.lines == null ? lineRectOverlapsBox(rect, o.box) : anyLineOverlapsRect(o.lines, rect);
+        case 'orientedRect':
+            return o.lines == null ? orientedRectsOverlap(rect, o.rect) : anyLineOverlapsRect(o.lines, rect);
+        case 'custom':
+            return o.overlaps(lineRectBoundsInto(lineBoundsBox, rect));
+    }
+}
+
+function anyLineOverlapsRect(lines: readonly OrientedRect[], rect: OrientedRect): boolean {
+    for (const line of lines) {
+        if (lineRectsOverlap(line, rect)) return true;
+    }
+    return false;
+}
+
+function anyLineOverlapsBox(lines: readonly OrientedRect[], box: BoxBounds): boolean {
+    for (const line of lines) {
+        if (lineRectOverlapsBox(line, box)) return true;
+    }
+    return false;
 }
 
 /** Side of the candidate box a shrink brings in to clear an obstacle. */
@@ -2197,6 +2350,7 @@ function releaseChoice(choice: CandidateChoice) {
     choice.text = '';
     choice.candidate = undefined;
     choice.stack = undefined;
+    choice.lines = undefined;
 }
 
 /**
@@ -2220,7 +2374,80 @@ function labelObstacleBoxInto(out: BoxBounds, placed: PlacedLabel): BoxBounds {
 export function placedLabelObstacle(placed: PlacedLabel): LabelObstacle {
     const { labelGroup, outranks, obstacleCategory = 'label' } = placed.datum;
     const box = labelObstacleBoxInto({ x: 0, y: 0, width: 0, height: 0 }, placed);
-    return { kind: 'rect', box, category: obstacleCategory, labelGroup, outranks };
+    const lines = placed.lines == null ? undefined : writePlacedLineRects([], [], placed, box, 0);
+    return { kind: 'rect', box, category: obstacleCategory, labelGroup, outranks, lines };
+}
+
+/**
+ * Whether `label`, grown by `threshold`, overlaps `other` from an earlier solve: by their lines where they collide
+ * by them, else by their boxes.
+ */
+export function placedLabelsOverlap(label: PlacedLabel, other: PlacedLabel, threshold: number): boolean {
+    const ownBox = overlapOwnBox;
+    ownBox.x = label.x - threshold;
+    ownBox.y = label.y - threshold;
+    ownBox.width = label.width + 2 * threshold;
+    ownBox.height = label.height + 2 * threshold;
+    const otherBox = labelObstacleBoxInto(overlapOtherBox, other);
+    if (!boxCollides(otherBox, ownBox.x, ownBox.y, ownBox.width, ownBox.height)) return false;
+    if (label.lines == null && other.lines == null) return true;
+    const own =
+        label.lines == null
+            ? undefined
+            : writePlacedLineRects(
+                  overlapOwnLines,
+                  overlapOwnPool,
+                  label,
+                  labelObstacleBoxInto(overlapLineBox, label),
+                  threshold
+              );
+    const others =
+        other.lines == null ? undefined : writePlacedLineRects(overlapOtherLines, overlapOtherPool, other, otherBox, 0);
+    if (own == null) return others!.some((rect) => lineRectOverlapsBox(rect, ownBox));
+    if (others == null) return own.some((rect) => lineRectOverlapsBox(rect, otherBox));
+    return own.some((a) => others.some((b) => lineRectsOverlap(a, b)));
+}
+
+const overlapOwnBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+const overlapOtherBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+const overlapLineBox: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+const overlapOwnLines: OrientedRect[] = [];
+const overlapOwnPool: OrientedRect[] = [];
+const overlapOtherLines: OrientedRect[] = [];
+const overlapOtherPool: OrientedRect[] = [];
+
+/**
+ * Writes `placed`'s lines, centred on its obstacle `box` and grown by `inflate`, into `out` from the rects in `pool`,
+ * which grows to hold them.
+ */
+function writePlacedLineRects(
+    out: OrientedRect[],
+    pool: OrientedRect[],
+    placed: PlacedLabel,
+    box: BoxBounds,
+    inflate: number
+): OrientedRect[] {
+    const lines = placed.lines!;
+    const rotation = placed.datum.lineLayout?.rotation ?? placed.rotation ?? 0;
+    const angle = (rotation * Math.PI) / 180;
+    const cos = rotation === 0 ? 1 : Math.cos(angle);
+    const sin = rotation === 0 ? 0 : Math.sin(angle);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    out.length = 0;
+    for (let i = 0, n = lines.length / LABEL_LINE_STRIDE; i < n; i++) {
+        const rect = (pool[i] ??= { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 });
+        if (writeLabelLineRect(rect, lines, i, cx, cy, cos, sin, inflate)) out.push(rect);
+    }
+    return out;
+}
+
+/** Writes the placed label's lines in place into the pooled obstacle, or clears them for a label without. */
+function writeObstacleLines(obstacle: PooledLabelObstacle, placed: PlacedLabel) {
+    obstacle.lines =
+        placed.lines == null
+            ? undefined
+            : writePlacedLineRects(obstacle.lines ?? [], obstacle.lineRects, placed, obstacle.box, 0);
 }
 
 /** Inserts a placed label as a fixed obstacle via a pooled wrapper; returns the next pool index. */
@@ -2244,6 +2471,8 @@ function insertLabelObstacle(placed: PlacedLabel, count: number): number {
             tradable: false,
             keepPolicy: 0,
             baseline: { x: 0, y: 0, width: 0, height: 0 },
+            lines: undefined,
+            lineRects: [],
         };
         labelObstaclePool.push(obstacle);
     } else {
@@ -2263,6 +2492,7 @@ function insertLabelObstacle(placed: PlacedLabel, count: number): number {
     } else {
         obstacle.kind = 'rect';
     }
+    writeObstacleLines(obstacle, placed);
     obstacle.insertOrder = ++labelInsertOrder;
     obstacleIndex.insert(box, obstacle);
     return count + 1;
@@ -2386,6 +2616,7 @@ const tradedChoice: {
     offsetX: number;
     offsetY: number;
     fontSize: number | undefined;
+    lines: LabelLineExtents | undefined;
 } = {
     text: '',
     x: 0,
@@ -2397,6 +2628,7 @@ const tradedChoice: {
     offsetX: 0,
     offsetY: 0,
     fontSize: 0,
+    lines: undefined,
 };
 
 function recordTradedChoice(
@@ -2421,6 +2653,7 @@ function recordTradedChoice(
     tradedChoice.offsetX = offsetX;
     tradedChoice.offsetY = offsetY;
     tradedChoice.fontSize = candidateFontSize;
+    tradedChoice.lines = candidateLinesSnapshot();
 }
 
 /** The label at {@link tradedChoice}, as `cascadeCandidates` returns an outright winner. */
@@ -2441,9 +2674,11 @@ function placeTradedChoice(d: PointLabelDatum, index: number): PlacedLabel {
         offsetX: c.offsetX,
         offsetY: c.offsetY,
         fontSize: c.fontSize,
+        lines: c.lines,
     };
     c.text = '';
     c.placement = undefined;
+    c.lines = undefined;
     return placed;
 }
 
@@ -2996,6 +3231,7 @@ function sizeCandidateLabel(
         candidateLabel.shrink = 0;
         candidateLabel.maxWidth = Infinity;
         candidateLabel.maxHeight = Infinity;
+        measureCandidateLines(d.label.text, undefined, undefined, undefined);
         return true;
     }
     const font = candidateFontAt(style?.font ?? fit.font);
@@ -3032,6 +3268,7 @@ function writeCandidateLabel(boxPadding: Required<PaddingOptions> | undefined, f
     // Text that already fits reports no size of its own, so a trial's size comes from the font it ran at
     // — which is the trial size, or the styler-resolved one when the trial was clamped back to it.
     candidateFontSize = fittedLabel.fontSize ?? (candidateTrialFontSize == null ? undefined : font.fontSize);
+    measureCandidateLines(fittedLabel.text, font, fittedLabel.fontSize, boxPadding);
 }
 
 // Glyph budget of the candidate being re-fitted to the room its obstacles leave.
@@ -3445,6 +3682,11 @@ function tryPlaceLabel(
     const gap = labelGapOf(d);
     const spacing = d.spacing ?? defaults?.spacing ?? padding;
     const threshold = d.threshold ?? defaults?.threshold ?? 0;
+    // A stack's blocks are drawn in fonts of their own, so it collides by its box.
+    candidateLineLayout = d.stack == null ? (d.lineLayout ?? defaults?.lineLayout) : undefined;
+    candidateLineCount = 0;
+    candidateAnchorAlign = undefined;
+    candidateFitFont = d.fit?.font;
 
     // Sole-candidate keep-forever: one placement, kept on overflow, never dropped. The obstacle query
     // could only ever return this same placement, so skip it and take the placement unconditionally.
@@ -3471,6 +3713,7 @@ function tryPlaceLabel(
             placement,
             rotation: rotation === 0 ? undefined : rotation,
             fontSize: candidateFontSize,
+            lines: candidateLinesSnapshot(),
         };
     }
 
@@ -3492,6 +3735,10 @@ function tryPlaceLabel(
 function placeSolePositioned(d: PointLabelDatum, index: number): PlacedLabel {
     const candidate = d.positionedCandidates![0];
     const { width, height } = candidate.size ?? d.label;
+    const { lines } = candidate;
+    candidateAnchorAlign = lines?.align ?? candidate.fitTo?.anchor.textAlign;
+    const lineText = lines?.text ?? d.label.text;
+    measureCandidateLines(lineText, lines?.font ?? candidate.fitTo?.font, undefined, candidate.fitTo?.padding);
     return {
         index,
         text: d.label.text,
@@ -3505,6 +3752,7 @@ function placeSolePositioned(d: PointLabelDatum, index: number): PlacedLabel {
         offsetX: 0,
         offsetY: 0,
         candidate,
+        lines: candidateLinesSnapshot(),
     };
 }
 
@@ -3542,6 +3790,7 @@ interface CandidateChoice {
     shrunkWidth: number;
     shrunkHeight: number;
     ordinal: number;
+    lines: LabelLineExtents | undefined;
 }
 
 /**
@@ -3578,6 +3827,7 @@ const bestChoice: CandidateChoice = {
     shrunkWidth: Number.NaN,
     shrunkHeight: Number.NaN,
     ordinal: 0,
+    lines: undefined,
 };
 
 // Stack fitted to the candidate being tested, read back by `recordBestChoice`.
@@ -3619,6 +3869,7 @@ function recordBestChoice(
     bestChoice.stack = candidateStack;
     bestChoice.shrunkWidth = Number.NaN;
     bestChoice.shrunkHeight = Number.NaN;
+    bestChoice.lines = candidateLinesSnapshot();
     return true;
 }
 
@@ -3649,6 +3900,7 @@ function placeBestChoice(index: number, d: PointLabelDatum): PlacedLabel | undef
         shrunkTo: Number.isNaN(bestChoice.shrunkWidth)
             ? undefined
             : { width: bestChoice.shrunkWidth, height: bestChoice.shrunkHeight },
+        lines: bestChoice.lines,
     };
 }
 
@@ -3737,6 +3989,7 @@ function cascadeCandidates(): PlacedLabel | undefined {
                         offsetX,
                         offsetY,
                         fontSize: candidateFontSize,
+                        lines: candidateLinesSnapshot(),
                     };
                 }
                 if (recordBest) {
@@ -4095,6 +4348,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         const c = resolvePositionedAt(d, ci);
         // A candidate the styler disabled is skipped, so a label disabled at every candidate is dropped.
         if (c.hidden === true) continue;
+        candidateAnchorAlign = c.lines?.align ?? c.fitTo?.anchor.textAlign;
         if (trial && (fit == null || c.fitTo == null)) continue;
         const rawRegion = c.region ?? positionedBounds;
         const region = deflateRegion(deflatedRegionBox, rawRegion, containThreshold);
@@ -4146,6 +4400,8 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             resizeCandidateBox(c, width, height);
             placedDX = resizeShift.x;
             placedDY = resizeShift.y;
+        } else {
+            measureCandidateLines(c.lines?.text ?? text, c.lines?.font ?? c.fitTo?.font, undefined, c.fitTo?.padding);
         }
         // Region-bound candidates are slid flush inside their region; a collision-only region is not
         // flushed, so an overflowing box is left to fail containment below.
@@ -4156,6 +4412,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         let offsetY = flushOffset.y + placedDY;
         inflateBoxInto(queryBox, candidateBox, inflate);
         const rotation = c.rotation ?? 0;
+        if (candidateLineCount > 0) setCandidateLineRotation(rotation);
         candidateOriented = collidesByRotatedRect(c, rotation);
         if (candidateOriented) {
             const grow = 2 * threshold;
@@ -4190,6 +4447,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
                     candidate: c,
                     fontSize: candidateFontSize,
                     stack: candidateStack,
+                    lines: candidateLinesSnapshot(),
                 };
             }
             if (recordBest) {
@@ -4675,4 +4933,5 @@ function positionCandidate(
     positionLabelBox(candidateBox, d, rotatedSize.width, rotatedSize.height, gap, spacing, placement);
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;
+    if (candidateLineCount > 0) setCandidateLineRotation(rotation);
 }

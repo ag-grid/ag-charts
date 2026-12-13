@@ -21,6 +21,7 @@ import {
     type PointLabelDatum,
     PointerEvents,
     Selection,
+    type SeriesLabelDefaults,
     type SizedPoint,
     StateMachine,
     Text,
@@ -84,6 +85,7 @@ const {
     Marker,
     getLabelStyles,
     expandLabelBoxExtent,
+    labelHasBox,
 } = _ModuleSupport;
 
 interface MapMarkerNodeLabelDatum extends PointLabelDatum {
@@ -1190,9 +1192,10 @@ export class MapMarkerSeries
         );
     }
 
-    override getLabelDefaults() {
+    override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        return labelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override pickNodeClosestDatum(p: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

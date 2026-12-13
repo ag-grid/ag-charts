@@ -1,5 +1,6 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
+import { hasBoxPadding, labelLineAlign } from '../geometry/labelLines';
 import {
     type CandidateFitTarget,
     type LabelAvoidance,
@@ -104,6 +105,7 @@ export function polarLabelDatum(
         // A never-drop fit refuses a bare ellipsis, which a fixed label should still draw.
         neverDrop: labelFit == null,
         positionedCandidates: [{ box, unbounded: true, fitTo }],
+        lineLayout: hasBoxPadding(padding) ? undefined : { font, align: labelLineAlign(textAlign) },
     };
     return datum;
 }

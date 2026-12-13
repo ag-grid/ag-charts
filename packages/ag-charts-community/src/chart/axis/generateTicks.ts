@@ -1,9 +1,11 @@
 import {
+    type AxisLabelBox,
     BandScale,
     type BoxBounds,
     CategoryScale,
     ContinuousScale,
     DiscreteTimeScale,
+    type LabelLineExtents,
     OrdinalTimeScale,
     type ResolvedTextAlign,
     type Scale,
@@ -17,6 +19,7 @@ import {
     estimateTickCount,
     findMinMax,
     findRangeExtent,
+    fontWithSize,
     getTickTimeInterval,
     intervalMilliseconds,
     isArray,
@@ -29,6 +32,7 @@ import {
     tickLabelSpacingAcross,
     toDegrees,
     toPlainText,
+    writeLabelLineExtents,
 } from 'ag-charts-core';
 import type { PaddingOptions, TextWrap, VerticalAlign } from 'ag-charts-types';
 
@@ -210,6 +214,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const isBoxed = (tick: TickDatum) => (tick.labelStyle == null ? axisBoxed : labelHasBox(tick.labelStyle));
     const glyphInset = (tick: TickDatum) =>
         isArray(tick.tickLabel) || isBoxed(tick) ? 0 : outerLeading(tick, label.fontSize);
+    const tickLines = (tick: TickDatum, textAlign: ResolvedTextAlign) =>
+        isBoxed(tick) ? undefined : tickLabelLines(tick, label, textAlign);
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated
@@ -225,7 +231,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             textBaseline,
             textAlign,
             bandOffsets,
-            Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined
+            Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined,
+            tickLines
         );
     };
     // Turned labels truncated to clear their neighbours go on one line where that shows every label; where labels are
@@ -799,9 +806,10 @@ function createLabelData(
     textBaseline: VerticalAlign,
     textAlign: ResolvedTextAlign,
     bandOffsets?: number[],
-    glyphInset?: (tick: TickDatum) => number
+    glyphInset?: (tick: TickDatum) => number,
+    linesOf?: (tick: TickDatum, textAlign: ResolvedTextAlign) => LabelLineExtents | undefined
 ) {
-    const labelData: BoxBounds[] = [];
+    const labelData: AxisLabelBox[] = [];
 
     for (let i = 0; i < tickData.length; i += 1) {
         const { tickLabel, textMetrics, translation, labelShift = 0 } = tickData[i];
@@ -818,10 +826,30 @@ function createLabelData(
         const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - padding.top + inset;
         const left = x - textAlignShift(textMetrics.width, textAlign) - padding.left;
 
-        labelData.push({ x: left, y: top, width, height });
+        const lines = linesOf?.(tickData[i], textAlign);
+        if (lines == null) {
+            labelData.push({ x: left, y: top, width, height });
+        } else {
+            labelData.push({ x: left, y: top, width, height, lines, lineInset: inset });
+        }
     }
 
     return labelData;
+}
+
+const tickLineCache = new WeakMap<TickDatum, { textAlign: ResolvedTextAlign; lines: LabelLineExtents | undefined }>();
+
+/** A multi-line label's lines, measured once per tick and alignment. */
+function tickLabelLines(tick: TickDatum, label: ChartAxisLabel, textAlign: ResolvedTextAlign) {
+    const { tickLabel } = tick;
+    if (tickLabel == null || !toPlainText(tickLabel).includes('\n')) return;
+    const cached = tickLineCache.get(tick);
+    if (cached?.textAlign === textAlign) return cached.lines;
+    const out: number[] = [];
+    const font = fontWithSize(tick.labelStyle ?? label, tick.fontSize);
+    const lines = writeLabelLineExtents(out, tickLabel, font, textAlign) === 0 ? undefined : out;
+    tickLineCache.set(tick, { textAlign, lines });
+    return lines;
 }
 
 /** Half the leading of a label's lines: the space their line box leaves above and below the glyphs. */

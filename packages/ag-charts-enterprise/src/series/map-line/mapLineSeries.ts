@@ -22,6 +22,7 @@ import {
     type PointLabelDatum,
     PointerEvents,
     Selection,
+    type SeriesLabelDefaults,
     Text,
     Transformable,
     configureColorScale,
@@ -54,6 +55,7 @@ const {
     getMissCount,
     getLabelStyles,
     expandLabelBoxExtent,
+    labelHasBox,
     buildColorCategoryLegendData,
     buildGradientLegendDatum,
     colorScaleLegendFormatterContext,
@@ -716,8 +718,10 @@ export class MapLineSeries
     }
 
     // Labels centre on the line with no directional placement, so defaults carry avoidance only.
-    override getLabelDefaults() {
-        return resolveSeriesLabelDefaults(this.options.label.collision);
+    override getLabelDefaults(): SeriesLabelDefaults {
+        const { label } = this.options;
+        const defaults = resolveSeriesLabelDefaults(label.collision);
+        return labelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override pickNodeClosestDatum({ x, y }: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

@@ -23,6 +23,7 @@ import {
     drawnStrokeWidth,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelLineAlign,
     labelMarkers,
     lineHeightAtSize,
     markerShapeAnalysis,
@@ -36,6 +37,7 @@ import type { AgMarkerShape } from 'ag-charts-types';
 
 import {
     expandPlacementLabelBoxExtent,
+    labelHasBox,
     placedLabelTextOffset,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
@@ -264,7 +266,10 @@ export abstract class PlacedLabelCartesianSeries<
 
     override getLabelDefaults(): SeriesLabelDefaults | undefined {
         const label = this.labelProperty;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        if (labelHasBox(label)) return defaults;
+        // Drawn with the default `start` alignment from the box's leading edge.
+        return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 
     override getLabelCandidateStyler(): CandidateStyleResolver | undefined {

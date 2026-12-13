@@ -45,6 +45,7 @@ import {
     formatValue,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelLineAlign,
     labelMarkers,
     lineHeightAtSize,
     markerLabelRect,
@@ -88,6 +89,7 @@ import { DataModel, type ProcessedData, fixNumericExtent } from '../../data/data
 import { createDatumId, processedDataIsAnimatable, valueProperty } from '../../data/processors';
 import {
     expandPlacementLabelBoxExtent,
+    labelHasBox,
     placedLabelTextOffset,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
@@ -1257,7 +1259,9 @@ export abstract class BubbleScatterSeries<
 
     override getLabelDefaults() {
         const { label } = this.options;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        if (labelHasBox(label)) return defaults;
+        return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 
     override getLabelCandidateStyler(): CandidateStyleResolver | undefined {

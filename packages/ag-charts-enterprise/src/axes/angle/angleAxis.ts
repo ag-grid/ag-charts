@@ -9,6 +9,7 @@ import {
     type NormalisedAngleAxisLabelOptions,
     type NormalisedBaseAngleAxisOptions,
     type NormalisedTextOrSegments,
+    type OrientedRect,
     Path,
     type PolarAxisLayout,
     RotatableText,
@@ -22,6 +23,7 @@ import {
     isNumberEqual,
     normalizeAngle360,
     normalizeAngle360Inclusive,
+    textNodeLineRects,
     toRadians,
     wrapTextOrSegments,
 } from 'ag-charts-core';
@@ -35,6 +37,7 @@ export interface AngleAxisLabelDatum {
     textAlign: CanvasTextAlign;
     textBaseline: CanvasTextBaseline;
     box: BBox | undefined;
+    lines?: readonly OrientedRect[];
 }
 
 interface AngleAxisTickDatum<TDatum> {
@@ -416,6 +419,7 @@ export abstract class AngleAxis<
                 hidden: text === '' || (datum.hidden ?? isLastTickOverFirst),
                 rotation,
                 box,
+                lines: box == null ? undefined : textNodeLineRects(tempText, box),
             };
         });
 

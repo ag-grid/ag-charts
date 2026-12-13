@@ -4,6 +4,7 @@ import {
     type CallbackParamRules,
     type DynamicContext,
     type LabelAvoidance,
+    type LabelLineLayout,
     type NormalisedChordSeriesLinkStyle,
     type NormalisedChordSeriesNodeStyle,
     type NormalisedChordSeriesOwnOptions,
@@ -38,7 +39,8 @@ import {
 } from '../flow-proportion/flowProportionSeries';
 import { ChordLink, type ChordLinkNodeEdge, bezierControlPoints } from './chordLink';
 
-const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles } = _ModuleSupport;
+const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 interface ChordNodeDatum extends FlowProportionNodeDatum<ChordNodeDatum, ChordLinkDatum> {
     centerX: number;
@@ -387,6 +389,9 @@ export class ChordSeries extends FlowProportionSeries<
         if (!this.isLabelEnabled()) return [];
         const { label } = this.options;
         const padding = expandLabelBoxExtent(label);
+        const boxed = labelHasBox(label);
+        const outwardLines: LabelLineLayout | undefined = boxed ? undefined : { font: label, align: 'left' };
+        const inwardLines: LabelLineLayout | undefined = boxed ? undefined : { font: label, align: 'right' };
         const data: ChordPlacedLabelDatum[] = [];
         for (const target of this.contextNodeData?.labelData ?? []) {
             const { text, centerX, centerY, radius, angle } = target;
@@ -420,6 +425,7 @@ export class ChordSeries extends FlowProportionSeries<
                 alwaysShow: false,
                 avoid: NODE_LABEL_COLLISIONS,
                 positionedCandidates: [{ box, unbounded: true, rotation: rotationDeg, orientedCollision: true }],
+                lineLayout: readsOutward ? outwardLines : inwardLines,
                 target,
             });
         }
