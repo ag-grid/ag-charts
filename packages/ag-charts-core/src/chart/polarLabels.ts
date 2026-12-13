@@ -1,6 +1,6 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
-import { hasBoxPadding, labelLineAlign } from '../geometry/labelLines';
+import { type LabelLineAlign, type LabelLineLayout, hasBoxPadding, labelLineAlign } from '../geometry/labelLines';
 import {
     type CandidateFitTarget,
     type LabelAvoidance,
@@ -105,9 +105,21 @@ export function polarLabelDatum(
         // A never-drop fit refuses a bare ellipsis, which a fixed label should still draw.
         neverDrop: labelFit == null,
         positionedCandidates: [{ box, unbounded: true, fitTo }],
-        lineLayout: hasBoxPadding(padding) ? undefined : { font, align: labelLineAlign(textAlign) },
+        lineLayout: hasBoxPadding(padding) ? undefined : sharedLineLayout(font, labelLineAlign(textAlign)),
     };
     return datum;
+}
+
+// OPTIMIZATION: one layout per style font and alignment, not one per datum.
+const lineLayouts = new WeakMap<FontOptions, Partial<Record<LabelLineAlign, LabelLineLayout>>>();
+function sharedLineLayout(font: FontOptions, align: LabelLineAlign): LabelLineLayout {
+    let byAlign = lineLayouts.get(font);
+    if (byAlign == null) {
+        byAlign = {};
+        lineLayouts.set(font, byAlign);
+    }
+    byAlign[align] ??= { font, align };
+    return byAlign[align];
 }
 
 /** Records on each label whether the solve kept it, and the text and size it was fitted at. */

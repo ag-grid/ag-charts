@@ -837,18 +837,21 @@ function createLabelData(
     return labelData;
 }
 
-const tickLineCache = new WeakMap<TickDatum, { textAlign: ResolvedTextAlign; lines: LabelLineExtents | undefined }>();
+const tickLineCache = new WeakMap<
+    TickDatum,
+    { label: ChartAxisLabel; textAlign: ResolvedTextAlign; lines: LabelLineExtents | undefined }
+>();
 
-/** A multi-line label's lines, measured once per tick and alignment. */
+/** A multi-line label's lines, measured once per tick, label style and alignment. */
 function tickLabelLines(tick: TickDatum, label: ChartAxisLabel, textAlign: ResolvedTextAlign) {
     const { tickLabel } = tick;
     if (tickLabel == null || !toPlainText(tickLabel).includes('\n')) return;
     const cached = tickLineCache.get(tick);
-    if (cached?.textAlign === textAlign) return cached.lines;
+    if (cached?.label === label && cached.textAlign === textAlign) return cached.lines;
     const out: number[] = [];
     const font = fontWithSize(tick.labelStyle ?? label, tick.fontSize);
     const lines = writeLabelLineExtents(out, tickLabel, font, textAlign) === 0 ? undefined : out;
-    tickLineCache.set(tick, { textAlign, lines });
+    tickLineCache.set(tick, { label, textAlign, lines });
     return lines;
 }
 
