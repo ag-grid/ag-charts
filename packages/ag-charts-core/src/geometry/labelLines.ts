@@ -14,26 +14,17 @@ import { type OrientedRect, orientedRectOverlapsBox, orientedRectsOverlap } from
 /** How a label's lines line up against one another; `start`/`end` are resolved to a side for the text direction. */
 export type LabelLineAlign = 'left' | 'center' | 'right';
 
-/**
- * How a label draws its lines, so a multi-line label collides by each line rather than by the box around them all.
- * Set only for a label drawn without a border or fill: one drawn with them collides by that box.
- */
+/** How an unboxed multi-line label draws its lines, so it collides by each line rather than by its box. */
 export interface LabelLineLayout {
     /** Font of a label the engine does not fit; a fitted label's lines are measured in the font it was fitted in. */
     readonly font?: FontOptions;
     /** Defaults to the `textAlign` of the candidate's fit anchor; a label with neither collides by its box. */
     readonly align?: LabelLineAlign;
-    /**
-     * Rotation in degrees the lines are drawn at, for a label whose box is already the rotated footprint and so
-     * carries no rotation of its own. Defaults to the label's rotation.
-     */
+    /** Rotation in degrees, for a label whose box is already its rotated footprint. Defaults to the label's. */
     readonly rotation?: number;
 }
 
-/**
- * Each line of a multi-line label as four numbers, `dx, dy, halfWidth, halfHeight`: the line's centre offset from the
- * label's centre and its half size, all in the label's unrotated frame.
- */
+/** Per line `dx, dy, halfWidth, halfHeight`, about the label's centre in its unrotated frame. */
 export type LabelLineExtents = readonly number[];
 
 /** The side a label's lines line up on when drawn with `textAlign`. */
@@ -52,11 +43,7 @@ export function hasBoxPadding(padding: Required<PaddingOptions> | undefined): bo
 /** Lines measured and lined up per candidate: from the font it was fitted in and its anchor, or its own `lines`. */
 export const CANDIDATE_LINE_LAYOUT: LabelLineLayout = {};
 
-/**
- * Writes the lines of `text` drawn in `font` into `out`, aligned by `align` about the label's centre. Returns the line
- * count, or `0` (leaving `out` empty) when the box around the text is already its shape: a single line, or rich text
- * whose block images span several lines.
- */
+/** Writes the lines of `text` into `out`; returns their count, or `0` when its box is already its shape. */
 export function writeLabelLineExtents(
     out: number[],
     text: NormalisedTextOrSegments,
@@ -114,10 +101,7 @@ function alignLines(out: number[], count: number, align: LabelLineAlign, blockWi
     }
 }
 
-/**
- * Writes line `index` of `lines`, placed on a label centred at `cx`, `cy` and turned by the unit vector `cos`, `sin`,
- * into `out`, grown on every side by `inflate`. Returns `false` when a negative `inflate` shrinks the line away.
- */
+/** Writes line `index` placed at `cx`, `cy`, turned by `cos`/`sin` and grown by `inflate`; `false` when shrunk away. */
 export function writeLabelLineRect(
     out: OrientedRect,
     lines: LabelLineExtents,
@@ -144,7 +128,7 @@ export function writeLabelLineRect(
 }
 
 /** Whether `rect` has no turn, so it can be tested as an axis-aligned box. */
-export function isAxisAlignedRect(rect: OrientedRect): boolean {
+function isAxisAlignedRect(rect: OrientedRect): boolean {
     return rect.sin === 0;
 }
 
@@ -174,11 +158,8 @@ export function lineRectBoundsInto(out: BoxBounds, rect: OrientedRect): BoxBound
     return out;
 }
 
-/**
- * Each line of a label as a rect in place: centred at `cx`, `cy` and turned by `rotation` radians. For a caller handing the
- * lines to a later solve or to another collision test; the solve itself writes them into scratch.
- */
-export function labelLineRects(lines: LabelLineExtents, cx: number, cy: number, rotation = 0): OrientedRect[] {
+/** Each line of a label as a rect centred at `cx`, `cy` and turned by `rotation` radians. */
+function labelLineRects(lines: LabelLineExtents, cx: number, cy: number, rotation = 0): OrientedRect[] {
     const cos = rotation === 0 ? 1 : Math.cos(rotation);
     const sin = rotation === 0 ? 0 : Math.sin(rotation);
     const rects: OrientedRect[] = [];

@@ -1,17 +1,20 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { fixedWidthCanvasUtil } from '../test/fixedWidthCanvas';
+import { RotatableText } from '../scene/shape/text';
+import { stubPath2D } from '../test/stubPath2D';
 import {
     type LabelLineAlign,
-    labelLineRects,
     lineRectBoundsInto,
     lineRectOverlapsBox,
     lineRectsOverlap,
+    textNodeLineRects,
     writeLabelLineExtents,
 } from './labelLines';
 import { type OrientedRect, writeOrientedRect } from './orientedRect';
 
-vi.mock('../rendering/canvasUtil', (importOriginal) => fixedWidthCanvasUtil(importOriginal));
+vi.mock('../rendering/canvasUtil', async (importOriginal) =>
+    (await import('../test/fixedWidthCanvas')).fixedWidthCanvasUtil(importOriginal)
+);
 
 const font = { fontSize: 12, fontFamily: 'sans-serif' };
 
@@ -45,24 +48,40 @@ describe('writeLabelLineExtents', () => {
     });
 });
 
-describe('labelLineRects', () => {
-    it('places each line around the label centre', () => {
-        const { out } = extents('abcdef\nab', 'left');
-        expect(labelLineRects(out, 100, 50)).toEqual([
+describe('textNodeLineRects', () => {
+    beforeAll(stubPath2D);
+    const box = { x: 70, y: 30, width: 60, height: 40 };
+    const node = (text: string, rotation = 0) => {
+        const n = new RotatableText();
+        n.setAlign({ textAlign: 'left', textBaseline: 'middle' });
+        n.setFont(font);
+        n.text = text;
+        n.rotation = rotation;
+        return n;
+    };
+
+    it('places each line around the drawn box centre', () => {
+        expect(textNodeLineRects(node('abcdef\nab'), box)).toEqual([
             { cx: 100, cy: 40, halfWidth: 30, halfHeight: 10, cos: 1, sin: 0 },
             { cx: 80, cy: 60, halfWidth: 10, halfHeight: 10, cos: 1, sin: 0 },
         ]);
     });
 
-    it('turns the lines about the label centre', () => {
-        const { out } = extents('abcdef\nab', 'left');
-        const [, second] = labelLineRects(out, 100, 50, Math.PI / 2);
+    it('turns the lines by the node rotation', () => {
+        const [, second] = textNodeLineRects(node('abcdef\nab', Math.PI / 2), box)!;
         expect(second.cx).toBeCloseTo(90);
         expect(second.cy).toBeCloseTo(30);
         expect(lineRectBoundsInto({ x: 0, y: 0, width: 0, height: 0 }, second)).toMatchObject({
             width: expect.closeTo(20),
             height: expect.closeTo(20),
         });
+    });
+
+    it('leaves a single-line or boxed node to its box', () => {
+        expect(textNodeLineRects(node('abcdef'), box)).toBeUndefined();
+        const boxed = node('abcdef\nab');
+        boxed.setBoxing({ fill: 'grey' });
+        expect(textNodeLineRects(boxed, box)).toBeUndefined();
     });
 });
 

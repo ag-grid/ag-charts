@@ -393,10 +393,7 @@ export interface PointLabelDatum {
     readonly stackId?: number;
     /** Labels fitted as one box on the positioned path; {@link fit} must describe the first block. */
     readonly stack?: LabelStack;
-    /**
-     * Collides a multi-line label by each of its lines rather than by its box. A fitted label measures its lines in
-     * the font it was fitted at; {@link LabelLineLayout.font} measures the text of one the engine does not fit.
-     */
+    /** Collides a multi-line label by each of its lines rather than by its box. */
     readonly lineLayout?: LabelLineLayout;
 }
 
@@ -1387,10 +1384,7 @@ function obstacleOverlapsCandidate(o: LabelObstacle): boolean {
     return candidateLineCount === 0 || candidateLinesOverlap(o, testBox === candidateBox ? 0 : candidateThreshold);
 }
 
-/**
- * Measures the candidate's lines from its drawn `text`, for a datum with a line layout. `font` is the font a fitted
- * label was fitted in, at `fontSize` when that shrank it. A candidate drawn in a box collides by that box.
- */
+/** Measures the candidate's drawn lines in its fitted `font` at `fontSize`; a boxed candidate has none. */
 function measureCandidateLines(
     text: NormalisedTextOrSegments,
     font: FontOptions | undefined,
@@ -2378,10 +2372,7 @@ export function placedLabelObstacle(placed: PlacedLabel): LabelObstacle {
     return { kind: 'rect', box, category: obstacleCategory, labelGroup, outranks, lines };
 }
 
-/**
- * Whether `label`, grown by `threshold`, overlaps `other` from an earlier solve: by their lines where they collide
- * by them, else by their boxes.
- */
+/** Whether `label`, grown by `threshold`, overlaps `other`: by their lines where they have them, else by box. */
 export function placedLabelsOverlap(label: PlacedLabel, other: PlacedLabel, threshold: number): boolean {
     const ownBox = overlapOwnBox;
     ownBox.x = label.x - threshold;
@@ -2416,10 +2407,7 @@ const overlapOwnPool: OrientedRect[] = [];
 const overlapOtherLines: OrientedRect[] = [];
 const overlapOtherPool: OrientedRect[] = [];
 
-/**
- * Writes `placed`'s lines, centred on its obstacle `box` and grown by `inflate`, into `out` from the rects in `pool`,
- * which grows to hold them.
- */
+/** Writes `placed`'s lines, centred on `box` and grown by `inflate`, into `out` from the rects in `pool`. */
 function writePlacedLineRects(
     out: OrientedRect[],
     pool: OrientedRect[],
