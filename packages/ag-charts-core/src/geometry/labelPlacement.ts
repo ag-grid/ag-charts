@@ -39,7 +39,6 @@ import {
     type LabelLineAlign,
     type LabelLineExtents,
     type LabelLineLayout,
-    hasBoxPadding,
     labelLineAlign,
     lineRectBoundsInto,
     lineRectOverlapsBox,
@@ -145,6 +144,8 @@ export interface LabelFitDescriptor {
      * this is subtracted from a container to get the glyph budget and added back to the fitted glyph.
      */
     readonly boxPadding?: Required<PaddingOptions>;
+    /** Drawn in a box, which it collides by rather than by its lines. */
+    readonly boxed: boolean;
     /**
      * Policy without the series' implicit container, applied when {@link policy} leaves nothing to draw.
      * Mirrors the up-front `fitLabelTextOrOverflow` fallback, so a label bound to a container too small
@@ -170,11 +171,12 @@ export interface LabelFitDescriptor {
 export function resolveLabelFitDescriptors(
     fit: LabelFitOptions & FontOptions,
     boxPadding: Required<PaddingOptions>,
+    boxed: boolean,
     hideOnOverflow: boolean
 ) {
     const policy = resolveLabelFit(fit, hideOnOverflow);
     return (text: NormalisedTextOrSegments): LabelFitDescriptor | undefined =>
-        policy == null ? undefined : { text, policy, font: fit, boxPadding, boundByRegion: true };
+        policy == null ? undefined : { text, policy, font: fit, boxPadding, boxed, boundByRegion: true };
 }
 
 /**
@@ -198,6 +200,8 @@ export interface CandidateFitTarget {
     readonly centreFor?: (width: number, height: number) => Point;
     /** Per-side extent of the drawn box around the glyph. */
     readonly padding: Required<PaddingOptions>;
+    /** Drawn in a box, which it collides by rather than by its lines. */
+    readonly boxed: boolean;
     /** Font the text is fitted and measured with; defaults to the descriptor's own when unset. */
     readonly font?: FontOptions;
     /**
@@ -446,6 +450,8 @@ export interface CandidateLabelStyle {
     readonly font: FontOptions;
     /** Per-side extent of the drawn box around the glyph (padding plus any border). */
     readonly boxPadding: Required<PaddingOptions>;
+    /** Drawn in a box, which it collides by rather than by its lines. */
+    readonly boxed: boolean;
     /** The styler disabled this label; it is neither placed nor treated as an obstacle. */
     readonly hidden?: boolean;
 }
@@ -1394,11 +1400,11 @@ function measureCandidateLines(
     text: NormalisedTextOrSegments,
     font: FontOptions | undefined,
     fontSize: number | undefined,
-    padding: Required<PaddingOptions> | undefined
+    boxed: boolean | undefined
 ) {
     candidateLineCount = 0;
     const layout = candidateLineLayout;
-    if (layout == null || hasBoxPadding(padding)) return;
+    if (layout == null || boxed) return;
     const anchorAlign = candidateAnchorAlign;
     const align = layout.align ?? (anchorAlign == null ? undefined : labelLineAlign(anchorAlign));
     let lineFontAt = font ?? layout.font ?? candidateFitFont;
@@ -3247,11 +3253,12 @@ function sizeCandidateLabel(
         candidateLabel.shrink = 0;
         candidateLabel.maxWidth = Infinity;
         candidateLabel.maxHeight = Infinity;
-        measureCandidateLines(d.label.text, undefined, undefined, undefined);
+        measureCandidateLines(d.label.text, undefined, undefined, style?.boxed);
         return true;
     }
     const font = candidateFontAt(style?.font ?? fit.font);
     const boxPadding = style?.boxPadding ?? fit.boxPadding;
+    const boxed = style?.boxed ?? fit.boxed;
     const insideMarker = insideMarkerCandidateContainer(d, placement, boxPadding, rotation, threshold);
     const container =
         insideMarker ?? (fit.boundByRegion ? compassCandidateContainer(fitRegion, boxPadding, rotation) : undefined);
@@ -3263,7 +3270,7 @@ function sizeCandidateLabel(
     if (!fitLabelToCandidate(fit, font, source, container, fontSearch, undefined, undefined, candidatePolicy)) {
         return false;
     }
-    writeCandidateLabel(boxPadding, font);
+    writeCandidateLabel(boxPadding, boxed, font);
     return true;
 }
 
@@ -3271,7 +3278,11 @@ function sizeCandidateLabel(
  * Copies the fit result into {@link candidateLabel}, inflated by the box drawn around the glyph, and into
  * {@link candidateFontSize} for {@link recordBestChoice} to read back.
  */
-function writeCandidateLabel(boxPadding: Required<PaddingOptions> | undefined, font: FontOptions) {
+function writeCandidateLabel(
+    boxPadding: Required<PaddingOptions> | undefined,
+    boxed: boolean | undefined,
+    font: FontOptions
+) {
     candidateLabel.text = fittedLabel.text;
     candidateLabel.glyphWidth = fittedLabel.width;
     candidateLabel.glyphHeight = fittedLabel.height;
@@ -3284,7 +3295,7 @@ function writeCandidateLabel(boxPadding: Required<PaddingOptions> | undefined, f
     // Text that already fits reports no size of its own, so a trial's size comes from the font it ran at
     // — which is the trial size, or the styler-resolved one when the trial was clamped back to it.
     candidateFontSize = fittedLabel.fontSize ?? (candidateTrialFontSize == null ? undefined : font.fontSize);
-    measureCandidateLines(fittedLabel.text, font, fittedLabel.fontSize, boxPadding);
+    measureCandidateLines(fittedLabel.text, font, fittedLabel.fontSize, boxed);
 }
 
 // Glyph budget of the candidate being re-fitted to the room its obstacles leave.
@@ -3306,6 +3317,7 @@ function refitCandidateShrunk(
     font: FontOptions,
     source: { width: number; height: number } | undefined,
     boxPadding: Required<PaddingOptions> | undefined,
+    boxed: boolean | undefined,
     reduceWidth: number,
     reduceHeight: number,
     policy: LabelFit = fit.policy
@@ -3319,7 +3331,7 @@ function refitCandidateShrunk(
     if (!(tradeReplaying ? refitRemembered(fit, font, source, policy) : refitText(fit, font, source, policy))) {
         return false;
     }
-    writeCandidateLabel(boxPadding, font);
+    writeCandidateLabel(boxPadding, boxed, font);
     return true;
 }
 
@@ -3577,7 +3589,8 @@ function shrinkCompassCandidate(
     const reduceWidth = upright ? shrinkReduction.width : shrinkReduction.height;
     const reduceHeight = upright ? shrinkReduction.height : shrinkReduction.width;
     const boxPadding = style?.boxPadding ?? fit.boxPadding;
-    if (!refitCandidateShrunk(fit, font, source, boxPadding, reduceWidth, reduceHeight, candidatePolicy)) {
+    const boxed = style?.boxed ?? fit.boxed;
+    if (!refitCandidateShrunk(fit, font, source, boxPadding, boxed, reduceWidth, reduceHeight, candidatePolicy)) {
         return false;
     }
     positionCandidate(d, placement, rotation, candidateLabel.width, candidateLabel.height, cascadeGap, cascadeSpacing);
@@ -3657,13 +3670,13 @@ function shrinkPositionedCandidate(
     if (floor < font.fontSize) {
         const floorFont = fontWithSize(font, floor);
         const floorFit = { ...fit, text: labelTextAtShrinkRatio(fit.text, fit.policy.minimumFontSize, font, 0).text };
-        if (!refitCandidateShrunk(floorFit, floorFont, undefined, fitTo.padding, width, height)) {
+        if (!refitCandidateShrunk(floorFit, floorFont, undefined, fitTo.padding, fitTo.boxed, width, height)) {
             return false;
         }
         candidateFontSize = floor;
     } else {
         const source = styledFont == null ? fitSource : styledFitSource(fit, styledFont);
-        if (!refitCandidateShrunk(fit, font, source, fitTo.padding, width, height)) return false;
+        if (!refitCandidateShrunk(fit, font, source, fitTo.padding, fitTo.boxed, width, height)) return false;
     }
     resizeCandidateBox(c, candidateLabel.width, candidateLabel.height);
     slideShrunkCandidate(rawRegion, c.region != null && c.flushToRegion !== false);
@@ -3754,7 +3767,7 @@ function placeSolePositioned(d: PointLabelDatum, index: number): PlacedLabel {
     const { lines } = candidate;
     candidateAnchorAlign = lines?.align ?? candidate.fitTo?.anchor.textAlign;
     const lineText = lines?.text ?? d.label.text;
-    measureCandidateLines(lineText, lines?.font ?? candidate.fitTo?.font, undefined, candidate.fitTo?.padding);
+    measureCandidateLines(lineText, lines?.font ?? candidate.fitTo?.font, undefined, candidate.fitTo?.boxed);
     return {
         index,
         text: d.label.text,
@@ -4385,7 +4398,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             // The placer walks its own font sizes, so a trial size has nothing to add.
             if (trial || !fitByPlacer(fit, c.fitTo.place)) continue;
             ({ text, dropped, shrink } = fittedLabel);
-            writeCandidateLabel(c.fitTo.padding, fit.font);
+            writeCandidateLabel(c.fitTo.padding, c.fitTo.boxed, fit.font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height, placedFitPoint);
             placedDX = placedFitPoint.x - c.fitTo.anchor.x;
@@ -4395,7 +4408,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
             if (trial || !fitStackToCandidate(d.stack, c.fitTo, spillContainer(c.fitTo.container, threshold))) continue;
             ({ text, dropped, shrink } = fittedLabel);
             overflowing = candidateStack!.overflows;
-            writeCandidateLabel(c.fitTo.padding, fit.font);
+            writeCandidateLabel(c.fitTo.padding, c.fitTo.boxed, fit.font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
             placedDX = resizeShift.x;
@@ -4411,13 +4424,13 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
                 continue;
             }
             ({ text, dropped, shrink } = fittedLabel);
-            writeCandidateLabel(c.fitTo.padding, font);
+            writeCandidateLabel(c.fitTo.padding, c.fitTo.boxed, font);
             ({ width, height } = candidateLabel);
             resizeCandidateBox(c, width, height);
             placedDX = resizeShift.x;
             placedDY = resizeShift.y;
         } else {
-            measureCandidateLines(c.lines?.text ?? text, c.lines?.font ?? c.fitTo?.font, undefined, c.fitTo?.padding);
+            measureCandidateLines(c.lines?.text ?? text, c.lines?.font ?? c.fitTo?.font, undefined, c.fitTo?.boxed);
         }
         // Region-bound candidates are slid flush inside their region; a collision-only region is not
         // flushed, so an overflowing box is left to fail containment below.
@@ -4771,7 +4784,7 @@ function fitShrunkStack(
     shrunkContainer.height = reduceAxis(container.height, candidateLabel.glyphHeight, height);
     // An overrunning stack is no answer to its obstacles.
     if (!fitStackToCandidate(stack, fitTo, shrunkContainer) || candidateStack!.overflows) return false;
-    writeCandidateLabel(fitTo.padding, font);
+    writeCandidateLabel(fitTo.padding, fitTo.boxed, font);
     return true;
 }
 

@@ -15,7 +15,6 @@ import {
     boxContains,
     cachedTextMeasurer,
     getColorStops,
-    hasBoxPadding,
     isArray,
     labelLineAlign,
     measureTextSegments,
@@ -562,9 +561,13 @@ export function linearGaugeLabelDatum(
     bboxes: LinearGaugeLabelBBoxes
 ): GaugePointLabelDatum | undefined {
     const { placements, collision } = labelDatum;
-    const boxed = hasBoxPadding(labelDatum.boxExtent);
-    const candidateAt = (id: number, { box, region, layout, align }: LinearGaugeLabelLayout): GaugeLabelCandidate => {
-        if (boxed) return { id, box, region };
+    const candidateAt = (
+        id: number,
+        placement: AgLinearGaugeLabelPlacement,
+        { box, region, layout, align }: LinearGaugeLabelLayout
+    ): GaugeLabelCandidate => {
+        const style = isOutsidePlacement(placement) ? labelDatum.outsideStyle : labelDatum.insideStyle;
+        if (_ModuleSupport.labelHasBox(style)) return { id, box, region };
         const { fontStyle, fontWeight, fontFamily } = labelDatum;
         const font = { fontSize: layout.fontSize, fontStyle, fontWeight, fontFamily, lineHeight: layout.lineHeight };
         const lineAlign = opts.horizontal ? horizontalTextAligns[align] : 'center';
@@ -575,14 +578,14 @@ export function linearGaugeLabelDatum(
     for (let index = 0; index < placements.length; index++) {
         const fitted = layoutLinearGaugeLabel(labelText, labelDatum, placements[index], false, opts, bboxes);
         if (fitted != null) {
-            candidates.push(candidateAt(index, fitted));
+            candidates.push(candidateAt(index, placements[index], fitted));
             continue;
         }
         const overflow = collision?.alwaysShow
             ? layoutLinearGaugeLabel(labelText, labelDatum, placements[index], true, opts, bboxes)
             : undefined;
         if (overflow != null) {
-            overflowing.push(candidateAt(placements.length + index, overflow));
+            overflowing.push(candidateAt(placements.length + index, placements[index], overflow));
         }
     }
 
@@ -596,7 +599,7 @@ export function linearGaugeLabelDatum(
         false,
         seriesArea,
         undefined,
-        boxed ? undefined : CANDIDATE_LINE_LAYOUT
+        CANDIDATE_LINE_LAYOUT
     );
 }
 

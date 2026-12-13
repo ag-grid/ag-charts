@@ -1130,6 +1130,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             isContinuousY,
             labelsEnabled: labelContext.labelsEnabled,
             labelPadding: labelContext.labelPadding,
+            labelBoxed: labelContext.labelBoxed,
             labelTextMeasurer: labelContext.labelTextMeasurer,
             labelFit: labelContext.labelFit,
             labelFitOverflow: labelContext.labelFitOverflow,

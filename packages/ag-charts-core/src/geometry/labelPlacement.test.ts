@@ -5878,4 +5878,18 @@ describe('placeLabels multi-line labels', () => {
         expect(place(refitted(), [besideShortLine])).toHaveLength(0);
         expect(place(refitted({ text: 'abcdef\nab', font, align: 'center' }), [besideShortLine])).toHaveLength(1);
     });
+
+    it.each([
+        ['box', true, 0],
+        ['lines', false, 1],
+    ] as const)('collides a fitted label without padding by its %s when boxed is %s', (_, boxed, count) => {
+        const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+        const anchor = { x: 130, y: 120, textAlign: 'center', textBaseline: 'middle' } as const;
+        const fitted: PointLabelDatum = {
+            ...twoLines(CANDIDATE_LINE_LAYOUT),
+            fit: { text: 'abcdef\nab', policy: {}, font, boxPadding: padding, boxed, boundByRegion: false },
+            positionedCandidates: [{ box, fitTo: { anchor, padding, boxed, font } }],
+        };
+        expect(place(fitted, [besideShortLine])).toHaveLength(count);
+    });
 });

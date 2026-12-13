@@ -104,7 +104,7 @@ const {
     updateLabelNode,
     createCandidateStyleResolver,
     expandPlacementLabelBoxExtent,
-    labelHasBox,
+    placementLabelHasBox,
     placedLabelTextOffset,
     pickPlacementStyle,
     fixNumericExtent,
@@ -553,6 +553,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             labelFit: resolveLabelFit(label, !label.collision.alwaysShow),
             labelStyled: label.itemStyler != null,
             labelPadding: expandPlacementLabelBoxExtent(label),
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelPlacements: {
                 low: coarsePlacements.map((coarse) => enginePlacement(coarse, 'low')),
@@ -1555,7 +1556,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         const { label } = this.options;
         // Placements are supplied per datum, so a series-level list would never be consulted.
         const defaults = resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
-        return labelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
+        return placementLabelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override updatePlacedLabelData(labelData: PlacedLabel<RangeAreaLabelDatum>[]) {

@@ -89,8 +89,8 @@ import { DataModel, type ProcessedData, fixNumericExtent } from '../../data/data
 import { createDatumId, processedDataIsAnimatable, valueProperty } from '../../data/processors';
 import {
     expandPlacementLabelBoxExtent,
-    labelHasBox,
     placedLabelTextOffset,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
 } from '../../label';
@@ -338,6 +338,7 @@ interface BubbleSeriesNodeDatumContext extends CartesianMarkerLikeContext<Bubble
     readonly labelInsidePadding: number | undefined;
     readonly labelTextDomain: any[];
     readonly labelPadding: { left: number; right: number; top: number; bottom: number };
+    readonly labelBoxed: boolean;
     readonly labelTextMeasurer: { measureLines: (text: string) => { width: number; height: number } };
     readonly labelFit: LabelFit | undefined;
     /**
@@ -853,6 +854,7 @@ export abstract class BubbleScatterSeries<
             labelInsidePadding: !insideOnly && insideRect ? itemPadding : undefined,
             labelTextDomain: [],
             labelPadding,
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelFit,
             labelInsideMarkerFit:
@@ -1260,7 +1262,7 @@ export abstract class BubbleScatterSeries<
     override getLabelDefaults() {
         const { label } = this.options;
         const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
-        if (labelHasBox(label)) return defaults;
+        if (placementLabelHasBox(label)) return defaults;
         return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 

@@ -78,7 +78,8 @@ import type { DataIdReader } from './data/dataSet';
 import {
     expandLabelBoxExtent,
     expandPlacementLabelBoxExtent,
-    resolvePlacementLabelBoxExtent,
+    labelHasBox,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
 } from './label';
 import { getItemId } from './series/pickManager';
@@ -309,7 +310,7 @@ function resolveCandidateLabelStyle<TParams>(
         pickPlacementStyle(label, placement.style),
         { placement: placement.reported, orientation }
     );
-    return { font: style, boxPadding: expandLabelBoxExtent(style), hidden: !style.enabled };
+    return { font: style, boxPadding: expandLabelBoxExtent(style), boxed: labelHasBox(style), hidden: !style.enabled };
 }
 
 /**
@@ -414,7 +415,7 @@ export function barLabelDataContext<TParams>(label: BarLabelSurface<TParams>): B
             const { width, height } = measureLabelText(text, label);
             return { width: width + box.left + box.right, height: height + box.top + box.bottom };
         },
-        fitFor: resolveLabelFitDescriptors(label, box, !alwaysShow),
+        fitFor: resolveLabelFitDescriptors(label, box, placementLabelHasBox(label), !alwaysShow),
     };
 }
 
@@ -908,6 +909,7 @@ interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     readonly region: BoxBounds | undefined;
     /** Drawn-box extent of the configured style at this placement, used when nothing restyles it. */
     readonly placementBox: Required<PaddingOptions>;
+    readonly placementBoxed: boolean;
 }
 
 /** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
@@ -1022,10 +1024,12 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
         const reportedPlacement = (reportedPlacements?.[placementIndex] ?? placement) as TPlacement;
         // Per-placement drawn-box extent: an inside candidate uses insideStyle, an outside one outsideStyle,
         // so their padding/border differences move the anchor and size the footprint independently.
-        const placementBox = resolvePlacementLabelBoxExtent(
+        const placementStyle = resolvePlacementLabelStyle(
             label,
             pickPlacementStyle(label, toResolvedPlacement(placement))
         );
+        const placementBox = expandLabelBoxExtent(placementStyle);
+        const placementBoxed = labelHasBox(placementStyle);
         const isInside = placement.startsWith('inside');
         // Inside labels reserve `spacing` on the end they anchor against, so the gap survives the engine's
         // flush/containment (not just the anchor); centred labels reserve nothing.
@@ -1046,7 +1050,16 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
             // Node data outlives the render, so only a candidate something can still restyle carries the
             // inputs to rebuild itself; every other label's are dead as its candidate is built.
             const deferred = restyleable
-                ? { spec: args, placement, reportedPlacement, orientation, insideRegion, region, placementBox }
+                ? {
+                      spec: args,
+                      placement,
+                      reportedPlacement,
+                      orientation,
+                      insideRegion,
+                      region,
+                      placementBox,
+                      placementBoxed,
+                  }
                 : undefined;
             candidates.push(
                 positionBarLabelCandidate(
@@ -1057,6 +1070,7 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
                     insideRegion,
                     region,
                     placementBox,
+                    placementBoxed,
                     undefined,
                     deferred
                 )
@@ -1083,6 +1097,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
     insideRegion: BoxBounds | undefined,
     region: BoxBounds | undefined,
     placementBox: Required<PaddingOptions>,
+    placementBoxed: boolean,
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
@@ -1132,6 +1147,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
                   shapeAlign: regionAlignOf(anchor.textBaseline),
                   anchor,
                   padding: boxPadding,
+                  boxed: style?.boxed ?? placementBoxed,
                   font: style?.font,
               }
             : undefined,
@@ -1144,7 +1160,8 @@ function restyleBarLabelCandidate<TPlacement extends string>(
     deferred: BarCandidateDeferred<TPlacement>,
     style: CandidateLabelStyle | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { spec, placement, reportedPlacement, orientation, insideRegion, region, placementBox } = deferred;
+    const { spec, placement, reportedPlacement, orientation, insideRegion, region, placementBox, placementBoxed } =
+        deferred;
     return positionBarLabelCandidate(
         spec,
         placement,
@@ -1153,6 +1170,7 @@ function restyleBarLabelCandidate<TPlacement extends string>(
         insideRegion,
         region,
         placementBox,
+        placementBoxed,
         style,
         undefined
     );

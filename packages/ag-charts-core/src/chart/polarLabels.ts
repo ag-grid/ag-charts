@@ -1,6 +1,6 @@
 import type { PaddingOptions } from 'ag-charts-types';
 
-import { type LabelLineAlign, type LabelLineLayout, hasBoxPadding, labelLineAlign } from '../geometry/labelLines';
+import { type LabelLineAlign, type LabelLineLayout, labelLineAlign } from '../geometry/labelLines';
 import {
     type CandidateFitTarget,
     type LabelAvoidance,
@@ -38,6 +38,8 @@ export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'place'>;
 export interface PolarLabelStyle {
     readonly font: FontOptions;
     readonly boxPadding: Required<PaddingOptions>;
+    /** Drawn in a box, which it collides by rather than by its lines. */
+    readonly boxed: boolean;
     readonly fit?: (text: NormalisedTextOrSegments) => LabelFitDescriptor | undefined;
 }
 
@@ -82,7 +84,7 @@ export function polarLabelDatum(
     fitTarget?: PolarFitTarget,
     fit?: LabelFitDescriptor
 ): PointLabelDatum {
-    const { font, boxPadding: padding } = style;
+    const { font, boxPadding: padding, boxed } = style;
     const { text, textAlign, textBaseline } = label;
     const anchor = { x: centreX + label.x, y: centreY + label.y, textAlign, textBaseline };
     const glyph = Text.measureBBox(text, anchor.x, anchor.y, { font, textAlign, textBaseline });
@@ -93,7 +95,7 @@ export function polarLabelDatum(
         height: glyph.height + padding.top + padding.bottom,
     };
     const labelFit = fit ?? style.fit?.(text);
-    const fitTo = labelFit && { container: fitTarget?.container, place: fitTarget?.place, anchor, padding };
+    const fitTo = labelFit && { container: fitTarget?.container, place: fitTarget?.place, anchor, padding, boxed };
     const datum: PolarPointLabelDatum = {
         target: label,
         point: { x: centreX + (point?.x ?? label.x), y: centreY + (point?.y ?? label.y), size: point?.size ?? 0 },
@@ -105,7 +107,7 @@ export function polarLabelDatum(
         // A never-drop fit refuses a bare ellipsis, which a fixed label should still draw.
         neverDrop: labelFit == null,
         positionedCandidates: [{ box, unbounded: true, fitTo }],
-        lineLayout: hasBoxPadding(padding) ? undefined : sharedLineLayout(font, labelLineAlign(textAlign)),
+        lineLayout: boxed ? undefined : sharedLineLayout(font, labelLineAlign(textAlign)),
     };
     return datum;
 }

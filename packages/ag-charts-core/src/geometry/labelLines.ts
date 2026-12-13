@@ -1,5 +1,3 @@
-import type { PaddingOptions } from 'ag-charts-types';
-
 import { isArray } from '../data/typeGuards';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { cachedTextMeasurer, measureTextSegments } from '../rendering/textMeasurer';
@@ -34,11 +32,6 @@ export function labelLineAlign(textAlign: CanvasTextAlign, isRtl?: boolean): Lab
 
 /** Values per line in {@link LabelLineExtents}. */
 export const LABEL_LINE_STRIDE = 4;
-
-/** Whether a label is drawn in a box, which it then collides by. */
-export function hasBoxPadding(padding: Required<PaddingOptions> | undefined): boolean {
-    return padding != null && padding.left + padding.right + padding.top + padding.bottom > 0;
-}
 
 /** Lines measured and lined up per candidate: from the font it was fitted in and its anchor, or its own `lines`. */
 export const CANDIDATE_LINE_LAYOUT: LabelLineLayout = {};

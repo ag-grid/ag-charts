@@ -559,6 +559,7 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             yDomain: this.getSeriesDomain(ChartAxisDirection.Y).domain,
             labelsEnabled: labelContext.labelsEnabled,
             labelPadding: labelContext.labelPadding,
+            labelBoxed: labelContext.labelBoxed,
             labelTextMeasurer: labelContext.labelTextMeasurer,
             labelFit: labelContext.labelFit,
             labelFitOverflow: labelContext.labelFitOverflow,

@@ -751,6 +751,7 @@ export class MapShapeSeries
         const { labelTargets, labelFitting } = contextNodeData;
         const { fit: policy, font } = labelFitting;
         const padding = expandLabelBoxExtent(this.options.label);
+        const boxed = labelHasBox(this.options.label);
         const data: MapShapePlacedLabelDatum[] = [];
         for (const target of labelTargets) {
             const text = target.layout.labelText;
@@ -763,7 +764,7 @@ export class MapShapeSeries
             data.push({
                 point: { x, y, size: 0 },
                 label: { text, width, height },
-                fit: { text, policy, font, boxPadding: padding, boundByRegion: false },
+                fit: { text, policy, font, boxPadding: padding, boxed, boundByRegion: false },
                 anchor: undefined,
                 placement: undefined,
                 alwaysShow: true,
@@ -773,7 +774,7 @@ export class MapShapeSeries
                     {
                         box: { x: x - width / 2, y: y - height / 2, width, height },
                         unbounded: true,
-                        fitTo: { anchor, padding, place: (fit) => this.fitLabel(target, fit, inset) },
+                        fitTo: { anchor, padding, boxed, place: (fit) => this.fitLabel(target, fit, inset) },
                     },
                 ],
                 lineLayout: CANDIDATE_LINE_LAYOUT,

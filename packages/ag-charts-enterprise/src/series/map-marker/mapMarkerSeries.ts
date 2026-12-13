@@ -449,6 +449,7 @@ export class MapMarkerSeries
                     policy,
                     font: labelStyle,
                     boxPadding: box,
+                    boxed: labelHasBox(labelStyle),
                     fitOverflow,
                     insideMarker: insideMarkerFit,
                     boundByRegion: false,

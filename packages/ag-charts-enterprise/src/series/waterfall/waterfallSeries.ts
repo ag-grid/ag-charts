@@ -87,6 +87,7 @@ const {
     updateLabelNode,
     pickPlacementStyle,
     expandPlacementLabelBoxExtent,
+    placementLabelHasBox,
     prepareBarAnimationFunctions,
     collapsedStartingBarPosition,
     resetBarSelectionsDirect,
@@ -1262,7 +1263,12 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                 width: width + box.left + box.right,
                 height: height + box.top + box.bottom,
             };
-            const configuredFit = resolveLabelFitDescriptors(label, box, !label.collision.alwaysShow)(nodeLabel.text);
+            const configuredFit = resolveLabelFitDescriptors(
+                label,
+                box,
+                placementLabelHasBox(label),
+                !label.collision.alwaysShow
+            )(nodeLabel.text);
             if (nodeLabel.candidates == null) {
                 // On this route the placement is baked, so styled geometry resolves at the first orientation.
                 const styled = styledBarLabelBox(

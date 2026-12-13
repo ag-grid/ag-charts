@@ -617,7 +617,13 @@ export abstract class RadarSeries<
         const { label } = this.options;
         if (!label.enabled) return [];
         const boxPadding = expandLabelBoxExtent(label);
-        const style = { font: label, boxPadding, fit: resolveLabelFitDescriptors(label, boxPadding, false) };
+        const boxed = _ModuleSupport.labelHasBox(label);
+        const style = {
+            font: label,
+            boxPadding,
+            boxed,
+            fit: resolveLabelFitDescriptors(label, boxPadding, boxed, false),
+        };
         return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
     }
 

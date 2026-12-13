@@ -556,7 +556,11 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
+        const style = {
+            font: label,
+            boxPadding: expandLabelBoxExtent(label),
+            boxed: _ModuleSupport.labelHasBox(label),
+        };
         return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
     }
 
