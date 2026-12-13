@@ -1,0 +1,652 @@
+{
+    "meta": {
+        "title": "AG Charts vs amCharts Compared | AG Charts",
+        "description": "AG Charts and amCharts 5 compared on licence, free commercial use, how paid licences are sold, rendering, frameworks, chart types, stock charts and maps.",
+        "targetTerm": "ag charts vs amcharts",
+        "demandSource": "No US monthly Google search volume recorded, DataForSEO, checked 2 December 2026; the page supplies the amcharts alternative page (10) and serves amcharts (480) (SE-157)"
+    },
+    "analyticsPrefix": "compare-amcharts",
+    "technicalReviewer": "james",
+    "lastUpdated": "2026-12-13",
+    "competitor": {
+        "name": "amCharts 5",
+        "shortName": "amCharts",
+        "slug": "amcharts",
+        "url": "https://www.amcharts.com/"
+    },
+    "hero": {
+        "heading": "AG Charts vs amCharts",
+        "subHeading": "Compare AG Charts vs amCharts 5, two canvas charting libraries for JavaScript, React, Angular and Vue, on licensing, logo-free commercial use, chart types, stock charts and maps."
+    },
+    "shortAnswer": "The main differences between AG Charts vs amCharts 5 are how each is licensed and what the free version requires.\n\n- **Free commercial use:** AG Charts Community is MIT licensed, with no logo requirement. The free amCharts 5 licence allows commercial use if the amCharts branding link stays on every chart.\n- **Paid licences:** one AG Charts Enterprise licence covers every Enterprise chart type, including stock charts and maps. amCharts licenses Charts, Maps, Stock Chart and Gantt separately, per developer seat.\n- **Statistical charts:** AG Charts Enterprise has dedicated box plot and heatmap series. amCharts 5 builds them from other series.\n- **Maps:** amCharts 5 Maps includes map files. AG Charts draws maps from GeoJSON you supply.",
+    "keyFigures": [
+        {
+            "value": "MIT",
+            "label": "AG Charts Community licence",
+            "detail": "Free for commercial use, with no logo requirement."
+        },
+        {
+            "value": "1",
+            "label": "AG Charts Enterprise licence",
+            "detail": "Covers stock charts, maps, gauges and the other Enterprise chart types."
+        },
+        {
+            "value": "4",
+            "label": "amCharts products licensed separately",
+            "detail": "Charts, Maps, Stock Chart and Gantt, each per developer seat."
+        }
+    ],
+    "features": {
+        "subHeading": "Which features each library includes, and which plan they are in. The free amCharts 5 licence shows the amCharts logo on every chart.",
+        "groups": [
+            {
+                "name": "Platform",
+                "rows": [
+                    {
+                        "feature": "Frameworks",
+                        "docsUrl": "./supported-frameworks/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "JavaScript and TypeScript, with official React, Angular and Vue packages"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "JavaScript, with official React, Vue, Angular, Svelte and React Native packages",
+                            "sourceUrl": "https://docs.amcharts.com/v5/getting-started/integrations/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Rendering",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "HTML5 canvas for every series type"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Canvas by default, with an optional SVG renderer",
+                            "sourceUrl": "https://docs.amcharts.com/v5/getting-started/root-element/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Data and interaction",
+                "rows": [
+                    {
+                        "feature": "Large data sets",
+                        "docsUrl": "./large-dataset-interactivity/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Data sets of over 1 million points with full interactivity, with no extra configuration or modules"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Automatic data grouping on date axes; no maximum point count published",
+                            "sourceUrl": "https://www.amcharts.com/demos/scatter-plot-with-tens-of-thousands-points/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Zoom and pan",
+                        "docsUrl": "./zoom/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Mouse, touch and keyboard, with a navigator, scrollbar and range buttons"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Panning, mouse wheel zoom, scrollbars, cursor selection zoom and pinch zoom",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/zoom-and-pan/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Financial charts and maps",
+                "rows": [
+                    {
+                        "feature": "Stock charts",
+                        "docsUrl": "./financial-charts/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Candlestick, OHLC and HLC, with drawing tools, annotations, range buttons and a navigator, from one call to AgCharts.createFinancialChart()"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Candlestick and OHLC series in Charts; the separate Stock Chart product adds a stock toolbar, drawing tools and a period selector",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/candlestick-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Technical indicators",
+                        "product": {
+                            "status": "no",
+                            "detail": "Not included"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "34 technical indicators in the Stock Chart product",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/candlestick-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Maps",
+                        "docsUrl": "./map-shapes/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Shape, line and marker maps from GeoJSON you supply; no map files are included"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "The separate Maps product, with GeoJSON maps of the world, countries and regions included, and no tile server or API key",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/map-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Export, server and support",
+                "rows": [
+                    {
+                        "feature": "Image export",
+                        "docsUrl": "./api-download/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "PNG or JPEG download in the browser; no SVG, PDF or CSV export"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "PNG, JPEG, SVG and PDF images; data as CSV, XLSX, JSON, HTML or PDF",
+                            "sourceUrl": "https://docs.amcharts.com/v5/concepts/exporting/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Server-side rendering",
+                        "docsUrl": "./server-side-rendering/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "The ag-charts-server-side package renders PNG or JPEG in Node.js 20 or later, on your own server"
+                        },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "No server renderer; run the chart in a headless browser and use the Exporting API",
+                            "sourceUrl": "https://docs.amcharts.com/v5/concepts/exporting/server-side/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Data grid",
+                        "product": {
+                            "status": "yes",
+                            "plan": "AG Grid Enterprise",
+                            "detail": "AG Charts powers Integrated Charts in AG Grid Enterprise: users chart grid data, and the charts follow grid sorting and filtering. The Enterprise Bundle adds AG Charts Enterprise features and series types"
+                        },
+                        "competitor": {
+                            "status": "no",
+                            "detail": "No data grid product",
+                            "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Support",
+                        "docsUrl": "./community-vs-enterprise/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Community: GitHub and forums. Enterprise: support tickets handled by the AG Charts developers"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "amPlus",
+                            "detail": "The amPlus subscription, included for the first year with SaaS, OEM and Extended OEM licences, and sold separately for Basic and the free version",
+                            "sourceUrl": "https://www.amcharts.com/support/support-info/purchase-support/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Chart types",
+                "rows": [
+                    {
+                        "feature": "Bar and column",
+                        "docsUrl": "./bar-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/clustered-bar-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Line",
+                        "docsUrl": "./line-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/line-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Area",
+                        "docsUrl": "./area-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/line-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Scatter",
+                        "docsUrl": "./scatter-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/scatter-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Bubble",
+                        "docsUrl": "./bubble-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/bubble-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Pie",
+                        "docsUrl": "./pie-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/percent-charts/pie-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Donut",
+                        "docsUrl": "./donut-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/donut-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Combination",
+                        "docsUrl": "./combination-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/column-and-line-mix/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Box plot",
+                        "docsUrl": "./box-plot-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A demo combining candlestick and step line series; no box plot series",
+                            "sourceUrl": "https://www.amcharts.com/demos/box-plot-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Histogram",
+                        "docsUrl": "./histogram-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A radial histogram demo built from radar column series; no histogram series",
+                            "sourceUrl": "https://www.amcharts.com/demos/radial-histogram/",
+                            "checkedOn": "2026-12-13"
+                        }
+                    },
+                    {
+                        "feature": "Heatmap",
+                        "docsUrl": "./heatmap-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "Column series cells coloured by heat rules",
+                            "sourceUrl": "https://www.amcharts.com/demos/heat-map-with-legend/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Sankey",
+                        "docsUrl": "./sankey-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/flow-charts/sankey-diagram/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Chord",
+                        "docsUrl": "./chord-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/flow-charts/chord-diagram/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Waterfall",
+                        "docsUrl": "./waterfall-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A demo using column series open values; no waterfall series",
+                            "sourceUrl": "https://www.amcharts.com/demos/waterfall-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Candlestick",
+                        "docsUrl": "./candlestick-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/candlestick-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Radar",
+                        "docsUrl": "./radar-line-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/radar-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Radial bar",
+                        "docsUrl": "./radial-bar-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/radial-bar-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Nightingale",
+                        "docsUrl": "./nightingale-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A polar area demo built from stacked radar column series",
+                            "sourceUrl": "https://www.amcharts.com/demos/polar-area-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Treemap",
+                        "docsUrl": "./treemap-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/hierarchy/treemap/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Sunburst",
+                        "docsUrl": "./sunburst-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/hierarchy/sunburst/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Gauge",
+                        "docsUrl": "./radial-gauge/",
+                        "product": { "status": "yes", "plan": "Enterprise", "detail": "Radial and linear gauges" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "Radial gauges built with a radar chart; no gauge series",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/radar-chart/gauge-charts/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Funnel and pyramid",
+                        "docsUrl": "./funnel-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/percent-charts/sliced-chart/funnel-series/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Range bar",
+                        "docsUrl": "./range-bar-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/floating-bar-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Range area",
+                        "docsUrl": "./range-area-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://www.amcharts.com/demos/range-area-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Map",
+                        "docsUrl": "./map-shapes/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://docs.amcharts.com/v5/charts/map-chart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "pricing": {
+        "subHeading": "The plans each library offers, and how each is licensed. amCharts licences are per developer seat and per product. See each vendor's pricing page for prices.",
+        "product": [
+            {
+                "plan": "Community",
+                "cost": "free",
+                "licence": "MIT, including commercial use, with no logo requirement"
+            },
+            {
+                "plan": "Enterprise",
+                "cost": "paid",
+                "licence": "Perpetual, per developer, with one year of support and updates"
+            },
+            {
+                "plan": "Enterprise Bundle (AG Charts + AG Grid)",
+                "cost": "paid",
+                "licence": "Perpetual, per developer, with one year of support and updates"
+            }
+        ],
+        "competitor": [
+            {
+                "plan": "Free",
+                "cost": "conditional",
+                "licence": "Commercial use allowed if the amCharts branding link stays on every chart",
+                "sourceUrl": "https://github.com/amcharts/amcharts5/blob/master/packages/shared/LICENSE",
+                "checkedOn": "2026-12-13"
+            },
+            {
+                "plan": "Basic",
+                "cost": "paid",
+                "licence": "Public websites where users do not log in; perpetual or annual",
+                "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+                "checkedOn": "2026-12-13"
+            },
+            {
+                "plan": "SaaS",
+                "cost": "paid",
+                "licence": "Adds websites and web apps that need a login; perpetual or annual",
+                "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+                "checkedOn": "2026-12-13"
+            },
+            {
+                "plan": "OEM",
+                "cost": "paid",
+                "licence": "Adds redistributable applications; perpetual or annual",
+                "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+                "checkedOn": "2026-12-13"
+            },
+            {
+                "plan": "Extended OEM",
+                "cost": "on-request",
+                "licence": "Quoted by amCharts; not sold in the online store",
+                "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+                "checkedOn": "2026-12-13"
+            }
+        ]
+    },
+    "chooseIf": {
+        "product": [
+            "You want free commercial use with no logo on your charts.",
+            "You want stock charts, maps, gauges and statistical charts under one licence, rather than one per product.",
+            "You need dedicated box plot and heatmap series.",
+            "You use AG Grid and want users to chart grid data in place."
+        ],
+        "competitor": [
+            "You need geographic maps with map files included.",
+            "You need technical indicators on stock charts.",
+            "You can show the amCharts logo on your charts.",
+            "You need less common chart types such as force-directed trees, Voronoi treemaps, word clouds, Venn diagrams or Gantt charts."
+        ]
+    },
+    "faq": [
+        {
+            "question": "Is amCharts free?",
+            "answer": "The free amCharts 5 licence allows use in commercial projects, as long as the amCharts branding link stays on the charts. A paid licence removes the logo."
+        },
+        {
+            "question": "How is amCharts licensed?",
+            "answer": "amCharts licences are per developer seat and per product: Charts, Maps, Stock Chart and Gantt are licensed separately, each as a perpetual licence or an annual subscription. Basic, SaaS and OEM licences cover progressively wider uses."
+        },
+        {
+            "question": "Is amCharts 4 still supported?",
+            "answer": "amCharts 4 is in feature freeze: its regular updates ended at the end of 2022 and its support ended at the end of 2023."
+        },
+        {
+            "question": "Is AG Charts free?",
+            "answer": "AG Charts Community is free under the MIT licence, including for commercial and production use, with no logo requirement. AG Charts Enterprise is a paid licence. See [AG Charts pricing](/license-pricing/) for prices."
+        }
+    ],
+    "proseClaims": [
+        {
+            "claim": "The free amCharts 5 licence allows use in commercial projects if the amCharts branding link stays on the charts; a paid licence removes it.",
+            "sourceUrl": "https://github.com/amcharts/amcharts5/blob/master/packages/shared/LICENSE",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "amCharts licences are per developer seat and per product, with Charts, Maps, Stock Chart and Gantt licensed separately, as perpetual licences or annual subscriptions.",
+            "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "amCharts 5 has no dedicated box plot series; the box plot demo combines candlestick and step line series, and the heatmap demo colours column series cells.",
+            "sourceUrl": "https://www.amcharts.com/demos/box-plot-chart/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "amCharts 5 Maps includes GeoJSON map files.",
+            "sourceUrl": "https://docs.amcharts.com/v5/charts/map-chart/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "The amCharts Stock Chart product includes 34 technical indicators.",
+            "sourceUrl": "https://docs.amcharts.com/v5/charts/xy-chart/series/candlestick-series/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "amCharts 5 has force-directed tree, Voronoi treemap, word cloud and Venn diagram demos, and a separate Gantt product.",
+            "sourceUrl": "https://www.amcharts.com/demos/",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "amCharts 4 regular updates ended at the end of 2022 and its support ended at the end of 2023.",
+            "sourceUrl": "https://www.amcharts.com/versions/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "The free amCharts 5 licence file ships in the same npm package as its Maps (map.js) and Stock Chart (stock.js) modules.",
+            "sourceUrl": "https://www.npmjs.com/package/@amcharts/amcharts5",
+            "checkedOn": "2026-12-13"
+        }
+    ]
+}

@@ -1,0 +1,100 @@
+{
+    "meta": {
+        "title": "Highcharts alternative, free for commercial use | AG Charts",
+        "description": "Looking for a Highcharts alternative? AG Charts is a JavaScript charting library for React, Angular, Vue and JavaScript with a free MIT-licensed Community edition. Compare features and licensing.",
+        "targetTerm": "highcharts alternative",
+        "monthlySearches": 20,
+        "demandSource": "US monthly Google search volume, DataForSEO, checked 2 December 2026; highcharts alternatives (20), highcharts license (70) and is highcharts free (30) are related (SE-157)"
+    },
+    "analyticsPrefix": "alternative-highcharts",
+    "technicalReviewer": "james",
+    "lastUpdated": "2026-12-13",
+    "competitor": {
+        "name": "Highcharts",
+        "slug": "highcharts",
+        "url": "https://www.highcharts.com/"
+    },
+    "hero": {
+        "heading": "A Highcharts alternative",
+        "subHeading": "Looking for a Highcharts alternative? AG Charts is a JavaScript charting library for React, Angular, Vue and plain JavaScript. AG Charts Community is free under the MIT licence, including for commercial use."
+    },
+    "whySwitch": {
+        "heading": "Why teams look for a Highcharts alternative",
+        "reasons": [
+            "Highcharts is free only for personal non-commercial use and for educational use at accredited institutions. Companies, non-profits and government bodies need a licence, including for prototypes.",
+            "Highcharts licences are per developer seat, and stock charts, maps and Gantt charts are each licensed as an add-on to Highcharts Core.",
+            "Highcharts draws SVG, and switches large series to a WebGL Boost module that drops stacking, dash styles and markers other than circles."
+        ]
+    },
+    "whyProduct": [
+        {
+            "title": "Free for commercial use",
+            "body": "AG Charts Community is MIT licensed, and covers bar, line, area, scatter, bubble, pie, donut and combination charts with no licence key."
+        },
+        {
+            "title": "One Enterprise licence",
+            "body": "AG Charts Enterprise covers stock charts, maps, gauges, heatmaps, treemaps, sankey and the other Enterprise series under one licence."
+        },
+        {
+            "title": "Canvas for large data",
+            "body": "Every series draws to canvas, with data sets of over 1 million points and full interactivity, with no extra modules."
+        },
+        {
+            "title": "Built for AG Grid",
+            "body": "AG Charts powers Integrated Charts in AG Grid, so users can chart grid data in place."
+        }
+    ],
+    "features": [
+        "Frameworks",
+        "Rendering",
+        "Large data sets",
+        "Zoom and pan",
+        "Accessibility",
+        "Stock charts",
+        "Technical indicators",
+        "Maps",
+        "Image export",
+        "Server-side rendering",
+        "Support"
+    ],
+    "faq": [
+        {
+            "question": "Is there a free alternative to Highcharts for commercial use?",
+            "answer": "Yes. AG Charts Community is free under the MIT licence, which allows commercial use. It covers bar, line, area, scatter, bubble, pie, donut and combination charts."
+        },
+        {
+            "question": "Is Highcharts free?",
+            "answer": "Highcharts is free for personal non-commercial use, and for educational use at accredited schools, colleges and universities. Commercial use, including by non-profits and government bodies, needs a paid licence."
+        },
+        {
+            "question": "Is Highcharts open source?",
+            "answer": "Highcharts' source code is public on GitHub, but its use is governed by Highsoft's own licence terms: commercial use needs a paid licence."
+        },
+        {
+            "question": "How much does an AG Charts licence cost?",
+            "answer": "AG Charts Community is free. AG Charts Enterprise, and the Enterprise Bundle with AG Grid Enterprise, are paid perpetual licences with one year of support and updates. See [AG Charts pricing](/license-pricing/) for prices."
+        }
+    ],
+    "proseClaims": [
+        {
+            "claim": "Highcharts is free for personal non-commercial use and educational use at accredited institutions; companies, non-profits and government bodies need a licence, including for prototypes.",
+            "sourceUrl": "https://shop.highcharts.com/license-eula",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "Highcharts licences are per developer seat, and Highcharts Stock, Maps and Gantt are licensed as add-ons to Highcharts Core.",
+            "sourceUrl": "https://shop.highcharts.com/",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "Highcharts draws SVG; the Boost module renders large series with WebGL, and boosted series lose stacking, dash styles and markers other than circles.",
+            "sourceUrl": "https://www.highcharts.com/docs/advanced-chart-features/boost-module",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Highcharts' source code is available in a public repository, under Highsoft's licence terms.",
+            "sourceUrl": "https://shop.highcharts.com/license-eula",
+            "checkedOn": "2026-12-13"
+        }
+    ]
+}
