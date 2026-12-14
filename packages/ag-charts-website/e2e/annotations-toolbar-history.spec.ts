@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
 
+import { getChartState } from './agE2E';
 import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
 import { SELECTORS, dragCanvas, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
+// The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
+const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
 const TOOLBAR = '.ag-charts-floating-toolbar';
 const DRAG_HANDLE = '.ag-charts-floating-toolbar__drag-handle';
 
@@ -31,15 +34,14 @@ async function toolbarBox(page: Page) {
     return (await page.locator(TOOLBAR).boundingBox())!;
 }
 
-/** Steps the history with the keyboard from the series area, as a user does. */
-async function step(page: Page, key: 'Control+z' | 'Control+y') {
-    await page.keyboard.press(key);
+async function getAnnotations(page: Page) {
+    return (await getChartState(page)).annotations;
 }
 
 test.describe('annotation options toolbar and the history', () => {
     setupIntrinsicAssertions(test);
 
-    test('follows its annotation through undo and redo of a move', async ({ page }) => {
+    test('follows its annotation through undo and redo of a move, by pointer and by keyboard', async ({ page }) => {
         await drawTrendLine(page);
         const wrapper = page.locator(SELECTORS.wrapper);
         const drawn = await toolbarBox(page);
@@ -50,20 +52,43 @@ test.describe('annotation options toolbar and the history', () => {
         const moved = await toolbarBox(page);
         await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-moved.png');
 
-        await step(page, 'Control+z');
+        await page.keyboard.press('ControlOrMeta+z');
         await expect.poll(() => toolbarBox(page)).toEqual(drawn);
         await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-drawn.png');
 
-        await step(page, 'Control+y');
+        await page.keyboard.press('ControlOrMeta+y');
         await expect.poll(() => toolbarBox(page)).toEqual(moved);
         await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-moved.png');
+
+        // An undo during a keyboard move steps back over the move so far, and the toolbar goes with it.
+        await page.locator(SWAPCHAIN).focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        const options = page.getByRole('dialog', { name: 'Annotation Options' });
+        await expect(options).toBeVisible();
+        await options.getByRole('button', { name: 'Move Annotation' }).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator(':focus')).toHaveAccessibleName('Moving annotation');
+        const beforeKeyboardMove = await toolbarBox(page);
+
+        for (let i = 0; i < 3; i++) {
+            await page.keyboard.press('ArrowDown');
+        }
+        await expect.poll(() => toolbarBox(page)).not.toEqual(beforeKeyboardMove);
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect.poll(() => toolbarBox(page)).toEqual(beforeKeyboardMove);
+        await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-keyboard-undone.png');
     });
 
     test('stays where the user dragged it through undo', async ({ page }) => {
         await drawTrendLine(page);
         const toolbar = page.locator(TOOLBAR);
+        const drawn = await getAnnotations(page);
 
         await dragCanvas(page, LINE_MIDDLE, MOVED_MIDDLE);
+        await expect.poll(() => getAnnotations(page)).not.toEqual(drawn);
+
         const handle = (await toolbar.locator(DRAG_HANDLE).boundingBox())!;
         const handleCentre = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
         await page.mouse.move(handleCentre.x, handleCentre.y);
@@ -72,9 +97,9 @@ test.describe('annotation options toolbar and the history', () => {
         await page.mouse.up();
         const dragged = await toolbarBox(page);
 
-        await step(page, 'Control+z');
-        // The annotation moved back, so give the toolbar time to move (it should not) before comparing.
-        await expectChartScreenshot(page, page.locator(SELECTORS.wrapper), 'annotations-toolbar-history-pinned.png');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect.poll(() => getAnnotations(page)).toEqual(drawn);
         expect(await toolbarBox(page)).toEqual(dragged);
+        await expectChartScreenshot(page, page.locator(SELECTORS.wrapper), 'annotations-toolbar-history-pinned.png');
     });
 });
