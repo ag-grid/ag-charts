@@ -7,6 +7,7 @@ import type {
     AgLineSeriesOptions,
     AgNavigatorHandleOptions,
 } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-community';
 import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
@@ -17,6 +18,7 @@ import {
     expectWarningsCalls,
     getBarSeriesContextNodeData,
     getSeriesAt,
+    prepareFinancialTestOptions,
     repeat,
     setupMockCanvas,
     setupMockConsole,
@@ -25,6 +27,7 @@ import {
 } from 'ag-charts-community-test';
 import { ChartAxisDirection, type Group } from 'ag-charts-core';
 
+import { getStockData } from '../../preset/test/stockData';
 import {
     getMiniChart,
     getMiniChartSeriesNodeData,
@@ -398,7 +401,7 @@ const NAVIGATOR_ZOOM_EXAMPLES: Record<string, CartesianTestCase> = {
 describe('Navigator', () => {
     setupMockConsole();
 
-    let chart: AgChartInstance;
+    let chart: AgChartInstance<any>;
 
     afterEach(() => {
         if (chart != null) {
@@ -820,6 +823,37 @@ describe('Navigator', () => {
             await compare();
 
             expectWarningsCalls().toEqual([]);
+        });
+    });
+
+    describe('room for the handles beside the series area', () => {
+        const financialChart = (baseTheme: 'ag-financial' | 'ag-opal-financial') => () =>
+            AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData().slice(0, 60),
+                    navigator: true,
+                    toolbar: false,
+                    theme: { baseTheme, params: {} },
+                })
+            );
+
+        it.each([
+            ['a financial chart with no chart padding', financialChart('ag-financial')],
+            ['an Opal financial chart with wider handles', financialChart('ag-opal-financial')],
+            [
+                'a chart with no left or right padding',
+                () =>
+                    AgCharts.create(
+                        prepareEnterpriseTestOptions({
+                            ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                            padding: { left: 0, right: 0 },
+                        })
+                    ),
+            ],
+        ])('for %s it should draw both handles in full', async (_name, create) => {
+            chart = create();
+            await waitForChartStability(chart);
+            await compare();
         });
     });
 
