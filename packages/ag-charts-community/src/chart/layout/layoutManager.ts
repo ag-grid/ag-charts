@@ -8,9 +8,19 @@ export interface LayoutContext {
     width: number;
     height: number;
     layoutBox: BBox;
+    /**
+     * Free space just outside `layoutBox` on each side, below the series area: the chart padding at the canvas edge, or
+     * the gap left by the element that last took space from that side. An element that takes space from the left or
+     * right must set it.
+     */
+    clearance: HorizontalSpaceMap;
+    /** How far elements draw beyond the series area's left and right edges, including the gap they keep. */
+    seriesOverhang: Partial<HorizontalSpaceMap>;
     scrollbars: ScrollbarLayoutMap;
     seriesInsets: SeriesInsetMap;
 }
+
+export type HorizontalSpaceMap = Record<'left' | 'right', number>;
 
 export interface ScrollbarLayout {
     enabled: boolean;
@@ -63,6 +73,8 @@ export class LayoutManager {
             width,
             height,
             layoutBox: new BBox(0, 0, width, height),
+            clearance: { left: 0, right: 0 },
+            seriesOverhang: {},
             scrollbars: {},
             seriesInsets: {},
         };

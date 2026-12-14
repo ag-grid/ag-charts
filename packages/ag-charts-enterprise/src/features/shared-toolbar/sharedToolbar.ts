@@ -18,7 +18,7 @@ export interface SharedToolbarWithSection<
     | 'toggleButtonEnabledByIndex'
     | 'clearActiveButton'
 > {
-    layout: (layoutBox: BBox, padding?: number) => void;
+    layout: (layoutContext: _ModuleSupport.LayoutContext, padding?: number) => void;
     setButtonSize: (buttonSize: number | undefined) => void;
 }
 
@@ -86,7 +86,7 @@ export class SharedToolbar extends AbstractModuleInstance {
         const sharedToolbar = this.sharedToolbar!;
 
         const withSection = {
-            layout: (layoutBox: BBox, padding: number = 0) => {
+            layout: ({ layoutBox, clearance }: _ModuleSupport.LayoutContext, padding: number = 0) => {
                 // Only perform the layout for the first section to call to prevent multiple shrinkings per update
                 if (
                     this.firstLayoutSection != null &&
@@ -110,7 +110,10 @@ export class SharedToolbar extends AbstractModuleInstance {
                 this.columnLayout = columnLayout;
                 this.setColumnBounds(sharedToolbar, columnLayout);
 
-                layoutBox.shrink(width + sharedToolbar.horizontalSpacing + padding, isRtl ? 'right' : 'left');
+                const gap = sharedToolbar.horizontalSpacing + padding;
+                const side = isRtl ? 'right' : 'left';
+                layoutBox.shrink(width + gap, side);
+                clearance[side] = gap;
             },
             addToolbarListener: <K extends keyof _ModuleSupport.ToolbarEventMap>(
                 eventType: K,

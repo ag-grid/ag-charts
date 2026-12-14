@@ -18,6 +18,9 @@ import { RangeHandle } from './shapes/rangeHandle';
 import { RangeSelector } from './shapes/rangeSelector';
 import { RangeTrack } from './shapes/rangeTrack';
 
+// The least space kept between a handle and whatever is beside the series area: a toolbar, a legend or the chart edge.
+const HANDLE_GAP = 4;
+
 interface BBoxProvider {
     id: string;
     visible?: boolean;
@@ -144,13 +147,17 @@ export class Navigator extends AbstractModuleInstance {
         }
     }
 
-    protected onLayoutStart({ layoutBox }: _ModuleSupport.LayoutContext) {
+    protected onLayoutStart({ layoutBox, seriesOverhang }: _ModuleSupport.LayoutContext) {
         const opts = this.opts;
         const { enabled, height, spacing } = opts;
 
         if (enabled) {
             layoutBox.shrink(height + spacing, 'bottom');
             this.y = layoutBox.y + layoutBox.height + spacing;
+
+            // Each handle is centred on an edge of the series area, so half of it sticks out beyond that edge.
+            seriesOverhang.left = Math.max(seriesOverhang.left ?? 0, this.minHandle.width / 2 + HANDLE_GAP);
+            seriesOverhang.right = Math.max(seriesOverhang.right ?? 0, this.maxHandle.width / 2 + HANDLE_GAP);
         } else {
             this.y = 0;
         }

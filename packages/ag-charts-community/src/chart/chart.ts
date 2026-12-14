@@ -475,7 +475,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 if (border.enabled) {
                     e.layoutBox.shrink(border.strokeWidth);
                 }
-                e.layoutBox.shrink(ctx.chartState.getValue('options', 'padding'));
+                const padding = ctx.chartState.getValue('options', 'padding');
+                e.layoutBox.shrink(padding);
+                e.clearance.left = padding.left;
+                e.clearance.right = padding.right;
                 this.chartCaptions.positionCaptions(e);
             }),
             ctx.eventsHub.on('layout:complete', (e) => this.chartCaptions.positionAbsoluteCaptions(e)),

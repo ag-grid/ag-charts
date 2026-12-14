@@ -153,7 +153,7 @@ export class Scrollbar extends AbstractModuleInstance {
         return { axis: contexts[0], position: configuredPosition, positionHasAxis: false };
     }
 
-    private onLayoutStart({ scrollbars, layoutBox }: _ModuleSupport.LayoutContext) {
+    private onLayoutStart({ scrollbars, layoutBox, clearance }: _ModuleSupport.LayoutContext) {
         for (const orientation of ['horizontal', 'vertical'] as const) {
             const state = this.state[orientation];
             const properties = this.resolveProperties(orientation);
@@ -187,6 +187,8 @@ export class Scrollbar extends AbstractModuleInstance {
                 };
             } else {
                 layoutBox.shrink(spacing + thickness, position);
+                // A vertical scrollbar spans only the series area's height, so its column stays free below it.
+                if (position === 'left' || position === 'right') clearance[position] += spacing + thickness;
             }
 
             this.updateStyles(state);

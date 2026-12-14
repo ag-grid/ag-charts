@@ -79,7 +79,8 @@ export class GradientLegend extends AbstractModuleInstance {
         scene.appendChild(this.legendGroup);
     }
 
-    private onStartLayout({ layoutBox }: _ModuleSupport.LayoutContext) {
+    private onStartLayout(ctx: _ModuleSupport.LayoutContext) {
+        const { layoutBox } = ctx;
         const allEnabled = this.data.filter((d) => d.enabled && d.legendType === 'gradient');
         this.enabledData = allEnabled.filter((d, i) => i === 0 || d.showSeparately === true);
 
@@ -124,7 +125,7 @@ export class GradientLegend extends AbstractModuleInstance {
         const legendBBox = BBox.merge(itemBBoxes);
         legendBBox.grow(padding).grow(strokeWidth);
 
-        const { left, top } = this.getMeasurements(layoutBox, legendBBox);
+        const { left, top } = this.getMeasurements(ctx, legendBBox);
 
         this.updateContainer(legendBBox);
         this.updateArrows(this.ctx.chartState.getValue('highlight'));
@@ -253,7 +254,7 @@ export class GradientLegend extends AbstractModuleInstance {
         }
     }
 
-    private getMeasurements(shrinkRect: BBox, legendBBox: BBox) {
+    private getMeasurements({ layoutBox: shrinkRect, clearance }: _ModuleSupport.LayoutContext, legendBBox: BBox) {
         const unreachable = (_a: never): never => {
             return undefined as never;
         };
@@ -310,11 +311,13 @@ export class GradientLegend extends AbstractModuleInstance {
                 case 'left-top':
                 case 'left-bottom':
                     shrinkRect.shrink(width + spacing, 'left');
+                    clearance.left = spacing;
                     break;
                 case 'right':
                 case 'right-top':
                 case 'right-bottom':
                     shrinkRect.shrink(width + spacing, 'right');
+                    clearance.right = spacing;
                     break;
                 case 'top':
                 case 'top-left':

@@ -120,8 +120,8 @@ describe('SharedToolbar layout pass', () => {
         shrink(amount: number, position: 'left' | 'right'): void;
     }
 
-    function createLayoutBox(): LayoutBox {
-        return {
+    function createLayoutContext() {
+        const layoutBox: LayoutBox = {
             x: 0,
             y: 0,
             width: 600,
@@ -131,6 +131,7 @@ describe('SharedToolbar layout pass', () => {
                 this.width -= amount;
             },
         };
+        return { layoutBox, clearance: { left: 0, right: 0 } };
     }
 
     function createPass(isRtl: boolean) {
@@ -168,14 +169,16 @@ describe('SharedToolbar layout pass', () => {
         chartToolbar.setButtonSize(44);
         annotations.updateButtons([{ icon: 'trend-line-drawing' }, { icon: 'text-annotation' }]);
 
-        const layoutBox = createLayoutBox();
-        annotations.layout(layoutBox, 20);
+        const layoutContext = createLayoutContext();
+        const { layoutBox, clearance } = layoutContext;
+        annotations.layout(layoutContext, 20);
         chartToolbar.updateButtons([{ icon: 'candlestick-series' }]);
-        chartToolbar.layout(layoutBox);
+        chartToolbar.layout(layoutContext);
 
         expect(sharedToolbar.setBounds).toHaveBeenLastCalledWith({ x: isRtl ? 600 - 44 : 0, y: 0, width: 44 });
         expect(layoutBox.width).toBe(600 - (44 + 10 + 20));
         expect(layoutBox.x).toBe(isRtl ? 0 : 44 + 10 + 20);
+        expect(clearance).toEqual(isRtl ? { left: 0, right: 10 + 20 } : { left: 10 + 20, right: 0 });
     });
 
     it('does not adjust the layout box when the later section leaves the width unchanged', () => {
@@ -183,9 +186,10 @@ describe('SharedToolbar layout pass', () => {
         annotations.updateButtons([{ icon: 'trend-line-drawing' }]);
         chartToolbar.updateButtons([{ icon: 'candlestick-series' }]);
 
-        const layoutBox = createLayoutBox();
-        annotations.layout(layoutBox, 20);
-        chartToolbar.layout(layoutBox);
+        const layoutContext = createLayoutContext();
+        const { layoutBox } = layoutContext;
+        annotations.layout(layoutContext, 20);
+        chartToolbar.layout(layoutContext);
 
         expect(sharedToolbar.setBounds).toHaveBeenCalledTimes(1);
         expect(layoutBox.width).toBe(600 - (34 + 10 + 20));
