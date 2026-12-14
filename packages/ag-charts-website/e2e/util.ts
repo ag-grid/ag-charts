@@ -13,6 +13,8 @@ export const SELECTORS = {
     canvasProxy: '.ag-charts-canvas-proxy',
     canvasCenter: '.ag-charts-canvas-center',
     seriesArea: '.ag-charts-series-area',
+    // The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
+    swapchain: '.ag-charts-swapchain[aria-hidden="false"]',
     seriesAreaBounds: '.ag-charts-series-area-bounds',
     legendItems: 'button[role="switch"][class="ag-charts-proxy-elem"]',
     axisButton: '.ag-charts-annotations__axis-button',
@@ -325,6 +327,22 @@ export async function getAnimationTime(wrapper: Locator): Promise<number> {
 export async function expectAnimationOccurred(wrapper: Locator, minTimeMs: number = 10) {
     const animationTime = await getAnimationTime(wrapper);
     expect(animationTime).toBeGreaterThan(minTimeMs);
+}
+
+/**
+ * Draws a trend line from the Trend Lines menu, which leaves it selected with the options toolbar showing. Both points
+ * lie in the series area: the left axis occupies the first ~130px, and a click there adds a line.
+ */
+export async function drawTrendLine(page: Page) {
+    await page.getByTitle('Trend Lines').click();
+    await page.getByText('Trend Line').click();
+    for (const position of [
+        { x: 300, y: 150 },
+        { x: 500, y: 300 },
+    ]) {
+        await page.hover(SELECTORS.canvasProxy, { position });
+        await page.click(SELECTORS.canvasProxy, { position });
+    }
 }
 
 // `.ag-charts-canvas-proxy` is `pointer-events: none`, so Playwright's hit-test resolves to <html> and

@@ -3,10 +3,8 @@ import type { Page } from '@playwright/test';
 import { getChartState } from './agE2E';
 import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
-import { SELECTORS, dragCanvas, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { SELECTORS, dragCanvas, drawTrendLine, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
-// The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
-const SWAPCHAIN = '.ag-charts-swapchain[aria-hidden="false"]';
 const TOOLBAR = '.ag-charts-floating-toolbar';
 const DRAG_HANDLE = '.ag-charts-floating-toolbar__drag-handle';
 
@@ -14,19 +12,9 @@ const DRAG_HANDLE = '.ag-charts-floating-toolbar__drag-handle';
 const LINE_MIDDLE = { x: 400, y: 225 };
 const MOVED_MIDDLE = { x: 460, y: 285 };
 
-/** Draws a trend line, which leaves it selected with the options toolbar showing above it. */
-async function drawTrendLine(page: Page) {
+async function openExampleWithTrendLine(page: Page) {
     await gotoExample(page, toExamplePageUrl('annotations-e2e', 'action-buttons', 'vanilla').url);
-
-    await page.getByTitle('Trend Lines').click();
-    await page.getByText('Trend Line').click();
-    for (const position of [
-        { x: 300, y: 150 },
-        { x: 500, y: 300 },
-    ]) {
-        await page.hover(SELECTORS.canvasProxy, { position });
-        await page.click(SELECTORS.canvasProxy, { position });
-    }
+    await drawTrendLine(page);
     await expect(page.locator(TOOLBAR)).toBeVisible();
 }
 
@@ -42,7 +30,7 @@ test.describe('annotation options toolbar and the history', () => {
     setupIntrinsicAssertions(test);
 
     test('follows its annotation through undo and redo of a move, by pointer and by keyboard', async ({ page }) => {
-        await drawTrendLine(page);
+        await openExampleWithTrendLine(page);
         const wrapper = page.locator(SELECTORS.wrapper);
         const drawn = await toolbarBox(page);
         await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-drawn.png');
@@ -61,7 +49,7 @@ test.describe('annotation options toolbar and the history', () => {
         await expectChartScreenshot(page, wrapper, 'annotations-toolbar-history-moved.png');
 
         // An undo during a keyboard move steps back over the move so far, and the toolbar goes with it.
-        await page.locator(SWAPCHAIN).focus();
+        await page.locator(SELECTORS.swapchain).focus();
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');
         const options = page.getByRole('dialog', { name: 'Annotation Options' });
@@ -82,7 +70,7 @@ test.describe('annotation options toolbar and the history', () => {
     });
 
     test('stays where the user dragged it through undo', async ({ page }) => {
-        await drawTrendLine(page);
+        await openExampleWithTrendLine(page);
         const toolbar = page.locator(TOOLBAR);
         const drawn = await getAnnotations(page);
 
