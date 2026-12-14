@@ -9,6 +9,7 @@ import {
     isArray,
     isBoolean,
     isDate,
+    isEmptyObject,
     isFunction,
     isGradientFill,
     isImageFill,
@@ -1365,8 +1366,10 @@ function splitBySource(
     for (const key of Object.keys(object)) {
         const value = object[key];
         const childPath = [...path, key];
+        // Only a value set whole records a source, so its nested keys take it; a container records none.
         const source = graph.getOptionSource(childPath) ?? inherited;
-        if (isPlainObject(value)) {
+        // An empty object is a value of its own, which enables its target as any other value would.
+        if (isPlainObject(value) && !isEmptyObject(value)) {
             splitBySource(graph, childPath, value, source, bySource, [...keyPath, key]);
         } else {
             const bucket = bySource[source ?? 'default'] ?? {};

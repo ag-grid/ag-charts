@@ -345,8 +345,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
     private hasUnsafeClearKeys = false;
 
-    // Kept apart from `resolved`, and through `clear()`, so the options carry no provenance of their own.
+    // Kept apart from `resolved`, and through `clear()`, so the options carry no provenance of their own. Resolving
+    // keeps each source with its vertex's path array, and a path is joined only once a source is asked for.
     private readonly optionSources = new Map<string, OptionSource>();
+    private readonly sourcePaths: Array<Array<string>> = [];
+    private readonly sourceValues: Array<OptionSource> = [];
+    private keyedSources = 0;
 
     private userPartialOptions?: PlainObject;
     private rollbackVertices: Array<Vertex<unknown, unknown>> = [];
@@ -525,6 +529,9 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             debug.group('OptionsGraph.resolve()', () => {
                 this.resolved = {};
                 this.optionSources.clear();
+                this.sourcePaths.length = 0;
+                this.sourceValues.length = 0;
+                this.keyedSources = 0;
                 this.resolvedParams = {};
                 this.resolvedAnnotations = {};
 
@@ -1438,7 +1445,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             } else {
                 setPathSafe(object, pathArray, value);
                 if (object === this.resolved && this.userPartialOptions == null) {
-                    this.recordOptionSource(vertex, pathArray, edgeValue);
+                    const container = isPlainObject(value) && children != null && children.length > 0;
+                    this.recordOptionSource(vertex, pathArray, edgeValue, container);
                 }
             }
             break;
@@ -1446,24 +1454,38 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     }
 
     getOptionSource(path: Array<string>) {
-        return this.optionSources.get(path.join('.'));
+        const { optionSources, sourcePaths, sourceValues } = this;
+        for (; this.keyedSources < sourcePaths.length; this.keyedSources++) {
+            optionSources.set(sourcePaths[this.keyedSources].join('.'), sourceValues[this.keyedSources]);
+        }
+        return optionSources.get(path.join('.'));
     }
 
-    private recordOptionSource(vertex: Vertex<unknown>, pathArray: Array<string>, edgeValue: string) {
+    private recordOptionSource(
+        vertex: Vertex<unknown>,
+        pathArray: Array<string>,
+        edgeValue: string,
+        container: boolean
+    ) {
         let source: OptionSource | undefined;
-        if (edgeValue === USER_OPTIONS_EDGE) {
-            source = 'user';
-        } else if (edgeValue === OVERRIDES_EDGE) {
-            source = 'override';
-        } else if (pathArray.at(-1)! in OptionsGraph.TRANSFORM_USER_KEY_OPERATION_PAIRS) {
-            // The default operation won only to transform a user option or theme override beneath it.
+        if (pathArray.at(-1)! in OptionsGraph.TRANSFORM_USER_KEY_OPERATION_PAIRS) {
+            // An operation, of the theme or an override, may win only to transform a user option beneath it.
             if (this.findNeighbour(vertex, USER_OPTIONS_EDGE) != null) {
                 source = 'user';
             } else if (this.findNeighbour(vertex, OVERRIDES_EDGE) != null) {
                 source = 'override';
             }
+        } else if (container) {
+            // Its children record their own sources, and a container's would pass for theirs.
+            return;
+        } else if (edgeValue === USER_OPTIONS_EDGE) {
+            source = 'user';
+        } else if (edgeValue === OVERRIDES_EDGE) {
+            source = 'override';
         }
-        if (source != null) this.optionSources.set(pathArray.join('.'), source);
+        if (source == null) return;
+        this.sourcePaths.push(pathArray);
+        this.sourceValues.push(source);
     }
 
     private getEdgePriority(vertex: Vertex<unknown, unknown>, pathLeaf: string) {
