@@ -2,7 +2,7 @@
 import AlternativePage from '@ag-website-shared/components/decision-pages/AlternativePage.astro';
 import { buildDecisionPageStructuredData } from '@ag-website-shared/components/decision-pages/decisionPageStructuredData';
 import { alternativePageName } from '@ag-website-shared/components/decision-pages/decisionPageText';
-import TechnicalReviewCredit from '@components/technical-review-credit/TechnicalReviewCredit.astro';
+import TechnicalReviewCredit from '@ag-website-shared/components/technical-review-credit/TechnicalReviewCredit.astro';
 import { DISABLE_MARKDOWN_DOCS } from '@constants';
 import Layout from '@layouts/Layout.astro';
 import { getDecisionPageCollections } from '@utils/decisionPageCollections';
@@ -12,7 +12,7 @@ import {
     alternativePagePaths,
     warnStaleClaims,
 } from '@utils/decisionPages';
-import { buildTechnicalReviewStructuredData } from '@utils/technicalReviewers';
+import { buildTechnicalReviewStructuredData } from '@ag-website-shared/utils/technicalReviewers';
 import { urlWithBaseUrl } from '@utils/urlWithBaseUrl';
 import { type CollectionEntry, getEntry } from 'astro:content';
 

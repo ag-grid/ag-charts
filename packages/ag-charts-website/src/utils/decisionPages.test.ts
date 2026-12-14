@@ -2,12 +2,12 @@ import { createAlternativePageSchema } from '@ag-website-shared/components/decis
 import { createComparisonPageSchema } from '@ag-website-shared/components/decision-pages/comparisonPageSchema';
 import type { AlternativePageSource, ComparisonPageContent } from '@ag-website-shared/components/decision-pages/types';
 import chartsFeaturesMatrix from '@ag-website-shared/content/license-features/chartsFeaturesMatrix.json';
+import { TECHNICAL_REVIEWER_KEYS } from '@ag-website-shared/utils/technicalReviewers';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { alternativePagePaths, decisionRelatedPages } from './decisionPages';
-import { TECHNICAL_REVIEWER_KEYS } from './technicalReviewers';
 
 const CONTENT_DIR = fileURLToPath(new URL('../content/', import.meta.url));
 const DOCS_DIR = join(CONTENT_DIR, 'docs');

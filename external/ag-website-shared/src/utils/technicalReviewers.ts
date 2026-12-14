@@ -9,11 +9,12 @@ interface TechnicalReviewer {
 }
 
 /**
- * Named engineers credited as the technical reviewer of the comparison and alternative pages
- * (SE-146). Credit a person with an author page, never a house or company account.
+ * Named engineers credited as the technical reviewer of a page. Credit a person with an author
+ * page, never a house or company account.
  */
 export const TECHNICAL_REVIEWERS = {
     james: { name: 'James Swinton-Bland', jobTitle: 'Developer Relations Lead', authorSlug: 'james' },
+    stephen: { name: 'Stephen Cooper', jobTitle: 'Grid Technical Lead', authorSlug: 'stephen' },
 } as const satisfies Record<string, TechnicalReviewer>;
 
 export type TechnicalReviewerKey = keyof typeof TECHNICAL_REVIEWERS;
@@ -27,7 +28,7 @@ export const TECHNICAL_REVIEWER_KEYS = Object.keys(TECHNICAL_REVIEWERS) as [
 export const getAuthorPageUrl = (key: TechnicalReviewerKey): string =>
     `${PRODUCTION_GRID_SITE_URL}/blog/author/${TECHNICAL_REVIEWERS[key].authorSlug}/`;
 
-/** The `Person` `@id` the author pages declare (SE-103), so both pages name one entity. */
+/** The `Person` `@id` the blog author pages declare, so both pages name one entity. */
 export const getPersonId = (key: TechnicalReviewerKey): string => `${getAuthorPageUrl(key)}#person`;
 
 /**

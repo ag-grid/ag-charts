@@ -2,12 +2,12 @@
 import ComparisonPage from '@ag-website-shared/components/decision-pages/ComparisonPage.astro';
 import { buildDecisionPageStructuredData } from '@ag-website-shared/components/decision-pages/decisionPageStructuredData';
 import { comparisonPageName } from '@ag-website-shared/components/decision-pages/decisionPageText';
-import TechnicalReviewCredit from '@components/technical-review-credit/TechnicalReviewCredit.astro';
+import TechnicalReviewCredit from '@ag-website-shared/components/technical-review-credit/TechnicalReviewCredit.astro';
 import { DISABLE_MARKDOWN_DOCS } from '@constants';
 import Layout from '@layouts/Layout.astro';
 import { getDecisionPageCollections } from '@utils/decisionPageCollections';
 import { CHARTS_DECISION_SITE, REACT_CHARTS_HUB_LINK, comparePagePaths, warnStaleClaims } from '@utils/decisionPages';
-import { buildTechnicalReviewStructuredData } from '@utils/technicalReviewers';
+import { buildTechnicalReviewStructuredData } from '@ag-website-shared/utils/technicalReviewers';
 import { urlWithBaseUrl } from '@utils/urlWithBaseUrl';
 import { type CollectionEntry, getEntry } from 'astro:content';
 
