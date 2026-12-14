@@ -167,7 +167,7 @@ test.describe('settings dialog', () => {
         await expect.poll(async () => (await dialog.boundingBox())!).toMatchObject({ x: chart.x, y: chart.y });
     });
 
-    test('coordinates: a price steps by the tick size from any value, and a daily date has no time', async ({
+    test('coordinates: tick-size steps, daily dates, matching input heights and the clipped-value tooltip', async ({
         page,
     }) => {
         await openTrendLineSettings(page, toExamplePageUrl('financial-charts-e2e', 'tick-size', 'vanilla').url);
@@ -194,7 +194,12 @@ test.describe('settings dialog', () => {
         await expect(price).toHaveValue('202.8');
         await expect(panel.locator('input:invalid')).toHaveCount(0);
 
+        // The date and the number input are the same height, so a row of them lines up.
+        const [dateBox, priceBox] = [await date.boundingBox(), await price.boundingBox()];
+        expect(dateBox!.height).toBe(priceBox!.height);
+
         await expect(panel).toHaveScreenshot('coordinates-tick-size.png');
+
     });
 
     test.describe('right-to-left', () => {
