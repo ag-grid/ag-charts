@@ -1,6 +1,6 @@
 {
     "meta": {
-        "title": "amCharts alternative with no logo on free charts | AG Charts",
+        "title": "Free amCharts alternative with no watermark | AG Charts",
         "description": "Looking for an amCharts alternative? AG Charts is a JavaScript charting library for React, Angular, Vue and JavaScript with a free MIT-licensed Community edition and no logo requirement.",
         "targetTerm": "amcharts alternative",
         "monthlySearches": 10,
@@ -30,7 +30,7 @@
     },
     "whyProduct": [
         {
-            "title": "No logo on free charts",
+            "title": "No watermark on free charts",
             "body": "AG Charts Community is MIT licensed, free for commercial use, and shows no logo."
         },
         {
@@ -60,7 +60,7 @@
     ],
     "faq": [
         {
-            "question": "Is there an alternative to amCharts with no logo on free charts?",
+            "question": "Is there a free amCharts alternative with no watermark?",
             "answer": "Yes. AG Charts Community is free under the MIT licence, including for commercial use, and has no logo requirement."
         },
         {
