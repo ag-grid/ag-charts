@@ -46,6 +46,8 @@ import {
     isRotatable,
     itemLabelClearance,
     labelBoxCentreOffset,
+    labelLineAlign,
+    labelTextBreaksLines,
     lineHeightAtSize,
     markerLabelRect,
     measureLabelText,
@@ -910,6 +912,7 @@ interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     /** Drawn-box extent of the configured style at this placement, used when nothing restyles it. */
     readonly placementBox: Required<PaddingOptions>;
     readonly placementBoxed: boolean;
+    readonly placementFont: FontOptions;
 }
 
 /** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
@@ -1059,6 +1062,7 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
                       region,
                       placementBox,
                       placementBoxed,
+                      placementFont: placementStyle,
                   }
                 : undefined;
             candidates.push(
@@ -1071,6 +1075,7 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
                     region,
                     placementBox,
                     placementBoxed,
+                    placementStyle,
                     undefined,
                     deferred
                 )
@@ -1098,6 +1103,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
     region: BoxBounds | undefined,
     placementBox: Required<PaddingOptions>,
     placementBoxed: boolean,
+    placementFont: FontOptions,
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
@@ -1125,6 +1131,12 @@ function positionBarLabelCandidate<TPlacement extends string>(
     });
     const centre = writeLabelBoxCentre({ x: 0, y: 0 }, anchor, width, height, boxPadding);
     const shape = spec.fitted && isInside ? shapeAt?.(anchor) : undefined;
+    const boxed = style?.boxed ?? placementBoxed;
+    // The engine measures a fitted label's lines itself; an unfitted one names the text and font it draws.
+    const lines =
+        spec.fitted || boxed || text == null || !labelTextBreaksLines(text)
+            ? undefined
+            : { text, font: style?.font ?? placementFont, align: labelLineAlign(anchor.textAlign) };
     const { width: fw, height: fh } = getMinOuterRectSize(rotationDeg, width, height);
     return {
         box: { x: centre.x - fw / 2, y: centre.y - fh / 2, width: fw, height: fh },
@@ -1147,10 +1159,11 @@ function positionBarLabelCandidate<TPlacement extends string>(
                   shapeAlign: regionAlignOf(anchor.textBaseline),
                   anchor,
                   padding: boxPadding,
-                  boxed: style?.boxed ?? placementBoxed,
+                  boxed,
                   font: style?.font,
               }
             : undefined,
+        lines,
         deferred,
     };
 }
@@ -1160,8 +1173,17 @@ function restyleBarLabelCandidate<TPlacement extends string>(
     deferred: BarCandidateDeferred<TPlacement>,
     style: CandidateLabelStyle | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { spec, placement, reportedPlacement, orientation, insideRegion, region, placementBox, placementBoxed } =
-        deferred;
+    const {
+        spec,
+        placement,
+        reportedPlacement,
+        orientation,
+        insideRegion,
+        region,
+        placementBox,
+        placementBoxed,
+        placementFont,
+    } = deferred;
     return positionBarLabelCandidate(
         spec,
         placement,
@@ -1171,6 +1193,7 @@ function restyleBarLabelCandidate<TPlacement extends string>(
         region,
         placementBox,
         placementBoxed,
+        placementFont,
         style,
         undefined
     );

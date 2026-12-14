@@ -79,6 +79,11 @@ function writeSegmentLines(
     return lineMetrics.length;
 }
 
+/** Whether `text` draws on more than one line. */
+export function labelTextBreaksLines(text: NormalisedTextOrSegments): boolean {
+    return isArray(text) ? segmentsBreakLines(text) : String(text).includes('\n');
+}
+
 function segmentsBreakLines(segments: Parameters<typeof measureTextSegments>[0]): boolean {
     for (const segment of segments) {
         if (segment.type !== 'image' && String(segment.text).includes('\n')) return true;
