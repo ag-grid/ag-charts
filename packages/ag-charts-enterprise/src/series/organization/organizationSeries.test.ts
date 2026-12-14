@@ -2346,6 +2346,15 @@ describe('OrganizationSeries', () => {
             expectWarningsCalls().toEqual([missingKeyWarning('subtitle')]);
         });
 
+        it('should warn when a data update drops every element with an explicit key', async () => {
+            await createWithNode({ image: { key: 'avatar' }, title: { key: 'name' } });
+            chart.updateDelta({
+                data: SIMPLE_ORG_CHART.data!.map(({ id, parentId, name }: any) => ({ id, parentId, name })),
+            });
+            await waitForChartStability(chart);
+            expectWarningsCalls().toEqual([missingKeyWarning('avatar')]);
+        });
+
         it('should not warn when a key is present in only some data elements', async () => {
             await createWithNode({ image: { key: 'avatar' }, title: { key: 'name' } });
             chart.updateDelta({ data: SIMPLE_ORG_CHART.data!.slice(0, 4) });
