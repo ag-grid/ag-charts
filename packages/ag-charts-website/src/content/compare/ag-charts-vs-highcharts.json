@@ -115,7 +115,7 @@
                         "product": {
                             "status": "yes",
                             "plan": "Free",
-                            "detail": "Data sets of over 1 million points with full interactivity, with no extra configuration or modules"
+                            "detail": "Canvas rendering built for large datasets; AG Charts can update a million points at 120fps"
                         },
                         "competitor": {
                             "status": "limited",

@@ -17,7 +17,7 @@
         "heading": "AG Charts vs Recharts",
         "subHeading": "Compare AG Charts vs Recharts for React: a canvas charting library with a free MIT edition and a paid Enterprise edition, and a free SVG chart library built from React components."
     },
-    "shortAnswer": "AG Charts vs Recharts comes down to frameworks, rendering and chart types.\n\n- **Licence:** both are MIT licensed at the core. Recharts has no paid tier. AG Charts Community is MIT; AG Charts Enterprise is a commercial licence.\n- **Frameworks:** Recharts is built for React. AG Charts has its own JavaScript library and official React, Angular and Vue packages.\n- **Rendering:** Recharts draws SVG, and its performance guide recommends reducing the number of points. AG Charts draws to canvas, with data sets of over 1 million points.\n- **Chart types:** Recharts has no histogram, heatmap, chord, map or gauge component, and shows candlestick, box plot and waterfall charts only as docs examples. AG Charts Enterprise has a series for each.",
+    "shortAnswer": "AG Charts vs Recharts comes down to frameworks, rendering and chart types.\n\n- **Licence:** both are MIT licensed at the core. Recharts has no paid tier. AG Charts Community is MIT; AG Charts Enterprise is a commercial licence.\n- **Frameworks:** Recharts is built for React. AG Charts has its own JavaScript library and official React, Angular and Vue packages.\n- **Rendering:** Recharts draws SVG, and its performance guide recommends reducing the number of points. AG Charts draws to canvas and can update a million points at 120fps.\n- **Chart types:** Recharts has no histogram, heatmap, chord, map or gauge component, and shows candlestick, box plot and waterfall charts only as docs examples. AG Charts Enterprise has a series for each.",
     "keyFigures": [
         {
             "value": "MIT",
@@ -30,8 +30,8 @@
             "detail": "JavaScript, React, Angular and Vue. Recharts is built for React."
         },
         {
-            "value": "1M+",
-            "label": "Points with full interactivity in AG Charts",
+            "value": "120fps",
+            "label": "AG Charts updating a million points",
             "detail": "Recharts publishes no supported point count, and recommends aggregating or sampling large data."
         }
     ],
@@ -129,7 +129,7 @@
                         "product": {
                             "status": "yes",
                             "plan": "Free",
-                            "detail": "Data sets of over 1 million points with full interactivity, with no extra configuration or modules"
+                            "detail": "Canvas rendering built for large datasets; AG Charts can update a million points at 120fps"
                         },
                         "competitor": {
                             "status": "limited",
