@@ -874,15 +874,12 @@ export class Annotations extends AbstractModuleInstance {
     private syncSelection() {
         const active = this.state.getActive();
         const datum = active == null ? undefined : this.annotationData.at(active);
-        if (datum == null) return;
-
-        if (datum.readOnly) {
+        if (datum?.readOnly) {
             this.reset();
-            return;
+        } else if (datum) {
+            this.optionsToolbar.refreshButtons(datum);
+            this.anchorOptionsToolbarAfterUpdate();
         }
-
-        this.optionsToolbar.refreshButtons(datum);
-        this.anchorOptionsToolbarAfterUpdate();
     }
 
     /** The node only moves in the update, so the toolbar is anchored to the active one after it. */

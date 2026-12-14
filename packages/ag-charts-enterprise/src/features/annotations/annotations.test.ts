@@ -3907,11 +3907,13 @@ describe('Annotations', () => {
                 await selectAtCentre();
                 const { top } = getAnnotationOptionsToolbarPosition(chart);
 
-                const moved = await restore();
+                const expectedShift = await restore();
                 await waitForChartStability(chart);
 
                 // The popover position is floored to whole pixels.
-                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + moved))).toBeLessThan(1);
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + expectedShift))).toBeLessThan(
+                    1
+                );
             });
         });
 
