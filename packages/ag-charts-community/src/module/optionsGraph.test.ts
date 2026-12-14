@@ -2449,6 +2449,14 @@ describe('OptionsGraph', () => {
             expect(graph.getOptionSource(path)).toBe(source);
         });
 
+        it('should report a user option that a theme override operation transforms as a user option', () => {
+            const transformOverrides = { line: { padding: { $applyPadding: 6 } } };
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, transformOverrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(['padding'])).toBe('user');
+        });
+
         it('should report a default that copies a user option as a default', () => {
             const graph = new OptionsGraph(
                 { line: { subtitle: { text: { $path: '/title/text' } } } },
@@ -2491,8 +2499,12 @@ describe('OptionsGraph', () => {
             });
 
             it('should give a user option of the target precedence over a cloned default', () => {
-                const userAxes = { x: { type: 'category', position: 'bottom', label: { color: 'user axis' } } };
-                const { label } = resolveAxisLabel({ axes: { ...prepareOptions({}).axes, ...userAxes } });
+                const { label } = resolveAxisLabel({
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { color: 'user axis' } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                });
 
                 expect(label.color).toBe('user axis');
             });
@@ -2507,17 +2519,34 @@ describe('OptionsGraph', () => {
                 expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBe('user');
             });
 
-            it.each([
-                ['a cloned theme override enables', { title: { border: { stroke: 'red' } } }, true],
-                [
-                    'a theme override of the target does not enable',
-                    { axes: { category: { label: { border: { stroke: 'red' } } } } },
-                    false,
-                ],
-            ])('%s the target container', (_name, lineOverrides, enabled) => {
-                const { label } = resolveAxisLabel({}, { line: lineOverrides });
+            it('should give a theme override of the target precedence under an empty user source', () => {
+                const { label } = resolveAxisLabel(
+                    { title: {} },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
 
-                expect(label.border).toEqual({ enabled, stroke: 'red' });
+                expect(label.color).toBe('axis');
+            });
+
+            it('should let a cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: { stroke: 'red' } } } });
+
+                expect(label.border).toEqual({ enabled: true, stroke: 'red' });
+            });
+
+            it('should let an empty cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: {} } } });
+
+                expect(label.border).toEqual({ enabled: true });
+            });
+
+            it('should not let a theme override of the target enable the target container', () => {
+                const { label } = resolveAxisLabel(
+                    {},
+                    { line: { axes: { category: { label: { border: { stroke: 'red' } } } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
             });
         });
 
