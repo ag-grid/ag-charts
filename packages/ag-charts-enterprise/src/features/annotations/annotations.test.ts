@@ -38,6 +38,7 @@ import {
     getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
+    giveChartLayout,
     hasAnnotationAxisButton,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
@@ -3880,25 +3881,37 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
             });
 
-            it('moves the options toolbar with the restored annotation', async () => {
+            it.each([
+                [
+                    'setState',
+                    async () => {
+                        await chart.setState({
+                            ...chart.getState(),
+                            annotations: [{ type: 'horizontal-line', value: 30 }],
+                        });
+                        return getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                    },
+                ],
+                [
+                    'an undo',
+                    async () => {
+                        await dragAction(centre(), { x: centre().x, y: centre().y - 40 })(chart);
+                        await waitForChartStability(chart);
+                        await pressKey(chart, 'z', { ctrlKey: true });
+                        return 0;
+                    },
+                ],
+            ])('moves the options toolbar with the annotation restored by %s', async (_source, restore) => {
                 await prepareZoomableChart();
-                // The test DOM has no layout, so the popover would otherwise be clamped to the top-left corner.
-                vi.spyOn(deproxy(chart).ctx.domManager, 'getBoundingClientRect').mockReturnValue(
-                    new DOMRect(0, 0, 1000, 1000)
-                );
+                giveChartLayout(chart, 1000, 1000);
                 await selectAtCentre();
-                const before = getAnnotationOptionsToolbarPosition(chart);
+                const { top } = getAnnotationOptionsToolbarPosition(chart);
 
-                await chart.setState({
-                    ...chart.getState(),
-                    annotations: [{ type: 'horizontal-line', value: 30 }],
-                });
+                const moved = await restore();
                 await waitForChartStability(chart);
 
-                const moved = getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
-                expect(moved).toBeGreaterThan(0);
                 // The popover position is floored to whole pixels.
-                expect(getAnnotationOptionsToolbarPosition(chart).top - before.top).toBeCloseTo(moved, -0.5);
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + moved))).toBeLessThan(1);
             });
         });
 

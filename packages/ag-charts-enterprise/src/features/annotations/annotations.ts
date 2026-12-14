@@ -431,12 +431,7 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             update: () => {
-                this.postUpdateFns.push(() => {
-                    const active = this.state.getActive();
-                    const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
-                    if (node == null) return;
-                    this.optionsToolbar.setAnchorScene(node);
-                });
+                this.anchorOptionsToolbarAfterUpdate();
                 this.update();
             },
 
@@ -879,7 +874,7 @@ export class Annotations extends AbstractModuleInstance {
     private syncSelection() {
         const active = this.state.getActive();
         const datum = active == null ? undefined : this.annotationData.at(active);
-        if (active == null || datum == null) return;
+        if (datum == null) return;
 
         if (datum.readOnly) {
             this.reset();
@@ -887,10 +882,16 @@ export class Annotations extends AbstractModuleInstance {
         }
 
         this.optionsToolbar.refreshButtons(datum);
-        // The node only moves in the update, so anchor after it.
+        this.anchorOptionsToolbarAfterUpdate();
+    }
+
+    /** The node only moves in the update, so the toolbar is anchored to the active one after it. */
+    private anchorOptionsToolbarAfterUpdate() {
         this.postUpdateFns.push(() => {
-            const node = this.annotations.at(active) as AnnotationSceneUnion | undefined;
-            if (node) this.optionsToolbar.setAnchorScene(node);
+            const active = this.state.getActive();
+            const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
+            if (node == null) return;
+            this.optionsToolbar.setAnchorScene(node);
         });
     }
 
