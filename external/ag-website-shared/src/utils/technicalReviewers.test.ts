@@ -3,10 +3,10 @@ import { getOrganizationId } from '@ag-website-shared/utils/structuredData';
 import { buildTechnicalReviewStructuredData, getAuthorPageUrl, getPersonId } from './technicalReviewers';
 
 describe('buildTechnicalReviewStructuredData', () => {
-    const pageUrl = 'https://www.ag-grid.com/charts/compare/ag-charts-vs-highcharts/';
+    const pageUrl = 'https://www.ag-grid.com/example-page/';
     const [webPage, person] = buildTechnicalReviewStructuredData({ pageUrl, reviewer: 'james' });
 
-    test('credits the reviewer on the page by Person @id, not inline', () => {
+    it('credits the reviewer on the page by Person @id, not inline', () => {
         expect(webPage).toEqual({
             '@type': 'WebPage',
             '@id': pageUrl,
@@ -15,7 +15,7 @@ describe('buildTechnicalReviewStructuredData', () => {
         });
     });
 
-    test('emits the Person under the author-page @id', () => {
+    it('emits the Person under the author-page @id', () => {
         expect(person).toEqual({
             '@type': 'Person',
             '@id': getPersonId('james'),
@@ -28,7 +28,7 @@ describe('buildTechnicalReviewStructuredData', () => {
 });
 
 describe('getAuthorPageUrl', () => {
-    test('points at the production blog author page on the AG Grid site', () => {
+    it('points at the production blog author page on the AG Grid site', () => {
         expect(getAuthorPageUrl('james')).toBe('https://www.ag-grid.com/blog/author/james/');
     });
 });

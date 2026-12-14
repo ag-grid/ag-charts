@@ -1,8 +1,8 @@
 import { createAlternativePageSchema } from '@ag-website-shared/components/decision-pages/alternativePageSchema';
 import { createComparisonPageSchema } from '@ag-website-shared/components/decision-pages/comparisonPageSchema';
 import type { IconName } from '@ag-website-shared/components/icon/Icon';
+import { TECHNICAL_REVIEWER_KEYS } from '@ag-website-shared/utils/technicalReviewers';
 import { FRAMEWORKS, INTERNAL_FRAMEWORKS } from '@constants';
-import { TECHNICAL_REVIEWER_KEYS } from '@utils/technicalReviewers';
 // NOTE: Use glob, instead of file for single object files unless the file is an
 // array of objects
 import { glob } from 'astro/loaders';
