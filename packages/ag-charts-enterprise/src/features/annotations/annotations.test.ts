@@ -35,6 +35,7 @@ import {
     getAnnotationAxisButtonElement,
     getAnnotationOptionsToolbarButtons,
     getAnnotationOptionsToolbarDragHandle,
+    getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
     hasAnnotationAxisButton,
@@ -3877,6 +3878,23 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-checked')).toBe('true');
                 expect(lockButton?.title).toBe('Unlock');
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
+            });
+
+            it('moves the options toolbar with the restored annotation', async () => {
+                await prepareZoomableChart();
+                await selectAtCentre();
+                const before = getAnnotationOptionsToolbarPosition(chart);
+
+                await chart.setState({
+                    ...chart.getState(),
+                    annotations: [{ type: 'horizontal-line', value: 30 }],
+                });
+                await waitForChartStability(chart);
+
+                const moved = getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                expect(moved).toBeGreaterThan(0);
+                // The popover position is floored to whole pixels.
+                expect(getAnnotationOptionsToolbarPosition(chart).top - before.top).toBeCloseTo(moved, -0.5);
             });
         });
 
