@@ -537,12 +537,12 @@
             {
                 "plan": "Enterprise",
                 "cost": "paid",
-                "licence": "Perpetual, per developer, with one year of support and updates"
+                "licence": "Perpetual, with one year of updates and support"
             },
             {
                 "plan": "Enterprise Bundle (AG Charts + AG Grid)",
                 "cost": "paid",
-                "licence": "Perpetual, per developer, with one year of support and updates"
+                "licence": "Perpetual, with one year of updates and support"
             }
         ],
         "competitor": [
