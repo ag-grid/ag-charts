@@ -10,6 +10,8 @@ export type InputWidgetType = 'number' | 'date' | 'datetime-local' | 'text';
  * keys still edit its value.
  */
 export class InputWidget extends Widget<HTMLInputElement> {
+    private tooltipLabel: string | undefined;
+
     /** @param classNames - Extra class names, added after the base one. */
     constructor(type: InputWidgetType, ...classNames: string[]) {
         super(createElement('input'));
@@ -57,6 +59,24 @@ export class InputWidget extends Widget<HTMLInputElement> {
         if (this.elem.type === 'number') {
             this.elem.min = String(min);
             this.elem.max = String(max);
+        }
+    }
+
+    /**
+     * Sets the tooltip to `title`, except that a number input shows its value instead while that value is clipped.
+     */
+    setTitleRevealingClippedValue(title: string) {
+        const first = this.tooltipLabel === undefined;
+        this.tooltipLabel = title;
+        this.setTitle(title);
+        if (first && this.elem.type === 'number') {
+            const reveal = () => {
+                const clipped = this.elem.scrollWidth > this.elem.clientWidth;
+                this.setTitle(clipped && this.value !== '' ? this.value : this.tooltipLabel);
+            };
+            this.addListener('mouseenter', reveal);
+            this.addListener('input', reveal);
+            this.addListener('mouseleave', () => this.setTitle(this.tooltipLabel));
         }
     }
 

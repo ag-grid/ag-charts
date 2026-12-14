@@ -200,6 +200,15 @@ test.describe('settings dialog', () => {
 
         await expect(panel).toHaveScreenshot('coordinates-tick-size.png');
 
+        // The tooltip is the label, or the whole value while it is clipped: eight digits just overflow the input.
+        await price.fill('12345678');
+        await price.hover();
+        await expect(price).toHaveAttribute('title', '12345678');
+        await price.fill('1234567');
+        await expect(price).toHaveAttribute('title', 'Start: Y');
+        await price.fill('12345678');
+        await page.mouse.move(0, 0);
+        await expect(price).toHaveAttribute('title', 'Start: Y');
     });
 
     test.describe('right-to-left', () => {

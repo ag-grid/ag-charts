@@ -344,7 +344,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         input.value = value;
         input.addCommitListener((event) => onChange(input.value, event));
         input.setAriaLabel(ariaLabel);
-        input.setTitle(ariaLabel);
+        input.setTitleRevealingClippedValue(ariaLabel);
         input.setList(list);
         return input;
     }
