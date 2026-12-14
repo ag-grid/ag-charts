@@ -213,7 +213,7 @@ export function getAnnotationOptionsToolbarPosition(chartOrProxy: ChartOrProxy<a
     const { optionsToolbar } = getAnnotations(chartOrProxy);
     const popover = optionsToolbar.toolbar.getElement().closest<HTMLElement>('.ag-charts-floating-toolbar');
     assertPresent(popover, 'options toolbar popover');
-    return { left: parseFloat(popover.style.left), top: parseFloat(popover.style.top) };
+    return { left: Number.parseFloat(popover.style.left), top: Number.parseFloat(popover.style.top) };
 }
 
 /** The element of the button that adds an annotation at the pointer on the `axis` axis. */

@@ -3882,6 +3882,10 @@ describe('Annotations', () => {
 
             it('moves the options toolbar with the restored annotation', async () => {
                 await prepareZoomableChart();
+                // The test DOM has no layout, so the popover would otherwise be clamped to the top-left corner.
+                vi.spyOn(deproxy(chart).ctx.domManager, 'getBoundingClientRect').mockReturnValue(
+                    new DOMRect(0, 0, 1000, 1000)
+                );
                 await selectAtCentre();
                 const before = getAnnotationOptionsToolbarPosition(chart);
 

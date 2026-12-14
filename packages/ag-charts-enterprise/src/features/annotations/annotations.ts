@@ -879,11 +879,19 @@ export class Annotations extends AbstractModuleInstance {
     private syncSelection() {
         const active = this.state.getActive();
         const datum = active == null ? undefined : this.annotationData.at(active);
-        if (datum?.readOnly) {
+        if (active == null || datum == null) return;
+
+        if (datum.readOnly) {
             this.reset();
-        } else if (datum) {
-            this.optionsToolbar.refreshButtons(datum);
+            return;
         }
+
+        this.optionsToolbar.refreshButtons(datum);
+        // The node only moves in the update, so anchor after it.
+        this.postUpdateFns.push(() => {
+            const node = this.annotations.at(active) as AnnotationSceneUnion | undefined;
+            if (node) this.optionsToolbar.setAnchorScene(node);
+        });
     }
 
     private onLayoutComplete(event: _ModuleSupport.LayoutCompleteEvent) {
