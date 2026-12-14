@@ -37,7 +37,7 @@
         },
         {
             "title": "Canvas for large data",
-            "body": "Every series draws to canvas, with data sets of over 1 million points and full interactivity, with no extra modules."
+            "body": "Every series draws to canvas, and AG Charts can update a million points at 120fps, with no extra modules."
         },
         {
             "title": "Built for AG Grid",
@@ -72,7 +72,7 @@
         },
         {
             "question": "How much does an AG Charts licence cost?",
-            "answer": "AG Charts Community is free. AG Charts Enterprise, and the Enterprise Bundle with AG Grid Enterprise, are paid perpetual licences with one year of support and updates. See [AG Charts pricing](/license-pricing/) for prices."
+            "answer": "AG Charts Community is free. AG Charts Enterprise, and the Enterprise Bundle with AG Grid Enterprise, are paid perpetual licences with one year of updates and support. See [AG Charts pricing](/license-pricing/) for prices."
         }
     ],
     "proseClaims": [
