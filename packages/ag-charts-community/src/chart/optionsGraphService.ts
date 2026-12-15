@@ -1,6 +1,11 @@
 import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-charts-core';
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
+import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './series/seriesMarker';
+import { StyleView, type StyleViewSource } from './series/styleView';
+
+/** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge' | 'inherits'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -8,9 +13,60 @@ import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } 
  */
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
+    private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
+    private generation = 0;
 
-    updateCallback(resolvePartialCallback: OptionsGraphAccessor['resolvePartial']) {
+    /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
+    get viewGeneration(): number {
+        return this.generation;
+    }
+
+    /** Marks every style view stale, as when the callback results it holds may have changed. */
+    invalidateViews() {
+        this.generation++;
+    }
+
+    /** A view of the styles `source` resolves through the options graph. */
+    styleView<TStyle extends PlainObject>(source: StyleViewSource<TStyle>): StyleView<TStyle> {
+        return new StyleView(this, source);
+    }
+
+    /** A {@link styleView} of the marker style `source` resolves. */
+    markerStyleView(source: MarkerStyleViewSource): StyleView<MarkerLayerStyle> {
+        return new StyleView<MarkerLayerStyle>(this, {
+            get options() {
+                return source.options;
+            },
+            get optionsPath() {
+                return source.optionsPath;
+            },
+            get styleOptions() {
+                return source.styleOptions;
+            },
+            get styleDefaults() {
+                return source.styleDefaults;
+            },
+            stylerPath: source.stylerPath,
+            styleKeys: MARKER_STYLE_KEYS,
+            baseStyle: source.baseStyle,
+            merge: mergeMarkerLayers,
+            stylerParams: source.stylerParams,
+            series: source.series,
+        });
+    }
+
+    updateCallback(
+        resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
+    ) {
         this.resolvePartialCallback = resolvePartialCallback;
+        this.optionSourceCallback = optionSourceCallback;
+        this.invalidateViews();
+    }
+
+    /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
+    isExplicitOption(path: Array<string>): boolean {
+        return this.optionSourceCallback?.(path) != null;
     }
 
     constructor(private readonly logger: Logger) {}

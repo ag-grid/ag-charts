@@ -152,7 +152,7 @@ export class AnnotationsToolbar {
     private onLayoutStart(ctx: _ModuleSupport.LayoutContext) {
         if (!this.enabled) return;
         this.toolbar.updateButtons(this.buttons);
-        this.toolbar.layout(ctx.layoutBox, this.padding);
+        this.toolbar.layout(ctx, this.padding);
     }
 
     /**

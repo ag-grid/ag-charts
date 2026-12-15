@@ -431,12 +431,7 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             update: () => {
-                this.postUpdateFns.push(() => {
-                    const active = this.state.getActive();
-                    const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
-                    if (node == null) return;
-                    this.optionsToolbar.setAnchorScene(node);
-                });
+                this.anchorOptionsToolbarAfterUpdate();
                 this.update();
             },
 
@@ -883,7 +878,18 @@ export class Annotations extends AbstractModuleInstance {
             this.reset();
         } else if (datum) {
             this.optionsToolbar.refreshButtons(datum);
+            this.anchorOptionsToolbarAfterUpdate();
         }
+    }
+
+    /** The node only moves in the update, so the toolbar is anchored to the active one after it. */
+    private anchorOptionsToolbarAfterUpdate() {
+        this.postUpdateFns.push(() => {
+            const active = this.state.getActive();
+            const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
+            if (node == null) return;
+            this.optionsToolbar.setAnchorScene(node);
+        });
     }
 
     private onLayoutComplete(event: _ModuleSupport.LayoutCompleteEvent) {

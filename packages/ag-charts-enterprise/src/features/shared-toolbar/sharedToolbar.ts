@@ -3,6 +3,8 @@ import { AbstractModuleInstance, type BBox, type DynamicContext, NativeWidget } 
 
 import type { SharedToolbarSection } from './sharedToolbarTypes';
 
+type ToolbarLayoutContext = Pick<_ModuleSupport.LayoutContext, 'layoutBox' | 'gutters'>;
+
 export interface SharedToolbarWithSection<
     ButtonOptions extends _ModuleSupport.ToolbarButtonOptions = _ModuleSupport.ToolbarButtonOptions,
 > extends Pick<
@@ -18,7 +20,7 @@ export interface SharedToolbarWithSection<
     | 'toggleButtonEnabledByIndex'
     | 'clearActiveButton'
 > {
-    layout: (layoutBox: BBox, padding?: number) => void;
+    layout: (layoutContext: ToolbarLayoutContext, padding?: number) => void;
     setButtonSize: (buttonSize: number | undefined) => void;
 }
 
@@ -86,7 +88,7 @@ export class SharedToolbar extends AbstractModuleInstance {
         const sharedToolbar = this.sharedToolbar!;
 
         const withSection = {
-            layout: (layoutBox: BBox, padding: number = 0) => {
+            layout: ({ layoutBox, gutters }: ToolbarLayoutContext, padding: number = 0) => {
                 // Only perform the layout for the first section to call to prevent multiple shrinkings per update
                 if (
                     this.firstLayoutSection != null &&
@@ -110,7 +112,10 @@ export class SharedToolbar extends AbstractModuleInstance {
                 this.columnLayout = columnLayout;
                 this.setColumnBounds(sharedToolbar, columnLayout);
 
-                layoutBox.shrink(width + sharedToolbar.horizontalSpacing + padding, isRtl ? 'right' : 'left');
+                const gap = sharedToolbar.horizontalSpacing + padding;
+                const side = isRtl ? 'right' : 'left';
+                layoutBox.shrink(width + gap, side);
+                gutters[side] = gap;
             },
             addToolbarListener: <K extends keyof _ModuleSupport.ToolbarEventMap>(
                 eventType: K,
@@ -215,6 +220,7 @@ export class SharedToolbar extends AbstractModuleInstance {
 
         columnLayout.width = width;
         this.setColumnBounds(sharedToolbar, columnLayout);
+        // Only the column's width changes, so the gutter beside it stays as it is.
         layoutBox.shrink(delta, this.ctx.domManager.isRtl ? 'right' : 'left');
     }
 

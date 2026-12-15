@@ -57,6 +57,7 @@ import type {
     AgBaseAxisLabelStyleOptions,
     AgContextMenuGetItemsParamsAlways,
     AgContextMenuGetItemsParamsAxis,
+    AgFormatterParams,
     AgGroupedCategoryValue,
     AgTimeAxisFormattableLabelUnitFormat,
     AgTimeInterval,
@@ -65,7 +66,6 @@ import type {
     CategoryFormatterParams,
     CssColor,
     DateFormatterStyle,
-    FormatterParams,
     FormatterPropertyType,
 } from 'ag-charts-types';
 
@@ -1066,7 +1066,7 @@ export abstract class Axis<
         fractionDigits: number | undefined,
         timeInterval: AgTimeInterval | AgTimeIntervalUnit | undefined,
         dateStyle: 'long' | 'component'
-    ): FormatterParams<any>;
+    ): AgFormatterParams<any>;
 
     // For formatting (nice rounded) tick values.
     tickFormatter(
@@ -1164,7 +1164,7 @@ export abstract class Axis<
         datum: undefined,
         key: undefined,
         domain: undefined,
-        label?: AxisFormattableLabel<Params, FormatterParams<any>>,
+        label?: AxisFormattableLabel<Params, AgFormatterParams<any>>,
         params?: undefined,
         allowNull?: boolean
     ): string;
