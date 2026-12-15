@@ -7,6 +7,7 @@ import type {
     AgLineSeriesOptions,
     AgNavigatorHandleOptions,
 } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-community';
 import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
@@ -17,6 +18,7 @@ import {
     expectWarningsCalls,
     getBarSeriesContextNodeData,
     getSeriesAt,
+    prepareFinancialTestOptions,
     repeat,
     setupMockCanvas,
     setupMockConsole,
@@ -25,6 +27,7 @@ import {
 } from 'ag-charts-community-test';
 import { ChartAxisDirection, type Group } from 'ag-charts-core';
 
+import { getStockData } from '../../preset/test/stockData';
 import {
     getMiniChart,
     getMiniChartSeriesNodeData,
@@ -817,6 +820,96 @@ describe('Navigator', () => {
                 initialState: { zoom: { ratioX: { start: 0.2, end: 0.7 } } },
             };
             chart = await createEnterpriseChart(options);
+            await compare();
+
+            expectWarningsCalls().toEqual([]);
+        });
+    });
+
+    describe('room for the handles beside the series area', () => {
+        const financialChart = (baseTheme: 'ag-financial' | 'ag-opal-financial') => async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData().slice(0, 60),
+                    navigator: true,
+                    toolbar: false,
+                    // `prepareFinancialTestOptions` only pins the test font when the theme has `params`.
+                    theme: { baseTheme, params: {} },
+                })
+            ) as AgChartInstance;
+            await waitForChartStability(chart);
+        };
+        const chartWithoutPadding = (options: AgCartesianChartOptions) => async () => {
+            chart = await createEnterpriseChart({
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                padding: { left: 0, right: 0 },
+                ...options,
+            });
+        };
+
+        it.each([
+            ['a financial chart with no chart padding', financialChart('ag-financial')],
+            ['an Opal financial chart with wider handles', financialChart('ag-opal-financial')],
+            [
+                'wide handles beside a legend',
+                chartWithoutPadding({
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'right' } },
+                    legend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { miniChart: {}, minHandle: { width: 30 }, maxHandle: { width: 30 } },
+                }),
+            ],
+            [
+                'a gradient legend beside the series area',
+                chartWithoutPadding({
+                    data: [
+                        { x: 'A', y: 'P', value: 1 },
+                        { x: 'B', y: 'P', value: 5 },
+                        { x: 'A', y: 'Q', value: 3 },
+                        { x: 'B', y: 'Q', value: 9 },
+                    ],
+                    series: [{ type: 'heatmap', xKey: 'x', yKey: 'y', colorKey: 'value' }],
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'category', position: 'right' } },
+                    gradientLegend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { enabled: true },
+                }),
+            ],
+            [
+                'a cross-line label on the side opposite a handle overhang',
+                chartWithoutPadding({
+                    axes: {
+                        x: { type: 'category', position: 'bottom' },
+                        y: {
+                            type: 'number',
+                            position: 'left',
+                            crossLines: [
+                                {
+                                    type: 'line',
+                                    value: 5,
+                                    label: {
+                                        text: 'A VERY LONG CROSS LINE LABEL THAT WRAPS IN TOO LITTLE ROOM',
+                                        fontSize: 16,
+                                        placement: 'left',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                    navigator: { enabled: true },
+                }),
+            ],
+            [
+                'a vertical scrollbar beside the series area',
+                chartWithoutPadding({
+                    scrollbar: {
+                        enabled: true,
+                        visible: 'always',
+                        horizontal: { enabled: false },
+                        vertical: { position: 'right' },
+                    },
+                }),
+            ],
+        ])('for %s it should draw both handles in full', async (_name, create) => {
+            await create();
             await compare();
 
             expectWarningsCalls().toEqual([]);
