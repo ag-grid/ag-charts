@@ -455,7 +455,7 @@ export interface AgCommonThemeableChartOptions<
     /** Themeable options for axes. */
     axes?: AgCommonThemeableAxisOptions<TContext>;
     /** Themeable options for annotations. */
-    annotations?: AgAnnotationsThemeableOptions;
+    annotations?: AgAnnotationsThemeableOptions<TContext>;
     /** Themeable options for the chart toolbar. */
     chartToolbar?: AgChartToolbarThemeableOptions;
     /** Themeable options for the initial state. */

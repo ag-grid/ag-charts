@@ -121,7 +121,7 @@ export class SharedToolbar extends AbstractModuleInstance {
                     if (sectionIndex < 0) return;
                     const event = {
                         ...sharedEvent,
-                        button: this.sectionButtons[section][sectionIndex],
+                        button: { ...this.sectionButtons[section][sectionIndex], index: sectionIndex },
                     };
                     handler(event as any);
                 });
