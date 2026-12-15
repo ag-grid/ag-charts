@@ -90,13 +90,20 @@ export interface OptionsGraphAccessor {
     ): Resolved<Partial<T>> | undefined;
     clearSafe(): void;
     getOptionSource(path: Array<string>): OptionSource | undefined;
-    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
 export interface OptionsGraphAccessorResolvePartialOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;
+    /** Asks whether an option at one of `keys` derives its value from a given option, setting `derives` if so. */
+    derivation?: PartialDerivation;
+}
+
+/** See {@link OptionsGraphAccessorResolvePartialOptions.derivation}. */
+export interface PartialDerivation {
+    readonly keys: ReadonlyArray<string>;
+    derives?: boolean;
 }
 
 export const createOptionsGraphMemoised = simpleMemorize(createOptionsGraph);
@@ -222,9 +229,6 @@ export function createOptionsGraph(
             },
             getOptionSource(path) {
                 return optionsGraph.getOptionSource(path);
-            },
-            dependsOnAny(path, keys, sources) {
-                return optionsGraph.dependsOnAny(path, keys, sources);
             },
         };
     });
@@ -617,11 +621,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         logger: Logger | undefined,
         path: Array<string>,
         partialOptions?: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        },
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions,
         cssColors?: CssColorResolver
     ): Resolved<Partial<T>> | undefined {
         if (!partialOptions) return;
@@ -646,7 +646,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
      * Whether an option at `path` and one of `keys` reads, through an operation that records a dependency such as
      * `$path`, an option at or under `path` and one of `sources`, directly or through other options.
      */
-    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
+    private dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
         const sourcePaths = sources.map((source) => [...path, source]);
         const reads = (target: Array<string>) =>
             target.length >= path.length &&
@@ -1705,11 +1705,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     private resolvePartialInternal<T extends PlainObject>(
         path: Array<string>,
         partialOptions: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        }
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
     ): Resolved<Partial<T>> | undefined {
         // If the graph has been cleared, do not attempt to resolve. This will occur when no `styler` options are provided.
         if (!this.root) return;
@@ -1726,11 +1722,19 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
         const cacheKey = this.cachedPartials.keyFor(path, partialOptions, resolveOptions);
         const cached = cacheKey == null ? undefined : this.cachedPartials.read(cacheKey);
-        if (cached) return cached.value as Resolved<Partial<T>> | undefined;
+        const derivation = resolveOptions?.derivation;
+        if (cached) {
+            if (derivation != null) derivation.derives ||= cached.derives === true;
+            return cached.value as Resolved<Partial<T>> | undefined;
+        }
 
+        // Read before the resolve, which moves proxied keys off `partialOptions`.
+        const sources = Object.keys(partialOptions);
         const resolved = this.resolvePartialUncached(path, partialOptions, resolveOptions);
+        const derives = derivation != null && this.dependsOnAny(path, derivation.keys, sources);
+        if (derivation != null) derivation.derives ||= derives;
         if (cacheKey != null) {
-            this.cachedPartials.write(cacheKey, resolved);
+            this.cachedPartials.write(cacheKey, resolved, derives);
         }
 
         return resolved as Resolved<Partial<T>> | undefined;

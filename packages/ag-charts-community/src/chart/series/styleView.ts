@@ -7,6 +7,7 @@ import {
     objectsEqual,
 } from 'ag-charts-core';
 
+import type { PartialDerivation } from '../../module/optionsGraph';
 import {
     type HighlightStyleOptionKey,
     type SelectionStyleOptionKey,
@@ -19,8 +20,11 @@ import { HighlightState, SelectionState } from './seriesTypes';
 /** The options graph a {@link StyleView} resolves styles through. */
 export interface StyleViewGraph {
     readonly viewGeneration: number;
-    resolvePartial(path: string[], partial: PlainObject, options: { pick: false }): PlainObject | undefined;
-    dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
+    resolvePartial(
+        path: string[],
+        partial: PlainObject,
+        options: { pick: false; derivation?: PartialDerivation }
+    ): PlainObject | undefined;
 }
 
 /** The options a {@link StyleView} reads from a series. */
@@ -296,7 +300,10 @@ export class StyleView<TStyle extends PlainObject> {
         return this.finish(item == null ? style : this.merge(item.overrides, style));
     }
 
-    /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
+    /**
+     * An item styler `result` resolved through the options graph, for a caller that calls the styler itself. A plain
+     * result, which only a `rememberResults` styler such as heatmap's returns, takes the cached fast path.
+     */
     itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
         if (!isPlainResult(result)) return this.resolveItem(result);
@@ -323,23 +330,21 @@ export class StyleView<TStyle extends PlainObject> {
             }
             keySet = next;
         }
-        if (keySet.passthrough === true) return { overrides: result, dependents: keySet.dependents };
-        const item = this.resolveItem(result);
-        keySet.passthrough ??= item != null && objectsEqual(item.overrides, result);
-        // A first result can match the options by chance, and its dependents can follow its values, so the graph must
-        // also show no style reads the returned keys.
-        if (keySet.passthrough) {
-            const { optionsPath, styleKeys } = this.source;
-            const keys = Object.keys(result);
-            keySet.passthrough = !this.graph.dependsOnAny(optionsPath, [...styleKeys, ...keys], keys);
-            keySet.dependents = item?.dependents;
+        if (keySet.passthrough != null) {
+            return keySet.passthrough ? { overrides: result, dependents: keySet.dependents } : this.resolveItem(result);
         }
+        // A first result can match the options by chance, and its dependents can follow its values, so the resolve must
+        // also show no style reads the returned keys.
+        const derivation: PartialDerivation = { keys: [...this.source.styleKeys, ...Object.keys(result)] };
+        const item = this.resolveItem(result, derivation);
+        keySet.passthrough = item != null && derivation.derives !== true && objectsEqual(item.overrides, result);
+        if (keySet.passthrough) keySet.dependents = item?.dependents;
         return item;
     }
 
-    private resolveItem(result: PlainObject): ItemOverrides | undefined {
+    private resolveItem(result: PlainObject, derivation?: PartialDerivation): ItemOverrides | undefined {
         const { graph, source } = this;
-        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
+        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false, derivation });
         if (resolved == null) return;
         return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
     }

@@ -1,5 +1,7 @@
 import { LRUCache, type PlainObject, isPlainObject } from 'ag-charts-core';
 
+import type { OptionsGraphAccessorResolvePartialOptions } from './optionsGraph';
+
 // Sized for the handful of distinct styles a styler yields; one returning a distinct style per datum evicts
 // rather than growing without bound.
 const PARTIAL_CACHE_MAX = 512;
@@ -7,14 +9,10 @@ const PARTIAL_CACHE_MAX = 512;
 // Depth cap doubles as the cycle guard: a self-referential payload bails out as uncacheable.
 const CACHE_KEY_MAX_DEPTH = 6;
 
-interface PartialCacheKeyOptions {
-    permissivePath?: boolean;
-    pick?: boolean;
-    proxyPaths?: Record<string, Array<string>>;
-}
-
 interface PartialCacheEntry {
     value: PlainObject | undefined;
+    /** The answer to the request's `derivation`. */
+    derives: boolean;
 }
 
 /**
@@ -46,7 +44,11 @@ export class OptionsPartialCache {
      * A key identifying the request, or `undefined` when it must not be cached: `proxyPaths` rewrites the caller's
      * own object rather than only reading it.
      */
-    keyFor(path: Array<string>, partialOptions: PlainObject, resolveOptions?: PartialCacheKeyOptions) {
+    keyFor(
+        path: Array<string>,
+        partialOptions: PlainObject,
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
+    ) {
         if (resolveOptions?.proxyPaths != null) return;
 
         const key: Array<string> = [
@@ -54,6 +56,8 @@ export class OptionsPartialCache {
             resolveOptions?.permissivePath === true ? 'P' : '-',
             resolveOptions?.pick === false ? 'K' : '-',
         ];
+        const derivation = resolveOptions?.derivation;
+        if (derivation != null) key.push('D', String(derivation.keys.length), ...derivation.keys);
         if (!appendCacheKey(key, partialOptions, 0)) return;
 
         // NUL cannot occur in an option string, so no value can impersonate the boundary between two.
@@ -64,11 +68,11 @@ export class OptionsPartialCache {
         const entry = this.entries.get(key);
         if (!entry) return;
 
-        return { value: entry.value && copyResult(entry.value) };
+        return { value: entry.value && copyResult(entry.value), derives: entry.derives };
     }
 
-    write(key: string, value: PlainObject | undefined) {
-        this.entries.set(key, { value: value && copyResult(value) });
+    write(key: string, value: PlainObject | undefined, derives: boolean) {
+        this.entries.set(key, { value: value && copyResult(value), derives });
     }
 }
 
