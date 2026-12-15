@@ -365,9 +365,8 @@ describe('RadialColumnSeries', () => {
         await compare();
     });
 
-    it.each(['radial-column', 'radial-bar'] as const)(
-        '%s: an item styler stroke takes the strokeWidth its theme gives a stroked item, and a strokeWidth scales the named lineDash',
-        async (type) => {
+    describe('item styler stroke', () => {
+        const styledItems = async (type: 'radial-column' | 'radial-bar', stroked: object) => {
             chart = await createEnterpriseChart({
                 data: EXAMPLE_OPTIONS.data,
                 animation: { enabled: false },
@@ -377,23 +376,33 @@ describe('RadialColumnSeries', () => {
                         angleKey: 'quarter',
                         radiusKey: 'Mountain air',
                         lineDash: 'dash',
-                        itemStyler: ({ datum }: { datum: { quarter: string } }) => {
-                            if (datum.quarter === `Q2'22`) return { stroke: 'red' };
-                            if (datum.quarter === `Q3'22`) return { stroke: 'red', strokeWidth: 4 };
-                            return {};
-                        },
+                        itemStyler: ({ datum }: { datum: { quarter: string } }) =>
+                            datum.quarter === `Q2'22` ? stroked : {},
                     },
                 ],
             } as AgChartOptions);
+            return getSeriesSelectionNodes<Shape>(chart, 'itemSelection');
+        };
 
-            const [plain, stroked, widened] = getSeriesSelectionNodes<Shape>(chart, 'itemSelection');
-            expect(plain.strokeWidth).toBe(0);
-            expect(stroked.strokeWidth).toBe(1);
-            expect(widened.strokeWidth).toBe(4);
-            expect(stroked.lineDash).toEqual([3, 2]);
-            expect(widened.lineDash).toEqual([12, 8]);
-        }
-    );
+        it.each(['radial-column', 'radial-bar'] as const)(
+            '%s: a stroke-only item styler gets the themed strokeWidth',
+            async (type) => {
+                const [plain, stroked] = await styledItems(type, { stroke: 'red' });
+                expect(plain.strokeWidth).toBe(0);
+                expect(stroked.strokeWidth).toBe(1);
+                expect(stroked.lineDash).toEqual([3, 2]);
+            }
+        );
+
+        it.each(['radial-column', 'radial-bar'] as const)(
+            '%s: an item styler strokeWidth rescales a named lineDash',
+            async (type) => {
+                const [, widened] = await styledItems(type, { stroke: 'red', strokeWidth: 4 });
+                expect(widened.strokeWidth).toBe(4);
+                expect(widened.lineDash).toEqual([12, 8]);
+            }
+        );
+    });
 
     describe('cornerRadius', () => {
         type StackKey = 'software' | 'hardware' | 'services';

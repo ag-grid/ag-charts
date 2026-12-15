@@ -159,7 +159,7 @@ export class ChordSeries extends FlowProportionSeries<
         datumIndex: number | undefined,
         fromNodeDatumIndex: FlowNodeDatumIndex,
         isHighlight: boolean,
-        stylerParams?: (style: ChordPartStyle) => object
+        stylerParams?: (style: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => object
     ) {
         const { fills, strokes, fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = this.options;
         const partOptions = this.options[part];
@@ -190,7 +190,7 @@ export class ChordSeries extends FlowProportionSeries<
             const item = view.itemOverrides(
                 itemStyler,
                 createDatumId(datumIndex, part, isHighlight ? 'highlight' : 'node'),
-                () => stylerParams(style)
+                () => stylerParams(style, highlightState)
             );
             if (item != null) {
                 style = getShapeStyle(
@@ -682,18 +682,14 @@ export class ChordSeries extends FlowProportionSeries<
         const stylerParams =
             options.link.itemStyler == null
                 ? undefined
-                : (partStyle: ChordPartStyle) => {
-                      const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-                      const castState = this.getHighlightState(activeHighlight, isHighlight, fromNodeDatumIndex);
-                      return {
-                          seriesId,
-                          datum,
-                          shadow: this.getStylerShadow(options.link.shadow, castState),
-                          glow: this.getStylerGlow(options.link.glow, castState),
-                          highlightState: _ModuleSupport.toHighlightString(castState),
-                          ...partStyle,
-                      };
-                  };
+                : (partStyle: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => ({
+                      seriesId,
+                      datum,
+                      shadow: this.getStylerShadow(options.link.shadow, highlightState),
+                      glow: this.getStylerGlow(options.link.glow, highlightState),
+                      highlightState: _ModuleSupport.toHighlightString(highlightState),
+                      ...partStyle,
+                  });
         const style = this.partStyle('link', datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
         return style as Omit<ChordPartStyle, 'cornerRadius'> & { opacity: number } & AgItemShadowStyle;
     }
