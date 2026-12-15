@@ -66,6 +66,8 @@ export interface RadialColumnNodeDatum extends _ModuleSupport.DataModelSeriesNod
     readonly outerRadius: number;
     readonly stackInnerRadius: number;
     readonly stackOuterRadius: number;
+    readonly stackStartRadius: number;
+    readonly stackEndRadius: number;
     readonly startAngle: number;
     readonly endAngle: number;
     readonly midAngle: number;
@@ -276,6 +278,7 @@ export abstract class RadialColumnSeriesBase<
         );
         const radiusEndValues = dataModel.resolveColumnById(this, `radiusValue-end`, processedData, 'mixed-numeric');
         const radiusRawValues = dataModel.resolveColumnById(this, `radiusValue-raw`, processedData, 'mixed-numeric');
+        const radiusRangeIndex = dataModel.resolveProcessedDataIndexById(this, `radiusValue-range`);
 
         let groupPaddingInner = 0;
         let groupPaddingOuter = 0;
@@ -301,6 +304,7 @@ export abstract class RadialColumnSeriesBase<
         const { angleKey, radiusKey, angleName, radiusName, legendItemName, label } = this.options;
 
         const radiusDomain = this.getSeriesDomain(ChartAxisDirection.Radius).domain;
+        const stackStartRadius = axisTotalRadius - radiusScale.convert(zeroLike(radiusDomain[0]));
 
         const getLabelNodeDatum = (
             datum: RadialColumnNodeDatum,
@@ -337,7 +341,7 @@ export abstract class RadialColumnSeriesBase<
 
         const { dataSources } = processedData;
         const rawData = dataSources.get(this.id)?.data ?? [];
-        for (const { datumIndex } of dataModel.forEachGroupDatum(this, processedData)) {
+        for (const { datumIndex, group } of dataModel.forEachGroupDatum(this, processedData)) {
             const datum = rawData[datumIndex];
             const angleDatum = angleValues[datumIndex];
             // eslint-disable-next-line sonarjs/different-types-comparison
@@ -349,6 +353,7 @@ export abstract class RadialColumnSeriesBase<
             const innerRadiusDatum = radiusStartValues[datumIndex] ?? null;
             const outerRadiusDatum = radiusEndValues[datumIndex] ?? null;
             const negative = isPositive === radiusAxisReversed;
+            const stackEndDatum = group.aggregation[radiusRangeIndex][isPositive ? 1 : 0];
 
             let startAngle: number;
             let endAngle: number;
@@ -366,6 +371,7 @@ export abstract class RadialColumnSeriesBase<
 
             const innerRadius = axisTotalRadius - radiusScale.convert(innerRadiusDatum);
             const outerRadius = axisTotalRadius - radiusScale.convert(outerRadiusDatum);
+            const stackEndRadius = axisTotalRadius - radiusScale.convert(stackEndDatum);
             const midRadius = (innerRadius + outerRadius) / 2;
 
             const x = Math.cos(angle) * midRadius;
@@ -391,6 +397,8 @@ export abstract class RadialColumnSeriesBase<
                 outerRadius,
                 stackInnerRadius: innerRadius,
                 stackOuterRadius: outerRadius,
+                stackStartRadius,
+                stackEndRadius,
                 startAngle,
                 endAngle,
                 midAngle: angle,

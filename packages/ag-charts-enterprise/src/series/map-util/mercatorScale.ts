@@ -47,7 +47,9 @@ export class MercatorScale extends AbstractScale<Position, XY> {
 
     constructor(
         public readonly domain: Position[],
-        public readonly range: XY[]
+        public readonly range: XY[],
+        /** The range before zooming, which zoom levels are counted from. */
+        public readonly unzoomedRange: XY[] = range
     ) {
         super();
         this.bounds = MercatorScale.bounds(domain);
@@ -80,6 +82,12 @@ export class MercatorScale extends AbstractScale<Position, XY> {
             ],
             animatable: true,
         };
+    }
+
+    /** Pixels per projected unit on each axis. */
+    pixelsPerUnit(range = this.range): XY {
+        const [[x0, y0], [x1, y1]] = range;
+        return [(x1 - x0) / this.bounds.width, (y1 - y0) / this.bounds.height];
     }
 
     convert([lon, lat]: Position): XY {
