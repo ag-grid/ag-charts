@@ -795,11 +795,11 @@ describe('FunnelSeries', () => {
     describe('stageLabel on the category axis', () => {
         const stageLabelColor = async ({
             stageLabel,
-            axisLabel,
+            axes,
             theme,
         }: {
             stageLabel?: AgFunnelSeriesOptions['stageLabel'];
-            axisLabel?: { color: string };
+            axes?: AgCartesianChartOptions['axes'];
             theme?: AgChartOptions['theme'];
         }) => {
             chart = await createEnterpriseChart({
@@ -808,9 +808,7 @@ describe('FunnelSeries', () => {
                     { group: 'Qualify', value: 7910 },
                     { group: 'Close', value: 4460 },
                 ],
-                axes: axisLabel
-                    ? { x: { type: 'number' as const }, y: { type: 'category' as const, label: axisLabel } }
-                    : undefined,
+                axes,
                 series: [{ type: 'funnel', stageKey: 'group', valueKey: 'value', stageLabel }],
             });
             return getResolvedAxisLabelOptions(chart, 'category').color;
@@ -828,9 +826,11 @@ describe('FunnelSeries', () => {
         });
 
         it('should give a user axis label precedence over a user stage label', async () => {
-            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axisLabel: { color: 'green' } })).toBe(
-                'green'
-            );
+            const axes = {
+                x: { type: 'number' as const },
+                y: { type: 'category' as const, label: { color: 'green' } },
+            };
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axes })).toBe('green');
         });
     });
 
