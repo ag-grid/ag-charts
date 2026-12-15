@@ -1556,7 +1556,10 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         const { label } = this.options;
         // Placements are supplied per datum, so a series-level list would never be consulted.
         const defaults = resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
-        return placementLabelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        return label.itemStyler == null && placementLabelHasBox(label)
+            ? defaults
+            : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override updatePlacedLabelData(labelData: PlacedLabel<RangeAreaLabelDatum>[]) {

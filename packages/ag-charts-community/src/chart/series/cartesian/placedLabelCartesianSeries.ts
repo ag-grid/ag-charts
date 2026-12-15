@@ -269,7 +269,8 @@ export abstract class PlacedLabelCartesianSeries<
     override getLabelDefaults(): SeriesLabelDefaults | undefined {
         const label = this.labelProperty;
         const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
-        if (placementLabelHasBox(label)) return defaults;
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        if (label.itemStyler == null && placementLabelHasBox(label)) return defaults;
         // Drawn with the default `start` alignment from the box's leading edge.
         return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }

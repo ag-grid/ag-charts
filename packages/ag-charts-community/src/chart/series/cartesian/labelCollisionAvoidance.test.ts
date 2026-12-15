@@ -20,6 +20,7 @@ import {
     getVisibleLabelTextNodes,
 } from '../../test/communitySeriesAccessors';
 import { getSeriesContextNodeData, getSeriesSelectionNodes } from '../../test/seriesAccessors';
+import { expectCollisionByStyledLabelBox } from '../../test/styledLabelBox';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     PATTERN_SNAPSHOT_DEFAULTS,
@@ -227,6 +228,27 @@ describe('label collision avoidance', () => {
     });
 
     // A user placement must override the theme default placement list.
+    describe('multi-line labels', () => {
+        const visibleLabelsWith = (type: 'line' | 'scatter' | 'bubble') => async (labelOptions: object) => {
+            chart?.destroy();
+            const label = { enabled: true, ...labelOptions };
+            const markerKeys = type === 'line' ? {} : { labelKey: 'y', ...(type === 'bubble' && { sizeKey: 'x' }) };
+            const series = { type, xKey: 'x', yKey: 'y', ...markerKeys, label };
+            const options: object = {
+                data: lineData,
+                legend: { enabled: false },
+                axes: cartesianAxes,
+                series: [series],
+            };
+            chart = await createChart(options);
+            return getVisibleLabelNodes(chart).length;
+        };
+
+        it.each(['line', 'scatter', 'bubble'] as const)('%s: collides by the box their styler draws', async (type) => {
+            await expectCollisionByStyledLabelBox(visibleLabelsWith(type));
+        });
+    });
+
     describe('placement defaults', () => {
         // Clear of the x-axis ends, so no label leaves the series area sideways.
         const sparseData = Array.from({ length: 5 }, (_, i) => ({ x: i + 1, y: 50 }));

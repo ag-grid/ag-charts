@@ -1262,7 +1262,8 @@ export abstract class BubbleScatterSeries<
     override getLabelDefaults() {
         const { label } = this.options;
         const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
-        if (placementLabelHasBox(label)) return defaults;
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        if (label.itemStyler == null && placementLabelHasBox(label)) return defaults;
         return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 

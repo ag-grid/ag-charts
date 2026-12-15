@@ -60,16 +60,24 @@ const FIXED_LABEL_COLLISIONS: LabelAvoidance = {
     axisLabel: false,
 };
 
-/** Label solve input for labels drawn at `(centreX, centreY)` plus each label's own offset. */
-export function polarLabelData(
-    nodeData: Iterable<{ readonly label?: PolarLabelDatum; readonly point?: Readonly<SizedPoint> }>,
-    style: PolarLabelStyle,
+/**
+ * Label solve input for labels drawn at `(centreX, centreY)` plus each label's own offset, each in the style
+ * `styleOf` resolves for its node; a node without a style draws no label.
+ */
+export function polarLabelData<
+    TNode extends { readonly label?: PolarLabelDatum; readonly point?: Readonly<SizedPoint> },
+>(
+    nodeData: Iterable<TNode>,
+    styleOf: (node: TNode) => PolarLabelStyle | undefined,
     centreX: number,
     centreY: number
 ): PointLabelDatum[] {
     const data: PointLabelDatum[] = [];
-    for (const { label, point } of nodeData) {
-        if (label != null) data.push(polarLabelDatum(label, style, centreX, centreY, point));
+    for (const node of nodeData) {
+        const { label, point } = node;
+        if (label == null) continue;
+        const style = styleOf(node);
+        if (style != null) data.push(polarLabelDatum(label, style, centreX, centreY, point));
     }
     return data;
 }

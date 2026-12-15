@@ -26,6 +26,7 @@ import {
     MIN_UNHIGHLIGHT_DELAY,
     compareImageSnapshot,
     deproxy,
+    expectCollisionByStyledLabelBox,
     expectPixelIdenticalAcrossUpdate,
     expectWarningsCalls,
     getSeriesAt,
@@ -90,20 +91,12 @@ describe('label collision avoidance', () => {
         return visibleLabelCount();
     };
 
-    /** A multi-line label whose `itemStyler` draws a box hides as many labels as one boxed by its options. */
-    const expectStyledBoxCollision = async (render: (label: object) => AgChartOptions, seriesIndex: number) => {
-        const formatter = ({ value }: { value: unknown }) => `${String(value)}\nand a much longer second line`;
-        const count = async (box: object) => {
+    const visibleLabelsWith =
+        (render: (label: object) => AgChartOptions, seriesIndex: number) => async (label: object) => {
             chart?.destroy();
-            chart = await createEnterpriseChart(
-                render({ formatter, fontSize: 12, fontWeight: 'normal', collision: { alwaysShow: false }, ...box })
-            );
+            chart = await createEnterpriseChart(render(label));
             return visibleLabelCount(seriesIndex);
         };
-        const boxed = await count({ fill: 'red' });
-        expect(await count({})).toBeGreaterThan(boxed);
-        expect(await count({ itemStyler: () => ({ fill: 'red' }) })).toBe(boxed);
-    };
 
     // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
     // real collisions.
@@ -132,7 +125,7 @@ describe('label collision avoidance', () => {
         });
 
         it('collides multi-line labels by the box their styler draws', async () => {
-            await expectStyledBoxCollision(markerOptions, MAP_MARKER_SERIES);
+            await expectCollisionByStyledLabelBox(visibleLabelsWith(markerOptions, MAP_MARKER_SERIES));
         });
 
         it('reposition overlapping labels around the candidate list (alwaysShow: false)', async () => {
@@ -236,7 +229,7 @@ describe('label collision avoidance', () => {
         });
 
         it('collides multi-line labels by the box their styler draws', async () => {
-            await expectStyledBoxCollision(lineOptions, 0);
+            await expectCollisionByStyledLabelBox(visibleLabelsWith(lineOptions, 0));
         });
 
         it('drops overlapping route labels (alwaysShow: false)', async () => {
@@ -959,7 +952,9 @@ describe('label collision avoidance', () => {
             legend: { enabled: false },
             padding: { top: 40, right: 40, bottom: 20, left: 40 },
             axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
-            series: [{ type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label }],
+            series: [
+                { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label: { enabled: true, ...label } },
+            ],
         });
 
         // A band too narrow for both end labels, so the second must treat its sibling as an obstacle.
@@ -1002,6 +997,27 @@ describe('label collision avoidance', () => {
             const kept = await placedLabels(crowded({ alwaysShow: true }));
             expect(hidden.length).toBeLessThan(kept.length);
             expect(kept).toHaveLength(24);
+        });
+
+        it('collides multi-line labels by the box their styler draws', async () => {
+            const options = (label: object): AgChartOptions => ({
+                data: Array.from({ length: 30 }, (_, i) => {
+                    const low = 40 + 20 * Math.sin(i / 2.5);
+                    return { x: `Category ${i}`, low, high: low + 20 };
+                }),
+                legend: { enabled: false },
+                axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
+                series: [
+                    {
+                        type: 'range-area',
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        label: { enabled: true, ...label },
+                    },
+                ],
+            });
+            await expectCollisionByStyledLabelBox(visibleLabelsWith(options, 0));
         });
 
         // The high value sits on the axis maximum, so its outside label overflows into the top padding.

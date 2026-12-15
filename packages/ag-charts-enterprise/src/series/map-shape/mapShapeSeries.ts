@@ -243,6 +243,8 @@ const CENTRING_STEPS = 3;
 interface LabelFitting {
     fit: LabelFit;
     font: FontOptions;
+    /** The drawn label box around the text, from the style the label is drawn with at rest. */
+    boxPadding: Required<PaddingOptions>;
     /** The shape's content inset plus the drawn label box, kept clear of the shape edge on each side. */
     inset: ItemLabelClearance;
 }
@@ -251,16 +253,18 @@ interface LabelFitting {
 // unless `truncate` asks for an ellipsis instead.
 function resolveLabelFitting(
     label: NormalisedMapShapeSeriesLabelOptions,
-    layoutFont: FontOptions,
+    style: ReturnType<typeof getLabelStyles>,
     inset: number
 ): LabelFitting {
     const { maxWidth, maxHeight, wrapping, truncate, minimumFontSize } = label;
-    const { fontFamily, fontStyle, fontWeight, fontSize, lineHeight } = layoutFont;
+    const { fontFamily, fontStyle, fontWeight, fontSize, lineHeight } = style;
     const fit = resolveLabelFit({ maxWidth, maxHeight, wrapping, truncate, minimumFontSize }, true);
+    const boxPadding = expandLabelBoxExtent(style);
     return {
-        fit: { ...fit, boxed: labelHasBox(label) },
+        fit: { ...fit, boxed: labelHasBox(style) },
         font: { fontFamily, fontStyle, fontWeight, fontSize, lineHeight },
-        inset: itemLabelClearance(inset, expandLabelBoxExtent(label)),
+        boxPadding,
+        inset: itemLabelClearance(inset, boxPadding),
     };
 }
 export class MapShapeSeries
@@ -667,7 +671,7 @@ export class MapShapeSeries
         // A shape's stroke is centred on its outline.
         const labelFitting = resolveLabelFitting(
             label,
-            this.getLabelLayoutFont(),
+            this.getRestingLabelStyle(),
             itemLabelInset(itemPadding, stroke, strokeWidth, true)
         );
         if (!this.visible) {
@@ -749,9 +753,8 @@ export class MapShapeSeries
         const { contextNodeData, scale } = this;
         if (!this.isLabelEnabled() || contextNodeData == null || scale == null) return [];
         const { labelTargets, labelFitting } = contextNodeData;
-        const { fit: policy, font } = labelFitting;
-        const padding = expandLabelBoxExtent(this.options.label);
-        const boxed = labelHasBox(this.options.label);
+        const { fit: policy, font, boxPadding: padding } = labelFitting;
+        const boxed = policy.boxed ?? false;
         const data: MapShapePlacedLabelDatum[] = [];
         for (const target of labelTargets) {
             const text = target.layout.labelText;
@@ -977,7 +980,7 @@ export class MapShapeSeries
     }
 
     /** Laid out with the unhighlighted `itemStyler` result, so hovering restyles a label without reflowing it. */
-    private getLabelLayoutFont(): FontOptions {
+    private getRestingLabelStyle(): ReturnType<typeof getLabelStyles> {
         const { label } = this.options;
         if (label.itemStyler == null) return label;
         type P = AgMapShapeSeriesLabelFormatterParams;

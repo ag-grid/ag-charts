@@ -32,6 +32,7 @@ import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
 import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 
 const {
     DEFAULT_POLAR_DIRECTION_KEYS,
@@ -51,7 +52,6 @@ const {
     SeriesNodePickMode,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -597,12 +597,8 @@ export abstract class RadialColumnSeriesBase<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const style = {
-            font: label,
-            boxPadding: expandLabelBoxExtent(label),
-            boxed: _ModuleSupport.labelHasBox(label),
-        };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelFormatterParams());
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
