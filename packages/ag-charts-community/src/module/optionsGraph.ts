@@ -1730,9 +1730,9 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         }
 
         // Read before the resolve, which moves proxied keys off `partialOptions`.
-        const sources = Object.keys(partialOptions);
+        const sources = derivation == null ? undefined : Object.keys(partialOptions);
         const resolved = this.resolvePartialUncached(path, partialOptions, resolveOptions);
-        const derives = derivation != null && this.dependsOnAny(path, derivation.keys, sources);
+        const derives = derivation != null && sources != null && this.dependsOnAny(path, derivation.keys, sources);
         if (derivation != null && derives) derivation.derives = true;
         if (cacheKey != null) {
             this.cachedPartials.write(cacheKey, resolved, derives);
