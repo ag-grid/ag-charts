@@ -1,0 +1,109 @@
+{
+    "meta": {
+        "title": "Recharts alternative for React, Angular and Vue | AG Charts",
+        "description": "Looking for a Recharts alternative? AG Charts is a canvas charting library for React, Angular, Vue and JavaScript with a free MIT-licensed Community edition. Compare features and licensing.",
+        "targetTerm": "recharts alternative",
+        "monthlySearches": 20,
+        "demandSource": "US monthly Google search volume, DataForSEO, checked 2 December 2026; recharts (3,600) and highcharts vs recharts (10) are related (SE-157)"
+    },
+    "analyticsPrefix": "alternative-recharts",
+    "technicalReviewer": "james",
+    "lastUpdated": "2026-12-13",
+    "competitor": {
+        "name": "Recharts",
+        "slug": "recharts",
+        "url": "https://recharts.github.io/"
+    },
+    "hero": {
+        "heading": "A Recharts alternative",
+        "subHeading": "Looking for a Recharts alternative? AG Charts is a canvas charting library with official React, Angular, Vue and plain JavaScript packages. AG Charts Community is MIT licensed, like Recharts."
+    },
+    "whySwitch": {
+        "heading": "Why teams look for a Recharts alternative",
+        "reasons": [
+            "Recharts is built for React only, with no Angular, Vue or plain JavaScript package.",
+            "Recharts draws SVG, and its performance guide recommends aggregating or sampling data, with no supported point counts published.",
+            "Recharts has no histogram, heatmap, chord, map or gauge component, and shows candlestick, box plot and waterfall charts only as docs examples built from other components.",
+            "Recharts has community support only, through GitHub and Slack."
+        ]
+    },
+    "whyProduct": [
+        {
+            "title": "MIT licensed, like Recharts",
+            "body": "AG Charts Community is free under the MIT licence, and covers bar, line, area, scatter, bubble, pie, donut and combination charts."
+        },
+        {
+            "title": "One library for every framework",
+            "body": "The same charts run in React, Angular, Vue and plain JavaScript, through official AG Charts packages."
+        },
+        {
+            "title": "Canvas for large data",
+            "body": "Every series draws to canvas, and AG Charts can update a million points at 120fps."
+        },
+        {
+            "title": "More chart types and support",
+            "body": "AG Charts Enterprise adds heatmaps, box plots, stock charts, gauges and maps as built-in series, with support tickets handled by the AG Charts developers."
+        }
+    ],
+    "features": [
+        "Frameworks",
+        "Rendering",
+        "Large data sets",
+        "Zoom and pan",
+        "Stock charts",
+        "Histogram",
+        "Box plot",
+        "Heatmap",
+        "Chord",
+        "Waterfall",
+        "Candlestick",
+        "Gauge",
+        "Map",
+        "Support"
+    ],
+    "faq": [
+        {
+            "question": "Is there an alternative to Recharts for Angular or Vue?",
+            "answer": "Yes. AG Charts has official React, Angular and Vue packages, and AG Charts Community is free under the MIT licence."
+        },
+        {
+            "question": "Is Recharts free to use?",
+            "answer": "Yes. Recharts is released under the MIT licence, which allows free use, including commercial use. It has no paid tier."
+        },
+        {
+            "question": "Does Recharts use canvas?",
+            "answer": "No. Recharts renders every chart as SVG. AG Charts draws every series to an HTML5 canvas."
+        },
+        {
+            "question": "How much does an AG Charts licence cost?",
+            "answer": "AG Charts Community is free. AG Charts Enterprise, and the Enterprise Bundle with AG Grid Enterprise, are paid perpetual licences with one year of updates and support. See [AG Charts pricing](/license-pricing/) for prices."
+        }
+    ],
+    "proseClaims": [
+        {
+            "claim": "Recharts is built for React: its package needs react, react-dom and react-is, and the project publishes no Angular, Vue or plain JavaScript package.",
+            "sourceUrl": "https://registry.npmjs.org/recharts/latest",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts renders every chart as SVG, under the MIT licence, with no paid tier.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "The Recharts performance guide recommends reducing points by aggregation or sampling, and publishes no supported point counts.",
+            "sourceUrl": "https://recharts.github.io/en-US/guide/performance/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts has no histogram, heatmap, chord, map or gauge component; candlestick, box plot and waterfall charts are docs examples built from other components.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts offers community support only, through GitHub Issues, GitHub Discussions and Slack.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/CONTRIBUTING.md",
+            "checkedOn": "2026-12-02"
+        }
+    ]
+}
