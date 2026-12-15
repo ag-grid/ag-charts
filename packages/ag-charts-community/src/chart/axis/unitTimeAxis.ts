@@ -11,7 +11,7 @@ import {
     normalisedTimeExtentWithMetadata,
     objectsEqual,
 } from 'ag-charts-core';
-import type { AgTimeInterval, AgTimeIntervalUnit, DateFormatterStyle, FormatterParams } from 'ag-charts-types';
+import type { AgFormatterParams, AgTimeInterval, AgTimeIntervalUnit, DateFormatterStyle } from 'ag-charts-types';
 
 import type { ChartRegistry } from '../../module/moduleContext';
 import type { FormatDatumParams } from '../chartAxis';
@@ -124,7 +124,7 @@ export class UnitTimeAxis extends DiscreteTimeAxis<UnitTimeScale, NormalisedUnit
         _fractionDigits: number | undefined,
         timeInterval: AgTimeInterval | AgTimeIntervalUnit | undefined,
         style: DateFormatterStyle
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         const interval = this.options.unit ?? this.defaultUnit ?? 'millisecond';
 
         timeInterval ??= interval;
