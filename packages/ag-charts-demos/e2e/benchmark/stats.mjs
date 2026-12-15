@@ -47,3 +47,16 @@ export function gateOf(passMedians) {
         ms: Math.max(GATE_MIN.ms, GATE_MARGIN * floor.ms),
     };
 }
+
+/** The wider of two gates in both % and ms; either may be missing. */
+export const widestGate = (a, b) => (a && b ? { pct: Math.max(a.pct, b.pct), ms: Math.max(a.ms, b.ms) } : (a ?? b));
+
+/**
+ * A row's stored hosted gate: the median of the per-run gates in hosted-floors.json, so a typical VM sets it and a
+ * noisy one widens only its own run's gate (through that run's own same-build side).
+ */
+export const storedGate = (runs) => ({ pct: median(runs.map((r) => r.pct)), ms: median(runs.map((r) => r.ms)) });
+
+/** Same keys as summarise.mjs, for the stored floors. */
+export const rowKey = (example, row) =>
+    [example, row.testCase, ...Object.entries(row.params).map(([k, v]) => `${k}=${v}`)].join(' / ');

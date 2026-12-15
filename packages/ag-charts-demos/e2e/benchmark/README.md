@@ -2,8 +2,9 @@
 
 Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics), built once
 per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js`
-reads. Not in CI: `.github/workflows/showcase-benchmark.yml` only measures its same-build noise on
-hosted runners, from this branch.
+reads. Not in CI: `.github/workflows/showcase-benchmark.yml` only measures its noise on hosted runners,
+from this branch, when a push's head commit message names a scope (`[showcase-benchmark smoke]`, two short
+jobs, or `[showcase-benchmark round2]`, 12 jobs and about 5 runner-hours); any other push runs only its plan job.
 
 It sits beside the parity harness, not in `tools/benchmark/`, because it is a Playwright suite over
 the demos that reuses the harness's pins (`e2e/parity/pins.ts`), drivers (`e2e/parity/states.ts`)
@@ -29,8 +30,9 @@ node packages/ag-charts-demos/e2e/benchmark/run.mjs --base dist/demo-benchmark/b
 node packages/ag-charts-demos/e2e/benchmark/run.mjs --base dist/demo-benchmark/base --compare dist/demo-benchmark/head --label npm-vs-head
 ```
 
-`run.mjs` options: `--runs 3`, `--iterations 8`, `--warmup 2`, `--ports 4811,4812` (it refuses busy
-ports), `--filter <demo/scenario substring>`. Results land in `dist/demo-benchmark/results/<label>/`:
+`run.mjs` options: `--runs 3`, `--iterations 8`, `--warmup 2`, `--ports 4811,4812,4813` (it refuses busy
+ports), `--filter <demo/scenario substring>`, `--aa <side>` (a second copy of base, below) and `--floor-file
+<json>`. Results land in `dist/demo-benchmark/results/<label>/`:
 one report per side and run (`base-run1.json`, …), `compare.log` and `compare.json` from the
 comparator, `summary.md` from `summarise.mjs`, and `run-meta.json` (load average per pass, total
 time).
@@ -82,7 +84,9 @@ tab switch (Overview → Audience → Behavior → Overview) and date range (7 �
 trading-terminal instrument selection (ACME ↔ NOVA) and range button (2H ↔ 1H); procurement tab
 switch (orders → suppliers → spend → orders), its five view toggles and supplier select ↔ clear.
 A scenario with more than one step also gets a `step=pooled` row: each iteration's steps summed,
-so a toggle's two directions gate as one row. trading-terminal `stream-tick` times one 500 ms
+so a toggle's two directions gate as one row. procurement's schedule-view to-table and
+breakdown-view to-grouped-table steps update no chart, so they run and count in their pooled rows but
+have no row of their own (`noRow`). trading-terminal `stream-tick` times one 500 ms
 stream tick, stepped from the harness (`ticks.ts`).
 
 Each result row also carries, beside the fields the comparator reads: `renderDeltas` (scene renders
@@ -92,16 +96,22 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
 
 ## Gate, contention and sensitivity
 
-- **Gate.** `run.mjs --floor <a-a-results-dir>` (or `summarise.mjs <dir> --floor <a-a-dir>`) gates
-  each row on a stored same-build run (`stats.mjs`). The floor is the largest gap between the
-  medians of any even split of its passes; a change counts when it exceeds both 1.5 × that floor
-  and a minimum of 6% and 1 ms (`stats.mjs` says why). Repeat `--floor` to
-  gate each row on the widest gate among several stored runs.
-- **Contention.** Before each pass `run.mjs` waits for the 1-minute load to fall to `--max-load`
-  (default 8). A pass is rerun (up to twice) when any load sample in it (before, after, or around
-  any scenario) was over that, or when web-analytics'
-  cold-load render total fell under 1000 (it animates by the clock, so the total tracks the frame
-  rate). The contended report is kept as `contended-<side>-run<n>-<attempt>.json`.
+- **Gate.** Each row's gate is the widest of: the run's own same-build gate, when `run.mjs --aa <side>`
+  adds a second copy of base (served on the third port and rotated with the other two sides, so its
+  passes and base's measure this machine's noise without the compare side's); the stored hosted gate
+  from `--floor-file hosted-floors.json`, the median of the per-run gates of earlier hosted same-build
+  runs, so a typical VM sets it; and any `--floor <a-a-results-dir>`. Every gate is from `stats.mjs`:
+  1.5 × the split floor (the largest gap between the medians of any even split of the passes), and at
+  least 6% and 1 ms. A change counts when it exceeds the gate in both. A noisy VM widens only its own
+  run's gate. `store-floors.mjs` writes the floor file from hosted same-build result dirs; never store
+  a Mac run in it, as the Mac's floors are not the runner's.
+- **Contention.** Without `--aa`, `run.mjs` waits for the 1-minute load to fall to `--max-load`
+  (default 8) before each pass and reruns a pass (up to twice) when any load sample in it was over
+  that, or when web-analytics' cold-load render total fell under 1000 (it animates by the clock, so
+  the total tracks the frame rate; the threshold is the reference Mac's). The contended report is
+  kept as `contended-<side>-run<n>-<attempt>.json`. With `--aa` both checks are off: the run's own
+  same-build gate measures the machine instead (on hosted runners the load never passed 3 and the
+  render total is about 570).
 - **Sensitivity.** `inject-slowdown.mjs --from <side> --to <side> --spin-ms <D>` copies a side and
   adds a D ms busy-wait to every `Chart.performUpdate()`, counting the calls; the rows' `updates`
   then give the injected library time. Compare a `--spin-ms 0` copy (the counting control) with

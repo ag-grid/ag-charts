@@ -1,15 +1,19 @@
 name: Showcase Benchmark (same-build noise)
 
-# Measures the showcase demo benchmark's same-build (A/A) noise on hosted runners
-# (packages/ag-charts-demos/e2e/benchmark/README.md). Each job is one same-build comparison on its own VM.
+# Measures the showcase demo benchmark's same-build noise on hosted runners
+# (packages/ag-charts-demos/e2e/benchmark/README.md). A push runs benchmark jobs only when its head commit message
+# names a scope, `[showcase-benchmark smoke]` or `[showcase-benchmark round2]`; the plan job lists what each costs.
 on:
     push:
         branches:
             - alantreadway/showcase-benchmark-investigation
-        paths:
-            - '.github/workflows/showcase-benchmark.yml'
-            - 'packages/ag-charts-demos/e2e/**'
     workflow_dispatch:
+        inputs:
+            scope:
+                description: 'Which jobs to run'
+                type: choice
+                options: [smoke, round2]
+                default: smoke
 
 env:
     NX_CACHE_DIRECTORY: .nx/cache
@@ -31,20 +35,50 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
+    plan:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        outputs:
+            matrix: ${{ steps.plan.outputs.matrix }}
+        steps:
+            - id: plan
+              env:
+                  MESSAGE: ${{ github.event.head_commit.message }}
+                  SCOPE: ${{ inputs.scope }}
+              # smoke: 2 short jobs, about 20 runner-minutes. round2: 12 jobs, about 310 runner-minutes.
+              run: |
+                  if [[ -z "${SCOPE}" ]]; then
+                    if [[ "${MESSAGE}" == *"[showcase-benchmark smoke]"* ]]; then SCOPE=smoke
+                    elif [[ "${MESSAGE}" == *"[showcase-benchmark round2]"* ]]; then SCOPE=round2
+                    else SCOPE=none; fi
+                  fi
+                  job() { printf '{"demo":"%s","mode":"%s","repeat":%s,"filter":"%s","runs":%s}' "$@"; }
+                  case "${SCOPE}" in
+                    smoke) jobs=("$(job procurement aa 1 procurement/breakdown-view 1)" "$(job trading-terminal inject-1ms 1 trading-terminal 1)") ;;
+                    round2)
+                      jobs=()
+                      for r in 1 2 3 4; do jobs+=("$(job trading-terminal aa "$r" trading-terminal 3)"); done
+                      for r in 1 2 3; do jobs+=("$(job web-analytics aa "$r" web-analytics 3)"); done
+                      for r in 1 2; do jobs+=("$(job procurement aa "$r" procurement 3)"); done
+                      for r in 1 2; do jobs+=("$(job trading-terminal inject-1ms "$r" trading-terminal 3)"); done
+                      jobs+=("$(job web-analytics inject-1ms 1 web-analytics 3)") ;;
+                    *) jobs=() ;;
+                  esac
+                  matrix="[$(IFS=,; echo "${jobs[*]}")]"
+                  echo "scope ${SCOPE}: ${matrix}"
+                  echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+
     benchmark:
+        needs: plan
+        if: needs.plan.outputs.matrix != '[]'
         name: ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
         runs-on: ubuntu-24.04
-        timeout-minutes: ${{ matrix.demo == 'procurement' && 120 || matrix.demo == 'web-analytics' && 75 || 45 }}
+        timeout-minutes: ${{ matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
         strategy:
             fail-fast: false
             max-parallel: 8
             matrix:
-                demo: [trading-terminal, web-analytics, procurement]
-                mode: [aa]
-                repeat: [2, 3, 4, 5, 6]
-                include:
-                    - { demo: trading-terminal, mode: inject-1ms, repeat: 2 }
-                    - { demo: trading-terminal, mode: inject-1ms, repeat: 3 }
+                include: ${{ fromJSON(needs.plan.outputs.matrix) }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +112,7 @@ jobs:
                   node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/count --spin-ms 0
                   node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/slow --spin-ms 1
 
-            # The frame check assumes the reference Mac's frame rate, so it is off here; load is still checked.
+            # Three sides: base, its second copy (this VM's own same-build floor) and compare.
             - name: Run
               run: |
                   if [[ "${{ matrix.mode }}" == aa ]]; then
@@ -86,9 +120,10 @@ jobs:
                   else
                     base=dist/demo-benchmark/count; compare=dist/demo-benchmark/slow
                   fi
-                  node packages/ag-charts-demos/e2e/benchmark/run.mjs --base "$base" --compare "$compare" \
+                  node packages/ag-charts-demos/e2e/benchmark/run.mjs --base "$base" --aa "$base" --compare "$compare" \
                     --label "${{ matrix.demo }}-${{ matrix.mode }}-${{ matrix.repeat }}" \
-                    --filter "${{ matrix.demo }}" --no-frame-check
+                    --filter "${{ matrix.filter }}" --runs "${{ matrix.runs }}" \
+                    --floor-file packages/ag-charts-demos/e2e/benchmark/hosted-floors.json
 
             - name: Upload results
               if: always()

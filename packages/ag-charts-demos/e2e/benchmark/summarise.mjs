@@ -3,17 +3,16 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { cv, gateOf, median } from './stats.mjs';
+import { cv, gateOf, rowKey as key, median, storedGate, widestGate } from './stats.mjs';
 
 const dir = process.argv[2];
-if (!dir) throw new Error('usage: summarise.mjs <results-dir> [--floor <a-a-results-dir> ...]');
+if (!dir) throw new Error('usage: summarise.mjs <results-dir> [--floor <a-a-results-dir> ...] [--floor-file <json>]');
 // With several --floor runs a row takes the widest gate among them.
 const floorDirs = process.argv.slice(3).filter((_, i, all) => all[i - 1] === '--floor');
+const floorFile = process.argv.slice(3).find((_, i, all) => all[i - 1] === '--floor-file');
+const stored = floorFile ? JSON.parse(readFileSync(floorFile, 'utf8')).rows : {};
 
 const pct = (value) => (value == null ? '—' : `${(value * 100).toFixed(1)}%`);
-
-const key = (example, row) =>
-    [example, row.testCase, ...Object.entries(row.params).map(([k, v]) => `${k}=${v}`)].join(' / ');
 
 function loadSide(side, from = dir) {
     const files = readdirSync(from)
@@ -59,6 +58,8 @@ function loadSide(side, from = dir) {
 
 const base = loadSide('base');
 const compare = loadSide('compare');
+// The run's own same-build side (run.mjs --aa): its passes with base's give this machine's floor.
+const own = readdirSync(dir).some((name) => name.startsWith('aa-run')) ? loadSide('aa').stats : null;
 
 const floors = new Map();
 for (const floorDir of floorDirs) {
@@ -69,9 +70,19 @@ for (const floorDir of floorDirs) {
         if (!c) continue;
         const gate = gateOf([...b.runMedians, ...c.runMedians]);
         const prior = floors.get(k);
-        floors.set(k, prior ? { pct: Math.max(prior.pct, gate.pct), ms: Math.max(prior.ms, gate.ms) } : gate);
+        floors.set(k, widestGate(prior, gate));
     }
 }
+for (const [k, b] of base.stats) {
+    const ownGate = own?.get(k) ? gateOf([...b.runMedians, ...own.get(k).runMedians]) : null;
+    const storedRow = stored[k] ? storedGate(stored[k]) : null;
+    if (ownGate || storedRow) floors.set(k, widestGate(widestGate(floors.get(k), ownGate), storedRow));
+}
+const ownGates = own
+    ? [...base.stats]
+          .filter(([k]) => own.has(k))
+          .map(([k, b]) => gateOf([...b.runMedians, ...own.get(k).runMedians]).pct)
+    : [];
 const meta = JSON.parse(readFileSync(join(dir, 'run-meta.json'), 'utf8'));
 
 const lines = [];
@@ -83,8 +94,16 @@ lines.push(
         `harness ${meta.harness ? meta.harness.commit.slice(0, 10) + (meta.harness.dirty ? ' (dirty)' : '') : 'not recorded'}.`
 );
 lines.push('');
+if (own) {
+    lines.push(
+        `This machine's own same-build gate (base against its second copy): median ${pct(median(ownGates))} over ` +
+            `${ownGates.length} rows, ${ownGates.filter((g) => g > 0.1).length} rows over 10%. Each row's gate is the wider ` +
+            `of that and ${floorFile ? 'the stored hosted gate' : 'any stored gate'}.`
+    );
+    lines.push('');
+}
 lines.push(
-    '| Scenario | Base median ms | Base cross-run CV | Base intra-run CV | Compare median ms | Compare cross-run CV | Compare intra-run CV | Change | Beyond 2×CV | Gate (stored A/A) | Updates base/compare | Renders per chart | Comparable |'
+    '| Scenario | Base median ms | Base cross-run CV | Base intra-run CV | Compare median ms | Compare cross-run CV | Compare intra-run CV | Change | Beyond 2×CV | Gate (own and stored A/A) | Updates base/compare | Renders per chart | Comparable |'
 );
 lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|');
 for (const [k, b] of base.stats) {
@@ -106,7 +125,7 @@ for (const [k, b] of base.stats) {
     if (floor) {
         const clears = Math.abs(change) > floor.pct && Math.abs(c.median - b.median) > floor.ms;
         gate = `${clears ? 'yes' : 'no'} (gate ${pct(floor.pct)}, ${floor.ms.toFixed(1)} ms)`;
-    } else if (floorDirs.length) gate = 'no stored floor';
+    } else if (floorDirs.length || floorFile || own) gate = 'no floor';
     const updates = b.updates == null || c.updates == null ? '—' : `${b.updates}/${c.updates}`;
     lines.push(
         `| ${k} | ${b.median.toFixed(1)} | ${pct(b.crossCv)} | ${pct(b.intraCv)} | ${c.median.toFixed(1)} | ${pct(c.crossCv)} | ${pct(c.intraCv)} | ` +
@@ -119,7 +138,13 @@ lines.push('');
 for (const [k, b] of base.stats) {
     const c = compare.stats.get(k);
     lines.push(
-        `- ${k}: base ${b.runMedians.map((m) => m.toFixed(1)).join(', ')}; compare ${c?.runMedians.map((m) => m.toFixed(1)).join(', ')}`
+        `- ${k}: base ${b.runMedians.map((m) => m.toFixed(1)).join(', ')}; compare ${c?.runMedians.map((m) => m.toFixed(1)).join(', ')}` +
+            (own?.get(k)
+                ? `; aa ${own
+                      .get(k)
+                      .runMedians.map((m) => m.toFixed(1))
+                      .join(', ')}`
+                : '')
     );
 }
 lines.push('');

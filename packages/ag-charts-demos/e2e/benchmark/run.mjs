@@ -17,7 +17,7 @@ function readArgs(argv) {
         runs: 3,
         iterations: 8,
         warmup: 2,
-        ports: [4811, 4812],
+        ports: [4811, 4812, 4813],
         filter: '',
         maxLoad: 8,
         profile: false,
@@ -33,6 +33,8 @@ function readArgs(argv) {
         if (value == null) throw new Error(`${flag} needs a value`);
         if (flag === '--base') args.base = resolve(value);
         else if (flag === '--compare') args.compare = resolve(value);
+        else if (flag === '--aa') args.aa = resolve(value);
+        else if (flag === '--floor-file') args.floorFile = resolve(value);
         else if (flag === '--label') args.label = value;
         else if (flag === '--runs') args.runs = Number(value);
         else if (flag === '--iterations') args.iterations = Number(value);
@@ -113,7 +115,7 @@ const args = readArgs(process.argv.slice(2));
 const outDir = join(REPO_ROOT, 'dist/demo-benchmark/results', args.label);
 mkdirSync(outDir, { recursive: true });
 
-for (const port of args.ports) {
+for (const port of args.ports.slice(0, args.aa ? 3 : 2)) {
     if (!(await portFree(port))) throw new Error(`port ${port} is busy; pass free ones with --ports`);
 }
 
@@ -129,16 +131,23 @@ const sides = [
     { name: 'base', root: args.base, port: args.ports[0], reports: [] },
     { name: 'compare', root: args.compare, port: args.ports[1], reports: [] },
 ];
+// A second copy of base measures this machine's own noise, which replaces the load and frame checks.
+if (args.aa) sides.push({ name: 'aa', root: args.aa, port: args.ports[2], reports: [] });
+const checkContention = !args.aa;
 const passes = [];
 try {
     for (const side of sides) servers.push(await serve(side.root, side.port));
     for (let run = 1; run <= args.runs; run++) {
-        // Alternate which side goes first, so a drift in machine load does not land on one side.
-        const order = run % 2 === 1 ? sides : [...sides].reverse();
+        // Rotate which side goes first, so a drift in machine load does not land on one side.
+        const shift = (run - 1) % sides.length;
+        const order =
+            sides.length === 2 && run % 2 === 0
+                ? [...sides].reverse()
+                : [...sides.slice(shift), ...sides.slice(0, shift)];
         for (const side of order) {
             const out = join(outDir, `${side.name}-run${run}.json`);
             for (let attempt = 1; ; attempt++) {
-                const quiet = await waitForQuiet(args.maxLoad);
+                const quiet = checkContention ? await waitForQuiet(args.maxLoad) : true;
                 const before = load1();
                 const passStarted = Date.now();
                 console.log(`== run ${run} ${side.name} (${side.root}) load ${before}${quiet ? '' : ' (never fell)'}`);
@@ -173,7 +182,9 @@ try {
                     console.log('   failed; rerunning');
                     continue;
                 }
-                pass.contended = contention(out, before, pass.load1After, args.maxLoad, !args.noFrameCheck);
+                pass.contended = checkContention
+                    ? contention(out, before, pass.load1After, args.maxLoad, !args.noFrameCheck)
+                    : null;
                 if (pass.contended == null || attempt === 3) break;
                 console.log(`   contended (${pass.contended}); rerunning`);
                 renameSync(out, join(outDir, `contended-${side.name}-run${run}-${attempt}.json`));
@@ -207,7 +218,12 @@ for (const format of ['table', 'json']) {
 }
 spawnSync(
     process.execPath,
-    [join(HERE, 'summarise.mjs'), outDir, ...args.floors.flatMap((floor) => ['--floor', floor])],
+    [
+        join(HERE, 'summarise.mjs'),
+        outDir,
+        ...args.floors.flatMap((floor) => ['--floor', floor]),
+        ...(args.floorFile ? ['--floor-file', args.floorFile] : []),
+    ],
     {
         stdio: 'inherit',
     }
