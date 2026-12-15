@@ -1127,6 +1127,34 @@ describe('CartesianAxis', () => {
         });
     });
 
+    describe('explicit thickness', () => {
+        it('hides number labels wider than the thickness when truncate is false', async () => {
+            chart = await createChart({
+                data: [
+                    { x: 1, y: 0 },
+                    { x: 2, y: 1500 },
+                ],
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom' },
+                    y: {
+                        type: 'number',
+                        position: 'left',
+                        thickness: 75,
+                        label: { fontSize: 20, formatter: ({ value }) => `${value} kcal` },
+                    },
+                },
+            });
+
+            const texts = getAxisLabelNodes(chart, 'left').map(getLabelText);
+            expect(texts).toContain('0 kcal');
+            expect(texts).not.toContain('1500 kcal');
+            for (const node of getAxisLabelNodes(chart, 'left')) {
+                expect(Transformable.toCanvas(node).width).toBeLessThanOrEqual(getAxisSizeLimit(chart, 'left'));
+            }
+        });
+    });
+
     describe('line', () => {
         const options = (line: AgCartesianChartOptions['axes']): AgCartesianChartOptions => ({
             data: NUMERIC_DATA,

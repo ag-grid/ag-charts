@@ -1037,13 +1037,9 @@ describe('Scrollbar stays within the chart when a long axis label widens the axi
     });
 
     it('keeps the track outside the series area when the axis is thinner than the scrollbar', async () => {
-        const chart = await createLongLabelChart({
-            position: 'left',
-            axis: { thickness: 4, label: { truncate: false } },
-        });
+        const chart = await createLongLabelChart({ position: 'left', axis: { thickness: 4 } });
 
         await scrollLongLabelIntoView(chart, 'left');
-        findLongLabelNode(chart, 'left');
 
         const { thickness } = getPositionScrollbarState(chart, 'left').properties;
         expect(thickness).toBeGreaterThan(4);
