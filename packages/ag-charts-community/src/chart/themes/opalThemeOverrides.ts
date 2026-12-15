@@ -154,6 +154,15 @@ const RANGE_AREA_MARKER = areaLegendMarker({
 
 const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SIZE };
 
+/**
+ * The financial themes have no chart padding, so only the toolbar's spacing separates it from the series area. The
+ * navigator handles are centred on the series area's edges, and a handle of `CONTROL_TARGET_SIZE` sticks out 6px further
+ * than the default 12px one, so this much extra padding keeps the gap beside the toolbar the same as the default theme's.
+ */
+export const OPAL_FINANCIAL_COMMON_OVERRIDES: WithThemeParams<AgThemeOverrides>['common'] = {
+    seriesArea: { padding: { left: (CONTROL_TARGET_SIZE - 12) / 2 } },
+};
+
 // Outlines each filled shape in its series colour, which meets 3:1 against the background.
 const STROKE = { strokeWidth: 1 };
 

@@ -548,6 +548,28 @@ describe('ChartTheme', () => {
         );
     });
 
+    describe('series area padding beside the navigator handles', () => {
+        const seriesAreaOf = async (theme: AgChartTheme | AgChartThemeName) => {
+            const container = document.body.appendChild(document.createElement('div'));
+            chart = deproxy(
+                AgCharts.create({ container, data, series: [{ type: 'bar', xKey: 'label', yKey: 'v1' }], theme })
+            );
+            await waitForChartStability(chart);
+            return chart.chartOptions.processedOptions.seriesArea as { padding?: { left?: number } };
+        };
+
+        // The 24px Opal handles stick out further than the default ones, so the Opal financial themes pad to clear the toolbar.
+        it.each([
+            ['ag-financial', 0],
+            ['ag-opal', 0],
+            ['ag-opal-financial', 6],
+            ['ag-opal-financial-dark', 6],
+            [{ baseTheme: 'ag-opal-financial', overrides: { common: { seriesArea: { padding: { left: 2 } } } } }, 2],
+        ] as const)('pads the left of the series area of %j by %s', async (theme, left) => {
+            expect((await seriesAreaOf(theme as AgChartTheme | AgChartThemeName)).padding?.left ?? 0).toBe(left);
+        });
+    });
+
     describe('default shadow colour', () => {
         const create = async (theme: AgChartTheme | string, series: Partial<AgBarSeriesOptions> = {}) => {
             chart = deproxy(

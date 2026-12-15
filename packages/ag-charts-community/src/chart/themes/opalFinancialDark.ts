@@ -9,7 +9,7 @@ import type {
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { OpalDark } from './opalDark';
-import { withCommonOverrides } from './opalThemeOverrides';
+import { OPAL_FINANCIAL_COMMON_OVERRIDES, withCommonOverrides } from './opalThemeOverrides';
 
 // The shared annotation shading and Fibonacci fill defaults are too faint on this theme's black background.
 const ANNOTATION_SHADING_OPACITY = 0.25;
@@ -45,7 +45,10 @@ function financialDarkAnnotationShadingOverrides(): WithThemeParams<AgAnnotation
 export class OpalFinancialDark extends OpalDark {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
         super(
-            withCommonOverrides(options, { annotations: financialDarkAnnotationShadingOverrides() }),
+            withCommonOverrides(options, {
+                ...OPAL_FINANCIAL_COMMON_OVERRIDES,
+                annotations: financialDarkAnnotationShadingOverrides(),
+            }),
             presetName,
             moduleRegistry
         );
