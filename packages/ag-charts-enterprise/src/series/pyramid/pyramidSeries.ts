@@ -64,14 +64,13 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from '../funnel/funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, withStageColours } from '../funnel/funnelUtil';
+import { type StageStyle, StageStyleView } from '../funnel/funnelUtil';
 import { applyPyramidDatum, preparePyramidAnimationFunctions } from './pyramidUtil';
 
 const {
     barLabelDataContext,
     valueProperty,
     SeriesNodePickMode,
-    createDatumId,
     fromToMotion,
     seriesLabelFadeInAnimation,
     getLabelStyles,
@@ -139,8 +138,6 @@ interface PyramidLabelContext {
 type PyramidStageValue = string | number | { toString(): string };
 
 type PyramidStyledItem = Pick<PyramidNodeDatum, 'datum' | 'datumIndex'>;
-
-type PyramidStageStyle = Required<NormalisedPyramidSeriesStyle> & { opacity: number } & AgItemShadowStyle;
 
 interface PyramidNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum, Readonly<Point> {
     readonly index: number;
@@ -886,55 +883,13 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         );
     }
 
-    protected getItemStyle({ datumIndex, datum }: Partial<PyramidNodeDatum>, isHighlight: boolean): PyramidStageStyle {
-        const { styleView, options } = this;
-        const { itemStyler, fills, strokes } = options;
-
-        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-        const selectionState = this.getDataSelectionState(datumIndex);
-        const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageIndex = datumIndex ?? 0;
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return withStageColours(styleView.finish(layered), fills, strokes, stageIndex);
-        }
-
-        const item = styleView.itemOverrides(
-            itemStyler,
-            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            () =>
-                this.makeItemStylerParams(
-                    datum,
-                    datumIndex,
-                    isHighlight,
-                    withStageColours(layered, fills, strokes, datumIndex)
-                )
-        );
-        return withStageColours(
-            styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState),
-            fills,
-            strokes,
-            datumIndex
+    protected getItemStyle({ datumIndex, datum }: Partial<PyramidNodeDatum>, isHighlight: boolean): StageStyle {
+        return this.stageStyles.itemStyle(datumIndex, isHighlight, (_highlightState, style, index) =>
+            this.makeItemStylerParams(datum, index, isHighlight, style)
         );
     }
 
-    private readonly styleView = this.createStyleView();
-
-    private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<PyramidStageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
-            styleKeys: STAGE_STYLE_KEYS,
-            styleDefaults: { opacity: 1 },
-            series,
-        });
-    }
+    private readonly stageStyles = new StageStyleView(this);
 
     private makeItemStylerParams(
         datum: unknown,
