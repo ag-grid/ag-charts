@@ -171,6 +171,32 @@ const CASES: { name: string; options: AgChartOptions; at?: [number, number] }[] 
         },
     },
     {
+        // The header of the group, which is also drawn beneath its leaves.
+        name: 'treemap group',
+        at: [150, 30],
+        options: {
+            data: [
+                {
+                    c: 'g',
+                    children: [
+                        { c: 'a', v: 3 },
+                        { c: 'b', v: 2 },
+                    ],
+                },
+            ],
+            series: [
+                {
+                    type: 'treemap',
+                    labelKey: 'c',
+                    sizeKey: 'v',
+                    fills: FILLS.fills,
+                    tile: { fillOpacity: 0.45 },
+                    group: { fill: '#cc3333', fillOpacity: 0.45 },
+                },
+            ],
+        },
+    },
+    {
         name: 'sankey',
         at: [43, 110],
         options: {
