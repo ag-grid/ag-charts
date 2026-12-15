@@ -35,8 +35,10 @@ import {
     getAnnotationAxisButtonElement,
     getAnnotationOptionsToolbarButtons,
     getAnnotationOptionsToolbarDragHandle,
+    getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
+    giveChartLayout,
     hasAnnotationAxisButton,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
@@ -3877,6 +3879,41 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-checked')).toBe('true');
                 expect(lockButton?.title).toBe('Unlock');
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
+            });
+
+            it.each([
+                [
+                    'setState',
+                    async () => {
+                        await chart.setState({
+                            ...chart.getState(),
+                            annotations: [{ type: 'horizontal-line', value: 30 }],
+                        });
+                        return getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                    },
+                ],
+                [
+                    'an undo',
+                    async () => {
+                        await dragAction(centre(), { x: centre().x, y: centre().y - 40 })(chart);
+                        await waitForChartStability(chart);
+                        await pressKey(chart, 'z', { ctrlKey: true });
+                        return 0;
+                    },
+                ],
+            ])('moves the options toolbar with the annotation restored by %s', async (_source, restore) => {
+                await prepareZoomableChart();
+                giveChartLayout(chart, 1000, 1000);
+                await selectAtCentre();
+                const { top } = getAnnotationOptionsToolbarPosition(chart);
+
+                const expectedShift = await restore();
+                await waitForChartStability(chart);
+
+                // The popover position is floored to whole pixels.
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + expectedShift))).toBeLessThan(
+                    1
+                );
             });
         });
 
