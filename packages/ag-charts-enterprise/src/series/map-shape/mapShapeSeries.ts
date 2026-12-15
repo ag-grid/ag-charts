@@ -183,6 +183,8 @@ interface ZoomLevelPlacement {
     /** The search step each axis had reached when the level was last searched. */
     reachedX: number;
     reachedY: number;
+    /** The last search step tried, which found `placement` if it is set. */
+    step: number;
     placement: LabelPlacement | undefined;
 }
 
@@ -212,12 +214,12 @@ function zoomLevelSearchZoom(level: number, step: number) {
 }
 
 /**
- * Whether searching a level up to steps `toX`/`toY` repeats every search made up to `fromX`/`fromY` first, as
- * step `s` searches each axis at `min(s, reached)`: an axis can grow only if it leads.
+ * How many leading steps the searches up to `fromX`/`fromY` and `toX`/`toY` share, as step `s` searches each axis
+ * at `min(s, reached)`.
  */
-function zoomLevelSearchExtends(fromX: number, fromY: number, toX: number, toY: number) {
-    const lead = Math.max(fromX, fromY);
-    return (fromX === lead ? toX >= fromX : toX === fromX) && (fromY === lead ? toY >= fromY : toY === fromY);
+function sharedZoomLevelSteps(fromX: number, fromY: number, toX: number, toY: number) {
+    const shared = (from: number, to: number) => (from === to ? Infinity : Math.min(from, to) + 1);
+    return Math.min(shared(fromX, toX), shared(fromY, toY));
 }
 
 /** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
@@ -574,27 +576,39 @@ export class MapShapeSeries
         const levelX = zoomLevelOf(zoomX);
         const levelY = zoomLevelOf(zoomY);
         if (!sameInputs || cached?.levelX !== levelX || cached.levelY !== levelY) {
-            cached = { levelX, levelY, restX, restY, fit, inset, reachedX: -1, reachedY: -1, placement: undefined };
+            cached = {
+                levelX,
+                levelY,
+                restX,
+                restY,
+                fit,
+                inset,
+                reachedX: -1,
+                reachedY: -1,
+                step: -1,
+                placement: undefined,
+            };
             labelLayout.zoomLevel = cached;
         }
-        if (cached.placement != null) return cached.placement;
-
         const reachedX = zoomLevelStep(levelX, zoomX);
         const reachedY = zoomLevelStep(levelY, zoomY);
-        const { reachedX: searchedX, reachedY: searchedY } = cached;
+        const last = Math.max(reachedX, reachedY);
+        const shared = sharedZoomLevelSteps(cached.reachedX, cached.reachedY, reachedX, reachedY);
+        // A placement holds while the steps that led to it, or as many as the zoom still reaches, search the same.
+        if (cached.placement != null && shared > Math.min(cached.step, last)) return cached.placement;
+
+        cached.placement = undefined;
         cached.reachedX = reachedX;
         cached.reachedY = reachedY;
-        if (zoomLevelSearchExtends(reachedX, reachedY, searchedX, searchedY)) return;
-
-        const extended = zoomLevelSearchExtends(searchedX, searchedY, reachedX, reachedY);
-        const last = Math.max(reachedX, reachedY);
-        for (let step = extended ? Math.max(searchedX, searchedY) + 1 : 0; step <= last; step++) {
+        cached.step = Math.min(shared, cached.step + 1) - 1;
+        while (cached.step < last) {
+            cached.step += 1;
             const placement = this.searchLabelPlacement(
                 labelLayout,
                 fit,
                 inset,
-                restX * zoomLevelSearchZoom(levelX, Math.min(step, reachedX)),
-                restY * zoomLevelSearchZoom(levelY, Math.min(step, reachedY))
+                restX * zoomLevelSearchZoom(levelX, Math.min(cached.step, reachedX)),
+                restY * zoomLevelSearchZoom(levelY, Math.min(cached.step, reachedY))
             );
             if (placement != null) {
                 cached.placement = placement;

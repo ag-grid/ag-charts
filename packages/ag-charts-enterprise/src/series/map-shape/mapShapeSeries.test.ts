@@ -376,7 +376,9 @@ describe('MapShapeSeries', () => {
         describe('zoom levels', () => {
             type Positions = Map<number, { x: number; y: number }>;
 
-            const renderZoomed = async (zooms: number[], axes: 'x' | 'y' | 'xy' = 'xy') => {
+            type Zoom = number | readonly [x: number, y: number];
+
+            const renderZoomed = async (zooms: Zoom[], axes: 'x' | 'y' | 'xy' = 'xy') => {
                 chart = await createEnterpriseChart({
                     data: usData,
                     topology: usTopology,
@@ -391,13 +393,12 @@ describe('MapShapeSeries', () => {
             };
 
             // Each label's position as a fraction of its shape's bounds, which zooming scales alike.
-            const zoomTo = async (zoom: number, axes: 'x' | 'y' | 'xy' = 'xy'): Promise<Positions> => {
-                const half = 0.5 / zoom;
-                const ratio = { start: 0.5 - half, end: 0.5 + half };
-                const whole = { start: 0, end: 1 };
+            const zoomTo = async (zoom: Zoom, axes: 'x' | 'y' | 'xy' = 'xy'): Promise<Positions> => {
+                const [zoomX, zoomY] = typeof zoom === 'number' ? [zoom, zoom] : zoom;
+                const ratio = (axisZoom: number) => ({ start: 0.5 - 0.5 / axisZoom, end: 0.5 + 0.5 / axisZoom });
                 await chart.setState({
                     ...chart.getState(),
-                    zoom: { ratioX: axes === 'y' ? whole : ratio, ratioY: axes === 'x' ? whole : ratio },
+                    zoom: { ratioX: ratio(axes === 'y' ? 1 : zoomX), ratioY: ratio(axes === 'x' ? 1 : zoomY) },
                 });
                 await waitForChartStability(chart);
                 const shapes = new Map(
@@ -498,6 +499,17 @@ describe('MapShapeSeries', () => {
                     expect(zoomed.size).toBeGreaterThan(unzoomed.size);
                 }
             );
+
+            it('places labels the same after the zoom moves between axes within a level as a chart opened there', async () => {
+                const [, moved] = await renderZoomed([
+                    [1.9, 1],
+                    [1, 1.9],
+                ]);
+                chart.destroy();
+                const [opened] = await renderZoomed([[1, 1.9]]);
+                expect(new Set(moved.keys())).toEqual(new Set(opened.keys()));
+                expectSamePositions(moved, opened);
+            });
 
             it('shows the labels just below a doubling that it shows at the doubling', async () => {
                 const [below] = await renderZoomed([3.9]);
