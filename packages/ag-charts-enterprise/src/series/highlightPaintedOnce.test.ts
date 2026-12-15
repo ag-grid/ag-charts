@@ -145,6 +145,32 @@ const CASES: { name: string; options: AgChartOptions; at?: [number, number] }[] 
         },
     },
     {
+        // The leaf lies over its translucent group, which must still show through it.
+        name: 'treemap',
+        at: [150, 150],
+        options: {
+            data: [
+                {
+                    c: 'g',
+                    children: [
+                        { c: 'a', v: 3 },
+                        { c: 'b', v: 2 },
+                    ],
+                },
+            ],
+            series: [
+                {
+                    type: 'treemap',
+                    labelKey: 'c',
+                    sizeKey: 'v',
+                    fills: FILLS.fills,
+                    tile: { fillOpacity: 0.45 },
+                    group: { fill: '#cc3333', fillOpacity: 0.45 },
+                },
+            ],
+        },
+    },
+    {
         name: 'sankey',
         at: [43, 110],
         options: {

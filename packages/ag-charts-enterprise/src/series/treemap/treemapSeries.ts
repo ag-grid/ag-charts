@@ -877,6 +877,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
         const highlightedNode = this.getActiveHighlightNode();
         const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
+        const hidesHoveredLeaf = this.isHighlightEnabled() && this.getChartHighlightDrawingMode() === 'cutout';
         const updateRectFn = (node: TreemapNode, rect: Rect, isHighlight: boolean, glowOnly = false) => {
             const { bbox } = node;
             if (bbox == null) {
@@ -910,7 +911,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
                 glowOnly,
                 !isLeaf
             );
-            rect.glowOnly = glowOnly;
+            // The highlight copy paints a hovered leaf over what is beneath it; its in-place copy still casts.
+            rect.glowOnly = glowOnly || (hidesHoveredLeaf && highlightedNode != null && hoveredInPlace && isLeaf);
             if (glowOnly) rect.pointerEvents = PointerEvents.None;
             rect.cornerRadius = isLeaf ? tile.cornerRadius : group.cornerRadius;
             // The hovered node's glow casts last, above its children's as well as its siblings'.
