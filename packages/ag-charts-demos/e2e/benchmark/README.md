@@ -2,7 +2,8 @@
 
 Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics), built once
 per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js`
-reads. Local only: nothing in CI runs it yet.
+reads. Not in CI: `.github/workflows/showcase-benchmark.yml` only measures its same-build noise on
+hosted runners, from this branch.
 
 It sits beside the parity harness, not in `tools/benchmark/`, because it is a Playwright suite over
 the demos that reuses the harness's pins (`e2e/parity/pins.ts`), drivers (`e2e/parity/states.ts`)
