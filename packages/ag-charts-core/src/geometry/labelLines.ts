@@ -2,10 +2,9 @@ import { isArray } from '../data/typeGuards';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { cachedTextMeasurer, measureTextSegments } from '../rendering/textMeasurer';
 import type { Text } from '../scene/shape/text';
-import { resolveTextAlign } from '../text/textUtil';
+import { resolveTextAlign, toDrawnLines } from '../text/textUtil';
 import { drawnLineHeight } from '../text/textWrapper';
 import type { FontOptions } from '../types/text';
-import { LineSplitter } from '../types/text';
 import { type BoxBounds, boxCollides } from './boxBounds';
 import { type OrientedRect, orientedRectOverlapsBox, orientedRectsOverlap } from './orientedRect';
 
@@ -50,12 +49,11 @@ export function writeLabelLineExtents(
 function writeTextLines(out: number[], text: string, font: FontOptions, align: LabelLineAlign): number {
     if (!text.includes('\n')) return 0;
     const measurer = cachedTextMeasurer(font);
-    const lines = text.split(LineSplitter);
+    const lines = toDrawnLines(text);
     const lineHeight = drawnLineHeight(font);
     let blockWidth = 0;
     for (const line of lines) {
-        // Plain text draws each line trimmed (`Text.toLines`).
-        const width = measurer.textWidth(line.trim());
+        const width = measurer.textWidth(line);
         out.push(0, 0, width / 2, lineHeight / 2);
         blockWidth = Math.max(blockWidth, width);
     }

@@ -501,7 +501,7 @@ export function getLabelStyles<TParams>(
     label: NormalisedCollisionFreeSeriesLabelOptions<TParams>,
     isHighlight: boolean,
     activeHighlight: HighlightNodeDatum | undefined,
-    labelPath: string[] = ['series', `${series.declarationOrder}`, 'label'],
+    labelPath?: string[],
     placementStyle?: NormalisedChartLabelPlacementStyleOptions,
     resolvedPlacement?: ResolvedPlacement
 ): NormalisedChartLabelStyleOptions & { fontSize: number } {
@@ -549,7 +549,7 @@ export function getLabelStyles<TParams>(
         const stylerOutput = series.cachedCallWithContext(label.itemStyler, { ...params, ...styleParams, lineHeight });
         const stylerResult =
             series.ctx.optionsGraphService.resolvePartial(
-                labelPath,
+                labelPath ?? ['series', `${series.declarationOrder}`, 'label'],
                 stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight),
                 { pick: false }
             ) ?? {};
