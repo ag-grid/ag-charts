@@ -419,6 +419,13 @@ export async function readSwapchainText(page: Page): Promise<string | null> {
 
 export type Bounds = { x: number; y: number; width: number; height: number };
 
+/** Viewport bounds of an element, failing when it is not displayed. */
+export async function readBounds(locator: Locator): Promise<Bounds> {
+    const bounds = await locator.boundingBox();
+    if (bounds == null) throw new Error('Expected element to have a bounding box');
+    return bounds;
+}
+
 /** Viewport bounds of the focus indicator's outline: a box (`<div>`) or a shape (SVG path), excluding its stroke. */
 export async function readFocusIndicatorBounds(scope: Page | Locator): Promise<Bounds> {
     return scope.locator(SELECTORS.focusIndicator).evaluate((indicator) => {
