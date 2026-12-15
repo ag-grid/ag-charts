@@ -1,8 +1,9 @@
 import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 
+import { deepClone } from 'ag-charts-core';
 import type { AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
 
-import { alternativeDataset, copyOptions, invalidDataset } from './conformanceData';
+import { alternativeDataset, invalidDataset } from './conformanceData';
 
 /**
  * How the legend represents the series: one item per series or one per datum, each toggling what it stands for; items
@@ -73,7 +74,7 @@ type FixtureDefinition<F> = F extends SeriesConformanceFixture
  * does not change the fixture.
  */
 export function defineSeriesFixture(definition: FixtureDefinition<SeriesConformanceFixture>): SeriesConformanceFixture {
-    const fixture = copyOptions(definition);
+    const fixture = deepClone(definition);
     return {
         ...fixture,
         alternative: fixture.alternative ?? alternativeDataset(fixture.options),
