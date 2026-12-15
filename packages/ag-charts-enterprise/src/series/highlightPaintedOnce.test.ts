@@ -87,6 +87,23 @@ const CASES: { name: string; options: AgChartOptions; at?: [number, number] }[] 
         },
     },
     {
+        name: 'ohlc',
+        options: {
+            data: CATEGORIES.map((x) => ({ x, o: 3, h: 9, l: 1, c: 7 })),
+            series: [
+                {
+                    type: 'ohlc',
+                    xKey: 'x',
+                    openKey: 'o',
+                    highKey: 'h',
+                    lowKey: 'l',
+                    closeKey: 'c',
+                    item: { up: { stroke: '#3366cc', strokeOpacity: 0.45, strokeWidth: 8 } },
+                },
+            ],
+        },
+    },
+    {
         name: 'histogram',
         at: [200, 200],
         options: {

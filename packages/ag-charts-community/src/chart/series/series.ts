@@ -1155,7 +1155,10 @@ export abstract class Series<
         const redrawsHoveredOnly =
             hoveredCastSwapped && !sharedCastSwapped && !hasItemShadow && this.redrawsHighlightedItemsOnly();
         // The hovered item's in-place copy is hidden under a smaller highlight-layer copy: see `getInPlaceHide`.
-        const swapsHiddenInPlace = hasHighlightedItemSize && hoveredItemChanged && this.redrawsHighlightedItemsOnly();
+        const swapsHiddenInPlace =
+            (hasHighlightedItemSize || this.hidesHoveredInPlaceCopy()) &&
+            hoveredItemChanged &&
+            this.redrawsHighlightedItemsOnly();
 
         const { highlight } = this.options;
 
@@ -1177,6 +1180,11 @@ export abstract class Series<
             this.addHighlightedIndices(indices, currentHighlightedDatum);
             this.highlightRedraw = indices;
         }
+    }
+
+    /** Whether the hovered item's in-place copy is hidden under its highlight-layer copy, so a hover move redraws both. */
+    protected hidesHoveredInPlaceCopy(): boolean {
+        return false;
     }
 
     /** The opacity an item draws at where no state sets one; `undefined` where that varies, so `opacity: 1` is a change. */
