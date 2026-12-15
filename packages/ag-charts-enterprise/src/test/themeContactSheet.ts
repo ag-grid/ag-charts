@@ -270,8 +270,9 @@ const hex = (pixel: ArrayLike<number>) =>
         .slice(0, 3)
         .join('')}`;
 
-// Exact pixels: a palette colour moved a few steps stays under the default per-pixel colour threshold.
-const SHEET_SNAPSHOT_OPTIONS = { ...IMAGE_SNAPSHOT_DEFAULTS, customDiffConfig: { threshold: 0 } };
+// Exact pixels: a palette colour moved a few steps stays under the default per-pixel colour threshold, and a change
+// confined to text or stroke edges is otherwise skipped as antialiasing.
+const SHEET_SNAPSHOT_OPTIONS = { ...IMAGE_SNAPSHOT_DEFAULTS, customDiffConfig: { threshold: 0, includeAA: true } };
 
 /**
  * Renders every tile once in the real `theme`, compares them as one contact-sheet image, then runs each check on the
