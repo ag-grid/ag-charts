@@ -81,8 +81,9 @@ export function sceneSampler(chart: AgChartInstance<any>): () => SceneGeometrySa
 }
 
 /**
- * Compares each drawn path's cached bounding box with its drawn outline, listing the paths that differ by more than 1px
- * on any side. Hit-testing, tooltips, culling and shadows read that box, so one that misses drawn area is a defect.
+ * Compares each drawn path's cached bounding box with its drawn outline, listing the paths whose box is missing (it
+ * serialises as NaN) or differs by more than 1px on any side. Hit-testing, tooltips, culling and shadows read that box,
+ * so one that misses drawn area is a defect.
  */
 export function comparePathBounds(chart: AgChartInstance<any>): { compared: number; stale: string[] } {
     const stale: string[] = [];
@@ -99,7 +100,8 @@ export function comparePathBounds(chart: AgChartInstance<any>): { compared: numb
                 outline.x + outline.width - (cached.x + cached.width),
                 outline.y + outline.height - (cached.y + cached.height),
             ];
-            if (sides.some((side) => Math.abs(side) > 1)) stale.push(key);
+            const known = [cached.x, cached.y, cached.width, cached.height].every(Number.isFinite);
+            if (!known || sides.some((side) => Math.abs(side) > 1)) stale.push(key);
         },
     })();
     return { compared, stale };

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { deepClone } from 'ag-charts-core';
 import type { AgChartInstance, AgChartOptions, AgChartState, AgGaugeOptions } from 'ag-charts-types';
 
 import type { AgCharts } from '../../../api/agCharts';
@@ -21,7 +22,6 @@ import {
     sceneSampler,
 } from './conformanceCase';
 import { FRESH_CONFORMANCE_CASES, SHARED_CONFORMANCE_CASES } from './conformanceCases';
-import { copyOptions } from './conformanceData';
 import { createConformanceDriver } from './conformanceDriver';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
@@ -31,7 +31,7 @@ function prepare(
     { theme, animation = false }: ConformanceChartOpts = {}
 ): SeriesConformanceFixtureOptions {
     // Deep, so neither the chart nor a case can change the fixture's options for later cases.
-    const { animation: given, ...rest } = copyOptions(options);
+    const { animation: given, ...rest } = deepClone(options);
     // Enterprise has no animation mock; opting in drops the key, as `enabled` warns in community.
     const copy = animation ? rest : { ...rest, animation: { ...given, enabled: false } };
     if (theme !== undefined) return prepareRealThemeTestOptions({ ...copy, theme });
