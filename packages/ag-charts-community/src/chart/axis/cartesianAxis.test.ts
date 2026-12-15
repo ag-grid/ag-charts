@@ -1146,10 +1146,11 @@ describe('CartesianAxis', () => {
                 },
             });
 
-            const texts = getAxisLabelNodes(chart, 'left').map(getLabelText);
+            const nodes = getAxisLabelNodes(chart, 'left');
+            const texts = nodes.map(getLabelText);
             expect(texts).toContain('0 kcal');
             expect(texts).not.toContain('1500 kcal');
-            for (const node of getAxisLabelNodes(chart, 'left')) {
+            for (const node of nodes) {
                 expect(Transformable.toCanvas(node).width).toBeLessThanOrEqual(getAxisSizeLimit(chart, 'left'));
             }
         });
