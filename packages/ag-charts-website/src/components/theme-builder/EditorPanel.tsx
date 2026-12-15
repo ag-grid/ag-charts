@@ -1,5 +1,7 @@
 import { AdvancedParamSelector } from '@ag-website-shared/components/theme-builder/AdvancedParamSelector';
+import { Checkbox } from '@ag-website-shared/components/theme-builder/Checkbox';
 import { CollapsibleSection } from '@ag-website-shared/components/theme-builder/CollapsibleSection';
+import { FormField } from '@ag-website-shared/components/theme-builder/FormField';
 import { PaletteEditor } from '@ag-website-shared/components/theme-builder/PaletteEditor';
 import { ParamEditor } from '@ag-website-shared/components/theme-builder/ParamEditor';
 import { iconFor } from '@ag-website-shared/components/theme-builder/icons';
@@ -10,7 +12,7 @@ import { Fragment } from 'react';
 import { InheritedValueNote } from './InheritedValueNote';
 import { useSeriesStrokesPreviewed } from './chartTypes';
 import { useSetEditedGroup } from './editedGroup';
-import { usePalette, useStrokeDirection } from './paletteModel';
+import { usePalette, usePatternFills, useStrokeDirection } from './paletteModel';
 import { type ChartsParamConfig, type ChartsParamRow, GENERAL_GROUP_ID, PARAM_GROUPS } from './params';
 
 const PALETTE_SECTION = 'Palette';
@@ -39,12 +41,18 @@ const paramEditor = (param: ChartsParamConfig) => (
     />
 );
 
+const PATTERN_FILLS_LABEL = 'Pattern Fills';
+
+const PATTERN_FILLS_DOCS =
+    'Fills each series with a pattern in its stroke colour over a tint of its fill colour, as the accessible themes do, so series can be told apart without relying on colour.';
+
 const paramRow = (row: ChartsParamRow) =>
     Array.isArray(row) ? <LeftBiasRow key={row[0].key}>{row.map(paramEditor)}</LeftBiasRow> : paramEditor(row);
 
 export const EditorPanel = () => {
     const sectionProps = useCollapsibleSections(DEFAULT_OPEN_SECTIONS);
     const [palette, setPalette] = usePalette();
+    const [patternFills, setPatternFills] = usePatternFills();
     const seriesStrokesPreviewed = useSeriesStrokesPreviewed();
     const strokeDirection = useStrokeDirection();
     const setEditedGroup = useSetEditedGroup();
@@ -69,12 +77,27 @@ export const EditorPanel = () => {
                     </CollapsibleSection>
                     {group.id === GENERAL_GROUP_ID && (
                         <CollapsibleSection {...sectionProps(PALETTE_SECTION)}>
-                            <PaletteEditor
-                                value={palette}
-                                onChange={setPalette}
-                                strokeDirection={strokeDirection}
-                                seriesStrokesPreviewed={seriesStrokesPreviewed}
-                            />
+                            <Fields>
+                                <FormField
+                                    label={PATTERN_FILLS_LABEL}
+                                    docs={PATTERN_FILLS_DOCS}
+                                    labelControl={
+                                        <Checkbox
+                                            checked={patternFills}
+                                            onChange={setPatternFills}
+                                            useSwitch
+                                            ariaLabel={PATTERN_FILLS_LABEL}
+                                        />
+                                    }
+                                />
+                                <PaletteEditor
+                                    value={palette}
+                                    onChange={setPalette}
+                                    strokeDirection={strokeDirection}
+                                    // Patterns are drawn in the stroke colour, so the strokes always show.
+                                    seriesStrokesPreviewed={seriesStrokesPreviewed || patternFills}
+                                />
+                            </Fields>
                         </CollapsibleSection>
                     )}
                 </Fragment>

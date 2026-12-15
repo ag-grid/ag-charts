@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME_NAME, getPalette } from './chartsTheme';
 import { validateChartsThemeCode } from './chartsThemeImport';
 import { type ChartsThemeSelection, renderChartsThemeCode, toChartTheme } from './chartsThemeOutput';
-import { getStoredPalette, setStoredPalette } from './paletteModel';
+import { getStoredPalette, getStoredPatternFills, setStoredPalette, setStoredPatternFills } from './paletteModel';
 import { getImportedBaseTheme, getSelectedPresetId, setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 // Side-effect import, as in the builder itself: it points the shared param model
 // at AG Charts' params, which everything below reads through.
@@ -38,6 +38,7 @@ const selectionFromStore = (store: Store): ChartsThemeSelection => ({
     baseTheme: getImportedBaseTheme(store) ?? DEFAULT_THEME_NAME,
     params: paramValues(store),
     palette: getStoredPalette(store) ?? EMPTY_PALETTE,
+    patternFills: getStoredPatternFills(store),
 });
 
 const importInto = (store: Store, code: string): ValidationResult => {
@@ -228,6 +229,30 @@ describe('importing an AG Charts theme', () => {
 
         expect(store.get(paramModel('accentColor').valueAtom)).toBe('#38BDF8');
         expect(store.get(paramModel('menuBorder').valueAtom)).toEqual({ color: '#1E293B', width: 2 });
+    });
+
+    it('reads pattern fills back as their colours, with the pattern switch on', () => {
+        const exported = {
+            baseTheme: 'ag-opal' as const,
+            params: {},
+            palette: getPalette('ag-opal'),
+            patternFills: true,
+        };
+        const store = createStore();
+        const result = importInto(store, renderChartsThemeCode(exported));
+
+        expect(result.status).toBe('success');
+        expect(summaryOf(result)).toBe('Found a palette with pattern fills and the ag-opal base theme');
+        expect(getStoredPatternFills(store)).toBe(true);
+        expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
+    });
+
+    it('turns the pattern switch off for a theme without patterns', () => {
+        const store = createStore();
+        setStoredPatternFills(store, true);
+        importInto(store, "export const myTheme = { palette: { fills: ['#FF0000'] } };");
+
+        expect(getStoredPatternFills(store)).toBe(false);
     });
 
     it('says nothing about an empty box', () => {
