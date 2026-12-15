@@ -1,16 +1,10 @@
-import {
-    type AgAnnotationsToolbar,
-    type AgAnnotationsToolbarSwitch,
-    type AgToolbarButtonActionEvent,
-    _ModuleSupport,
-} from 'ag-charts-community';
+import { type AgAnnotationsToolbar, type AgAnnotationsToolbarSwitch, _ModuleSupport } from 'ag-charts-community';
 import {
     type BoxBounds,
     ChartAxisDirection,
     CleanupRegistry,
     type DynamicContext,
     EventEmitter,
-    callWithContext,
     isCustomIcon,
 } from 'ag-charts-core';
 import type { ClickWidgetEvent, ExpansionControllerWidget, KeyboardWidgetEvent } from 'ag-charts-core';
@@ -38,10 +32,8 @@ interface EventMap {
 }
 
 interface AnnotationsToolbarButtonOptions extends _ModuleSupport.ToolbarButtonOptions {
-    type?: 'button' | 'switch';
     value: AnnotationsToolbarButtonValue;
     checkedOverrides?: NonNullable<AgAnnotationsToolbarSwitch['checkedOverrides']>;
-    action?: (event: AgToolbarButtonActionEvent) => void;
 }
 
 type AnnotationsToolbarButtonValue =
@@ -62,19 +54,7 @@ type AnnotationsToolbarButtonValue =
     | 'callout'
     | 'note'
     | 'magnet'
-    | 'clear'
-    | 'custom';
-
-type ConfiguredButton = Omit<AnnotationsToolbarButtonOptions, 'value'> & { value?: AnnotationsToolbarButtonValue };
-
-/** A button with an `action` and no `value` is the user's own, dispatched as `'custom'`. */
-function withCustomValue(button: ConfiguredButton): AnnotationsToolbarButtonOptions {
-    return { ...button, value: button.value ?? 'custom' };
-}
-
-function isCustomSwitch(button: AnnotationsToolbarButtonOptions | undefined): boolean {
-    return button?.value === 'custom' && button.type === 'switch';
-}
+    | 'clear';
 
 export class AnnotationsToolbar {
     private enabled: boolean = true;
@@ -92,8 +72,6 @@ export class AnnotationsToolbar {
     private readonly menuMargin: number = 6;
     private menuItemPicked = false;
     private magnetChecked = false;
-    /** The state of each custom switch by button index, kept across option updates like the magnet's. */
-    private readonly customChecked = new Map<number, boolean>();
 
     constructor(private readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>) {
         this.toolbar = ((ctx as any).sharedToolbar as SharedToolbar).getSharedToolbar('annotations');
@@ -123,11 +101,8 @@ export class AnnotationsToolbar {
         }
         this.toolbar.setButtonSize(buttonSize);
         this.padding = padding;
-        this.configuredButtons = buttons.map(withCustomValue);
-        for (const index of this.customChecked.keys()) {
-            if (!isCustomSwitch(this.configuredButtons[index])) this.customChecked.delete(index);
-        }
-        this.buttons = this.configuredButtons.map((button, index) => this.withSwitchStates(button, index));
+        this.configuredButtons = buttons;
+        this.buttons = buttons.map((button) => this.withMagnetState(button));
     }
 
     /** Shows whether the magnet is on, as the switch's `checkedOverrides` say, which persists across drawing. */
@@ -136,21 +111,15 @@ export class AnnotationsToolbar {
         const index = this.configuredButtons.findIndex((button) => button.value === 'magnet');
         if (index === -1) return;
 
-        this.refreshSwitch(index);
-    }
-
-    private refreshSwitch(index: number) {
-        const button = this.withSwitchStates(this.configuredButtons[index], index);
+        const button = this.withMagnetState(this.configuredButtons[index]);
         this.buttons[index] = button;
         this.toolbar.updateButtonByIndex(index, button);
     }
 
-    private withSwitchStates(button: AnnotationsToolbarButtonOptions, index: number): AnnotationsToolbarButtonOptions {
-        if (button.value === 'magnet') return withSwitchState(button, this.magnetChecked);
-        if (isCustomSwitch(button)) {
-            return withSwitchState(button, this.customChecked.get(index) ?? false);
-        }
-        return button;
+    private withMagnetState(button: AnnotationsToolbarButtonOptions): AnnotationsToolbarButtonOptions {
+        if (button.value !== 'magnet') return button;
+
+        return withSwitchState(button, this.magnetChecked);
     }
 
     public resetButtonIcons() {
@@ -321,25 +290,7 @@ export class AnnotationsToolbar {
             case 'clear':
                 this.events.emit('pressed-clear', null);
                 break;
-
-            case 'custom':
-                this.onCustomButtonPress(event, button.index);
-                break;
         }
-    }
-
-    private onCustomButtonPress(event: ClickWidgetEvent, index: number) {
-        const { action, type } = this.configuredButtons[index];
-        if (action == null) return;
-
-        const params: AgToolbarButtonActionEvent = { event: event.sourceEvent };
-        if (type === 'switch') {
-            const checked = !(this.customChecked.get(index) ?? false);
-            this.customChecked.set(index, checked);
-            this.refreshSwitch(index);
-            params.checked = checked;
-        }
-        callWithContext(this.ctx.chartService, action, params);
     }
 
     private onToolbarButtonPressShowMenu(

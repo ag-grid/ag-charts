@@ -257,7 +257,7 @@ export interface AgBaseCartesianChartOptions<TDatum = DatumDefault, TContext = C
     /** Series configurations. */
     series?: AgCartesianSeriesOptions<TDatum, TContext>[];
     /** Annotations configurations. */
-    annotations?: AgAnnotationsOptions<TContext>;
+    annotations?: AgAnnotationsOptions;
 }
 
 export interface AgGroupedCategoryDepthLabelOptions<TContext = ContextDefault> extends Pick<

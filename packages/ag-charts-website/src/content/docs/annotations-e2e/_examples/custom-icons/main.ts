@@ -11,10 +11,10 @@ const BADGE_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
 )}`;
 
 const buttons: AgAnnotationsToolbarItem[] = [
-    { icon: 'settings', tooltip: 'Built-in', action: () => {} },
-    { icon: { type: 'image', svg: STAR_SVG }, tooltip: 'Masked', action: () => {} },
-    { icon: { type: 'image', url: BADGE_URL, mask: false }, tooltip: 'Image', action: () => {} },
-    { icon: { type: 'font', content: 'A', weight: 'bold' }, tooltip: 'Font', action: () => {} },
+    { type: 'switch', value: 'magnet', icon: 'settings', tooltip: 'Built-in' },
+    { value: 'line-menu', icon: { type: 'image', svg: STAR_SVG }, tooltip: 'Masked' },
+    { value: 'fibonacci-menu', icon: { type: 'image', url: BADGE_URL, mask: false }, tooltip: 'Image' },
+    { value: 'text-menu', icon: { type: 'font', content: 'A', weight: 'bold' }, tooltip: 'Font' },
 ];
 
 const options: AgCartesianChartOptions = {

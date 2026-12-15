@@ -4,7 +4,6 @@ import {
     arrayOf,
     boolean,
     buttonNameAdvisory,
-    callback,
     colorOrRef,
     fillOptionsDef,
     fontOptionsDef,
@@ -36,8 +35,6 @@ import type {
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
     AgAnnotationsToolbarButton,
-    AgAnnotationsToolbarCustomButton,
-    AgAnnotationsToolbarCustomSwitch,
     AgAnnotationsToolbarSwitch,
     AgCalloutAnnotationStyles,
     AgChannelAnnotationMiddle,
@@ -316,17 +313,6 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                         type: required(union('switch')),
                         value: required(union('magnet')),
                         checkedOverrides: toolbarButtonOptionsDefs,
-                    }),
-                    optionsDefs<AgAnnotationsToolbarCustomSwitch>({
-                        ...toolbarButtonOptionsDefs,
-                        type: required(union('switch')),
-                        checkedOverrides: toolbarButtonOptionsDefs,
-                        action: required(callback),
-                    }),
-                    optionsDefs<AgAnnotationsToolbarCustomButton>({
-                        ...toolbarButtonOptionsDefs,
-                        type: union('button'),
-                        action: required(callback),
                     })
                 ),
                 'annotation toolbar buttons array'

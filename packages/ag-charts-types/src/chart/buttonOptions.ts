@@ -1,5 +1,4 @@
 import type { AgIcon } from './icons';
-import type { ContextDefault } from './types';
 
 export type AgIconPosition = 'before' | 'after';
 
@@ -23,13 +22,4 @@ export interface ToolbarButton {
 export interface ToolbarSwitch extends ToolbarButton {
     /** Overrides for the switch-button when checked. */
     checkedOverrides?: ToolbarButton;
-}
-
-export interface AgToolbarButtonActionEvent<TContext = ContextDefault> {
-    /** The DOM event that pressed the button. */
-    event: Event;
-    /** Whether the switch is on after the press. Not set for a button. */
-    checked?: boolean;
-    /** The `context` value supplied in the chart options. */
-    context?: TContext;
 }
