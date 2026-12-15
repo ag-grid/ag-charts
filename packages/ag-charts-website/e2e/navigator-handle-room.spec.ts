@@ -4,7 +4,7 @@ import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
 import { gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
-// The least horizontal gap the layout keeps between a navigator handle and the toolbar beside it.
+// The least horizontal gap to keep between a navigator handle and the toolbar beside it.
 const HANDLE_GAP = 4;
 
 async function box(locator: Locator) {
