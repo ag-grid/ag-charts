@@ -190,10 +190,12 @@
     margin-inline-end: -1px;
 }
 
-.ag-charts-dialog__button.ag-charts-dialog__button--active {
-    background: var(--ag-charts-button-focus-background-color);
-    border-color: var(--ag-charts-input-focus-border-color);
-    color: var(--ag-charts-input-focus-text-color);
+.ag-charts-dialog__button.ag-charts-dialog__button--active,
+.ag-charts-dialog__button.ag-charts-dialog__button--active:hover {
+    background: var(--ag-charts-button-active-background-color);
+    border-color: var(--ag-charts-button-active-border-color);
+    border-width: var(--ag-charts-button-active-border-width);
+    color: var(--ag-charts-button-active-text-color);
     z-index: var(--input-layer-active);
 }
 

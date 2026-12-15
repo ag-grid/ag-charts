@@ -5,7 +5,7 @@ import {
     numberAxisDatumFormatParams,
     numberAxisVisibleDomain,
 } from 'ag-charts-core';
-import type { AgNumericValue, FormatterParams } from 'ag-charts-types';
+import type { AgFormatterParams, AgNumericValue } from 'ag-charts-types';
 
 import type { ChartRegistry } from '../../module/moduleContext';
 import type { FormatDatumParams } from '../chartAxis';
@@ -77,7 +77,7 @@ export class NumberAxis<
         return { type: 'number', visibleDomain: this.getVisibleDomain(domain), fractionDigits };
     }
 
-    override datumFormatParams(value: any, params: FormatDatumParams, fractionDigits?: number): FormatterParams<any> {
+    override datumFormatParams(value: any, params: FormatDatumParams, fractionDigits?: number): AgFormatterParams<any> {
         return numberAxisDatumFormatParams(value, params, this.getVisibleDomain(params.domain), fractionDigits);
     }
 }

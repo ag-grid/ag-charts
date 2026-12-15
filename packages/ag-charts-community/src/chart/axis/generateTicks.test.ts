@@ -16,7 +16,7 @@ import {
     measureTextSegments,
     toPlainText,
 } from 'ag-charts-core';
-import type { AgNumericValue } from 'ag-charts-types';
+import type { AgNumericValue, TextWrap } from 'ag-charts-types';
 
 import type { ChartAxisLabel } from '../chartAxis';
 import {
@@ -411,6 +411,67 @@ describe('AG-18833 rotated label fitting', () => {
         }
     });
 
+    describe('wrapping labels to their band', () => {
+        // Eight 48px bands: every word fits one, but no two-word place name does.
+        const shortWords = [
+            'East Asia',
+            'South Asia',
+            'West Bank',
+            'New York',
+            'Hong Kong',
+            'El Paso',
+            'San Jose',
+            'Rio',
+        ];
+        const wrappedLabels = (domain: string[], rawTicks = domain, wrapping: TextWrap = 'on-space') => {
+            const options = fitOptions(categoryScale(domain, 384), domain, {
+                label: { ...font, wrapping },
+                isVertical: false,
+                labelRoom: 200,
+                tickFormatter: () => (value: unknown) => String(value),
+            });
+            return formatTicks(options, { ...formatOptions(domain), rawTicks }).map((t) => toPlainText(t.tickLabel));
+        };
+
+        it('wraps a thinned label to the unlabelled bands up to its neighbour', () => {
+            expect(wrappedLabels(shortWords)).toContain('East\nAsia');
+            expect(wrappedLabels(shortWords, ['East Asia', 'Hong Kong'])).toEqual(['East Asia', 'Hong Kong']);
+        });
+
+        it('measures the room to the nearest neighbour on screen, whatever the order of the ticks', () => {
+            const rawTicks = ['East Asia', 'Rio', 'South Asia', 'San Jose'];
+            expect(wrappedLabels(shortWords, rawTicks)).toContain('East\nAsia');
+        });
+
+        it('keeps every label on one line when one of them cannot wrap', () => {
+            const domain = ['Scandinavia', ...shortWords.slice(1)];
+            expect(wrappedLabels(domain)).toEqual(domain);
+        });
+
+        it('fits a thinned label to the unlabelled bands up to its neighbour', () => {
+            const fontSizes = (rawTicks: string[]) => {
+                const options = fitOptions(categoryScale(shortWords, 384), shortWords, {
+                    label: { ...font, fontSize: 16, minimumFontSize: 8 },
+                    isVertical: false,
+                    labelRoom: 200,
+                    tickFormatter: () => (value: unknown) => String(value),
+                });
+                return formatTicks(options, { ...formatOptions(shortWords), rawTicks }).map((t) => t.fontSize ?? 16);
+            };
+            const [everyLabel] = fontSizes(shortWords);
+            const [thinnedLabel] = fontSizes(['East Asia', 'Hong Kong']);
+            expect(everyLabel).toBeLessThan(16);
+            expect(thinnedLabel).toBe(16);
+        });
+
+        it.each(['always', 'hyphenate'] as const)('breaks a long word to wrap it with %s', (wrapping) => {
+            const domain = ['Scandinavia', ...shortWords.slice(1)];
+            const labels = wrappedLabels(domain, domain, wrapping);
+            expect(labels[0]).toContain('\n');
+            expect(labels).toContain('South\nAsia');
+        });
+    });
+
     it('clips explicit line breaks to maxHeight when re-fitting an auto-rotated label', () => {
         const domain = ['a'];
         const options = fitOptions(categoryScale(domain, 1000), domain, {
@@ -692,7 +753,7 @@ describe('AG-18833 rotated label fitting', () => {
             );
         }
         for (const { tickLabel } of ticks) {
-            expect(toPlainText(tickLabel)).toMatch(/^Alpha beta\ngamma delta\nepsilon zeta \d$/);
+            expect(toPlainText(tickLabel)).toMatch(/^Alpha beta gamma delta\nepsilon zeta \d$/);
         }
     });
 

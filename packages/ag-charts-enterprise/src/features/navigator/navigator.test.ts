@@ -620,6 +620,25 @@ describe('Navigator', () => {
         });
     });
 
+    describe('mini chart label collision', () => {
+        it.each([
+            ['accepts collision', { collision: { alwaysShow: true, threshold: 4 } }, []],
+            [
+                'warns that avoidCollisions is deprecated',
+                { avoidCollisions: false },
+                [[expect.stringContaining('navigator.miniChart.label.avoidCollisions` is deprecated')]],
+            ],
+        ])('%s', async (_name, label, warnings) => {
+            const options: AgCartesianChartOptions = {
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                navigator: { enabled: true, miniChart: { enabled: true, label } },
+            };
+            chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toEqual(warnings);
+        });
+    });
+
     describe('mini chart series validation', () => {
         it('validates an untyped mini chart series against the type the theme fills in', async () => {
             const options: AgCartesianChartOptions = {
