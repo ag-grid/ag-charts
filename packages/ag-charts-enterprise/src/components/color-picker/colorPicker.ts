@@ -77,34 +77,33 @@ export class ColorPicker extends _ModuleSupport.AnchoredPopover<ColorPickerOptio
         let [h, s, v, a] = getHsva(opts.color ?? '#f00') ?? [0, 1, 0.5, 1];
         a = opts.opacity ?? a;
 
-        const doc = this.ctx.agDocument.document;
-        const colorPicker = new ContainerWidget(doc, 'ag-charts-color-picker__content');
+        const colorPicker = new ContainerWidget('ag-charts-color-picker__content');
         colorPicker.setAriaLabel(localeManager.t('ariaLabelColorPicker'));
 
-        const paletteInput = new Slider2DWidget(doc, 'ag-charts-color-picker__palette');
+        const paletteInput = new Slider2DWidget('ag-charts-color-picker__palette');
 
-        const colorRow = new ContainerWidget(doc, 'ag-charts-color-picker__color-row');
+        const colorRow = new ContainerWidget('ag-charts-color-picker__color-row');
         colorRow.setAriaRole('presentation');
-        const multiColorButton = new SwitchWidget(doc);
+        const multiColorButton = new SwitchWidget();
         multiColorButton.setType('button');
         multiColorButton.addClass('ag-charts-color-picker__multi-color-button');
         multiColorButton.setTabIndex(0);
-        const hueInput = new RangeInputWidget(doc, 'ag-charts-color-picker__hue-input');
+        const hueInput = new RangeInputWidget('ag-charts-color-picker__hue-input');
         hueInput.setRange(0, 360);
         hueInput.setTabIndex(0);
         colorRow.addChild(multiColorButton);
         colorRow.addChild(hueInput);
 
-        const alphaInput = new RangeInputWidget(doc, 'ag-charts-color-picker__alpha-input');
+        const alphaInput = new RangeInputWidget('ag-charts-color-picker__alpha-input');
         alphaInput.setRange(0, 1, 0.01);
         alphaInput.setTabIndex(0);
 
         // The <label> wraps the input, so pointer presses on the swatch focus the input.
-        const colorField = new LabelWidget(doc, '', 'ag-charts-color-picker__color-field');
+        const colorField = new LabelWidget('', 'ag-charts-color-picker__color-field');
         colorField.setAriaRole('presentation');
-        const colorInputLabel = new TextSpanWidget(doc, undefined, 'ag-charts-color-picker__color-label');
+        const colorInputLabel = new TextSpanWidget(undefined, 'ag-charts-color-picker__color-label');
         colorInputLabel.setAriaHidden(true);
-        const colorInput = new TextFieldWidget(doc, 'ag-charts-color-picker__color-input');
+        const colorInput = new TextFieldWidget('ag-charts-color-picker__color-input');
         colorInput.setTabIndex(0);
         colorField.addChild(colorInputLabel);
         colorField.addChild(colorInput);
@@ -117,7 +116,7 @@ export class ColorPicker extends _ModuleSupport.AnchoredPopover<ColorPickerOptio
         let cancelButton: InputButtonWidget | undefined;
         let applyButton: InputButtonWidget | undefined;
         if (opts.showActionButtons) {
-            const actionsRow = new ContainerWidget(doc, 'ag-charts-color-picker__actions');
+            const actionsRow = new ContainerWidget('ag-charts-color-picker__actions');
             actionsRow.setAriaRole('presentation');
             cancelButton = new InputButtonWidget(
                 { label: localeManager.t('annotationsCancel') },
