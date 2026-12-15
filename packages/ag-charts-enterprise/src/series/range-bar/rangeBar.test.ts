@@ -336,10 +336,11 @@ describe('RangeBarSeries', () => {
         }
     });
 
-    it.each([
-        ['the strokeWidth its theme gives a stroked bar', {}, { styled: 2, plain: 0 }],
-        ['the series strokeWidth', { strokeWidth: 5 }, { styled: 5, plain: 5 }],
-    ])('an item styler that sets only a stroke draws the bar with %s', async (_name, seriesOptions, expected) => {
+    it.each`
+        name                        | seriesOptions         | styled | plain
+        ${'the theme strokeWidth'}  | ${{}}                 | ${2}   | ${0}
+        ${'the series strokeWidth'} | ${{ strokeWidth: 5 }} | ${5}   | ${5}
+    `('an item styler that sets only a stroke draws the bar with $name', async ({ seriesOptions, styled, plain }) => {
         chart = await createEnterpriseChart({
             ...RANGE_COLUMN_OPTIONS,
             series: [
@@ -354,8 +355,7 @@ describe('RangeBarSeries', () => {
 
         const [january, february] = getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
         expect(february.stroke).toBe('red');
-        expect(february.strokeWidth).toBe(expected.styled);
-        expect(january.strokeWidth).toBe(expected.plain);
+        expect([january.strokeWidth, february.strokeWidth]).toEqual([plain, styled]);
     });
 
     it(`should render a range-bar chart with Date x values as expected`, async () => {

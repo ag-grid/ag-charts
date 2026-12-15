@@ -411,10 +411,11 @@ describe('WaterfallSeries', () => {
         }
     });
 
-    it.each([
-        ['the strokeWidth its theme gives a stroked bar', {}, { styled: 2, plain: 0 }],
-        ['the item strokeWidth', { strokeWidth: 5 }, { styled: 5, plain: 5 }],
-    ])('an item styler that sets only a stroke draws the bar with %s', async (_name, itemOptions, expected) => {
+    it.each`
+        name                       | itemOptions           | styled | plain
+        ${'the theme strokeWidth'} | ${{}}                 | ${2}   | ${0}
+        ${'the item strokeWidth'}  | ${{ strokeWidth: 5 }} | ${5}   | ${5}
+    `('an item styler that sets only a stroke draws the bar with $name', async ({ itemOptions, styled, plain }) => {
         chart = await createEnterpriseChart({
             data: [
                 { x: 'a', y: 10 },
@@ -436,10 +437,9 @@ describe('WaterfallSeries', () => {
             ],
         });
 
-        const [plain, styled] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
-        expect(styled.stroke).toBe('red');
-        expect(styled.strokeWidth).toBe(expected.styled);
-        expect(plain.strokeWidth).toBe(expected.plain);
+        const [plainNode, styledNode] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+        expect(styledNode.stroke).toBe('red');
+        expect([plainNode.strokeWidth, styledNode.strokeWidth]).toEqual([plain, styled]);
     });
 
     it(`should render a horizontal waterfall chart as expected`, async () => {
