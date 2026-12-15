@@ -10,7 +10,7 @@ export type InputWidgetType = 'number' | 'date' | 'datetime-local' | 'text';
  * keys still edit its value.
  */
 export class InputWidget extends Widget<HTMLInputElement> {
-    private tooltipLabel: string | undefined;
+    private revealsClippedValue = false;
 
     /** @param classNames - Extra class names, added after the base one. */
     constructor(type: InputWidgetType, ...classNames: string[]) {
@@ -38,6 +38,10 @@ export class InputWidget extends Widget<HTMLInputElement> {
             this.elem.defaultValue = value;
         }
         this.elem.value = value;
+        // Reading the width forces layout, so only a hovered input, the one with a visible tooltip, is measured.
+        if (this.revealsClippedValue && this.elem.matches(':hover')) {
+            this.updateClippedTitle();
+        }
     }
 
     /**
@@ -62,22 +66,18 @@ export class InputWidget extends Widget<HTMLInputElement> {
         }
     }
 
-    /**
-     * Sets the tooltip to `title`, except that a number input shows its value instead while that value is clipped.
-     */
-    setTitleRevealingClippedValue(title: string) {
-        const first = this.tooltipLabel === undefined;
-        this.tooltipLabel = title;
-        this.setTitle(title);
-        if (first && this.elem.type === 'number') {
-            const reveal = () => {
-                const clipped = this.elem.scrollWidth > this.elem.clientWidth;
-                this.setTitle(clipped && this.value !== '' ? this.value : this.tooltipLabel);
-            };
-            this.addListener('mouseenter', reveal);
-            this.addListener('input', reveal);
-            this.addListener('mouseleave', () => this.setTitle(this.tooltipLabel));
-        }
+    /** Shows the input's value as its tooltip while that value is clipped, and no tooltip otherwise. Call it once. */
+    revealClippedValue() {
+        if (this.revealsClippedValue) return;
+        this.revealsClippedValue = true;
+        this.addListener('mouseenter', () => this.updateClippedTitle());
+        this.addListener('input', () => this.updateClippedTitle());
+        this.addListener('mouseleave', () => this.setTitle(undefined));
+    }
+
+    private updateClippedTitle() {
+        const clipped = this.elem.scrollWidth > this.elem.clientWidth;
+        this.setTitle(clipped && this.value !== '' ? this.value : undefined);
     }
 
     /** Sets the `list` attribute to the id of a datalist of suggestions, or removes it when `undefined`. */

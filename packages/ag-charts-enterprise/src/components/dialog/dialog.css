@@ -174,11 +174,10 @@
     border-radius: var(--ag-charts-input-border-radius);
     border-style: solid;
     border-width: var(--ag-charts-input-border-width);
-    box-sizing: border-box;
     flex: 1 1 auto;
     font-size: inherit;
-    /* The native date input is taller than a number input; a shared minimum makes them match. */
-    min-height: var(--dialog-control-height);
+    /* The native date input is taller than a number input; a shared height makes them match. */
+    height: var(--dialog-control-height);
     min-width: 0;
     padding: 3px 4px 4px;
 }

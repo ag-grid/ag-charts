@@ -31,6 +31,7 @@ test.describe('settings dialog', () => {
             page.getByRole('tabpanel', { name: 'Line' }).getByRole('button', { name: 'Line Color' })
         ).toBeVisible();
         await expect(page.getByRole('combobox', { name: 'Line Weight' })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Line Weight' })).not.toHaveAttribute('title');
         await expect(page.getByRole('radiogroup', { name: 'Dash' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Solid' })).toHaveAttribute('aria-checked', 'true');
         await expect(page.getByRole('radio', { name: 'Long-dashed' })).toHaveAttribute('aria-checked', 'false');
@@ -200,15 +201,19 @@ test.describe('settings dialog', () => {
 
         await expect(panel).toHaveScreenshot('coordinates-tick-size.png');
 
-        // The tooltip is the label, or the whole value while it is clipped: eight digits just overflow the input.
-        await price.fill('12345678');
+        // Only a clipped number has a tooltip, the whole value: fifteen digits clearly overflow the input.
+        const long = '123456789012345';
+        await expect(date).not.toHaveAttribute('title');
+        await expect(price).not.toHaveAttribute('title');
+        await price.fill(long);
         await price.hover();
-        await expect(price).toHaveAttribute('title', '12345678');
-        await price.fill('1234567');
-        await expect(price).toHaveAttribute('title', 'Start: Y');
-        await price.fill('12345678');
+        await expect(price).toHaveAttribute('title', long);
         await page.mouse.move(0, 0);
-        await expect(price).toHaveAttribute('title', 'Start: Y');
+        await expect(price).not.toHaveAttribute('title');
+        await price.hover();
+        await expect(price).toHaveAttribute('title', long);
+        await price.fill('1');
+        await expect(price).not.toHaveAttribute('title');
     });
 
     test.describe('right-to-left', () => {
