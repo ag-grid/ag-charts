@@ -376,25 +376,29 @@ describe('MapShapeSeries', () => {
         describe('zoom levels', () => {
             type Positions = Map<number, { x: number; y: number }>;
 
-            const renderZoomed = async (zooms: number[]) => {
+            const renderZoomed = async (zooms: number[], axes: 'x' | 'y' | 'xy' = 'xy') => {
                 chart = await createEnterpriseChart({
                     data: usData,
                     topology: usTopology,
                     series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
-                    zoom: { enabled: true },
+                    zoom: { enabled: true, axes },
                 } as AgChartOptions);
                 const steps: Positions[] = [];
                 for (const zoom of zooms) {
-                    steps.push(await zoomTo(zoom));
+                    steps.push(await zoomTo(zoom, axes));
                 }
                 return steps;
             };
 
             // Each label's position as a fraction of its shape's bounds, which zooming scales alike.
-            const zoomTo = async (zoom: number): Promise<Positions> => {
+            const zoomTo = async (zoom: number, axes: 'x' | 'y' | 'xy' = 'xy'): Promise<Positions> => {
                 const half = 0.5 / zoom;
                 const ratio = { start: 0.5 - half, end: 0.5 + half };
-                await chart.setState({ ...chart.getState(), zoom: { ratioX: ratio, ratioY: ratio } });
+                const whole = { start: 0, end: 1 };
+                await chart.setState({
+                    ...chart.getState(),
+                    zoom: { ratioX: axes === 'y' ? whole : ratio, ratioY: axes === 'x' ? whole : ratio },
+                });
                 await waitForChartStability(chart);
                 const shapes = new Map(
                     getSeriesSelectionNodes<GeoGeometry<{ datumIndex: number }>>(chart, 'datumSelection').map(
@@ -487,14 +491,34 @@ describe('MapShapeSeries', () => {
                 expectSamePositions(updated, fresh);
             });
 
-            it.each([1.95, 2.1, 3])(
-                'places labels the same at zoom %s whether it is reached zooming in, zooming out or in one jump',
-                async (zoom) => {
-                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom])).at(-1)!;
+            it.each(['x', 'y'] as const)(
+                'places more labels as zooming the %s axis alone enlarges the shapes',
+                async (axes) => {
+                    const [unzoomed, zoomed] = await renderZoomed([1, 4], axes);
+                    expect(zoomed.size).toBeGreaterThan(unzoomed.size);
+                }
+            );
+
+            it('shows the labels just below a doubling that it shows at the doubling', async () => {
+                const [below] = await renderZoomed([3.9]);
+                chart.destroy();
+                const [doubled] = await renderZoomed([4]);
+                expect(new Set(below.keys())).toEqual(new Set(doubled.keys()));
+            });
+
+            it.each([
+                [1.95, 'xy'],
+                [2.1, 'xy'],
+                [3, 'xy'],
+                [3, 'x'],
+            ] as const)(
+                'places labels the same at zoom %s on %s whether it is reached zooming in, zooming out or in one jump',
+                async (zoom, axes) => {
+                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom], axes)).at(-1)!;
                     chart.destroy();
-                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom])).at(-1)!;
+                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom], axes)).at(-1)!;
                     chart.destroy();
-                    const [jumped] = await renderZoomed([zoom]);
+                    const [jumped] = await renderZoomed([zoom], axes);
                     expectSamePositions(zoomedIn, jumped);
                     expectSamePositions(zoomedOut, jumped);
                 }
