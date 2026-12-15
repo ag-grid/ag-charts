@@ -200,13 +200,14 @@ function push(entry: ResultRow, measured: Measured) {
 function record(
     rows: Map<string, ResultRow>,
     scenario: Scenario,
-    step: string | undefined,
+    step: Step | undefined,
     sample: BenchSample,
     profile?: CpuProfile
 ): [string, Measured][] {
     const endpoints = endpointsOf(scenario, sample, profile);
+    if (step?.noRow) return endpoints;
     for (const [endpoint, measured] of endpoints) {
-        const entry = row(rows, scenario.id, step == null ? { endpoint } : { step, endpoint });
+        const entry = row(rows, scenario.id, step == null ? { endpoint } : { step: step.name, endpoint });
         push(entry, measured);
         entry.renderDeltas.push(sample.renderDeltas);
         entry.chartCounts.push(sample.charts);
@@ -294,7 +295,7 @@ async function runSteps(browser: Browser, scenario: Scenario, rows: Map<string, 
             for (const step of scenario.steps ?? []) {
                 const { sample, profile } = await runStep(page, step, profiler);
                 if (i < WARMUP) continue;
-                iteration.push(record(rows, scenario, step.name, sample, profile));
+                iteration.push(record(rows, scenario, step, sample, profile));
                 samples.push(sample);
             }
             if (i >= WARMUP) recordPooled(rows, scenario, iteration, samples);

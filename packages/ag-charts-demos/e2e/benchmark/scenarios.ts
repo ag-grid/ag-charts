@@ -18,6 +18,8 @@ export interface Step {
     act: (page: Page) => Promise<void>;
     /** `act` arms the timer in-page itself (`arm('now')`), in the same task as its input. */
     armsItself?: boolean;
+    /** No row of its own (no chart updates on this path); it still runs and counts in the pooled row. */
+    noRow?: boolean;
 }
 
 export interface Scenario {
@@ -102,7 +104,8 @@ function procurementToggle(
     tab: string | undefined,
     group: string,
     [first, second]: [string, string],
-    charts: [number, number]
+    charts: [number, number],
+    secondHasNoRow = false
 ): Scenario {
     return {
         demo: 'procurement',
@@ -111,7 +114,12 @@ function procurementToggle(
         animated: true,
         prepare: tab == null ? undefined : (page) => openTab(page, tab),
         steps: [
-            { name: `to-${slug(second)}`, minCharts: charts[1], act: (page) => pickToggle(page, group, second) },
+            {
+                name: `to-${slug(second)}`,
+                minCharts: charts[1],
+                act: (page) => pickToggle(page, group, second),
+                noRow: secondHasNoRow,
+            },
             { name: `to-${slug(first)}`, minCharts: charts[0], act: (page) => pickToggle(page, group, first) },
         ],
     };
@@ -195,7 +203,8 @@ export const SCENARIOS: Scenario[] = [
         undefined,
         'View as: arrival schedule',
         ['Range bar', 'Table'],
-        [PC_CHARTS.orders, PC_CHARTS.orders - 1]
+        [PC_CHARTS.orders, PC_CHARTS.orders - 1],
+        true
     ),
     procurementToggle(
         'trend-metric',
@@ -216,7 +225,8 @@ export const SCENARIOS: Scenario[] = [
         'My spend',
         'View as: breakdown',
         ['Sunburst', 'Grouped table'],
-        [PC_CHARTS.spend, PC_CHARTS.spend - 1]
+        [PC_CHARTS.spend, PC_CHARTS.spend - 1],
+        true
     ),
     procurementToggle(
         'concentration-view',
