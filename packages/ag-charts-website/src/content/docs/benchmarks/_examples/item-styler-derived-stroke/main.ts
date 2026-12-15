@@ -1,22 +1,26 @@
 // @ag-skip-fws
 /* @ag-options-extract */
-import { AgCartesianChartOptions, AgCharts, VERSION } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgCharts, VERSION } from 'ag-charts-enterprise';
 
 import { type BenchmarkConfig, initBenchmark } from './benchmarkHarness';
 import { ChartRef, performDatumHighlight, performInitialLoad } from './benchmarkUtils';
 
 const ITEMS = 1000;
+const HEATMAP_ROWS = 25;
 
-type SeriesType = 'bar' | 'line';
+// Heatmap is the series whose item styler results are remembered, so plain results take the cached fast path.
+type SeriesType = 'bar' | 'line' | 'heatmap';
 // Each mode's item styler returns only a `stroke`, from which the theme derives a `strokeWidth`.
 type StylerMode = 'none' | 'stroke' | 'distinctStroke' | 'seriesStyler';
 
-type Datum = { x: number; category: string; y: number };
+type Datum = { x: number; category: string; y: number; column: string; row: string };
 
 const data: Datum[] = Array.from({ length: ITEMS }, (_, i) => ({
     x: i,
     category: `C${i}`,
     y: 60 + Math.sin(i / 9) * 30,
+    column: `T${Math.floor(i / HEATMAP_ROWS)}`,
+    row: `B${i % HEATMAP_ROWS}`,
 }));
 
 // Each returns a new object per item, as callers' functions do.
@@ -50,6 +54,15 @@ const options: AgCartesianChartOptions = {
 function buildOptions(seriesType: SeriesType, mode: StylerMode, container: HTMLElement): AgCartesianChartOptions {
     const itemStyler = mode === 'none' ? undefined : ITEM_STYLERS[mode];
     const withSeriesStyler = mode === 'seriesStyler';
+    if (seriesType === 'heatmap') {
+        return {
+            container,
+            animation: { enabled: false },
+            legend: { enabled: false },
+            data,
+            series: [{ type: 'heatmap', xKey: 'column', yKey: 'row', colorKey: 'y', itemStyler }],
+        };
+    }
     return {
         ...options,
         container,
@@ -98,9 +111,13 @@ async function prepare(seriesType: SeriesType, mode: StylerMode) {
 
 /** inScope */
 function getBenchmarkConfig(): BenchmarkConfig {
-    const modes: StylerMode[] = ['none', 'stroke', 'distinctStroke', 'seriesStyler'];
     const testCases: BenchmarkConfig['testCases'] = [];
-    for (const seriesType of ['bar', 'line'] as const) {
+    for (const seriesType of ['bar', 'line', 'heatmap'] as const) {
+        // Heatmap has no series styler.
+        const modes: StylerMode[] =
+            seriesType === 'heatmap'
+                ? ['none', 'stroke', 'distinctStroke']
+                : ['none', 'stroke', 'distinctStroke', 'seriesStyler'];
         const variants: BenchmarkConfig['testCases'][number]['variants'] = [];
         for (const mode of modes) {
             const params = { Styler: MODE_LABELS[mode] };
