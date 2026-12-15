@@ -2,6 +2,9 @@ import { type ModuleScope, type PlainObject, SKIP_JS_BUILTINS, isNumber, isObjec
 
 import type { PaletteType } from './coreModulesTypes';
 
+/** Where a resolved option was set explicitly; a theme default has none. */
+export type OptionSource = 'user' | 'override';
+
 export interface VertexInterface {}
 
 /** Override keys that style only the items whose `type` matches, ahead of the overrides shared by every item. */
@@ -56,6 +59,7 @@ export interface OptionsGraphInterface {
         edgeValue?: string,
         userSource?: boolean
     ): void;
+    getOptionSource(path: Array<string>): OptionSource | undefined;
     hasThemeOverride(path: Array<string>): boolean;
     hasUserOption(path: Array<string>): boolean;
     hasUserParam(name: string): boolean;
@@ -80,6 +84,10 @@ export const DEFAULTS_EDGE = 'default';
 export const OVERRIDES_EDGE = 'override';
 export const USER_OPTIONS_EDGE = 'user';
 export const USER_PARTIAL_OPTIONS_EDGE = 'userPartial';
+
+// The edges a `$clone` grafts the parts of its value that came from a theme override or default onto.
+export const CLONE_OVERRIDES_EDGE = 'cloneOverride';
+export const CLONE_DEFAULTS_EDGE = 'cloneDefault';
 
 // The edge that connects an option key, whose value is an operation, to its operation.
 export const OPERATION_EDGE = 'operation';

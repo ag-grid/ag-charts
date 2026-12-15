@@ -41,7 +41,6 @@ import {
     formatValue,
     insetItemSpan,
     isPlainObject,
-    isPlainResult,
     itemContentInset,
     itemStrokeDepth,
     joinFormatted,
@@ -54,7 +53,7 @@ import {
     withoutCasts,
     writeLabelBoxCentre,
 } from 'ag-charts-core';
-import type { PlainObject, QuadtreeNearest, RestingItemStyles, Selection, Text } from 'ag-charts-core';
+import type { QuadtreeNearest, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { PaddingOptions } from 'ag-charts-types';
 
 import { autoSizedLabelFit } from '../util/autoSizedLabelFit';
@@ -136,7 +135,6 @@ interface HeatmapStylerCasts {
 /** OPTIMIZATION: per-pass styling state, hoisted out of the per-cell path to keep styling O(cells). */
 interface HeatmapItemStyleContext {
     readonly colorScaleValid: boolean;
-    readonly baseStyle: Omit<ItemStyle, 'fill'>;
     readonly selectionEnabled: boolean;
     readonly activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined;
     /** Whether the active highlight is in a state other than none for this series. */
@@ -227,7 +225,7 @@ interface HeatmapSeriesTypes extends _ModuleSupport.CartesianSeriesTypes {
     readonly createNodeDataContext: HeatmapSeriesNodeDatumContext;
 }
 
-const NO_OVERRIDES: PlainObject = Object.freeze({});
+const HEATMAP_STYLE_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity'] as const;
 
 /** Whether `HeatmapCellBatch` paints a cell with this style as a plain `Rect` would: one string fill, no stroke and no cast. */
 function isBatchableStyle({ fill, strokeWidth, shadow, glow }: HeatmapCellStyle) {
@@ -648,11 +646,9 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
     }
 
     private createItemStyleContext(): HeatmapItemStyleContext {
-        const { stroke, strokeWidth, strokeOpacity } = this.options;
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         return {
             colorScaleValid: this.isColorScaleValid(),
-            baseStyle: { fillOpacity: 1, stroke, strokeWidth, strokeOpacity, opacity: 1 },
             selectionEnabled: this.isSelectionEnabled(),
             activeHighlight,
             highlightActive: this.isHighlightActive(activeHighlight),
@@ -928,17 +924,14 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         isHighlight: boolean,
         itemStyleContext: HeatmapItemStyleContext = this.createItemStyleContext()
     ): HeatmapCellStyle {
-        const { options } = this;
+        const { styleView, options } = this;
         const { itemStyler, colorKey } = options;
         const { missingDataFill } = options.colorScale;
-        const { colorScaleValid, baseStyle, selectionEnabled, activeHighlight } = itemStyleContext;
+        const { colorScaleValid, selectionEnabled, activeHighlight } = itemStyleContext;
 
         const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-        const highlightStyle =
-            highlightState === HighlightState.None
-                ? undefined
-                : this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = selectionEnabled ? this.getSelectionStyle(datumIndex) : undefined;
+        const selectionState = selectionEnabled ? this.getDataSelectionState(datumIndex) : undefined;
+        const candidateState = selectionEnabled ? this.getDataCandidacyState(datumIndex) : undefined;
         let fill: string;
         if (colorScaleValid && colorValue != null) {
             fill = this.colorScale.convert(colorValue);
@@ -947,33 +940,41 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         } else {
             fill = 'transparent';
         }
-        // Colour refs are resolved during theme-merge before reaching scene nodes.
-        // `baseStyle` is shared across cells — do not mutate it.
-        // OPTIMIZATION: without a highlight or selection style the merge is just the fill over `baseStyle`.
-        const style = (
-            hasStateStyle(highlightStyle) || hasStateStyle(selectionStyle)
-                ? mergeDefaults(selectionStyle, highlightStyle, { fill }, baseStyle)
-                : { ...baseStyle, fill }
-        ) as Required<NormalisedHeatmapSeriesStyle>;
+        // The data fill sits under a selection or highlight fill. The copy is the cell's own, so overrides write into it.
+        let layered = styleView.layered(highlightState, selectionState, candidateState);
+        let style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
 
-        let overrides;
         if (itemStyler != null && datumIndex != null) {
+            const stateStyle = style;
             // OPTIMIZATION: a numeric key avoids building a string per cell; highlight and node styles are distinct.
-            // `NO_OVERRIDES` stands in for `undefined`, which the cache would read as a miss and run the styler again.
-            const cached = this.cachedDatumCallback(itemStylerCacheKey(datumIndex, isHighlight), () => {
-                const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style, itemStyleContext);
-                return this.resolveItemStylerResult(this.callWithContext(itemStyler, params)) ?? NO_OVERRIDES;
-            });
-            overrides = cached === NO_OVERRIDES ? undefined : cached;
+            const item = styleView.itemOverrides(itemStyler, itemStylerCacheKey(datumIndex, isHighlight), () =>
+                this.makeItemStylerParams(datum, datumIndex, isHighlight, stateStyle, itemStyleContext)
+            );
+            if (item?.dependents != null) {
+                layered = styleView.layer(highlightState, selectionState, candidateState, item.dependents);
+                style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
+            }
+            if (item != null) return applyOverrides(style, item.overrides);
         }
 
-        return overrides ? applyOverrides(style, overrides) : style;
+        return style;
     }
 
-    /** The options wrapper marks a result of plain values, which holds nothing for the options graph to resolve. */
-    private resolveItemStylerResult(result: PlainObject | undefined): PlainObject | undefined {
-        if (result == null || isPlainResult(result)) return result;
-        return this.ctx.optionsGraphService.resolvePartial(['series', `${this.declarationOrder}`], result);
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<HeatmapCellStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: HEATMAP_STYLE_KEYS,
+            styleDefaults: { fillOpacity: 1, opacity: 1 },
+            series,
+        });
     }
 
     private makeLabelFormatterParams() {

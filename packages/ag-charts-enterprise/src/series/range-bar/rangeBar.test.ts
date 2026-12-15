@@ -336,6 +336,28 @@ describe('RangeBarSeries', () => {
         }
     });
 
+    it.each`
+        name                        | seriesOptions         | styled | plain
+        ${'the theme strokeWidth'}  | ${{}}                 | ${2}   | ${0}
+        ${'the series strokeWidth'} | ${{ strokeWidth: 5 }} | ${5}   | ${5}
+    `('an item styler that sets only a stroke draws the bar with $name', async ({ seriesOptions, styled, plain }) => {
+        chart = await createEnterpriseChart({
+            ...RANGE_COLUMN_OPTIONS,
+            series: [
+                {
+                    ...RANGE_COLUMN_SERIES,
+                    ...seriesOptions,
+                    itemStyler: ({ datum }: { datum: { date: string } }) =>
+                        datum.date === 'Feb' ? { stroke: 'red' } : {},
+                },
+            ],
+        });
+
+        const [january, february] = getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
+        expect(february.stroke).toBe('red');
+        expect([january.strokeWidth, february.strokeWidth]).toEqual([plain, styled]);
+    });
+
     it(`should render a range-bar chart with Date x values as expected`, async () => {
         const options: AgChartOptions = { ...RANGE_COLUMN_OPTIONS, data: CONTINUOUS_DATE_DATA };
 
