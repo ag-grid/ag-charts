@@ -218,8 +218,11 @@ function zoomLevelSearchZoom(level: number, step: number) {
  * at `min(s, reached)`.
  */
 function sharedZoomLevelSteps(fromX: number, fromY: number, toX: number, toY: number) {
-    const shared = (from: number, to: number) => (from === to ? Infinity : Math.min(from, to) + 1);
-    return Math.min(shared(fromX, toX), shared(fromY, toY));
+    return Math.min(sharedAxisSteps(fromX, toX), sharedAxisSteps(fromY, toY));
+}
+
+function sharedAxisSteps(from: number, to: number) {
+    return from === to ? Infinity : Math.min(from, to) + 1;
 }
 
 /** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
