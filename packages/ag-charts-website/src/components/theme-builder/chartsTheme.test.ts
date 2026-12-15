@@ -11,6 +11,8 @@ import {
     chartsParamType,
     getPalette,
     getStackParams,
+    isPatternFill,
+    toPatternFills,
     toStackParamValue,
 } from './chartsTheme';
 
@@ -135,14 +137,16 @@ describe('AG Charts param translation', () => {
             }
         });
 
-        it('reads every fill of each plain-colour stock palette', () => {
-            // The editor only seeds from plain-colour palettes; `getPalette` drops pattern fills.
-            const plainColourThemes = STOCK_THEMES.filter(([, createTheme]) =>
-                createTheme().palette.fills.every((fill) => typeof fill === 'string')
+        it('reads every fill of each plain-colour or patterned stock palette', () => {
+            // A pattern is read as the colour behind it; only gradients and images are dropped.
+            const editableThemes = STOCK_THEMES.filter(([, createTheme]) =>
+                createTheme().palette.fills.every((fill) => typeof fill === 'string' || isPatternFill(fill))
             );
-            expect(plainColourThemes.map(([themeName]) => themeName)).toContain('ag-default');
+            expect(editableThemes.map(([themeName]) => themeName)).toEqual(
+                expect.arrayContaining(['ag-default', 'ag-opal', 'ag-opal-dark'])
+            );
 
-            for (const [themeName, createTheme] of plainColourThemes) {
+            for (const [themeName, createTheme] of editableThemes) {
                 const palette = getPalette(themeName);
                 // Fills and strokes are index-paired, which the palette editor
                 // relies on to keep a series' two colours together.
@@ -183,3 +187,32 @@ const collectOperations = (value: unknown, into: Set<string>) => {
         collectOperations(member, into);
     }
 };
+
+describe('pattern fills', () => {
+    it.each(['ag-opal', 'ag-opal-dark'] as const)('reads the colours behind the %s patterns', (themeName) => {
+        const { fills, strokes } = _Theme.themes[themeName]!().palette;
+        const palette = getPalette(themeName);
+        expect(palette.fills).toEqual(fills.map((fill) => (isPatternFill(fill) ? fill.backgroundFill : fill)));
+        expect(palette.strokes).toEqual(strokes);
+    });
+
+    it.each(['ag-opal', 'ag-opal-dark'] as const)(
+        'redraws the %s patterns exactly from its own colours',
+        (themeName) => {
+            const { fills, strokes } = getPalette(themeName);
+            expect(toPatternFills(fills, strokes)).toEqual(_Theme.themes[themeName]!().palette.fills);
+        }
+    );
+
+    it('draws each pattern in its stroke over a tint of its fill, cycling the patterns', () => {
+        const fills = Array.from({ length: 12 }, (_, index) => `#0000${index.toString(16).padStart(2, '0')}`);
+        const strokes = fills.map((fill) => fill.replace('#0000', '#ff00'));
+        const patterns = toPatternFills(fills, strokes);
+
+        expect(patterns[0]).toMatchObject({ type: 'pattern', fill: strokes[0], stroke: strokes[0] });
+        expect(patterns[0].backgroundFill).toBe(fills[0]);
+        const stockPatternCount = _Theme.themes['ag-opal']!().palette.fills.filter(isPatternFill).length;
+        expect(patterns[stockPatternCount].pattern).toBe(patterns[0].pattern);
+        expect(patterns[stockPatternCount].backgroundFill).toBe(fills[stockPatternCount]);
+    });
+});

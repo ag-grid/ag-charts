@@ -1,8 +1,8 @@
 import {
+    type AgFormatterParams,
     type AgTimeInterval,
     type AgTimeIntervalUnit,
     type DateFormatterStyle,
-    type FormatterParams,
     _ModuleSupport,
 } from 'ag-charts-community';
 import {
@@ -135,7 +135,7 @@ export class OrdinalTimeAxis extends _ModuleSupport.DiscreteTimeAxis<
         _fractionDigits: number | undefined,
         timeInterval: AgTimeInterval | AgTimeIntervalUnit | undefined,
         style: DateFormatterStyle
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         if (typeof value === 'number') value = new Date(value);
 
         if (timeInterval == null) {

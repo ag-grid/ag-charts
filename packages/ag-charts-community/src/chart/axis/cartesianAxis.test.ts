@@ -2295,7 +2295,7 @@ describe('CartesianAxis', () => {
             });
 
             it.each<[string, AgCategoryAxisOptions['label']]>([
-                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey' }) }],
+                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey', padding: 0 }) }],
                 [
                     'with a taller rich-text segment',
                     { formatter: ({ value }) => [{ text: String(value) }, { text: '.', fontSize: 36 }] },
