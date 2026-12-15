@@ -1,5 +1,9 @@
 import type { BorderOptions, FillOptions, Padding } from '../series/cartesian/commonOptions';
-import type { AgAxisContinuousIntervalOptions, AgAxisLabelFormatterParams } from './axisOptions';
+import type {
+    AgAxisContinuousIntervalOptions,
+    AgAxisLabelFormatterParams,
+    AgTickLabelCollisionOptions,
+} from './axisOptions';
 import type { Formatter } from './callbackOptions';
 import type { AgChartLegendPosition } from './legendOptions';
 import type { AgCssColorOrRef } from './themeParamsOptions';
@@ -18,8 +22,14 @@ export interface AgGradientLegendLabelOptions<TContext = ContextDefault> {
     fontFamily?: FontFamilyFull;
     /** The colour to use for the labels. A colour string, or a theme-colour reference object. */
     color?: AgCssColorOrRef;
-    /** Minimum gap in pixels between the axis labels before being removed to avoid collisions. */
+    /**
+     * Minimum gap in pixels between the axis labels before being removed to avoid collisions.
+     *
+     * @deprecated v15.1.0 Use `collision.threshold` instead.
+     */
     minSpacing?: PixelSize;
+    /** Configuration controlling when neighbouring scale labels collide, and whether colliding labels are removed. */
+    collision?: AgTickLabelCollisionOptions;
     /** Format string used when rendering labels. */
     format?: string;
     /** Function used to render scale labels. If `value` is a number, `fractionDigits` will also be provided, which indicates the number of fractional digits used in the step between intervals; for example, an interval step of `0.0005` would have `fractionDigits` set to `4`. */

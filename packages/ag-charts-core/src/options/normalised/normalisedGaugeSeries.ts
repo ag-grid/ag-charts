@@ -31,6 +31,7 @@ import type {
 
 import type { RequireOptional } from '../../types/global';
 import type { Normalised } from './normalise';
+import type { NormalisedTickLabelCollisionOptions } from './normalisedAxisOptions';
 import type { FillStrokeMorph, NormalisedLineDash } from './normalisedCommonOptions';
 import type {
     NormalisedChartLabelPlacementStyleOptions,
@@ -63,8 +64,8 @@ export type NormalisedRadialGaugeScaleIntervalOptions = AgRadialGaugeScaleInterv
 
 export type NormalisedRadialGaugeScaleLabelOptions = Normalised<
     AgRadialGaugeScaleLabel,
-    'enabled' | 'fontSize' | 'fontFamily' | 'spacing' | 'avoidCollisions',
-    { color?: CssColor }
+    'enabled' | 'fontSize' | 'fontFamily' | 'spacing' | 'collision',
+    { color?: CssColor; collision: NormalisedTickLabelCollisionOptions }
 >;
 
 export type NormalisedRadialGaugeScaleOptions = Normalised<
@@ -167,8 +168,8 @@ export type NormalisedRadialGaugeSeriesOwnOptions = Normalised<
 
 export type NormalisedLinearGaugeScaleLabelOptions = Normalised<
     AgLinearGaugeScaleLabel,
-    'enabled' | 'spacing' | 'avoidCollisions',
-    { color?: CssColor }
+    'enabled' | 'spacing' | 'collision',
+    { color?: CssColor; collision: NormalisedTickLabelCollisionOptions }
 >;
 
 export type NormalisedLinearGaugeScaleOptions = Normalised<
