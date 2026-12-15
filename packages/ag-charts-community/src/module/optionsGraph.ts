@@ -64,7 +64,9 @@ const debug = Debug.create('opts', 'options-graph');
 const VALUE_SOURCE_EDGES = new Set<unknown>([
     PATH_EDGE,
     DEFAULTS_EDGE,
+    CLONE_DEFAULTS_EDGE,
     OVERRIDES_EDGE,
+    CLONE_OVERRIDES_EDGE,
     USER_OPTIONS_EDGE,
     USER_PARTIAL_OPTIONS_EDGE,
     OPERATION_VALUE_EDGE,
@@ -1723,7 +1725,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const cached = cacheKey == null ? undefined : this.cachedPartials.read(cacheKey);
         const derivation = resolveOptions?.derivation;
         if (cached) {
-            if (derivation != null) derivation.derives ||= cached.derives === true;
+            if (derivation != null && cached.derives) derivation.derives = true;
             return cached.value as Resolved<Partial<T>> | undefined;
         }
 
@@ -1731,7 +1733,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const sources = Object.keys(partialOptions);
         const resolved = this.resolvePartialUncached(path, partialOptions, resolveOptions);
         const derives = derivation != null && this.dependsOnAny(path, derivation.keys, sources);
-        if (derivation != null) derivation.derives ||= derives;
+        if (derivation != null && derives) derivation.derives = true;
         if (cacheKey != null) {
             this.cachedPartials.write(cacheKey, resolved, derives);
         }
