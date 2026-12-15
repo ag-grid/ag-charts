@@ -5,7 +5,7 @@ import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './s
 import { StyleView, type StyleViewSource } from './series/styleView';
 
 /** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
-export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge'>;
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge' | 'inherits'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
