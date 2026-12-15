@@ -1544,11 +1544,11 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const userOptionsEnabled = this.findNeighbourValue(autoEnableValueVertex, USER_OPTIONS_EDGE) as
             PlainObject | undefined;
 
-        // If `enabled` has been explicitly set in the user options then ignore the auto-enable value of userPartial.
-        const hasUserOptionEnabled = pathVertex && this.findNeighbour(pathVertex, USER_OPTIONS_EDGE) != null;
-        const userPartialOptionsEnabled = hasUserOptionEnabled
-            ? undefined
-            : (this.findNeighbourValue(autoEnableValueVertex, USER_PARTIAL_OPTIONS_EDGE) as PlainObject | undefined);
+        // An explicit user `enabled` wins, including one a `$clone` grafted beside the source's other values.
+        if (pathVertex && this.findNeighbour(pathVertex, USER_OPTIONS_EDGE) != null) return;
+
+        const userPartialOptionsEnabled = this.findNeighbourValue(autoEnableValueVertex, USER_PARTIAL_OPTIONS_EDGE) as
+            PlainObject | undefined;
 
         // An explicit `enabled: false` from a user-partial must override auto-enable.
         if (userPartialOptionsEnabled?.enabled === false) return;

@@ -2575,6 +2575,15 @@ describe('OptionsGraph', () => {
                 expect(label.border).toEqual({ enabled: true });
             });
 
+            it('should keep a user disable of the source container over a cloned theme override', () => {
+                const { label } = resolveAxisLabel(
+                    { title: { border: { enabled: false } } },
+                    { line: { title: { border: { stroke: 'red' } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+
             it('should not let a theme override of the target enable the target container', () => {
                 const { label } = resolveAxisLabel(
                     {},
