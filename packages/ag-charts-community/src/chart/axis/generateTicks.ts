@@ -23,6 +23,7 @@ import {
     getTickTimeInterval,
     intervalMilliseconds,
     isArray,
+    labelTextBreaksLines,
     lowestGranularityForInterval,
     normalizeAngle360,
     normalizeAngle360FromDegrees,
@@ -845,7 +846,7 @@ const tickLineCache = new WeakMap<
 /** A multi-line label's lines, measured once per tick, label style and alignment. */
 function tickLabelLines(tick: TickDatum, label: ChartAxisLabel, textAlign: ResolvedTextAlign) {
     const { tickLabel } = tick;
-    if (tickLabel == null || !toPlainText(tickLabel).includes('\n')) return;
+    if (tickLabel == null || !labelTextBreaksLines(tickLabel)) return;
     const cached = tickLineCache.get(tick);
     if (cached?.label === label && cached.textAlign === textAlign) return cached.lines;
     const out: number[] = [];

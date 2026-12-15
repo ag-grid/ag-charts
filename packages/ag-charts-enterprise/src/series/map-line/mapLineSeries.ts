@@ -7,6 +7,7 @@ import type {
     Feature,
     FeatureCollection,
     Geometry,
+    LabelLineLayout,
     Node,
     PlacedLabel,
     ZIndex,
@@ -120,6 +121,9 @@ export class MapLineSeries
     override get hasData() {
         return super.hasData && this.topology != null;
     }
+
+    // The lines of an unboxed label in its resolved style; a boxed one collides by its box.
+    private labelLineLayout: LabelLineLayout | undefined;
 
     private readonly colorScale = new ColorScale();
     private readonly sizeScale = new LinearScale();
@@ -415,6 +419,7 @@ export class MapLineSeries
             false,
             undefined
         );
+        this.labelLineLayout = labelHasBox(labelStyle) ? undefined : { font: labelStyle, align: 'center' };
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
 
@@ -721,7 +726,8 @@ export class MapLineSeries
     override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
         const defaults = resolveSeriesLabelDefaults(label.collision);
-        return labelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
+        const lineLayout = this.labelLineLayout;
+        return lineLayout == null ? defaults : { ...defaults, lineLayout };
     }
 
     override pickNodeClosestDatum({ x, y }: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

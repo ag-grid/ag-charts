@@ -51,6 +51,7 @@ import type {
     BBox,
     InsideMarkerFit,
     InsideMarkerPolicyScratch,
+    LabelLineLayout,
     LabelMarkers,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
@@ -169,6 +170,9 @@ export class MapMarkerSeries
         const hasLatLon = latitudeKey != null && longitudeKey != null;
         return super.hasData && (this.topology != null || hasLatLon);
     }
+
+    // The lines of an unboxed label in its resolved style; a boxed one collides by its box.
+    private labelLineLayout: LabelLineLayout | undefined;
 
     private readonly colorScale = new ColorScale();
     private readonly sizeScale = new LinearScale();
@@ -705,6 +709,7 @@ export class MapMarkerSeries
             false,
             undefined
         );
+        this.labelLineLayout = labelHasBox(labelStyle) ? undefined : { font: labelStyle, align: 'center' };
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
         this.resolveLabelInsideMarkerFit(labelStyle);
@@ -1196,7 +1201,8 @@ export class MapMarkerSeries
     override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
         const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
-        return labelHasBox(label) ? defaults : { ...defaults, lineLayout: { font: label, align: 'center' } };
+        const lineLayout = this.labelLineLayout;
+        return lineLayout == null ? defaults : { ...defaults, lineLayout };
     }
 
     override pickNodeClosestDatum(p: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

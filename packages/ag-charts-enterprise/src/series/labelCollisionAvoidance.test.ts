@@ -90,6 +90,21 @@ describe('label collision avoidance', () => {
         return visibleLabelCount();
     };
 
+    /** A multi-line label whose `itemStyler` draws a box hides as many labels as one boxed by its options. */
+    const expectStyledBoxCollision = async (render: (label: object) => AgChartOptions, seriesIndex: number) => {
+        const formatter = ({ value }: { value: unknown }) => `${String(value)}\nand a much longer second line`;
+        const count = async (box: object) => {
+            chart?.destroy();
+            chart = await createEnterpriseChart(
+                render({ formatter, fontSize: 12, fontWeight: 'normal', collision: { alwaysShow: false }, ...box })
+            );
+            return visibleLabelCount(seriesIndex);
+        };
+        const boxed = await count({ fill: 'red' });
+        expect(await count({})).toBeGreaterThan(boxed);
+        expect(await count({ itemStyler: () => ({ fill: 'red' }) })).toBe(boxed);
+    };
+
     // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
     // real collisions.
     describe('map-marker', () => {
@@ -114,6 +129,10 @@ describe('label collision avoidance', () => {
                     label: { enabled: true, placement: ['top', 'right', 'left', 'bottom'], ...config },
                 },
             ],
+        });
+
+        it('collides multi-line labels by the box their styler draws', async () => {
+            await expectStyledBoxCollision(markerOptions, MAP_MARKER_SERIES);
         });
 
         it('reposition overlapping labels around the candidate list (alwaysShow: false)', async () => {
@@ -214,6 +233,10 @@ describe('label collision avoidance', () => {
                     label: { enabled: true, fontSize: 24, fontWeight: 'bold', ...config },
                 },
             ],
+        });
+
+        it('collides multi-line labels by the box their styler draws', async () => {
+            await expectStyledBoxCollision(lineOptions, 0);
         });
 
         it('drops overlapping route labels (alwaysShow: false)', async () => {
