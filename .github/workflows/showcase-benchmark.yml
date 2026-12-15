@@ -34,15 +34,17 @@ jobs:
     benchmark:
         name: ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
         runs-on: ubuntu-24.04
-        timeout-minutes: ${{ matrix.demo == 'procurement' && 120 || 60 }}
+        timeout-minutes: ${{ matrix.demo == 'procurement' && 120 || matrix.demo == 'web-analytics' && 75 || 45 }}
         strategy:
             fail-fast: false
+            max-parallel: 8
             matrix:
-                demo: [trading-terminal]
+                demo: [trading-terminal, web-analytics, procurement]
                 mode: [aa]
-                repeat: [1]
+                repeat: [2, 3, 4, 5, 6]
                 include:
-                    - { demo: trading-terminal, mode: inject-1ms, repeat: 1 }
+                    - { demo: trading-terminal, mode: inject-1ms, repeat: 2 }
+                    - { demo: trading-terminal, mode: inject-1ms, repeat: 3 }
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
