@@ -492,13 +492,15 @@ describe('MapShapeSeries', () => {
                 expectSamePositions(updated, fresh);
             });
 
-            it.each(['x', 'y'] as const)(
-                'places more labels as zooming the %s axis alone enlarges the shapes',
-                async (axes) => {
-                    const [unzoomed, zoomed] = await renderZoomed([1, 4], axes);
-                    expect(zoomed.size).toBeGreaterThan(unzoomed.size);
-                }
-            );
+            it.each<['x' | 'y', string[]]>([
+                ['x', ['New Hampshire', 'Vermont', 'West Virginia']],
+                ['y', ['Maryland', 'Massachusetts', 'West Virginia']],
+            ])('places labels as zooming the %s axis alone enlarges the shapes', async (axes, gained) => {
+                const names = (positions: Positions) => [...positions.keys()].map((index) => usData[index].name);
+                const [unzoomed, zoomed] = await renderZoomed([1, 4], axes);
+                expect(names(unzoomed).filter((name) => gained.includes(name))).toEqual([]);
+                expect(names(zoomed)).toEqual(expect.arrayContaining(gained));
+            });
 
             it('places labels the same after the zoom moves between axes within a level as a chart opened there', async () => {
                 const [, moved] = await renderZoomed([
