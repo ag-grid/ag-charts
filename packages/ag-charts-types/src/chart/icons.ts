@@ -1,4 +1,4 @@
-import type { CssColor, FontWeight } from './types';
+import type { CssColor, FontFamilyFull, FontWeight } from './types';
 
 export type AgIcon = AgIconName | AgImageIcon | AgFontIcon;
 
@@ -22,8 +22,8 @@ export interface AgFontIcon {
     type: 'font';
     /** The character, ligature or emoji to draw. */
     content: string;
-    /** The font family. The font must already be loaded on the page. */
-    family?: string;
+    /** The font family. A single family name, or an array of names used as fallbacks. */
+    family?: FontFamilyFull;
     /** The font weight. */
     weight?: FontWeight;
     /** The colour of the icon. If not set, the icon takes the surrounding text colour. */

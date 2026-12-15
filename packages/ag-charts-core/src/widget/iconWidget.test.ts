@@ -55,6 +55,15 @@ describe('IconWidget', () => {
         expect({ fontFamily, fontWeight, color }).toEqual({ fontFamily: 'Phosphor', fontWeight: '700', color: 'red' });
     });
 
+    it('fromIcon lists a font icon family with fallbacks as a CSS font list', () => {
+        const elem = IconWidget.fromIcon({
+            type: 'font',
+            content: 'A',
+            family: [{ googleFont: 'Roboto' }, 'serif'],
+        }).getElement();
+        expect(elem.style.fontFamily).toBe('Roboto, serif');
+    });
+
     it('can be exposed to assistive technology', () => {
         const icon = IconWidget.fromName('chevron-right');
         icon.setAriaHidden(undefined);

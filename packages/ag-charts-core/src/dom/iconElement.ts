@@ -1,5 +1,6 @@
 import type { AgFontIcon, AgIcon, AgImageIcon } from 'ag-charts-types';
 
+import { toCssFontFamily } from '../types/icons';
 import { setAttribute } from './attributeUtil';
 import { createElement } from './domElements';
 import { getIconClassNames } from './domUtil';
@@ -34,7 +35,7 @@ function buildIconElement(icon: AgIcon): HTMLSpanElement | HTMLImageElement {
 function createFontIconElement({ content, family, weight, color }: AgFontIcon): HTMLSpanElement {
     const span = createElement('span', 'ag-charts-icon-font');
     span.textContent = content;
-    if (family != null) span.style.fontFamily = family;
+    if (family != null) span.style.fontFamily = toCssFontFamily(family);
     if (weight != null) span.style.fontWeight = String(weight);
     if (color != null) span.style.color = color;
     return span;

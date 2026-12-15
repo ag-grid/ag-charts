@@ -56,6 +56,7 @@ import {
     colorOrRef,
     colorUnion,
     fillOptionsDef,
+    fontFamilyFull,
     fontOptionsDef,
     fontWeight,
     highlightOptionsDef,
@@ -341,7 +342,7 @@ const iconValidator = or(
     optionsDefs<AgFontIcon>({
         type: required(union('font')),
         content: required(string),
-        family: string,
+        family: fontFamilyFull,
         weight: fontWeight,
         color,
     })
