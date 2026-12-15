@@ -2822,6 +2822,26 @@ describe('BarSeries', () => {
                 await compare();
             });
         });
+        describe('item-styler-stroke-strokeWidth-defaults', () => {
+            beforeEach(async () => {
+                const february =
+                    (style: object) =>
+                    ({ xValue }: { xValue: string }) =>
+                        xValue === 'February' ? style : {};
+                chart = await createChart({
+                    data,
+                    series: [
+                        // The February bar takes the theme `strokeWidth: 2` a stroke gives; the others stay unstroked.
+                        { type: 'bar', xKey: 'month', yKey: 'sales', itemStyler: february({ stroke: 'lime' }) },
+                        // The February bar takes the theme stroke under its own strokeWidth.
+                        { type: 'bar', xKey: 'month', yKey: 'expenses', itemStyler: february({ strokeWidth: 4 }) },
+                    ],
+                });
+            });
+            test('snapshot', async () => {
+                await compare();
+            });
+        });
         test('calls the styler again on a data update', async () => {
             const RED = [255, 0, 0, 255];
             const BLUE = [0, 0, 255, 255];
@@ -2838,37 +2858,27 @@ describe('BarSeries', () => {
             expect(countChartPixels(chart, RED)).toBe(0);
             expect(countChartPixels(chart, BLUE)).toBeGreaterThan(0);
         });
-        test.each([
-            ['the strokeWidth its theme gives a stroked bar', {}, { styled: 2, plain: 0 }],
-            ['the series strokeWidth', { strokeWidth: 5 }, { styled: 5, plain: 5 }],
-            [
-                'the strokeWidth its series styler gives',
-                { styler: () => ({ strokeWidth: 3 }) },
-                { styled: 3, plain: 3 },
-            ],
-            [
-                'the strokeWidth its theme gives a stroked bar under a series styler that sets only a fill',
-                { styler: () => ({ fill: 'blue' }) },
-                { styled: 2, plain: 0 },
-            ],
-        ])('an item styler that sets only a stroke draws the bar with %s', async (_name, seriesOptions, expected) => {
+        const febStroke = ({ xValue }: { xValue: string }) => (xValue === 'February' ? { stroke: 'red' } : {});
+        const strokeWidths = async (seriesOptions: object) => {
             chart = await createChart({
                 data,
-                series: [
-                    {
-                        type: 'bar',
-                        xKey: 'month',
-                        yKey: 'sales',
-                        ...seriesOptions,
-                        itemStyler: ({ xValue }) => (xValue === 'February' ? { stroke: 'red' } : {}),
-                    },
-                ],
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', ...seriesOptions, itemStyler: febStroke }],
             });
-
             const [january, february] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
             expect(february.stroke).toBe('red');
-            expect(february.strokeWidth).toBe(expected.styled);
-            expect(january.strokeWidth).toBe(expected.plain);
+            return [january.strokeWidth, february.strokeWidth];
+        };
+        test('a stroke-only item styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({})).toEqual([0, 2]);
+        });
+        test('a stroke-only item styler keeps the series strokeWidth', async () => {
+            expect(await strokeWidths({ strokeWidth: 5 })).toEqual([5, 5]);
+        });
+        test('a stroke-only item styler keeps the strokeWidth the series styler gives', async () => {
+            expect(await strokeWidths({ styler: () => ({ strokeWidth: 3 }) })).toEqual([3, 3]);
+        });
+        test('a stroke-only item styler under a fill-only series styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({ styler: () => ({ fill: 'blue' }) })).toEqual([0, 2]);
         });
         test('every bar with its own stroke from an item styler takes the strokeWidth its theme gives', async () => {
             const strokes: Record<string, string> = { January: 'red', February: 'green', March: 'blue' };
