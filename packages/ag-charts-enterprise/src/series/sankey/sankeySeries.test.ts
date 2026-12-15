@@ -1330,8 +1330,14 @@ describe('SankeySeries', () => {
                 ],
             }) as AgChartOptions;
 
-        const highlightNode = async (index: number) => {
-            deproxy(chart).ctx.highlightManager.updateHighlight(chart.id, getFlowNodeData(chart)[index]);
+        const hoverNode = async (index: number) => {
+            const { midPoint } = getFlowNodeData<{ midPoint: { x: number; y: number } }>(chart)[index];
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                getSeriesAt(chart).contentGroup,
+                midPoint.x,
+                midPoint.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
             await waitForChartStability(chart);
         };
 
@@ -1342,17 +1348,17 @@ describe('SankeySeries', () => {
             const before = nodeFills();
             expect(new Set(before).size).toBe(3);
 
-            await highlightNode(0);
+            await hoverNode(0);
             expect(nodeFills()).toEqual(before);
         });
 
         it('a changed highlight fill shows on the next highlight', async () => {
             chart = await createEnterpriseChart(highlightOptions('lime'));
-            await highlightNode(0);
+            await hoverNode(0);
             expect(getFlowHighlightNode(chart)?.fill).toBe('lime');
 
             await chart.update(highlightOptions('orange'));
-            await highlightNode(0);
+            await hoverNode(0);
             expect(getFlowHighlightNode(chart)?.fill).toBe('orange');
         });
     });
