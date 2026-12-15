@@ -1,13 +1,18 @@
 import { LRUCache, type PlainObject, isPlainObject } from 'ag-charts-core';
 
-import type { OptionsGraphAccessorResolvePartialOptions } from './optionsGraph';
-
 // Sized for the handful of distinct styles a styler yields; one returning a distinct style per datum evicts
 // rather than growing without bound.
 const PARTIAL_CACHE_MAX = 512;
 
 // Depth cap doubles as the cycle guard: a self-referential payload bails out as uncacheable.
 const CACHE_KEY_MAX_DEPTH = 6;
+
+interface PartialCacheKeyOptions {
+    permissivePath?: boolean;
+    pick?: boolean;
+    proxyPaths?: Record<string, Array<string>>;
+    derivation?: { readonly keys: ReadonlyArray<string> };
+}
 
 interface PartialCacheEntry {
     value: PlainObject | undefined;
@@ -44,11 +49,7 @@ export class OptionsPartialCache {
      * A key identifying the request, or `undefined` when it must not be cached: `proxyPaths` rewrites the caller's
      * own object rather than only reading it.
      */
-    keyFor(
-        path: Array<string>,
-        partialOptions: PlainObject,
-        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
-    ) {
+    keyFor(path: Array<string>, partialOptions: PlainObject, resolveOptions?: PartialCacheKeyOptions) {
         if (resolveOptions?.proxyPaths != null) return;
 
         const key: Array<string> = [
