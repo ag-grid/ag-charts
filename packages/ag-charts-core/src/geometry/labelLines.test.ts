@@ -37,6 +37,10 @@ describe('writeLabelLineExtents', () => {
         expect(extents('abcdef\nab', align)).toEqual({ count: 2, out: expected });
     });
 
+    it('measures each line trimmed, as it is drawn', () => {
+        expect(extents('  abcdef  \n   ab', 'left')).toEqual(extents('abcdef\nab', 'left'));
+    });
+
     it('measures each line of rich text', () => {
         const { count, out } = extents([{ text: 'abcd\nab' }]);
         expect(count).toBe(2);

@@ -54,7 +54,8 @@ function writeTextLines(out: number[], text: string, font: FontOptions, align: L
     const lineHeight = drawnLineHeight(font);
     let blockWidth = 0;
     for (const line of lines) {
-        const width = measurer.textWidth(line);
+        // Plain text draws each line trimmed (`Text.toLines`).
+        const width = measurer.textWidth(line.trim());
         out.push(0, 0, width / 2, lineHeight / 2);
         blockWidth = Math.max(blockWidth, width);
     }
