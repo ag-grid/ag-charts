@@ -481,16 +481,6 @@ export function isEmptyWrap(wrapped: NormalisedTextOrSegments) {
     return isArray(wrapped) ? wrapped.length === 0 : wrapped === '';
 }
 
-/** Whether labels are fitted to the room and caps at each rotation, rather than drawn as formatted. */
-export function labelFitsRoom(label: {
-    maxWidth?: number;
-    maxHeight?: number;
-    minimumFontSize?: number;
-    truncate?: boolean;
-}) {
-    return isLabelFitEnabled(label) || label.truncate === true;
-}
-
 /** A cheap check, before fitting, for a label whose padded box at `rotation` degrees may not fit across the room. */
 function roomExceeded(label: ChartAxisLabel, isVertical: boolean | undefined, room: number, rotation: number) {
     const { left, right, top, bottom } = expandLabelBoxExtent(label);

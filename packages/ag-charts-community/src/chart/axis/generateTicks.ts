@@ -55,7 +55,6 @@ import {
     getTimeIntervalTicks,
     isLabelFitEnabled,
     keptChars,
-    labelFitsRoom,
     ticksEqual,
     ticksSpacing,
     timeIntervalMaxLabelSize,
@@ -75,8 +74,7 @@ interface RotationFit {
     overlapCount?: number;
 }
 
-function rotationFit(tickData: TickData, fitsRoom: boolean): RotationFit {
-    if (!fitsRoom) return { tickData, droppedChars: 0 };
+function rotationFit(tickData: TickData): RotationFit {
     // A rotation that hides every label is no fit; the labels are thinned instead.
     if (fitHidesEveryLabel(tickData.ticks)) {
         return { tickData, droppedChars: Infinity, overlaps: true, overlapCount: Infinity };
@@ -123,8 +121,6 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     );
 
     const initialRotation = configuredRotation + defaultRotation;
-    // Labels are fitted again at each later rotation, so collisions are checked as they will be drawn.
-    const fitsRoom = labelFitsRoom(label);
     const lastRotationIndex = rotations.length - 1;
     // Fit index `rotations.length` is the last rotation with labels truncated to clear their neighbours.
     const alwaysShow = !label.enabled || label.collision.alwaysShow;
@@ -299,14 +295,14 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
                     return fit;
                 }
                 tickData = { ...candidate, ticks: keepWithinChart(cleared, rotationIndex) };
-            } else if (fitsRoom) {
+            } else {
                 const ticks =
                     rotationIndex === 0
                         ? candidate.ticks
                         : fitTicksAtRotation(options, candidate.ticks, rotations[rotationIndex]);
                 tickData = { ...candidate, ticks: keepWithinChart(ticks, rotationIndex) };
             }
-            fit = rotationFit(tickData, fitsRoom);
+            fit = rotationFit(tickData);
             cache.set(candidate, fit);
         }
         return fit;
@@ -402,8 +398,21 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         truncatesToClear
     );
 
-    tickData = fitAt(thinnedTickData ?? tickData, rotationIndex).tickData;
-    if (labelStride > 1) tickData = { ...tickData, ticks: showEveryNthLabel(tickData.ticks, labelStride) };
+    const chosen = thinnedTickData ?? tickData;
+    tickData = fitAt(chosen, rotationIndex).tickData;
+    if (labelStride > 1) {
+        const strided = { ...tickData, ticks: showEveryNthLabel(tickData.ticks, labelStride) };
+        // Fitted again once thinned, so a label at the chart's edge can move into room a thinned neighbour left.
+        const refitted =
+            rotationIndex <= lastRotationIndex
+                ? fitAt({ ...chosen, ticks: showEveryNthLabel(chosen.ticks, labelStride) }, rotationIndex).tickData
+                : undefined;
+        const spacing = Math.min(0, spacingAt(labelFrame(rotationIndex).rotation));
+        tickData =
+            refitted != null && countLabelOverlaps(refitted.ticks, rotationIndex, 1, spacing) === 0
+                ? refitted
+                : strided;
+    }
     const autoRotation = autoRotations[rotationOf(rotationIndex)];
 
     const textAlign = alignAt(autoRotation);

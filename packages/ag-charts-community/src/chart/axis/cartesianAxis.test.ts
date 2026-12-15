@@ -1154,6 +1154,47 @@ describe('CartesianAxis', () => {
                 expect(Transformable.toCanvas(node).width).toBeLessThanOrEqual(getAxisSizeLimit(chart, 'left'));
             }
         });
+
+        it('tries the next rotation for labels hidden when truncate is false', async () => {
+            const categories = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
+            chart = await createChart({
+                data: categories.map((category, i) => ({ category, value: i + 1 })),
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+                axes: {
+                    x: {
+                        type: 'category',
+                        position: 'bottom',
+                        thickness: 40,
+                        label: { rotation: [90, 0], truncate: false },
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes.map(getLabelText)).toEqual(categories);
+            for (const node of nodes) expect(Math.cos(node.datum.rotation)).toBeCloseTo(1);
+        });
+    });
+
+    describe('thinned fixed interval', () => {
+        it.each([false, true])('keeps the last label whole at the chart edge when truncate is %s', async (truncate) => {
+            chart = await createChart({
+                data: Array.from({ length: 32 }, (_, i) => ({ category: `${i}`, value: (10 + ((i * 37) % 50)) * 10 })),
+                series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
+                axes: {
+                    x: {
+                        type: 'number',
+                        position: 'bottom',
+                        interval: { step: 25 },
+                        label: { truncate, itemStyler: ({ value }) => (value % 100 === 0 ? { fontSize: 28 } : {}) },
+                    },
+                    y: { type: 'category', position: 'left' },
+                },
+            });
+
+            expect(getAxisLabelNodes(chart, 'bottom').map(getLabelText).at(-1)).toBe('600');
+        });
     });
 
     describe('line', () => {
