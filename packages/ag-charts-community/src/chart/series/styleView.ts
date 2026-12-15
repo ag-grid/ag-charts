@@ -8,6 +8,7 @@ import {
     objectsEqual,
 } from 'ag-charts-core';
 
+import type { PartialDerivation } from '../../module/optionsGraph';
 import {
     type HighlightStyleOptionKey,
     type SelectionStyleOptionKey,
@@ -20,8 +21,11 @@ import { HighlightState, SelectionState } from './seriesTypes';
 /** The options graph a {@link StyleView} resolves styles through. */
 export interface StyleViewGraph {
     readonly viewGeneration: number;
-    resolvePartial(path: string[], partial: PlainObject, options: { pick: false }): PlainObject | undefined;
-    dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
+    resolvePartial(
+        path: string[],
+        partial: PlainObject,
+        options: { pick: false; derivation?: PartialDerivation }
+    ): PlainObject | undefined;
 }
 
 /** The options a {@link StyleView} reads from a series. */
@@ -122,11 +126,18 @@ function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObj
     return isPlainObject(nested) ? nested : {};
 }
 
-/** Plain results by their keys in order, and whether one with those keys passes through the options graph unchanged. */
+/**
+ * Plain results by their keys in order, and whether one with those keys passes through the options graph unchanged,
+ * with the `dependents` every such result derives.
+ */
 interface KeySetNode {
     readonly next: Map<string, KeySetNode>;
     passthrough?: boolean;
+    dependents?: PlainObject;
 }
+
+// Enough for the few distinct `dependents` a styler derives; past it, one derived per datum resolves unshared.
+const SHARED_DEPENDENTS_MAX = 16;
 
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
 // One slot per `SelectionState`, and one for a series without data selection.
@@ -166,6 +177,9 @@ export class StyleView<TStyle extends PlainObject> {
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
     private plainItems = new WeakMap<object, ItemOverrides | null>();
     private plainKeySets: KeySetNode = { next: new Map() };
+    // Equal `dependents` share one object, with their layered styles by state.
+    private sharedDependents: PlainObject[] = [];
+    private dependentLayers = new WeakMap<PlainObject, Map<number, TStyle>>();
     private options: StyleViewOptions | undefined;
     private generation = -1;
 
@@ -198,7 +212,7 @@ export class StyleView<TStyle extends PlainObject> {
         const key = this.stateKey(highlightState, selectionState, candidateState);
         let style = this.layers[key];
         if (style === undefined) {
-            style = this.layer(highlightState, selectionState, candidateState);
+            style = this.layerAfresh(highlightState, selectionState, candidateState);
             this.layers[key] = style;
         }
         return style;
@@ -238,15 +252,38 @@ export class StyleView<TStyle extends PlainObject> {
         this.stylers = new Array(STYLE_STATE_COUNT);
         this.plainItems = new WeakMap();
         this.plainKeySets = { next: new Map() };
+        this.sharedDependents = [];
+        this.dependentLayers = new WeakMap();
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
 
     /**
-     * The style in a state, resolved afresh, with any `dependents` in place of the series options they differ from, and
-     * any `datumStyle`, such as a colour-scale fill, over the series' own style and under the state styles.
+     * The style in a state with any `dependents` in place of the series options they differ from, and any `datumStyle`,
+     * such as a colour-scale fill, over the series' own style and under the state styles; callers must not modify it.
      */
     layer(
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        dependents?: PlainObject,
+        datumStyle?: PlainObject
+    ): TStyle {
+        if (dependents == null || datumStyle != null) {
+            return this.layerAfresh(highlightState, selectionState, candidateState, dependents, datumStyle);
+        }
+        const key = this.stateKey(highlightState, selectionState, candidateState);
+        const layers = this.dependentLayers.get(dependents);
+        if (layers == null) return this.layerAfresh(highlightState, selectionState, candidateState, dependents);
+        let style = layers.get(key);
+        if (style === undefined) {
+            style = this.layerAfresh(highlightState, selectionState, candidateState, dependents);
+            layers.set(key, style);
+        }
+        return style;
+    }
+
+    private layerAfresh(
         highlightState: HighlightState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
@@ -381,7 +418,10 @@ export class StyleView<TStyle extends PlainObject> {
         return this.finish(item == null ? style : this.merge(item.overrides, style));
     }
 
-    /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
+    /**
+     * An item styler `result` resolved through the options graph, for a caller that calls the styler itself. A plain
+     * result, which only a `rememberResults` styler such as heatmap's returns, takes the cached fast path.
+     */
     itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
         if (!isPlainResult(result)) return this.resolveItem(result);
@@ -395,8 +435,8 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /**
-     * Resolves the first plain result with each set of keys; when the graph returns it unchanged and derives nothing
-     * from it, later plain results with the same keys skip the graph.
+     * Resolves the first plain result with each set of keys; when the graph returns it unchanged and derives no style
+     * from its values, later plain results with the same keys skip the graph and share its `dependents`.
      */
     private resolvePlainItem(result: PlainObject): ItemOverrides | undefined {
         let keySet = this.plainKeySets;
@@ -408,23 +448,42 @@ export class StyleView<TStyle extends PlainObject> {
             }
             keySet = next;
         }
-        if (keySet.passthrough === true) return { overrides: result };
-        const item = this.resolveItem(result);
-        keySet.passthrough ??= item != null && item.dependents == null && objectsEqual(item.overrides, result);
-        // A first result can match the options by chance, so the graph must also show no style reads the returned keys.
-        if (keySet.passthrough) {
-            const { optionsPath, styleKeys } = this.source;
-            const keys = Object.keys(result);
-            keySet.passthrough = !this.graph.dependsOnAny(optionsPath, [...styleKeys, ...keys], keys);
+        if (keySet.passthrough != null) {
+            return keySet.passthrough ? { overrides: result, dependents: keySet.dependents } : this.resolveItem(result);
         }
+        // A first result can match the options by chance, and its dependents can follow its values, so the resolve must
+        // also show no style reads the returned keys.
+        const derivation: PartialDerivation = { keys: [...this.source.styleKeys, ...Object.keys(result)] };
+        const item = this.resolveItem(result, derivation);
+        keySet.passthrough = item != null && derivation.derives !== true && objectsEqual(item.overrides, result);
+        if (keySet.passthrough) keySet.dependents = item?.dependents;
         return item;
     }
 
-    private resolveItem(result: PlainObject): ItemOverrides | undefined {
+    private resolveItem(result: PlainObject, derivation?: PartialDerivation): ItemOverrides | undefined {
         const { graph, source } = this;
-        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false });
+        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false, derivation });
         if (resolved == null) return;
-        return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
+        const { overrides, dependents } = splitItemResult(
+            result,
+            resolved,
+            source.styleKeys,
+            source.styleOptions ?? source.options
+        );
+        return { overrides, dependents: dependents && this.shareDependents(dependents) };
+    }
+
+    /** The shared object equal to `dependents`, so items deriving the same values share their layered styles. */
+    private shareDependents(dependents: PlainObject): PlainObject {
+        this.sync();
+        for (const shared of this.sharedDependents) {
+            if (objectsEqual(shared, dependents)) return shared;
+        }
+        if (this.sharedDependents.length < SHARED_DEPENDENTS_MAX) {
+            this.sharedDependents.push(dependents);
+            this.dependentLayers.set(dependents, new Map());
+        }
+        return dependents;
     }
 
     private merge(...styles: Array<PlainObject | undefined>): TStyle {
