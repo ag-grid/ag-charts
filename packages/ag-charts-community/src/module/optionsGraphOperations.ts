@@ -29,6 +29,8 @@ import {
 
 import { isCssColorExpression } from './cssColorResolver';
 import {
+    CLONE_DEFAULTS_EDGE,
+    CLONE_OVERRIDES_EDGE,
     DEFAULTS_EDGE,
     DEPENDENCY_EDGE,
     OPERATION_EDGE,
@@ -1125,7 +1127,14 @@ function applyLineDashOperation(graph: OptionsGraphInterface, vertex: VertexInte
     const winner = userOption ?? overrideOption;
     const isName = isLineDashName(winner);
     if (isName || Array.isArray(winner)) {
-        graph.prune(vertex, [DEFAULTS_EDGE, OVERRIDES_EDGE, USER_OPTIONS_EDGE, USER_PARTIAL_OPTIONS_EDGE]);
+        graph.prune(vertex, [
+            DEFAULTS_EDGE,
+            CLONE_DEFAULTS_EDGE,
+            OVERRIDES_EDGE,
+            CLONE_OVERRIDES_EDGE,
+            USER_OPTIONS_EDGE,
+            USER_PARTIAL_OPTIONS_EDGE,
+        ]);
         return isName ? scaleLineDashName(winner, width) : [...(winner as number[])];
     }
 
@@ -1326,15 +1335,15 @@ function cloneOperation(graph: OptionsGraphInterface, vertex: VertexInterface, v
         return RESOLVED_TO_BRANCH;
     }
 
-    // Each value keeps the priority of where it was set, so the target's own options at that priority still win;
-    // a default goes ahead of the target's defaults, as the clone is the more specific of the two.
+    // Each value keeps the priority of where it was set, just under the target's own options at that priority; a
+    // default still goes ahead of the target's defaults, as the clone is the more specific of the two.
     const bySource: Partial<Record<OptionSource | 'default', PlainObject>> = {};
     splitBySource(graph, sourcePath, value, graph.getOptionSource(sourcePath), bySource, []);
     if (bySource.default) {
-        graph.graftObject(vertex, bySource.default, undefined, DEFAULTS_EDGE, undefined, userSource, 'default');
+        graph.graftObject(vertex, bySource.default, undefined, CLONE_DEFAULTS_EDGE, undefined, userSource);
     }
     if (bySource.override) {
-        graph.graftObject(vertex, bySource.override, undefined, OVERRIDES_EDGE, undefined, userSource, 'override');
+        graph.graftObject(vertex, bySource.override, undefined, CLONE_OVERRIDES_EDGE, undefined, userSource);
     }
     if (bySource.user) {
         graph.graftObject(vertex, bySource.user, undefined, USER_OPTIONS_EDGE, undefined, userSource);
@@ -1524,7 +1533,7 @@ function shallowOperation(graph: OptionsGraphInterface, vertex: VertexInterface,
 
     // If the user has provided an option, do not resolve the values and just return the shallow copy.
     if (hasUserOption) {
-        graph.prune(vertex, [OVERRIDES_EDGE, DEFAULTS_EDGE]);
+        graph.prune(vertex, [OVERRIDES_EDGE, CLONE_OVERRIDES_EDGE, CLONE_DEFAULTS_EDGE, DEFAULTS_EDGE]);
         return RESOLVED_TO_BRANCH;
     }
 
