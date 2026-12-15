@@ -6,12 +6,15 @@ import {
     compareImageSnapshot,
     deproxy,
     expectLegendBackgroundRules,
+    expectWarningsCalls,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
+import { Text } from 'ag-charts-core';
 
+import { findSceneNodes } from '../test/featureAccessors';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../test/utils';
 
 describe('GradientLegend', () => {
@@ -141,6 +144,65 @@ describe('GradientLegend', () => {
             const gradientRect = gradientLegend.gradientRectSelection.at(0);
 
             expect(axisTicks.translationY).toBeGreaterThanOrEqual(gradientRect.y + gradientRect.height);
+        });
+    });
+
+    describe('scale label collision', () => {
+        const scaleLabels = async (label: object, position: AgChartLegendPosition = 'bottom') => {
+            chart?.destroy();
+            chart = await createEnterpriseChart({
+                ...EXAMPLE_OPTIONS,
+                gradientLegend: {
+                    position,
+                    gradient: { preferredLength: 120 },
+                    scale: { label, interval: { step: 2, minSpacing: 1 } },
+                },
+            });
+            return findSceneNodes(
+                chart,
+                (node): node is Text => node instanceof Text && node.parentNode?.name?.endsWith('-AxisTicks') === true
+            ).map((node) => node.text);
+        };
+
+        it.each(['bottom', 'top-right', 'left'] as const)(
+            'removes colliding labels unless collision.alwaysShow is set at %s',
+            async (position) => {
+                const thinned = await scaleLabels({}, position);
+                const all = await scaleLabels({ collision: { alwaysShow: true } }, position);
+
+                expect(thinned.length).toBeGreaterThan(1);
+                expect(thinned.length).toBeLessThan(all.length);
+            }
+        );
+
+        it('treats labels closer than collision.threshold as colliding', async () => {
+            const narrow = await scaleLabels({ collision: { threshold: 0 } });
+            const wide = await scaleLabels({ collision: { threshold: 30 } });
+
+            expect(wide.length).toBeLessThan(narrow.length);
+        });
+
+        it('renders labels thinned by collision.threshold', async () => {
+            chart = await createEnterpriseChart({
+                ...EXAMPLE_OPTIONS,
+                gradientLegend: {
+                    gradient: { preferredLength: 200 },
+                    scale: { label: { collision: { threshold: 30 } }, interval: { step: 5, minSpacing: 1 } },
+                },
+            });
+            await compare();
+        });
+
+        it('maps the deprecated minSpacing onto collision.threshold', async () => {
+            const defaults = await scaleLabels({});
+            const expected = await scaleLabels({ collision: { threshold: 30 } });
+            const labels = await scaleLabels({ minSpacing: 30 });
+
+            expect(expected).not.toEqual(defaults);
+            expect(labels).toEqual(expected);
+            expectWarningsCalls().toEqual([
+                [expect.stringContaining('gradientLegend.scale.label.minSpacing` is deprecated')],
+            ]);
         });
     });
 

@@ -4,7 +4,6 @@ import type {
     ChartAnimationPhase,
     DynamicContext,
     Node,
-    NormalisedBaseAxisLabelOptions,
     NormalisedBaseCartesianAxisOptions,
     ResolvedTextAlign,
     Scale,
@@ -54,7 +53,7 @@ import { resetMotion } from '../../motion/resetMotion';
 import { Caption } from '../caption';
 import type { ChartLayout } from '../chartAxis';
 import type { AnimationManager } from '../interaction/animationManager';
-import { expandLabelBoxExtent, labelHasBox } from '../label';
+import { expandLabelBoxExtent } from '../label';
 import { AxisLabelSource } from '../layout/axisLabelSource';
 import type { ScrollbarLayout } from '../layout/layoutManager';
 import { Axis, AxisGroupZIndexMap, type AxisPickDatum, type LabelNodeDatum } from './axis';
@@ -84,7 +83,6 @@ import {
     resetAxisLineSelectionFn,
 } from './axisUtil';
 import { generateTicks, labelAlongExtent } from './generateTicks';
-import { isLabelFitEnabled } from './generateTicksUtils';
 
 type AxisAnimationState = 'empty' | 'ready';
 type AxisAnimationEvent = { reset: undefined; resize: undefined; update: FromToDiff };
@@ -444,23 +442,12 @@ export abstract class CartesianAxis<
             labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
             labelFitCache: this.labelFitCache,
             labelStyle:
-                isLabelFitEnabled(label) && label.itemStyler != null
-                    ? (value, formattedValue) => ({
-                          ...label,
-                          ...this.getLabelStyles({ value, formattedValue }, undefined, label),
-                      })
-                    : undefined,
-            labelBoxed:
                 label.itemStyler == null
                     ? undefined
-                    : ({ tick, tickLabel, fitSource }) =>
-                          labelHasBox(
-                              this.getLabelStyles(
-                                  { value: tick, formattedValue: fitSource ?? tickLabel },
-                                  undefined,
-                                  label
-                              )
-                          ),
+                    : (value, formattedValue) => {
+                          const styles = this.getItemStyledLabelStyles({ value, formattedValue }, label);
+                          return styles == null ? undefined : { ...label, ...styles };
+                      },
             inRange: (translation: number) => this.inRange(translation, 0.001),
             labelBaseline: this.resolveLabelBaseline(label.verticalAlign),
             labelTextAlign,
@@ -1152,8 +1139,8 @@ export abstract class CartesianAxis<
         };
     }
 
-    /** See {@link AxisLayout.label.boxOffset}, which this is reported through. */
-    private labelBoxOffset(label: NormalisedBaseAxisLabelOptions): number {
+    /** How far a label's box moves it off the axis line; the axis's own is reported as {@link AxisLayout.label.boxOffset}. */
+    private labelBoxOffset(label: Parameters<typeof expandLabelBoxExtent>[0]): number {
         return -getAxisLabelSideFlag(this.mirrored) * expandLabelBoxExtent(label)[this.position];
     }
 
@@ -1179,13 +1166,15 @@ export abstract class CartesianAxis<
         const textBaseline = this.resolveLabelBaseline(label.verticalAlign) ?? tickGenerationResult.textBaseline;
         const { range } = scale;
         const sideFlag = getAxisLabelSideFlag(this.mirrored);
+        // A fitted label was styled from its formatter output, so the styler sees that here too.
+        const style = this.getLabelStyles({ value: datum.tick, formattedValue: fitSource ?? text }, undefined, label);
         let labelOffset =
             sideFlag *
             (this.getTickSize(tick) +
                 this.getTickSpacing(tick) +
                 label.spacing +
                 seriesAreaPadding +
-                this.labelBoxOffset(label));
+                this.labelBoxOffset(style));
 
         if (scrollbarThickness !== 0) {
             labelOffset += sideFlag * scrollbarThickness;
@@ -1202,8 +1191,6 @@ export abstract class CartesianAxis<
         const x = horizontal ? translation + bandEdgeOffset : labelOffset;
         const y = horizontal ? -labelOffset : translation + bandEdgeOffsetY;
 
-        // A fitted label was styled from its formatter output, so the styler sees that here too.
-        const style = this.getLabelStyles({ value: datum.tick, formattedValue: fitSource ?? text }, undefined, label);
         return {
             ...(datum.fontSize == null
                 ? style
@@ -1256,7 +1243,14 @@ export abstract class CartesianAxis<
         const labels = ticks.map((d) => this.getTickLabelProps(d, tickGenerationResult, scrollbarThickness));
         // `getTickLabelProps` places the label offset at `-y` on a horizontal axis and at `x` on a vertical one.
         const crossOffset = this.horizontal ? (l: LabelNodeDatum) => -l.y : (l: LabelNodeDatum) => l.x;
-        const before = labels.map(crossOffset);
+        // Collision avoidance anchors labels at the axis's box offset, so a differently styled box adds the difference.
+        const sideFlag = getAxisLabelSideFlag(this.mirrored);
+        const axisBoxOffset = this.labelBoxOffset(this.options.label);
+        const before = labels.map((l, i) =>
+            ticks[i].labelStyle == null
+                ? crossOffset(l)
+                : crossOffset(l) - sideFlag * (this.labelBoxOffset(l) - axisBoxOffset)
+        );
         this.alignLabelBands(ticks, labels, tickGenerationResult);
         return labels.map((l, i) => crossOffset(l) - before[i]);
     }

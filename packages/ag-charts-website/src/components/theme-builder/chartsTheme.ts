@@ -9,7 +9,7 @@ import type { ParamType } from '@ag-website-shared/theming/api';
 import { type Theme, createPart, createSharedTheme } from 'ag-stack';
 
 import { _Theme } from 'ag-charts-community';
-import type { AgChartThemeName, AgPaletteColors } from 'ag-charts-community';
+import type { AgChartThemeName, AgPaletteColors, AgPatternColor } from 'ag-charts-community';
 
 import { themeLogger } from './themeLogger';
 
@@ -163,16 +163,29 @@ const toAccent = ({ fill, stroke }: AgPaletteColors): PaletteAccent => ({
     strokeDerived: false,
 });
 
+export const isPatternFill = (fill: unknown): fill is AgPatternColor => isOperation(fill) && fill.type === 'pattern';
+
+/**
+ * The colour a palette fill stands for: itself, or the tint behind a pattern,
+ * which is where the accessible themes put the series colour.
+ */
+const fillColor = (fill: unknown): string | undefined => {
+    if (typeof fill === 'string') return fill;
+    return isPatternFill(fill) && typeof fill.backgroundFill === 'string' ? fill.backgroundFill : undefined;
+};
+
 /**
  * A stock theme's palette, in the shared editor's shape. `fills` also admits
- * gradients and patterns, which no colour picker could edit, so such a slot is
- * dropped along with its paired stroke.
+ * gradients and images, which no colour picker could edit, so such a slot is
+ * dropped along with its paired stroke. A pattern keeps its colours; whether
+ * patterns are drawn is a separate switch.
  */
 export const getPalette = (themeName: AgChartThemeName): Palette => {
     const { fills, strokes, up, down, neutral } = getThemeInstance(themeName).palette;
     const series: SeriesColor[] = [];
-    fills.forEach((fill, index) => {
-        if (typeof fill !== 'string') {
+    fills.forEach((rawFill, index) => {
+        const fill = fillColor(rawFill);
+        if (fill == null) {
             // eslint-disable-next-line no-console
             console.warn(`[charts theme builder] Theme "${themeName}" palette fill ${index} is not a plain colour`);
             return;
@@ -215,3 +228,21 @@ export const getShadowTheme = (themeName: AgChartThemeName): Theme => {
     }
     return theme;
 };
+
+/** `ag-opal`'s patterns, recoloured per series; `ag-opal-dark` shares them. */
+const PATTERN_TEMPLATES = getThemeInstance('ag-opal').palette.fills.filter(isPatternFill);
+
+/**
+ * Each series as the accessible themes draw it: a pattern in its stroke colour
+ * over a tint of its fill colour.
+ */
+export const toPatternFills = (fills: string[], strokes: string[]): AgPatternColor[] =>
+    fills.map((fill, index) => {
+        const stroke = strokes[index] ?? fill;
+        return {
+            ...PATTERN_TEMPLATES[index % PATTERN_TEMPLATES.length],
+            fill: stroke,
+            stroke,
+            backgroundFill: fill,
+        };
+    });

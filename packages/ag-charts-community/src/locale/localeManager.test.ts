@@ -68,4 +68,23 @@ describe('LocaleManager', () => {
             });
         });
     });
+
+    describe('setLocaleTextFormatter', () => {
+        const formatter = () => undefined;
+
+        it.each([
+            ['a different formatter', 1, () => undefined],
+            ['the same formatter', 0, formatter],
+        ])('with %s emits locale:change %i time(s)', (_, expected, next) => {
+            const eventsHub = new EventEmitter<EventsHubMap>();
+            const localeManager = new LocaleManager(eventsHub, new Logger());
+            localeManager.setLocaleTextFormatter(formatter);
+            const onChange = vi.fn();
+            eventsHub.on('locale:change', onChange);
+
+            localeManager.setLocaleTextFormatter(next);
+
+            expect(onChange).toHaveBeenCalledTimes(expected);
+        });
+    });
 });

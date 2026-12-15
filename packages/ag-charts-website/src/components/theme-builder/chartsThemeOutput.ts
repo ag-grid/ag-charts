@@ -7,6 +7,8 @@ import {
 
 import type { AgChartTheme, AgChartThemeName, AgChartThemePalette, AgChartThemeParams } from 'ag-charts-community';
 
+import { toPatternFills } from './chartsTheme';
+
 /**
  * The outbound half of the shadow-theme adapter (see `chartsTheme.ts`): the
  * builder's ag-stack-shaped param values back into an `AgChartTheme`. The two
@@ -71,17 +73,35 @@ export type ChartsThemeSelection = {
     palette: Palette;
     /** Which way linked strokes move from their fill; see `useStrokeDirection`. */
     strokeDirection?: StrokeDirection;
+    /** Draw each series as the accessible themes do; see `toPatternFills`. */
+    patternFills?: boolean;
 };
 
-export const toChartTheme = ({ baseTheme, params, palette, strokeDirection }: ChartsThemeSelection): AgChartTheme => {
+const toChartThemePalette = (
+    palette: Palette,
+    strokeDirection: StrokeDirection | undefined,
+    patternFills: boolean | undefined
+): AgChartThemePalette => {
+    // Through `toThemePalette`, which drops the editor's own bookkeeping.
+    const themePalette = toThemePalette(palette, strokeDirection);
+    // The strokes stay: they still outline each series, as well as drawing its pattern.
+    return patternFills
+        ? { ...themePalette, fills: toPatternFills(themePalette.fills, themePalette.strokes) }
+        : themePalette;
+};
+
+export const toChartTheme = ({
+    baseTheme,
+    params,
+    palette,
+    strokeDirection,
+    patternFills,
+}: ChartsThemeSelection): AgChartTheme => {
     const themeParams = toChartThemeParams(params);
     return {
         baseTheme,
         ...(Object.keys(themeParams).length > 0 ? { params: themeParams } : {}),
-        // Through `toThemePalette`, which drops the editor's own bookkeeping.
-        ...(paletteIsEmpty(palette)
-            ? {}
-            : { palette: toThemePalette(palette, strokeDirection) satisfies AgChartThemePalette }),
+        ...(paletteIsEmpty(palette) ? {} : { palette: toChartThemePalette(palette, strokeDirection, patternFills) }),
     };
 };
 

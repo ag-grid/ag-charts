@@ -2,9 +2,9 @@ import { type NormalisedTextOrSegments, type ResolvedTextAlign, isArray, objects
 import type {
     AgAxisLabelFormatterParams,
     AgBaseAxisLabelStyleOptions,
+    AgFormatterParams,
     AgTimeIntervalUnit,
     DateFormatterStyle,
-    FormatterParams,
     VerticalAlign,
 } from 'ag-charts-types';
 
@@ -137,7 +137,7 @@ export function formatAxisLabelValue(
         formatter: (params: AgAxisLabelFormatterParams) => NormalisedTextOrSegments | undefined,
         params: AgAxisLabelFormatterParams
     ) => NormalisedTextOrSegments | undefined,
-    params: FormatterParams<any>,
+    params: AgFormatterParams<any>,
     index: number,
     options?: {
         specifier?: string | Record<string, string>;
