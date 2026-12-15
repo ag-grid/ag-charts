@@ -33,6 +33,8 @@ import {
     AUTO_ENABLE_EDGE,
     AUTO_ENABLE_VALUE_EDGE,
     CHILDREN_SOURCE_EDGE,
+    CLONE_DEFAULTS_EDGE,
+    CLONE_OVERRIDES_EDGE,
     DEFAULTS_EDGE,
     DEPENDENCY_EDGE,
     OPERATION_EDGE,
@@ -62,7 +64,9 @@ const debug = Debug.create('opts', 'options-graph');
 const VALUE_SOURCE_EDGES = new Set<unknown>([
     PATH_EDGE,
     DEFAULTS_EDGE,
+    CLONE_DEFAULTS_EDGE,
     OVERRIDES_EDGE,
+    CLONE_OVERRIDES_EDGE,
     USER_OPTIONS_EDGE,
     USER_PARTIAL_OPTIONS_EDGE,
     OPERATION_VALUE_EDGE,
@@ -90,13 +94,20 @@ export interface OptionsGraphAccessor {
     ): Resolved<Partial<T>> | undefined;
     clearSafe(): void;
     getOptionSource(path: Array<string>): OptionSource | undefined;
-    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
 export interface OptionsGraphAccessorResolvePartialOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;
+    /** Asks whether an option at one of `keys` derives its value from a given option, setting `derives` if so. */
+    derivation?: PartialDerivation;
+}
+
+/** See {@link OptionsGraphAccessorResolvePartialOptions.derivation}. */
+export interface PartialDerivation {
+    readonly keys: ReadonlyArray<string>;
+    derives?: boolean;
 }
 
 export const createOptionsGraphMemoised = simpleMemorize(createOptionsGraph);
@@ -223,9 +234,6 @@ export function createOptionsGraph(
             getOptionSource(path) {
                 return optionsGraph.getOptionSource(path);
             },
-            dependsOnAny(path, keys, sources) {
-                return optionsGraph.dependsOnAny(path, keys, sources);
-            },
         };
     });
 }
@@ -252,13 +260,21 @@ const ATOMIC_LIST_OPTION_KEYS = new Set<string>([
  */
 export class OptionsGraph extends Graph<unknown, string> implements OptionsGraphInterface {
     // The default priority order in which to resolve options values.
-    private static readonly EDGE_PRIORITY = [USER_OPTIONS_EDGE, OVERRIDES_EDGE, DEFAULTS_EDGE];
+    private static readonly EDGE_PRIORITY = [
+        USER_OPTIONS_EDGE,
+        OVERRIDES_EDGE,
+        CLONE_OVERRIDES_EDGE,
+        CLONE_DEFAULTS_EDGE,
+        DEFAULTS_EDGE,
+    ];
 
     private static readonly GRAFT_EDGE = DEFAULTS_EDGE;
 
     private static readonly SOURCE_EDGES = [
         DEFAULTS_EDGE,
+        CLONE_DEFAULTS_EDGE,
         OVERRIDES_EDGE,
+        CLONE_OVERRIDES_EDGE,
         USER_OPTIONS_EDGE,
         USER_PARTIAL_OPTIONS_EDGE,
     ];
@@ -322,9 +338,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
     // The edge value to use when grafting new branches onto the graph from operations.
     private graftEdge = OptionsGraph.GRAFT_EDGE;
-
-    // Set while grafting the part of a `$clone` that came from a theme default or override.
-    private graftCloneSource?: 'default' | 'override';
 
     // The initial vertices for different branches of the graph that are resolved separately.
     private root?: Vertex<unknown>;
@@ -576,14 +589,6 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             this.rollbackEdgesValue.push(edge);
         }
         super.addEdge(from, to, edge);
-        // A cloned default goes ahead of the target's own defaults, which are otherwise first come, first served.
-        if (this.graftCloneSource === 'default' && edge === DEFAULTS_EDGE) {
-            const neighbours = from.edges.get(edge)!;
-            if (neighbours.length > 1 && neighbours.at(-1) === to) {
-                neighbours.pop();
-                neighbours.unshift(to);
-            }
-        }
     }
 
     mergeConditionalBranch(dest: Vertex<unknown>, branch: Vertex<unknown>): void {
@@ -617,11 +622,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         logger: Logger | undefined,
         path: Array<string>,
         partialOptions?: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        },
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions,
         cssColors?: CssColorResolver
     ): Resolved<Partial<T>> | undefined {
         if (!partialOptions) return;
@@ -646,7 +647,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
      * Whether an option at `path` and one of `keys` reads, through an operation that records a dependency such as
      * `$path`, an option at or under `path` and one of `sources`, directly or through other options.
      */
-    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
+    private dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
         const sourcePaths = sources.map((source) => [...path, source]);
         const reads = (target: Array<string>) =>
             target.length >= path.length &&
@@ -944,17 +945,10 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         overridesPathArrays?: Array<Array<string> | undefined>,
         edgeValue = this.graftEdge,
         typeKeys?: OverrideTypeKeys,
-        userSource = false,
-        cloneSource?: 'default' | 'override'
+        userSource = false
     ) {
         const pathArrayVertex = this.findNeighbour(target, PATH_ARRAY_EDGE);
-        const outerCloneSource = this.graftCloneSource;
-        this.graftCloneSource = cloneSource;
-        try {
-            this.buildGraphFromObject(target, edgeValue, object, pathArrayVertex, undefined, undefined, userSource);
-        } finally {
-            this.graftCloneSource = outerCloneSource;
-        }
+        this.buildGraphFromObject(target, edgeValue, object, pathArrayVertex, undefined, undefined, userSource);
 
         if (this.overrides && overridesPathArrays) {
             const overridesList: PlainObject[] = [];
@@ -1124,8 +1118,9 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         enabledVertex: Vertex<unknown> | undefined
     ) {
         // A cloned override enables its target as a user option would: the theme styled the source, not the target.
-        const edgeValue =
-            graftedEdge === OVERRIDES_EDGE && this.graftCloneSource === 'override' ? USER_OPTIONS_EDGE : graftedEdge;
+        let edgeValue = graftedEdge;
+        if (graftedEdge === CLONE_OVERRIDES_EDGE) edgeValue = USER_OPTIONS_EDGE;
+        else if (graftedEdge === CLONE_DEFAULTS_EDGE) edgeValue = DEFAULTS_EDGE;
 
         if (edgeValue === DEFAULTS_EDGE && !enabledVertex) return;
         if (edgeValue === USER_OPTIONS_EDGE && enabledVertex) return;
@@ -1444,6 +1439,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 this.resolved = value;
             } else {
                 setPathSafe(object, pathArray, value);
+                // A partial's values style one item rather than set an option, so partials keep the full provenance.
                 if (object === this.resolved && this.userPartialOptions == null) {
                     const container = isPlainObject(value) && children != null && children.length > 0;
                     this.recordOptionSource(vertex, pathArray, edgeValue, container);
@@ -1472,7 +1468,10 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             // An operation, of the theme or an override, may win only to transform a user option beneath it.
             if (this.findNeighbour(vertex, USER_OPTIONS_EDGE) != null) {
                 source = 'user';
-            } else if (this.findNeighbour(vertex, OVERRIDES_EDGE) != null) {
+            } else if (
+                this.findNeighbour(vertex, OVERRIDES_EDGE) != null ||
+                this.findNeighbour(vertex, CLONE_OVERRIDES_EDGE) != null
+            ) {
                 source = 'override';
             }
         } else if (container) {
@@ -1480,7 +1479,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             return;
         } else if (edgeValue === USER_OPTIONS_EDGE) {
             source = 'user';
-        } else if (edgeValue === OVERRIDES_EDGE) {
+        } else if (edgeValue === OVERRIDES_EDGE || edgeValue === CLONE_OVERRIDES_EDGE) {
             source = 'override';
         }
         if (source == null) return;
@@ -1495,15 +1494,17 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         // through that operation so it can transform the user option and theme override into the final value.
         if (pathLeaf in OptionsGraph.TRANSFORM_USER_KEY_OPERATION_PAIRS) {
             const expectedOperation = OptionsGraph.TRANSFORM_USER_KEY_OPERATION_PAIRS[pathLeaf];
-            const overrideIsOperation =
-                getOperation(this.findNeighbourValue(vertex, OVERRIDES_EDGE), this)?.operation.valueOf() ===
-                expectedOperation;
-            const defaultIsOperation =
-                getOperation(this.findNeighbourValue(vertex, DEFAULTS_EDGE), this)?.operation.valueOf() ===
-                expectedOperation;
+            // A cloned value is a resolved value, never the operation, so it stands in for the target's own.
+            const override =
+                this.findNeighbourValue(vertex, OVERRIDES_EDGE) ??
+                this.findNeighbourValue(vertex, CLONE_OVERRIDES_EDGE);
+            const defaultValue =
+                this.findNeighbourValue(vertex, CLONE_DEFAULTS_EDGE) ?? this.findNeighbourValue(vertex, DEFAULTS_EDGE);
+            const overrideIsOperation = getOperation(override, this)?.operation.valueOf() === expectedOperation;
+            const defaultIsOperation = getOperation(defaultValue, this)?.operation.valueOf() === expectedOperation;
 
             if (overrideIsOperation) {
-                edgePriority = [OVERRIDES_EDGE, DEFAULTS_EDGE];
+                edgePriority = [OVERRIDES_EDGE, CLONE_DEFAULTS_EDGE, DEFAULTS_EDGE];
             } else if (defaultIsOperation) {
                 edgePriority = [DEFAULTS_EDGE];
             }
@@ -1543,11 +1544,11 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const userOptionsEnabled = this.findNeighbourValue(autoEnableValueVertex, USER_OPTIONS_EDGE) as
             PlainObject | undefined;
 
-        // If `enabled` has been explicitly set in the user options then ignore the auto-enable value of userPartial.
-        const hasUserOptionEnabled = pathVertex && this.findNeighbour(pathVertex, USER_OPTIONS_EDGE) != null;
-        const userPartialOptionsEnabled = hasUserOptionEnabled
-            ? undefined
-            : (this.findNeighbourValue(autoEnableValueVertex, USER_PARTIAL_OPTIONS_EDGE) as PlainObject | undefined);
+        // An explicit user `enabled` wins, including one a `$clone` grafted beside the source's other values.
+        if (pathVertex && this.findNeighbour(pathVertex, USER_OPTIONS_EDGE) != null) return;
+
+        const userPartialOptionsEnabled = this.findNeighbourValue(autoEnableValueVertex, USER_PARTIAL_OPTIONS_EDGE) as
+            PlainObject | undefined;
 
         // An explicit `enabled: false` from a user-partial must override auto-enable.
         if (userPartialOptionsEnabled?.enabled === false) return;
@@ -1705,11 +1706,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     private resolvePartialInternal<T extends PlainObject>(
         path: Array<string>,
         partialOptions: T,
-        resolveOptions?: {
-            permissivePath?: boolean;
-            pick?: boolean;
-            proxyPaths?: Record<string, Array<string>>;
-        }
+        resolveOptions?: OptionsGraphAccessorResolvePartialOptions
     ): Resolved<Partial<T>> | undefined {
         // If the graph has been cleared, do not attempt to resolve. This will occur when no `styler` options are provided.
         if (!this.root) return;
@@ -1726,11 +1723,19 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
         const cacheKey = this.cachedPartials.keyFor(path, partialOptions, resolveOptions);
         const cached = cacheKey == null ? undefined : this.cachedPartials.read(cacheKey);
-        if (cached) return cached.value as Resolved<Partial<T>> | undefined;
+        const derivation = resolveOptions?.derivation;
+        if (cached) {
+            if (derivation != null && cached.derives) derivation.derives = true;
+            return cached.value as Resolved<Partial<T>> | undefined;
+        }
 
+        // Read before the resolve, which moves proxied keys off `partialOptions`.
+        const sources = derivation == null ? undefined : Object.keys(partialOptions);
         const resolved = this.resolvePartialUncached(path, partialOptions, resolveOptions);
+        const derives = derivation != null && sources != null && this.dependsOnAny(path, derivation.keys, sources);
+        if (derivation != null && derives) derivation.derives = true;
         if (cacheKey != null) {
-            this.cachedPartials.write(cacheKey, resolved);
+            this.cachedPartials.write(cacheKey, resolved, derives);
         }
 
         return resolved as Resolved<Partial<T>> | undefined;
@@ -1792,37 +1797,39 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
 
             this.snapshot();
 
-            this.buildGraphFromObject(
-                parentVertex,
-                USER_PARTIAL_OPTIONS_EDGE,
-                partialOptions,
-                pathArrayVertex,
-                undefined,
-                undefined,
-                true
-            );
-
-            // Refresh all the pending processing edges within the given partial options.
-            for (const key of partialKeys) {
-                const childVertex = proxyPaths?.[key]
-                    ? this.findVertexAtPath([...path, ...proxyPaths[key]])
-                    : this.findNeighbourWithValue(parentVertex, key, PATH_EDGE);
-
-                if (childVertex) {
-                    this.refreshPendingProcessingEdges(childVertex);
-                }
-            }
-
-            this.buildDependencyGraph();
-
             const resolved = {};
-            this.resolveVertex(parentVertex, resolved);
+            try {
+                this.buildGraphFromObject(
+                    parentVertex,
+                    USER_PARTIAL_OPTIONS_EDGE,
+                    partialOptions,
+                    pathArrayVertex,
+                    undefined,
+                    undefined,
+                    true
+                );
 
-            this.rollback();
+                // Refresh all the pending processing edges within the given partial options.
+                for (const key of partialKeys) {
+                    const childVertex = proxyPaths?.[key]
+                        ? this.findVertexAtPath([...path, ...proxyPaths[key]])
+                        : this.findNeighbourWithValue(parentVertex, key, PATH_EDGE);
 
-            this.graftEdge = OptionsGraph.GRAFT_EDGE;
-            this.edgePriority = OptionsGraph.EDGE_PRIORITY;
-            this.userPartialOptions = undefined;
+                    if (childVertex) {
+                        this.refreshPendingProcessingEdges(childVertex);
+                    }
+                }
+
+                this.buildDependencyGraph();
+
+                this.resolveVertex(parentVertex, resolved);
+            } finally {
+                this.rollback();
+
+                this.graftEdge = OptionsGraph.GRAFT_EDGE;
+                this.edgePriority = OptionsGraph.EDGE_PRIORITY;
+                this.userPartialOptions = undefined;
+            }
 
             // Copy the resolved values from the correct option structure back into the given paths.
             if (proxyPaths) {
@@ -1901,10 +1908,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         const classNames: any = {
             [USER_OPTIONS_EDGE]: 'UO',
             [DEFAULTS_EDGE]: 'DE',
+            [CLONE_DEFAULTS_EDGE]: 'DE',
             [DEPENDENCY_EDGE]: 'DEP',
             [OPERATION_EDGE]: 'OP',
             [OPERATION_VALUE_EDGE]: 'OPV',
             [OVERRIDES_EDGE]: 'OV',
+            [CLONE_OVERRIDES_EDGE]: 'OV',
         };
         let className = edge == null ? undefined : (classNames[edge] ?? undefined);
         className = className ? `:::${className}` : '';
@@ -1913,7 +1922,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             return String.raw`${diagramKey}[/"[array]"\]${className}`;
         } else if (typeof vertex.value === 'object') {
             return String.raw`${diagramKey}[/"[object]"\]${className}`;
-        } else if (edge === DEFAULTS_EDGE || edge === USER_OPTIONS_EDGE || edge === OVERRIDES_EDGE) {
+        } else if (edge != null && OptionsGraph.SOURCE_EDGES.includes(edge)) {
             return `${diagramKey}("${vertex.value as any}")${className}`;
         } else {
             return `${diagramKey}["${vertex.value as any}"]${className}`;

@@ -6,7 +6,7 @@ import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-tes
 import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { CssColorResolver } from './cssColorResolver';
-import { OptionsGraph, createOptionsGraph } from './optionsGraph';
+import { OptionsGraph, type PartialDerivation, createOptionsGraph } from './optionsGraph';
 import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
@@ -263,7 +263,7 @@ describe('OptionsGraph', () => {
         });
     });
 
-    describe('dependsOnAny', () => {
+    describe('resolvePartial derivation', () => {
         const themeConfig = {
             line: {
                 series: {
@@ -279,12 +279,22 @@ describe('OptionsGraph', () => {
         graph.resolve(testLogger);
 
         it.each([
-            ['a key that reads a source through $path', ['size'], ['strokeWidth'], true],
-            ['a key that reads a source through another key', ['opacity'], ['strokeWidth'], true],
-            ['keys that do not read a source', ['stroke', 'fill'], ['strokeWidth'], false],
-            ['a key that reads only whether a source is set', ['fill'], ['stroke'], false],
-        ])('answers %s', (_name, keys, sources, expected) => {
-            expect(graph.dependsOnAny(['series', '0'], keys, sources)).toBe(expected);
+            ['a key that reads a given option through $path', ['size'], { strokeWidth: 3 }, true],
+            ['a key that reads a given option through another key', ['opacity'], { strokeWidth: 3 }, true],
+            ['keys that do not read a given option', ['stroke', 'fill'], { strokeWidth: 3 }, false],
+            ['a key that reads only whether a given option is set', ['fill'], { stroke: 'black' }, false],
+        ])('answers %s', (_name, keys, partial, expected) => {
+            const derivation: PartialDerivation = { keys };
+            graph.resolvePartial(testLogger, ['series', '0'], partial, { pick: false, derivation });
+            expect(derivation.derives === true).toBe(expected);
+        });
+
+        it('answers from the cache as from the graph', () => {
+            const first: PartialDerivation = { keys: ['size'] };
+            const second: PartialDerivation = { keys: ['size'] };
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: first });
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: second });
+            expect([first.derives, second.derives]).toEqual([true, true]);
         });
     });
 
@@ -2563,6 +2573,15 @@ describe('OptionsGraph', () => {
                 const { label } = resolveAxisLabel({}, { line: { title: { border: {} } } });
 
                 expect(label.border).toEqual({ enabled: true });
+            });
+
+            it('should keep a user disable of the source container over a cloned theme override', () => {
+                const { label } = resolveAxisLabel(
+                    { title: { border: { enabled: false } } },
+                    { line: { title: { border: { stroke: 'red' } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
             });
 
             it('should not let a theme override of the target enable the target container', () => {
