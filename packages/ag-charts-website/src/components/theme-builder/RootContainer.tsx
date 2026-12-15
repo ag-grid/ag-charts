@@ -12,7 +12,13 @@ import { PREVIEW_PANES } from './chartTypes';
 import { type ChartsThemeSelection, toChartTheme } from './chartsThemeOutput';
 import { useSetEditedGroup } from './editedGroup';
 import { withSansFallback } from './fonts';
-import { completePalette, setStoredPalette, useStoredPalette, useStrokeDirection } from './paletteModel';
+import {
+    completePalette,
+    setStoredPalette,
+    usePatternFills,
+    useStoredPalette,
+    useStrokeDirection,
+} from './paletteModel';
 import {
     getSelectedPresetId,
     setInitialBaseTheme,
@@ -28,6 +34,7 @@ export const RootContainer = ({ initialPreset }: { initialPreset: ChartsPreset }
     const { overriddenParams } = useRenderedThemeInfo();
     const storedPalette = useStoredPalette();
     const strokeDirection = useStrokeDirection();
+    const [patternFills] = usePatternFills();
 
     const selectedPresetId = useSelectedPresetId();
     const preset = findPreset(selectedPresetId) ?? initialPreset;
@@ -49,8 +56,9 @@ export const RootContainer = ({ initialPreset }: { initialPreset: ChartsPreset }
             params: overriddenParams,
             palette: storedPalette ?? preset.palette,
             strokeDirection,
+            patternFills,
         }),
-        [baseTheme, preset, overriddenParams, storedPalette, strokeDirection]
+        [baseTheme, preset, overriddenParams, storedPalette, strokeDirection, patternFills]
     );
     const previewTheme = useMemo(
         () => toChartTheme({ ...selection, params: withSansFallback(selection.params) }),

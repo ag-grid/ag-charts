@@ -27,6 +27,8 @@ export const CHARTS_FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
     { label: 'Lato', value: { googleFont: 'Lato' } },
     { label: 'IBM Plex Mono', value: { googleFont: 'IBM Plex Mono' } },
     { label: 'Merriweather', value: { googleFont: 'Merriweather' } },
+    // The accessible themes' own, which the menu would otherwise show as unset.
+    { label: 'Atkinson Hyperlegible Next', value: { googleFont: 'Atkinson Hyperlegible Next' } },
     { label: 'Times New Roman', value: 'Times New Roman' },
 ];
 
