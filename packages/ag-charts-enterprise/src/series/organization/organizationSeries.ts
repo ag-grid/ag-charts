@@ -1480,7 +1480,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                 })
         );
         if (item == null) return style;
-        return view.withItem({ overrides: stylerLineHeightOverrides(item.overrides, style, lineHeight) }, style);
+        return mergeDefaults(stylerLineHeightOverrides(item.overrides, style, lineHeight), style);
     }
 
     private makeLinkItemStylerParams(
