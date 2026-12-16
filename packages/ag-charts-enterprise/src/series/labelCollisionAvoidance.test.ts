@@ -101,34 +101,64 @@ describe('label collision avoidance', () => {
         return visibleLabelNodes(seriesIndex);
     };
 
-    // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
-    // real collisions.
-    describe('map-marker', () => {
-        // A ~1° box lands in a small pixel region at the UK-wide projection, so labels overlap heavily.
-        const collisionData = Array.from({ length: 16 }, (_, i) => ({
-            name: `Site ${i + 1}`,
-            lat: 51.5 + (i % 4) * 0.3,
-            lon: -1.5 + Math.floor(i / 4) * 0.3,
-        }));
-        // The map-marker series follows the background series.
-        const MAP_MARKER_SERIES = 1;
-        const markerOptions = (config: AgMapMarkerSeriesOptions['label']): AgChartOptions => ({
-            topology: ukTopology,
-            series: [
-                { type: 'map-shape-background' },
-                {
-                    type: 'map-marker',
-                    data: collisionData,
-                    latitudeKey: 'lat',
-                    longitudeKey: 'lon',
-                    labelKey: 'name',
-                    label: { enabled: true, placement: ['top', 'right', 'left', 'bottom'], ...config },
-                },
-            ],
-        });
+    // A ~1° box lands in a small pixel region at the UK-wide projection, so labels overlap heavily.
+    const collisionData = Array.from({ length: 16 }, (_, i) => ({
+        name: `Site ${i + 1}`,
+        lat: 51.5 + (i % 4) * 0.3,
+        lon: -1.5 + Math.floor(i / 4) * 0.3,
+    }));
+    // The map-marker series follows the background series.
+    const MAP_MARKER_SERIES = 1;
+    const markerOptions = (config: AgMapMarkerSeriesOptions['label']): AgChartOptions => ({
+        topology: ukTopology,
+        series: [
+            { type: 'map-shape-background' },
+            {
+                type: 'map-marker',
+                data: collisionData,
+                latitudeKey: 'lat',
+                longitudeKey: 'lon',
+                labelKey: 'name',
+                label: { enabled: true, placement: ['top', 'right', 'left', 'bottom'], ...config },
+            },
+        ],
+    });
 
-        it('collides multi-line labels by the box their styler draws', async () => {
-            const shownWith = (label: object) => shownLabelNodes(markerOptions(label), MAP_MARKER_SERIES);
+    const lineOptions = (config: AgMapLineSeriesOptions['label']): AgChartOptions => ({
+        topology: ukRoadTopology,
+        data: ukRoadData,
+        series: [
+            {
+                type: 'map-line',
+                idKey: 'name',
+                labelKey: 'name',
+                // Large bold labels so neighbouring route names genuinely overlap.
+                label: { enabled: true, fontSize: 24, fontWeight: 'bold', ...config },
+            },
+        ],
+    });
+
+    const rangeAreaWaveOptions = (label: object): AgChartOptions => ({
+        data: Array.from({ length: 30 }, (_, i) => {
+            const low = 40 + 20 * Math.sin(i / 2.5);
+            return { x: `Category ${i}`, low, high: low + 20 };
+        }),
+        legend: { enabled: false },
+        axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
+        series: [
+            { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label: { enabled: true, ...label } },
+        ],
+    });
+
+    describe('multi-line labels', () => {
+        const scenarios: { type: string; options: (label: object) => AgChartOptions; seriesIndex: number }[] = [
+            { type: 'map-marker', options: markerOptions, seriesIndex: MAP_MARKER_SERIES },
+            { type: 'map-line', options: lineOptions, seriesIndex: 0 },
+            { type: 'range-area', options: rangeAreaWaveOptions, seriesIndex: 0 },
+        ];
+
+        it.each(scenarios)('$type: collides by the box their styler draws', async ({ options, seriesIndex }) => {
+            const shownWith = (label: object) => shownLabelNodes(options(label), seriesIndex);
             const unboxed = await shownWith(multiLineLabel());
             expect(overlappingLinePairs(unboxed)).toBe(0);
             const unboxedShown = shownLabels(unboxed);
@@ -141,7 +171,11 @@ describe('label collision avoidance', () => {
             expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
             expect(overlappingLinePairs(styledUnboxed)).toBe(0);
         });
+    });
 
+    // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
+    // real collisions.
+    describe('map-marker', () => {
         it('reposition overlapping labels around the candidate list (alwaysShow: false)', async () => {
             await renderAndSnapshot(markerOptions({ collision: { alwaysShow: false } }));
         });
@@ -228,35 +262,6 @@ describe('label collision avoidance', () => {
 
     // Map-line labels centre on the line, so collision only decides hidden vs kept.
     describe('map-line', () => {
-        const lineOptions = (config: AgMapLineSeriesOptions['label']): AgChartOptions => ({
-            topology: ukRoadTopology,
-            data: ukRoadData,
-            series: [
-                {
-                    type: 'map-line',
-                    idKey: 'name',
-                    labelKey: 'name',
-                    // Large bold labels so neighbouring route names genuinely overlap.
-                    label: { enabled: true, fontSize: 24, fontWeight: 'bold', ...config },
-                },
-            ],
-        });
-
-        it('collides multi-line labels by the box their styler draws', async () => {
-            const shownWith = (label: object) => shownLabelNodes(lineOptions(label));
-            const unboxed = await shownWith(multiLineLabel());
-            expect(overlappingLinePairs(unboxed)).toBe(0);
-            const unboxedShown = shownLabels(unboxed);
-            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
-            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
-
-            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
-            expect(shownLabels(styledBox)).toEqual(boxedShown);
-            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
-            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
-            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
-        });
-
         it('drops overlapping route labels (alwaysShow: false)', async () => {
             await renderAndSnapshot(lineOptions({ collision: { alwaysShow: false } }));
         });
@@ -1022,38 +1027,6 @@ describe('label collision avoidance', () => {
             const kept = await placedLabels(crowded({ alwaysShow: true }));
             expect(hidden.length).toBeLessThan(kept.length);
             expect(kept).toHaveLength(24);
-        });
-
-        it('collides multi-line labels by the box their styler draws', async () => {
-            const options = (label: object): AgChartOptions => ({
-                data: Array.from({ length: 30 }, (_, i) => {
-                    const low = 40 + 20 * Math.sin(i / 2.5);
-                    return { x: `Category ${i}`, low, high: low + 20 };
-                }),
-                legend: { enabled: false },
-                axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
-                series: [
-                    {
-                        type: 'range-area',
-                        xKey: 'x',
-                        yLowKey: 'low',
-                        yHighKey: 'high',
-                        label: { enabled: true, ...label },
-                    },
-                ],
-            });
-            const shownWith = (label: object) => shownLabelNodes(options(label));
-            const unboxed = await shownWith(multiLineLabel());
-            expect(overlappingLinePairs(unboxed)).toBe(0);
-            const unboxedShown = shownLabels(unboxed);
-            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
-            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
-
-            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
-            expect(shownLabels(styledBox)).toEqual(boxedShown);
-            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
-            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
-            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
         });
 
         // The high value sits on the axis maximum, so its outside label overflows into the top padding.
