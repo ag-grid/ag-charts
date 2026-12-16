@@ -11,6 +11,7 @@ import { _ModuleSupport } from 'ag-charts-community';
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     type CallbackParamRules,
     ChartAxisDirection,
     ColorScale,
@@ -75,6 +76,7 @@ const {
     findQuadtreeMatch,
     expandLabelBoxExtent,
     getLabelStyles,
+    labelHasBox,
     updateLabelNode,
 } = _ModuleSupport;
 
@@ -1250,6 +1252,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         const avoid = resolveLabelAvoidance({ ...label.collision, alwaysShow });
         const threshold = label.collision?.threshold ?? 0;
         const boxPadding = expandLabelBoxExtent(label);
+        const boxed = labelHasBox(label);
         const data: HeatmapPlacedLabelDatum[] = [];
         for (const labelDatum of this.contextNodeData?.labelData ?? []) {
             const { text, anchorX, anchorY, xSpan, ySpan } = labelDatum;
@@ -1266,12 +1269,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 label.textAlign,
                 label.verticalAlign,
                 glyph,
-                boxPadding
+                boxPadding,
+                boxed
             );
             data.push({
                 point: { x: 0, y: 0, size: 0 },
                 label: { text, width: candidate.box.width, height: candidate.box.height },
-                fit: autoSizedLabelFit(text, label, boxPadding),
+                fit: autoSizedLabelFit(text, label, boxPadding, boxed),
                 anchor: undefined,
                 placement: undefined,
                 neverDrop: alwaysShow,
@@ -1280,6 +1284,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 positionedCandidates: [candidate],
                 ownBox: region,
                 entityIndex: labelDatum.datumIndex,
+                lineLayout: CANDIDATE_LINE_LAYOUT,
                 target: labelDatum,
             });
         }
@@ -1311,6 +1316,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 verticalAlign,
                 measureLabelText(target.text, style),
                 expandLabelBoxExtent(style),
+                labelHasBox(style),
                 style,
                 !style.enabled
             );
@@ -1346,6 +1352,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         verticalAlign: VerticalAlign,
         glyph: { width: number; height: number },
         boxPadding: Required<PaddingOptions>,
+        boxed: boolean,
         font?: FontOptions,
         hidden?: boolean
     ): HeatmapLabelCandidate {
@@ -1374,6 +1381,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 },
                 anchor,
                 padding: boxPadding,
+                boxed,
                 font,
             },
         };

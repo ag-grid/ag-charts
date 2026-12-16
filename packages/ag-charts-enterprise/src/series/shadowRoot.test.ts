@@ -1,14 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgDropShadowOptions } from 'ag-charts-community';
+import type { AgChartOptions, AgDropShadowOptions } from 'ag-charts-community';
 import {
     deproxy,
     expectSamePixels,
     getSeriesNodeData,
     getSeriesSelectionNodes,
-    setupMockCanvas,
-    setupMockConsole,
     useFailedRootCast,
+    useGlowCharts,
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { type Shape, Transformable } from 'ag-charts-core';
@@ -55,31 +54,19 @@ const STAGES = [
 const CHART = { animation: { enabled: false }, legend: { enabled: false } };
 
 describe('series that cast their shadows through the shadow root', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance | undefined;
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
     const withoutRoot = useFailedRootCast();
 
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
-
-    const create = async (options: AgChartOptions) => {
-        chart?.destroy();
-        chart = await createEnterpriseChart({ ...CHART, ...options });
-        await waitForChartStability(chart);
-        return deproxy(chart);
-    };
+    const create = async (options: AgChartOptions) => deproxy(await createFrom({ ...CHART, ...options }));
 
     const pixels = () => {
-        const { canvas } = deproxy(chart!).ctx.scene;
+        const { canvas } = deproxy(chart()).ctx.scene;
         return Array.from(canvas.context.getImageData(0, 0, canvas.width, canvas.height).data as ArrayLike<number>);
     };
 
     /** How the group of a series that is named, which holds the shapes that it casts shadows from, batches them. */
-    const batching = (name: SeriesGroupName, seriesIndex = 0) => getSeriesGroup(chart!, name, seriesIndex).batchShadows;
+    const batching = (name: SeriesGroupName, seriesIndex = 0) =>
+        getSeriesGroup(chart(), name, seriesIndex).batchShadows;
 
     /**
      * Draws the chart without any shadow, then with the shadow of the series that `build` makes cast. Returns the
@@ -236,7 +223,7 @@ describe('series that cast their shadows through the shadow root', () => {
         ])('should keep the highlight layer of a %s out of the root', async (type, data, keys) => {
             await create({ data, series: [{ type, ...keys }] } as AgChartOptions);
 
-            const series = deproxy(chart!).series[0];
+            const series = deproxy(chart()).series[0];
             expect(series.highlightGroup.batchShadows).toBe(true);
             expect(series.highlightNodeGroup.batchShadows).toBe(true);
         });
@@ -348,19 +335,19 @@ describe('series that cast their shadows through the shadow root', () => {
             const ON_MARKER: AgDropShadowOptions = { ...SHADOW, fill: 'black', xOffset: 0, yOffset: 0 };
 
             // The mock canvas only backs the first chart a test creates, and these tests compare two.
-            const canvasCtx = { getRenderContext2D: () => deproxy(chart!).ctx.scene.canvas.context };
+            const canvasCtx = { getRenderContext2D: () => deproxy(chart()).ctx.scene.canvas.context };
 
             /** Dims the first series by highlighting the second, and returns the centre of the first marker of the first. */
             const dim = async (shadow: AgDropShadowOptions) => {
                 await create(dimmed(shadow));
-                const [marker] = getSeriesSelectionNodes<Shape>(chart!, 'itemSelection', 0).filter(
+                const [marker] = getSeriesSelectionNodes<Shape>(chart(), 'itemSelection', 0).filter(
                     (node) => node.visible
                 );
                 const { x, y, width, height } = Transformable.toCanvas(marker);
 
-                const [datum] = getSeriesNodeData(chart!, 1);
-                deproxy(chart!).ctx.highlightManager.updateHighlight(deproxy(chart!).id, datum);
-                await waitForChartStability(chart!);
+                const [datum] = getSeriesNodeData(chart(), 1);
+                deproxy(chart()).ctx.highlightManager.updateHighlight(deproxy(chart()).id, datum);
+                await waitForChartStability(chart());
 
                 expect(marker.drawingMode).toBe('cutout');
                 return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };

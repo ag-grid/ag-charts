@@ -1,25 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions } from 'ag-charts-community';
-import { deproxy, dominantRedStrength, hoverDatum, setupMockCanvas, setupMockConsole } from 'ag-charts-community-test';
+import { deproxy, dominantRedStrength, hoverDatum, useGlowCharts } from 'ag-charts-community-test';
 
 import { BOX_PLOT } from '../../test/glowSeriesCases';
 import { createEnterpriseChart } from '../../test/utils';
 
 describe('the glow of a dimmed box plot item', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance | undefined;
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     // The glow is red over a white chart with no blur, so that the green channel of a pixel in it is 255 * (1 - strength).
     // The first box is hovered, which dims the second to `opacity`, and its glow is read from the right half of the chart.
     const dimmedGlowStrength = async (glow: object, opacity: number) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: BOX_PLOT,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -37,10 +29,10 @@ describe('the glow of a dimmed box plot item', () => {
                     highlight: { unhighlightedItem: { opacity } },
                 },
             ],
-        } as AgChartOptions);
-        await hoverDatum(chart, 0, 0);
+        });
+        await hoverDatum(chart(), 0, 0);
 
-        const { canvas } = deproxy(chart).ctx.scene;
+        const { canvas } = deproxy(chart()).ctx.scene;
         const { data } = canvas.context.getImageData(canvas.width / 2, 0, canvas.width / 2, canvas.height);
         return dominantRedStrength(data);
     };

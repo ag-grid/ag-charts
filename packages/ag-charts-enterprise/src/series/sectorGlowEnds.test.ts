@@ -1,17 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
     ROOM,
     countChartPixels,
-    deproxy,
     expectSectorGlowJoins,
     getSeriesAt,
     hoverDatum,
-    setupMockCanvas,
-    setupMockConsole,
     shapesOf,
     spyOnAnimationManager,
-    waitForChartStability,
+    useGlowCharts,
 } from 'ag-charts-community-test';
 import { Sector } from 'ag-charts-core';
 
@@ -72,85 +69,68 @@ const RINGS = [
 ];
 
 describe('the glow ends of the sectors of a ring that animates in', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
     const animate = spyOnAnimationManager();
-
-    let chart: ReturnType<typeof deproxy>;
-    afterEach(() => {
-        chart?.destroy();
-    });
 
     it.each(RINGS)(
         'ends each glow of a $name on the line to its neighbour',
         async ({ spread, strokeWidth, crossing, data, series }) => {
             animate(1200, 1);
-            chart = deproxy(
-                await createEnterpriseChart({
-                    ...ROOM,
-                    animation: { enabled: true },
-                    data,
-                    series: [
-                        {
-                            ...series,
-                            fillOpacity: 1,
-                            strokeWidth,
-                            itemStyler: ({ datum }: { datum: { key: string } }) => ({
-                                glow: hardGlow(datum.key, spread),
-                            }),
-                        },
-                    ],
-                } as any)
-            );
-            await waitForChartStability(chart);
+            await createFrom({
+                ...ROOM,
+                animation: { enabled: true },
+                data,
+                series: [
+                    {
+                        ...series,
+                        fillOpacity: 1,
+                        strokeWidth,
+                        itemStyler: ({ datum }: { datum: { key: string } }) => ({
+                            glow: hardGlow(datum.key, spread),
+                        }),
+                    },
+                ],
+            });
 
-            const sectors = shapesOf(getSeriesAt(chart).contentGroup, Sector);
+            const sectors = shapesOf(getSeriesAt(chart()).contentGroup, Sector);
             expect(sectors.filter((sector) => sector.endAngle < sector.startAngle)).toHaveLength(crossing);
 
             expect(sectors).toHaveLength(data.length);
-            expectSectorGlowJoins(chart, sectors, spread + strokeWidth / 2, [RED, GREEN, BLUE], GREY);
+            expectSectorGlowJoins(chart(), sectors, spread + strokeWidth / 2, [RED, GREEN, BLUE], GREY);
         }
     );
 });
 
 describe('the hovered sector of a nightingale with a glow', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: ReturnType<typeof deproxy>;
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const hoveredPixels = async (glow: object | undefined) => {
-        chart = deproxy(
-            await createEnterpriseChart({
-                ...ROOM,
-                data: [
-                    { quarter: 'Q1', value: 6 },
-                    { quarter: 'Q2', value: 6 },
-                    { quarter: 'Q3', value: 6 },
-                ],
-                series: [
-                    {
-                        type: 'nightingale',
-                        angleKey: 'quarter',
-                        radiusKey: 'value',
-                        fill: '#808080',
-                        fillOpacity: 1,
-                        strokeWidth: 0,
-                        glow,
-                        highlight: {
-                            highlightedItem: { fill: '#0000ff', fillOpacity: 1, strokeWidth: 0 },
-                            unhighlightedItem: { opacity: 1 },
-                        },
+        await createFrom({
+            ...ROOM,
+            data: [
+                { quarter: 'Q1', value: 6 },
+                { quarter: 'Q2', value: 6 },
+                { quarter: 'Q3', value: 6 },
+            ],
+            series: [
+                {
+                    type: 'nightingale',
+                    angleKey: 'quarter',
+                    radiusKey: 'value',
+                    fill: '#808080',
+                    fillOpacity: 1,
+                    strokeWidth: 0,
+                    glow,
+                    highlight: {
+                        highlightedItem: { fill: '#0000ff', fillOpacity: 1, strokeWidth: 0 },
+                        unhighlightedItem: { opacity: 1 },
                     },
-                ],
-            } as any)
-        );
-        await hoverDatum(chart, 0, 1);
-        const count = countChartPixels(chart, BLUE);
-        chart.destroy();
+                },
+            ],
+        });
+        await hoverDatum(chart(), 0, 1);
+        const count = countChartPixels(chart(), BLUE);
+        chart().destroy();
         return count;
     };
 

@@ -470,7 +470,7 @@ describe('LabelManager', () => {
         const OPTED_IN = { marker: true, label: true, shape: true, seriesArea: false, axisLabel: true };
 
         function axisSource() {
-            const boxes = vi.fn(() => [new BBox(30, 40, 40, 20)]);
+            const boxes = vi.fn(() => [{ box: new BBox(30, 40, 40, 20) }]);
             return { source: new AxisLabelSource('axisLabels:x', boxes), boxes };
         }
 

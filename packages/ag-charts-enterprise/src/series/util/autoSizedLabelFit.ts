@@ -27,7 +27,8 @@ export function styledLabelFont<T extends FontOptions>(label: T, style: FontOpti
 export function autoSizedLabelFit(
     text: NormalisedTextOrSegments,
     label: AutoSizedLabel,
-    boxPadding: Required<PaddingOptions>
+    boxPadding: Required<PaddingOptions>,
+    boxed: boolean
 ): LabelFitDescriptor {
     const alwaysShow = label.collision?.alwaysShow === true;
     const policy: LabelFit = resolveAlwaysLabelFit(label, !alwaysShow);
@@ -36,6 +37,7 @@ export function autoSizedLabelFit(
         policy,
         font: label,
         boxPadding,
+        boxed,
         boundByRegion: true,
         fitOverflow: alwaysShow ? { wrapping: label.wrapping, overflowStrategy: policy.overflowStrategy } : undefined,
     };
