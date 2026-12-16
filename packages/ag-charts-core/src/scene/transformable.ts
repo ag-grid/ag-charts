@@ -455,4 +455,11 @@ export class Transformable {
         }
         return { canvasX: x, canvasY: y };
     }
+
+    /** The angle in radians that a Node's local x-axis is drawn at on the Canvas, its ancestors' rotations included. */
+    static toCanvasRotation(node: Node): number {
+        const origin = Transformable.toCanvasPoint(node, 0, 0);
+        const unit = Transformable.toCanvasPoint(node, 1, 0);
+        return Math.atan2(unit.canvasY - origin.canvasY, unit.canvasX - origin.canvasX);
+    }
 }

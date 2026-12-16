@@ -739,8 +739,8 @@ export class ContextMenu extends AbstractModuleInstance {
         const { cellIcon, cellLabel, cellArrow } = this.initTableCells(button);
         cellLabel.setTextContent(label);
         cellLabel.addClass(cellPaddingClass);
-        if (item.iconUrl != null) {
-            cellIcon.addChild(IconWidget.fromUrl(item.iconUrl));
+        if (item.icon != null) {
+            cellIcon.addChild(IconWidget.fromIcon(item.icon));
             cellIcon.addClass(cellPaddingClass);
         }
         if (item.items.length > 0) {

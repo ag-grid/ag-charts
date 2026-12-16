@@ -188,6 +188,43 @@ describe('OhlcSeries', () => {
         await compareSnapshot(await createEnterpriseChart(options));
     });
 
+    it('an item styler strokeWidth scales the named lineDash as the item option does', async () => {
+        const dashed = { lineDash: 'dash' };
+        const optionedChart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [
+                { ...OHLC_SERIES, item: { up: { ...dashed, strokeWidth: 4 }, down: { ...dashed, strokeWidth: 4 } } },
+            ],
+        } as AgChartOptions);
+        const [optioned] = itemNodes(optionedChart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        optionedChart.destroy();
+
+        const styledChart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [{ ...OHLC_SERIES, item: { up: dashed, down: dashed }, itemStyler: () => ({ strokeWidth: 4 }) }],
+        } as AgChartOptions);
+        const [styled] = itemNodes(styledChart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+        styledChart.destroy();
+    });
+
+    it('styles rising and falling items through their own item type', async () => {
+        const chart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [
+                {
+                    ...OHLC_SERIES,
+                    item: { up: { strokeWidth: 1 }, down: { strokeWidth: 2 } },
+                    itemStyler: ({ strokeWidth }: { strokeWidth: number }) => ({ strokeWidth: strokeWidth * 2 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [falling, rising] = itemNodes(chart);
+        expect([falling.strokeWidth, rising.strokeWidth]).toEqual([4, 2]);
+        chart.destroy();
+    });
+
     // `OhlcSeriesBase` implements no animation hooks, so every action must land completely on the
     // first captured frame; adding animation support means revisiting these contracts.
     describe('animation -test page actions', () => {
