@@ -30,7 +30,8 @@ const PIE_FIXTURE_COLOURS = "the fixture's own fills and white sector labels";
 
 /**
  * Labels below the theme's threshold today, by theme and tile name, with the ticket, finding or reason. A label more than
- * `BAND` below the threshold must be listed, and a listed label more than `BAND` above it must be removed.
+ * `BAND` below the threshold must be listed, and a listed label more than `BAND` above it must be removed. Measured on
+ * Linux, the CI platform; glyph rasterisation on macOS may move a label near the threshold across it.
  */
 export const LABEL_CONTRAST_EXEMPTIONS: Partial<Record<ContrastTheme, Record<string, Exemption>>> = {
     'ag-default-dark': {
@@ -106,6 +107,7 @@ export const LABEL_CONTRAST_CHECK: LabelContrastCheck = {
     name: 'series labels contrast with what they are drawn over',
     applies: ({ name }) => !UNLABELLED_TILES.has(name),
     run: ({ theme, tile, chart }) => {
+        expect(Object.keys(LABEL_CONTRAST_THRESHOLDS)).toContain(theme);
         const measured = measureSeriesLabelContrast(chart);
         const threshold = LABEL_CONTRAST_THRESHOLDS[theme as ContrastTheme];
         const exempt = LABEL_CONTRAST_EXEMPTIONS[theme as ContrastTheme]?.[tile.name]?.labels ?? [];

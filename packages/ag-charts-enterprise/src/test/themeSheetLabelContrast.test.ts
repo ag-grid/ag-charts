@@ -47,7 +47,7 @@ describe('measureSeriesLabelContrast on enterprise series', () => {
             ...caption,
             type: 'radial-gauge',
             value: 70,
-            scale: { min: 0, max: 100 },
+            scale: { min: 0, max: 100, interval: { values: [0, 50, 100] } },
         };
         prepareEnterpriseTestOptions(options);
         // Bespoke: gauges need `createGauge`.
@@ -58,6 +58,6 @@ describe('measureSeriesLabelContrast on enterprise series', () => {
             measureSeriesLabelContrast(chart)
                 .map(({ text }) => text)
                 .sort((a, b) => a.localeCompare(b))
-        ).toEqual(['0', '100', '20', '40', '60', '70', '80']);
+        ).toEqual(['0', '100', '50', '70']);
     });
 });

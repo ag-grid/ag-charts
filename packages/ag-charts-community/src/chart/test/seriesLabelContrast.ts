@@ -58,13 +58,6 @@ export interface LabelContrast {
     large: boolean;
 }
 
-function* textNodes(node: Node): Generator<Text> {
-    if (node instanceof Text) yield node;
-    if (node instanceof Group) {
-        for (const child of node.children()) yield* textNodes(child);
-    }
-}
-
 function isDrawn(node: Node) {
     for (const ancestor of node.traverseUp(true)) {
         if (!ancestor.visible) return false;
@@ -72,13 +65,16 @@ function isDrawn(node: Node) {
     return true;
 }
 
-/** Every drawn text under the series and annotation roots: all series labels, any annotation text, and no axes. */
+/**
+ * Every drawn text under the series and annotation roots: all series labels, any annotation text, and no axes. Read from
+ * the scene because no public API gives each label's text, box and colour.
+ */
 function getDrawnSeriesLabels(chart: AgChartInstance<any>): Text[] {
     const { seriesRoot, annotationRoot } = deproxy(chart);
     const labels: Text[] = [];
     for (const root of [seriesRoot, annotationRoot]) {
-        for (const text of textNodes(root)) {
-            if (text.text != null && text.text !== '' && isDrawn(text)) labels.push(text);
+        for (const node of root.descendants()) {
+            if (node instanceof Text && node.text != null && node.text !== '' && isDrawn(node)) labels.push(node);
         }
     }
     return labels;
@@ -109,6 +105,7 @@ function renderWithoutAndMaskedText(chart: AgChartInstance<any>, labels: Text[])
     try {
         const beneath = render();
         fillTextSpy.mockRestore();
+        // A label option would restyle every label alike and re-layout the chart; per-label fills on the nodes do neither.
         for (const [index, label] of labels.entries()) label.fill = maskColour(index).toHexString();
         return { beneath, masked: render() };
     } finally {

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgCartesianChartOptions } from 'ag-charts-types';
+import type { AgCartesianChartOptions, AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import { setupMockCanvas } from '../../util/test/mockCanvas';
 import { setupMockConsole } from '../../util/test/mockConsole';
@@ -10,7 +10,7 @@ import {
     measureSeriesLabelContrast,
     withSeriesLabelsEnabled,
 } from './seriesLabelContrast';
-import { countChartPixels, createChart } from './utils';
+import { countChartPixels, createChart as createSharedChart } from './utils';
 
 /** The background and the bars: the labels cover some of it, so redrawing without them would show more. */
 const BLACK = [0, 0, 0, 255];
@@ -28,6 +28,17 @@ const barOptions = (fill: string, color: string): AgCartesianChartOptions =>
 describe('measureSeriesLabelContrast', () => {
     setupMockConsole();
     setupMockCanvas();
+
+    const charts: AgChartInstance[] = [];
+    const createChart = async (options: AgChartOptions) => {
+        const chart = await createSharedChart(options);
+        charts.push(chart);
+        return chart;
+    };
+
+    afterEach(() => {
+        for (const chart of charts.splice(0)) chart.destroy();
+    });
 
     // White on black measures 21:1 only if the render without text holds none of the labels' white pixels.
     it.each([
