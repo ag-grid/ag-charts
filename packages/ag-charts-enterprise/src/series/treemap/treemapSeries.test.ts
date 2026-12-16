@@ -217,6 +217,23 @@ describe('TreemapSeries', () => {
             expect(await highlightNodeAndReadFill([0])).toEqual('cyan');
         });
 
+        it('tiles under a highlighted group take only its fillOpacity, until the tile itself is highlighted', async () => {
+            chart = deproxy(
+                await createEnterpriseChart(buildOptions({}, { highlightedItem: { fill: 'cyan', fillOpacity: 0.3 } }))
+            );
+            const tile = () =>
+                getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').find(
+                    (rect) => rect.datum === nodeAtPath([0, 0])
+                )!;
+            const restingFill = tile().fill;
+
+            await highlightNodeAndReadFill([0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 0.3]);
+
+            await highlightNodeAndReadFill([0, 0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 1]);
+        });
+
         it('suppresses all highlighting when both tile and group highlight.enabled are false', async () => {
             chart = deproxy(await createEnterpriseChart(buildOptions({ enabled: false }, { enabled: false })));
             expect(await highlightNodeAndReadFill([0, 0])).not.toEqual('lime');
@@ -1997,6 +2014,40 @@ describe('TreemapSeries', () => {
             expect(unstyled.every((cast) => cast?._fillOpacitySet !== true)).toBe(true);
             expect(spread.every((cast) => cast?._fillOpacitySet !== true)).toBe(true);
             expect(spread).toMatchObject(unstyled);
+        });
+    });
+
+    describe('item styler', () => {
+        const styledRects = async (itemStyler: () => object) => {
+            chart = deproxy(
+                await createEnterpriseChart({
+                    data: [
+                        {
+                            name: 'A',
+                            children: [
+                                { name: 'a1', size: 1 },
+                                { name: 'a2', size: 2 },
+                            ],
+                        },
+                        { name: 'B', children: [{ name: 'b1', size: 3 }] },
+                    ],
+                    series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'size', itemStyler }],
+                    animation: { enabled: false },
+                })
+            );
+            return getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').filter((rect) => rect.visible);
+        };
+
+        it('a returned stroke takes the strokeWidth its part derives for a stroke', async () => {
+            const rects = await styledRects(() => ({ stroke: 'red' }));
+
+            expect(rects.map((rect) => [rect.datum?.datum?.name, rect.stroke, rect.strokeWidth])).toEqual([
+                ['A', 'red', 1],
+                ['a1', 'red', 2],
+                ['a2', 'red', 2],
+                ['B', 'red', 1],
+                ['b1', 'red', 2],
+            ]);
         });
     });
 
