@@ -242,6 +242,7 @@
 .ag-charts-floating-toolbar__drag-handle--sized .ag-charts-toolbar__icon {
     height: var(--toolbar-icon-size);
     width: var(--toolbar-icon-size);
+    font-size: var(--toolbar-icon-size);
 }
 
 .ag-charts-floating-toolbar__drag-handle--sized {

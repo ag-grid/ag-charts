@@ -1,0 +1,627 @@
+{
+    "meta": {
+        "title": "AG Charts vs Recharts Compared | AG Charts",
+        "description": "AG Charts and Recharts compared on licence, frameworks, canvas and SVG rendering, chart types, large data sets, zoom, accessibility and support.",
+        "targetTerm": "ag charts vs recharts",
+        "demandSource": "No US monthly Google search volume recorded, DataForSEO, checked 2 December 2026; the page also serves recharts alternative (20) and recharts (3,600) (SE-157)"
+    },
+    "analyticsPrefix": "compare-recharts",
+    "technicalReviewer": "james",
+    "lastUpdated": "2026-12-13",
+    "competitor": {
+        "name": "Recharts",
+        "slug": "recharts",
+        "url": "https://recharts.github.io/"
+    },
+    "hero": {
+        "heading": "AG Charts vs Recharts",
+        "subHeading": "Compare AG Charts vs Recharts for React: a canvas charting library with a free MIT edition and a paid Enterprise edition, and a free SVG chart library built from React components."
+    },
+    "shortAnswer": "AG Charts vs Recharts comes down to frameworks, rendering and chart types.\n\n- **Licence:** both are MIT licensed at the core. Recharts has no paid tier. AG Charts Community is MIT; AG Charts Enterprise is a commercial licence.\n- **Frameworks:** Recharts is built for React. AG Charts has its own JavaScript library and official React, Angular and Vue packages.\n- **Rendering:** Recharts draws SVG, and its performance guide recommends reducing the number of points. AG Charts draws to canvas and can update a million points at 120fps.\n- **Chart types:** Recharts has no histogram, heatmap, chord, map or gauge component, and shows candlestick, box plot and waterfall charts only as docs examples. AG Charts Enterprise has a series for each.",
+    "keyFigures": [
+        {
+            "value": "MIT",
+            "label": "Both free cores",
+            "detail": "Recharts and AG Charts Community are both MIT licensed, including for commercial use."
+        },
+        {
+            "value": "4",
+            "label": "Frameworks with an official AG Charts package",
+            "detail": "JavaScript, React, Angular and Vue. Recharts is built for React."
+        },
+        {
+            "value": "120fps",
+            "label": "AG Charts updating a million points",
+            "detail": "Recharts publishes no supported point count, and recommends aggregating or sampling large data."
+        }
+    ],
+    "features": {
+        "subHeading": "Which features each library includes, and which plan they are in. Recharts has no paid plan.",
+        "groups": [
+            {
+                "name": "Platform",
+                "rows": [
+                    {
+                        "feature": "Frameworks",
+                        "docsUrl": "./supported-frameworks/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "JavaScript and TypeScript, with official React, Angular and Vue packages"
+                        },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "React only: the package needs react, react-dom and react-is, and the project publishes no Angular, Vue or plain JavaScript package",
+                            "sourceUrl": "https://registry.npmjs.org/recharts/latest",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "How a chart is written",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "One options object with the data and series, passed to the framework component or AgCharts.create()"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "React components composed in JSX, such as LineChart, XAxis, Tooltip and Line",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Rendering",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "HTML5 canvas for every series type"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "SVG for every chart type",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "TypeScript",
+                        "docsUrl": "./installation/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Written in TypeScript, with types in each package"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Types ship in the package; generics check dataKey against the data type",
+                            "sourceUrl": "https://recharts.github.io/en-US/guide/typescript/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Runtime dependencies",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "None outside AG Charts' own packages"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Ten packages, including Redux Toolkit, react-redux, immer, and D3 modules through victory-vendor",
+                            "sourceUrl": "https://registry.npmjs.org/recharts/latest",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Data and interaction",
+                "rows": [
+                    {
+                        "feature": "Large data sets",
+                        "docsUrl": "./large-dataset-interactivity/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Canvas rendering built for large datasets; AG Charts can update a million points at 120fps"
+                        },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "The performance guide recommends memoising props and aggregating or sampling points; no supported point counts are published",
+                            "sourceUrl": "https://recharts.github.io/en-US/guide/performance/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Zoom and pan",
+                        "docsUrl": "./zoom/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Both axes, with mouse, touch and keyboard, and a navigator, scrollbar and range buttons"
+                        },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "The Brush component zooms and pans along the X axis; no general zoom and pan API",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/Brush/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Accessibility",
+                        "docsUrl": "./accessibility/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Keyboard navigation and screen reader support; targets WCAG 2.2 level AA, with a published conformance report"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Keyboard navigation and screen reader support through accessibilityLayer, on by default",
+                            "sourceUrl": "https://github.com/recharts/recharts/wiki/3.0-migration-guide",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Themes",
+                        "docsUrl": "./themes/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Six built-in themes, each in light and dark, plus financial themes, custom themes and a visual Theme Builder"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Light, dark, auto and empty themes, plus custom themes",
+                            "sourceUrl": "https://recharts.github.io/en-US/guide/theming/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Financial charts, export and support",
+                "rows": [
+                    {
+                        "feature": "Stock charts",
+                        "docsUrl": "./financial-charts/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Candlestick, OHLC and HLC, with drawing tools, annotations, range buttons and a navigator, from one call to AgCharts.createFinancialChart()"
+                        },
+                        "competitor": {
+                            "status": "no",
+                            "detail": "No candlestick, OHLC or stock chart component; a docs example builds candlesticks from Bar and ErrorBar",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/Candlestick/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Data grid",
+                        "product": {
+                            "status": "yes",
+                            "plan": "AG Grid Enterprise",
+                            "detail": "AG Charts powers Integrated Charts in AG Grid Enterprise: users chart grid data, and the charts follow grid sorting and filtering. The Enterprise Bundle adds AG Charts Enterprise features and series types"
+                        },
+                        "competitor": {
+                            "status": "no",
+                            "detail": "A chart library only",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Support",
+                        "docsUrl": "./community-vs-enterprise/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Community: GitHub and forums. Enterprise: support tickets handled by the AG Charts developers"
+                        },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "Community support only, through GitHub Issues, GitHub Discussions and Slack",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/CONTRIBUTING.md",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Chart types",
+                "rows": [
+                    {
+                        "feature": "Bar and column",
+                        "docsUrl": "./bar-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/BarChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Line",
+                        "docsUrl": "./line-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/LineChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Area",
+                        "docsUrl": "./area-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/AreaChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Scatter",
+                        "docsUrl": "./scatter-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/ScatterChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Bubble",
+                        "docsUrl": "./bubble-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "A scatter series with a ZAxis setting point size",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/ZAxis/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Pie",
+                        "docsUrl": "./pie-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/PieChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Donut",
+                        "docsUrl": "./donut-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "A pie with an inner radius",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/Pie/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Combination",
+                        "docsUrl": "./combination-series/",
+                        "product": { "status": "yes", "plan": "Free" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/ComposedChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Box plot",
+                        "docsUrl": "./box-plot-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A docs example built from Bar, ErrorBar and a custom shape",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/BoxPlot/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Histogram",
+                        "docsUrl": "./histogram-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "no",
+                            "detail": "No histogram component",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Heatmap",
+                        "docsUrl": "./heatmap-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "no",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Sankey",
+                        "docsUrl": "./sankey-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/Sankey/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Chord",
+                        "docsUrl": "./chord-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "no",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Waterfall",
+                        "docsUrl": "./waterfall-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A docs example using Bar range values and a custom shape",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/Waterfall/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Candlestick",
+                        "docsUrl": "./candlestick-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A docs example built from Bar and ErrorBar",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/Candlestick/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Radar",
+                        "docsUrl": "./radar-line-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/RadarChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Radial bar",
+                        "docsUrl": "./radial-bar-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/RadialBarChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Nightingale",
+                        "docsUrl": "./nightingale-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A docs example built from a pie",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/NightingaleChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Treemap",
+                        "docsUrl": "./treemap-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/Treemap/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Sunburst",
+                        "docsUrl": "./sunburst-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/SunburstChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Gauge",
+                        "docsUrl": "./radial-gauge/",
+                        "product": { "status": "yes", "plan": "Enterprise", "detail": "Radial and linear gauges" },
+                        "competitor": {
+                            "status": "limited",
+                            "plan": "Free",
+                            "detail": "A pie chart with a needle, as a docs example",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/PieChartWithNeedle/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Funnel",
+                        "docsUrl": "./funnel-series/",
+                        "product": {
+                            "status": "yes",
+                            "plan": "Enterprise",
+                            "detail": "Funnel, cone funnel and pyramid"
+                        },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "detail": "Funnel only; no pyramid or cone",
+                            "sourceUrl": "https://recharts.github.io/en-US/api/FunnelChart/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Range bar",
+                        "docsUrl": "./range-bar-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/BarChartRangeExample/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Range area",
+                        "docsUrl": "./range-area-series/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "yes",
+                            "plan": "Free",
+                            "sourceUrl": "https://recharts.github.io/en-US/examples/AreaChartRangeExample/",
+                            "checkedOn": "2026-12-02"
+                        }
+                    },
+                    {
+                        "feature": "Map",
+                        "docsUrl": "./map-shapes/",
+                        "product": { "status": "yes", "plan": "Enterprise" },
+                        "competitor": {
+                            "status": "no",
+                            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+                            "checkedOn": "2026-12-02"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "pricing": {
+        "subHeading": "The plans each library offers, and how each is licensed. See the AG Charts pricing page for prices.",
+        "product": [
+            { "plan": "Community", "cost": "free", "licence": "MIT, including commercial use" },
+            {
+                "plan": "Enterprise",
+                "cost": "paid",
+                "licence": "Perpetual, with one year of updates and support"
+            },
+            {
+                "plan": "Enterprise Bundle (AG Charts + AG Grid)",
+                "cost": "paid",
+                "licence": "Perpetual, with one year of updates and support"
+            }
+        ],
+        "competitor": [
+            {
+                "plan": "Recharts",
+                "cost": "free",
+                "licence": "MIT, including commercial use; no paid tier",
+                "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+                "checkedOn": "2026-12-02"
+            }
+        ]
+    },
+    "chooseIf": {
+        "product": [
+            "Your application uses Angular, Vue or plain JavaScript, or more than one framework.",
+            "You chart large data sets and want canvas rendering.",
+            "You need heatmaps, box plots, stock charts, gauges or maps as built-in series.",
+            "You want a commercial support contract, or charts built from AG Grid data."
+        ],
+        "competitor": [
+            "Your application is React only and you prefer to compose charts in JSX.",
+            "You need common chart types under the MIT licence with no paid tier.",
+            "Your project already uses shadcn/ui charts, which are built on Recharts.",
+            "Your data sets are small enough to render as SVG, or can be aggregated first."
+        ]
+    },
+    "faq": [
+        {
+            "question": "What is Recharts?",
+            "answer": "Recharts is an open-source charting library for React, built with React and D3. You compose charts from React components, and every chart renders as SVG."
+        },
+        {
+            "question": "Is Recharts free to use?",
+            "answer": "Yes. Recharts is released under the MIT licence, which allows free use, including commercial use. It has no paid tier."
+        },
+        {
+            "question": "Does Recharts use canvas?",
+            "answer": "No. Recharts renders every chart as SVG. AG Charts draws every series to an HTML5 canvas."
+        },
+        {
+            "question": "Is AG Charts free?",
+            "answer": "AG Charts Community is free under the MIT licence, including for commercial and production use. AG Charts Enterprise is a paid licence. See [AG Charts pricing](/license-pricing/) for prices."
+        }
+    ],
+    "proseClaims": [
+        {
+            "claim": "Recharts is MIT licensed for the whole library, with no paid tier or paid modules.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts is built for React: its package needs react, react-dom and react-is, and the project publishes no Angular, Vue or plain JavaScript package.",
+            "sourceUrl": "https://registry.npmjs.org/recharts/latest",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts renders every chart as SVG.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "The Recharts performance guide recommends reducing points by aggregation or sampling, and publishes no supported point counts.",
+            "sourceUrl": "https://recharts.github.io/en-US/guide/performance/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "Recharts has no histogram, heatmap, chord, map or gauge component; candlestick, box plot and waterfall charts are docs examples built from other components.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/src/index.ts",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "The shadcn/ui chart component is built on Recharts.",
+            "sourceUrl": "https://ui.shadcn.com/docs/components/chart",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "Recharts is a chart library built with React and D3, and charts are composed from React components.",
+            "sourceUrl": "https://github.com/recharts/recharts/blob/v3.11.3/README.md",
+            "checkedOn": "2026-12-02"
+        }
+    ]
+}

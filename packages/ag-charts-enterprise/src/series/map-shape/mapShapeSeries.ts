@@ -172,15 +172,19 @@ interface LabelLayout {
     zoomLevel?: ZoomLevelPlacement;
 }
 
-/** A label's placement for one zoom level, a doubling of the unzoomed scale. */
+/** A label's placement for one zoom level on each axis, a doubling of the unzoomed scale. */
 interface ZoomLevelPlacement {
-    readonly level: number;
+    readonly levelX: number;
+    readonly levelY: number;
     /** Pixels per projected unit unzoomed, which a legend toggle changes without rebuilding the layout. */
     readonly restX: number;
     readonly restY: number;
     readonly fit: LabelFitDescriptor;
     readonly inset: ItemLabelClearance;
-    /** The highest of the level's {@link ZOOM_LEVEL_STEPS} search scales tried so far. */
+    /** The search step each axis had reached when the level was last searched. */
+    reachedX: number;
+    reachedY: number;
+    /** The last search step tried, which found `placement` if it is set. */
     step: number;
     placement: LabelPlacement | undefined;
 }
@@ -191,8 +195,8 @@ interface LabelPlacement {
     readonly shift: Position;
 }
 
-/** Searches per level for a label that does not fit at the level's lowest scale, each a quarter-doubling higher. */
-const ZOOM_LEVEL_STEPS = 4;
+/** Searches per level for a label that does not fit at the level's lowest scale, each a sixteenth-doubling higher. */
+const ZOOM_LEVEL_STEPS = 16;
 
 /** The epsilon keeps an exact doubling from rounding into the level below. */
 function zoomLevelOf(zoom: number) {
@@ -208,6 +212,18 @@ function zoomLevelStep(level: number, zoom: number) {
 /** The zoom a level's `step` searches at; the first is the level's lowest zoom, so every fit after it has room. */
 function zoomLevelSearchZoom(level: number, step: number) {
     return 2 ** (level + step / ZOOM_LEVEL_STEPS);
+}
+
+/**
+ * How many leading steps the searches up to `fromX`/`fromY` and `toX`/`toY` share, as step `s` searches each axis
+ * at `min(s, reached)`.
+ */
+function sharedZoomLevelSteps(fromX: number, fromY: number, toX: number, toY: number) {
+    return Math.min(sharedAxisSteps(fromX, toX), sharedAxisSteps(fromY, toY));
+}
+
+function sharedAxisSteps(from: number, to: number) {
+    return from === to ? Infinity : Math.min(from, to) + 1;
 }
 
 /** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
@@ -554,7 +570,8 @@ export class MapShapeSeries
     ): LabelPlacement | undefined {
         const [unitX, unitY] = scale.pixelsPerUnit();
         const [restX, restY] = scale.pixelsPerUnit(scale.unzoomedRange);
-        const zoom = Math.min(unitX / restX, unitY / restY);
+        const zoomX = unitX / restX;
+        const zoomY = unitY / restY;
         let cached = labelLayout.zoomLevel;
         const sameInputs =
             cached?.restX === restX &&
@@ -564,24 +581,48 @@ export class MapShapeSeries
             objectsEqual(cached.fit.font, fit.font) &&
             cached.inset.x === inset.x &&
             cached.inset.y === inset.y;
-        const level = zoomLevelOf(zoom);
-        if (!sameInputs || cached?.level !== level) {
-            cached = { level, restX, restY, fit, inset, step: -1, placement: undefined };
+        const levelX = zoomLevelOf(zoomX);
+        const levelY = zoomLevelOf(zoomY);
+        if (!sameInputs || cached?.levelX !== levelX || cached.levelY !== levelY) {
+            cached = {
+                levelX,
+                levelY,
+                restX,
+                restY,
+                fit,
+                inset,
+                reachedX: -1,
+                reachedY: -1,
+                step: -1,
+                placement: undefined,
+            };
             labelLayout.zoomLevel = cached;
         }
-        const reached = zoomLevelStep(level, zoom);
-        while (cached.placement == null && cached.step < reached) {
+        const reachedX = zoomLevelStep(levelX, zoomX);
+        const reachedY = zoomLevelStep(levelY, zoomY);
+        const last = Math.max(reachedX, reachedY);
+        const shared = sharedZoomLevelSteps(cached.reachedX, cached.reachedY, reachedX, reachedY);
+        // A placement holds while the steps that led to it, or as many as the zoom still reaches, search the same.
+        if (cached.placement != null && shared > Math.min(cached.step, last)) return cached.placement;
+
+        cached.placement = undefined;
+        cached.reachedX = reachedX;
+        cached.reachedY = reachedY;
+        cached.step = Math.min(shared, cached.step + 1) - 1;
+        while (cached.step < last) {
             cached.step += 1;
-            const searchZoom = zoomLevelSearchZoom(level, cached.step);
-            cached.placement = this.searchLabelPlacement(
+            const placement = this.searchLabelPlacement(
                 labelLayout,
                 fit,
                 inset,
-                restX * searchZoom,
-                restY * searchZoom
+                restX * zoomLevelSearchZoom(levelX, Math.min(cached.step, reachedX)),
+                restY * zoomLevelSearchZoom(levelY, Math.min(cached.step, reachedY))
             );
+            if (placement != null) {
+                cached.placement = placement;
+                return placement;
+            }
         }
-        return cached.placement;
     }
 
     // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
