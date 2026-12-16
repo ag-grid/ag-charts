@@ -39,6 +39,7 @@ import {
     spyOnAnimationFrames,
     spyOnAnimationManager,
     stripAxes,
+    testLegendItemName,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -1446,6 +1447,25 @@ describe('RadialColumnSeries', () => {
             chart = await createEnterpriseChart(options);
             await chart.updateDelta({ data: DATA2 });
             await compare();
+        });
+    });
+
+    describe('AG-15743 legendItemName', () => {
+        testLegendItemName({
+            create: async (o) => (chart = await createEnterpriseChart(o)),
+            compare,
+            chartOptions: {
+                data: [
+                    { x: 0, s1: 100, s2: 200, s3: 300 },
+                    { x: 1, s1: 100, s2: 200, s3: 300 },
+                    { x: 3, s1: 100, s2: 200, s3: 300 },
+                ],
+                series: [
+                    { type: 'radial-column', angleKey: 'x', radiusKey: 's1', radiusName: 'series 1' },
+                    { type: 'radial-column', angleKey: 'x', radiusKey: 's2', radiusName: 'series 2' },
+                    { type: 'radial-column', angleKey: 'x', radiusKey: 's3', radiusName: 'series 3' },
+                ],
+            },
         });
     });
 
