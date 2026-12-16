@@ -117,6 +117,7 @@ export class WidgetListenerHTML {
     }
 
     dispatch<T extends EvTarget, K extends EvType>(type: K, target: T, event: EvMap[K]): void {
+        this.capture?.dispatch(type, target, event);
         this.bubble.dispatch(type, target, event);
     }
 }

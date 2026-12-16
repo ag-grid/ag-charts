@@ -1,7 +1,6 @@
 import { CleanupRegistry } from '../state/cleanupRegistry';
 import type { Widget } from '../widget/widget';
-import type { TouchWidgetEvent } from '../widget/widgetEvents';
-import type { WidgetListenerOptions } from '../widget/widgetListenerHTML';
+import type { TouchWidgetEvent, WidgetListenerOptions } from '../widget/widgetEvents';
 import { deltaClientSquared } from './domUtil';
 
 const LONG_TAP_DURATION_MS = 500;

@@ -699,7 +699,7 @@ export abstract class Widget<
             this.internalListener ??= new WidgetListenerInternal(this.onDispatch.bind(this));
             this.internalListener.add(type, this, listener);
         }
-        return () => this.removeListener(type, listener, options as EvOpts<K>);
+        return () => this.removeListener(type, listener, options);
     }
 
     removeListener<K extends EvType>(type: K, listener: EvListener<K, typeof this>, options?: EvOpts<K>): void;

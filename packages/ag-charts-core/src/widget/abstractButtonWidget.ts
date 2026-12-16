@@ -2,9 +2,8 @@ import { setAttribute } from '../dom/attributeUtil';
 import { isButtonClickEvent } from '../dom/keynavUtil';
 import type { ExpandableWidget, ExpansionControllerWidget } from './expandableWidget';
 import { ExpansionControllerImpl } from './expansionControllerImpl';
-import type { ListenerOptions } from './widget';
 import { Widget } from './widget';
-import type { WidgetEventMap as EventMap, KeyboardWidgetEvent } from './widgetEvents';
+import type { WidgetEventMap as EventMap, KeyboardWidgetEvent, WidgetAddListenerOptions } from './widgetEvents';
 
 type R = ReturnType<Widget['addListener']>;
 
@@ -64,12 +63,12 @@ export class AbstractButtonWidget<TElement extends HTMLElement>
     override addListener<K extends keyof EventMap>(
         type: K,
         listener: (ev: EventMap[K], current: this) => unknown,
-        options?: ListenerOptions<K>
+        options?: WidgetAddListenerOptions<K>
     ): R;
     override addListener<K extends keyof EventMap>(
         type: K,
         listener: (ev: unknown, current: this) => unknown,
-        options?: ListenerOptions<K>
+        options?: WidgetAddListenerOptions<K>
     ): R {
         return super.addListener(
             type,
