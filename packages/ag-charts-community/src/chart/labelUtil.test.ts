@@ -242,4 +242,17 @@ describe('buildBarLabelCandidates', () => {
         });
         expect(candidates.map((c) => c.placement)).toEqual(['inside-center']);
     });
+
+    it.each([
+        ['a multi-line', 'ab\ncd', {}, false, true],
+        ['a single-line', 'abcd', {}, false, false],
+        ['a boxed multi-line', 'ab\ncd', { fill: 'red' }, false, false],
+        ['a fitted multi-line', 'ab\ncd', {}, true, false],
+    ] as const)(
+        'gives %s label lines to collide by only when it is multi-line, unboxed and unfitted',
+        (_, text, style, fitted, hasLines) => {
+            const [candidate] = build(['inside-center'], ['horizontal'], makeLabel(style), { text, fitted });
+            expect(candidate.lines?.text).toBe(hasLines ? text : undefined);
+        }
+    );
 });

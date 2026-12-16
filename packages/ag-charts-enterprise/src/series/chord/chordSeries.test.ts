@@ -598,20 +598,33 @@ describe('ChordSeries', () => {
         await compare();
     });
 
-    it('hides node labels that would overlap a neighbour', async () => {
-        const count = 60;
-        const data = Array.from({ length: count }, (_, i) => ({
-            from: `Node ${i}`,
-            to: `Node ${(i + 1) % count}`,
-            size: i % 5 === 0 ? 12 : 1,
-        }));
+    const crowdedNodeCount = 60;
+    const crowdedData = Array.from({ length: crowdedNodeCount }, (_, i) => ({
+        from: `Node ${i}`,
+        to: `Node ${(i + 1) % crowdedNodeCount}`,
+        size: i % 5 === 0 ? 12 : 1,
+    }));
+    const visibleCrowdedLabels = async (label?: AgChordSeriesOptions['label']) => {
+        chart?.destroy();
         chart = await createEnterpriseChart({
-            data,
-            series: [{ type: 'chord', fromKey: 'from', toKey: 'to', sizeKey: 'size' }],
+            data: crowdedData,
+            series: [{ type: 'chord', fromKey: 'from', toKey: 'to', sizeKey: 'size', label }],
         } as AgChartOptions);
+        return getVisibleLabelNodes(chart).length;
+    };
 
-        expect(getVisibleLabelNodes(chart)).toHaveLength(48);
+    it('hides node labels that would overlap a neighbour', async () => {
+        expect(await visibleCrowdedLabels()).toBe(48);
         await compare();
+    });
+
+    it('hides node labels by the font and box their itemStyler draws', async () => {
+        const large = await visibleCrowdedLabels({ fontSize: 24 });
+        expect(large).toBeLessThan(48);
+        expect(await visibleCrowdedLabels({ itemStyler: () => ({ fontSize: 24 }) })).toBe(large);
+        const boxed = await visibleCrowdedLabels({ fill: 'red', padding: 20 });
+        expect(boxed).toBeLessThan(48);
+        expect(await visibleCrowdedLabels({ itemStyler: () => ({ fill: 'red', padding: 20 }) })).toBe(boxed);
     });
 
     it('AG-17888 - link.itemStyler datum stays the plain datum on highlight', async () => {

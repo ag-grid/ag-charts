@@ -1,5 +1,7 @@
 import { isNumberEqual } from '../data/numbers';
 import { type BoxBounds, boxCollides } from './boxBounds';
+import { LABEL_LINE_STRIDE, type LabelLineExtents, lineRectsOverlap } from './labelLines';
+import type { OrientedRect } from './orientedRect';
 
 const DEFAULT_TICK_LABEL_SPACING = 10;
 
@@ -35,18 +37,69 @@ function shrunkBoxCollides(other: BoxBounds, { x, y, width, height }: BoxBounds,
     return shrunkWidth > 0 && shrunkHeight > 0 && boxCollides(other, x + inset, y + inset, shrunkWidth, shrunkHeight);
 }
 
+/** A tick label's box in its own frame, with its lines when it collides by them. */
+export interface AxisLabelBox extends BoxBounds {
+    /** The label's lines about the box's centre. */
+    readonly lines?: LabelLineExtents;
+    /** Leading trimmed from above and below each line's glyphs. */
+    readonly lineInset?: number;
+}
+
+const firstShape: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+const secondShape: BoxBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+/** Writes line `index` of `box`, or `box` itself when it has no lines; `false` when the inset leaves nothing. */
+function writeLabelShape(out: BoxBounds, box: AxisLabelBox, index: number): boolean {
+    const { lines } = box;
+    if (lines == null) {
+        out.x = box.x;
+        out.y = box.y;
+        out.width = box.width;
+        out.height = box.height;
+        return true;
+    }
+    const at = index * LABEL_LINE_STRIDE;
+    const halfWidth = lines[at + 2];
+    const halfHeight = lines[at + 3] - (box.lineInset ?? 0);
+    if (halfHeight <= 0) return false;
+    out.x = box.x + box.width / 2 + lines[at] - halfWidth;
+    out.y = box.y + box.height / 2 + lines[at + 1] - halfHeight;
+    out.width = 2 * halfWidth;
+    out.height = 2 * halfHeight;
+    return true;
+}
+
+function shapeCount(box: AxisLabelBox): number {
+    return box.lines == null ? 1 : box.lines.length / LABEL_LINE_STRIDE;
+}
+
+/** As {@link labelBoxCollides}, refined to the labels' lines once their boxes collide. */
+function axisLabelsCollide(other: AxisLabelBox, box: AxisLabelBox, spacing: number, across: number): boolean {
+    if (!labelBoxCollides(other, box, spacing, across)) return false;
+    if (other.lines == null && box.lines == null) return true;
+    for (let i = 0, n = shapeCount(other); i < n; i++) {
+        if (!writeLabelShape(firstShape, other, i)) continue;
+        for (let j = 0, m = shapeCount(box); j < m; j++) {
+            if (writeLabelShape(secondShape, box, j) && labelBoxCollides(firstShape, secondShape, spacing, across)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /** Boxes colliding with an earlier one at `spacing` along the text and `across` it, counted up to `limit`. */
 export function countAxisLabelOverlaps(
-    boxes: readonly BoxBounds[],
+    boxes: readonly AxisLabelBox[],
     spacing: number = 0,
     limit = Infinity,
     across = spacing
 ): number {
-    const result: BoxBounds[] = [];
+    const result: AxisLabelBox[] = [];
     let count = 0;
 
     for (const box of boxes) {
-        if (result.some((l) => labelBoxCollides(l, box, spacing, across))) {
+        if (result.some((l) => axisLabelsCollide(l, box, spacing, across))) {
             count++;
             if (count >= limit) break;
         }
@@ -187,6 +240,8 @@ export interface RadialAxisLabel {
     readonly y: number;
     hidden: boolean;
     box: BoxBounds | undefined;
+    /** The label's lines, when it collides by them rather than by its box. */
+    lines?: readonly OrientedRect[];
 }
 
 function radialLabelsCollide(prev: RadialAxisLabel, next: RadialAxisLabel, threshold: number | undefined): boolean {
@@ -194,20 +249,65 @@ function radialLabelsCollide(prev: RadialAxisLabel, next: RadialAxisLabel, thres
 
     const a = prev.box!;
     const b = next.box!;
-    if (threshold != null && threshold < 0) return shrunkBoxCollides(a, b, -threshold);
-    const grow = threshold == null ? 0 : threshold / 2;
-    return boxCollides(
-        { x: a.x - grow, y: a.y - grow, width: a.width + grow * 2, height: a.height + grow * 2 },
-        b.x - grow,
-        b.y - grow,
-        b.width + grow * 2,
-        b.height + grow * 2
-    );
+    // A negative threshold shrinks only the later label; a positive one grows both by half.
+    const shrink = threshold != null && threshold < 0 ? threshold : 0;
+    const growA = threshold == null || shrink < 0 ? 0 : threshold / 2;
+    const growB = shrink < 0 ? shrink : growA;
+    const boxesCollide =
+        shrink < 0
+            ? shrunkBoxCollides(a, b, -shrink)
+            : boxCollides(
+                  { x: a.x - growA, y: a.y - growA, width: a.width + growA * 2, height: a.height + growA * 2 },
+                  b.x - growB,
+                  b.y - growB,
+                  b.width + growB * 2,
+                  b.height + growB * 2
+              );
+    if (!boxesCollide || (prev.lines == null && next.lines == null)) return boxesCollide;
+    return radialShapesCollide(prev, growA, next, growB);
+}
+
+const radialShapeA: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
+const radialShapeB: OrientedRect = { cx: 0, cy: 0, halfWidth: 0, halfHeight: 0, cos: 1, sin: 0 };
+
+function radialShapesCollide(prev: RadialAxisLabel, growA: number, next: RadialAxisLabel, growB: number): boolean {
+    for (let i = 0, n = prev.lines?.length ?? 1; i < n; i++) {
+        if (!writeRadialShape(radialShapeA, prev, i, growA)) continue;
+        for (let j = 0, m = next.lines?.length ?? 1; j < m; j++) {
+            if (writeRadialShape(radialShapeB, next, j, growB) && lineRectsOverlap(radialShapeA, radialShapeB)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** Writes line `index` of `label`, or its box when it has no lines, grown by `grow`; `false` when shrunk away. */
+function writeRadialShape(out: OrientedRect, label: RadialAxisLabel, index: number, grow: number): boolean {
+    const line = label.lines?.[index];
+    if (line == null) {
+        const box = label.box!;
+        out.cx = box.x + box.width / 2;
+        out.cy = box.y + box.height / 2;
+        out.halfWidth = box.width / 2 + grow;
+        out.halfHeight = box.height / 2 + grow;
+        out.cos = 1;
+        out.sin = 0;
+    } else {
+        out.cx = line.cx;
+        out.cy = line.cy;
+        out.halfWidth = line.halfWidth + grow;
+        out.halfHeight = line.halfHeight + grow;
+        out.cos = line.cos;
+        out.sin = line.sin;
+    }
+    return out.halfWidth > 0 && out.halfHeight > 0;
 }
 
 function hideRadialLabel(label: RadialAxisLabel) {
     label.hidden = true;
     label.box = undefined;
+    label.lines = undefined;
 }
 
 function coincident(a: RadialAxisLabel, b: RadialAxisLabel) {

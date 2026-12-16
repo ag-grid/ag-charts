@@ -6,6 +6,7 @@ import {
 } from 'ag-charts-community';
 import {
     BBox,
+    CANDIDATE_LINE_LAYOUT,
     type CallbackParamRules,
     type DynamicContext,
     type FontOptions,
@@ -48,7 +49,8 @@ import {
 import { FLOW_PART_STYLE_KEYS, type FlowPart, type NodeGraphEntry } from '../flow-proportion/flowProportionUtil';
 import { SankeyLink, type SankeyLinkNodeEdge } from './sankeyLink';
 
-const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles } = _ModuleSupport;
+const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 type SankeyPartStyle = Required<NormalisedSankeySeriesNodeStyle>;
 
@@ -95,6 +97,7 @@ interface SankeyLabelLayout {
     readonly source: string;
     readonly font: FontOptions;
     readonly padding: Required<PaddingOptions>;
+    readonly boxed: boolean;
     readonly room: number;
     readonly heightRoom: number;
     readonly runsPastColumn: boolean;
@@ -795,6 +798,7 @@ export class SankeySeries extends FlowProportionSeries<
                 source: node.label,
                 font,
                 padding: expandLabelBoxExtent(font),
+                boxed: labelHasBox(font),
                 room,
                 heightRoom,
                 runsPastColumn: width > columnRoom + 0.5,
@@ -862,7 +866,7 @@ export class SankeySeries extends FlowProportionSeries<
         for (const runsPastColumn of [false, true]) {
             for (const target of this.contextNodeData?.labelData ?? []) {
                 if (target.layout.runsPastColumn !== runsPastColumn) continue;
-                const { x, y, text, source, font, padding, room, heightRoom } = target.layout;
+                const { x, y, text, source, font, padding, boxed, room, heightRoom } = target.layout;
                 const width = target.layout.width + padding.left + padding.right;
                 const height = target.layout.height + padding.top + padding.bottom;
                 const anchor = { x, y, textAlign: target.textAlign, textBaseline: 'middle' } as const;
@@ -876,7 +880,7 @@ export class SankeySeries extends FlowProportionSeries<
                 data.push({
                     point: { x: 0, y: 0, size: 0 },
                     label: { text, width, height },
-                    fit: { text: source, policy, font, boxPadding: padding, boundByRegion: false },
+                    fit: { text: source, policy, font, boxPadding: padding, boxed, boundByRegion: false },
                     anchor: undefined,
                     placement: undefined,
                     gap: 0,
@@ -893,12 +897,14 @@ export class SankeySeries extends FlowProportionSeries<
                                 ownShape: false,
                                 anchor,
                                 padding,
+                                boxed,
                                 font,
                             },
                         },
                     ],
                     ownBox: nodeDatum,
                     entityIndex: nodeDatum.datumIndex,
+                    lineLayout: CANDIDATE_LINE_LAYOUT,
                     target,
                 });
             }

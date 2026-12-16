@@ -33,6 +33,7 @@ import {
     lineHeightAtSize,
     resolveEdgeLabelOverflow,
     resolveTextAlign,
+    textNodeLineRects,
     tickLabelSpacing,
     toPlainText,
 } from 'ag-charts-core';
@@ -53,8 +54,8 @@ import { resetMotion } from '../../motion/resetMotion';
 import { Caption } from '../caption';
 import type { ChartLayout } from '../chartAxis';
 import type { AnimationManager } from '../interaction/animationManager';
-import { expandLabelBoxExtent } from '../label';
-import { AxisLabelSource } from '../layout/axisLabelSource';
+import { expandLabelBoxExtent, labelHasBox } from '../label';
+import { type AxisLabelShape, AxisLabelSource } from '../layout/axisLabelSource';
 import type { ScrollbarLayout } from '../layout/layoutManager';
 import { Axis, AxisGroupZIndexMap, type AxisPickDatum, type LabelNodeDatum } from './axis';
 import {
@@ -242,7 +243,7 @@ export abstract class CartesianAxis<
     protected readonly labelFitCache = new LabelFitCache();
     private readonly tempText = new TransformableText({ debugDirty: false });
     readonly labelSource = new AxisLabelSource(`axisLabels:${this.id}`, (seriesRect) =>
-        this.getTickLabelBoxes(seriesRect)
+        this.getTickLabelShapes(seriesRect)
     );
     private readonly tempCaption = new Caption();
 
@@ -926,7 +927,7 @@ export abstract class CartesianAxis<
         return labelsEnabled ? this.tickLayout?.labels : undefined;
     }
 
-    private getTickLabelBoxes(seriesRect: BBox): BBox[] {
+    private getTickLabelShapes(seriesRect: BBox): AxisLabelShape[] {
         const { tickLabelGroup } = this;
         const translation = tickLabelGroup.datum;
         const labels = this.getDrawnTickLabels();
@@ -934,17 +935,23 @@ export abstract class CartesianAxis<
             return [];
         }
 
-        const boxes: BBox[] = [];
+        const shapes: AxisLabelShape[] = [];
         this.measureTickLabels(
             labels,
-            boxes,
             translation.translationX - seriesRect.x,
-            translation.translationY - seriesRect.y
+            translation.translationY - seriesRect.y,
+            (box, text, datum) =>
+                shapes.push({ box, lines: labelHasBox(datum) ? undefined : textNodeLineRects(text, box) })
         );
-        return boxes;
+        return shapes;
     }
 
-    private measureTickLabels(labels: readonly LabelNodeDatum[], boxes: BBox[], offsetX = 0, offsetY = 0) {
+    private measureTickLabels(
+        labels: readonly LabelNodeDatum[],
+        offsetX: number,
+        offsetY: number,
+        visit: (box: BBox, text: TransformableText, datum: LabelNodeDatum) => void
+    ) {
         const { tempText } = this;
         for (const datum of labels) {
             if (!datum.visible) continue;
@@ -953,7 +960,7 @@ export abstract class CartesianAxis<
 
             const box = tempText.getBBox();
             if (box != null) {
-                boxes.push(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY));
+                visit(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY), tempText, datum);
             }
         }
     }
@@ -980,7 +987,7 @@ export abstract class CartesianAxis<
         }
 
         if (label.enabled) {
-            this.measureTickLabels(labels, boxes);
+            this.measureTickLabels(labels, 0, 0, (box) => boxes.push(box));
         }
 
         if (primaryLabel?.enabled && position === 'bottom') {

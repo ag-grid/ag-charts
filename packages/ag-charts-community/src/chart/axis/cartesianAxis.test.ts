@@ -31,6 +31,7 @@ import {
     pickAxisValue,
 } from '../test/axisAccessors';
 import { BIG, expectPixelIdenticalAcrossUpdate, expectPixelsChangeAcrossUpdate } from '../test/bigintExamples';
+import { drawnLineBoxes } from '../test/drawnLines';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
@@ -4406,7 +4407,8 @@ describe('CartesianAxis', () => {
                 const denseOptions = (
                     count: number,
                     rotation: number,
-                    avoidCollisions: boolean
+                    avoidCollisions: boolean,
+                    variant: 'plain' | 'boxed'
                 ): AgCartesianChartOptions => ({
                     data: Array.from({ length: count }, (_, i) => ({ category: `${LINES[i % 5]}${i}`, value: i })),
                     width: 600,
@@ -4420,25 +4422,54 @@ describe('CartesianAxis', () => {
                                 rotation,
                                 collision: { alwaysShow: !avoidCollisions },
                                 truncate: avoidCollisions,
-                                formatter: multiline,
+                                ...labelVariants[variant],
                             },
                         },
                     },
                     series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
                 });
+                // Each drawn line, backed out of the rotation the labels share as `collidingPairs` does their boxes.
+                const collidingLinePairs = (nodes: AxisLabelNode[]) => {
+                    const lines = nodes.map((node) => {
+                        const anchor = rotatePoint(node.x, node.y, -node.rotation);
+                        return drawnLineBoxes(node).map((line) =>
+                            line.clone().translate(anchor.x - node.x, anchor.y - node.y)
+                        );
+                    });
+                    let count = 0;
+                    for (let i = 0; i < lines.length; i += 1) {
+                        for (let j = i + 1; j < lines.length; j += 1) {
+                            if (lines[i].some((a) => lines[j].some((b) => a.collidesBBox(b)))) count += 1;
+                        }
+                    }
+                    return count;
+                };
 
                 it.each([
                     [40, 60],
                     [60, 45],
-                ])('leaves no overlapping pair of %d labels at rotation %d', async (count, rotation) => {
-                    await renderChart(denseOptions(count, rotation, false));
+                ])('leaves no overlapping pair of %d boxed labels at rotation %d', async (count, rotation) => {
+                    await renderChart(denseOptions(count, rotation, false, 'boxed'));
                     // Anti-vacuous: without avoidance this geometry really does overlap.
                     expect(collidingPairs(getAxisLabelNodes(chart, 'left'))).toBeGreaterThan(0);
 
-                    await renderChart(denseOptions(count, rotation, true));
+                    await renderChart(denseOptions(count, rotation, true, 'boxed'));
                     const nodes = getAxisLabelNodes(chart, 'left');
                     expect(nodes.length).toBeGreaterThan(1);
                     expect(collidingPairs(nodes)).toBe(0);
+                });
+
+                it.each([
+                    [40, 60],
+                    [60, 45],
+                ])('interleaves %d unboxed labels at rotation %d by their lines', async (count, rotation) => {
+                    await renderChart(denseOptions(count, rotation, false, 'plain'));
+                    expect(collidingLinePairs(getAxisLabelNodes(chart, 'left'))).toBeGreaterThan(0);
+
+                    await renderChart(denseOptions(count, rotation, true, 'plain'));
+                    const nodes = getAxisLabelNodes(chart, 'left');
+                    expect(collidingPairs(nodes)).toBeGreaterThan(0);
+                    expect(collidingLinePairs(nodes)).toBe(0);
                 });
             });
         });

@@ -1,9 +1,9 @@
 import type { BBox, NormalisedBasePolarAxisOptions, PolarAxisLayout, Scale } from 'ag-charts-core';
-import { Transformable } from 'ag-charts-core';
+import { Transformable, textNodeLineRects } from 'ag-charts-core';
 import type { AgAxisListeners } from 'ag-charts-types';
 
 import type { AxisContext } from '../../module/axisContext';
-import { AxisLabelSource } from '../layout/axisLabelSource';
+import { type AxisLabelShape, AxisLabelSource } from '../layout/axisLabelSource';
 import { Axis } from './axis';
 import type { TickInterval } from './axisTick';
 import { resetAxisLabelSelectionFn } from './axisUtil';
@@ -27,7 +27,7 @@ export abstract class PolarAxis<
     gridRange: number[] | undefined;
 
     readonly labelSource = new AxisLabelSource(`axisLabels:${this.id}`, (seriesRect) =>
-        this.getTickLabelBoxes(seriesRect)
+        this.getTickLabelShapes(seriesRect)
     );
 
     get shape(): 'polygon' | 'circle' {
@@ -104,14 +104,15 @@ export abstract class PolarAxis<
         return null;
     }
 
-    private getTickLabelBoxes(seriesRect: BBox): BBox[] {
+    private getTickLabelShapes(seriesRect: BBox): AxisLabelShape[] {
         if (!this.tickLabelGroup.visible) return [];
-        const boxes: BBox[] = [];
+        const shapes: AxisLabelShape[] = [];
         for (const node of this.tickLabelGroupSelection.nodes()) {
             if (!node.visible) continue;
-            boxes.push(Transformable.toCanvas(node).translate(-seriesRect.x, -seriesRect.y));
+            const box = Transformable.toCanvas(node).translate(-seriesRect.x, -seriesRect.y);
+            shapes.push({ box, lines: textNodeLineRects(node, box) });
         }
-        return boxes;
+        return shapes;
     }
 
     computeRange(): void {
