@@ -2,6 +2,7 @@ import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
 import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './series/seriesMarker';
+import type { HighlightState } from './series/seriesTypes';
 import { StyleView, type StyleViewSource } from './series/styleView';
 
 /** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
@@ -27,7 +28,9 @@ export class OptionsGraphService {
     }
 
     /** A view of the styles `source` resolves through the options graph. */
-    styleView<TStyle extends PlainObject>(source: StyleViewSource<TStyle>): StyleView<TStyle> {
+    styleView<TStyle extends PlainObject, TState extends number = HighlightState>(
+        source: StyleViewSource<TStyle, TState>
+    ): StyleView<TStyle, TState> {
         return new StyleView(this, source);
     }
 

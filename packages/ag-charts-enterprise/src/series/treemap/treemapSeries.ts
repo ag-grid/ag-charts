@@ -184,12 +184,6 @@ const PART_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity'] as const
     keyof PartStyle
 >;
 
-/**
- * Tile style view states from here on are a tile under a highlighted group, by the group's highlight state; those
- * before are the tile's own highlight state.
- */
-const UNDER_GROUP_HIGHLIGHT = HierarchyHighlightState.OtherBranch + 1;
-
 function nodeSize(node: TreemapNode) {
     return node.children.length > 0 ? node.sumSize - node.sizeValue : node.sizeValue;
 }
@@ -554,10 +548,13 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const groupHighlightState = this.getGroupHighlightState(isHighlight, highlightedNode, nodeDatum);
         const isGroupHighlighted = (highlightedNode?.children.length ?? 0) > 0;
 
-        const view = isLeaf ? this.tileStyleView : this.groupStyleView;
-        let viewState: number = groupHighlightState;
-        if (isLeaf) {
-            viewState = isGroupHighlighted ? UNDER_GROUP_HIGHLIGHT + groupHighlightState : tileHighlightState;
+        let view = this.groupStyleView;
+        let viewState = groupHighlightState;
+        if (isLeaf && isGroupHighlighted) {
+            view = this.tileUnderGroupStyleView;
+        } else if (isLeaf) {
+            view = this.tileStyleView;
+            viewState = tileHighlightState;
         }
         const selectionState = isLeaf ? this.getDataSelectionState(nodeDatum.datumIndex) : undefined;
         const datumStyle = this.datumStyle(nodeDatum, isLeaf);
@@ -615,11 +612,18 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     }
 
     private readonly tileStyleView = this.createStyleView('tile', (state) => this.getTileHighlightStyle(state));
+    // A tile under a highlighted group, by the group's highlight state.
+    private readonly tileUnderGroupStyleView = this.createStyleView('tile', (state) =>
+        this.getTileUnderGroupHighlightStyle(state)
+    );
     private readonly groupStyleView = this.createStyleView('group', (state) => this.getGroupHighlightStyle(state));
 
-    private createStyleView(part: 'tile' | 'group', highlightStyle: (state: number) => HighlightStyle | undefined) {
+    private createStyleView(
+        part: 'tile' | 'group',
+        highlightStyle: (state: HierarchyHighlightState) => HighlightStyle | undefined
+    ) {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<PartStyle>({
+        return this.ctx.optionsGraphService.styleView<PartStyle, HierarchyHighlightState>({
             get options() {
                 return series.options[part];
             },
@@ -1338,17 +1342,16 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         return isHighlight ? HierarchyHighlightState.Item : HierarchyHighlightState.OtherItem;
     }
 
-    /** The highlight style of a tile in its style view's `state`, which {@link UNDER_GROUP_HIGHLIGHT} describes. */
-    private getTileHighlightStyle(state: number): HighlightStyle | undefined {
-        // When a group is highlighted, tiles only inherit fillOpacity and strokeOpacity from the group highlight style
-        if (state >= UNDER_GROUP_HIGHLIGHT) {
-            const groupStyle = this.getGroupHighlightStyle(state - UNDER_GROUP_HIGHLIGHT);
-            if (groupStyle?.fillOpacity == null && groupStyle?.strokeOpacity == null) {
-                return undefined;
-            }
-            return { fillOpacity: groupStyle.fillOpacity, strokeOpacity: groupStyle.strokeOpacity };
+    /** A tile under a highlighted group takes only the fillOpacity and strokeOpacity of the group's highlight style. */
+    private getTileUnderGroupHighlightStyle(groupState: HierarchyHighlightState): HighlightStyle | undefined {
+        const groupStyle = this.getGroupHighlightStyle(groupState);
+        if (groupStyle?.fillOpacity == null && groupStyle?.strokeOpacity == null) {
+            return undefined;
         }
+        return { fillOpacity: groupStyle.fillOpacity, strokeOpacity: groupStyle.strokeOpacity };
+    }
 
+    private getTileHighlightStyle(state: HierarchyHighlightState): HighlightStyle | undefined {
         const { highlight } = this.options.tile;
         if (!highlight.enabled) {
             return undefined;
