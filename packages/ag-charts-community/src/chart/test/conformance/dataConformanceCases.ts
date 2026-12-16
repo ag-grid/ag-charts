@@ -258,7 +258,7 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     },
     {
         reference: 'AG-19819',
-        defect: 'one missing x makes valid x values warn as unsupported time values and drops every datum',
+        defect: 'with category x values, one missing x makes the x axis a time axis, so every datum is dropped as an unsupported time value',
         seriesTypes: ['candlestick', 'hlc', 'ohlc'],
         rows: ['position key'],
         checks: ['other warnings', 'warning id', 'nodes', 'dropped', 'pixels'],
@@ -320,14 +320,14 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['must warn'],
     },
     {
-        reference: 'F-18',
+        reference: 'F-23',
         defect: 'a datum dropped for a missing category still widens the value axis',
         seriesTypes: ['box-plot', 'radar-area', 'radar-line', 'range-area', 'range-bar'],
         rows: ['position key'],
         checks: ['pixels'],
     },
     {
-        reference: 'F-19',
+        reference: 'F-24',
         defect: 'a datum dropped for a missing category still adds to the running total',
         seriesTypes: ['waterfall'],
         rows: ['position key'],
