@@ -191,6 +191,7 @@ jobs:
             NX_MAX_CACHE_SIZE: 3GB
         outputs:
             nx_base: ${{ steps.setup.outputs.base }}
+            nx_base_sha: ${{ steps.matrix.outputs.nx_base_sha }}
             test_count: ${{ steps.matrix.outputs.test_count }}
             test_matrix: ${{ steps.matrix.outputs.test_matrix }}
             test_pkg_matrix: ${{ steps.matrix.outputs.pkg_matrix }}
@@ -284,6 +285,8 @@ jobs:
                   matrix=$(node ./external/ag-shared/scripts/shard/calculate-shards.js eval --max 6 --ratio 1 --zero ${count})
                   echo "test_matrix=${matrix}" >> $GITHUB_OUTPUT
                   echo "test_count=${count}" >> $GITHUB_OUTPUT
+                  # The commit the count above was taken against; the test job pins NX_BASE to it.
+                  echo "nx_base_sha=$(git rev-parse '${{ steps.setup.outputs.base }}^{commit}')" >> "$GITHUB_OUTPUT"
                   echo "Test matrix determined to be: ${matrix} (test_count=${count})"
 
                   pkg_matrix=$(node ./external/ag-shared/scripts/shard/calculate-pkg-shards.js)
@@ -963,6 +966,14 @@ jobs:
                   cache_mode: ro
                   free_disk_space: false
                   base_ref: ${{ github.event.pull_request.base.ref || needs.detect-changes.outputs.pr_base_ref || github.event.base_ref }}
+
+            # The shard matrix was sized from init's count of affected projects. Re-fetching the base
+            # here picks up commits merged since, which a shallow clone diffs in as affected.
+            - name: Pin affected base to init's
+              if: needs.init.outputs.nx_base_sha != ''
+              run: |
+                  git fetch origin --depth 1 ${{ needs.init.outputs.nx_base_sha }}
+                  echo "NX_BASE=${{ needs.init.outputs.nx_base_sha }}" >> "$GITHUB_ENV"
 
             - name: nx test
               if: matrix.shard != 0

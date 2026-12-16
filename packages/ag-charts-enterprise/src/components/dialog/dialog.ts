@@ -301,7 +301,6 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         const select = new SelectWidget(options, 'ag-charts-dialog__select');
         select.value = value;
         select.setAriaLabel(altTextT);
-        select.setTitle(altTextT);
         select.addListener('change', ({ sourceEvent }) => onChange(select.value, sourceEvent));
         group.addChild(select);
 
@@ -337,6 +336,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         return group;
     }
 
+    /** An input has no tooltip, so give it a visible label, as `createLabelledInput` does. */
     protected createInput({ ariaLabel, type, value, step, range, onChange, list }: InputOptions) {
         const input = new InputWidget(type, 'ag-charts-dialog__input');
         input.setStep(step);
@@ -344,7 +344,7 @@ export abstract class Dialog<Options extends DialogOptions = DialogOptions> exte
         input.value = value;
         input.addCommitListener((event) => onChange(input.value, event));
         input.setAriaLabel(ariaLabel);
-        input.setTitle(ariaLabel);
+        if (type === 'number') input.revealClippedValue();
         input.setList(list);
         return input;
     }

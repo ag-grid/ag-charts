@@ -78,6 +78,40 @@ describe('ToolbarButtonWidget', () => {
         expect(elem.children[1].textContent).toBe('Zoom more');
     });
 
+    it('rebuilds a custom icon only when its value changes, not its identity', () => {
+        const { elem, update } = createButton({ icon: { type: 'image', svg: '<svg/>' } });
+        const [icon] = Array.from(elem.children);
+        expect(icon.className).toBe('ag-charts-icon ag-charts-toolbar__icon');
+
+        update({ icon: { type: 'image', svg: '<svg/>' } });
+        expect(elem.children[0]).toBe(icon);
+
+        update({ icon: { type: 'image', svg: '<svg></svg>' } });
+        expect(elem.children[0]).not.toBe(icon);
+    });
+
+    it.each([
+        ['a built-in', 'reset'],
+        ['a masked image', { type: 'image', svg: '<svg/>' }],
+        ['an unmasked image', { type: 'image', url: 'icon.png', mask: false }],
+        ['a font', { type: 'font', content: 'X' }],
+    ] as const)('hides %s icon from assistive technology', (_, icon) => {
+        const { elem } = createButton({ icon });
+        expect(elem.children[0].getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it.each([
+        ['a masked image', { type: 'image', svg: '<svg/>' }],
+        ['an unmasked image', { type: 'image', url: 'icon.png', mask: false }],
+        ['a font', { type: 'font', content: 'X' }],
+    ] as const)('sizes %s icon with the button', (_, icon) => {
+        const { elem } = createButton({ icon, ariaLabel: 'Custom', buttonSize: 48 });
+
+        expect(elem.classList.contains('ag-charts-toolbar__button--sized')).toBe(true);
+        expect(elem.style.getPropertyValue('--toolbar-icon-size')).toBe(`${getToolbarIconSize(48)}px`);
+        expect(elem.children[0].classList.contains('ag-charts-toolbar__icon')).toBe(true);
+    });
+
     it.each([
         ['ariaLabel', { ariaLabel: 'Aria', tooltip: 'Tooltip', label: 'Label' }, 'Aria'],
         ['tooltip', { tooltip: 'Tooltip', label: 'Label' }, 'Tooltip'],

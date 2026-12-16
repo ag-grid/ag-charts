@@ -58,6 +58,11 @@ export class CollidableLine<D> extends Line<D> {
             return;
         }
 
+        // `ctx.canvas` is in device pixels but the transform draws in logical units, so the mask rect needs logical size.
+        const pixelRatio = this.layerManager?.canvas?.pixelRatio ?? 1;
+        const canvasWidth = ctx.canvas.width / pixelRatio;
+        const canvasHeight = ctx.canvas.height / pixelRatio;
+
         ctx.save();
         try {
             for (const mask of this.clipMask.values()) {
@@ -66,7 +71,7 @@ export class CollidableLine<D> extends Line<D> {
                 // Draw a blank rect clockwise across the whole canvas, then negate it with an ellipse drawn counter-clockwise.
                 // This clips any subsequent paths within the ellipse.
                 ctx.beginPath();
-                ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+                ctx.rect(0, 0, canvasWidth, canvasHeight);
                 ctx.ellipse(x, y, radius, radius, 0, Math.PI * 2, 0, true);
 
                 ctx.clip();

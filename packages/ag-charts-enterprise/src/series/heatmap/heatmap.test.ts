@@ -2069,6 +2069,19 @@ describe('HeatmapSeries', () => {
                 }
             });
 
+            it('derives a style from a later flat result although the first equals the series option', async () => {
+                // The first cell returns the series' own strokeWidth, so only the `$path` read tells the later ones apart.
+                const itemStyler = ({ datum }: StylerParams) => ({ strokeWidth: datum.spending === 10 ? 1 : 0.5 });
+                chart = deproxy(
+                    await createEnterpriseChart({
+                        ...rawOptions({ strokeWidth: 1, itemStyler }),
+                        theme: { overrides: { heatmap: { series: { strokeOpacity: { $path: './strokeWidth' } } } } },
+                    } as unknown as AgChartOptions)
+                );
+
+                expect(cellShapes(chart).map((rect) => rect.strokeOpacity)).toEqual([1, 0.5, 0.5, 0.5]);
+            });
+
             it('warns once about an invalid result value and still applies the valid properties', async () => {
                 const itemStyler = ({ datum }: StylerParams) =>
                     datum.person === 'A' ? { strokeWidth: 'thick', stroke: 'black' } : { strokeWidth: 5 };

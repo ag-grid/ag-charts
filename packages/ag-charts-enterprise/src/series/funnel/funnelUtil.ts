@@ -1,26 +1,81 @@
-import { _ModuleSupport } from 'ag-charts-community';
-import { cycledValue } from 'ag-charts-core';
+import { type AgFunnelSeriesStyle, type AgItemShadowStyle, _ModuleSupport } from 'ag-charts-community';
+import { type FillStrokeMorph, type Normalised, type NormalisedLineDash, cycledValue } from 'ag-charts-core';
 
 import type { FunnelConnector } from './funnelConnector';
 
-const { NODE_UPDATE_STATE_TO_PHASE_MAPPING } = _ModuleSupport;
+const { NODE_UPDATE_STATE_TO_PHASE_MAPPING, createDatumId } = _ModuleSupport;
 
 /** The style keys a funnel or pyramid stage reads from its series; its fill and stroke cycle per stage. */
-export const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
+const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
 /** A stage's cycled fill and stroke, which sit under its state styles and item styler result. */
-export type StageColours = { fill: unknown; stroke: unknown };
+type StageColours = { fill: unknown; stroke: unknown };
 
-/** Writes the cycled fill and stroke of stage `index` into `scratch`, a series' own, and returns it. */
-export function stageColoursOf(
-    scratch: StageColours,
-    fills: ReadonlyArray<unknown>,
-    strokes: ReadonlyArray<unknown>,
-    index: number
-): StageColours {
-    scratch.fill = cycledValue(fills, index);
-    scratch.stroke = cycledValue(strokes, index);
-    return scratch;
+/** The style of a funnel or pyramid stage, whose options share one shape. */
+export type StageStyle = Required<Normalised<AgFunnelSeriesStyle, never, FillStrokeMorph & NormalisedLineDash>> & {
+    opacity: number;
+} & AgItemShadowStyle;
+
+/** The style of each funnel or pyramid stage: its state layers and item styler result over its cycled colours. */
+export class StageStyleView {
+    private readonly view;
+    // One per series, as `layer` and `merge` copy a datum style rather than keep it.
+    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
+
+    constructor(private readonly series: _ModuleSupport.Series<any, any, any>) {
+        this.view = series.ctx.optionsGraphService.styleView<StageStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: STAGE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
+    }
+
+    /** The style of the stage at `datumIndex`; `params` builds the item styler params from the style it overrides. */
+    itemStyle(
+        datumIndex: number | undefined,
+        isHighlight: boolean,
+        params: (highlightState: _ModuleSupport.HighlightState, style: StageStyle, datumIndex: number) => object
+    ): StageStyle {
+        const { series, view } = this;
+        const { itemStyler, fills, strokes } = series.options;
+        const activeHighlight = series.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = series.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = series.getDataSelectionState(datumIndex);
+        const candidateState = series.getDataCandidacyState(datumIndex);
+        const stageColours = this.stageColours;
+        stageColours.fill = cycledValue(fills, datumIndex ?? 0);
+        stageColours.stroke = cycledValue(strokes, datumIndex ?? 0);
+        const layered = view.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            stageColours
+        );
+        if (itemStyler == null || datumIndex == null) return view.finish(layered);
+
+        const item = view.itemOverrides(itemStyler, createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), () =>
+            params(highlightState, layered, datumIndex)
+        );
+        return view.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            stageColours
+        );
+    }
 }
 
 type AnimatableConnectorDatum = {

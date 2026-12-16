@@ -2,10 +2,11 @@ import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
 import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './series/seriesMarker';
+import type { HighlightState } from './series/seriesTypes';
 import { StyleView, type StyleViewSource } from './series/styleView';
 
 /** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
-export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge'>;
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge' | 'inherits'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -14,7 +15,6 @@ export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'sty
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
     private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
-    private dependencyCallback?: OptionsGraphAccessor['dependsOnAny'];
     private generation = 0;
 
     /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
@@ -28,7 +28,9 @@ export class OptionsGraphService {
     }
 
     /** A view of the styles `source` resolves through the options graph. */
-    styleView<TStyle extends PlainObject>(source: StyleViewSource<TStyle>): StyleView<TStyle> {
+    styleView<TStyle extends PlainObject, TState extends number = HighlightState>(
+        source: StyleViewSource<TStyle, TState>
+    ): StyleView<TStyle, TState> {
         return new StyleView(this, source);
     }
 
@@ -59,26 +61,16 @@ export class OptionsGraphService {
 
     updateCallback(
         resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
-        optionSourceCallback?: OptionsGraphAccessor['getOptionSource'],
-        dependencyCallback?: OptionsGraphAccessor['dependsOnAny']
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
     ) {
         this.resolvePartialCallback = resolvePartialCallback;
         this.optionSourceCallback = optionSourceCallback;
-        this.dependencyCallback = dependencyCallback;
         this.invalidateViews();
     }
 
     /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
     isExplicitOption(path: Array<string>): boolean {
         return this.optionSourceCallback?.(path) != null;
-    }
-
-    /**
-     * Whether an option at `path` and one of `keys` reads an option at `path` and one of `sources`; `true` when the
-     * graph cannot answer, so a caller never skips a resolve on a guess.
-     */
-    dependsOnAny(path: Array<string>, keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean {
-        return this.dependencyCallback?.(path, keys, sources) ?? true;
     }
 
     constructor(private readonly logger: Logger) {}

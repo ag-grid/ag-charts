@@ -8,7 +8,14 @@ import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
 import { type SeriesSelectionName, getSeriesNodeData, getSeriesSelectionNodes } from './seriesAccessors';
 import { legendHighlight } from './shadowFixtures';
-import { type ChartOrProxy, chartPixelAt, countChartPixels, deproxy, waitForChartStability } from './utils';
+import {
+    type ChartOrProxy,
+    SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+    chartPixelAt,
+    countChartPixels,
+    deproxy,
+    waitForChartStability,
+} from './utils';
 
 /** An opaque, unblurred glow, so that the shape of the cast can be read off the render. */
 export const HARD_GLOW: AgGlowOptions = { enabled: true, fillOpacity: 1, blur: 0 };
@@ -100,6 +107,13 @@ export const RENDER_OPTIONS = {
         bottom: 600 - CROP_SIZE.height + CROP_MARGIN,
     },
 } satisfies Partial<AgChartOptions>;
+
+/** The options of a chart that a test hovers: no animation or legend, and `extra`, one item highlighted by default. */
+export const hoverOptions = (extra: object = SINGLE_HIGHLIGHT_SHARED_TOOLTIP) => ({
+    animation: { enabled: false },
+    legend: { enabled: false },
+    ...extra,
+});
 
 /** A glow reaches 40px beyond an item, so the chart sits 60px inside the crop on three sides, and has room beneath. */
 export const ROOM = { ...RENDER_OPTIONS, padding: { top: 60, left: 60, right: 440, bottom: 350 } };

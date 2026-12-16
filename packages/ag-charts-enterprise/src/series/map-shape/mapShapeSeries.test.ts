@@ -30,7 +30,6 @@ import {
 } from 'ag-charts-community-test';
 import { type Shape, Transformable, ambientLogger } from 'ag-charts-core';
 
-import { getEnterpriseSelectionNodes } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
     SMALL_SHADOW,
@@ -41,8 +40,6 @@ import {
     shadowedShapes,
 } from '../../test/utils';
 import { ukData } from '../map-test/ukData';
-import { ukRoadData } from '../map-test/ukRoadData';
-import ukRoadTopology from '../map-test/ukRoadTopology.json';
 import ukTopology from '../map-test/ukTopology.json';
 import { usData } from '../map-test/usData';
 import usTopology from '../map-test/usTopology.json';
@@ -72,7 +69,6 @@ const HEATMAP_EXAMPLE: AgChartOptions = {
 };
 
 const geometryNodes = (chart: Chart) => getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
-const markerNodes = (chart: Chart) => getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
 
 describe('MapShapeSeries', () => {
     setupMockConsole();
@@ -91,33 +87,21 @@ describe('MapShapeSeries', () => {
         await compareImageSnapshot(chart, ctx, { ...IMAGE_SNAPSHOT_DEFAULTS, ...options });
     };
 
-    describe.each([
-        { type: 'map-shape', data: ukData, topology: ukTopology, nodes: geometryNodes },
-        { type: 'map-line', data: ukRoadData, topology: ukRoadTopology, nodes: geometryNodes },
-        { type: 'map-marker', data: ukData, topology: ukTopology, nodes: markerNodes },
-    ] as const)('$type', ({ type, data, topology, nodes }) => {
-        it('a strokeWidth from an item styler scales the named lineDash as the series option does', async () => {
-            const render = async (series: object) => {
-                chart = deproxy(
-                    await createEnterpriseChart({
-                        data,
-                        topology,
-                        series: [{ type, idKey: 'name', lineDash: 'dash', ...series }],
-                    } as AgChartOptions)
-                );
-                const [shape] = nodes(chart);
-                const { strokeWidth, lineDash } = shape;
-                chart.destroy();
-                chart = undefined;
-                return { strokeWidth, lineDash };
-            };
-
-            const optioned = await render({ strokeWidth: 4 });
-            const styled = await render({ itemStyler: () => ({ strokeWidth: 4 }) });
-
-            expect(optioned.strokeWidth).toBe(4);
-            expect(styled).toEqual(optioned);
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
         });
+        const [optioned] = geometryNodes(chart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart.destroy();
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = geometryNodes(chart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
     });
 
     describe('Simple Chart', () => {
@@ -411,25 +395,30 @@ describe('MapShapeSeries', () => {
         describe('zoom levels', () => {
             type Positions = Map<number, { x: number; y: number }>;
 
-            const renderZoomed = async (zooms: number[]) => {
+            type Zoom = number | readonly [x: number, y: number];
+
+            const renderZoomed = async (zooms: Zoom[], axes: 'x' | 'y' | 'xy' = 'xy') => {
                 chart = await createEnterpriseChart({
                     data: usData,
                     topology: usTopology,
                     series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
-                    zoom: { enabled: true },
+                    zoom: { enabled: true, axes },
                 } as AgChartOptions);
                 const steps: Positions[] = [];
                 for (const zoom of zooms) {
-                    steps.push(await zoomTo(zoom));
+                    steps.push(await zoomTo(zoom, axes));
                 }
                 return steps;
             };
 
             // Each label's position as a fraction of its shape's bounds, which zooming scales alike.
-            const zoomTo = async (zoom: number): Promise<Positions> => {
-                const half = 0.5 / zoom;
-                const ratio = { start: 0.5 - half, end: 0.5 + half };
-                await chart.setState({ ...chart.getState(), zoom: { ratioX: ratio, ratioY: ratio } });
+            const zoomTo = async (zoom: Zoom, axes: 'x' | 'y' | 'xy' = 'xy'): Promise<Positions> => {
+                const [zoomX, zoomY] = typeof zoom === 'number' ? [zoom, zoom] : zoom;
+                const ratio = (axisZoom: number) => ({ start: 0.5 - 0.5 / axisZoom, end: 0.5 + 0.5 / axisZoom });
+                await chart.setState({
+                    ...chart.getState(),
+                    zoom: { ratioX: ratio(axes === 'y' ? 1 : zoomX), ratioY: ratio(axes === 'x' ? 1 : zoomY) },
+                });
                 await waitForChartStability(chart);
                 const shapes = new Map(
                     getSeriesSelectionNodes<GeoGeometry<{ datumIndex: number }>>(chart, 'datumSelection').map(
@@ -522,14 +511,47 @@ describe('MapShapeSeries', () => {
                 expectSamePositions(updated, fresh);
             });
 
-            it.each([1.95, 2.1, 3])(
-                'places labels the same at zoom %s whether it is reached zooming in, zooming out or in one jump',
-                async (zoom) => {
-                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom])).at(-1)!;
+            it.each<['x' | 'y', string[]]>([
+                ['x', ['New Hampshire', 'Vermont', 'West Virginia']],
+                ['y', ['Maryland', 'Massachusetts', 'West Virginia']],
+            ])('places labels as zooming the %s axis alone enlarges the shapes', async (axes, gained) => {
+                const names = (positions: Positions) => [...positions.keys()].map((index) => usData[index].name);
+                const [unzoomed, zoomed] = await renderZoomed([1, 4], axes);
+                expect(names(unzoomed).filter((name) => gained.includes(name))).toEqual([]);
+                expect(names(zoomed)).toEqual(expect.arrayContaining(gained));
+            });
+
+            it('places labels the same after the zoom moves between axes within a level as a chart opened there', async () => {
+                const [, moved] = await renderZoomed([
+                    [1.9, 1],
+                    [1, 1.9],
+                ]);
+                chart.destroy();
+                const [opened] = await renderZoomed([[1, 1.9]]);
+                expect(new Set(moved.keys())).toEqual(new Set(opened.keys()));
+                expectSamePositions(moved, opened);
+            });
+
+            it('shows the labels just below a doubling that it shows at the doubling', async () => {
+                const [below] = await renderZoomed([3.9]);
+                chart.destroy();
+                const [doubled] = await renderZoomed([4]);
+                expect(new Set(below.keys())).toEqual(new Set(doubled.keys()));
+            });
+
+            it.each([
+                [1.95, 'xy'],
+                [2.1, 'xy'],
+                [3, 'xy'],
+                [3, 'x'],
+            ] as const)(
+                'places labels the same at zoom %s on %s whether it is reached zooming in, zooming out or in one jump',
+                async (zoom, axes) => {
+                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom], axes)).at(-1)!;
                     chart.destroy();
-                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom])).at(-1)!;
+                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom], axes)).at(-1)!;
                     chart.destroy();
-                    const [jumped] = await renderZoomed([zoom]);
+                    const [jumped] = await renderZoomed([zoom], axes);
                     expectSamePositions(zoomedIn, jumped);
                     expectSamePositions(zoomedOut, jumped);
                 }

@@ -49,8 +49,7 @@ export interface OptionsGraphInterface {
         overridesPathArrays?: Array<Array<string> | undefined>,
         edgeValue?: string,
         typeKeys?: OverrideTypeKeys,
-        userSource?: boolean,
-        cloneSource?: 'default' | 'override'
+        userSource?: boolean
     ): void;
     graftValue(
         target: VertexInterface,
@@ -85,6 +84,10 @@ export const DEFAULTS_EDGE = 'default';
 export const OVERRIDES_EDGE = 'override';
 export const USER_OPTIONS_EDGE = 'user';
 export const USER_PARTIAL_OPTIONS_EDGE = 'userPartial';
+
+// The edges a `$clone` grafts the parts of its value that came from a theme override or default onto.
+export const CLONE_OVERRIDES_EDGE = 'cloneOverride';
+export const CLONE_DEFAULTS_EDGE = 'cloneDefault';
 
 // The edge that connects an option key, whose value is an operation, to its operation.
 export const OPERATION_EDGE = 'operation';
