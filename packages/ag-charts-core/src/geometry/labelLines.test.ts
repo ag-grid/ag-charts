@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { RotatableGroup } from '../scene/group';
 import { RotatableText } from '../scene/shape/text';
 import { stubPath2D } from '../test/stubPath2D';
 import {
@@ -79,6 +80,22 @@ describe('textNodeLineRects', () => {
             width: expect.closeTo(20),
             height: expect.closeTo(20),
         });
+    });
+
+    it('turns the lines by the rotation they are drawn at, a rotated parent included', () => {
+        const parent = new RotatableGroup();
+        parent.rotation = Math.PI / 4;
+        const child = parent.appendChild(node('abcdef\nab', Math.PI / 4));
+        expect(textNodeLineRects(child, box)).toEqual(
+            textNodeLineRects(node('abcdef\nab', Math.PI / 2), box)!.map((rect) => ({
+                cx: expect.closeTo(rect.cx),
+                cy: expect.closeTo(rect.cy),
+                halfWidth: rect.halfWidth,
+                halfHeight: rect.halfHeight,
+                cos: expect.closeTo(rect.cos),
+                sin: expect.closeTo(rect.sin),
+            }))
+        );
     });
 
     it('leaves a single-line or boxed node to its box', () => {

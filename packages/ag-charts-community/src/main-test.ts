@@ -43,3 +43,4 @@ export * from './chart/test/syncFixtures';
 export * from './chart/test/glowGapFixtures';
 export * from './chart/test/sectorGlowJoins';
 export * from './chart/test/styledLabelBox';
+export * from './chart/test/drawnLines';

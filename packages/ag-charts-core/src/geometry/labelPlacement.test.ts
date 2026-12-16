@@ -5892,4 +5892,92 @@ describe('placeLabels multi-line labels', () => {
         };
         expect(place(fitted, [besideShortLine])).toHaveLength(count);
     });
+
+    describe('on the compass path', () => {
+        // Centred on its point: the same 60 × 40 box at (100, 100), placed without positioned candidates.
+        const atPoint = (lineLayout?: PointLabelDatum['lineLayout']): PointLabelDatum => ({
+            ...twoLines(lineLayout),
+            point: { x: 130, y: 120, size: 0 },
+            positionedCandidates: undefined,
+        });
+        // Right of centre beside the short line: clear of it left-aligned (100–120), on it right-aligned (140–160).
+        const rightOfShortLine = shapeObstacle(142, 125, 10, 10);
+
+        it.each([
+            ['left', 1],
+            ['right', 0],
+        ] as const)('collides by lines aligned %s', (align, count) => {
+            expect(place(atPoint({ font, align }), [rightOfShortLine])).toHaveLength(count);
+        });
+
+        it('collides by its box without a line layout', () => {
+            expect(place(atPoint(), [rightOfShortLine])).toHaveLength(0);
+        });
+    });
+
+    describe('turned 60°', () => {
+        // The 60 × 40 box turned 60° about (130, 120); the right-aligned short line centres at (+1.34, +22.32),
+        // outside both upright lines and outside the left-aligned short line at (−18.66, −12.32).
+        const footprint: BoxBounds = { x: 97.68, y: 84.02, width: 64.64, height: 71.96 };
+        const onTurnedRightAlignedLine = shapeObstacle(130.34, 141.32, 2, 2);
+
+        it.each([
+            ['right', 0],
+            ['left', 1],
+        ] as const)('collides by lines aligned %s where they are turned to', (align, count) => {
+            const turned = twoLines({ font, align, rotation: 60 }, footprint);
+            expect(place(turned, [onTurnedRightAlignedLine])).toHaveLength(count);
+        });
+
+        it('control: upright lines aligned right leave the point clear', () => {
+            const upright = twoLines({ font, align: 'right' }, footprint);
+            expect(place(upright, [onTurnedRightAlignedLine])).toHaveLength(1);
+        });
+    });
+
+    it('collides a single-line label by its box, with a line layout or without', () => {
+        const oneLine = (lineLayout?: PointLabelDatum['lineLayout']): PointLabelDatum => ({
+            ...twoLines(lineLayout, { x: 100, y: 100, width: 60, height: 20 }),
+            label: { text: 'abcdef', width: 60, height: 20 },
+        });
+        const cornerOverlap = shapeObstacle(158, 118, 10, 10);
+        const corner = shapeObstacle(161, 121, 10, 10);
+        expect(place(oneLine(centred), [cornerOverlap])).toEqual(place(oneLine(), [cornerOverlap]));
+        expect(place(oneLine(centred), [cornerOverlap])).toHaveLength(0);
+        const [placed] = place(oneLine(centred), [corner]);
+        expect(placed.lines).toBeUndefined();
+    });
+
+    it('collides lines a shrink wraps by the rotation they are drawn at, not an earlier label’s', () => {
+        const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+        const text = 'WW WW';
+        const anchor = { x: 200, y: 190, textAlign: 'center', textBaseline: 'middle' } as const;
+        // Two lines turned a quarter, placed first and clear of everything.
+        const turnedEarlier = twoLines({ ...centred, rotation: 90 }, { x: 20, y: 20, width: 40, height: 60 });
+        // One line that the obstacle on its right shrinks into two upright lines, 20 × 40 at (190, 170).
+        const wrapped: PointLabelDatum = {
+            point: { x: 0, y: 0, size: 0 },
+            label: { text, width: 50, height: 20 },
+            anchor: undefined,
+            placement: undefined,
+            alwaysShow: false,
+            lineLayout: CANDIDATE_LINE_LAYOUT,
+            fit: {
+                text,
+                policy: { wrapping: 'on-space', overflowStrategy: 'ellipsis' },
+                font,
+                boxPadding: padding,
+                boundByRegion: false,
+            },
+            positionedCandidates: [{ box: { x: 175, y: 180, width: 50, height: 20 }, fitTo: { anchor, padding } }],
+        };
+        const fromTheRight = shapeObstacle(215, 180, 30, 20);
+        // On the drawn first line, clear of the lines turned a quarter.
+        const onFirstLine = shapeObstacle(196, 171, 8, 6);
+        const placeBoth = (obstacles: LabelObstacle[]) =>
+            placeLabels(new Map([['s', seriesLabels([turnedEarlier, wrapped])]]), bounds, 0, obstacles).get('s')!;
+
+        expect(placeBoth([fromTheRight]).map((placed) => placed.text)).toEqual(['abcdef\nab', 'WW\nWW']);
+        expect(placeBoth([fromTheRight, onFirstLine]).map((placed) => placed.text)).toEqual(['abcdef\nab']);
+    });
 });

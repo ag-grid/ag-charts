@@ -2,6 +2,7 @@ import { isArray } from '../data/typeGuards';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { cachedTextMeasurer, measureTextSegments } from '../rendering/textMeasurer';
 import type { Text } from '../scene/shape/text';
+import { Transformable } from '../scene/transformable';
 import { resolveTextAlign, toDrawnLines } from '../text/textUtil';
 import { drawnLineHeight } from '../text/textWrapper';
 import type { FontOptions } from '../types/text';
@@ -178,13 +179,11 @@ function labelLineRects(lines: LabelLineExtents, cx: number, cy: number, rotatio
 const nodeLineExtents: number[] = [];
 
 /** The lines of a multi-line `node` drawn without a box, placed on its drawn `box`; `undefined` for any other. */
-export function textNodeLineRects(
-    node: Text & { readonly rotation: number },
-    box: BoxBounds
-): OrientedRect[] | undefined {
+export function textNodeLineRects(node: Text, box: BoxBounds): OrientedRect[] | undefined {
     const { text } = node;
     if (text == null || node.hasBoxing()) return;
     const align = labelLineAlign(node.textAlign);
     if (writeLabelLineExtents(nodeLineExtents, text, node, align) === 0) return;
-    return labelLineRects(nodeLineExtents, box.x + box.width / 2, box.y + box.height / 2, node.rotation);
+    const rotation = Transformable.toCanvasRotation(node);
+    return labelLineRects(nodeLineExtents, box.x + box.width / 2, box.y + box.height / 2, rotation);
 }

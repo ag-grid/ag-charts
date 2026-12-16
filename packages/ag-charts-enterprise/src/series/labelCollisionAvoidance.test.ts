@@ -23,10 +23,11 @@ import type {
 } from 'ag-charts-community';
 import { AgCharts } from 'ag-charts-community';
 import {
+    LABEL_BOX,
     MIN_UNHIGHLIGHT_DELAY,
+    NO_LABEL_BOX,
     compareImageSnapshot,
     deproxy,
-    expectCollisionByStyledLabelBox,
     expectPixelIdenticalAcrossUpdate,
     expectWarningsCalls,
     getSeriesAt,
@@ -35,8 +36,11 @@ import {
     getSeriesSelectionNodes,
     getVisibleLabelNodes,
     hoverAction,
+    multiLineLabel,
+    overlappingLinePairs,
     setupMockCanvas,
     setupMockConsole,
+    shownLabels,
     topLabelAnchorGap,
     waitForChartStability,
 } from 'ag-charts-community-test';
@@ -91,12 +95,11 @@ describe('label collision avoidance', () => {
         return visibleLabelCount();
     };
 
-    const visibleLabelsWith =
-        (render: (label: object) => AgChartOptions, seriesIndex: number) => async (label: object) => {
-            chart?.destroy();
-            chart = await createEnterpriseChart(render(label));
-            return visibleLabelCount(seriesIndex);
-        };
+    const shownLabelNodes = async (options: AgChartOptions, seriesIndex = 0) => {
+        chart?.destroy();
+        chart = await createEnterpriseChart(options);
+        return visibleLabelNodes(seriesIndex);
+    };
 
     // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
     // real collisions.
@@ -125,7 +128,18 @@ describe('label collision avoidance', () => {
         });
 
         it('collides multi-line labels by the box their styler draws', async () => {
-            await expectCollisionByStyledLabelBox(visibleLabelsWith(markerOptions, MAP_MARKER_SERIES));
+            const shownWith = (label: object) => shownLabelNodes(markerOptions(label), MAP_MARKER_SERIES);
+            const unboxed = await shownWith(multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
         });
 
         it('reposition overlapping labels around the candidate list (alwaysShow: false)', async () => {
@@ -229,7 +243,18 @@ describe('label collision avoidance', () => {
         });
 
         it('collides multi-line labels by the box their styler draws', async () => {
-            await expectCollisionByStyledLabelBox(visibleLabelsWith(lineOptions, 0));
+            const shownWith = (label: object) => shownLabelNodes(lineOptions(label));
+            const unboxed = await shownWith(multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
         });
 
         it('drops overlapping route labels (alwaysShow: false)', async () => {
@@ -1017,7 +1042,18 @@ describe('label collision avoidance', () => {
                     },
                 ],
             });
-            await expectCollisionByStyledLabelBox(visibleLabelsWith(options, 0));
+            const shownWith = (label: object) => shownLabelNodes(options(label));
+            const unboxed = await shownWith(multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
         });
 
         // The high value sits on the axis maximum, so its outside label overflows into the top padding.

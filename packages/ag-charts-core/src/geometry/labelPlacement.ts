@@ -937,6 +937,9 @@ let candidateOriented = false;
 // The candidate's lines when it collides by each of them; with none it collides by its box. See `LabelLineExtents`.
 const candidateLines: number[] = [];
 let candidateLineCount = 0;
+// The rotation in degrees the candidate's lines are drawn at; its trig is resolved only when lines are tested.
+let candidateLineRotation = 0;
+let candidateLineTrigRotation = 0;
 let candidateLineCos = 1;
 let candidateLineSin = 0;
 // The datum's line layout, set for the candidates of one label at a time.
@@ -1444,15 +1447,16 @@ function sameFont(a: FontOptions, b: FontOptions): boolean {
 
 /** Turns the candidate's lines by the rotation it is drawn at, unless its layout draws them at its own. */
 function setCandidateLineRotation(rotationDeg: number | undefined) {
-    const rotation = candidateLineLayout?.rotation ?? rotationDeg ?? 0;
-    if (rotation === 0) {
-        candidateLineCos = 1;
-        candidateLineSin = 0;
-    } else {
-        const angle = (rotation * Math.PI) / 180;
-        candidateLineCos = Math.cos(angle);
-        candidateLineSin = Math.sin(angle);
-    }
+    candidateLineRotation = candidateLineLayout?.rotation ?? rotationDeg ?? 0;
+}
+
+function resolveCandidateLineTrig() {
+    const rotation = candidateLineRotation;
+    if (rotation === candidateLineTrigRotation) return;
+    candidateLineTrigRotation = rotation;
+    const angle = (rotation * Math.PI) / 180;
+    candidateLineCos = Math.cos(angle);
+    candidateLineSin = Math.sin(angle);
 }
 
 function candidateLinesSnapshot(): LabelLineExtents | undefined {
@@ -1464,6 +1468,7 @@ function candidateLinesOverlap(o: LabelObstacle, inflate: number): boolean {
     const cx = candidateBox.x + candidateBox.width / 2;
     const cy = candidateBox.y + candidateBox.height / 2;
     const rect = candidateLineRect;
+    resolveCandidateLineTrig();
     for (let i = 0; i < candidateLineCount; i++) {
         if (!writeLabelLineRect(rect, candidateLines, i, cx, cy, candidateLineCos, candidateLineSin, inflate)) continue;
         if (obstacleOverlapsLineRect(o, rect)) return true;
@@ -3714,6 +3719,7 @@ function tryPlaceLabel(
     // A stack's blocks are drawn in fonts of their own, so it collides by its box.
     candidateLineLayout = d.stack == null ? (d.lineLayout ?? defaults?.lineLayout) : undefined;
     candidateLineCount = 0;
+    setCandidateLineRotation(undefined);
     candidateAnchorAlign = undefined;
     candidateFitFont = d.fit?.font;
 
@@ -4441,7 +4447,7 @@ function positionedCandidatesPass(): PlacedLabel | undefined {
         let offsetY = flushOffset.y + placedDY;
         inflateBoxInto(queryBox, candidateBox, inflate);
         const rotation = c.rotation ?? 0;
-        if (candidateLineCount > 0) setCandidateLineRotation(rotation);
+        setCandidateLineRotation(rotation);
         candidateOriented = collidesByRotatedRect(c, rotation);
         if (candidateOriented) {
             const grow = 2 * threshold;
@@ -4962,5 +4968,5 @@ function positionCandidate(
     positionLabelBox(candidateBox, d, rotatedSize.width, rotatedSize.height, gap, spacing, placement);
     candidateBox.width = rotatedSize.width;
     candidateBox.height = rotatedSize.height;
-    if (candidateLineCount > 0) setCandidateLineRotation(rotation);
+    setCandidateLineRotation(rotation);
 }

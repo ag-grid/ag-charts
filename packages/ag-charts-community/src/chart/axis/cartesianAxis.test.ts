@@ -1,15 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    BBox,
-    Transformable,
-    axisLabelsOverlap,
-    getDocument,
-    lineRectsOverlap,
-    rotatePoint,
-    textNodeLineRects,
-    toRadians,
-} from 'ag-charts-core';
+import { Transformable, axisLabelsOverlap, getDocument, rotatePoint, toRadians } from 'ag-charts-core';
 import type {
     AgBaseChartThemeOptions,
     AgCartesianAxisCrossAt,
@@ -29,7 +20,6 @@ import {
     getAxisBandExtent,
     getAxisBandwidth,
     getAxisLabelNodes,
-    getAxisLabelSource,
     getAxisLabelTexts,
     getAxisLinePosition,
     getAxisSizeLimit,
@@ -41,6 +31,7 @@ import {
     pickAxisValue,
 } from '../test/axisAccessors';
 import { BIG, expectPixelIdenticalAcrossUpdate, expectPixelsChangeAcrossUpdate } from '../test/bigintExamples';
+import { drawnLineBoxes } from '../test/drawnLines';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
@@ -4320,16 +4311,6 @@ describe('CartesianAxis', () => {
                 }
             });
 
-            it.each([
-                ['plain', true],
-                ['boxed', false],
-            ] as const)('offers the lines of %s multi-line labels as obstacles: %s', async (variant, withLines) => {
-                await renderChart(stackedOptions('bottom', variant, 0));
-                const obstacles = getAxisLabelSource(chart, 'bottom').getLabelObstacles(BBox.zero);
-                expect(obstacles.length).toBeGreaterThan(0);
-                expect(obstacles.some((o) => o.kind === 'rect' && o.lines != null)).toBe(withLines);
-            });
-
             // The pin moves labels of differing line counts by differing amounts, so collision
             // avoidance has to see the move on a vertical axis too.
             describe('collision avoidance on a rotated vertical axis', () => {
@@ -4354,12 +4335,18 @@ describe('CartesianAxis', () => {
                     },
                     series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
                 });
+                // Each drawn line, backed out of the rotation the labels share as `collidingPairs` does their boxes.
                 const collidingLinePairs = (nodes: AxisLabelNode[]) => {
-                    const lines = nodes.map((node) => textNodeLineRects(node, Transformable.toCanvas(node)) ?? []);
+                    const lines = nodes.map((node) => {
+                        const anchor = rotatePoint(node.x, node.y, -node.rotation);
+                        return drawnLineBoxes(node).map((line) =>
+                            line.clone().translate(anchor.x - node.x, anchor.y - node.y)
+                        );
+                    });
                     let count = 0;
                     for (let i = 0; i < lines.length; i += 1) {
                         for (let j = i + 1; j < lines.length; j += 1) {
-                            if (lines[i].some((a) => lines[j].some((b) => lineRectsOverlap(a, b)))) count += 1;
+                            if (lines[i].some((a) => lines[j].some((b) => a.collidesBBox(b)))) count += 1;
                         }
                     }
                     return count;
