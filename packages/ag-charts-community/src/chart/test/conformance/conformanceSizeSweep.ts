@@ -71,6 +71,10 @@ function drawnTextBoxes(chart: ChartOrProxy<any>) {
     return boxes;
 }
 
+function expectDrawsText(seriesType: string, chart: ChartOrProxy<any>, step: string) {
+    expect(drawnTextBoxes(chart).length > 0, `draws text at ${step}`).toBe(!DRAWS_NO_TEXT.has(seriesType));
+}
+
 function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>, size: SweepSize) {
     const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName(size)] ?? {};
     const remaining = new Map(Object.keys(known).map((text) => [text, known[text].count ?? 1]));
@@ -120,7 +124,7 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
         const sample = sceneSampler(chart);
         const before = sample();
         expectStepWarnings(seriesType, 'created');
-        expect(drawnTextBoxes(chart).length > 0, 'draws text at the fixture size').toBe(!DRAWS_NO_TEXT.has(seriesType));
+        expectDrawsText(seriesType, chart, 'the fixture size');
 
         const shrinking = new Map<SweepSize, SceneGeometrySample>();
         const resizeTo = async (size: SweepSize, step: string) => {
@@ -139,6 +143,8 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
                 await resizeTo(size, `${sizeName(size)} growing`);
                 expectSceneSamplesMatch(sample(), shrinking.get(size)!);
             }
+            // Smaller charts may rightly drop all their text; at 300x200 an empty walk would pass vacuously.
+            expectDrawsText(seriesType, chart, '300x200');
         } finally {
             const { width, height } = options();
             await chart.updateDelta({ width, height });

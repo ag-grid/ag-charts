@@ -20,6 +20,7 @@ export interface SceneTextWalk {
     skipped: Record<SceneTextSkip, number>;
 }
 
+// Scene internals are the only source here: pixels cannot say which text crossed which edge, nor what drew it.
 function groupClipRect(group: Group): BBox | undefined {
     return (group as unknown as { clipRect?: BBox }).clipRect;
 }
