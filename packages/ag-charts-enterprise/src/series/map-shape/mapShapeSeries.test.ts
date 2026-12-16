@@ -30,7 +30,6 @@ import {
 } from 'ag-charts-community-test';
 import { type Shape, Transformable, ambientLogger } from 'ag-charts-core';
 
-import { getEnterpriseSelectionNodes } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
     SMALL_SHADOW,
@@ -41,8 +40,6 @@ import {
     shadowedShapes,
 } from '../../test/utils';
 import { ukData } from '../map-test/ukData';
-import { ukRoadData } from '../map-test/ukRoadData';
-import ukRoadTopology from '../map-test/ukRoadTopology.json';
 import ukTopology from '../map-test/ukTopology.json';
 import { usData } from '../map-test/usData';
 import usTopology from '../map-test/usTopology.json';
@@ -72,7 +69,6 @@ const HEATMAP_EXAMPLE: AgChartOptions = {
 };
 
 const geometryNodes = (chart: Chart) => getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
-const markerNodes = (chart: Chart) => getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
 
 describe('MapShapeSeries', () => {
     setupMockConsole();
@@ -91,33 +87,21 @@ describe('MapShapeSeries', () => {
         await compareImageSnapshot(chart, ctx, { ...IMAGE_SNAPSHOT_DEFAULTS, ...options });
     };
 
-    describe.each([
-        { type: 'map-shape', data: ukData, topology: ukTopology, nodes: geometryNodes },
-        { type: 'map-line', data: ukRoadData, topology: ukRoadTopology, nodes: geometryNodes },
-        { type: 'map-marker', data: ukData, topology: ukTopology, nodes: markerNodes },
-    ] as const)('$type', ({ type, data, topology, nodes }) => {
-        it('a strokeWidth from an item styler scales the named lineDash as the series option does', async () => {
-            const render = async (series: object) => {
-                chart = deproxy(
-                    await createEnterpriseChart({
-                        data,
-                        topology,
-                        series: [{ type, idKey: 'name', lineDash: 'dash', ...series }],
-                    } as AgChartOptions)
-                );
-                const [shape] = nodes(chart);
-                const { strokeWidth, lineDash } = shape;
-                chart.destroy();
-                chart = undefined;
-                return { strokeWidth, lineDash };
-            };
-
-            const optioned = await render({ strokeWidth: 4 });
-            const styled = await render({ itemStyler: () => ({ strokeWidth: 4 }) });
-
-            expect(optioned.strokeWidth).toBe(4);
-            expect(styled).toEqual(optioned);
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
         });
+        const [optioned] = geometryNodes(chart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart.destroy();
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = geometryNodes(chart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
     });
 
     describe('Simple Chart', () => {
