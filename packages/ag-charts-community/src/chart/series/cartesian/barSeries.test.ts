@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type BandScale, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import { type BandScale, ChartAxisDirection, type Rect, Transformable } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 import type {
     AgBarSeriesItemStylerParams,
@@ -52,7 +52,7 @@ import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
 import { HARD_GLOW } from '../../test/glowRender';
 import { testLegendItemName } from '../../test/legendItemName';
-import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
+import { getSeriesContextNodeData, getSeriesOptions, getSeriesSelectionNodes } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
 import {
     CATEGORY_CENTRE_GRIDLINE_AXES,
@@ -2811,6 +2811,105 @@ describe('BarSeries', () => {
             test('snapshot', async () => {
                 await compare();
             });
+        });
+        describe('item-styler-stroke-strokeWidth-defaults', () => {
+            beforeEach(async () => {
+                const february =
+                    (style: object) =>
+                    ({ xValue }: { xValue: string }) =>
+                        xValue === 'February' ? style : {};
+                chart = await createChart({
+                    data,
+                    series: [
+                        // The February bar takes the theme `strokeWidth: 2` a stroke gives; the others stay unstroked.
+                        { type: 'bar', xKey: 'month', yKey: 'sales', itemStyler: february({ stroke: 'lime' }) },
+                        // The February bar takes the theme stroke under its own strokeWidth.
+                        { type: 'bar', xKey: 'month', yKey: 'expenses', itemStyler: february({ strokeWidth: 4 }) },
+                    ],
+                });
+            });
+            test('snapshot', async () => {
+                await compare();
+            });
+        });
+        test('calls the styler again on a data update', async () => {
+            const RED = [255, 0, 0, 255];
+            const BLUE = [0, 0, 255, 255];
+            let fill = 'red';
+            chart = await createChart({
+                data,
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', styler: () => ({ fill }) }],
+            });
+            expect(countChartPixels(chart, RED)).toBeGreaterThan(0);
+
+            fill = 'blue';
+            await chart.updateDelta({ data: [...data] });
+
+            expect(countChartPixels(chart, RED)).toBe(0);
+            expect(countChartPixels(chart, BLUE)).toBeGreaterThan(0);
+        });
+        const febStroke = ({ xValue }: { xValue: string }) => (xValue === 'February' ? { stroke: 'red' } : {});
+        const strokeWidths = async (seriesOptions: object) => {
+            chart = await createChart({
+                data,
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', ...seriesOptions, itemStyler: febStroke }],
+            });
+            const [january, february] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(february.stroke).toBe('red');
+            return [january.strokeWidth, february.strokeWidth];
+        };
+        test('a stroke-only item styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({})).toEqual([0, 2]);
+        });
+        test('a stroke-only item styler keeps the series strokeWidth', async () => {
+            expect(await strokeWidths({ strokeWidth: 5 })).toEqual([5, 5]);
+        });
+        test('a stroke-only item styler keeps the strokeWidth the series styler gives', async () => {
+            expect(await strokeWidths({ styler: () => ({ strokeWidth: 3 }) })).toEqual([3, 3]);
+        });
+        test('a stroke-only item styler under a fill-only series styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({ styler: () => ({ fill: 'blue' }) })).toEqual([0, 2]);
+        });
+        test('every bar with its own stroke from an item styler takes the strokeWidth its theme gives', async () => {
+            const strokes: Record<string, string> = { January: 'red', February: 'green', March: 'blue' };
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        itemStyler: ({ xValue }) => ({ stroke: strokes[xValue] }),
+                    },
+                ],
+            });
+
+            const nodes = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(nodes.map((node) => [node.stroke, node.strokeWidth])).toEqual([
+                ['red', 2],
+                ['green', 2],
+                ['blue', 2],
+            ]);
+        });
+        test('a highlight strokeWidth outranks the one a stroke from an item styler gives a bar', async () => {
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        id: 'sales',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        highlight: { highlightedItem: { strokeWidth: 7 } },
+                        itemStyler: () => ({ stroke: 'red' }),
+                    },
+                ],
+                initialState: { active: { activeItem: { type: 'series-node', seriesId: 'sales', itemId: 1 } } },
+            });
+
+            const [highlighted] = getSeriesSelectionNodes<Rect>(chart, 'highlightSelection').filter((n) => n.visible);
+            expect(highlighted.stroke).toBe('red');
+            expect(highlighted.strokeWidth).toBe(7);
         });
         describe('highlights', () => {
             beforeEach(async () => {

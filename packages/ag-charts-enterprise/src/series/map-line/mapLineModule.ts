@@ -21,6 +21,8 @@ import { MAP_COLOR_SCALE_THEME, MAP_THEME_DEFAULTS, applyMapPalette } from '../m
 import { MapLineSeries } from './mapLineSeries';
 import { mapLineSeriesOptionsDef, mapLineSeriesThemeableOptionsDef } from './mapLineSeriesOptionsDef';
 
+const SELECTION_THEME = seriesSelectionTheme(0.6, 0.2);
+
 export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions> = {
     type: 'series',
     name: 'map-line',
@@ -61,7 +63,14 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
                 ...ITEM_GLOW_BUCKETS,
                 ...SERIES_GLOW_BUCKETS,
             ]),
-            selection: seriesSelectionTheme(0.6, 0.2),
+            selection: {
+                ...SELECTION_THEME,
+                selectedItem: {
+                    ...SELECTION_THEME.selectedItem,
+                    // A `sizeKey` encodes data in the stroke width, which a selected line keeps.
+                    strokeWidth: { $if: [{ $path: '../../sizeKey' }, undefined, 2] },
+                },
+            },
         },
         tooltip: {
             range: 'exact',

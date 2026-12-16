@@ -8,6 +8,7 @@ import {
     RotatableText,
     Text,
     cachedTextMeasurer,
+    measureLabelText,
     wrapText,
 } from 'ag-charts-core';
 import type { IScene } from 'ag-charts-core';
@@ -1162,6 +1163,22 @@ describe('Text', () => {
             const node = new Text().setProperties({ ...props, text });
 
             expect(Text.measurePlainTextBBox(text, props.x, props.y, props)).toEqual(node.getBBox());
+        });
+    });
+
+    describe('plain-text measurers', () => {
+        const text = '  Testing\n testing  ';
+        const props = { ...BASE_OPTIONS, textAlign: 'right' as const, fontWeight: 'bold' as const, x: 100, y: 60 };
+        const drawn = () => new Text().setProperties({ ...props, text }).getBBox();
+
+        it('measureBBox measures padded lines as a detached node draws them', () => {
+            const { x, y, lineHeight, textAlign, textBaseline } = props;
+            expect(Text.measureBBox(text, x, y, { font: props, lineHeight, textAlign, textBaseline })).toEqual(drawn());
+        });
+
+        it('measureLabelText measures padded lines as a detached node draws them', () => {
+            const { width, height } = drawn();
+            expect(measureLabelText(text, props)).toEqual({ width, height });
         });
     });
 

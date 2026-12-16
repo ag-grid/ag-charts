@@ -19,7 +19,7 @@ import {
     setupMockConsole,
     waitForChartStability,
 } from '../test/utils';
-import { ChartValidations, FailFastError, type ValidationSeverity } from './chartValidations';
+import { ChartValidations, type ValidationSeverity } from './chartValidations';
 
 // Deliberately invalid option values. Each is cast to the type its option declares, so the rest of the options around
 // it stay type-checked.
@@ -579,7 +579,6 @@ describe('ChartValidations', () => {
 
             await capture.settle();
             expect(capture.uncaught).toHaveLength(1);
-            expect(capture.uncaught[0]).toBeInstanceOf(FailFastError);
             expect(String(capture.uncaught[0])).toBe(
                 'Error: AG Charts - validations.throwOn: warning - Option `a` cannot be set to `b`, ignoring.'
             );
@@ -621,7 +620,7 @@ describe('ChartValidations', () => {
             await capture.settle();
 
             expect(capture.uncaught).toHaveLength(1);
-            expect((capture.uncaught[0] as FailFastError).cause).toBe(error);
+            expect((capture.uncaught[0] as Error).cause).toBe(error);
         });
 
         it('throws on every occurrence, unlike the once-only console and listener reports', async () => {
@@ -724,7 +723,6 @@ describe('ChartValidations - chart integration', () => {
         }
         expect(capture.uncaught.length).toBeGreaterThan(0);
         for (const error of capture.uncaught) {
-            expect(error).toBeInstanceOf(FailFastError);
             expect(String(error)).toMatch(
                 /^Error: AG Charts - validations\.throwOn: warning - Uncaught exception in user callback/
             );
@@ -815,7 +813,6 @@ describe('ChartValidations - chart integration', () => {
         }
         expect(capture.uncaught.length).toBeGreaterThan(0);
         for (const error of capture.uncaught) {
-            expect(error).toBeInstanceOf(FailFastError);
             expect(String(error)).toMatch(
                 /^Error: AG Charts - validations\.throwOn: warning - Uncaught exception in user callback `series\[0\]\.tooltip\.renderer`/
             );

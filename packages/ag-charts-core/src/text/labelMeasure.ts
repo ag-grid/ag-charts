@@ -11,6 +11,8 @@ import { fitLabelTextOrOverflowAutoSize, fontWithSize, keptCharacters, showsCont
 /** Per-render measurement inputs a placed-label series caches once and reuses for every datum. */
 export interface LabelMeasureContext {
     readonly labelPadding: Required<PaddingOptions>;
+    /** The label is drawn in a box, which it collides by rather than by its lines. */
+    readonly labelBoxed: boolean;
     readonly labelTextMeasurer: { measureLines: (text: string) => { width: number; height: number } };
     readonly labelFit: LabelFit | undefined;
     /**
@@ -46,6 +48,7 @@ export function placedLabelFit(
         policy: policy ?? {},
         font,
         boxPadding: ctx.labelPadding,
+        boxed: ctx.labelBoxed,
         fitOverflow: ctx.labelFitOverflow,
         insideMarker: ctx.labelInsideMarkerFit,
         // A point label's region is the plotting area, which contains it rather than truncating it: the

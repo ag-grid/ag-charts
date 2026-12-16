@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { AgChartOptions, AgDropShadowOptions, _ModuleSupport } from 'ag-charts-community';
 import {
@@ -7,10 +7,9 @@ import {
     getSeriesAt,
     getSeriesSelectionNodes,
     hoverDatum,
-    setupMockCanvas,
-    setupMockConsole,
+    useGlowCharts,
 } from 'ag-charts-community-test';
-import type { AgChartInstance, AgMarkerShape } from 'ag-charts-types';
+import type { AgMarkerShape } from 'ag-charts-types';
 
 import { getEnterpriseSelectionNodes } from '../test/enterpriseSeriesAccessors';
 import { createEnterpriseChart } from '../test/utils';
@@ -117,26 +116,18 @@ const CASES: MarkerSeriesCase[] = [
 ];
 
 describe('marker shadow', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance | undefined;
-
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const create = async (options: AgChartOptions) => {
-        chart = await createEnterpriseChart(options);
-        return chart;
+        await createFrom(options);
+        return chart();
     };
 
     const visibleMarkers = ({ selection, seriesIndex }: MarkerSeriesCase): Marker[] => {
         const markers =
             selection === 'markerSelection'
-                ? getEnterpriseSelectionNodes<Marker>(chart!, selection, seriesIndex)
-                : getSeriesSelectionNodes<Marker>(chart!, selection, seriesIndex);
+                ? getEnterpriseSelectionNodes<Marker>(chart(), selection, seriesIndex)
+                : getSeriesSelectionNodes<Marker>(chart(), selection, seriesIndex);
         return markers.filter((node) => node.visible);
     };
 
@@ -289,13 +280,13 @@ describe('marker shadow', () => {
                 ],
             } as AgChartOptions);
             const blurs = () =>
-                getSeriesSelectionNodes<Marker>(chart!, testCase.selection)
+                getSeriesSelectionNodes<Marker>(chart(), testCase.selection)
                     .filter((marker) => marker.visible)
                     .map((marker) => marker.fillShadow?.blur);
             const markerCount = RADAR_DATA.length * testCase.copies;
             expect(blurs()).toEqual(Array(markerCount).fill(DEFAULT_SIZE));
 
-            await hoverDatum(chart!);
+            await hoverDatum(chart());
 
             const hovered = blurs();
             expect(hovered).toHaveLength(markerCount);
@@ -318,7 +309,7 @@ describe('marker shadow', () => {
                 })
             );
 
-            getSeriesAt(chart!).getTooltipContent(0, undefined);
+            getSeriesAt(chart()).getTooltipContent(0, undefined);
 
             expect(received).toHaveLength(1);
             expect(received[0]).not.toHaveProperty('shadow');

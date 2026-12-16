@@ -44,7 +44,7 @@ export class ChartToolbar extends AbstractModuleInstance {
     private onLayoutStart(ctx: _ModuleSupport.LayoutContext) {
         if (!this.ctx.chartState.getValue('options', 'chartToolbar')?.enabled) return;
         this.updateButton();
-        this.toolbar.layout(ctx.layoutBox);
+        this.toolbar.layout(ctx);
     }
 
     private onButtonPressed({ event, buttonBounds, buttonWidget }: _ModuleSupport.ToolbarEventMap['button-pressed']) {

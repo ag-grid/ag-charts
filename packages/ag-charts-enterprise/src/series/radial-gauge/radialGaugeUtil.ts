@@ -28,6 +28,7 @@ import {
     type GaugePointLabelDatum,
     boxedTextOffset,
     gaugeLabelDatum,
+    gaugeLabelLineLayout,
     growBox,
 } from '../gauge-util/labelPlacement';
 import { type LabelFormatting, formatSingleLabel, formatStackedLabels } from '../util/labelFormatter';
@@ -475,7 +476,25 @@ export function radialGaugeLabelData(
         const box = growBox({ x: textBox.x, y: textTop, width: textBox.width, height: layout.height }, boxExtent);
         const key = radialGaugeLabelKey(datum.label);
         const candidates = [{ id: 0, box }];
-        const labelDatum = gaugeLabelDatum(key, layout.text, candidates, datum.collision, true, seriesArea, 'stacked');
+        const { collision, fontStyle, fontWeight, fontFamily } = datum;
+        const lineFont = {
+            fontSize: layout.fontSize,
+            fontStyle,
+            fontWeight,
+            fontFamily,
+            lineHeight: layout.lineHeight,
+        };
+        const lineLayout = gaugeLabelLineLayout(datum.box, lineFont, textAlign);
+        const labelDatum = gaugeLabelDatum(
+            key,
+            layout.text,
+            candidates,
+            collision,
+            true,
+            seriesArea,
+            'stacked',
+            lineLayout
+        );
         if (labelDatum != null) {
             data.push(labelDatum);
         }
