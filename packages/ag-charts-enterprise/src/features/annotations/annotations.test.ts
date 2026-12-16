@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-    AgAnnotation,
-    AgAnnotationsEvent,
-    AgAnnotationsToolbarButton,
-    AgCartesianChartOptions,
-    AgChartInstance,
-} from 'ag-charts-community';
+import type { AgAnnotation, AgAnnotationsEvent, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
 import {
     clickAction,
     deproxy,
@@ -1236,7 +1230,7 @@ describe('Annotations', () => {
                             icon: { type: 'image', svg: '<svg/>' },
                             value: 'line-menu',
                             tooltip: 'Lines',
-                        } as unknown as AgAnnotationsToolbarButton,
+                        },
                     ],
                 },
             });
