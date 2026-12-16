@@ -1,7 +1,7 @@
 import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 
 import { deepClone } from 'ag-charts-core';
-import type { AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
+import type { AgChartInstance, AgChartOptions, AgGaugeOptions } from 'ag-charts-types';
 
 import { alternativeDataset, invalidDataset } from './conformanceData';
 
@@ -23,8 +23,20 @@ export interface SeriesConformanceCapabilities {
     clickAction?: boolean;
 }
 
+/** Checks a gallery example makes of its chart besides the images: of its series and axes, say. */
+export type ConformanceChartAssertions = (chart: AgChartInstance<any>) => void | Promise<void>;
+
+/** A further chart of the series type, with the checks its gallery example makes. */
+export interface ConformanceExample<O extends AgChartOptions | AgGaugeOptions> {
+    options: O;
+    /** Run on the created chart and again after it is updated with the same options. */
+    assertions?: ConformanceChartAssertions;
+}
+
 interface FixtureOptions<O extends AgChartOptions | AgGaugeOptions> {
     options: O;
+    /** Checks of the chart of `options`, run by the default render and update cases. */
+    assertions?: ConformanceChartAssertions;
     /** `options` with another dataset of the same shape. */
     alternative: O;
     /**
@@ -40,8 +52,8 @@ interface FixtureOptions<O extends AgChartOptions | AgGaugeOptions> {
      * fixture without it.
      */
     labels?: O;
-    /** Further charts of the series type, each rendered once by the default render case, keyed by image name. */
-    examples?: Record<string, O>;
+    /** Further charts of the series type, each rendered and updated on a chart of its own, keyed by image name. */
+    examples?: Record<string, ConformanceExample<O>>;
     imageSnapshotDefaults?: MatchImageSnapshotOptions;
 }
 

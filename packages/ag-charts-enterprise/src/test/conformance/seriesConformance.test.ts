@@ -108,23 +108,23 @@ describe('series conformance coverage', () => {
         expect(Object.keys(FIXTURES).filter((type) => !registeredSeriesTypes.includes(type))).toEqual([]);
     });
 
-    it('renders every gallery example in a fixture', () => {
+    it('renders and checks every gallery example in a fixture', () => {
         // Functions are compared by source, which plain `JSON.stringify` would drop.
         const serialise = (options: unknown) =>
             JSON.stringify(options, (_key, value: unknown) =>
                 typeof value === 'function' ? `function ${value.toString()}` : value
             );
-        const rendered = new Set(
-            Object.values(FIXTURES).flatMap(({ options, examples = {} }) =>
-                [options, ...Object.values(examples)].map(serialise)
-            )
+        const charts = Object.values(FIXTURES).flatMap(({ options, assertions, examples = {} }) => [
+            { options, assertions },
+            ...Object.values(examples),
+        ]);
+        const rendered = new Set(charts.map(({ options }) => serialise(options)));
+        const checked = new Set(charts.map(({ assertions }) => assertions));
+        const gallery = Object.entries(GALLERY_EXAMPLES).filter(([name]) => DROPPED_GALLERY_EXAMPLES[name] == null);
+        expect(gallery.filter(([, { options }]) => !rendered.has(serialise(options))).map(([name]) => name)).toEqual(
+            []
         );
-        const unmapped = Object.keys(GALLERY_EXAMPLES).filter(
-            (name) =>
-                DROPPED_GALLERY_EXAMPLES[name] == null &&
-                !rendered.has(serialise(GALLERY_EXAMPLES[name as keyof typeof GALLERY_EXAMPLES].options))
-        );
-        expect(unmapped).toEqual([]);
+        expect(gallery.filter(([, { assertions }]) => !checked.has(assertions)).map(([name]) => name)).toEqual([]);
         expect(DROPPED_GALLERY_EXAMPLES).toMatchInlineSnapshot(`{}`);
     });
 
