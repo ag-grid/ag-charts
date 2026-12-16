@@ -123,6 +123,13 @@ export function splitItemResult(
 }
 
 /** The object at `path` in `value`, or an empty one. */
+function returnsProxiedKey(result: PlainObject, proxyPaths: ItemResolveOptions['proxyPaths']): boolean {
+    for (const key in proxyPaths) {
+        if (key in result) return true;
+    }
+    return false;
+}
+
 function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObject {
     let nested: unknown = value;
     for (const key of path) {
@@ -435,8 +442,9 @@ export class StyleView<TStyle extends PlainObject> {
     itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
         // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
-        if (resolveOptions?.proxyPaths != null || !isPlainResult(result)) {
-            return this.resolveItem(result, resolveOptions);
+        const proxied = returnsProxiedKey(result, resolveOptions?.proxyPaths);
+        if (proxied || !isPlainResult(result)) {
+            return this.resolveItem(result, proxied ? resolveOptions : undefined);
         }
         this.sync();
         let item = this.plainItems.get(result);
