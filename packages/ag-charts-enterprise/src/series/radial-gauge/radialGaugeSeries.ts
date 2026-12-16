@@ -33,6 +33,7 @@ import {
     normalizeAngle360,
     normalizeAngle360Inclusive,
     sectorBox,
+    textNodeLineRects,
     tickFormat,
     toNumberOrUndefined,
     toPlainText,
@@ -1250,12 +1251,10 @@ export class RadialGaugeSeries
     }
 
     private hideCollidingTickLabels(nodes: TransformableText<RadialGaugeTickDatum>[], threshold: number | undefined) {
-        const labels = nodes.map((node) => ({
-            x: node.x,
-            y: node.y,
-            hidden: false,
-            box: Transformable.toCanvas(node),
-        }));
+        const labels = nodes.map((node) => {
+            const box = Transformable.toCanvas(node);
+            return { x: node.x, y: node.y, hidden: false, box, lines: textNodeLineRects(node, box) };
+        });
         hideCollidingRadialNumberLabels(labels, threshold);
         for (const [i, label] of labels.entries()) {
             nodes[i].visible = !label.hidden;

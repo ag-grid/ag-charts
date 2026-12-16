@@ -19,7 +19,9 @@ import {
     getSeriesLabelObstacles,
     getVisibleLabelTextNodes,
 } from '../../test/communitySeriesAccessors';
+import { overlappingLinePairs } from '../../test/drawnLines';
 import { getSeriesContextNodeData, getSeriesSelectionNodes } from '../../test/seriesAccessors';
+import { LABEL_BOX, NO_LABEL_BOX, multiLineLabel, shownLabels } from '../../test/styledLabelBox';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     PATTERN_SNAPSHOT_DEFAULTS,
@@ -227,6 +229,40 @@ describe('label collision avoidance', () => {
     });
 
     // A user placement must override the theme default placement list.
+    describe('multi-line labels', () => {
+        const shownWith = async (type: 'line' | 'scatter' | 'bubble', labelOptions: object) => {
+            chart?.destroy();
+            const label = { enabled: true, ...labelOptions };
+            const markerKeys = type === 'line' ? {} : { labelKey: 'y', ...(type === 'bubble' && { sizeKey: 'x' }) };
+            const series = { type, xKey: 'x', yKey: 'y', ...markerKeys, label };
+            const options: object = {
+                data: lineData,
+                legend: { enabled: false },
+                axes: cartesianAxes,
+                series: [series],
+            };
+            chart = await createChart(options);
+            return getVisibleLabelTextNodes(chart);
+        };
+
+        it.each(['line', 'scatter', 'bubble'] as const)('%s: collides by the box their styler draws', async (type) => {
+            const unboxed = await shownWith(type, multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(type, multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(type, multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(
+                type,
+                multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX })
+            );
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
+        });
+    });
+
     describe('placement defaults', () => {
         // Clear of the x-axis ends, so no label leaves the series area sideways.
         const sparseData = Array.from({ length: 5 }, (_, i) => ({ x: i + 1, y: 50 }));

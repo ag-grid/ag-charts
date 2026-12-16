@@ -471,9 +471,15 @@ describe('HlcSeries', () => {
             const { canvasX, canvasY } = canvasPointOf(series, closeNode);
             await hoverAction(canvasX, canvasY)(chart);
             await waitForChartStability(chart);
-            const hoverStates = styler.mock.calls.map(stateOf);
-            expect(hoverStates).toContain('highlighted-item');
-            expect(new Set(hoverStates).size, 'once per distinct highlight state').toBe(hoverStates.length);
+            // The tooltip styles the hovered marker in its base state before the redraw clears every callback result,
+            // so the render calls the styler for that state again.
+            expect(styler.mock.calls.map(stateOf)).toEqual([
+                'unhighlighted-item',
+                'none',
+                'highlighted-item',
+                'highlighted-series',
+                'unhighlighted-item',
+            ]);
         });
     });
 

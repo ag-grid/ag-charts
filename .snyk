@@ -5316,6 +5316,12 @@ ignore:
             Used in build & dev - not included in final production build
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-12-06T01:37:38.457Z
+  SNYK-JS-DIFF-24169313:
+    - ts-node@10.9.2 > diff@4.0.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-13T01:40:18.424Z
 patch: {}
 
 # Snyk Code (SAST) exclusion.

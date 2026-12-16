@@ -44,17 +44,6 @@ export function sumValues(
     return out;
 }
 
-export function sum(id: string, matchGroupId: string) {
-    const result: AggregatePropertyDefinition<any, any, [AgNumericValue, AgNumericValue]> = {
-        id,
-        matchGroupIds: [matchGroupId],
-        type: 'aggregate',
-        aggregateFunction: (values, _keys, out) => sumValues(values, out),
-    };
-
-    return result;
-}
-
 export function groupSum(
     id: string,
     opts?: { matchGroupId?: string; visible?: boolean }

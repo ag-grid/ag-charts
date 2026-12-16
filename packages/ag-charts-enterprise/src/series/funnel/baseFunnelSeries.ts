@@ -210,7 +210,10 @@ export abstract class BaseFunnelSeries<
         return highlightedDatum?.datum == null ? undefined : super.getRedrawnDatumIndex(highlightedDatum);
     }
 
-    /** The themed style of one stage, as the base every highlight, selection and styler layer merges onto. */
+    /**
+     * The themed style of one stage, without state or styler layers: cone-funnel stages, legend symbols and drop-off
+     * connectors draw it.
+     */
     protected itemStyle(datumIndex: number): Required<NormalisedFunnelSeriesStyle> & { opacity: number } {
         const { fills, strokes, fillOpacity, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = this.options;
         return {
