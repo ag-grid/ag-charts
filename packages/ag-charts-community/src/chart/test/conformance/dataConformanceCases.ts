@@ -332,8 +332,6 @@ const drawnSeriesNodes = (chart: AgChartInstance) =>
         (node) => node.startsWith('series[') && !node.includes('/labels')
     ).length;
 
-const fullSeriesNodes = new WeakMap<SeriesConformanceFixture, number>();
-
 /**
  * For a series without datum node data: `chart` draws the series nodes of `valid`, its datums without the invalid
  * ones, or, where an invalid datum may stay, at most those of the whole fixture.
@@ -351,8 +349,7 @@ async function expectSeriesNodesBetween(
     const countFor = async (options: SeriesConformanceFixtureOptions) =>
         drawnSeriesNodes((await create(options)) as AgChartInstance);
     const expected = await countFor(valid);
-    const full = mayKeep ? (fullSeriesNodes.get(fixture) ?? (await countFor(fixture.options))) : expected;
-    if (mayKeep) fullSeriesNodes.set(fixture, full);
+    const full = mayKeep ? await countFor(fixture.options) : expected;
     expect(drawn, 'series nodes drawn, against the valid datums alone').toBeGreaterThanOrEqual(expected);
     expect(drawn, 'series nodes drawn, against every datum').toBeLessThanOrEqual(full);
 }
