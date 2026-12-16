@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
     AgAnnotation,
@@ -2206,6 +2206,210 @@ describe('Annotations', () => {
                 'callout',
             ]);
             await compare();
+        });
+
+        describe('settings dialog while creating a text annotation', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const CLOSE = '.ag-charts-dialog__close-button';
+            const annotationCount = () => chart.getState().annotations?.length ?? 0;
+
+            beforeEach(async () => {
+                await prepareChart(undefined, {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                    annotations: {
+                        enabled: true,
+                        toolbar: {
+                            enabled: true,
+                            buttons: [
+                                { value: 'text', label: 'Text' },
+                                { value: 'comment', label: 'Comment' },
+                                { value: 'note', label: 'Note' },
+                                { value: 'callout', label: 'Callout' },
+                            ],
+                        },
+                    },
+                });
+            });
+
+            async function pickTool(label: string) {
+                const buttons = chartBody().querySelectorAll<HTMLElement>('.ag-charts-shared-toolbar button');
+                Array.from(buttons)
+                    .find((button) => button.textContent === label)!
+                    .click();
+                await waitForChartStability(chart);
+            }
+            async function typeInPlace(value: string) {
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                expect(textArea).not.toBeNull();
+                textArea.innerText = value;
+                textArea.dispatchEvent(new Event('input'));
+                await waitForChartStability(chart);
+            }
+            const settingsIsActive = () =>
+                chartBody().querySelector(SETTINGS)?.classList.contains('ag-charts-toolbar__button--active');
+
+            function expectTypedTextInDialog(type: string, tabs: string[], text: string) {
+                expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe(text);
+                expect(settingsIsActive()).toBe(true);
+                expect(chart.getState().annotations).toMatchObject([{ type, text }]);
+            }
+            function expectDraftInDialog(tabs: string[]) {
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe('');
+                expect(settingsIsActive()).toBe(true);
+                expect(annotationCount()).toBe(1);
+            }
+
+            it('opens on a text annotation still being typed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('text', ['Text', 'Coordinates'], 'Typed text');
+            });
+
+            it('opens on a comment annotation still being typed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('comment', ['Text', 'Style', 'Coordinates'], 'Typed comment');
+            });
+
+            it('opens on a note annotation still being typed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('note', ['Text', 'Style', 'Coordinates'], 'Typed note');
+            });
+
+            it('opens on a callout annotation still being typed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('callout', ['Text', 'Style', 'Coordinates'], 'Typed callout');
+            });
+
+            it('keeps the typed text of every type on the chart once the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 65));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 45));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 25);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y - 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await compare();
+            });
+
+            // Nothing typed yet: the annotation stays as a draft under the dialog, and goes if it is closed empty.
+            it('deletes an empty text draft when the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty comment draft when the dialog is closed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty note draft when the dialog is closed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty callout draft when the dialog is closed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            // The draft was never recorded, so closing it leaves no step of its own.
+            it('leaves no undo step when an empty draft is discarded', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Text');
+                await clickAt(pointAt('2024-04-15', 45));
+                await press(SETTINGS);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(1);
+
+                // Undo steps back over the typed annotation, not over the discarded draft, and redo returns it.
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+                historyManager.redo();
+                await waitForChartStability(chart);
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed text' }]);
+            });
+
+            it('keeps a draft as a new annotation once text is typed into the dialog', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+                await typeText('Typed in the dialog');
+                await press(CLOSE);
+
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed in the dialog' }]);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+            });
         });
 
         // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
