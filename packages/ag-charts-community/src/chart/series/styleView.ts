@@ -71,10 +71,7 @@ export interface StyleViewSource<TStyle extends PlainObject, TState extends numb
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Whether {@link merge} takes each key's first defined value whole, never merging nested objects. */
     readonly flatMerge?: boolean;
-    /**
-     * Nested styles that take each listed key from the style around them, in every layer, unless the user, a theme
-     * override or a styler sets it; a theme default that derives it is only what the series options report.
-     */
+    /** Nested styles whose listed keys follow the style around them in each layer, unless an option or styler sets one. */
     readonly inherits?: Inherits<TStyle>;
     /** The params of the series `styler`, for a series that has one. */
     readonly stylerParams?: (

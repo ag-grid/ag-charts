@@ -183,6 +183,7 @@ function miniChartLineDashTheme(type: string, { own, nested = [] }: (typeof mini
         const withinParent = strokeWidth != null && STROKE_WIDTHS_WITHIN_PARENT.has(strokeWidth);
         node.lineDash = lineDashThemeDefault(inheritedLineDash(keys, { withinParent }), strokeWidth);
     }
+    // The first `whisker` grafted wins, so the box plot's whisker defaults sit beside its dash.
     if (type === 'box-plot') Object.assign(theme.whisker, miniChartWhiskerTheme);
     return theme;
 }
@@ -197,16 +198,13 @@ const miniChartMarkerTheme = {
     },
 };
 
-/**
- * A whisker follows the box of the mini-chart series, its own or else the one it copies from a main box plot, rather than
- * copying the main whisker that the main box resolved; a whisker the user set on the main series is still copied.
- */
+/** A mini-chart whisker follows the mini-chart box, unless the user set the whisker of the main series. */
 const MINI_CHART_WHISKER_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDashOffset'];
 const miniChartWhiskerTheme = Object.fromEntries(
     MINI_CHART_WHISKER_KEYS.map((key) => {
         const mainWhisker = `/series/$index/whisker/${key}`;
         const miniBox = `/navigator/miniChart/series/$index/${key}`;
-        // Only a main box plot is copied; the box of any other mini chart series is its own.
+        // A mini-chart box copies the stroke of a main box plot only.
         const copied = {
             $if: [
                 { $eq: [{ $path: '/series/$index/type' }, 'box-plot'] },
