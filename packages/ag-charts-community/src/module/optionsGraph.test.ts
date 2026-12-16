@@ -6,7 +6,7 @@ import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-tes
 import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { CssColorResolver } from './cssColorResolver';
-import { OptionsGraph, createOptionsGraph } from './optionsGraph';
+import { OptionsGraph, type PartialDerivation, createOptionsGraph } from './optionsGraph';
 import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
@@ -260,6 +260,41 @@ describe('OptionsGraph', () => {
             one: { child: 'child-value' },
             axes: expect.any(Object),
             series: expect.any(Array),
+        });
+    });
+
+    describe('resolvePartial derivation', () => {
+        const themeConfig = {
+            line: {
+                series: {
+                    strokeWidth: 2,
+                    stroke: 'red',
+                    size: { $if: [{ $eq: [{ $path: './strokeWidth' }, 2] }, 5, 1] },
+                    opacity: { $path: './size' },
+                    fill: { $isUserOption: ['./stroke', 'blue', 'green'] },
+                },
+            },
+        };
+        const graph = new OptionsGraph(themeConfig, prepareOptions({}));
+        graph.resolve(testLogger);
+
+        it.each([
+            ['a key that reads a given option through $path', ['size'], { strokeWidth: 3 }, true],
+            ['a key that reads a given option through another key', ['opacity'], { strokeWidth: 3 }, true],
+            ['keys that do not read a given option', ['stroke', 'fill'], { strokeWidth: 3 }, false],
+            ['a key that reads only whether a given option is set', ['fill'], { stroke: 'black' }, false],
+        ])('answers %s', (_name, keys, partial, expected) => {
+            const derivation: PartialDerivation = { keys };
+            graph.resolvePartial(testLogger, ['series', '0'], partial, { pick: false, derivation });
+            expect(derivation.derives === true).toBe(expected);
+        });
+
+        it('answers from the cache as from the graph', () => {
+            const first: PartialDerivation = { keys: ['size'] };
+            const second: PartialDerivation = { keys: ['size'] };
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: first });
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: second });
+            expect([first.derives, second.derives]).toEqual([true, true]);
         });
     });
 
@@ -2416,6 +2451,155 @@ describe('OptionsGraph', () => {
                   ]
                 `);
             });
+        });
+    });
+
+    describe('option sources', () => {
+        const themeConfig = {
+            line: {
+                title: { text: 'default', spacing: { $path: '../fontSize' }, fontSize: 10 },
+                padding: { $applyPadding: 4 },
+                series: { stroke: 'blue', strokeWidth: 2 },
+            },
+        };
+        const overrides = { common: { title: { fontSize: 14 } } };
+        const userOptions = prepareOptions({
+            title: { text: 'user', spacing: 3 },
+            padding: 3,
+            series: [{ type: 'line', data: [], stroke: 'red' }],
+        });
+
+        it.each([
+            ['a user option', ['title', 'text'], 'user'],
+            ['a user option over a theme default operation', ['title', 'spacing'], 'user'],
+            ['a user option a default operation transforms', ['padding'], 'user'],
+            ['a theme override', ['title', 'fontSize'], 'override'],
+            ['a user series option', ['series', '0', 'stroke'], 'user'],
+            ['a theme default', ['series', '0', 'strokeWidth'], undefined],
+            ['an unset path', ['subtitle', 'text'], undefined],
+        ])('should report %s', (_name, path, source) => {
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, overrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(path)).toBe(source);
+        });
+
+        it('should report a user option that a theme override operation transforms as a user option', () => {
+            const transformOverrides = { line: { padding: { $applyPadding: 6 } } };
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, transformOverrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(['padding'])).toBe('user');
+        });
+
+        it('should report a default that copies a user option as a default', () => {
+            const graph = new OptionsGraph(
+                { line: { subtitle: { text: { $path: '/title/text' } } } },
+                prepareOptions({ title: { text: 'user' } })
+            );
+            const options = graph.resolve(testLogger);
+
+            expect(options.subtitle.text).toBe('user');
+            expect(graph.getOptionSource(['subtitle', 'text'])).toBeUndefined();
+        });
+
+        describe('$clone', () => {
+            const cloneConfig = {
+                line: {
+                    title: { color: 'title default', fontSize: 10 },
+                    axes: {
+                        category: {
+                            label: { color: 'axis default', fontSize: 9, border: { enabled: false } },
+                            bottom: { label: { $clone: { $path: '/title' } } },
+                        },
+                    },
+                },
+            };
+            const resolveAxisLabel = (options: PlainObject, themeOverrides?: PlainObject) => {
+                const graph = new OptionsGraph(cloneConfig, prepareOptions(options), undefined, {}, {}, themeOverrides);
+                return { label: graph.resolve(testLogger).axes.x.label, graph };
+            };
+
+            it('should give a cloned default precedence over the target defaults, as a default', () => {
+                const { label, graph } = resolveAxisLabel({});
+
+                expect(label).toMatchObject({ color: 'title default', fontSize: 10 });
+                expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBeUndefined();
+            });
+
+            it('should give a theme override of the target precedence over a cloned default', () => {
+                const { label } = resolveAxisLabel({}, { line: { axes: { category: { label: { color: 'axis' } } } } });
+
+                expect(label.color).toBe('axis');
+            });
+
+            it('should give a user option of the target precedence over a cloned default', () => {
+                const { label } = resolveAxisLabel({
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { color: 'user axis' } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                });
+
+                expect(label.color).toBe('user axis');
+            });
+
+            it('should clone a user option as a user option', () => {
+                const { label, graph } = resolveAxisLabel(
+                    { title: { color: 'user title' } },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
+
+                expect(label.color).toBe('user title');
+                expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBe('user');
+            });
+
+            it('should give a theme override of the target precedence under an empty user source', () => {
+                const { label } = resolveAxisLabel(
+                    { title: {} },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
+
+                expect(label.color).toBe('axis');
+            });
+
+            it('should let a cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: { stroke: 'red' } } } });
+
+                expect(label.border).toEqual({ enabled: true, stroke: 'red' });
+            });
+
+            it('should let an empty cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: {} } } });
+
+                expect(label.border).toEqual({ enabled: true });
+            });
+
+            it('should keep a user disable of the source container over a cloned theme override', () => {
+                const { label } = resolveAxisLabel(
+                    { title: { border: { enabled: false } } },
+                    { line: { title: { border: { stroke: 'red' } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+
+            it('should not let a theme override of the target enable the target container', () => {
+                const { label } = resolveAxisLabel(
+                    {},
+                    { line: { axes: { category: { label: { border: { stroke: 'red' } } } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+        });
+
+        it('should keep the sources after the graph is cleared', () => {
+            const graph = createOptionsGraph(getChartTheme(undefined), prepareOptions({ title: { text: 'user' } }));
+            graph.resolve(testLogger);
+            graph.clearSafe();
+
+            expect(graph.getOptionSource(['title', 'text'])).toBe('user');
         });
     });
 });

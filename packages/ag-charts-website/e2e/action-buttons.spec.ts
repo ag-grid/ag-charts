@@ -3,25 +3,15 @@ import type { Page } from '@playwright/test';
 import { getChartState } from './agE2E';
 import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
-import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { drawTrendLine, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const PICKER = '.ag-charts-color-picker';
 const DIALOG_ACTIONS = '.ag-charts-dialog__actions';
 
 /** Draws a trend line, which leaves it selected with the options toolbar showing. */
-async function drawTrendLine(page: Page, url: string) {
+async function drawTrendLineOnExample(page: Page, url: string) {
     await gotoExample(page, url);
-
-    await page.getByTitle('Trend Lines').click();
-    await page.getByText('Trend Line').click();
-    // Both points lie in the series area: the left axis occupies the first ~130px, and a click there adds a line.
-    for (const position of [
-        { x: 300, y: 150 },
-        { x: 500, y: 300 },
-    ]) {
-        await page.hover(SELECTORS.canvasProxy, { position });
-        await page.click(SELECTORS.canvasProxy, { position });
-    }
+    await drawTrendLine(page);
 }
 
 async function getLine(page: Page): Promise<Record<string, unknown>> {
@@ -31,12 +21,12 @@ async function getLine(page: Page): Promise<Record<string, unknown>> {
 }
 
 async function openColorPicker(page: Page, url: string) {
-    await drawTrendLine(page, url);
+    await drawTrendLineOnExample(page, url);
     await page.getByTitle('Line Color').click();
 }
 
 async function openSettings(page: Page, url: string) {
-    await drawTrendLine(page, url);
+    await drawTrendLineOnExample(page, url);
     await page.getByTitle('Settings').click();
 }
 

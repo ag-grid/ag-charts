@@ -398,4 +398,35 @@ describe('Annotations magnet', () => {
         expect(getAnnotationMagnetEnabled(chart)).toBe(false);
         expect(state()).toMatchObject({ checked: 'false', icon: 'icon-no-magnet' });
     });
+
+    it('swaps a custom switch icon for its checked override as a whole', async () => {
+        chart = await createAnnotationsChart({
+            ...ANNOTATIONS_EXAMPLE_OPTIONS,
+            annotations: {
+                ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                magnet: { enabled: false },
+                toolbar: {
+                    enabled: true,
+                    buttons: [
+                        {
+                            type: 'switch',
+                            icon: { type: 'image', svg: '<svg/>' },
+                            tooltip: 'Magnet',
+                            checkedOverrides: { icon: { type: 'image', url: 'on.svg' } },
+                            value: 'magnet',
+                        },
+                    ],
+                },
+            },
+        } as unknown as AgCartesianChartOptions);
+        const magnetButton = () =>
+            deproxy(chart).ctx.agDocument.body.querySelector<HTMLElement>('.ag-charts-shared-toolbar button')!;
+        const icon = () => magnetButton().querySelector<HTMLElement>('.ag-charts-toolbar__icon')!;
+
+        expect(icon().style.getPropertyValue('--icon')).toContain('data:image/svg+xml');
+
+        magnetButton().click();
+        await waitForChartStability(chart);
+        expect(icon().style.getPropertyValue('--icon')).toBe('url("on.svg")');
+    });
 });

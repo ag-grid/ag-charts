@@ -7,6 +7,7 @@ import type {
     AgLineSeriesOptions,
     AgNavigatorHandleOptions,
 } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-community';
 import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
@@ -17,15 +18,20 @@ import {
     expectWarningsCalls,
     getBarSeriesContextNodeData,
     getSeriesAt,
+    prepareFinancialTestOptions,
     repeat,
+    runLayoutListeners,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
 import { ChartAxisDirection, type Group } from 'ag-charts-core';
+import { CANVAS_WIDTH } from 'ag-charts-test';
 
+import { getStockData } from '../../preset/test/stockData';
 import {
+    findSceneNodes,
     getMiniChart,
     getMiniChartSeriesNodeData,
     getMiniChartSeriesOptions,
@@ -620,6 +626,25 @@ describe('Navigator', () => {
         });
     });
 
+    describe('mini chart label collision', () => {
+        it.each([
+            ['accepts collision', { collision: { alwaysShow: true, threshold: 4 } }, []],
+            [
+                'warns that avoidCollisions is deprecated',
+                { avoidCollisions: false },
+                [[expect.stringContaining('navigator.miniChart.label.avoidCollisions` is deprecated')]],
+            ],
+        ])('%s', async (_name, label, warnings) => {
+            const options: AgCartesianChartOptions = {
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                navigator: { enabled: true, miniChart: { enabled: true, label } },
+            };
+            chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toEqual(warnings);
+        });
+    });
+
     describe('mini chart series validation', () => {
         it('validates an untyped mini chart series against the type the theme fills in', async () => {
             const options: AgCartesianChartOptions = {
@@ -802,6 +827,155 @@ describe('Navigator', () => {
 
             expectWarningsCalls().toEqual([]);
         });
+    });
+
+    describe('room for the handles beside the series area', () => {
+        // The least space the layout keeps beside each handle.
+        const HANDLE_GAP = 4;
+        // The annotations toolbar's 10px spacing and 20px padding.
+        const TOOLBAR_GAP = 10 + 20;
+        // The 3px spacing and 6px thickness the gutter tests give the vertical scrollbar.
+        const SCROLLBAR_COLUMN = 3 + 6;
+
+        const financialChart = (baseTheme: 'ag-financial' | 'ag-opal-financial') => async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData().slice(0, 60),
+                    navigator: true,
+                    toolbar: false,
+                    // `prepareFinancialTestOptions` only pins the test font when the theme has `params`.
+                    theme: { baseTheme, params: {} },
+                })
+            ) as AgChartInstance;
+            await waitForChartStability(chart);
+        };
+        const chartWithoutPadding = (options: AgCartesianChartOptions) => async () => {
+            chart = await createEnterpriseChart({
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                padding: { left: 0, right: 0 },
+                ...options,
+            });
+        };
+        const legendRightEdge = () => {
+            const [legend] = findSceneNodes(chart, (node) => node.name === 'legend' && node.visible);
+            const { x, width } = legend.getBBox();
+            return x + width;
+        };
+
+        it.each([
+            ['a financial chart with no chart padding', financialChart('ag-financial'), 'chart edge'],
+            ['an Opal financial chart with wider handles', financialChart('ag-opal-financial'), 'chart edge'],
+            [
+                'wide handles beside a legend',
+                chartWithoutPadding({
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'right' } },
+                    legend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { miniChart: {}, minHandle: { width: 30 }, maxHandle: { width: 30 } },
+                }),
+                'legend',
+            ],
+            [
+                'a gradient legend beside the series area',
+                chartWithoutPadding({
+                    data: [
+                        { x: 'A', y: 'P', value: 1 },
+                        { x: 'B', y: 'P', value: 5 },
+                        { x: 'A', y: 'Q', value: 3 },
+                        { x: 'B', y: 'Q', value: 9 },
+                    ],
+                    series: [{ type: 'heatmap', xKey: 'x', yKey: 'y', colorKey: 'value' }],
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'category', position: 'right' } },
+                    gradientLegend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { enabled: true },
+                }),
+                'legend',
+            ],
+            [
+                'a cross-line label on the side opposite a handle overhang',
+                chartWithoutPadding({
+                    axes: {
+                        x: { type: 'category', position: 'bottom' },
+                        y: {
+                            type: 'number',
+                            position: 'left',
+                            crossLines: [
+                                {
+                                    type: 'line',
+                                    value: 5,
+                                    label: {
+                                        text: 'A VERY LONG CROSS LINE LABEL THAT WRAPS IN TOO LITTLE ROOM',
+                                        fontSize: 16,
+                                        placement: 'left',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                    navigator: { enabled: true },
+                }),
+                'chart edge',
+            ],
+            [
+                'a vertical scrollbar beside the series area',
+                chartWithoutPadding({
+                    scrollbar: {
+                        enabled: true,
+                        visible: 'always',
+                        horizontal: { enabled: false },
+                        vertical: { position: 'right' },
+                    },
+                }),
+                'chart edge',
+            ],
+        ] as const)('for %s it should draw both handles in full', async (_name, create, leftNeighbour) => {
+            await create();
+            await compare();
+
+            // Only the chart edge is ever to the right of the max handle in these cases.
+            const leftEdge = leftNeighbour === 'legend' ? legendRightEdge() : 0;
+            const { minHandle, maxHandle } = getNavigator(chart);
+            const min = minHandle.getBBox();
+            const max = maxHandle.getBBox();
+            expect(min.x - leftEdge).toBeGreaterThanOrEqual(HANDLE_GAP);
+            expect(CANVAS_WIDTH - (max.x + max.width)).toBeGreaterThanOrEqual(HANDLE_GAP);
+
+            expectWarningsCalls().toEqual([]);
+        });
+
+        // Each element that takes a side of the layout box must update the gutter, so a missed update or a reordered
+        // listener changes these totals.
+        it.each([
+            [
+                'left',
+                {
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'right' } },
+                    legend: { enabled: true, position: 'left', spacing: 5 },
+                    scrollbar: { enabled: true, horizontal: { enabled: false }, vertical: { position: 'left' } },
+                },
+                { left: TOOLBAR_GAP + SCROLLBAR_COLUMN, right: 0 },
+            ],
+            [
+                'right',
+                {
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+                    legend: { enabled: true, position: 'right', spacing: 5 },
+                    scrollbar: { enabled: true, horizontal: { enabled: false }, vertical: { position: 'right' } },
+                },
+                { left: TOOLBAR_GAP, right: 5 + SCROLLBAR_COLUMN },
+            ],
+        ] as const)(
+            'with the toolbar on the left and a legend and scrollbar on the %s it should leave the innermost gutters',
+            async (_side, options, gutters) => {
+                await chartWithoutPadding({
+                    ...options,
+                    annotations: { enabled: true },
+                    scrollbar: { ...options.scrollbar, visible: 'always', thickness: 6, spacing: 3 },
+                    navigator: { enabled: true },
+                })();
+
+                expect(runLayoutListeners(chart).gutters).toEqual(gutters);
+            }
+        );
     });
 
     describe('track and thumb options', () => {

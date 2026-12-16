@@ -116,6 +116,10 @@ interface FontAccumulator {
     fonts: Set<string>;
 }
 
+function isFontIcon(node: any): node is { family: unknown; weight?: unknown } {
+    return node.type === 'font' && typeof node.content === 'string' && node.family != null;
+}
+
 function newFontAccumulator(): FontAccumulator {
     return { googleFonts: new Set(), fonts: new Set() };
 }
@@ -698,7 +702,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.soloSeriesIntegrity(options);
 
-        const missingSeriesModules = this.validateSeriesOptions(options, this.validateParams);
+        const seriesParams = presetDef?.reportsSeriesAdvisories
+            ? { ...this.validateParams, silentAdvisories: true }
+            : this.validateParams;
+        const missingSeriesModules = this.validateSeriesOptions(options, seriesParams);
 
         const chartType = detectChartType(options, this.moduleRegistry);
 
@@ -1925,6 +1932,8 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     private static processFontOptions(this: void, node: any, acc: FontAccumulator = newFontAccumulator()) {
         if (typeof node === 'object' && 'fontFamily' in node) {
             node.fontFamily = normaliseFontFamily(node.fontFamily, node.fontWeight, node.fontStyle, acc);
+        } else if (isFontIcon(node)) {
+            node.family = normaliseFontFamily(node.family, node.weight, undefined, acc);
         }
         return acc;
     }

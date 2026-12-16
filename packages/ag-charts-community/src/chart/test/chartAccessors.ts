@@ -2,6 +2,7 @@ import type { BBox, ChartAxisDirection, Mutex } from 'ag-charts-core';
 
 import type { PreSeriesUpdateEvent } from '../../core/eventsHub';
 import type { ChartCaption } from '../chartCaption';
+import type { LayoutContext } from '../layout/layoutManager';
 import { type ChartOrProxy, deproxy } from './utils';
 
 // The required range is private to the cartesian chart type, and `Chart.preSeriesUpdate` is private.
@@ -78,4 +79,13 @@ interface CaptionProxyElementHost {
 /** The DOM element a caption exposes as its accessibility proxy (its click target), or `undefined` if it has none. */
 export function getCaptionProxyElement(caption: ChartCaption): HTMLElement | undefined {
     return (caption as unknown as CaptionProxyElementHost).proxyText?.getElement();
+}
+
+/**
+ * Runs the chart's layout listeners again, as the start of a layout pass does, and returns the context they leave:
+ * the layout box, gutters and series overhang the axes are then fitted to.
+ */
+export function runLayoutListeners(chartOrProxy: ChartOrProxy<any>): LayoutContext {
+    const { layoutManager, scene } = deproxy(chartOrProxy).ctx;
+    return layoutManager.createContext(scene.width, scene.height);
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
@@ -38,9 +38,13 @@ export const HIGHLIGHT_STATES: HighlightStep[] = [
 
 /**
  * Draws the charts of a render test through `factory`, one at a time, and compares or reads what they draw. Call it in the
- * body of a `describe`: it sets up the mock canvas and console, and destroys the chart after each test.
+ * body of a `describe`: it sets up the mock canvas and console, and destroys the chart after each test, restoring every
+ * mock too where `restoreMocks` is set.
  */
-export function useGlowCharts(factory: (options: AgChartOptions) => Promise<AgChartInstance>) {
+export function useGlowCharts(
+    factory: (options: AgChartOptions) => Promise<AgChartInstance>,
+    { restoreMocks = false }: { restoreMocks?: boolean } = {}
+) {
     setupMockConsole();
     const ctx = setupMockCanvas();
 
@@ -49,17 +53,24 @@ export function useGlowCharts(factory: (options: AgChartOptions) => Promise<AgCh
     afterEach(() => {
         chart?.destroy();
         chart = undefined;
+        if (restoreMocks) vi.restoreAllMocks();
     });
 
-    const create = async (series: object[], data: object[], options: object = RENDER_OPTIONS) => {
+    /** Destroys the chart of the test, if any, and draws one from `options`. */
+    const createFrom = async (options: object) => {
         chart?.destroy();
-        chart = await factory({ data, ...options, series } as AgChartOptions);
+        chart = await factory(options as AgChartOptions);
         await waitForChartStability(chart);
         return chart;
     };
 
+    const create = (series: object[], data: object[], options: object = RENDER_OPTIONS) =>
+        createFrom({ data, ...options, series });
+
     return {
+        ctx,
         create,
+        createFrom,
         chart: () => chart!,
         /** Snapshots the part of the canvas in `bbox`, which is {@link RENDER_CROP} unless a test crops closer. */
         snapshot: (bbox: typeof RENDER_CROP = RENDER_CROP) => compareImageSnapshot(chart!, { ...ctx, bbox }),
