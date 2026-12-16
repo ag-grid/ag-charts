@@ -36,11 +36,11 @@ import {
     placedPolarLabel,
     polarLabelData,
     polarLabelsBBox,
-    resolveLabelFitDescriptors,
     withoutCasts,
     writePlacedPolarLabels,
 } from 'ag-charts-core';
 
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 import { radarMarkerDrawMode } from './radarUtil';
 
 const {
@@ -60,7 +60,6 @@ const {
     computeMarkerFocusBounds,
     Marker,
     updateLabelNode,
-    expandLabelBoxExtent,
     getMarkerStyles,
     createDatumId,
     processedDataIsAnimatable,
@@ -611,9 +610,8 @@ export abstract class RadarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const boxPadding = expandLabelBoxExtent(label);
-        const style = { font: label, boxPadding, fit: resolveLabelFitDescriptors(label, boxPadding, false) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelStylerParams(), true);
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {

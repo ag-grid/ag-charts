@@ -5,8 +5,10 @@ import {
     type Bounds4,
     type BoxBounds,
     type DynamicContext,
+    type FontOptions,
     Group,
     type LabelFit,
+    type LabelLineLayout,
     type NormalisedSeriesAreaBackgroundRegion,
     type NormalisedSeriesAreaBackgroundRegionRange,
     type NormalisedTextOrSegments,
@@ -138,6 +140,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         let firstText: NormalisedTextOrSegments | undefined;
         const { chosen } = this;
         const drawn = this.measureLabel();
+        const lineLayout = this.labelLineLayout();
         // The label is laid out at each other placement to measure it there, as its text is fitted to each one's room.
         let laidOut = chosen;
         this.candidateIndices.clear();
@@ -148,7 +151,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             }
             const measured = index === chosen ? drawn : this.measureLabel();
             if (measured == null) continue;
-            const { footprint, text } = measured;
+            const { footprint, text, font } = measured;
             const { width, height } = footprint;
             firstText ??= text;
             const box = { x: footprint.x - seriesRect.x, y: footprint.y - seriesRect.y, width, height };
@@ -158,6 +161,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
                 size: { width, height },
                 region: keep && sole ? undefined : this.labelRegion(anchors[index], seriesRect, room),
                 flushToRegion: false,
+                lines: lineLayout && { text, font },
             };
             this.candidateIndices.set(candidate, index);
             positionedCandidates.push(candidate);
@@ -186,7 +190,14 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             },
             threshold: collision?.threshold,
             positionedCandidates,
+            lineLayout,
         };
+    }
+
+    /** A label drawn without a border or fill collides by its lines; their footprint boxes are already turned. */
+    private labelLineLayout(): LabelLineLayout | undefined {
+        if (this.labelNode.hasBoxing()) return;
+        return { align: 'center', rotation: this.opts.label?.rotation ?? 0 };
     }
 
     applyLabelPlacement(hidden: boolean, candidate: PositionedLabelCandidate | undefined) {
@@ -219,9 +230,13 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         return { x: box.x - seriesRect.x, y: box.y - seriesRect.y, width: box.width, height: box.height };
     }
 
-    private measureLabel(): { footprint: BBox; text: NormalisedTextOrSegments } | undefined {
+    private measureLabel(): { footprint: BBox; text: NormalisedTextOrSegments; font: FontOptions } | undefined {
         const text = this.drawnText();
-        return text == null ? undefined : { footprint: Transformable.toCanvas(this.labelNode), text };
+        if (text == null) return;
+        const { labelNode } = this;
+        const { fontSize, fontStyle, fontWeight, fontFamily, lineHeight } = labelNode;
+        const font = { fontSize, fontStyle, fontWeight, fontFamily, lineHeight };
+        return { footprint: Transformable.toCanvas(labelNode), text, font };
     }
 
     private drawnText(): NormalisedTextOrSegments | undefined {

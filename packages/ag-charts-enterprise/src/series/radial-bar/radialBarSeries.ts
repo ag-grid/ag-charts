@@ -36,6 +36,7 @@ import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxi
 import { readDatum } from '../../utils/datum';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
 import { createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 import { prepareRadialBarSeriesAnimationFunctions, resetRadialBarSelectionsFn } from './radialBarUtil';
 
 const {
@@ -55,7 +56,6 @@ const {
     createDatumId,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -537,8 +537,8 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelFormatterParams());
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     getLabelObstacles() {

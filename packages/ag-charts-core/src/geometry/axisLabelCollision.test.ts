@@ -337,4 +337,24 @@ describe('radial axis labels', () => {
         hide(colliding, -10);
         expect(visible(colliding)).not.toEqual([0, 1, 2]);
     });
+
+    // A 120×10 line along the top or bottom of each overlapping box.
+    const withLines = (edges: number[]): RadialAxisLabel[] =>
+        overlapping().map((label, i) => ({
+            ...label,
+            lines: [{ cx: label.x, cy: edges[i], halfWidth: 60, halfHeight: 5, cos: 1, sin: 0 }],
+        }));
+    it.each([
+        ['category', hideCollidingRadialCategoryLabels],
+        ['number', hideCollidingRadialNumberLabels],
+    ])('collides %s labels with lines by their lines', (_, hide) => {
+        const interleaved = withLines([-55, 55, -55]);
+        hide(interleaved, undefined);
+        expect(visible(interleaved)).toEqual([0, 1, 2]);
+
+        const aligned = withLines([-55, -55, -55]);
+        hide(aligned, undefined);
+        expect(visible(aligned)).not.toEqual([0, 1, 2]);
+        expect(aligned.every((l) => l.hidden === (l.lines == null))).toBe(true);
+    });
 });

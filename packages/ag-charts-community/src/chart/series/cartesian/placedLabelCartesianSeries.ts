@@ -23,6 +23,7 @@ import {
     drawnStrokeWidth,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelLineAlign,
     labelMarkers,
     lineHeightAtSize,
     markerShapeAnalysis,
@@ -37,6 +38,7 @@ import type { AgMarkerShape } from 'ag-charts-types';
 import {
     expandPlacementLabelBoxExtent,
     placedLabelTextOffset,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
 } from '../../label';
@@ -85,6 +87,7 @@ type MarkerLabelContext = PlacedLabelContext & { readonly labelsEnabled: boolean
 const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelsEnabled: false,
     labelPadding: { top: 0, right: 0, bottom: 0, left: 0 },
+    labelBoxed: false,
     labelTextMeasurer: { measureLines: () => ({ width: 0, height: 0 }) },
     labelFit: undefined,
     labelFitOverflow: undefined,
@@ -196,6 +199,7 @@ export abstract class PlacedLabelCartesianSeries<
         return {
             labelsEnabled: true,
             labelPadding,
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelFit: insideMarkerFit
                 ? insideMarkerPolicy(insideMarkerFit, markerShapeAnalysis(shape), markerSize)
@@ -264,7 +268,11 @@ export abstract class PlacedLabelCartesianSeries<
 
     override getLabelDefaults(): SeriesLabelDefaults | undefined {
         const label = this.labelProperty;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        if (label.itemStyler == null && placementLabelHasBox(label)) return defaults;
+        // Drawn with the default `start` alignment from the box's leading edge.
+        return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 
     override getLabelCandidateStyler(): CandidateStyleResolver | undefined {
