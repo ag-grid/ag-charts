@@ -102,20 +102,8 @@ export abstract class AgChartsBase<Options extends {}> implements AfterViewInit,
         if (propsOptions.annotations) {
             patched.annotations = this.patchAnnotations(propsOptions.annotations);
         }
-        // Financial charts take their annotation toolbar buttons from theme overrides.
-        const overrides = propsOptions.theme?.overrides;
-        if (overrides) {
-            patched.theme = {
-                ...propsOptions.theme,
-                overrides: Object.fromEntries(
-                    Object.entries<any>(overrides).map(([key, override]) => [
-                        key,
-                        override?.annotations
-                            ? { ...override, annotations: this.patchAnnotations(override.annotations) }
-                            : override,
-                    ])
-                ),
-            };
+        if (typeof propsOptions.theme === 'object' && propsOptions.theme != null) {
+            patched.theme = this.patchTheme(propsOptions.theme);
         }
         if (typeof propsOptions.validations?.issueRaised === 'function') {
             patched.validations = {
@@ -184,6 +172,25 @@ export abstract class AgChartsBase<Options extends {}> implements AfterViewInit,
     }
 
     // Custom annotation toolbar actions are dispatched from out-of-zone DOM listeners, like context-menu actions.
+    /** Financial charts take their annotation toolbar buttons from theme overrides, at any `baseTheme` depth. */
+    private patchTheme(theme: any): any {
+        const patched = { ...theme };
+        if (theme.overrides) {
+            patched.overrides = Object.fromEntries(
+                Object.entries<any>(theme.overrides).map(([key, override]) => [
+                    key,
+                    override?.annotations
+                        ? { ...override, annotations: this.patchAnnotations(override.annotations) }
+                        : override,
+                ])
+            );
+        }
+        if (typeof theme.baseTheme === 'object' && theme.baseTheme != null) {
+            patched.baseTheme = this.patchTheme(theme.baseTheme);
+        }
+        return patched;
+    }
+
     private patchAnnotations(annotations: any): any {
         const buttons = annotations.toolbar?.buttons;
         if (!Array.isArray(buttons)) return annotations;

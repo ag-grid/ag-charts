@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import {
     AgChartOptions,
+    AgChartThemeName,
     AgContextMenuItem,
     AgContextMenuOptions,
     BarSeriesModule,
@@ -282,6 +283,7 @@ describe('validations.issueRaised zone patching', () => {
 class AnnotationsHostComponent {
     rootAction: ActionRecord = { calls: 0, inZone: [] };
     themeAction: ActionRecord = { calls: 0, inZone: [] };
+    baseThemeAction: ActionRecord = { calls: 0, inZone: [] };
 
     options: AgChartOptions = {
         data: [
@@ -298,6 +300,16 @@ class AnnotationsHostComponent {
                     },
                 },
             },
+            // The chart accepts a nested theme object here, though the public type takes a theme name only.
+            baseTheme: {
+                overrides: {
+                    common: {
+                        annotations: {
+                            toolbar: { buttons: [{ icon: 'settings', action: recordedAction(this.baseThemeAction) }] },
+                        },
+                    },
+                },
+            } as unknown as AgChartThemeName,
         },
     };
 }
@@ -325,19 +337,22 @@ describe('annotations toolbar zone patching', () => {
         fixture.destroy();
     });
 
-    it('runs root and theme-override button actions inside the Angular zone', () => {
+    it('runs root, theme-override and base theme button actions inside the Angular zone', () => {
         const created = createChartSpy.calls.argsFor(0)[0] as any;
         const rootAction = created.annotations.toolbar.buttons[0].action;
         const themeAction = created.theme.overrides.common.annotations.toolbar.buttons[0].action;
+        const baseThemeAction = created.theme.baseTheme.overrides.common.annotations.toolbar.buttons[0].action;
 
         expect(rootAction).not.toBe((host.options as any).annotations.toolbar.buttons[0].action);
 
         ngZone.runOutsideAngular(() => {
             rootAction({ event: new Event('click') });
             themeAction({ event: new Event('click') });
+            baseThemeAction({ event: new Event('click') });
         });
 
         expect(host.rootAction.inZone).toEqual([true]);
         expect(host.themeAction.inZone).toEqual([true]);
+        expect(host.baseThemeAction.inZone).toEqual([true]);
     });
 });
