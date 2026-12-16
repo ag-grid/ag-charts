@@ -61,7 +61,7 @@ export abstract class TextualPointScene<Datum extends TextualPointDatum> extends
         const xOffset = (bbox.width + horizontalPadding) / 2;
         const yOffset = bbox.height + verticalPadding;
 
-        const point = invertCoords({ x: coords.x - xOffset, y: coords.y - yOffset }, context);
+        const point = invertCoords({ x: coords.x - xOffset, y: coords.y - yOffset }, context, datum);
 
         copiedDatum.x = point.x;
         copiedDatum.y = point.y;

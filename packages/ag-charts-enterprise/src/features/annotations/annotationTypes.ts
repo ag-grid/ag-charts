@@ -2,7 +2,7 @@ import type { _ModuleSupport } from 'ag-charts-community';
 import type { BBox, Logger, Point } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import type { PointType } from './utils/scale';
+import type { CoordinateType, PointType } from './utils/scale';
 
 export type Constructor<T = object> = new (...args: any[]) => T;
 
@@ -80,6 +80,12 @@ export function stringToAnnotationType(value: unknown) {
 }
 
 export interface DataPoint {
+    x?: CoordinateType;
+    y?: CoordinateType;
+}
+
+/** A point of a type that takes axis values only. */
+export interface ValueDataPoint {
     x?: PointType;
     y?: PointType;
 }
@@ -111,6 +117,8 @@ export interface AnnotationAxisContext extends Pick<
     /** Distance from the edge of the series area to the outer edge of the axis's tick labels. */
     thickness: number;
     snapToGroup: boolean;
+    /** The series area's width for the x-axis, or height for the y-axis. */
+    seriesAreaSize: number;
 }
 
 export interface AnnotationContext {
@@ -122,7 +130,7 @@ export interface AnnotationContext {
     xAxis: AnnotationAxisContext;
     yAxis: AnnotationAxisContext;
     isRtl: boolean;
-    getVolume(from: DataPoint['x'], to: DataPoint['x']): AgNumericValue | undefined;
+    getVolume(from: ValueDataPoint['x'], to: ValueDataPoint['x']): AgNumericValue | undefined;
     /**
      * Snaps an offset in the series area to the nearest value of a datum, at its position, when the magnet is on. Creation
      * applies it to the point it places, and each scene to the point that a handle drag ends on, through

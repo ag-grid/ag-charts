@@ -1,13 +1,17 @@
 import type { AgAnnotation } from 'ag-charts-community';
 import {
     type OptionsDefs,
+    and,
+    attachDescription,
     boolean,
     date,
+    isObject,
     number,
     numericValue,
     optionsDefs,
     or,
     positiveNumber,
+    required,
     string,
     textAlign,
     typeUnion,
@@ -37,10 +41,20 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     const scalar = or(numericValue, string, date);
     const value = or(
         scalar,
-        optionsDefs<{ value: unknown; groupPercentage: number }>({ value: scalar, groupPercentage: number })
+        optionsDefs<{ value: unknown; groupPercentage: number }>({ value: required(scalar), groupPercentage: number })
     );
-    const point = { x: value, y: value };
+    const position = attachDescription(
+        and(
+            optionsDefs<{ ratio: number; offset: number }>({ ratio: number, offset: number }),
+            (v) => isObject(v) && (v.ratio != null || v.offset != null)
+        ),
+        'a `{ ratio, offset }` position'
+    );
+    const coordinate = or(value, position);
+    const point = { x: coordinate, y: coordinate };
     const startEnd = { start: point, end: point };
+    const valuePoint = { x: value, y: value };
+    const valueStartEnd = { start: valuePoint, end: valuePoint };
 
     const lineText = { ...annotationLineTextDefs, label: string };
     const channelText = { ...annotationChannelTextDefs, label: string };
@@ -51,12 +65,12 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     const line = { ...annotationLineStyleDefs, ...startEnd, ...axes, text: lineText };
     const crossLine = {
         ...annotationCrossLineStyleDefs,
-        value,
+        value: coordinate,
         axisLabel: { ...annotationCrossLineAxisLabelDef, textAlign },
         text: lineText,
     };
     const fibonacci = { ...annotationFibonacciStylesDefs, ...startEnd, ...axes, text: lineText, reverse: boolean };
-    const measurer = { ...annotationMeasurerStylesDefs, ...startEnd, ...axes, text: lineText };
+    const measurer = { ...annotationMeasurerStylesDefs, ...valueStartEnd, ...axes, text: lineText };
     const quickMeasurerDirection = annotationQuickMeasurerStylesDefs.up;
     const callout = { ...annotationCalloutStylesDefs, ...startEnd, ...axes, text: string, padding: positiveNumber };
 
@@ -68,14 +82,14 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             'vertical-line': crossLine,
             'parallel-channel': {
                 ...annotationParallelChannelStyleDefs,
-                ...startEnd,
+                ...valueStartEnd,
                 ...axes,
                 height: numericValue,
                 text: channelText,
             },
             'disjoint-channel': {
                 ...annotationDisjointChannelStyleDefs,
-                ...startEnd,
+                ...valueStartEnd,
                 ...axes,
                 startHeight: numericValue,
                 endHeight: numericValue,

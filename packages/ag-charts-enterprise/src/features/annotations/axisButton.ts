@@ -11,7 +11,7 @@ import type {
 import { AbstractModuleInstance, ButtonWidget, ChartAxisDirection, clamp, getIconClassNames } from 'ag-charts-core';
 
 import { snapPositionToInterval } from '../../utils/axisSnap';
-import { convert, invert } from './utils/values';
+import { convertValue, invert } from './utils/values';
 
 const { InteractionState } = _ModuleSupport;
 export const DEFAULT_ANNOTATION_AXIS_BUTTON_CLASS = `ag-charts-annotations__axis-button`;
@@ -142,8 +142,8 @@ export class AxisButton extends AbstractModuleInstance {
         const [minX, maxX] = [0, seriesRect.width];
 
         if (snap) {
-            x = convert(invert(x - seriesRect.x, axisCtx), axisCtx) + seriesRect.x;
-            y = convert(invert(y - seriesRect.y, axisCtx), axisCtx) + seriesRect.y;
+            x = convertValue(invert(x - seriesRect.x, axisCtx), axisCtx) + seriesRect.x;
+            y = convertValue(invert(y - seriesRect.y, axisCtx), axisCtx) + seriesRect.y;
         }
 
         if (direction === ChartAxisDirection.X) {

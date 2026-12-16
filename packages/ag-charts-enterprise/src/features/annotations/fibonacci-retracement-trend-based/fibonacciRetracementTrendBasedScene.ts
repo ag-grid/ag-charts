@@ -7,10 +7,10 @@ import { CollidableLine } from '../scenes/collidableLineScene';
 import { FibonacciScene } from '../scenes/fibonacciScene';
 import { DivariantHandle } from '../scenes/handle';
 import type { StartEndHandle } from '../scenes/startEndScene';
-import { SNAP_TO_ANGLE, getDragStartState, snapToAngle, translate } from '../utils/coords';
+import { SNAP_TO_ANGLE, getDragStartState, invertMagnetPoint, snapToAngle, translate } from '../utils/coords';
 import { createFibonacciRangesData, getFibonacciCoords } from '../utils/fibonacci';
 import { validateDatumPoint } from '../utils/validation';
-import { convertLine, convertPoint, convertPoints, invertCoords } from '../utils/values';
+import { convertLine, convertPoint, convertSelectionPoints, invertCoords } from '../utils/values';
 import type { FibonacciRetracementTrendBasedDatum } from './fibonacciRetracementTrendBasedDatum';
 
 type ActiveHandle = StartEndHandle | 'endRetracement';
@@ -44,7 +44,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
     }
 
     protected override getSelectionPoints(datum: FibonacciRetracementTrendBasedDatum, context: AnnotationContext) {
-        return convertPoints([datum.start, datum.end, datum.endRetracement], context);
+        return convertSelectionPoints([datum.start, datum.end, datum.endRetracement], context);
     }
 
     public override update(datum: FibonacciRetracementTrendBasedDatum, context: AnnotationContext) {
@@ -159,7 +159,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
         this[activeHandle].toggleDragging(true);
         const point = snapping
             ? this.snapToAngle(datum, target, context)
-            : invertCoords(context.magnet(this[activeHandle].drag(target).point), context);
+            : invertMagnetPoint(this[activeHandle].drag(target).point, context, datum[activeHandle]);
 
         if (!point || !validateDatumPoint(context, point)) return;
 
@@ -184,7 +184,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
 
         const fixed = convertPoint(datum[fixedHandle], context);
 
-        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context);
+        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context, datum[activeHandle]);
     }
 
     public translatePoints({
@@ -202,7 +202,13 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
         translation: Point;
         context: AnnotationContext;
     }) {
-        const points = translate({ start, end, endRetracement }, translation, context, { overflowContinuous: 2 });
+        const points = translate(
+            { start, end, endRetracement },
+            translation,
+            context,
+            { overflowContinuous: 2 },
+            { start: datum.start, end: datum.end, endRetracement: datum.endRetracement }
+        );
 
         datum.start.x = points.start.x;
         datum.end.x = points.end.x;

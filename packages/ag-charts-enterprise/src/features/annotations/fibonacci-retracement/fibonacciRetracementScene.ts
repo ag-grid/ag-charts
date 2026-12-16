@@ -6,7 +6,7 @@ import { AnnotationScene } from '../scenes/annotationScene';
 import { FibonacciScene } from '../scenes/fibonacciScene';
 import { DivariantHandle } from '../scenes/handle';
 import type { StartEndHandle } from '../scenes/startEndScene';
-import { SNAP_TO_ANGLE, getDragStartState, snapToAngle, translate } from '../utils/coords';
+import { SNAP_TO_ANGLE, getDragStartState, invertMagnetPoint, snapToAngle, translate } from '../utils/coords';
 import { validateDatumPoint } from '../utils/validation';
 import { convertLine, convertPoint, invertCoords } from '../utils/values';
 import type { FibonacciRetracementDatum } from './fibonacciRetracementDatum';
@@ -93,7 +93,7 @@ export class FibonacciRetracementScene extends FibonacciScene<FibonacciRetraceme
         this[activeHandle].toggleDragging(true);
         const point = snapping
             ? this.snapToAngle(datum, target, context)
-            : invertCoords(context.magnet(this[activeHandle].drag(target).point), context);
+            : invertMagnetPoint(this[activeHandle].drag(target).point, context, datum[activeHandle]);
 
         if (!point || !validateDatumPoint(context, point)) return;
 
@@ -113,7 +113,7 @@ export class FibonacciRetracementScene extends FibonacciScene<FibonacciRetraceme
 
         const fixed = convertPoint(datum[fixedHandle], context);
 
-        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context);
+        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context, datum[activeHandle]);
     }
 
     public translatePoints({
@@ -129,7 +129,13 @@ export class FibonacciRetracementScene extends FibonacciScene<FibonacciRetraceme
         translation: Point;
         context: AnnotationContext;
     }) {
-        const points = translate({ start, end }, translation, context, { overflowContinuous: 1 });
+        const points = translate(
+            { start, end },
+            translation,
+            context,
+            { overflowContinuous: 1 },
+            { start: datum.start, end: datum.end }
+        );
 
         datum.start.x = points.start.x;
         datum.end.x = points.end.x;

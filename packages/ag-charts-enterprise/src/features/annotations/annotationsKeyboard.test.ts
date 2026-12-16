@@ -608,6 +608,20 @@ describe('Annotations keyboard navigation', () => {
             expect(horizontalLineValue()).toBe(50);
         });
 
+        it('keeps a series area position as a position when it moves, and names the value at it', async () => {
+            await prepareChart([{ type: 'text', x: { ratio: 0.5 }, y: 50, text: 'Text' }]);
+            expect(items()[0].textContent).toMatch(/^Text, .+ 2024, 50, Text annotation$/);
+            await startMove();
+
+            await keyDown(activeElement(), 'ArrowRight');
+            await keyUp(activeElement(), 'ArrowRight');
+
+            const { width } = getSeriesRect(chart);
+            expect(chart.getState().annotations).toEqual([
+                expect.objectContaining({ x: { ratio: expect.closeTo(0.5 + 1 / width, 5) }, y: 50 }),
+            ]);
+        });
+
         it('relabels the annotation after a move', async () => {
             await prepareChart([{ type: 'horizontal-line', value: 50 }]);
             await startMove();

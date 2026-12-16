@@ -1,7 +1,17 @@
-import type { Point } from 'ag-charts-core';
+import { ChartAxisDirection, type Point } from 'ag-charts-core';
 
 import type { AnnotationAxisContext, AnnotationContext, DataPoint } from '../annotationTypes';
-import { getGrouping } from './scale';
+import {
+    type CoordinateType,
+    type PointType,
+    type SeriesAreaPositionType,
+    getGrouping,
+    getGroupingValue,
+    isSeriesAreaPosition,
+} from './scale';
+
+type PositionContext = Pick<AnnotationAxisContext, 'direction' | 'seriesAreaSize'>;
+type ValueContext = Pick<AnnotationAxisContext, 'scale' | 'continuous' | 'scaleInvert'>;
 
 export function convertLine(datum: { start: DataPoint; end: DataPoint } | undefined, context: AnnotationContext) {
     if (datum?.start == null || datum.end == null) return;
@@ -21,15 +31,25 @@ export function convertPoint(point: DataPoint, context: AnnotationContext) {
     return { x, y };
 }
 
-/** The points in series area coordinates, skipping any that are not set. */
-export function convertPoints(points: DataPoint[], context: AnnotationContext): Point[] {
-    return points.filter((point) => point.x != null && point.y != null).map((point) => convertPoint(point, context));
+/** Selection-axis points in series area pixels, without unset points or anchored axes. */
+export function convertSelectionPoints(points: DataPoint[], context: AnnotationContext): Array<Partial<Point>> {
+    return points
+        .filter((point) => point.x != null && point.y != null)
+        .map((point) => ({
+            x: isSeriesAreaPosition(point.x) ? undefined : convert(point.x, context.xAxis),
+            y: isSeriesAreaPosition(point.y) ? undefined : convert(point.y, context.yAxis),
+        }));
 }
 
 export function convert(
-    p: DataPoint['x' | 'y'],
-    context: Pick<AnnotationAxisContext, 'scale' | 'snapToGroup'>
+    p: CoordinateType | undefined,
+    context: Pick<AnnotationAxisContext, 'scale' | 'snapToGroup'> & PositionContext
 ): number {
+    if (isSeriesAreaPosition(p)) return convertPosition(p, context);
+    return convertValue(p, context);
+}
+
+export function convertValue(p: PointType | undefined, context: Pick<AnnotationAxisContext, 'scale' | 'snapToGroup'>) {
     if (p == null) return 0;
 
     const { value, groupPercentage } = getGrouping(p);
@@ -44,14 +64,45 @@ export function convert(
     return scale.convert(value) + offset;
 }
 
-export function invertCoords(coords: Point, context: AnnotationContext) {
-    const x = invert(coords.x, context.xAxis);
-    const y = invert(coords.y, context.yAxis);
+/** The axis values at the coordinates, or for each axis anchored in `like`, the same kind of series area position. */
+export function invertCoords(coords: Point, context: AnnotationContext): { x: PointType; y: PointType };
+export function invertCoords(
+    coords: Point,
+    context: AnnotationContext,
+    like: DataPoint | undefined
+): Required<DataPoint>;
+export function invertCoords(coords: Point, context: AnnotationContext, like?: DataPoint) {
+    const x = invertCoordinate(coords.x, context.xAxis, like?.x);
+    const y = invertCoordinate(coords.y, context.yAxis, like?.y);
 
     return { x, y };
 }
 
-export function invert(n: number, context: Pick<AnnotationAxisContext, 'scale' | 'continuous' | 'scaleInvert'>) {
+function invertCoordinate(n: number, context: AnnotationAxisContext, like: CoordinateType | undefined) {
+    return isSeriesAreaPosition(like) ? invertPosition(n, like, context) : invert(n, context);
+}
+
+/** The axis value at a coordinate, whichever kind it is. */
+export function resolveValue(p: CoordinateType | undefined, context: AnnotationAxisContext) {
+    if (!isSeriesAreaPosition(p)) return getGroupingValue(p);
+    return getGroupingValue(invert(convertPosition(p, context), context));
+}
+
+function convertPosition({ ratio = 0, offset = 0 }: SeriesAreaPositionType, context: PositionContext) {
+    const { direction, seriesAreaSize } = context;
+    const distance = ratio * seriesAreaSize + offset;
+    return direction === ChartAxisDirection.X ? distance : seriesAreaSize - distance;
+}
+
+function invertPosition(n: number, like: SeriesAreaPositionType, context: PositionContext): SeriesAreaPositionType {
+    const { direction, seriesAreaSize } = context;
+    const distance = direction === ChartAxisDirection.X ? n : seriesAreaSize - n;
+    if (like.ratio == null) return { offset: distance };
+    if (like.offset == null) return { ratio: seriesAreaSize === 0 ? 0 : distance / seriesAreaSize };
+    return { ratio: like.ratio, offset: distance - like.ratio * seriesAreaSize };
+}
+
+export function invert(n: number, context: ValueContext): PointType {
     const { scale } = context;
     if (context.continuous && scale.step == null) {
         return context.scaleInvert(n);
