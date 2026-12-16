@@ -18,7 +18,8 @@ const OUT = required('BENCH_OUT');
 const SIDE = process.env.BENCH_SIDE ?? 'side';
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 8);
 const WARMUP = Number(process.env.BENCH_WARMUP ?? 2);
-const FILTER = process.env.BENCH_FILTER ?? '';
+// Comma-separated `demo/scenario` substrings; a scenario runs when its name contains any of them.
+const FILTERS = (process.env.BENCH_FILTER ?? '').split(',').filter((f) => f !== '');
 const PIN_CACHE = process.env.BENCH_PIN_CACHE;
 /** Profile mode: each iteration runs under a CPU profile, for chart-library time; its timings are not comparable. */
 const PROFILE = process.env.BENCH_PROFILE === '1';
@@ -312,7 +313,7 @@ test.describe.configure({ mode: 'serial' });
 
 for (const scenario of SCENARIOS) {
     const name = `${scenario.demo}/${scenario.id}`;
-    if (FILTER !== '' && !name.includes(FILTER)) continue;
+    if (FILTERS.length > 0 && !FILTERS.some((f) => name.includes(f))) continue;
     test(name, async ({ browser }) => {
         test.setTimeout(20 * 60_000);
         const rows = rowsFor(scenario);

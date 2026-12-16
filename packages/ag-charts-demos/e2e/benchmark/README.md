@@ -3,8 +3,9 @@
 Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics), built once
 per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js`
 reads. Not in CI: `.github/workflows/showcase-benchmark.yml` only measures its noise on hosted runners,
-from this branch, when a push's head commit message names a scope (`[showcase-benchmark smoke]`, two short
-jobs, or `[showcase-benchmark round2]`, 12 jobs and about 5 runner-hours); any other push runs only its plan job.
+from this branch, when a push's head commit message names a scope (`[showcase-benchmark smoke]`, one short
+job and its rerun, or `[showcase-benchmark round3]`, 10 jobs and their reruns, under 5 runner-hours); any other
+push runs only its plan job.
 
 It sits beside the parity harness, not in `tools/benchmark/`, because it is a Playwright suite over
 the demos that reuses the harness's pins (`e2e/parity/pins.ts`), drivers (`e2e/parity/states.ts`)
@@ -31,7 +32,7 @@ node packages/ag-charts-demos/e2e/benchmark/run.mjs --base dist/demo-benchmark/b
 ```
 
 `run.mjs` options: `--runs 3`, `--iterations 8`, `--warmup 2`, `--ports 4811,4812,4813` (it refuses busy
-ports), `--filter <demo/scenario substring>`, `--aa <side>` (a second copy of base, below) and `--floor-file
+ports), `--filter <demo/scenario substrings, comma-separated>`, `--aa <side>` (a second copy of base, below) and `--floor-file
 <json>`. Results land in `dist/demo-benchmark/results/<label>/`:
 one report per side and run (`base-run1.json`, …), `compare.log` and `compare.json` from the
 comparator, `summary.md` from `summarise.mjs`, and `run-meta.json` (load average per pass, total
@@ -105,6 +106,11 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
   least 6% and 1 ms. A change counts when it exceeds the gate in both. A noisy VM widens only its own
   run's gate. `store-floors.mjs` writes the floor file from hosted same-build result dirs; never store
   a Mac run in it, as the Mac's floors are not the runner's.
+- **Confirmation.** On a hosted runner a gate trip alerts only when it repeats on another VM. `summarise.mjs`
+  writes each row's verdict to `gate.json`. `confirm.mjs plan` lists the demo jobs that tripped any row,
+  each narrowed to the scenarios that tripped (`--filter` takes a comma-separated list), cheapest first
+  within `--budget-minutes`. The workflow reruns those as new jobs, so each gets a fresh VM, with the same
+  gates. `confirm.mjs report` alerts on rows that trip in both runs in the same direction.
 - **Contention.** Without `--aa`, `run.mjs` waits for the 1-minute load to fall to `--max-load`
   (default 8) before each pass and reruns a pass (up to twice) when any load sample in it was over
   that, or when web-analytics' cold-load render total fell under 1000 (it animates by the clock, so

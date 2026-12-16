@@ -1,8 +1,9 @@
 name: Showcase Benchmark (same-build noise)
 
-# Measures the showcase demo benchmark's same-build noise on hosted runners
-# (packages/ag-charts-demos/e2e/benchmark/README.md). A push runs benchmark jobs only when its head commit message
-# names a scope, `[showcase-benchmark smoke]` or `[showcase-benchmark round2]`; the plan job lists what each costs.
+# Measures the showcase demo benchmark on hosted runners (packages/ag-charts-demos/e2e/benchmark/README.md). A push
+# runs benchmark jobs only when its head commit message names a scope, `[showcase-benchmark smoke]` or
+# `[showcase-benchmark round3]`; the plan job lists what each costs. A demo job that trips any row is rerun on a fresh
+# VM, and only rows that trip in both runs alert.
 on:
     push:
         branches:
@@ -12,20 +13,8 @@ on:
             scope:
                 description: 'Which jobs to run'
                 type: choice
-                options: [smoke, round2]
+                options: [smoke, round3]
                 default: smoke
-
-env:
-    NX_CACHE_DIRECTORY: .nx/cache
-    GIT_CONFIG_COUNT: 2
-    GIT_CONFIG_KEY_0: gc.auto
-    GIT_CONFIG_VALUE_0: '0'
-    GIT_CONFIG_KEY_1: maintenance.auto
-    GIT_CONFIG_VALUE_1: 'false'
-    NX_NO_CLOUD: true
-    NX_DAEMON: false
-    IBM_TELEMETRY_DISABLED: 'true'
-    BASE_VERSION: 15.0.0
 
 permissions:
     contents: read
@@ -40,98 +29,95 @@ jobs:
         timeout-minutes: 5
         outputs:
             matrix: ${{ steps.plan.outputs.matrix }}
+            rerun_budget: ${{ steps.plan.outputs.rerun_budget }}
         steps:
             - id: plan
               env:
                   MESSAGE: ${{ github.event.head_commit.message }}
                   SCOPE: ${{ inputs.scope }}
-              # smoke: 2 short jobs, about 20 runner-minutes. round2: 12 jobs, about 310 runner-minutes.
+              # smoke: 1 short job and its rerun, about 15 runner-minutes. round3: 10 jobs, about 190 runner-minutes,
+              # plus reruns of tripped scenarios capped at rerun_budget runner-minutes.
               run: |
                   if [[ -z "${SCOPE}" ]]; then
                     if [[ "${MESSAGE}" == *"[showcase-benchmark smoke]"* ]]; then SCOPE=smoke
-                    elif [[ "${MESSAGE}" == *"[showcase-benchmark round2]"* ]]; then SCOPE=round2
+                    elif [[ "${MESSAGE}" == *"[showcase-benchmark round3]"* ]]; then SCOPE=round3
                     else SCOPE=none; fi
                   fi
                   job() { printf '{"demo":"%s","mode":"%s","repeat":%s,"filter":"%s","runs":%s}' "$@"; }
+                  budget=0
                   case "${SCOPE}" in
-                    smoke) jobs=("$(job procurement aa 1 procurement/breakdown-view 1)" "$(job trading-terminal inject-1ms 1 trading-terminal 1)") ;;
-                    round2)
+                    smoke) jobs=("$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1)"); budget=15 ;;
+                    round3)
                       jobs=()
                       for r in 1 2 3 4; do jobs+=("$(job trading-terminal aa "$r" trading-terminal 3)"); done
                       for r in 1 2 3; do jobs+=("$(job web-analytics aa "$r" web-analytics 3)"); done
-                      for r in 1 2; do jobs+=("$(job procurement aa "$r" procurement 3)"); done
                       for r in 1 2; do jobs+=("$(job trading-terminal inject-1ms "$r" trading-terminal 3)"); done
-                      jobs+=("$(job web-analytics inject-1ms 1 web-analytics 3)") ;;
+                      jobs+=("$(job web-analytics inject-1ms 1 web-analytics 3)")
+                      budget=60 ;;
                     *) jobs=() ;;
                   esac
                   matrix="[$(IFS=,; echo "${jobs[*]}")]"
-                  echo "scope ${SCOPE}: ${matrix}"
+                  echo "scope ${SCOPE}, rerun budget ${budget} min: ${matrix}"
                   echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+                  echo "rerun_budget=${budget}" >> "${GITHUB_OUTPUT}"
 
-    benchmark:
+    first:
         needs: plan
         if: needs.plan.outputs.matrix != '[]'
-        name: ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
+        uses: ./.github/workflows/showcase-benchmark-job.yml
+        with:
+            matrix: ${{ needs.plan.outputs.matrix }}
+            stage: first
+
+    # Picks the demo jobs that tripped any row and narrows each rerun to the scenarios that tripped.
+    decide:
+        needs: [plan, first]
+        if: always() && needs.plan.outputs.matrix != '[]'
         runs-on: ubuntu-24.04
-        timeout-minutes: ${{ matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
-        strategy:
-            fail-fast: false
-            max-parallel: 8
-            matrix:
-                include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+        timeout-minutes: 5
+        outputs:
+            matrix: ${{ steps.decide.outputs.matrix }}
         steps:
-            - name: Checkout
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-            - name: Setup
-              uses: ./.github/actions/setup-nx
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  cache_mode: ro
-                  fetch_base: skip
-
-            - name: Install Playwright Chromium
-              run: |
-                  for delay in 10 30; do
-                    npx playwright install chromium && exit 0
-                    echo "::warning::Playwright Chromium install failed; retrying in ${delay}s"
-                    sleep "${delay}"
-                  done
-                  npx playwright install chromium
-
-            - name: Record the runner
-              run: |
-                  mkdir -p dist/demo-benchmark
-                  { nproc; lscpu; free -m; } > dist/demo-benchmark/runner.txt
-
-            - name: Build the demo against npm
-              run: node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs --side "base=npm:${BASE_VERSION}" --demo "${{ matrix.demo }}"
-
-            - name: Inject 1 ms per update
-              if: matrix.mode == 'inject-1ms'
-              run: |
-                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/count --spin-ms 0
-                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/slow --spin-ms 1
-
-            # Three sides: base, its second copy (this VM's own same-build floor) and compare.
-            - name: Run
-              run: |
-                  if [[ "${{ matrix.mode }}" == aa ]]; then
-                    base=dist/demo-benchmark/base; compare=dist/demo-benchmark/base
-                  else
-                    base=dist/demo-benchmark/count; compare=dist/demo-benchmark/slow
-                  fi
-                  node packages/ag-charts-demos/e2e/benchmark/run.mjs --base "$base" --aa "$base" --compare "$compare" \
-                    --label "${{ matrix.demo }}-${{ matrix.mode }}-${{ matrix.repeat }}" \
-                    --filter "${{ matrix.filter }}" --runs "${{ matrix.runs }}" \
-                    --floor-file packages/ag-charts-demos/e2e/benchmark/hosted-floors.json
-
-            - name: Upload results
-              if: always()
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+                  sparse-checkout: packages/ag-charts-demos/e2e/benchmark
+            - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
               with:
-                  name: showcase-benchmark-${{ matrix.demo }}-${{ matrix.mode }}-${{ matrix.repeat }}
-                  path: |
-                      dist/demo-benchmark/results
-                      dist/demo-benchmark/build-manifest.json
-                      dist/demo-benchmark/runner.txt
+                  pattern: showcase-benchmark-first-*
+                  path: first
+            - id: decide
+              env:
+                  BUDGET: ${{ needs.plan.outputs.rerun_budget }}
+              run: node packages/ag-charts-demos/e2e/benchmark/confirm.mjs plan --results first --budget-minutes "${BUDGET}"
+
+    rerun:
+        needs: decide
+        if: always() && needs.decide.outputs.matrix != '' && needs.decide.outputs.matrix != '[]'
+        uses: ./.github/workflows/showcase-benchmark-job.yml
+        with:
+            matrix: ${{ needs.decide.outputs.matrix }}
+            stage: rerun
+
+    confirm:
+        needs: [plan, decide, rerun]
+        if: always() && needs.plan.outputs.matrix != '[]'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  sparse-checkout: packages/ag-charts-demos/e2e/benchmark
+            - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              with:
+                  pattern: showcase-benchmark-*-*
+                  path: all
+            - run: |
+                  mkdir -p first rerun confirmed
+                  for dir in all/showcase-benchmark-first-*; do [[ -d "$dir" ]] && mv "$dir" first/; done
+                  for dir in all/showcase-benchmark-rerun-*; do [[ -d "$dir" ]] && mv "$dir" rerun/; done
+                  node packages/ag-charts-demos/e2e/benchmark/confirm.mjs report --first first --rerun rerun --out confirmed
+            - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: showcase-benchmark-confirmed
+                  path: confirmed
                   retention-days: 14

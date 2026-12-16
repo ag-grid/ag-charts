@@ -1,0 +1,104 @@
+name: Showcase Benchmark job
+
+# One stage of showcase-benchmark.yml: its first demo jobs, or their reruns on fresh VMs.
+on:
+    workflow_call:
+        inputs:
+            matrix:
+                description: 'JSON list of {demo, mode, repeat, filter, runs}'
+                type: string
+                required: true
+            stage:
+                description: 'first or rerun; names the artifacts'
+                type: string
+                required: true
+
+env:
+    NX_CACHE_DIRECTORY: .nx/cache
+    GIT_CONFIG_COUNT: 2
+    GIT_CONFIG_KEY_0: gc.auto
+    GIT_CONFIG_VALUE_0: '0'
+    GIT_CONFIG_KEY_1: maintenance.auto
+    GIT_CONFIG_VALUE_1: 'false'
+    NX_NO_CLOUD: true
+    NX_DAEMON: false
+    IBM_TELEMETRY_DISABLED: 'true'
+    BASE_VERSION: 15.0.0
+
+permissions:
+    contents: read
+
+jobs:
+    benchmark:
+        name: ${{ inputs.stage }} ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: ${{ inputs.stage == 'rerun' && 25 || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
+        strategy:
+            fail-fast: false
+            max-parallel: 8
+            matrix:
+                include: ${{ fromJSON(inputs.matrix) }}
+        env:
+            DEMO: ${{ matrix.demo }}
+            MODE: ${{ matrix.mode }}
+            LABEL: ${{ matrix.demo }}-${{ matrix.mode }}-${{ matrix.repeat }}
+            FILTER: ${{ matrix.filter }}
+            RUNS: ${{ matrix.runs }}
+            JOB: ${{ toJSON(matrix) }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Setup
+              uses: ./.github/actions/setup-nx
+              with:
+                  cache_mode: ro
+                  fetch_base: skip
+
+            - name: Install Playwright Chromium
+              run: |
+                  for delay in 10 30; do
+                    npx playwright install chromium && exit 0
+                    echo "::warning::Playwright Chromium install failed; retrying in ${delay}s"
+                    sleep "${delay}"
+                  done
+                  npx playwright install chromium
+
+            - name: Record the runner and the job
+              run: |
+                  mkdir -p dist/demo-benchmark
+                  { nproc; lscpu; free -m; } > dist/demo-benchmark/runner.txt
+                  printf '%s\n' "${JOB}" > dist/demo-benchmark/job.json
+
+            - name: Build the demo against npm
+              run: node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs --side "base=npm:${BASE_VERSION}" --demo "${DEMO}"
+
+            - name: Inject 1 ms per update
+              if: matrix.mode == 'inject-1ms'
+              run: |
+                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/count --spin-ms 0
+                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/slow --spin-ms 1
+
+            # Three sides: base, its second copy (this VM's own same-build floor) and compare.
+            - name: Run
+              run: |
+                  if [[ "${MODE}" == aa ]]; then
+                    base=dist/demo-benchmark/base; compare=dist/demo-benchmark/base
+                  else
+                    base=dist/demo-benchmark/count; compare=dist/demo-benchmark/slow
+                  fi
+                  node packages/ag-charts-demos/e2e/benchmark/run.mjs --base "$base" --aa "$base" --compare "$compare" \
+                    --label "${LABEL}" --filter "${FILTER}" --runs "${RUNS}" \
+                    --floor-file packages/ag-charts-demos/e2e/benchmark/hosted-floors.json
+
+            - name: Upload results
+              if: always()
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: showcase-benchmark-${{ inputs.stage }}-${{ matrix.demo }}-${{ matrix.mode }}-${{ matrix.repeat }}
+                  path: |
+                      dist/demo-benchmark/results
+                      dist/demo-benchmark/build-manifest.json
+                      dist/demo-benchmark/runner.txt
+                      dist/demo-benchmark/job.json
+                  retention-days: 14

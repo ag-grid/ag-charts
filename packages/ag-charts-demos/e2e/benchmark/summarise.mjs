@@ -106,6 +106,8 @@ lines.push(
     '| Scenario | Base median ms | Base cross-run CV | Base intra-run CV | Compare median ms | Compare cross-run CV | Compare intra-run CV | Change | Beyond 2×CV | Gate (own and stored A/A) | Updates base/compare | Renders per chart | Comparable |'
 );
 lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|');
+// Each gated row's verdict, for confirm.mjs to pair this run with its rerun on another VM.
+const gated = {};
 for (const [k, b] of base.stats) {
     const c = compare.stats.get(k);
     if (!c) continue;
@@ -124,6 +126,7 @@ for (const [k, b] of base.stats) {
     let gate = '—';
     if (floor) {
         const clears = Math.abs(change) > floor.pct && Math.abs(c.median - b.median) > floor.ms;
+        gated[k] = { change, ms: c.median - b.median, gate: floor, trips: clears };
         gate = `${clears ? 'yes' : 'no'} (gate ${pct(floor.pct)}, ${floor.ms.toFixed(1)} ms)`;
     } else if (floorDirs.length || floorFile || own) gate = 'no floor';
     const updates = b.updates == null || c.updates == null ? '—' : `${b.updates}/${c.updates}`;
@@ -184,6 +187,10 @@ lines.push(
     `Console warnings and errors seen: ${warnings.size === 0 ? 'none' : [...warnings].map((w) => `\`${w}\``).join('; ')}`
 );
 
+writeFileSync(
+    join(dir, 'gate.json'),
+    JSON.stringify({ label: meta.label, filter: meta.filter, rows: gated }, null, 2) + '\n'
+);
 const text = lines.join('\n') + '\n';
 writeFileSync(join(dir, 'summary.md'), text);
 process.stdout.write(text);
