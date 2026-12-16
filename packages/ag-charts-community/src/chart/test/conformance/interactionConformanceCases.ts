@@ -12,6 +12,7 @@ import {
     Transformable,
     toPlainText,
 } from 'ag-charts-core';
+import { expectWarningMessages } from 'ag-charts-test';
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../../../core/eventsHub';
@@ -29,26 +30,29 @@ import {
     compareImageSnapshot,
     deproxy,
     dispatchPointerLeaveEvents,
-    expectSceneSamplesMatch,
-    expectWarningsCalls,
     focusIndicatorContainsCanvasPoint,
+    getCursor,
     getFocusIndicatorCanvasBBox,
     getLegendItemCursors,
     getLegendItemStates,
+    getTooltipElement,
 } from '../utils';
 import {
     type FreshCaseContext,
     type FreshConformanceCase,
     type SharedCaseContext,
     type SharedConformanceCase,
+    expectUnchangedBy,
     sceneSampler,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
-// Scoped to the chart, because a chart another test leaves behind keeps its own tooltip in the page.
+// Hover picking, highlight dimming, the cursor and the series' resolved options have no public API, and a pixel cannot
+// say which datum lit up, so the cases read them through the accessors in `chart/test`.
+
 function chartTooltip(chart: ChartOrProxy<any>) {
-    const tooltip = deproxy(chart).ctx.domManager.getParent('tooltip-container').querySelector('.ag-charts-tooltip');
+    const tooltip = getTooltipElement(deproxy(chart));
     expect(tooltip, 'tooltip element').not.toBeNull();
     const presented = tooltip!.hasAttribute('data-presented-as-popover');
     // A hidden tooltip keeps the content it last showed, which is not on screen.
@@ -283,6 +287,7 @@ const C4_HOVER: SharedConformanceCase = {
         const target = await datumTarget(chart, driver);
         expect(target.seriesId, 'a datum to hover').toBeDefined();
         const alphas = datumAlphas(chart);
+        expect(alphas.size, 'drawn datum shapes').toBeGreaterThan(0);
         await hoverAt(driver, target.point);
 
         expect(
@@ -294,13 +299,13 @@ const C4_HOVER: SharedConformanceCase = {
         );
         const tooltip = chartTooltip(chart);
         expect(tooltip.presented).toBe(fixture.capabilities.tooltip);
-        if (fixture.capabilities.tooltip) expect(tooltip.text.trim()).not.toBe('');
+        expect(tooltip.text.trim() !== '', 'tooltip text').toBe(fixture.capabilities.tooltip);
         // A datum a click acts on (an organization node collapses) offers the pointer, whatever the series cursor.
         const { cursor = 'default' } = getSeriesOptions<{ cursor?: string }>(
             chart,
             seriesIndexOf(chart, target.seriesId)
         );
-        expect(deproxy(chart).ctx.domManager.getCursor()).toBe(fixture.capabilities.clickAction ? 'pointer' : cursor);
+        expect(getCursor(chart)).toBe(fixture.capabilities.clickAction ? 'pointer' : cursor);
         await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
 
         // Three clicks in place keep the hover: a stale pick can survive two and drop it on the third.
@@ -314,7 +319,7 @@ const C4_HOVER: SharedConformanceCase = {
         }
 
         await expectClearedBy(chart, () => driver.leave());
-        expect(deproxy(chart).ctx.domManager.getCursor()).toBe('default');
+        expect(getCursor(chart)).toBe('default');
     },
 };
 
@@ -564,72 +569,83 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         const items = legendItems(chart);
         expect(items.length).toBeGreaterThan(0);
 
+        const undrawn: string[] = [];
         for (const item of items) {
             const swatch = swatchPaints(item.node);
             expect(swatch.size, `${item.label} swatch`).toBeGreaterThan(0);
-            const paints = [...seriesPaints(chart, item.seriesId!)];
-            if (SWATCH_MISMATCH_FINDINGS[fixture.seriesType] == null) {
-                for (const paint of swatch) expect(paints, `${item.label} swatch`).toContain(paint);
-            }
+            const paints = seriesPaints(chart, item.seriesId!);
+            for (const paint of swatch) if (!paints.has(paint)) undrawn.push(`${item.label}: ${paint}`);
         }
+        // A finding is exempt only while it reproduces, so fixing it fails here until its entry is removed.
+        const finding = SWATCH_MISMATCH_FINDINGS[fixture.seriesType];
+        expect(
+            undrawn.length > 0 ? (finding ?? undrawn) : undefined,
+            'swatch colours the series draws nowhere'
+        ).toEqual(finding);
         const toggles = fixture.capabilities.legend !== 'static';
         expect(getLegendItemCursors(chart)).toEqual(items.map(() => (toggles ? 'pointer' : 'default')));
         if (!toggles) return;
 
-        const sample = sceneSampler(chart);
-        const scene = sample();
-        const image = canvas.snapshot();
         const states = getLegendItemStates(chart);
-
-        await driver.tabIn();
-        await driver.pressKey('ArrowRight');
-        const focused = highlighted(chart);
-        const focusedPoint = focusedDatumPoint(chart);
-        const hiddenIndex = items.findIndex((item) => isOnHidden(focused, item));
-        expect(hiddenIndex, 'the legend item of the focused datum').toBeGreaterThanOrEqual(0);
-        const hidden = items[hiddenIndex];
-
-        await toggleLegendItemByKeyboard(chart, hiddenIndex);
-        expect(getLegendItemStates(chart)[hiddenIndex]).toMatchObject({ enabled: false, checked: false });
-
-        // Shift+Tab from the legend back to the series area, which refreshes the focus in place rather than stepping.
-        await driver.tabIn();
-        // With the only series hidden there is nothing left to focus.
-        const anyVisible = deproxy(chart).series.some((series) => series.visible);
-        const active = keyboardActive(chart);
-        expect(active != null, 'keyboard focus reaches a visible item').toBe(anyVisible);
-        expect(isOnHidden(active ?? {}, hidden), 'keyboard focus on the hidden item').toBe(false);
-        expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
-        const box = anyVisible ? getFocusIndicatorCanvasBBox(chart) : undefined;
-        expect(box?.containsPoint(...canvasXY(focusedDatumPoint(chart))) ?? true, 'focus box on the datum').toBe(true);
-        // Another item takes the space of a hidden pie sector, so only a hidden series leaves its point empty.
-        const hidesSeries = typeof hidden.itemId !== 'number';
-        expect(hidesSeries && box?.containsPoint(...canvasXY(focusedPoint)), 'focus box on the hidden series').not.toBe(
-            true
-        );
-        for (const key of ['ArrowRight', 'ArrowDown']) {
-            await driver.pressKey(key);
-            expect(isOnHidden(keyboardActive(chart) ?? {}, hidden), `${key} onto the hidden item`).toBe(false);
-        }
-        await leaveKeyboardFocus(driver);
-
-        await hoverAt(driver, focusedPoint);
-        expect(isOnHidden(highlighted(chart), hidden), 'hover on the hidden item').toBe(false);
-        expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
-        await driver.leave();
-
-        await toggleLegendItemByKeyboard(chart, hiddenIndex);
-        await leaveKeyboardFocus(driver);
+        await expectUnchangedBy({ chart, canvas }, () => hideAndRestore(chart, driver, items));
         expect(getLegendItemStates(chart)).toEqual(states);
-        expectSceneSamplesMatch(sample(), scene);
-        expect(canvas.snapshot()).toMatchImage(image);
     },
 };
 
+async function hideAndRestore(
+    chart: AgChartInstance<any>,
+    driver: ConformanceDriver,
+    items: ReturnType<typeof legendItems>
+) {
+    await driver.tabIn();
+    await driver.pressKey('ArrowRight');
+    const focused = highlighted(chart);
+    const focusedPoint = focusedDatumPoint(chart);
+    const hiddenIndex = items.findIndex((item) => isOnHidden(focused, item));
+    expect(hiddenIndex, 'the legend item of the focused datum').toBeGreaterThanOrEqual(0);
+    const hidden = items[hiddenIndex];
+
+    await toggleLegendItemByKeyboard(chart, hiddenIndex);
+    expect(getLegendItemStates(chart)[hiddenIndex]).toMatchObject({ enabled: false, checked: false });
+
+    // Shift+Tab from the legend back to the series area, which refreshes the focus in place rather than stepping.
+    await driver.tabIn();
+    // With the only series hidden there is nothing left to focus.
+    const anyVisible = deproxy(chart).series.some((series) => series.visible);
+    const active = keyboardActive(chart);
+    expect(active != null, 'keyboard focus reaches a visible item').toBe(anyVisible);
+    expect(isOnHidden(active ?? {}, hidden), 'keyboard focus on the hidden item').toBe(false);
+    expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
+    const box = anyVisible ? getFocusIndicatorCanvasBBox(chart) : undefined;
+    expect(box?.containsPoint(...canvasXY(focusedDatumPoint(chart))) ?? true, 'focus box on the datum').toBe(true);
+    // Another item takes the space of a hidden pie sector, so only a hidden series leaves its point empty.
+    const hidesSeries = typeof hidden.itemId !== 'number';
+    expect(hidesSeries && box?.containsPoint(...canvasXY(focusedPoint)), 'focus box on the hidden series').not.toBe(
+        true
+    );
+    for (const key of ['ArrowRight', 'ArrowDown']) {
+        await driver.pressKey(key);
+        expect(isOnHidden(keyboardActive(chart) ?? {}, hidden), `${key} onto the hidden item`).toBe(false);
+    }
+    await leaveKeyboardFocus(driver);
+
+    await hoverAt(driver, focusedPoint);
+    expect(isOnHidden(highlighted(chart), hidden), 'hover on the hidden item').toBe(false);
+    expect(chartTooltip(chart).rowLabels).not.toContain(hidden.label);
+    await driver.leave();
+
+    await toggleLegendItemByKeyboard(chart, hiddenIndex);
+    await leaveKeyboardFocus(driver);
+}
+
 const SHARED_NAME = 'Shared';
+const OWN_NAME = 'Own';
 
 const supportsLegendItemName = ({ seriesType }: SeriesConformanceFixture) =>
     'legendItemName' in (ModuleRegistry.getSeriesModule(seriesType)?.options ?? {});
+
+const legendFill = (item: ReturnType<typeof legendItems>[number]) =>
+    (item.node.datum as { symbol?: { marker?: { fill?: unknown } } } | undefined)?.symbol?.marker?.fill;
 
 const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
     name: 'C7 series sharing a legendItemName show it on their legend items and toggle together',
@@ -637,36 +653,37 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
         fixture.kind === 'chart' && fixture.capabilities.legend === 'series' && supportsLegendItemName(fixture),
     run: async ({ fixture, create, driver }: FreshCaseContext) => {
         const options = fixture.options as AgChartOptions;
-        const [first, second = first, ...rest] = options.series ?? [];
-        const series = [first, second, ...rest].map((s, index) =>
-            index < 2 ? { ...s, legendItemName: SHARED_NAME } : s
+        const [first, second = first, third = first, ...rest] = options.series ?? [];
+        const names = [SHARED_NAME, SHARED_NAME, OWN_NAME];
+        const series = [first, second, third, ...rest].map((s, index) =>
+            index < names.length ? { ...s, legendItemName: names[index] } : s
         );
         const chart = await create(withLegend({ ...options, series } as AgChartOptions));
         await resetInput(chart, driver(chart));
 
-        // The fill warning depends on whether the two series take different colours, which this case does not check.
-        const fillWarning = `AG Charts - legend item '${SHARED_NAME}' has multiple fill colours, this may cause unexpected behaviour.`;
-        expectWarningsCalls().toEqual({
-            asymmetricMatch: (calls: unknown[][]) => calls.every(([message]) => message === fillWarning),
-            toString: () => `no warning other than "${fillWarning}"`,
-        });
-
-        expect(
-            legendItems(chart)
-                .slice(0, 2)
-                .map(({ label }) => label)
-        ).toEqual([SHARED_NAME, SHARED_NAME]);
+        const items = legendItems(chart);
+        expect(items.slice(0, 3).map(({ label }) => label)).toEqual(names);
+        // Items sharing a name are expected to share a colour, and the chart warns when they do not.
+        const [fillA, fillB] = items.slice(0, 2).map(legendFill);
+        expect(fillA, 'legend fill').toBeDefined();
+        expectWarningMessages(
+            fillA === fillB
+                ? []
+                : [
+                      `AG Charts - legend item '${SHARED_NAME}' has multiple fill colours, this may cause unexpected behaviour.`,
+                  ]
+        );
 
         const buttons = legendButtons(chart);
         const count = buttons.length;
-        expect(buttons.slice(0, 2).map((button) => button.textContent)).toEqual([
-            `${SHARED_NAME}, Legend item 1 of ${count}`,
-            `${SHARED_NAME}, Legend item 2 of ${count}`,
-        ]);
+        expect(buttons.slice(0, 3).map((button) => button.textContent)).toEqual(
+            names.map((name, index) => `${name}, Legend item ${index + 1} of ${count}`)
+        );
 
         const checked = () => buttons.map((button) => button.getAttribute('aria-checked'));
         const visible = () => deproxy(chart).series.map((s) => s.visible);
         const before = { checked: checked(), visible: visible() };
+        expect(before.checked.slice(0, 3)).toEqual(['true', 'true', 'true']);
 
         await clickElementAction(buttons[0])(chart);
         expect(checked()).toEqual(['false', 'false', ...before.checked.slice(2)]);
