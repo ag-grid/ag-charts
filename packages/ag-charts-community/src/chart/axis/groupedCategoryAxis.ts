@@ -50,7 +50,6 @@ import {
     isEmptyWrap,
     isLabelFitEnabled,
     keptChars,
-    labelFitsRoom,
 } from './generateTicksUtils';
 import { type GroupedCategoryKey, type TreeLayout, treeLayout } from './tree';
 
@@ -226,12 +225,9 @@ export class GroupedCategoryAxis extends CategoryAxis<
 
         const tickFormatter = this.tickFormatter(this.scale.domain, this.scale.domain, false);
 
-        // Fitted depths share the room across the axis, so they are laid out leaf-first to know what is left.
-        const fitsRoom = optionsMap.some((options) => options.enabled && labelFitsRoom(options));
-        const labelRoom = fitsRoom ? this.getGroupedLabelRoom(scrollbar, scrollbarThickness, tickSpacing) : 0;
-        const labelOrder = fitsRoom
-            ? Array.from(treeLabels.keys()).sort((a, b) => treeLabels[b].depth - treeLabels[a].depth)
-            : treeLabels.keys();
+        // Depths share the room across the axis, so they are laid out leaf-first to know what is left.
+        const labelRoom = this.getGroupedLabelRoom(scrollbar, scrollbarThickness, tickSpacing);
+        const labelOrder = Array.from(treeLabels.keys()).sort((a, b) => treeLabels[b].depth - treeLabels[a].depth);
         // Every depth adds its spacing to the axis, so all of it is set aside before fitting any label.
         let totalSpacing = 0;
         for (const options of optionsMap) totalSpacing += options.spacing;

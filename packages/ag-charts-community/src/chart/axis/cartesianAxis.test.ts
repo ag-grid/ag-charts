@@ -1127,6 +1127,76 @@ describe('CartesianAxis', () => {
         });
     });
 
+    describe('explicit thickness', () => {
+        it('hides number labels wider than the thickness when truncate is false', async () => {
+            chart = await createChart({
+                data: [
+                    { x: 1, y: 0 },
+                    { x: 2, y: 1500 },
+                ],
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom' },
+                    y: {
+                        type: 'number',
+                        position: 'left',
+                        thickness: 75,
+                        label: { fontSize: 20, formatter: ({ value }) => `${value} kcal` },
+                    },
+                },
+            });
+
+            const nodes = getAxisLabelNodes(chart, 'left');
+            const texts = nodes.map(getLabelText);
+            expect(texts).toContain('0 kcal');
+            expect(texts).not.toContain('1500 kcal');
+            for (const node of nodes) {
+                expect(Transformable.toCanvas(node).width).toBeLessThanOrEqual(getAxisSizeLimit(chart, 'left'));
+            }
+        });
+
+        it('tries the next rotation for labels hidden when truncate is false', async () => {
+            const categories = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
+            chart = await createChart({
+                data: categories.map((category, i) => ({ category, value: i + 1 })),
+                series: [{ type: 'bar', xKey: 'category', yKey: 'value' }],
+                axes: {
+                    x: {
+                        type: 'category',
+                        position: 'bottom',
+                        thickness: 40,
+                        label: { rotation: [90, 0], truncate: false },
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes.map(getLabelText)).toEqual(categories);
+            for (const node of nodes) expect(Math.cos(node.datum.rotation)).toBeCloseTo(1);
+        });
+    });
+
+    describe('thinned fixed interval', () => {
+        it.each([false, true])('keeps the last label whole at the chart edge when truncate is %s', async (truncate) => {
+            chart = await createChart({
+                data: Array.from({ length: 32 }, (_, i) => ({ category: `${i}`, value: (10 + ((i * 37) % 50)) * 10 })),
+                series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
+                axes: {
+                    x: {
+                        type: 'number',
+                        position: 'bottom',
+                        interval: { step: 25 },
+                        label: { truncate, itemStyler: ({ value }) => (value % 100 === 0 ? { fontSize: 28 } : {}) },
+                    },
+                    y: { type: 'category', position: 'left' },
+                },
+            });
+
+            expect(getAxisLabelNodes(chart, 'bottom').map(getLabelText).at(-1)).toBe('600');
+        });
+    });
+
     describe('line', () => {
         const options = (line: AgCartesianChartOptions['axes']): AgCartesianChartOptions => ({
             data: NUMERIC_DATA,

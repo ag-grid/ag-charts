@@ -285,9 +285,9 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         const labelRoomExceeded = (wrapLabel: ChartAxisLabel) =>
             wrapLabel === label ? axisRoomExceeded : finiteRoomExceeded(wrapLabel);
         const wrapBounds = (wrapLabel: ChartAxisLabel, wrap: WrapOptions) => {
-            // Wrapped labels too big for the room are fitted to it instead, truncating if need be.
+            // Wrapped labels too big for the room are fitted to it instead, truncated or hidden as `truncate` says.
             const roomFit =
-                fitOptions == null && wrapLabel.truncate === true && Number.isFinite(room)
+                fitOptions == null && Number.isFinite(room)
                     ? axisLabelFit(wrapLabel, isVertical, room, Infinity, firstRotation, wrapLabel.wrapping ?? 'never')
                     : undefined;
             return {
@@ -479,16 +479,6 @@ export function keptChars(text: NormalisedTextOrSegments | undefined) {
 /** Whether wrapping gave up on a label: plain text comes back empty, rich text with no segments. */
 export function isEmptyWrap(wrapped: NormalisedTextOrSegments) {
     return isArray(wrapped) ? wrapped.length === 0 : wrapped === '';
-}
-
-/** Whether labels are fitted to the room and caps at each rotation, rather than drawn as formatted. */
-export function labelFitsRoom(label: {
-    maxWidth?: number;
-    maxHeight?: number;
-    minimumFontSize?: number;
-    truncate?: boolean;
-}) {
-    return isLabelFitEnabled(label) || label.truncate === true;
 }
 
 /** A cheap check, before fitting, for a label whose padded box at `rotation` degrees may not fit across the room. */
