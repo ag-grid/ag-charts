@@ -396,6 +396,15 @@ function toWrappedLabel(text: NormalisedTextOrSegments): NormalisedTextOrSegment
     return isEmptyWrap(text) || text === EllipsisChar ? null : text;
 }
 
+/** Labels of ticks pinned by a step or values only need to stay apart, so they keep a smaller default gap. */
+export function pinnedTickLabelSpacing(
+    interval: { step?: unknown; values?: unknown } | undefined,
+    isVertical: boolean | undefined
+): number | undefined {
+    if (interval?.step == null && interval?.values == null) return undefined;
+    return isVertical ? 0 : 5;
+}
+
 export function isLabelFitEnabled(label: { maxWidth?: number; maxHeight?: number; minimumFontSize?: number }) {
     return label.maxWidth != null || label.maxHeight != null || label.minimumFontSize != null;
 }
@@ -598,25 +607,6 @@ export function fitTickAtRotation<S extends Scale<D, number, TickInterval<S>>, D
         fit ?? axisLabelFitAt(options, capped, rotation, along, wrapping),
         label
     );
-    return withFittedText(tick, label, source, text, fontSize);
-}
-
-/** The label truncated to a bare ellipsis, which the label engine never fits to on its own. */
-export function ellipsisTick<S extends Scale<D, number, TickInterval<S>>, D>(
-    options: GenerateTicksOptions<S, D>,
-    tick: TickDatum
-): TickDatum {
-    const label = tick.labelStyle ?? options.label;
-    return withFittedText(tick, label, tick.fitSource ?? tick.tickLabel!, EllipsisChar, tick.fontSize);
-}
-
-function withFittedText(
-    tick: TickDatum,
-    label: ChartAxisLabel,
-    source: NormalisedTextOrSegments,
-    text: NormalisedTextOrSegments,
-    fontSize: number | undefined
-): TickDatum {
     return {
         ...tick,
         tickLabel: text,

@@ -45,7 +45,6 @@ import {
     axisLabelRotations,
     calculateLabelRotation,
     droppedLabelChars,
-    ellipsisTick,
     fitHidesEveryLabel,
     fitTickAtRotation,
     fitTicksAtRotation,
@@ -56,6 +55,7 @@ import {
     isLabelFitEnabled,
     keptChars,
     labelFitsRoom,
+    pinnedTickLabelSpacing,
     ticksEqual,
     ticksSpacing,
     timeIntervalMaxLabelSize,
@@ -134,7 +134,9 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const rotationOf = (fitIndex: number) => Math.min(fitIndex, lastRotationIndex);
     const rotationFits = Array.from({ length: rotations.length + 1 }, () => new WeakMap<TickData, RotationFit>());
     const labelPadding = expandLabelBoxExtent(label);
-    const spacingAt = (rotation: number) => tickLabelSpacing(label.collision.threshold, configuredRotation + rotation);
+    const pinnedSpacing = pinnedTickLabelSpacing(options.interval, options.isVertical);
+    const spacingAt = (rotation: number) =>
+        tickLabelSpacing(label.collision.threshold, configuredRotation + rotation, pinnedSpacing);
     const acrossAt = (rotation: number) => tickLabelSpacingAcross(spacingAt(rotation), configuredRotation + rotation);
     const alignAt = (rotation: number) =>
         getTextAlign(parallel, normalizeAngle360(configuredRotation + rotation), sideFlag, regularFlipFlag);
@@ -278,15 +280,10 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         for (let tick of ticks) {
             const maxWidth = maxWidths.get(tick) ?? Infinity;
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
-                const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
+                const floor = alwaysShow ? 1 : MIN_TRUNCATED_CHARS;
+                const minChars = Math.min(floor, keptChars(tick.fitSource ?? tick.tickLabel));
                 tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth, wrapping });
-                if (!alwaysShow) {
-                    if (keptChars(tick.tickLabel) < minChars) return;
-                } else if (toPlainText(tick.tickLabel) === '') {
-                    // Labels that cannot be thinned truncate past readability, down to an ellipsis.
-                    tick = ellipsisTick(options, tick);
-                    if (tick.textMetrics.width > maxWidth) return;
-                }
+                if (keptChars(tick.tickLabel) < minChars) return;
             }
             cleared.push(tick);
         }
@@ -403,7 +400,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             }
         },
         labelFit,
-        alwaysShow,
+        // Truncating always-shown labels are thinned once they cannot keep one character.
+        !label.enabled || (alwaysShow && !truncatesToClear),
         label.enabled ? rotations.length : 1,
         truncatesToClear
     );

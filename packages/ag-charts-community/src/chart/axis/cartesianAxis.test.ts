@@ -2418,12 +2418,12 @@ describe('CartesianAxis', () => {
             for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
         });
 
-        it('truncates always-shown labels at the last rotation, down to an ellipsis, rather than overlapping them', async () => {
-            const teams = Array.from({ length: 32 }, (_, i) =>
-                i % 2 === 0 ? `Marketing Communications ${i}` : `Customer Support Operations ${i}`
-            );
-            chart = await createChart({
-                data: teams.map((team, i) => ({ team, value: i + 1 })),
+        describe('always shown and truncated at the last rotation', () => {
+            const teamsOptions = (count: number): AgCartesianChartOptions => ({
+                data: Array.from({ length: count }, (_, i) => ({
+                    team: i % 2 === 0 ? `Marketing Communications ${i}` : `Customer Support Operations ${i}`,
+                    value: i + 1,
+                })),
                 axes: {
                     x: { type: 'category', position: 'bottom', label: { collision: { alwaysShow: true } } },
                     y: { type: 'number', position: 'left' },
@@ -2431,13 +2431,28 @@ describe('CartesianAxis', () => {
                 series: [{ type: 'bar', xKey: 'team', yKey: 'value' }],
             });
 
-            const nodes = getAxisLabelNodes(chart, 'bottom');
-            const texts = nodes.map(getLabelText);
-            expect(texts).toHaveLength(teams.length);
-            expect(texts.filter((text) => !text.endsWith('…'))).toEqual([]);
-            expect(texts).toContain('…');
-            for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
-            await compare('category-axis-always-shown-labels-truncated');
+            it('truncates every label below the usual floor rather than overlapping them', async () => {
+                chart = await createChart(teamsOptions(10));
+                await chart.updateDelta({ width: 320 });
+                await waitForChartStability(chart);
+
+                const nodes = getAxisLabelNodes(chart, 'bottom');
+                const kept = nodes.map((node) => getLabelText(node).replace('…', ''));
+                expect(kept).toHaveLength(10);
+                expect(kept.filter((text) => text.length === 0)).toEqual([]);
+                expect(Math.min(...kept.map((text) => text.length))).toBeLessThan(3);
+                for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
+            });
+
+            it('shows every nth label when a label cannot keep one character', async () => {
+                chart = await createChart(teamsOptions(32));
+
+                const nodes = getAxisLabelNodes(chart, 'bottom');
+                const texts = nodes.map(getLabelText);
+                expect(texts.length).toBeLessThan(32);
+                expect(texts.filter((text) => text.replace('…', '').length === 0)).toEqual([]);
+                await compare('category-axis-always-shown-labels-truncated');
+            });
         });
 
         it('keeps unrotated labels the collision threshold apart, turning them rather than removing any', async () => {
@@ -2521,6 +2536,47 @@ describe('CartesianAxis', () => {
             it('labels every tick when labels are always shown', async () => {
                 chart = await createChart(options({ fontSize: 30, collision: { alwaysShow: true } }));
                 expect(getAxisLabelTexts(chart, 'left')).toEqual(allValues);
+            });
+
+            it('keeps horizontal labels 5px apart by default', async () => {
+                const horizontalOptions: AgCartesianChartOptions = {
+                    data: NUMERIC_DATA,
+                    axes: {
+                        x: {
+                            type: 'number',
+                            position: 'bottom',
+                            min: 0,
+                            max: 20,
+                            interval: { step: 1 },
+                            label: { rotation: 0 },
+                        },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                };
+                const gaps = () => {
+                    const boxes = getAxisLabelNodes(chart, 'bottom')
+                        .map((node) => Transformable.toCanvas(node))
+                        .sort((a, b) => a.x - b.x);
+                    return boxes.slice(1).map((box, i) => box.x - (boxes[i].x + boxes[i].width));
+                };
+                const resize = async (width: number) => {
+                    await chart.updateDelta({ width });
+                    await waitForChartStability(chart);
+                };
+
+                chart = await createChart(horizontalOptions);
+                await resize(500);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues);
+                expect(Math.min(...gaps())).toBeGreaterThanOrEqual(5);
+                expect(Math.min(...gaps())).toBeLessThan(10);
+
+                await resize(440);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues.filter((_, i) => i % 2 === 0));
+
+                await chart.updateDelta({ axes: { x: { label: { collision: { threshold: 10 } } } } });
+                await resize(500);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues.filter((_, i) => i % 2 === 0));
             });
         });
     });
@@ -4360,7 +4416,12 @@ describe('CartesianAxis', () => {
                         y: {
                             type: 'category',
                             position: 'left',
-                            label: { rotation, collision: { alwaysShow: !avoidCollisions }, formatter: multiline },
+                            label: {
+                                rotation,
+                                collision: { alwaysShow: !avoidCollisions },
+                                truncate: avoidCollisions,
+                                formatter: multiline,
+                            },
                         },
                     },
                     series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
