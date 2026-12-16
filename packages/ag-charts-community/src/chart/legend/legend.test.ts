@@ -1706,4 +1706,28 @@ describe('Legend', () => {
             expect(ariaDescribedById2).toBeNull();
         });
     });
+
+    describe('locale.getLocaleText', () => {
+        const options: AgChartOptions = {
+            data: [{ year: '2024', gold: 40, silver: 27 }],
+            series: [
+                { type: 'bar', xKey: 'year', yKey: 'gold' },
+                { type: 'bar', xKey: 'year', yKey: 'silver' },
+            ],
+        };
+        const legendAriaLabel = () =>
+            document.querySelector('.ag-charts-proxy-legend-toolbar')?.getAttribute('aria-label');
+
+        it('re-localises the legend proxy when only the formatter changes', async () => {
+            const chartProxy = await createChart(options);
+            chart = deproxy(chartProxy);
+            expect(legendAriaLabel()).toBe('Legend');
+
+            const getLocaleText = ({ key, defaultValue }: { key: string; defaultValue?: string }) =>
+                key === 'ariaLabelLegend' ? 'Custom legend' : defaultValue;
+            await chartProxy.update(prepareTestOptions({ ...options, locale: { getLocaleText } }));
+            await waitForChartStability(chart);
+            expect(legendAriaLabel()).toBe('Custom legend');
+        });
+    });
 });

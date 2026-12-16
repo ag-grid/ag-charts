@@ -15,7 +15,7 @@ type ProcessedData = _ModuleSupport.ProcessedData<any>;
 type DataModel = _ModuleSupport.DataModel<any, any, any>;
 
 export type RangeAreaSeriesDataAggregationFilter = ExtremesAggregationFilter;
-export type RangeAreaPartialAggregationResult = ExtremesPartialAggregationResult;
+type RangeAreaPartialAggregationResult = ExtremesPartialAggregationResult;
 
 function aggregateRangeAreaData(
     xValues: any[],

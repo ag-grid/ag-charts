@@ -13,7 +13,7 @@ import type {
     AgChartLegendListeners,
     AgColorScaleColorStop,
     AgMarkerShape,
-    NumberFormatterParams,
+    AgNumberFormatterParams,
 } from 'ag-charts-types';
 
 import type { FormatManager, GlobalContextFormatter } from '../formatter/formatManager';
@@ -39,7 +39,7 @@ export type ChartLegendDatum<T extends ChartLegendType> = T extends 'category'
       ? GradientLegendDatum
       : never;
 
-export interface BaseChartLegendDatum {
+interface BaseChartLegendDatum {
     legendType: ChartLegendType;
     seriesId: string;
     enabled: boolean;
@@ -248,7 +248,7 @@ export function colorScaleLegendFormatterContext(series: ColorScaleSeries): Colo
  *
  * Routes values through the chart-level `formatter.color` callback (or the
  * matching specifier-string formatter) before falling back to the manager's
- * default numeric formatting. The FormatterParams `source` is reported as
+ * default numeric formatting. The AgFormatterParams `source` is reported as
  * `'gradient-legend'` rather than `'legend-label'` so that the same user
  * formatter applies in both legend modes — toggling `colorScale.mode` between
  * `'continuous'` and `'discrete'` should not silently switch the user's
@@ -264,7 +264,7 @@ function createBinFormatter(
 ): (value: number, fractionDigits?: number) => string {
     const { domain } = colorScale;
     return (value, fractionDigits) => {
-        const params: NumberFormatterParams<any, any> = {
+        const params: AgNumberFormatterParams<any, any> = {
             type: 'number',
             value,
             datum: undefined,

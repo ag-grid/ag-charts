@@ -33,7 +33,7 @@ export interface AreaSeriesDataAggregationFilter {
     stale?: boolean;
 }
 
-export interface PartialAreaAggregationResult {
+interface PartialAreaAggregationResult {
     /** Levels computed immediately (includes the target level) */
     immediate: AreaSeriesDataAggregationFilter[];
     /** Function to compute remaining coarser levels, or undefined if all levels computed */
@@ -299,7 +299,7 @@ export function computeAreaAggregation(
  * @param options - Configuration options including targetRange
  * @returns Partial result with the immediate level and a function to compute all levels
  */
-export function computeAreaAggregationPartial(
+function computeAreaAggregationPartial(
     domain: [number, number],
     xValues: any[],
     yValues: any[],

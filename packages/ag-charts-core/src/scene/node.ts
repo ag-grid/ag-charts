@@ -81,7 +81,11 @@ export abstract class Node<TDatum = unknown> {
     static readonly className: string = 'AbstractNode';
 
     private static _nextSerialNumber = 0;
-    public static _debugEnabled = false;
+    private static _debugEnabled = false;
+
+    static enableDebug() {
+        Node._debugEnabled = true;
+    }
 
     static toSVG(node: Node, width: number, height: number) {
         const svg = node?.toSVG();

@@ -24,7 +24,7 @@ import { stackCartesianSeries } from './cartesianUtil';
 import { CartesianChartAxes, ChartAxes } from './chartAxes';
 import { ChartAxesComponent } from './chartAxesComponent';
 import type { ChartTypeHost, ChartTypeInstance, SeriesAxesHost } from './chartTypeEnv';
-import type { LayoutContext, ScrollbarLayoutMap, SeriesInsetMap } from './layout/layoutManager';
+import type { LayoutContext, LayoutSideMap, ScrollbarLayoutMap, SeriesInsetMap } from './layout/layoutManager';
 import { deriveMiniChartOptions, filterMiniChartSeries } from './miniChartOptions';
 import { CartesianSeries } from './series/cartesian/cartesianSeries';
 
@@ -417,8 +417,18 @@ export class CartesianChartType implements ChartTypeInstance {
     }
 
     updateAxes(layoutContext: LayoutContext) {
-        const { layoutBox, scrollbars, seriesInsets } = layoutContext;
-        const { clipSeries, seriesRect, overflows } = this.resolveAxesLayout(layoutBox, scrollbars, seriesInsets);
+        const { layoutBox, scrollbars, seriesInsets, seriesOverhang, gutters } = layoutContext;
+        // The gutters beside the layout box already give the overhang part of the room it needs.
+        const overhangRoom: LayoutSideMap = {
+            left: Math.max(0, seriesOverhang.left - gutters.left),
+            right: Math.max(0, seriesOverhang.right - gutters.right),
+        };
+        const { clipSeries, seriesRect, overflows } = this.resolveAxesLayout(
+            layoutBox,
+            scrollbars,
+            seriesInsets,
+            overhangRoom
+        );
 
         for (const axis of this.axes) {
             axis.seriesAreaVisible = !overflows;
@@ -431,7 +441,12 @@ export class CartesianChartType implements ChartTypeInstance {
     }
 
     // X axis width affects Y axis range and vice-versa, so the fit has to be found iteratively.
-    private resolveAxesLayout(layoutBox: BBox, scrollbars: ScrollbarLayoutMap, seriesInsets: SeriesInsetMap) {
+    private resolveAxesLayout(
+        layoutBox: BBox,
+        scrollbars: ScrollbarLayoutMap,
+        seriesInsets: SeriesInsetMap,
+        overhangRoom: LayoutSideMap
+    ) {
         let newState;
         let prevState;
         let iterations = 0;
@@ -449,7 +464,8 @@ export class CartesianChartType implements ChartTypeInstance {
                 layoutBox.clone(),
                 crossAtAxes,
                 scrollbars,
-                seriesInsets
+                seriesInsets,
+                overhangRoom
             );
 
             if (iterations++ > maxIterations) {
@@ -468,7 +484,8 @@ export class CartesianChartType implements ChartTypeInstance {
         axisAreaBound: BBox,
         crossAtAxes: CartesianAxis[],
         scrollbars: ScrollbarLayoutMap,
-        seriesInsets: SeriesInsetMap
+        seriesInsets: SeriesInsetMap,
+        overhangRoom: LayoutSideMap
     ) {
         const axisWidths: Map<string, number> = new Map();
         const primaryTickCounts: Partial<Record<ChartAxisDirection, AxisPrimaryTickCount>> = {};
@@ -492,14 +509,33 @@ export class CartesianChartType implements ChartTypeInstance {
 
         const totalWidth = (axisAreaWidths.get('left') ?? 0) + (axisAreaWidths.get('right') ?? 0);
         const totalHeight = (axisAreaWidths.get('top') ?? 0) + (axisAreaWidths.get('bottom') ?? 0);
-        const pluginPadding = this.buildAxisPluginPadding(outerSpace);
-        const collectedPadding = { ...pluginPadding };
+        const axisArea = {
+            top: outerSpace.get('top') ?? 0,
+            right: outerSpace.get('right') ?? 0,
+            bottom: outerSpace.get('bottom') ?? 0,
+            left: outerSpace.get('left') ?? 0,
+        };
+        const axisPadding = this.buildAxisPluginPadding(outerSpace);
+        // The overhang sits beside the navigator, below any axis plugin padding beside the series area, so they share room.
+        const overhangPadding = {
+            top: 0,
+            right: Math.max(overhangRoom.right - axisArea.right, 0),
+            bottom: 0,
+            left: Math.max(overhangRoom.left - axisArea.left, 0),
+        };
+        const pluginPadding = {
+            ...axisPadding,
+            right: Math.max(axisPadding.right, overhangPadding.right),
+            left: Math.max(axisPadding.left, overhangPadding.left),
+        };
         const slackX = axisAreaBound.width - totalWidth;
         const slackY = axisAreaBound.height - totalHeight;
         const outerRoom = (side: AgCartesianAxisPosition, opposite: AgCartesianAxisPosition, slack: number) => {
             const budget = crossLinePaddingBudget(slack);
-            // Halved when the opposite side pads too, so the pair fits `clampPaddingPair` without scaling.
-            return (outerSpace.get(side) ?? 0) + (pluginPadding[opposite] > 0 ? budget / 2 : budget);
+            // Halved when the opposite side's plugins pad too, so the pair fits `clampPaddingPair` without scaling. A
+            // fixed overhang opposite only takes its own width from the budget.
+            const room = axisPadding[opposite] > 0 ? budget / 2 : Math.max(budget - overhangPadding[opposite], 0);
+            return axisArea[side] + room;
         };
         const outer = {
             top: outerRoom('top', 'bottom', slackY),
@@ -517,12 +553,6 @@ export class CartesianChartType implements ChartTypeInstance {
             axisAreaBound.shrink(pluginPadding);
         }
 
-        const axisArea = {
-            top: outerSpace.get('top') ?? 0,
-            right: outerSpace.get('right') ?? 0,
-            bottom: outerSpace.get('bottom') ?? 0,
-            left: outerSpace.get('left') ?? 0,
-        };
         const across = {
             top: axisArea.top + pluginPadding.top,
             right: axisArea.right + pluginPadding.right,
@@ -577,7 +607,7 @@ export class CartesianChartType implements ChartTypeInstance {
 
         // Plugin padding can depend on the axis layout it shrinks, so it is collected again once that has settled.
         const settledPadding = this.buildAxisPluginPadding(outerSpace);
-        const paddingSettled = directions.every((side) => settledPadding[side] === collectedPadding[side]);
+        const paddingSettled = directions.every((side) => settledPadding[side] === axisPadding[side]);
 
         // adjust axis widths for crossAt axes and calculate cross positions
         const crossPositions = this.calculateAxesCrossPositions(axisWidths, seriesRect, crossAtAxes);

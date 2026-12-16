@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgAnnotation, AgAnnotationsEvent, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type {
+    AgAnnotation,
+    AgAnnotationsEvent,
+    AgAnnotationsToolbarItem,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import {
     clickAction,
     deproxy,
@@ -35,8 +41,10 @@ import {
     getAnnotationAxisButtonElement,
     getAnnotationOptionsToolbarButtons,
     getAnnotationOptionsToolbarDragHandle,
+    getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
+    giveChartLayout,
     hasAnnotationAxisButton,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
@@ -1149,6 +1157,135 @@ describe('Annotations', () => {
                     'AG Charts - Option `annotations.optionsToolbar.buttons[1]` has no accessible name; set one of `ariaLabel`, `tooltip` or `label`.',
                 ],
             ]);
+        });
+
+        describe('custom buttons', () => {
+            const customButtonsOptions = (action: () => void, toggle: () => void, checked?: boolean) =>
+                withAnnotations({
+                    enabled: true,
+                    toolbar: {
+                        buttons: [
+                            { icon: 'settings', tooltip: 'Mine', action },
+                            {
+                                type: 'switch',
+                                icon: 'unlocked',
+                                tooltip: 'Toggle',
+                                checked,
+                                checkedOverrides: { icon: 'locked' },
+                                action: toggle,
+                            },
+                        ] satisfies AgAnnotationsToolbarItem[],
+                    },
+                });
+            const button = (title: string) => chartBody().querySelector<HTMLElement>(`button[title="${title}"]`)!;
+            const switchChecked = () => button('Toggle').getAttribute('aria-checked');
+
+            it('calls the action of a command button with the press event and the chart context', async () => {
+                const action = vi.fn();
+                await prepareChart(undefined, { ...customButtonsOptions(action, vi.fn()), context: { id: 7 } });
+
+                button('Mine').click();
+
+                expect(action).toHaveBeenCalledTimes(1);
+                expect(action.mock.calls[0][0]).toEqual({ event: expect.any(Event), context: { id: 7 } });
+            });
+
+            it('toggles a switch, passes its new state, and keeps it through an update', async () => {
+                const toggle = vi.fn();
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+                const state = () => ({
+                    checked: button('Toggle').getAttribute('aria-checked'),
+                    locked: button('Toggle').querySelector('.ag-charts-icon-locked') != null,
+                });
+                expect(state()).toEqual({ checked: 'false', locked: false });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true]);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true, false]);
+                expect(state()).toEqual({ checked: 'false', locked: false });
+            });
+
+            it('forgets a switch state once its position holds a different button', async () => {
+                const options = customButtonsOptions(vi.fn(), vi.fn());
+                await prepareChart(undefined, options);
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('true');
+
+                const buttons = options.annotations!.toolbar!.buttons!;
+                await chart.updateDelta({ annotations: { toolbar: { buttons: [buttons[0]] } } });
+                await waitForChartStability(chart);
+                await chart.updateDelta({ annotations: { toolbar: { buttons } } });
+                await waitForChartStability(chart);
+
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('false');
+            });
+
+            it('takes a switch state from `checked` on every update', async () => {
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), vi.fn(), true));
+                expect(switchChecked()).toBe('true');
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('false');
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('true');
+            });
+
+            it('leaves a switch unchanged when its action throws', async () => {
+                const toggle = vi.fn(() => {
+                    throw new Error('Rejected');
+                });
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+
+                expect(switchChecked()).toBe('false');
+                expectErrorsCalls().toHaveLength(1);
+            });
+        });
+
+        it('keeps a custom menu button icon when an item is picked and after the reset', async () => {
+            const options = withAnnotations({
+                enabled: true,
+                toolbar: {
+                    buttons: [
+                        {
+                            icon: { type: 'image', svg: '<svg/>' },
+                            value: 'line-menu',
+                            tooltip: 'Lines',
+                        },
+                    ],
+                },
+            });
+            await prepareChart(undefined, options);
+            const button = () => chartBody().querySelector<HTMLElement>('button[title="Lines"]')!;
+            const iconVar = () =>
+                button().querySelector<HTMLElement>('.ag-charts-toolbar__icon')!.style.getPropertyValue('--icon');
+            const customIcon = iconVar();
+            expect(customIcon).toContain('data:image/svg+xml');
+
+            button().click();
+            await waitForChartStability(chart);
+            const rows = Array.from(chartBody().querySelectorAll<HTMLElement>('.ag-charts-menu__row'));
+            rows.find((row) => row.textContent === 'Trend Line')!.click();
+            await waitForChartStability(chart);
+            expect(iconVar()).toBe(customIcon);
+
+            await pressKey(chart, 'Escape');
+            expect(iconVar()).toBe(customIcon);
         });
 
         it.each([
@@ -3877,6 +4014,41 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-checked')).toBe('true');
                 expect(lockButton?.title).toBe('Unlock');
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
+            });
+
+            it.each([
+                [
+                    'setState',
+                    async () => {
+                        await chart.setState({
+                            ...chart.getState(),
+                            annotations: [{ type: 'horizontal-line', value: 30 }],
+                        });
+                        return getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                    },
+                ],
+                [
+                    'an undo',
+                    async () => {
+                        await dragAction(centre(), { x: centre().x, y: centre().y - 40 })(chart);
+                        await waitForChartStability(chart);
+                        await pressKey(chart, 'z', { ctrlKey: true });
+                        return 0;
+                    },
+                ],
+            ])('moves the options toolbar with the annotation restored by %s', async (_source, restore) => {
+                await prepareZoomableChart();
+                giveChartLayout(chart, 1000, 1000);
+                await selectAtCentre();
+                const { top } = getAnnotationOptionsToolbarPosition(chart);
+
+                const expectedShift = await restore();
+                await waitForChartStability(chart);
+
+                // The popover position is floored to whole pixels.
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + expectedShift))).toBeLessThan(
+                    1
+                );
             });
         });
 

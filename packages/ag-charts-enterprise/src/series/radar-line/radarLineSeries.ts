@@ -82,11 +82,7 @@ export class RadarLineSeries extends RadarSeries<AgRadarLineSeriesStyle, Normali
         highlightState: _ModuleSupport.HighlightState | undefined
     ): ResolvedRadarStyle<AgRadarLineSeriesStyle> {
         const { marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
-        const { size, shape, fill = 'transparent', fillOpacity } = marker;
-        const selectionState: _ModuleSupport.SelectionState | undefined = this.getDataSelectionState(undefined);
-        const candidateState: _ModuleSupport.SelectionState | undefined = this.getDataCandidacyState(undefined);
-        const stylerResult = this.getStylerResult({}, highlightState, selectionState, candidateState);
-        stylerResult.marker ??= {};
+        const stylerResult = this.stylerResult(highlightState);
 
         return {
             lineDash: stylerResult.lineDash ?? lineDash,
@@ -94,18 +90,7 @@ export class RadarLineSeries extends RadarSeries<AgRadarLineSeriesStyle, Normali
             stroke: stylerResult.stroke ?? stroke,
             strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
             strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-            marker: {
-                enabled: stylerResult.marker.enabled ?? marker.enabled,
-                fill: stylerResult.marker.fill ?? fill,
-                fillOpacity: stylerResult.marker.fillOpacity ?? fillOpacity,
-                shape: stylerResult.marker.shape ?? shape,
-                size: stylerResult.marker.size ?? size,
-                lineDash: stylerResult.marker.lineDash ?? marker.lineDash ?? lineDash,
-                lineDashOffset: stylerResult.marker.lineDashOffset ?? marker.lineDashOffset ?? lineDashOffset,
-                stroke: stylerResult.marker.stroke ?? marker.stroke ?? stroke,
-                strokeOpacity: stylerResult.marker.strokeOpacity ?? marker.strokeOpacity ?? strokeOpacity,
-                strokeWidth: stylerResult.marker.strokeWidth ?? marker.strokeWidth ?? strokeWidth,
-            },
+            marker: { enabled: stylerResult.marker?.enabled ?? marker.enabled, ...this.markerStyle(highlightState) },
         };
     }
 }

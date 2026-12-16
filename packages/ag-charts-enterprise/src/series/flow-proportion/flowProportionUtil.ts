@@ -1,6 +1,17 @@
 import type { _ModuleSupport } from 'ag-charts-community';
 import type { Logger } from 'ag-charts-core';
 
+export type FlowPart = 'node' | 'link';
+
+/** The keys of a node or link style its options give; `fill` and `stroke` fall back to the palette. */
+export const FLOW_PART_STYLE_KEYS = [
+    'fillOpacity',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+] as const;
+
 interface Node {
     id: string;
     datumIndex: _ModuleSupport.DatumIndex;
@@ -11,7 +22,7 @@ interface Link<N extends Node> {
     toNode: N;
 }
 
-export interface LinkedNode<N extends Node, L extends Link<N>> {
+interface LinkedNode<N extends Node, L extends Link<N>> {
     node: NodeGraphEntry<N, L>;
     link: L;
 }

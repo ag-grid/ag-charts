@@ -4,6 +4,7 @@ import type {
     DynamicContext,
     Feature,
     FeatureCollection,
+    FitRegion,
     FontOptions,
     Geometry,
     ItemLabelClearance,
@@ -44,7 +45,8 @@ import {
     lineHeightAtSize,
     measureLabelText,
     measureTextSegments,
-    mergeDefaults,
+    memoiseByBand,
+    objectsEqual,
     resolveLabelFit,
     toPlainText,
     withFitRegion,
@@ -84,7 +86,19 @@ const {
     getLabelStyles,
 } = _ModuleSupport;
 
-export interface MapShapeNodeLabelDatum {
+type MapShapeStyle = Required<NormalisedMapShapeSeriesStyle> & { opacity: number };
+
+const MAP_SHAPE_STYLE_KEYS = [
+    'fill',
+    'fillOpacity',
+    'stroke',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+] as const;
+
+interface MapShapeNodeLabelDatum {
     readonly x: number;
     readonly y: number;
     readonly text: NormalisedTextOrSegments;
@@ -165,6 +179,87 @@ interface LabelLayout {
     /** Centre of a squarer rect for wrapped text, as the single-line one may hug a strip. `null` once found wanting. */
     wrapAnchor?: { x: number; y: number } | null;
     centroid: Position | undefined;
+    zoomLevel?: ZoomLevelPlacement;
+}
+
+/** A label's placement for one zoom level on each axis, a doubling of the unzoomed scale. */
+interface ZoomLevelPlacement {
+    readonly levelX: number;
+    readonly levelY: number;
+    /** Pixels per projected unit unzoomed, which a legend toggle changes without rebuilding the layout. */
+    readonly restX: number;
+    readonly restY: number;
+    readonly fit: LabelFitDescriptor;
+    readonly inset: ItemLabelClearance;
+    /** The search step each axis had reached when the level was last searched. */
+    reachedX: number;
+    reachedY: number;
+    /** The last search step tried, which found `placement` if it is set. */
+    step: number;
+    placement: LabelPlacement | undefined;
+}
+
+interface LabelPlacement {
+    readonly anchor: Position;
+    /** The label's offset from its anchor, in projected units. */
+    readonly shift: Position;
+}
+
+/** Searches per level for a label that does not fit at the level's lowest scale, each a sixteenth-doubling higher. */
+const ZOOM_LEVEL_STEPS = 16;
+
+/** The epsilon keeps an exact doubling from rounding into the level below. */
+function zoomLevelOf(zoom: number) {
+    return Math.max(0, Math.floor(Math.log2(zoom) + 1e-9));
+}
+
+/** The highest search step `zoom` has reached in `level`. */
+function zoomLevelStep(level: number, zoom: number) {
+    const step = Math.floor(ZOOM_LEVEL_STEPS * Math.log2(zoom / 2 ** level) + 1e-9);
+    return Math.min(ZOOM_LEVEL_STEPS - 1, Math.max(0, step));
+}
+
+/** The zoom a level's `step` searches at; the first is the level's lowest zoom, so every fit after it has room. */
+function zoomLevelSearchZoom(level: number, step: number) {
+    return 2 ** (level + step / ZOOM_LEVEL_STEPS);
+}
+
+/**
+ * How many leading steps the searches up to `fromX`/`fromY` and `toX`/`toY` share, as step `s` searches each axis
+ * at `min(s, reached)`.
+ */
+function sharedZoomLevelSteps(fromX: number, fromY: number, toX: number, toY: number) {
+    return Math.min(sharedAxisSteps(fromX, toX), sharedAxisSteps(fromY, toY));
+}
+
+function sharedAxisSteps(from: number, to: number) {
+    return from === to ? Infinity : Math.min(from, to) + 1;
+}
+
+/** `region` with both axes scaled, as a shape scaled on each axis offers room scaled alike. */
+function scaledFitRegion(region: FitRegion, scaleX: number, scaleY: number): FitRegion {
+    return {
+        spanAt: (top, bottom) => {
+            const [left, right] = region.spanAt(top / scaleY, bottom / scaleY);
+            return [left * scaleX, right * scaleX];
+        },
+        extentAbove: region.extentAbove * scaleY,
+        extentBelow: region.extentBelow * scaleY,
+    };
+}
+
+/** The room `region` offers text centred at `(shiftX, shiftY)` from its anchor, kept symmetric so the fit cannot move it. */
+function centredFitRegion(region: FitRegion, shiftX: number, shiftY: number): FitRegion {
+    const extent = Math.max(0, Math.min(region.extentAbove + shiftY, region.extentBelow - shiftY));
+    return {
+        spanAt: memoiseByBand((top, bottom) => {
+            const [left, right] = region.spanAt(top + shiftY, bottom + shiftY);
+            const half = Math.max(0, Math.min(shiftX - left, right - shiftX));
+            return [-half, half];
+        }),
+        extentAbove: extent,
+        extentBelow: extent,
+    };
 }
 
 /** Bisection steps from the anchor towards the centroid when the label does not fit at the centroid itself. */
@@ -446,23 +541,111 @@ export class MapShapeSeries
         return labelLayout.wrapAnchor;
     }
 
-    // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
-    // keeps the single-line anchor; anything else is also tried at the squarer one and the fuller result wins.
-    // The winner then moves as near the centroid as it can while still fitting as well.
+    // The label is fitted in place where its zoom level put it, so it reflows as the shape grows but does not move.
     private placeLabel(
         { layout: labelLayout, polygon }: MapShapeLabelTarget,
-        { text: labelText, policy: fit, font }: LabelFitDescriptor,
+        descriptor: LabelFitDescriptor,
         inset: LabelFitting['inset']
     ): PlacedFit | undefined {
         const { scale } = this;
         if (scale == null) return;
 
+        const placement = this.zoomLevelPlacement(scale, labelLayout, descriptor, inset);
+        if (placement == null) return;
+        const { anchor, shift } = placement;
+        const [x, y] = scale.convert(fixedScale.invert(anchor));
+        const [unitX, unitY] = scale.pixelsPerUnit();
+        const shiftX = shift[0] * unitX;
+        const shiftY = shift[1] * unitY;
+        const region = centredFitRegion(insetItemRegion(polygonFitRegion(polygon, x, y), inset), shiftX, shiftY);
+        const fitted = fitLabelTextToRegionAutoSize(
+            descriptor.text,
+            withFitRegion(descriptor.policy, region),
+            descriptor.font,
+            true
+        );
+        if (!hasRealChars(fitted.text)) return;
+        return { text: fitted.text, x: x + shiftX, y: y + shiftY + fitted.offsetY, fontSize: fitted.fontSize };
+    }
+
+    private zoomLevelPlacement(
+        scale: MercatorScale,
+        labelLayout: LabelLayout,
+        fit: LabelFitDescriptor,
+        inset: ItemLabelClearance
+    ): LabelPlacement | undefined {
+        const [unitX, unitY] = scale.pixelsPerUnit();
+        const [restX, restY] = scale.pixelsPerUnit(scale.unzoomedRange);
+        const zoomX = unitX / restX;
+        const zoomY = unitY / restY;
+        let cached = labelLayout.zoomLevel;
+        const sameInputs =
+            cached?.restX === restX &&
+            cached.restY === restY &&
+            cached.fit.text === fit.text &&
+            objectsEqual(cached.fit.policy, fit.policy) &&
+            objectsEqual(cached.fit.font, fit.font) &&
+            cached.inset.x === inset.x &&
+            cached.inset.y === inset.y;
+        const levelX = zoomLevelOf(zoomX);
+        const levelY = zoomLevelOf(zoomY);
+        if (!sameInputs || cached?.levelX !== levelX || cached.levelY !== levelY) {
+            cached = {
+                levelX,
+                levelY,
+                restX,
+                restY,
+                fit,
+                inset,
+                reachedX: -1,
+                reachedY: -1,
+                step: -1,
+                placement: undefined,
+            };
+            labelLayout.zoomLevel = cached;
+        }
+        const reachedX = zoomLevelStep(levelX, zoomX);
+        const reachedY = zoomLevelStep(levelY, zoomY);
+        const last = Math.max(reachedX, reachedY);
+        const shared = sharedZoomLevelSteps(cached.reachedX, cached.reachedY, reachedX, reachedY);
+        // A placement holds while the steps that led to it, or as many as the zoom still reaches, search the same.
+        if (cached.placement != null && shared > Math.min(cached.step, last)) return cached.placement;
+
+        cached.placement = undefined;
+        cached.reachedX = reachedX;
+        cached.reachedY = reachedY;
+        cached.step = Math.min(shared, cached.step + 1) - 1;
+        while (cached.step < last) {
+            cached.step += 1;
+            const placement = this.searchLabelPlacement(
+                labelLayout,
+                fit,
+                inset,
+                restX * zoomLevelSearchZoom(levelX, Math.min(cached.step, reachedX)),
+                restY * zoomLevelSearchZoom(levelY, Math.min(cached.step, reachedY))
+            );
+            if (placement != null) {
+                cached.placement = placement;
+                return placement;
+            }
+        }
+    }
+
+    // Each line is wrapped to the width the polygon offers where it lands. Text that fits whole on one line
+    // keeps the single-line anchor; anything else is also tried at the squarer one and the fuller result wins.
+    // The winner then moves as near the centroid as it can while still fitting as well.
+    private searchLabelPlacement(
+        labelLayout: LabelLayout,
+        { text: labelText, policy: fit, font }: LabelFitDescriptor,
+        inset: ItemLabelClearance,
+        unitX: number,
+        unitY: number
+    ): LabelPlacement | undefined {
         const fitAt = (fixedX: number, fixedY: number) => {
-            const [x, y] = scale.convert(fixedScale.invert([fixedX, fixedY]));
-            const region = insetItemRegion(polygonFitRegion(polygon, x, y), inset);
+            const fixedRegion = polygonFitRegion(labelLayout.fixedPolygon, fixedX, fixedY);
+            const region = insetItemRegion(scaledFitRegion(fixedRegion, unitX, unitY), inset);
             const fitted = fitLabelTextToRegionAutoSize(labelText, withFitRegion(fit, region), font);
-            const kept = keptCharacters(fitted.text);
-            return { fixedX, fixedY, x: x + fitted.offsetX, y: y + fitted.offsetY, fitted, kept };
+            return { fixedX, fixedY, fitted, kept: keptCharacters(fitted.text) };
         };
 
         let placed = fitAt(labelLayout.x, labelLayout.y);
@@ -478,7 +661,8 @@ export class MapShapeSeries
         if (!hasRealChars(placed.fitted.text)) return;
         placed = centreLabel(placed, labelLayout.centroid, fitAt, font.fontSize);
 
-        return { text: placed.fitted.text, x: placed.x, y: placed.y, fontSize: placed.fitted.fontSize };
+        const { offsetX, offsetY } = placed.fitted;
+        return { anchor: [placed.fixedX, placed.fixedY], shift: [offsetX / unitX, offsetY / unitY] };
     }
 
     private resolveColumn<T>(
@@ -786,59 +970,47 @@ export class MapShapeSeries
         { datumIndex, datum, colorValue }: Partial<MapShapeNodeDatum>,
         isHighlight: boolean
     ): Required<NormalisedMapShapeSeriesStyle> & AgItemShadowStyle {
-        const { options, colorScale } = this;
+        const { styleView, options, colorScale } = this;
         const { colorKey, colorScale: colorScaleProps, itemStyler } = options;
-        const { missingDataFill } = colorScaleProps;
 
-        const { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
-        const baseStyle: Required<NormalisedMapShapeSeriesStyle> & { opacity: number } = {
-            fill,
-            fillOpacity,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            opacity: 1,
-        };
-
+        let fill: NormalisedMapShapeSeriesStyle['fill'];
         if (colorValue != null) {
-            const fillOverride = this.isColorScaleValid()
-                ? colorScale.convert(colorValue)
-                : colorScaleProps.fills[0]?.color;
-            if (fillOverride != null) {
-                baseStyle.fill = fillOverride;
-            }
-        } else if (colorKey != null && missingDataFill != null) {
-            baseStyle.fill = missingDataFill;
+            fill = this.isColorScaleValid() ? colorScale.convert(colorValue) : colorScaleProps.fills[0]?.color;
+        } else if (colorKey != null) {
+            fill = colorScaleProps.missingDataFill;
         }
+        const colorStyle = fill == null ? undefined : { fill };
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        let style: Required<NormalisedMapShapeSeriesStyle> & AgItemShadowStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            baseStyle
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            colorStyle
         );
+        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
 
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
-        }
-
-        return style;
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
+        );
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            colorStyle
+        );
     }
 
     /** Laid out with the unhighlighted `itemStyler` result, so hovering restyles a label without reflowing it. */
@@ -852,6 +1024,23 @@ export class MapShapeSeries
     private makeLabelFormatterParams() {
         const { idKey, idName, colorKey, colorName, labelKey, labelName } = this.options;
         return { idKey, idName, colorKey, colorName, labelKey, labelName };
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<MapShapeStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: MAP_SHAPE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
     }
 
     private makeItemStylerParams(

@@ -11,6 +11,8 @@ type AnimatableRadialColumnDatum = {
     axisOuterRadius: number;
     startAngle: number;
     endAngle: number;
+    stackStartRadius: number;
+    stackEndRadius: number;
 };
 
 type RadiiDatum = { innerRadius: number; outerRadius: number };
@@ -111,18 +113,24 @@ export function prepareRadialColumnAnimationFunctions(axisZeroRadius: number) {
         let columnWidth: number;
         let axisInnerRadius: number;
         let axisOuterRadius: number;
+        let stackStartRadius: number;
+        let stackEndRadius: number;
         if (status === 'removed' || status === 'updated') {
             innerRadius = node.innerRadius;
             outerRadius = node.outerRadius;
             columnWidth = node.columnWidth;
             axisInnerRadius = node.axisInnerRadius;
             axisOuterRadius = node.axisOuterRadius;
+            stackStartRadius = node.stackStartRadius;
+            stackEndRadius = node.stackEndRadius;
         } else {
             innerRadius = axisZeroRadius;
             outerRadius = axisZeroRadius;
             columnWidth = datum.columnWidth;
             axisInnerRadius = datum.axisInnerRadius;
             axisOuterRadius = datum.axisOuterRadius;
+            stackStartRadius = axisZeroRadius;
+            stackEndRadius = axisZeroRadius;
         }
 
         const phase = motion.NODE_UPDATE_STATE_TO_PHASE_MAPPING[status];
@@ -134,6 +142,8 @@ export function prepareRadialColumnAnimationFunctions(axisZeroRadius: number) {
             axisOuterRadius,
             startAngle,
             endAngle,
+            stackStartRadius,
+            stackEndRadius,
             phase,
         };
     };
@@ -150,18 +160,24 @@ export function prepareRadialColumnAnimationFunctions(axisZeroRadius: number) {
         let columnWidth: number;
         let axisInnerRadius: number;
         let axisOuterRadius: number;
+        let stackStartRadius: number;
+        let stackEndRadius: number;
         if (status === 'removed') {
             innerRadius = node.innerRadius;
             outerRadius = node.innerRadius;
             columnWidth = node.columnWidth;
             axisInnerRadius = node.axisInnerRadius;
             axisOuterRadius = node.axisOuterRadius;
+            stackStartRadius = node.stackStartRadius;
+            stackEndRadius = node.stackStartRadius;
         } else {
             innerRadius = Number.isNaN(datum.innerRadius) ? axisZeroRadius : datum.innerRadius;
             outerRadius = Number.isNaN(datum.outerRadius) ? axisZeroRadius : datum.outerRadius;
             columnWidth = Number.isNaN(datum.columnWidth) ? node.columnWidth : datum.columnWidth;
             axisInnerRadius = datum.axisInnerRadius;
             axisOuterRadius = datum.axisOuterRadius;
+            stackStartRadius = Number.isNaN(datum.stackStartRadius) ? axisZeroRadius : datum.stackStartRadius;
+            stackEndRadius = Number.isNaN(datum.stackEndRadius) ? axisZeroRadius : datum.stackEndRadius;
         }
 
         const visibility = status === 'removed' ? undefined : gapVisibility(datum, node.previousDatum);
@@ -173,6 +189,8 @@ export function prepareRadialColumnAnimationFunctions(axisZeroRadius: number) {
             axisOuterRadius,
             startAngle,
             endAngle,
+            stackStartRadius,
+            stackEndRadius,
             ...visibility,
         };
     };
@@ -190,6 +208,8 @@ export function resetRadialColumnSelectionFn(
         axisOuterRadius,
         startAngle,
         endAngle,
+        stackStartRadius,
+        stackEndRadius,
     }: AnimatableRadialColumnDatum
 ) {
     return {
@@ -200,6 +220,8 @@ export function resetRadialColumnSelectionFn(
         axisOuterRadius,
         startAngle,
         endAngle,
+        stackStartRadius,
+        stackEndRadius,
         visible: Number.isFinite(innerRadius) && Number.isFinite(outerRadius),
     };
 }

@@ -1,3 +1,4 @@
+import type { Logger } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
 import {
@@ -162,6 +163,13 @@ export function dataSetSources<T>(data: T[], scopes = ['test']) {
     return { dataSet, sources: new Map([...scopes.map((s) => [s, dataSet] as const)]) };
 }
 
+/** A separate DataSet per scope, each holding that scope's rows. */
+export function dataSetsByScope(rowsByScope: Record<string, unknown[]>) {
+    return new Map(
+        Object.keys(rowsByScope).map((scope) => [scope, new DataSet(rowsByScope[scope], testLogger)] as const)
+    );
+}
+
 export function basicDataSet<T>(data: T[], scopes = ['test']) {
     return dataSetSources(data, scopes).sources;
 }
@@ -196,27 +204,10 @@ export function extractGroupValues(data: GroupedData<unknown>, groupIndex?: numb
     return result;
 }
 
-// Domain verification helpers
-export function verifyDomain(
-    data: any,
-    expected: {
-        keys?: number[][];
-        values?: number[][];
-        count?: number;
-    }
-) {
-    if (expected.keys) {
-        expect(data.domain.keys).toEqual(expected.keys);
-    }
-    if (expected.values) {
-        expect(data.domain.values).toEqual(expected.values);
-    }
-    if (expected.count !== undefined) {
-        expect(data.input.count).toBe(expected.count);
-    }
-}
-
 // Fixture factories
-export function createDataModel<Grouped extends boolean | undefined = undefined>(opts: DataModelOptions<any, Grouped>) {
-    return new DataModel<any, any, Grouped>(opts, testLogger);
+export function createDataModel<Grouped extends boolean | undefined = undefined>(
+    opts: DataModelOptions<any, Grouped>,
+    logger: Logger = testLogger
+) {
+    return new DataModel<any, any, Grouped>(opts, logger);
 }

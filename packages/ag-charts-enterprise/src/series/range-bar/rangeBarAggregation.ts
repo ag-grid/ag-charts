@@ -15,7 +15,7 @@ type ProcessedData = _ModuleSupport.ProcessedData<any>;
 type DataModel = _ModuleSupport.DataModel<any, any, any>;
 
 export type RangeBarSeriesDataAggregationFilter = ExtremesAggregationFilter;
-export type RangeBarPartialAggregationResult = ExtremesPartialAggregationResult;
+type RangeBarPartialAggregationResult = ExtremesPartialAggregationResult;
 
 function aggregateRangeBarData(
     xValues: any[],

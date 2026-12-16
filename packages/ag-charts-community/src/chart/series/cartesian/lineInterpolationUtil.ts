@@ -15,7 +15,7 @@ const MAX_CATEGORIES = 1000;
 
 type AxisValue = string | number;
 
-export interface SpanDatum {
+interface SpanDatum {
     span: Span;
     xValue0: any;
     yValue0: any;
@@ -23,7 +23,7 @@ export interface SpanDatum {
     yValue1: any;
 }
 
-export interface SpanContext {
+interface SpanContext {
     scales: CartesianSeriesNodeDataContext['scales'];
     data: SpanDatum[];
     zeroData?: SpanDatum[];
@@ -40,7 +40,7 @@ export interface SpanInterpolation {
     to: Span;
 }
 
-export interface SpanInterpolationResult {
+interface SpanInterpolationResult {
     removed: SpanInterpolation[];
     moved: SpanInterpolation[];
     added: SpanInterpolation[];
@@ -72,7 +72,7 @@ function toAxisValue(value: any) {
     return transformIntegratedCategoryValue(value).valueOf();
 }
 
-export function scale(val: number | string | Date, scaling?: Scaling) {
+function scale(val: number | string | Date, scaling?: Scaling) {
     if (!scaling) return Number.NaN;
 
     if (val instanceof Date) {

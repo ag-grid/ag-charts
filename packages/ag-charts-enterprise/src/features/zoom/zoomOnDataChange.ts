@@ -69,7 +69,7 @@ function preserveDomain(domainMinMax: DomainMinMax, visibleMinMax: VisibleMinMax
     return zoom.min < zoom.max ? zoom : { direction: 'x', min: 0, max: 1 };
 }
 
-export interface ZoomOnDataChangeCtx extends Pick<
+interface ZoomOnDataChangeCtx extends Pick<
     _ModuleSupport.ChartRegistry,
     'chartState' | 'eventsHub' | 'axisManager' | 'logger' | 'dataService'
 > {

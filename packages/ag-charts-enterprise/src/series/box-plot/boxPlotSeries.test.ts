@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
     type AgBoxPlotSeriesItemStylerParams,
@@ -489,6 +489,31 @@ describe('BoxPlotSeries', () => {
             await compareSnapshot(
                 await createEnterpriseChart(buildOptions(SHADOW, { whisker: STYLED_WHISKERS }, 'horizontal'))
             );
+        });
+    });
+
+    describe('item styler whisker stroke', () => {
+        let chart: AgChartInstance | undefined;
+        afterEach(() => {
+            chart?.destroy();
+            chart = undefined;
+        });
+
+        it.each([
+            ['follows the stroke an item styler gives its box', {}, { styled: 'red', plain: 'blue' }],
+            ['keeps the series whisker stroke', { whisker: { stroke: 'green' } }, { styled: 'green', plain: 'green' }],
+        ])('a whisker %s', async (_name, seriesOptions, expected) => {
+            const series: AgBoxPlotSeriesOptions = {
+                ...BOX_PLOT_SERIES,
+                stroke: 'blue',
+                ...seriesOptions,
+                itemStyler: ({ datum }) => (datum.year === '2021' ? { stroke: 'red' } : {}),
+            };
+            chart = await createEnterpriseChart({ ...BOX_PLOT_BAR_OPTIONS, series: [series] });
+
+            const [first, second] = itemNodes<WhiskerItemNode & { readonly wickStroke?: string }>(chart);
+            expect(second.wickStroke).toBe(expected.styled);
+            expect(first.wickStroke).toBe(expected.plain);
         });
     });
 

@@ -8,9 +8,19 @@ export interface LayoutContext {
     width: number;
     height: number;
     layoutBox: BBox;
+    /**
+     * The space just outside `layoutBox` on each side that stays free beside the navigator, starting from the chart
+     * padding. An element that takes space from the left or right of `layoutBox` must update it: set it to the gap it
+     * leaves, or add its own width when it only spans the series area, as a vertical scrollbar does.
+     */
+    gutters: LayoutSideMap;
+    /** How far elements draw beyond the left and right edges of the series area, including the gap they keep. */
+    seriesOverhang: LayoutSideMap;
     scrollbars: ScrollbarLayoutMap;
     seriesInsets: SeriesInsetMap;
 }
+
+export type LayoutSideMap = Record<'left' | 'right', number>;
 
 export interface ScrollbarLayout {
     enabled: boolean;
@@ -25,7 +35,7 @@ export type ScrollbarLayoutMap = Partial<Record<AxisID, ScrollbarLayout>>;
 /** The width reserved between the axes at each position and the series area. */
 export type SeriesInsetMap = Partial<Record<AgCartesianAxisPosition, number>>;
 
-export interface LayoutState {
+interface LayoutState {
     axes?: Record<string, AxisLayout>;
     clipSeries?: boolean;
     series: { rect: BBox; paddedRect: BBox; visible: boolean };
@@ -63,6 +73,8 @@ export class LayoutManager {
             width,
             height,
             layoutBox: new BBox(0, 0, width, height),
+            gutters: { left: 0, right: 0 },
+            seriesOverhang: { left: 0, right: 0 },
             scrollbars: {},
             seriesInsets: {},
         };

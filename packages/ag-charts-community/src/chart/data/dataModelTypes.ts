@@ -19,15 +19,6 @@ export interface DataGroup {
     validScopes: Set<ScopeId>;
 }
 
-export interface UngroupedDataItem<I, D, V> {
-    index: I;
-    keys: any[];
-    values: V;
-    aggValues?: [AgNumericValue, AgNumericValue][];
-    datum: D;
-    validScopes?: Set<string>;
-}
-
 export const KEY_SORT_ORDERS = Symbol('key-sort-orders');
 export const COLUMN_SORT_ORDERS = Symbol('column-sort-orders');
 export const DOMAIN_RANGES = Symbol('domain-ranges');
@@ -100,7 +91,7 @@ export type MergedColumnBatch = [
     boolean[] | undefined,
 ];
 
-export interface CommonMetadata<D> {
+interface CommonMetadata<D> {
     input: { count: number };
     scopes: Set<ScopeId>;
     dataSources: Map<ScopeId, DataSet<unknown>>;
@@ -176,7 +167,7 @@ export interface ProcessedDataDef {
 export type ProcessedData<D> = UngroupedData<D> | GroupedData<D>;
 
 /** Metadata about applied/skipped optimizations for debugging */
-export interface OptimizationMetadata {
+interface OptimizationMetadata {
     /** Was reprocessing path used? */
     reprocessing?: {
         applied: boolean;
@@ -240,7 +231,7 @@ export interface OptimizationMetadata {
     };
 }
 
-export type DatumPropertyType = 'range' | 'category';
+type DatumPropertyType = 'range' | 'category';
 
 // Keep track of the number of missing values in each per-series data array.
 export type MissMap = Map<string, number>;
@@ -275,7 +266,7 @@ export type Scoped = {
     scopes: ScopeId[];
 };
 
-export type PropertyIdentifiers = {
+type PropertyIdentifiers = {
     id?: string;
     /** Map<Scope, Set<Id>> */
     idsMap?: Map<string, Set<string>>;
@@ -335,7 +326,7 @@ export type AggregatePropertyDefinition<
         finalFunction?: (result: R2) => [number, number];
     };
 
-export type GroupValueAdjustFn<D, K extends keyof D & string> = (
+type GroupValueAdjustFn<D, K extends keyof D & string> = (
     columns: D[K][][],
     indexes: number[],
     dataGroup: DataGroup,
@@ -358,7 +349,7 @@ export type GroupValueProcessorDefinition<D, K extends keyof D & string> = Prope
         supportsReprocessing?: boolean;
     };
 
-export type PropertyValueAdjustFn<D> = (processedData: ProcessedData<D>, valueIndex: number) => void;
+type PropertyValueAdjustFn<D> = (processedData: ProcessedData<D>, valueIndex: number) => void;
 
 export type PropertyValueProcessorDefinition<D> = PropertyIdentifiers & {
     type: 'property-value-processor';
@@ -366,8 +357,8 @@ export type PropertyValueProcessorDefinition<D> = PropertyIdentifiers & {
     adjust: () => PropertyValueAdjustFn<D>;
 };
 
-export type ReducerOutputTypes = NonNullable<UngroupedData<any>['reduced']>;
-export type ReducerOutputKeys = keyof ReducerOutputTypes;
+type ReducerOutputTypes = NonNullable<UngroupedData<any>['reduced']>;
+type ReducerOutputKeys = keyof ReducerOutputTypes;
 export type ReducerBandKey = Extract<ReducerOutputKeys, string>;
 export type ReducerOutputPropertyDefinition<P extends ReducerOutputKeys = ReducerOutputKeys> = PropertyIdentifiers & {
     type: 'reducer';

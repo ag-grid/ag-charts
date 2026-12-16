@@ -116,6 +116,10 @@ interface FontAccumulator {
     fonts: Set<string>;
 }
 
+function isFontIcon(node: any): node is { family: unknown; weight?: unknown } {
+    return node.type === 'font' && typeof node.content === 'string' && node.family != null;
+}
+
 function newFontAccumulator(): FontAccumulator {
     return { googleFonts: new Set(), fonts: new Set() };
 }
@@ -588,9 +592,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             // No series changes - skip these.
             delete deltaOptions['series'];
         } else {
-            // Need to take full series options in update cases.
+            // Need to take full series options in update cases; copied to keep fast properties, see `validateSeriesOptions`.
             deltaOptions.series = deltaOptions.series.map((s, i) => {
-                return merge(s, baseOptions.series?.[i] ?? {});
+                const full = merge(s, baseOptions.series?.[i] ?? {});
+                return { ...(full as object) } as typeof full;
             });
         }
     }
@@ -697,7 +702,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         this.soloSeriesIntegrity(options);
 
-        const missingSeriesModules = this.validateSeriesOptions(options, this.validateParams);
+        const seriesParams = presetDef?.reportsSeriesAdvisories
+            ? { ...this.validateParams, silentAdvisories: true }
+            : this.validateParams;
+        const missingSeriesModules = this.validateSeriesOptions(options, seriesParams);
 
         const chartType = detectChartType(options, this.moduleRegistry);
 
@@ -1018,7 +1026,9 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             this.logValidationErrors(invalid);
 
             if (!hasRequiredInPath(invalid, keyPath)) {
-                validatedSeriesOptions.push(cleared);
+                // OPTIMIZATION: `validate()` adds keys one at a time, which moves an object of ~20+ keys into V8
+                // dictionary mode; series read these options per datum, so hand them a fast-properties literal.
+                validatedSeriesOptions.push({ ...cleared });
             }
         }
         options.series = validatedSeriesOptions;
@@ -1922,6 +1932,8 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     private static processFontOptions(this: void, node: any, acc: FontAccumulator = newFontAccumulator()) {
         if (typeof node === 'object' && 'fontFamily' in node) {
             node.fontFamily = normaliseFontFamily(node.fontFamily, node.fontWeight, node.fontStyle, acc);
+        } else if (isFontIcon(node)) {
+            node.family = normaliseFontFamily(node.family, node.weight, undefined, acc);
         }
         return acc;
     }

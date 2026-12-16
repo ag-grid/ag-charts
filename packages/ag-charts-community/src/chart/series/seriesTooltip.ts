@@ -9,20 +9,12 @@ import {
     scaleLineDashName,
     toTextString,
 } from 'ag-charts-core';
-import type {
-    AgLineDashName,
-    AgTooltipRendererResult,
-    AgTooltipRendererSymbolLine,
-    PixelSize,
-    Renderer,
-} from 'ag-charts-types';
+import type { AgLineDashName, AgTooltipRendererSymbolLine, PixelSize } from 'ag-charts-types';
 
 import type { LegendLine, LegendMarker, LegendSymbolOptions } from '../legend/legendSymbol';
 import type { TooltipContent, TooltipStructuredContent } from '../tooltip/tooltip';
 
 const OVERRIDE_KEYS = ['heading', 'title', 'data'] as const;
-
-export type TooltipRenderer<P> = Renderer<P, AgTooltipRendererResult>;
 
 /** A renderer sets a stock dash name, which scales by the `strokeWidth` of the symbol; the series builds arrays. */
 function resolveLineDash(lineDash: PixelSize[] | AgLineDashName | undefined, strokeWidth: number | undefined) {

@@ -31,7 +31,7 @@ import type { NormalisedLineDash } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
-import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
+import { createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
 
 const {
     DEFAULT_POLAR_DIRECTION_KEYS,
@@ -66,6 +66,8 @@ export interface RadialColumnNodeDatum extends _ModuleSupport.DataModelSeriesNod
     readonly outerRadius: number;
     readonly stackInnerRadius: number;
     readonly stackOuterRadius: number;
+    readonly stackStartRadius: number;
+    readonly stackEndRadius: number;
     readonly startAngle: number;
     readonly endAngle: number;
     readonly midAngle: number;
@@ -102,6 +104,8 @@ export abstract class RadialColumnSeriesBase<
     }
 
     private readonly groupScale = new CategoryScale<string>();
+
+    readonly styleView = createRadialStyleView(this);
 
     public contextNodeData?: RadialColumnSeriesNodeDataContext;
 
@@ -276,6 +280,7 @@ export abstract class RadialColumnSeriesBase<
         );
         const radiusEndValues = dataModel.resolveColumnById(this, `radiusValue-end`, processedData, 'mixed-numeric');
         const radiusRawValues = dataModel.resolveColumnById(this, `radiusValue-raw`, processedData, 'mixed-numeric');
+        const radiusRangeIndex = dataModel.resolveProcessedDataIndexById(this, `radiusValue-range`);
 
         let groupPaddingInner = 0;
         let groupPaddingOuter = 0;
@@ -301,6 +306,7 @@ export abstract class RadialColumnSeriesBase<
         const { angleKey, radiusKey, angleName, radiusName, legendItemName, label } = this.options;
 
         const radiusDomain = this.getSeriesDomain(ChartAxisDirection.Radius).domain;
+        const stackStartRadius = axisTotalRadius - radiusScale.convert(zeroLike(radiusDomain[0]));
 
         const getLabelNodeDatum = (
             datum: RadialColumnNodeDatum,
@@ -337,7 +343,7 @@ export abstract class RadialColumnSeriesBase<
 
         const { dataSources } = processedData;
         const rawData = dataSources.get(this.id)?.data ?? [];
-        for (const { datumIndex } of dataModel.forEachGroupDatum(this, processedData)) {
+        for (const { datumIndex, group } of dataModel.forEachGroupDatum(this, processedData)) {
             const datum = rawData[datumIndex];
             const angleDatum = angleValues[datumIndex];
             // eslint-disable-next-line sonarjs/different-types-comparison
@@ -349,6 +355,7 @@ export abstract class RadialColumnSeriesBase<
             const innerRadiusDatum = radiusStartValues[datumIndex] ?? null;
             const outerRadiusDatum = radiusEndValues[datumIndex] ?? null;
             const negative = isPositive === radiusAxisReversed;
+            const stackEndDatum = group.aggregation[radiusRangeIndex][isPositive ? 1 : 0];
 
             let startAngle: number;
             let endAngle: number;
@@ -366,6 +373,7 @@ export abstract class RadialColumnSeriesBase<
 
             const innerRadius = axisTotalRadius - radiusScale.convert(innerRadiusDatum);
             const outerRadius = axisTotalRadius - radiusScale.convert(outerRadiusDatum);
+            const stackEndRadius = axisTotalRadius - radiusScale.convert(stackEndDatum);
             const midRadius = (innerRadius + outerRadius) / 2;
 
             const x = Math.cos(angle) * midRadius;
@@ -391,6 +399,8 @@ export abstract class RadialColumnSeriesBase<
                 outerRadius,
                 stackInnerRadius: innerRadius,
                 stackOuterRadius: outerRadius,
+                stackStartRadius,
+                stackEndRadius,
                 startAngle,
                 endAngle,
                 midAngle: angle,
@@ -467,9 +477,6 @@ export abstract class RadialColumnSeriesBase<
         const fillBBox = this.getShapeFillBBox();
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
-        // No itemStyler: style is a pure function of (highlightState, selectionState); cache by state.
-        const styleCache =
-            hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
 
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
@@ -480,32 +487,14 @@ export abstract class RadialColumnSeriesBase<
                 const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                 const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
                 if (hasItemStylers) {
-                    if (styleCache == null) {
-                        nodeDatum.style = getItemStyle(
-                            this,
-                            nodeDatum,
-                            isHighlight,
-                            highlightState,
-                            selectionState,
-                            candidateState
-                        );
-                    } else {
-                        const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}`;
-                        let cached = styleCache.get(stateKey);
-                        if (cached === undefined) {
-                            // Concrete nodeDatum required: getStyle treats `undefined` as "ignore styler".
-                            cached = getItemStyle(
-                                this,
-                                nodeDatum,
-                                isHighlight,
-                                highlightState,
-                                selectionState,
-                                candidateState
-                            );
-                            styleCache.set(stateKey, cached);
-                        }
-                        nodeDatum.style = cached;
-                    }
+                    nodeDatum.style = getItemStyle(
+                        this,
+                        nodeDatum,
+                        isHighlight,
+                        highlightState,
+                        selectionState,
+                        candidateState
+                    );
                 }
                 const bringToFront = !_ModuleSupport.isUnselected(selectionState);
                 node.zIndex = bringToFront ? 1 : 0;

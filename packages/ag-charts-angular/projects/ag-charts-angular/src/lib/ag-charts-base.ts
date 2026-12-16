@@ -99,6 +99,12 @@ export abstract class AgChartsBase<Options extends {}> implements AfterViewInit,
         if (propsOptions.contextMenu) {
             patched.contextMenu = this.patchContextMenu(propsOptions.contextMenu);
         }
+        if (propsOptions.annotations) {
+            patched.annotations = this.patchAnnotations(propsOptions.annotations);
+        }
+        if (typeof propsOptions.theme === 'object' && propsOptions.theme != null) {
+            patched.theme = this.patchTheme(propsOptions.theme);
+        }
         if (typeof propsOptions.validations?.issueRaised === 'function') {
             patched.validations = {
                 ...propsOptions.validations,
@@ -163,6 +169,43 @@ export abstract class AgChartsBase<Options extends {}> implements AfterViewInit,
             patched.items = this.wrapContextMenuItems(patched.items);
         }
         return patched;
+    }
+
+    // Custom annotation toolbar actions are dispatched from out-of-zone DOM listeners, like context-menu actions.
+    /** Financial charts take their annotation toolbar buttons from theme overrides, at any `baseTheme` depth. */
+    private patchTheme(theme: any): any {
+        const patched = { ...theme };
+        if (theme.overrides) {
+            patched.overrides = Object.fromEntries(
+                Object.entries<any>(theme.overrides).map(([key, override]) => [
+                    key,
+                    override?.annotations
+                        ? { ...override, annotations: this.patchAnnotations(override.annotations) }
+                        : override,
+                ])
+            );
+        }
+        if (typeof theme.baseTheme === 'object' && theme.baseTheme != null) {
+            patched.baseTheme = this.patchTheme(theme.baseTheme);
+        }
+        return patched;
+    }
+
+    private patchAnnotations(annotations: any): any {
+        const buttons = annotations.toolbar?.buttons;
+        if (!Array.isArray(buttons)) return annotations;
+
+        return {
+            ...annotations,
+            toolbar: {
+                ...annotations.toolbar,
+                buttons: buttons.map((button: any) =>
+                    typeof button?.action === 'function'
+                        ? { ...button, action: this.wrapZoneAction(button.action) }
+                        : button
+                ),
+            },
+        };
     }
 
     private wrapGetItems(getItems: AgContextMenuGetItemsCallback): AgContextMenuGetItemsCallback {

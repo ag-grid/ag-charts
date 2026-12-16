@@ -190,11 +190,10 @@ export abstract class Widget<
         setElementStyle(this.elem, 'cursor', cursor);
     }
 
-    setTextContent(textContent: string | undefined) {
-        const text = textContent ?? '';
+    setTextContent(textContent = '') {
         // Writing `textContent` also replaces child elements, so only text-only content can skip the write.
-        if (this.elem.childElementCount === 0 && this.elem.textContent === text) return;
-        this.elem.textContent = text;
+        if (this.elem.childElementCount === 0 && this.elem.textContent === textContent) return;
+        this.elem.textContent = textContent;
     }
 
     getTextContent(): string {

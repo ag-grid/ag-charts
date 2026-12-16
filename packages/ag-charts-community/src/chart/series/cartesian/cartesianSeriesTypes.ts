@@ -75,18 +75,6 @@ export interface CartesianCreateNodeDataContext<TDatum extends CartesianSeriesNo
 }
 
 /**
- * Specialized context for bar-like series (Bar, Histogram, RangeBar, Waterfall).
- * Adds bar-specific positioning fields.
- */
-export interface CartesianBarLikeContext<
-    TDatum extends CartesianSeriesNodeDatum,
-> extends CartesianCreateNodeDataContext<TDatum> {
-    readonly barWidth: number;
-    readonly groupOffset: number;
-    readonly crisp: boolean;
-}
-
-/**
  * Specialized context for marker-like series (Line, Area, Bubble, Scatter).
  * Adds marker-specific offset fields for band scale positioning.
  */
@@ -183,11 +171,6 @@ export interface CartesianAnimationDataOf<TTypes extends CartesianSeriesTypes> {
     seriesRect?: BBox;
     duration?: number;
 }
-
-/**
- * Selection type for datum nodes derived from a CartesianSeriesTypes interface.
- */
-export type DatumSelectionOf<TTypes extends CartesianSeriesTypes> = Selection<DatumOf<TTypes>, NodeOf<TTypes>>;
 
 /**
  * Selection type for label nodes derived from a CartesianSeriesTypes interface.

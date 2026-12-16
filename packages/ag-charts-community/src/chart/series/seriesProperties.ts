@@ -21,7 +21,7 @@ export type HighlightStyleOptionKey =
 
 export type SelectionStyleOptionKey = 'selectedItem' | 'unselectedItem' | 'unselectedSeries';
 
-export function getHighlightStyleOptionKeys(highlightState: HighlightState): HighlightStyleOptionKey[] {
+function getHighlightStyleOptionKeys(highlightState: HighlightState): HighlightStyleOptionKey[] {
     switch (highlightState) {
         case HighlightState.Item:
             return ['highlightedItem', 'highlightedSeries'];
@@ -36,7 +36,7 @@ export function getHighlightStyleOptionKeys(highlightState: HighlightState): Hig
     }
 }
 
-export function getSelectionStyleOptionKeys(selectionState: SelectionState): SelectionStyleOptionKey[] {
+function getSelectionStyleOptionKeys(selectionState: SelectionState): SelectionStyleOptionKey[] {
     switch (selectionState) {
         case SelectionState.Item:
             return ['selectedItem'];
@@ -116,7 +116,7 @@ export function isUnselected(state: SelectionState | undefined): boolean {
 }
 
 // A "relevant" selection state is one that affects the styling.
-export function isRelevantSelectionState(
+function isRelevantSelectionState(
     state: SelectionState | undefined
 ): state is Exclude<SelectionState, SelectionState.None> {
     const isIrrelevant: boolean = state === undefined || state === SelectionState.None;

@@ -8,7 +8,7 @@ import { Axis } from './axis';
 import type { TickInterval } from './axisTick';
 import { resetAxisLabelSelectionFn } from './axisUtil';
 
-export interface PolarAxisPathPoint {
+interface PolarAxisPathPoint {
     x: number;
     y: number;
     moveTo: boolean;

@@ -446,7 +446,7 @@ function survivingCharacters(text: string) {
     // OPTIMIZATION: counted in place rather than by stripping copies, as the region fit scores every candidate.
     let kept = 0;
     for (let i = 0; i < text.length; i += 1) {
-        if (!isDroppedCharCode(text.charCodeAt(i))) kept += 1;
+        if (!isDroppedCharCode(text.codePointAt(i)!)) kept += 1;
     }
     return kept;
 }
@@ -2088,7 +2088,7 @@ function lineGraphemeCount(segments: MeasuredSegment[], from: number, to: number
         const length = lineLength(segment);
         const stop = Math.min(hi - offset, length);
         for (let j = Math.max(lo - offset, 0); j < stop; j++) {
-            const code = segment.text.charCodeAt(j);
+            const code = segment.text.codePointAt(j)!;
             // Below the combining marks every code unit but a CR, which joins a following LF, is its own grapheme.
             if (code >= 0x0300 || code === 0x0d) return graphemeSegments(lineSlice(segments, from, to, lo, hi)).length;
             count++;

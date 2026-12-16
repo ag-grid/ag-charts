@@ -32,7 +32,7 @@ import {
 import { type LabelFormatting, formatSingleLabel } from '../util/labelFormatter';
 import type { LinearGaugeLabelDatum } from './linearGaugeTypes';
 
-export function createLinearGradient(
+function createLinearGradient(
     fills: NormalisedGaugeColorStop[] | undefined,
     fillMode: AgGaugeFillMode,
     defaultColorRange: string[],

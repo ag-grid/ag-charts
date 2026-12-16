@@ -47,7 +47,10 @@ const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
             label: {
                 enabled: true,
                 spacing: 11,
-                avoidCollisions: true,
+                collision: {
+                    alwaysShow: { $not: { $path: ['../avoidCollisions', true] } },
+                    threshold: { $path: '../minSpacing' },
+                },
             },
             ...undocumentedThemeOptions({
                 defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] },

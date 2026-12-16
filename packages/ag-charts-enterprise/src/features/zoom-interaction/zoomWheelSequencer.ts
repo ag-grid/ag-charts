@@ -3,7 +3,7 @@ import type { WheelWidgetEvent } from 'ag-charts-core';
 
 export type ZoomWheelSequencerCbResult = 'abort' | 'capped' | 'uncapped';
 
-export type ZoomWheelSequencerCb = () => ZoomWheelSequencerCbResult;
+type ZoomWheelSequencerCb = () => ZoomWheelSequencerCbResult;
 
 export class ZoomWheelSequencer {
     private isFirstWheelEvent = true;

@@ -96,7 +96,7 @@ import type { UpdateProcessor } from './update/processor';
 
 const debug = Debug.create(true, 'opts');
 
-export type TransferableResources = {
+type TransferableResources = {
     container?: HTMLElement;
     styleContainer?: HTMLElement;
     scene: Scene;
@@ -135,7 +135,7 @@ function hasDataInWindow(series: UnknownSeries, window: DataLoadWindow | undefin
     return min > max || (max >= window.start && min <= window.end);
 }
 
-export type ChartTypeFactory = { readonly name: string; create(host: ChartTypeHost): ChartTypeInstance };
+type ChartTypeFactory = { readonly name: string; create(host: ChartTypeHost): ChartTypeInstance };
 
 export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     static readonly className: string = 'Chart';
@@ -475,7 +475,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 if (border.enabled) {
                     e.layoutBox.shrink(border.strokeWidth);
                 }
-                e.layoutBox.shrink(ctx.chartState.getValue('options', 'padding'));
+                const padding = ctx.chartState.getValue('options', 'padding');
+                e.layoutBox.shrink(padding);
+                e.gutters.left = padding.left;
+                e.gutters.right = padding.right;
                 this.chartCaptions.positionCaptions(e);
             }),
             ctx.eventsHub.on('layout:complete', (e) => this.chartCaptions.positionAbsoluteCaptions(e)),
@@ -801,6 +804,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
     private clearCallbackCache() {
         this.ctx.callbackCache.invalidateCache();
+        this.ctx.optionsGraphService.invalidateViews();
         for (const series of this.series) {
             series.resetDatumCallbackCache();
         }

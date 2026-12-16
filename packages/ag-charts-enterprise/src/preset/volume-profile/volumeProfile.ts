@@ -63,8 +63,8 @@ export function groupVolumeProfile(
 }
 
 /** Fixed series ids of the two profile series, in both the Volume Profile Chart and the Financial Chart. */
-export const VOLUME_PROFILE_UP_SERIES_ID = 'volumeProfileUp';
-export const VOLUME_PROFILE_DOWN_SERIES_ID = 'volumeProfileDown';
+const VOLUME_PROFILE_UP_SERIES_ID = 'volumeProfileUp';
+const VOLUME_PROFILE_DOWN_SERIES_ID = 'volumeProfileDown';
 
 // Both series give the same heading, which is what groups their rows into one tooltip.
 const priceRangeHeading = ({ priceLow, priceHigh }: VolumeProfileDatum) => `${priceLow}-${priceHigh}`;

@@ -19,7 +19,6 @@ import { DEFAULT_TOOLTIP_CLASS, type TooltipContent, type TooltipPaginationState
 
 export {
     DEFAULT_TOOLTIP_CLASS,
-    tooltipHtml,
     tooltipContentAriaLabel,
     isTooltipValueMissing,
     type TooltipContent,
@@ -32,12 +31,12 @@ export {
 const DEFAULT_TOOLTIP_OFFSET = 12;
 
 type TooltipOffsets = CanvasPoint & { nodeCanvasX?: number; nodeCanvasY?: number };
-export type TooltipEventType = 'pointermove' | 'click' | 'dblclick' | 'keyboard';
+type TooltipEventType = 'pointermove' | 'click' | 'dblclick' | 'keyboard';
 export type TooltipPointerEvent<T extends TooltipEventType = TooltipEventType> = Readonly<TooltipOffsets> & {
     readonly type: T;
 };
 
-export interface TooltipMetaPosition {
+interface TooltipMetaPosition {
     anchorTo?: AgTooltipAnchorTo;
     placement?: AgTooltipPlacement | AgTooltipPlacement[];
     xOffset?: number;
@@ -95,7 +94,7 @@ const defaultPlacements: Record<AgTooltipAnchorTo, AgTooltipPlacement | AgToolti
     chart: 'top-left',
 };
 
-export interface TooltipPosition {
+interface TooltipPosition {
     xOffset: number;
     yOffset: number;
     /** The distance in pixels between the tooltip and its anchor point, applied in the placement direction. */

@@ -35,10 +35,10 @@ import { isCrossLineType, isShapeType, isTextType } from './types';
  */
 export type CoordinateKind = 'number' | 'time' | 'ordinal-time' | 'unit-time' | 'category' | 'offset';
 
-export type ParsedCoordinate = AgNumericValue | Date | string;
+type ParsedCoordinate = AgNumericValue | Date | string;
 
 /** The finest part of a date that its input shows; an input cannot show hours without minutes, or months without days. */
-export type TimePrecision = 'day' | 'minute' | 'second' | 'millisecond';
+type TimePrecision = 'day' | 'minute' | 'second' | 'millisecond';
 
 /** `point` is the one position of an annotation that is anchored at a single point, rather than at a start and an end. */
 export type PointRow = 'point' | 'start' | 'end' | 'endRetracement';

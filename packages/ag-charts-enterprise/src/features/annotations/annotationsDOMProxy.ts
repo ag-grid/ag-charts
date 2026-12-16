@@ -34,7 +34,7 @@ export interface AnnotationsDOMProxyItem {
     readonly readOnly: boolean;
 }
 
-export interface AnnotationsDOMProxyListener {
+interface AnnotationsDOMProxyListener {
     onFocus(id: string): void;
     onBlur(): void;
     onActivate(id: string, sourceEvent: Event): void;

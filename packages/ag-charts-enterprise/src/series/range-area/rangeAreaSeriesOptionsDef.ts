@@ -39,15 +39,13 @@ import {
 
 import { rangeInsideOutsidePlacementDef } from '../range-bar/rangeBarSeriesOptionsDef';
 
-export const rangeAreaSeriesLineThemeableOptionsDef: OptionsDefs<
-    AgRangeAreaSeriesLineThemeableOptions<unknown, unknown>
-> = {
+const rangeAreaSeriesLineThemeableOptionsDef: OptionsDefs<AgRangeAreaSeriesLineThemeableOptions<unknown, unknown>> = {
     marker: markerOptionsDefs,
     ...strokeOptionsDef,
     ...lineDashOptionsDef,
 };
 
-export const rangeAreaSeriesItemLineThemeableOptionsDef: OptionsDefs<
+const rangeAreaSeriesItemLineThemeableOptionsDef: OptionsDefs<
     AgRangeAreaSeriesItemLineThemeableOptions<unknown, unknown>
 > = {
     marker: {
