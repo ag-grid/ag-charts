@@ -50,12 +50,6 @@ type ZoomToolbarOptions = NormalisedZoomButtons & {
     anchorPointY?: AgZoomAnchorPoint;
 };
 
-/**
- * Exempt from Widget-only DOM access. The measured container height is written back as an inline style so that
- * later measurements take the inline-style fast path instead of an `offsetHeight` read, which forces a synchronous
- * reflow. The intended end state is a compare-before-write handle, such as `DOMElementProxy` or a Widget with that
- * layer.
- */
 export class ZoomToolbar {
     private enabled: boolean = false;
     private buttons: ZoomToolbarButtonOptions[] = [];
@@ -105,8 +99,7 @@ export class ZoomToolbar {
         this.container.addChild(this.toolbar);
 
         // Initially translate by an estimated offset to prevent flash on load
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar: Widget has no translateY transform setter.
-        this.toolbar.getElement().style.transform = `translateY(54px)`;
+        this.toolbar.setTranslate(0, 54);
         this.toolbar.setHidden(!this.enabled);
 
         this.toggleVisibility(this.visible === 'always');
@@ -153,14 +146,8 @@ export class ZoomToolbar {
         this.buttonSize = buttonSize;
 
         const { container, toolbar } = this;
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar: not yet moved to setCSSVariable(), which already covers this.
-        const element = container.getElement();
         container.toggleClass('ag-charts-zoom-buttons--sized', buttonSize != null);
-        if (buttonSize == null) {
-            element.style.removeProperty('--toolbar-button-size');
-        } else {
-            element.style.setProperty('--toolbar-button-size', `${buttonSize}px`);
-        }
+        container.setCSSVariable('--toolbar-button-size', buttonSize == null ? null : `${buttonSize}px`);
         toolbar.setButtonSize(buttonSize);
 
         this.resetContainerHeight();
@@ -169,9 +156,6 @@ export class ZoomToolbar {
 
     private resetContainerHeight() {
         this.cachedContainerHeight = undefined;
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar fast path: clears the cached inline height.
-        this.container.getElement().style.height = '';
-        this.lastBottomY = undefined;
     }
 
     public toggleVisibleZoomed(maxZoom: boolean) {
@@ -212,9 +196,7 @@ export class ZoomToolbar {
             this.resetContainerHeight();
         }
 
-        const height = this.getContainerHeight();
-        const bottomY = rect.y + rect.height - height;
-        if (this.lastBottomY === bottomY) return;
+        const bottomY = rect.y + rect.height - this.getContainerHeight();
         this.lastBottomY = bottomY;
         container.setBounds({ y: bottomY });
     }
@@ -226,10 +208,6 @@ export class ZoomToolbar {
         // (e.g. called before the first layout:complete) and would pin the cache to 0.
         if (height === 0) return height;
         this.cachedContainerHeight = height;
-        // Write the measured height as inline style so future getElementBBox() calls take the
-        // style fast-path instead of falling back to offsetHeight (which forces a sync reflow).
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar fast path: caches the measured height inline.
-        this.container.getElement().style.height = `${height}px`;
         return height;
     }
 
@@ -239,17 +217,15 @@ export class ZoomToolbar {
         const {
             container,
             detectionRange,
+            lastBottomY = 0,
             ctx: { scene },
         } = this;
-        const {
-            currentY,
-            sourceEvent: { target },
-        } = event;
+        const { currentY } = event;
 
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar: hover detection reads offsetTop and compares the event target.
-        const element = container.getElement();
-        const detectionY = element.offsetTop - detectionRange;
-        const visible = (currentY > detectionY && currentY < scene.canvas.element.offsetHeight) || target === element;
+        // Layout state, not `offsetTop`/`offsetHeight`, which force a synchronous layout on every mousemove. Until the
+        // first layout positions it, the container sits at the top of the overlay.
+        const detectionY = lastBottomY - detectionRange;
+        const visible = (currentY > detectionY && currentY < scene.canvas.height) || container.isEventTarget(event);
 
         this.toggleVisibility(visible);
     }
@@ -265,12 +241,8 @@ export class ZoomToolbar {
         this.shown = visible;
         toolbar.toggleClass('ag-charts-zoom-buttons__toolbar--hidden', !visible);
 
-        // eslint-disable-next-line aglint/widget-boundary -- zoom toolbar: Widget has no transition-duration or translateY transform setter.
-        const element = toolbar.getElement();
-        element.style.transitionDuration = immediate ? '0s' : '';
-        element.style.transform = visible
-            ? 'translateY(0)'
-            : `translateY(${this.getContainerHeight() + verticalSpacing}px)`;
+        toolbar.setTransitionDuration(immediate ? 0 : undefined);
+        toolbar.setTranslate(0, visible ? 0 : this.getContainerHeight() + verticalSpacing);
     }
 
     private readonly toggleButtonsDebounced = debounce(this.toggleButtons.bind(this), ZOOM_VALID_CHECK_DEBOUNCE, {

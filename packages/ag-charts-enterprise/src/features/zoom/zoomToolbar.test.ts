@@ -8,20 +8,24 @@ interface ZoomToolbarInternals {
     applyButtonSize(buttonSize: number | undefined): void;
     detectionRange: number;
     cachedContainerHeight: number | undefined;
-    lastBottomY: number | undefined;
     container: NativeWidget<HTMLDivElement>;
-    toolbar: { setButtonSize: (size?: number) => void; toggleClass: () => void; getElement: () => HTMLElement };
+    toolbar: {
+        setButtonSize: (size?: number) => void;
+        toggleClass: () => void;
+        setTransitionDuration: () => void;
+        setTranslate: () => void;
+    };
     verticalSpacing: number;
     shown: boolean;
 }
 
 describe('ZoomToolbar button size', () => {
     function createZoomToolbar() {
-        const toolbarElement = document.createElement('div');
         const toolbar = {
             setButtonSize: vi.fn(),
             toggleClass: vi.fn(),
-            getElement: () => toolbarElement,
+            setTransitionDuration: vi.fn(),
+            setTranslate: vi.fn(),
         };
         const zoomToolbar = Object.create(ZoomToolbar.prototype) as ZoomToolbarInternals;
         zoomToolbar.container = new NativeWidget(document.createElement('div'));
@@ -61,17 +65,13 @@ describe('ZoomToolbar button size', () => {
         expect(element.style.getPropertyValue('--toolbar-button-size')).toBe('');
     });
 
-    it('resets the cached height and inline height when the size changes', () => {
-        const { zoomToolbar, element } = createZoomToolbar();
+    it('resets the cached height when the size changes', () => {
+        const { zoomToolbar } = createZoomToolbar();
         zoomToolbar.cachedContainerHeight = 44;
-        zoomToolbar.lastBottomY = 100;
-        element.style.height = '44px';
 
         zoomToolbar.applyButtonSize(36);
 
         expect(zoomToolbar.cachedContainerHeight).toBeUndefined();
-        expect(zoomToolbar.lastBottomY).toBeUndefined();
-        expect(element.style.height).toBe('');
     });
 
     it('keeps the cached height when the size is unchanged', () => {
