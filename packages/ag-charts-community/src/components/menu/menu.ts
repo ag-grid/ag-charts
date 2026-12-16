@@ -58,7 +58,7 @@ export class Menu extends AnchoredPopover {
         }
 
         if (item.icon != null) {
-            row.addChild(IconWidget.fromName(item.icon, 'ag-charts-menu__icon'));
+            row.addChild(IconWidget.fromIcon(item.icon, 'ag-charts-menu__icon'));
         }
 
         const strokeWidthVisible = item.strokeWidth != null;

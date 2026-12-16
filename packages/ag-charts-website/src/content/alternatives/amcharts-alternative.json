@@ -1,0 +1,101 @@
+{
+    "meta": {
+        "title": "Free amCharts alternative with no watermark | AG Charts",
+        "description": "Looking for an amCharts alternative? AG Charts is a JavaScript charting library for React, Angular, Vue and JavaScript with a free MIT-licensed Community edition and no logo requirement.",
+        "targetTerm": "amcharts alternative",
+        "monthlySearches": 10,
+        "demandSource": "US monthly Google search volume, DataForSEO, checked 2 December 2026; amcharts alternatives (10) and amcharts (480) are related (SE-157)"
+    },
+    "analyticsPrefix": "alternative-amcharts",
+    "technicalReviewer": "james",
+    "lastUpdated": "2026-12-13",
+    "competitor": {
+        "name": "amCharts 5",
+        "shortName": "amCharts",
+        "slug": "amcharts",
+        "url": "https://www.amcharts.com/"
+    },
+    "hero": {
+        "heading": "An amCharts alternative",
+        "subHeading": "Looking for an amCharts alternative? AG Charts is a JavaScript charting library for React, Angular, Vue and plain JavaScript. AG Charts Community is free under the MIT licence, with no logo on your charts."
+    },
+    "whySwitch": {
+        "heading": "Why teams look for an amCharts alternative",
+        "reasons": [
+            "The free amCharts 5 licence requires the amCharts branding link on every chart; removing it needs a paid licence.",
+            "amCharts licences are per developer seat and per product, so Maps, Stock Chart and Gantt are separate purchases from Charts.",
+            "amCharts 5 has no dedicated box plot or heatmap series; its demos build them from other series.",
+            "amCharts 4 is in feature freeze, and its support ended at the end of 2023."
+        ]
+    },
+    "whyProduct": [
+        {
+            "title": "No watermark on free charts",
+            "body": "AG Charts Community is MIT licensed, free for commercial use, and shows no logo."
+        },
+        {
+            "title": "One Enterprise licence",
+            "body": "AG Charts Enterprise covers stock charts, maps, gauges and every other Enterprise series under one licence, rather than one per product."
+        },
+        {
+            "title": "Dedicated statistical series",
+            "body": "AG Charts Enterprise has box plot, heatmap and waterfall series, configured from your data rather than built from other series."
+        },
+        {
+            "title": "Server-side rendering",
+            "body": "AG Charts Enterprise renders PNG or JPEG images in Node.js, without a headless browser."
+        }
+    ],
+    "features": [
+        "Frameworks",
+        "Rendering",
+        "Stock charts",
+        "Maps",
+        "Server-side rendering",
+        "Box plot",
+        "Heatmap",
+        "Waterfall",
+        "Gauge",
+        "Support"
+    ],
+    "faq": [
+        {
+            "question": "Is there a free amCharts alternative with no watermark?",
+            "answer": "Yes. AG Charts Community is free under the MIT licence, including for commercial use, and has no logo requirement."
+        },
+        {
+            "question": "Is amCharts free?",
+            "answer": "The free amCharts 5 licence allows use in commercial projects, as long as the amCharts branding link stays on the charts. A paid licence removes the logo."
+        },
+        {
+            "question": "How is amCharts licensed?",
+            "answer": "amCharts licences are per developer seat and per product: Charts, Maps, Stock Chart and Gantt are licensed separately, each as a perpetual licence or an annual subscription."
+        },
+        {
+            "question": "How much does an AG Charts licence cost?",
+            "answer": "AG Charts Community is free. AG Charts Enterprise, and the Enterprise Bundle with AG Grid Enterprise, are paid perpetual licences with one year of updates and support. See [AG Charts pricing](/license-pricing/) for prices."
+        }
+    ],
+    "proseClaims": [
+        {
+            "claim": "The free amCharts 5 licence allows use in commercial projects if the amCharts branding link stays on the charts; a paid licence removes it.",
+            "sourceUrl": "https://github.com/amcharts/amcharts5/blob/master/packages/shared/LICENSE",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "amCharts licences are per developer seat and per product, with Charts, Maps, Stock Chart and Gantt licensed separately.",
+            "sourceUrl": "https://www.amcharts.com/pricing/licenses-explained/",
+            "checkedOn": "2026-12-13"
+        },
+        {
+            "claim": "amCharts 5 has no dedicated box plot series; the box plot demo combines candlestick and step line series, and the heatmap demo colours column series cells.",
+            "sourceUrl": "https://www.amcharts.com/demos/box-plot-chart/",
+            "checkedOn": "2026-12-02"
+        },
+        {
+            "claim": "amCharts 4 is in feature freeze; its support ended at the end of 2023.",
+            "sourceUrl": "https://www.amcharts.com/versions/",
+            "checkedOn": "2026-12-02"
+        }
+    ]
+}

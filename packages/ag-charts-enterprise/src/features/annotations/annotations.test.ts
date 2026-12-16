@@ -1,6 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgAnnotation, AgAnnotationsEvent, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type {
+    AgAnnotation,
+    AgAnnotationsEvent,
+    AgAnnotationsToolbarItem,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import {
     clickAction,
     deproxy,
@@ -35,8 +41,10 @@ import {
     getAnnotationAxisButtonElement,
     getAnnotationOptionsToolbarButtons,
     getAnnotationOptionsToolbarDragHandle,
+    getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
+    giveChartLayout,
     hasAnnotationAxisButton,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
@@ -1151,6 +1159,135 @@ describe('Annotations', () => {
             ]);
         });
 
+        describe('custom buttons', () => {
+            const customButtonsOptions = (action: () => void, toggle: () => void, checked?: boolean) =>
+                withAnnotations({
+                    enabled: true,
+                    toolbar: {
+                        buttons: [
+                            { icon: 'settings', tooltip: 'Mine', action },
+                            {
+                                type: 'switch',
+                                icon: 'unlocked',
+                                tooltip: 'Toggle',
+                                checked,
+                                checkedOverrides: { icon: 'locked' },
+                                action: toggle,
+                            },
+                        ] satisfies AgAnnotationsToolbarItem[],
+                    },
+                });
+            const button = (title: string) => chartBody().querySelector<HTMLElement>(`button[title="${title}"]`)!;
+            const switchChecked = () => button('Toggle').getAttribute('aria-checked');
+
+            it('calls the action of a command button with the press event and the chart context', async () => {
+                const action = vi.fn();
+                await prepareChart(undefined, { ...customButtonsOptions(action, vi.fn()), context: { id: 7 } });
+
+                button('Mine').click();
+
+                expect(action).toHaveBeenCalledTimes(1);
+                expect(action.mock.calls[0][0]).toEqual({ event: expect.any(Event), context: { id: 7 } });
+            });
+
+            it('toggles a switch, passes its new state, and keeps it through an update', async () => {
+                const toggle = vi.fn();
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+                const state = () => ({
+                    checked: button('Toggle').getAttribute('aria-checked'),
+                    locked: button('Toggle').querySelector('.ag-charts-icon-locked') != null,
+                });
+                expect(state()).toEqual({ checked: 'false', locked: false });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true]);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true, false]);
+                expect(state()).toEqual({ checked: 'false', locked: false });
+            });
+
+            it('forgets a switch state once its position holds a different button', async () => {
+                const options = customButtonsOptions(vi.fn(), vi.fn());
+                await prepareChart(undefined, options);
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('true');
+
+                const buttons = options.annotations!.toolbar!.buttons!;
+                await chart.updateDelta({ annotations: { toolbar: { buttons: [buttons[0]] } } });
+                await waitForChartStability(chart);
+                await chart.updateDelta({ annotations: { toolbar: { buttons } } });
+                await waitForChartStability(chart);
+
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('false');
+            });
+
+            it('takes a switch state from `checked` on every update', async () => {
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), vi.fn(), true));
+                expect(switchChecked()).toBe('true');
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('false');
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('true');
+            });
+
+            it('leaves a switch unchanged when its action throws', async () => {
+                const toggle = vi.fn(() => {
+                    throw new Error('Rejected');
+                });
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+
+                expect(switchChecked()).toBe('false');
+                expectErrorsCalls().toHaveLength(1);
+            });
+        });
+
+        it('keeps a custom menu button icon when an item is picked and after the reset', async () => {
+            const options = withAnnotations({
+                enabled: true,
+                toolbar: {
+                    buttons: [
+                        {
+                            icon: { type: 'image', svg: '<svg/>' },
+                            value: 'line-menu',
+                            tooltip: 'Lines',
+                        },
+                    ],
+                },
+            });
+            await prepareChart(undefined, options);
+            const button = () => chartBody().querySelector<HTMLElement>('button[title="Lines"]')!;
+            const iconVar = () =>
+                button().querySelector<HTMLElement>('.ag-charts-toolbar__icon')!.style.getPropertyValue('--icon');
+            const customIcon = iconVar();
+            expect(customIcon).toContain('data:image/svg+xml');
+
+            button().click();
+            await waitForChartStability(chart);
+            const rows = Array.from(chartBody().querySelectorAll<HTMLElement>('.ag-charts-menu__row'));
+            rows.find((row) => row.textContent === 'Trend Line')!.click();
+            await waitForChartStability(chart);
+            expect(iconVar()).toBe(customIcon);
+
+            await pressKey(chart, 'Escape');
+            expect(iconVar()).toBe(customIcon);
+        });
+
         it.each([
             ['disabled without annotations', [], 'true'],
             ['enabled with an annotation', [{ type: 'horizontal-line', value: 50 }], 'false'],
@@ -2069,6 +2206,210 @@ describe('Annotations', () => {
                 'callout',
             ]);
             await compare();
+        });
+
+        describe('settings dialog while creating a text annotation', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const CLOSE = '.ag-charts-dialog__close-button';
+            const annotationCount = () => chart.getState().annotations?.length ?? 0;
+
+            beforeEach(async () => {
+                await prepareChart(undefined, {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                    annotations: {
+                        enabled: true,
+                        toolbar: {
+                            enabled: true,
+                            buttons: [
+                                { value: 'text', label: 'Text' },
+                                { value: 'comment', label: 'Comment' },
+                                { value: 'note', label: 'Note' },
+                                { value: 'callout', label: 'Callout' },
+                            ],
+                        },
+                    },
+                });
+            });
+
+            async function pickTool(label: string) {
+                const buttons = chartBody().querySelectorAll<HTMLElement>('.ag-charts-shared-toolbar button');
+                Array.from(buttons)
+                    .find((button) => button.textContent === label)!
+                    .click();
+                await waitForChartStability(chart);
+            }
+            async function typeInPlace(value: string) {
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                expect(textArea).not.toBeNull();
+                textArea.innerText = value;
+                textArea.dispatchEvent(new Event('input'));
+                await waitForChartStability(chart);
+            }
+            const settingsIsActive = () =>
+                chartBody().querySelector(SETTINGS)?.classList.contains('ag-charts-toolbar__button--active');
+
+            function expectTypedTextInDialog(type: string, tabs: string[], text: string) {
+                expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe(text);
+                expect(settingsIsActive()).toBe(true);
+                expect(chart.getState().annotations).toMatchObject([{ type, text }]);
+            }
+            function expectDraftInDialog(tabs: string[]) {
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe('');
+                expect(settingsIsActive()).toBe(true);
+                expect(annotationCount()).toBe(1);
+            }
+
+            it('opens on a text annotation still being typed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('text', ['Text', 'Coordinates'], 'Typed text');
+            });
+
+            it('opens on a comment annotation still being typed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('comment', ['Text', 'Style', 'Coordinates'], 'Typed comment');
+            });
+
+            it('opens on a note annotation still being typed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('note', ['Text', 'Style', 'Coordinates'], 'Typed note');
+            });
+
+            it('opens on a callout annotation still being typed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('callout', ['Text', 'Style', 'Coordinates'], 'Typed callout');
+            });
+
+            it('keeps the typed text of every type on the chart once the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 65));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 45));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 25);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y - 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await compare();
+            });
+
+            // Nothing typed yet: the annotation stays as a draft under the dialog, and goes if it is closed empty.
+            it('deletes an empty text draft when the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty comment draft when the dialog is closed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty note draft when the dialog is closed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty callout draft when the dialog is closed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            // The draft was never recorded, so closing it leaves no step of its own.
+            it('leaves no undo step when an empty draft is discarded', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Text');
+                await clickAt(pointAt('2024-04-15', 45));
+                await press(SETTINGS);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(1);
+
+                // Undo steps back over the typed annotation, not over the discarded draft, and redo returns it.
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+                historyManager.redo();
+                await waitForChartStability(chart);
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed text' }]);
+            });
+
+            it('keeps a draft as a new annotation once text is typed into the dialog', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+                await typeText('Typed in the dialog');
+                await press(CLOSE);
+
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed in the dialog' }]);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+            });
         });
 
         // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
@@ -3877,6 +4218,41 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-checked')).toBe('true');
                 expect(lockButton?.title).toBe('Unlock');
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
+            });
+
+            it.each([
+                [
+                    'setState',
+                    async () => {
+                        await chart.setState({
+                            ...chart.getState(),
+                            annotations: [{ type: 'horizontal-line', value: 30 }],
+                        });
+                        return getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                    },
+                ],
+                [
+                    'an undo',
+                    async () => {
+                        await dragAction(centre(), { x: centre().x, y: centre().y - 40 })(chart);
+                        await waitForChartStability(chart);
+                        await pressKey(chart, 'z', { ctrlKey: true });
+                        return 0;
+                    },
+                ],
+            ])('moves the options toolbar with the annotation restored by %s', async (_source, restore) => {
+                await prepareZoomableChart();
+                giveChartLayout(chart, 1000, 1000);
+                await selectAtCentre();
+                const { top } = getAnnotationOptionsToolbarPosition(chart);
+
+                const expectedShift = await restore();
+                await waitForChartStability(chart);
+
+                // The popover position is floored to whole pixels.
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + expectedShift))).toBeLessThan(
+                    1
+                );
             });
         });
 

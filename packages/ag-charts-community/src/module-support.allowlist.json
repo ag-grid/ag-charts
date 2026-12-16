@@ -161,6 +161,7 @@
     "ItemId",
     "keyProperty",
     "labelHasBox",
+    "placementLabelHasBox",
     "LabelNodeDatum",
     "LARGEST_KEY_INTERVAL",
     "LayoutCompleteEvent",

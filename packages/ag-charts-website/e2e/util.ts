@@ -13,6 +13,8 @@ export const SELECTORS = {
     canvasProxy: '.ag-charts-canvas-proxy',
     canvasCenter: '.ag-charts-canvas-center',
     seriesArea: '.ag-charts-series-area',
+    // The series widget swaps between two elements; only the one currently exposed to assistive technology takes focus.
+    swapchain: '.ag-charts-swapchain[aria-hidden="false"]',
     seriesAreaBounds: '.ag-charts-series-area-bounds',
     legendItems: 'button[role="switch"][class="ag-charts-proxy-elem"]',
     axisButton: '.ag-charts-annotations__axis-button',
@@ -327,6 +329,22 @@ export async function expectAnimationOccurred(wrapper: Locator, minTimeMs: numbe
     expect(animationTime).toBeGreaterThan(minTimeMs);
 }
 
+/**
+ * Draws a trend line from the Trend Lines menu, which leaves it selected with the options toolbar showing. Both points
+ * lie in the series area: the left axis occupies the first ~130px, and a click there adds a line.
+ */
+export async function drawTrendLine(page: Page) {
+    await page.getByTitle('Trend Lines').click();
+    await page.getByText('Trend Line').click();
+    for (const position of [
+        { x: 300, y: 150 },
+        { x: 500, y: 300 },
+    ]) {
+        await page.hover(SELECTORS.canvasProxy, { position });
+        await page.click(SELECTORS.canvasProxy, { position });
+    }
+}
+
 // `.ag-charts-canvas-proxy` is `pointer-events: none`, so Playwright's hit-test resolves to <html> and
 // `locator.hover()` times out on WebKit; move the mouse directly, as `dragCanvas` below does.
 export async function hoverCanvas(page: Page, position: { x: number; y: number }) {
@@ -400,6 +418,13 @@ export async function readSwapchainText(page: Page): Promise<string | null> {
 }
 
 export type Bounds = { x: number; y: number; width: number; height: number };
+
+/** Viewport bounds of an element, failing when it is not displayed. */
+export async function readBounds(locator: Locator): Promise<Bounds> {
+    const bounds = await locator.boundingBox();
+    if (bounds == null) throw new Error('Expected element to have a bounding box');
+    return bounds;
+}
 
 /** Viewport bounds of the focus indicator's outline: a box (`<div>`) or a shape (SVG path), excluding its stroke. */
 export async function readFocusIndicatorBounds(scope: Page | Locator): Promise<Bounds> {

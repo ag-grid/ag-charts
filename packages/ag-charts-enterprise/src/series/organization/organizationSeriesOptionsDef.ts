@@ -156,27 +156,13 @@ const nodeText: OptionsDefs<AgOrganizationSeriesOptionsNodeTitle | AgOrganizatio
     key: string,
 };
 
-// Theme-resolved: whether `key` was configured rather than left at its theme default.
-const nodeImageOptions: OptionsDefs<AgOrganizationSeriesOptionsNodeImage> = {
-    ...nodeImage,
-    ...undocumentedDefs({
-        _isUserKey: boolean,
-    }),
-};
-const nodeTextOptions: OptionsDefs<AgOrganizationSeriesOptionsNodeTitle | AgOrganizationSeriesOptionsNodeSubtitle> = {
-    ...nodeText,
-    ...undocumentedDefs({
-        _isUserKey: boolean,
-    }),
-};
-
 const node: OptionsDefs<AgOrganizationSeriesOptionsNode> = {
     ...fillOptionsDef,
     ...lineDashOptionsDef,
     ...strokeOptionsDef,
     cornerRadius: positiveNumber,
     height: number,
-    image: nodeImageOptions,
+    image: nodeImage,
     itemStyler: callbackDefs<AgOrganizationSeriesNodeStyle>({
         ...fillOptionsDef,
         ...lineDashOptionsDef,
@@ -193,8 +179,8 @@ const node: OptionsDefs<AgOrganizationSeriesOptionsNode> = {
     maxHeight: number,
     maxWidth: number,
     padding: padding,
-    title: nodeTextOptions,
-    subtitle: nodeTextOptions,
+    title: nodeText,
+    subtitle: nodeText,
     width: number,
     clickToExpand: boolean,
 };

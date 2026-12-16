@@ -1,4 +1,6 @@
 .ag-charts-dialog {
+    --dialog-control-height: 26px;
+
     display: flex;
     flex-direction: column;
     font-size: var(--ag-charts-chrome-font-size-large);
@@ -174,6 +176,8 @@
     border-width: var(--ag-charts-input-border-width);
     flex: 1 1 auto;
     font-size: inherit;
+    /* The native date input is taller than a number input; a shared height makes them match. */
+    height: var(--dialog-control-height);
     min-width: 0;
     padding: 3px 4px 4px;
 }
@@ -219,7 +223,7 @@
     border-style: solid;
     border-width: var(--ag-charts-input-border-width);
     color: transparent;
-    height: 26px;
+    height: var(--dialog-control-height);
     width: 52px;
 }
 
