@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgCartesianChartOptions, AgChartInstance, AgIconName } from 'ag-charts-community';
+import type { AgCartesianChartOptions, AgChartInstance, AgIcon } from 'ag-charts-community';
 import {
     type Chart,
     deproxy,
@@ -167,7 +167,7 @@ describe('Ranges', () => {
         });
 
         it('shows a custom button icon in the dropdown menu', async () => {
-            const icon = { type: 'image', svg: '<svg/>' } as unknown as AgIconName;
+            const icon: AgIcon = { type: 'image', svg: '<svg/>' };
             const proxy = await create({
                 dropdown: { visible: 'always' },
                 buttons: [{ label: 'All', value: [0, 19], icon }],
