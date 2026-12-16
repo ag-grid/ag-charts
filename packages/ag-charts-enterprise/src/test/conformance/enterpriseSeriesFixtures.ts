@@ -1,10 +1,10 @@
 import type { AgChartOptions } from 'ag-charts-community';
 import {
-    GALLERY_EXAMPLES,
     type SeriesConformanceCapabilities,
     type SeriesConformanceFixture,
     defineSeriesFixture,
     enableLabels,
+    fromGallery,
 } from 'ag-charts-community-test';
 
 import { ukRoadData } from '../../series/map-test/ukRoadData';
@@ -102,7 +102,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'chart',
             seriesType: 'chord',
             testFile: `${SERIES_DIR}/chord/chordSeries.test.ts`,
-            options: GALLERY_EXAMPLES.SIMPLE_CHORD_EXAMPLE.options,
+            ...fromGallery('SIMPLE_CHORD_EXAMPLE'),
             capabilities: { ...STANDALONE, ...STILL, legend: 'static' },
         }),
         ['label']
@@ -131,7 +131,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'gauge',
             seriesType: 'linear-gauge',
             testFile: `${SERIES_DIR}/linear-gauge/linearGaugeSeries.test.ts`,
-            options: GALLERY_EXAMPLES.SIMPLE_LINEAR_GAUGE_EXAMPLE.options,
+            ...fromGallery('SIMPLE_LINEAR_GAUGE_EXAMPLE'),
             capabilities: { ...BACKGROUND, keyboard: true },
         }),
         ['label']
@@ -223,7 +223,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'gauge',
             seriesType: 'radial-gauge',
             testFile: `${SERIES_DIR}/radial-gauge/radialGaugeSeries.test.ts`,
-            options: GALLERY_EXAMPLES.SIMPLE_RADIAL_GAUGE_EXAMPLE.options,
+            ...fromGallery('SIMPLE_RADIAL_GAUGE_EXAMPLE'),
             capabilities: { ...BACKGROUND, keyboard: true },
             alternativeChanges: 'pixels',
         }),
@@ -242,7 +242,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'chart',
             seriesType: 'sankey',
             testFile: `${SERIES_DIR}/sankey/sankeySeries.test.ts`,
-            options: GALLERY_EXAMPLES.SIMPLE_SANKEY_EXAMPLE.options,
+            ...fromGallery('SIMPLE_SANKEY_EXAMPLE'),
             capabilities: { ...STANDALONE, ...STILL, legend: 'static' },
         }),
         ['label']
@@ -252,7 +252,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'chart',
             seriesType: 'sunburst',
             testFile: `${SERIES_DIR}/sunburst/sunburstSeries.test.ts`,
-            options: GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options,
+            ...fromGallery('SIMPLE_SUNBURST_EXAMPLE'),
             capabilities: { ...STANDALONE, legend: 'gradient' },
         }),
         ['label', 'secondaryLabel']
@@ -262,7 +262,7 @@ export const ENTERPRISE_SERIES_FIXTURES = {
             kind: 'chart',
             seriesType: 'treemap',
             testFile: `${SERIES_DIR}/treemap/treemapSeries.test.ts`,
-            options: GALLERY_EXAMPLES.TREEMAP_WITH_COLOR_RANGE_EXAMPLE.options,
+            ...fromGallery('TREEMAP_WITH_COLOR_RANGE_EXAMPLE'),
             capabilities: { ...STANDALONE, ...STILL, legend: 'gradient' },
         }),
         ['group.label', 'tile.label', 'tile.secondaryLabel']
