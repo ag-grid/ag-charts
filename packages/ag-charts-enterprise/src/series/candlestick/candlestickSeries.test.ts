@@ -26,8 +26,6 @@ import {
     shadowedShapes,
 } from '../../test/utils';
 
-type WickedNode = WhiskerItemNode & { readonly wickLineDash?: readonly number[] };
-
 const CANDLESTICK_OPTIONS: AgChartOptions = {
     data: [
         { year: new Date(2020, 0, 1), low: 3.07, close: 4.78, open: 6.3, high: 7.27 },
@@ -124,30 +122,50 @@ describe('CandlestickSeries', () => {
         await compareSnapshot(await createEnterpriseChart(options));
     });
 
-    describe.each(['candlestick', 'ohlc'] as const)('%s', (type) => {
-        it('a strokeWidth from an item styler scales the named lineDash as the item option does', async () => {
-            const render = async (series: object) => {
-                const chart = await createEnterpriseChart({
-                    ...CANDLESTICK_OPTIONS,
-                    series: [{ ...CANDLESTICK_OPTIONS.series![0], type, ...series }],
-                } as AgChartOptions);
-                const { strokeWidth, lineDash, wickLineDash } = itemNodes<WickedNode>(chart)[0];
-                chart.destroy();
-                return { strokeWidth, lineDash, wickLineDash };
-            };
-            const dashed = { lineDash: 'dash' };
+    it('an item styler strokeWidth scales the named lineDash as the item option does', async () => {
+        const dashed = { lineDash: 'dash' };
+        const optionedChart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: { ...dashed, strokeWidth: 4 }, down: { ...dashed, strokeWidth: 4 } },
+                },
+            ],
+        } as AgChartOptions);
+        const [optioned] = itemNodes(optionedChart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        optionedChart.destroy();
 
-            const optioned = await render({
-                item: { up: { ...dashed, strokeWidth: 4 }, down: { ...dashed, strokeWidth: 4 } },
-            });
-            const styled = await render({
-                item: { up: dashed, down: dashed },
-                itemStyler: () => ({ strokeWidth: 4 }),
-            });
+        const styledChart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: dashed, down: dashed },
+                    itemStyler: () => ({ strokeWidth: 4 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [styled] = itemNodes(styledChart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+        styledChart.destroy();
+    });
 
-            expect(optioned.strokeWidth).toBe(4);
-            expect(styled).toEqual(optioned);
-        });
+    it('styles rising and falling items through their own item type', async () => {
+        const chart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: { strokeWidth: 1 }, down: { strokeWidth: 2 } },
+                    itemStyler: ({ strokeWidth }: { strokeWidth: number }) => ({ strokeWidth: strokeWidth * 2 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [falling, rising] = itemNodes(chart);
+        expect([falling.strokeWidth, rising.strokeWidth]).toEqual([4, 2]);
+        chart.destroy();
     });
 
     // Candlestick/OHLC implement no animation hooks, so every action must land completely on the

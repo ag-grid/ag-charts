@@ -1402,6 +1402,9 @@ export class Legend {
                         unreachable(placement);
                 }
                 layoutBox.shrink(shrinkAmount, shrinkDirection);
+                if (shrinkDirection === 'left' || shrinkDirection === 'right') {
+                    ctx.gutters[shrinkDirection] = spacing;
+                }
             }
 
             translationX += xOffset;

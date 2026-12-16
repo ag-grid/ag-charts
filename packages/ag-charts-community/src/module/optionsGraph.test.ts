@@ -6,7 +6,7 @@ import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-tes
 import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { CssColorResolver } from './cssColorResolver';
-import { OptionsGraph, createOptionsGraph } from './optionsGraph';
+import { OptionsGraph, type PartialDerivation, createOptionsGraph } from './optionsGraph';
 import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
@@ -263,7 +263,7 @@ describe('OptionsGraph', () => {
         });
     });
 
-    describe('dependsOnAny', () => {
+    describe('resolvePartial derivation', () => {
         const themeConfig = {
             line: {
                 series: {
@@ -279,12 +279,22 @@ describe('OptionsGraph', () => {
         graph.resolve(testLogger);
 
         it.each([
-            ['a key that reads a source through $path', ['size'], ['strokeWidth'], true],
-            ['a key that reads a source through another key', ['opacity'], ['strokeWidth'], true],
-            ['keys that do not read a source', ['stroke', 'fill'], ['strokeWidth'], false],
-            ['a key that reads only whether a source is set', ['fill'], ['stroke'], false],
-        ])('answers %s', (_name, keys, sources, expected) => {
-            expect(graph.dependsOnAny(['series', '0'], keys, sources)).toBe(expected);
+            ['a key that reads a given option through $path', ['size'], { strokeWidth: 3 }, true],
+            ['a key that reads a given option through another key', ['opacity'], { strokeWidth: 3 }, true],
+            ['keys that do not read a given option', ['stroke', 'fill'], { strokeWidth: 3 }, false],
+            ['a key that reads only whether a given option is set', ['fill'], { stroke: 'black' }, false],
+        ])('answers %s', (_name, keys, partial, expected) => {
+            const derivation: PartialDerivation = { keys };
+            graph.resolvePartial(testLogger, ['series', '0'], partial, { pick: false, derivation });
+            expect(derivation.derives === true).toBe(expected);
+        });
+
+        it('answers from the cache as from the graph', () => {
+            const first: PartialDerivation = { keys: ['size'] };
+            const second: PartialDerivation = { keys: ['size'] };
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: first });
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: second });
+            expect([first.derives, second.derives]).toEqual([true, true]);
         });
     });
 
@@ -2505,6 +2515,14 @@ describe('OptionsGraph', () => {
             expect(graph.getOptionSource(path)).toBe(source);
         });
 
+        it('should report a user option that a theme override operation transforms as a user option', () => {
+            const transformOverrides = { line: { padding: { $applyPadding: 6 } } };
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, transformOverrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(['padding'])).toBe('user');
+        });
+
         it('should report a default that copies a user option as a default', () => {
             const graph = new OptionsGraph(
                 { line: { subtitle: { text: { $path: '/title/text' } } } },
@@ -2547,8 +2565,12 @@ describe('OptionsGraph', () => {
             });
 
             it('should give a user option of the target precedence over a cloned default', () => {
-                const userAxes = { x: { type: 'category', position: 'bottom', label: { color: 'user axis' } } };
-                const { label } = resolveAxisLabel({ axes: { ...prepareOptions({}).axes, ...userAxes } });
+                const { label } = resolveAxisLabel({
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { color: 'user axis' } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                });
 
                 expect(label.color).toBe('user axis');
             });
@@ -2563,17 +2585,43 @@ describe('OptionsGraph', () => {
                 expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBe('user');
             });
 
-            it.each([
-                ['a cloned theme override enables', { title: { border: { stroke: 'red' } } }, true],
-                [
-                    'a theme override of the target does not enable',
-                    { axes: { category: { label: { border: { stroke: 'red' } } } } },
-                    false,
-                ],
-            ])('%s the target container', (_name, lineOverrides, enabled) => {
-                const { label } = resolveAxisLabel({}, { line: lineOverrides });
+            it('should give a theme override of the target precedence under an empty user source', () => {
+                const { label } = resolveAxisLabel(
+                    { title: {} },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
 
-                expect(label.border).toEqual({ enabled, stroke: 'red' });
+                expect(label.color).toBe('axis');
+            });
+
+            it('should let a cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: { stroke: 'red' } } } });
+
+                expect(label.border).toEqual({ enabled: true, stroke: 'red' });
+            });
+
+            it('should let an empty cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: {} } } });
+
+                expect(label.border).toEqual({ enabled: true });
+            });
+
+            it('should keep a user disable of the source container over a cloned theme override', () => {
+                const { label } = resolveAxisLabel(
+                    { title: { border: { enabled: false } } },
+                    { line: { title: { border: { stroke: 'red' } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+
+            it('should not let a theme override of the target enable the target container', () => {
+                const { label } = resolveAxisLabel(
+                    {},
+                    { line: { axes: { category: { label: { border: { stroke: 'red' } } } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
             });
         });
 

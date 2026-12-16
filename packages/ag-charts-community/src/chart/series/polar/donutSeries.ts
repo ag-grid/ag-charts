@@ -124,6 +124,7 @@ import type { SeriesAreaLayout, UnknownSeries } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation, seriesLabelFadeOutAnimation } from '../seriesLabelUtil';
 import { isUnselected, toHighlightString } from '../seriesProperties';
 import { HighlightState } from '../seriesTypes';
+import type { ItemResolveOptions } from '../styleView';
 import {
     pickByMatchingAngle,
     pickSectorsInBBoxPredicate,
@@ -952,7 +953,7 @@ export class DonutSeries extends PolarSeries<
                 itemStyler,
                 this.getDatumId(datumIndex) + (isHighlight ? '-highlight' : '-hide'),
                 () => this.makeItemStylerParams(datum, datumIndex, isHighlight, sectorStyle(layered)),
-                { proxyPaths: { fill: ['fills', `${fillIndex}`] } }
+                this.fillProxy(fillIndex)
             );
             overrides = item?.overrides;
             styled = styleView.styleItem(
@@ -976,6 +977,13 @@ export class DonutSeries extends PolarSeries<
     }
 
     private readonly styleView = this.createStyleView();
+    // One per palette index, as an item styler's `fill` resolves as that `fills` entry.
+    private readonly fillProxies: ItemResolveOptions[] = [];
+
+    private fillProxy(fillIndex: number): ItemResolveOptions {
+        this.fillProxies[fillIndex] ??= { proxyPaths: { fill: ['fills', `${fillIndex}`] } };
+        return this.fillProxies[fillIndex];
+    }
 
     private createStyleView() {
         const series = this;

@@ -64,8 +64,6 @@ const {
     getMarkerStyles,
     createDatumId,
     processedDataIsAnimatable,
-    toHighlightString,
-    toSelectionString,
 } = _ModuleSupport;
 
 interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -484,25 +482,13 @@ export abstract class RadarSeries<
         if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
-        const { markerView } = series;
-        const { marker } = ctx;
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
-        const result = series.cachedCallWithContext(marker.itemStyler!, {
-            ...layered,
-            fill: series.filterItemStylerFillParams(layered.fill),
-            ...series.getDatumStylerProperties(datum.datum),
-            shadow: series.getStylerShadow(marker.shadow, highlightState),
-            glow: series.getStylerGlow(marker.glow, highlightState),
-            highlightState: toHighlightString(highlightState),
-            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
-            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
-            datum: datum.datum,
-        });
-        return markerView.styleItem(
-            markerView.itemResult(result),
-            layered,
+        return series.styleMarkerItem(
+            series.markerView,
+            ctx.marker,
             datum.datumIndex,
+            datum.datum,
             ctx.isHighlight,
+            series.getDatumStylerProperties(datum.datum),
             highlightState,
             selectionState,
             candidateState

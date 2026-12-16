@@ -1,24 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixture';
-import { gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { type Bounds, gotoExample, readBounds, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const TOLERANCE = 1;
-
-async function box(locator: Locator) {
-    const bbox = await locator.boundingBox();
-    if (bbox == null) throw new Error('Expected element to have a bounding box');
-    return bbox;
-}
 
 function expectSize(bbox: { width: number; height: number }, width: number | undefined, height: number) {
     if (width != null) expect(Math.abs(bbox.width - width)).toBeLessThanOrEqual(TOLERANCE);
     expect(Math.abs(bbox.height - height)).toBeLessThanOrEqual(TOLERANCE);
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-
-function contains(outer: Box, inner: Box) {
+function contains(outer: Bounds, inner: Bounds) {
     return (
         inner.x >= outer.x - TOLERANCE &&
         inner.y >= outer.y - TOLERANCE &&
@@ -27,7 +19,7 @@ function contains(outer: Box, inner: Box) {
     );
 }
 
-function intersects(a: Box, b: Box) {
+function intersects(a: Bounds, b: Bounds) {
     return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
@@ -52,16 +44,16 @@ test.describe('toolbar button size', () => {
         const count = await sharedButtons.count();
         expect(count).toBeGreaterThan(1);
 
-        expectSize(await box(sharedButtons.first()), 40, 40);
+        expectSize(await readBounds(sharedButtons.first()), 40, 40);
         for (let i = 1; i < count; i++) {
-            expectSize(await box(sharedButtons.nth(i)), 44, 44);
+            expectSize(await readBounds(sharedButtons.nth(i)), 44, 44);
         }
 
         const zoomButtons = page.locator('.ag-charts-zoom-buttons .ag-charts-toolbar__button');
-        const zoomContainer = await box(page.locator('.ag-charts-zoom-buttons'));
+        const zoomContainer = await readBounds(page.locator('.ag-charts-zoom-buttons'));
         expect(await zoomButtons.count()).toBeGreaterThan(0);
         for (const button of await zoomButtons.all()) {
-            const bbox = await box(button);
+            const bbox = await readBounds(button);
             expectSize(bbox, 36, 36);
             expect(contains(zoomContainer, bbox)).toBe(true);
         }
@@ -69,7 +61,7 @@ test.describe('toolbar button size', () => {
         const rangeButtons = page.locator('.ag-charts-range-buttons--buttons .ag-charts-toolbar__button');
         expect(await rangeButtons.count()).toBeGreaterThan(0);
         for (const button of await rangeButtons.all()) {
-            const bbox = await box(button);
+            const bbox = await readBounds(button);
             expectSize(bbox, undefined, 48);
             expect(bbox.width).toBeGreaterThanOrEqual(48 - TOLERANCE);
             expect(await button.evaluate((el) => getComputedStyle(el).paddingTop)).toBe('0px');
@@ -81,7 +73,7 @@ test.describe('toolbar button size', () => {
 
         const sharedButtons = page.locator('.ag-charts-shared-toolbar .ag-charts-toolbar__button');
         const target = sharedButtons.nth(1);
-        const bbox = await box(target);
+        const bbox = await readBounds(target);
         const inset = 2;
         const corners = [
             [bbox.x + inset, bbox.y + inset],
@@ -93,8 +85,8 @@ test.describe('toolbar button size', () => {
             expect(await hitsButtonAt(page, target, x, y)).toBe(true);
         }
 
-        const sharedToolbar = await box(page.locator('.ag-charts-shared-toolbar'));
-        const rangeToolbar = await box(page.locator('.ag-charts-range-buttons--buttons'));
+        const sharedToolbar = await readBounds(page.locator('.ag-charts-shared-toolbar'));
+        const rangeToolbar = await readBounds(page.locator('.ag-charts-range-buttons--buttons'));
         expect(intersects(sharedToolbar, rangeToolbar)).toBe(false);
     });
 });

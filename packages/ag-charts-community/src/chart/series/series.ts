@@ -2615,8 +2615,33 @@ export abstract class Series<
             isHighlight,
             datumIndex
         );
-        const selectionState = this.getDataSelectionState(datumIndex);
-        const candidateState = this.getDataCandidacyState(datumIndex);
+        return this.styleMarkerItem(
+            view,
+            marker,
+            datumIndex,
+            datum,
+            isHighlight,
+            params,
+            highlightState,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex),
+            datumStyle
+        );
+    }
+
+    /** The {@link markerItemStyle} of a marker item in the given states, which a render pass already has. */
+    protected styleMarkerItem(
+        view: StyleView<MarkerLayerStyle>,
+        marker: Pick<NormalisedSeriesMarkerOptions<unknown>, 'itemStyler' | 'shadow' | 'glow'>,
+        datumIndex: number,
+        datum: unknown,
+        isHighlight: boolean,
+        params: object,
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
+    ): MarkerLayerStyle {
         const layered = view.itemLayered(
             datumIndex,
             isHighlight,
