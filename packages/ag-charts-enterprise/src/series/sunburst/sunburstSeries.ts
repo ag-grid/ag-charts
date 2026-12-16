@@ -1098,6 +1098,8 @@ export class SunburstSeries extends HierarchySeries<
 
     private updateLabelNodes() {
         const highlightedNode = this.getActiveHighlightNode();
+        const labelPath = ['series', `${this.declarationOrder}`, 'label'];
+        const secondaryLabelPath = ['series', `${this.declarationOrder}`, 'secondaryLabel'];
 
         const updateText = (node: SunburstNode, text: TransformableText, tag: TextNodeTag, highlighted: boolean) => {
             const { depth, contentHeight } = node;
@@ -1116,8 +1118,15 @@ export class SunburstSeries extends HierarchySeries<
             const baseLabelStyle = primary ? this.options.label : this.options.secondaryLabel;
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
             const params = this.labelFormatterParams(node);
-            const labelPath = ['series', `${this.declarationOrder}`, primary ? 'label' : 'secondaryLabel'];
-            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight, labelPath);
+            const style = getLabelStyles(
+                this,
+                node,
+                params,
+                baseLabelStyle,
+                highlighted,
+                activeHighlight,
+                primary ? labelPath : secondaryLabelPath
+            );
             text.text = label.text;
             text.fontSize = label.fontSize;
             text.lineHeight = label.lineHeight;
