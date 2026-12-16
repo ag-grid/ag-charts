@@ -208,6 +208,20 @@ export function getAnnotationOptionsToolbarDragHandle(chartOrProxy: ChartOrProxy
     return dragHandle;
 }
 
+/** Where the annotation options toolbar sits, as the CSS offset of its popover from the chart's top-left corner. */
+export function getAnnotationOptionsToolbarPosition(chartOrProxy: ChartOrProxy<any>): { left: number; top: number } {
+    const { optionsToolbar } = getAnnotations(chartOrProxy);
+    const popover = optionsToolbar.toolbar.getElement().closest<HTMLElement>('.ag-charts-floating-toolbar');
+    assertPresent(popover, 'options toolbar popover');
+    return { left: Number.parseFloat(popover.style.left), top: Number.parseFloat(popover.style.top) };
+}
+
+/** Gives the chart a canvas rect, which the test DOM lacks, so popovers are positioned instead of clamped to the origin. */
+export function giveChartLayout(chartOrProxy: ChartOrProxy<any>, width: number, height: number) {
+    const rect = new DOMRect(0, 0, width, height);
+    deproxy(chartOrProxy).ctx.domManager.getBoundingClientRect = () => rect;
+}
+
 /** The element of the button that adds an annotation at the pointer on the `axis` axis. */
 export function getAnnotationAxisButtonElement(chartOrProxy: ChartOrProxy<any>, axis: 'x' | 'y'): HTMLElement {
     const annotations = getAnnotations(chartOrProxy);

@@ -136,6 +136,41 @@ describe('FunnelSeries', () => {
         }
     );
 
+    describe('state precedence', () => {
+        async function hoverFirstStage(type: 'funnel' | 'pyramid', itemStyler?: () => object) {
+            chart = await createEnterpriseChart({
+                data: FUNNEL_EXAMPLE.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        stageKey: 'group',
+                        valueKey: 'value',
+                        fills: ['red', 'green'],
+                        highlight: { highlightedItem: { fill: 'lime' } },
+                        itemStyler,
+                    },
+                ],
+            } as AgChartOptions);
+            const [first] = getSeriesContextNodeData<StageNodeDatum>(chart, 0).nodeData;
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                getSeriesAt(chart, 0).contentGroup,
+                first.midPoint.x,
+                first.midPoint.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
+            return getStageHighlightNode(chart)?.fill;
+        }
+        it.each(['funnel', 'pyramid'] as const)('%s: the highlight fill beats the stage colour', async (type) => {
+            expect(await hoverFirstStage(type)).toBe('lime');
+        });
+
+        it.each(['funnel', 'pyramid'] as const)('%s: an item styler fill beats the highlight fill', async (type) => {
+            expect(await hoverFirstStage(type, () => ({ fill: 'purple' }))).toBe('purple');
+        });
+    });
+
     describe('Theme Overrides', () => {
         it('should apply theme overrides correctly (AG-13910)', async () => {
             const options: AgChartOptions = { ...FUNNEL_EXAMPLE };
@@ -834,11 +869,11 @@ describe('FunnelSeries', () => {
     describe('stageLabel on the category axis', () => {
         const stageLabelColor = async ({
             stageLabel,
-            axisLabel,
+            axes,
             theme,
         }: {
             stageLabel?: AgFunnelSeriesOptions['stageLabel'];
-            axisLabel?: { color: string };
+            axes?: AgCartesianChartOptions['axes'];
             theme?: AgChartOptions['theme'];
         }) => {
             chart = await createEnterpriseChart({
@@ -847,9 +882,7 @@ describe('FunnelSeries', () => {
                     { group: 'Qualify', value: 7910 },
                     { group: 'Close', value: 4460 },
                 ],
-                axes: axisLabel
-                    ? { x: { type: 'number' as const }, y: { type: 'category' as const, label: axisLabel } }
-                    : undefined,
+                axes,
                 series: [{ type: 'funnel', stageKey: 'group', valueKey: 'value', stageLabel }],
             });
             return getResolvedAxisLabelOptions(chart, 'category').color;
@@ -867,9 +900,11 @@ describe('FunnelSeries', () => {
         });
 
         it('should give a user axis label precedence over a user stage label', async () => {
-            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axisLabel: { color: 'green' } })).toBe(
-                'green'
-            );
+            const axes = {
+                x: { type: 'number' as const },
+                y: { type: 'category' as const, label: { color: 'green' } },
+            };
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axes })).toBe('green');
         });
     });
 

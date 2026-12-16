@@ -457,10 +457,7 @@ describe('HlcSeries', () => {
                     close: { stroke: 'purple', strokeWidth: 4, marker: { fill: 'purple' } },
                 },
             }));
-            // No tooltip: it styles the hovered item before the redraw clears every callback result.
-            const series = await renderSeries(
-                withSeries({ styler, item: { close: { marker: { enabled: true } } }, tooltip: { enabled: false } })
-            );
+            const series = await renderSeries(withSeries({ styler, item: { close: { marker: { enabled: true } } } }));
             expect(styler.mock.calls[0]).toMatchSnapshot();
             await compare();
             const stateOf = ([params]: [AgHlcSeriesStylerParams<Datum, unknown>]) => params.highlightState;
@@ -472,9 +469,15 @@ describe('HlcSeries', () => {
             const { canvasX, canvasY } = canvasPointOf(series, closeNode);
             await hoverAction(canvasX, canvasY)(chart);
             await waitForChartStability(chart);
-            const hoverStates = styler.mock.calls.map(stateOf);
-            expect(hoverStates).toContain('highlighted-item');
-            expect(new Set(hoverStates).size, 'once per distinct highlight state').toBe(hoverStates.length);
+            // The tooltip styles the hovered marker in its base state before the redraw clears every callback result,
+            // so the render calls the styler for that state again.
+            expect(styler.mock.calls.map(stateOf)).toEqual([
+                'unhighlighted-item',
+                'none',
+                'highlighted-item',
+                'highlighted-series',
+                'unhighlighted-item',
+            ]);
         });
     });
 

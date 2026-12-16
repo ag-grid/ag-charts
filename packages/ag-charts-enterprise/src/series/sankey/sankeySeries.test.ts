@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
     AgCartesianChartOptions,
+    AgChartInstance,
     AgChartOptions,
     AgPolarChartOptions,
     AgSankeySeriesLabelOptions,
@@ -1275,37 +1276,91 @@ describe('SankeySeries', () => {
                 }
             }
         );
-    });
 
-    it.each([
-        ['node', 'nodeGroup'],
-        ['link', 'linkGroup'],
-    ] as const)('a %s item styler that sets only a stroke keeps the fill of an own gradient', async (part, group) => {
-        const fills = async (itemStyler?: () => object) => {
-            chart?.destroy();
-            chart = deproxy(
-                await createEnterpriseChart({
-                    data: [
-                        { from: 'A', to: 'B', size: 8 },
-                        { from: 'B', to: 'C', size: 4 },
-                    ],
-                    series: [
-                        {
-                            type: 'sankey',
-                            fromKey: 'from',
-                            toKey: 'to',
-                            sizeKey: 'size',
-                            [part]: { fill: { type: 'gradient' }, itemStyler },
-                        },
-                    ],
-                } as AgChartOptions)
+        it.each([
+            ['node', 'nodeGroup'],
+            ['link', 'linkGroup'],
+        ] as const)(
+            'a %s item styler that sets only a stroke keeps the fill of an own gradient',
+            async (part, group) => {
+                const gradientOptions = (itemStyler?: () => object) =>
+                    ({
+                        data: [
+                            { from: 'A', to: 'B', size: 8 },
+                            { from: 'B', to: 'C', size: 4 },
+                        ],
+                        series: [
+                            {
+                                type,
+                                fromKey: 'from',
+                                toKey: 'to',
+                                sizeKey: 'size',
+                                [part]: { fill: { type: 'gradient' }, itemStyler },
+                            },
+                        ],
+                    }) as AgChartOptions;
+                const fillsOf = (target: AgChartInstance) =>
+                    collectShapes(getSeriesGroup(target, group)).map((shape) => shape.fill);
+
+                const plain = await createEnterpriseChart(gradientOptions());
+                const plainFills = fillsOf(plain);
+                plain.destroy();
+                chart = await createEnterpriseChart(gradientOptions(() => ({ stroke: 'red' })));
+
+                expect(plainFills.length).toBeGreaterThan(0);
+                expect(fillsOf(chart)).toEqual(plainFills);
+            }
+        );
+
+        const highlightOptions = (highlightFill: string) =>
+            ({
+                data: [
+                    { from: 'A', to: 'B', size: 8 },
+                    { from: 'B', to: 'C', size: 4 },
+                ],
+                series: [
+                    {
+                        type,
+                        fromKey: 'from',
+                        toKey: 'to',
+                        sizeKey: 'size',
+                        fills: ['red', 'green', 'blue'],
+                        highlight: { highlightedItem: { fill: highlightFill } },
+                    },
+                ],
+            }) as AgChartOptions;
+
+        const hoverNode = async (index: number) => {
+            const { midPoint } = getFlowNodeData<{ midPoint: { x: number; y: number } }>(chart)[index];
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                getSeriesAt(chart).contentGroup,
+                midPoint.x,
+                midPoint.y
             );
-            return collectShapes(getSeriesGroup(chart, group)).map((shape) => shape.fill);
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
         };
 
-        const plain = await fills();
-        expect(plain.length).toBeGreaterThan(0);
-        expect(await fills(() => ({ stroke: 'red' }))).toEqual(plain);
+        it('nodes in one state each keep their own palette fill, before and after a highlight', async () => {
+            chart = await createEnterpriseChart(highlightOptions('lime'));
+            const nodeFills = () => collectShapes(getSeriesGroup(chart, 'nodeGroup')).map((shape) => shape.fill);
+
+            const before = nodeFills();
+            expect(new Set(before).size).toBe(3);
+
+            await hoverNode(0);
+            expect(nodeFills()).toEqual(before);
+        });
+
+        it('a changed highlight fill shows on the next highlight', async () => {
+            chart = await createEnterpriseChart(highlightOptions('lime'));
+            await hoverNode(0);
+            expect(getFlowHighlightNode(chart)?.fill).toBe('lime');
+
+            await chart.update(highlightOptions('orange'));
+            await hoverNode(0);
+            expect(getFlowHighlightNode(chart)?.fill).toBe('orange');
+        });
     });
 
     it('AG-17888 - link.itemStyler datum stays the plain datum on highlight', async () => {
