@@ -26,7 +26,13 @@ export interface StyleViewGraph {
         partial: PlainObject,
         options: { pick: false; shared?: boolean; derivation?: PartialDerivation } & ItemResolveOptions
     ): PlainObject | undefined;
+    /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
+    isExplicitOption(path: string[]): boolean;
 }
+
+type Inherits<TStyle extends PlainObject> = {
+    readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string>;
+};
 
 /** The options a {@link StyleView} reads from a series. */
 export interface StyleViewOptions {
@@ -65,8 +71,11 @@ export interface StyleViewSource<TStyle extends PlainObject, TState extends numb
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Whether {@link merge} takes each key's first defined value whole, never merging nested objects. */
     readonly flatMerge?: boolean;
-    /** Nested styles that take each listed key from the style around them when they have none. */
-    readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
+    /**
+     * Nested styles that take each listed key from the style around them, in every layer, unless the user, a theme
+     * override or a styler sets it; a theme default that derives it is only what the series options report.
+     */
+    readonly inherits?: Inherits<TStyle>;
     /** The params of the series `styler`, for a series that has one. */
     readonly stylerParams?: (
         highlightState: TState | HighlightState.None,
@@ -262,6 +271,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     // Equal `dependents` share one object, with their layered styles by state.
     private sharedDependents: PlainObject[] = [];
     private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
+    // The inherited keys of each nested style that the options set, rather than a theme default.
+    private explicitInherited: Map<keyof TStyle & string, Set<string>> | undefined;
     private options: StyleViewOptions | undefined;
     private generation = -1;
     private readonly flatMerge: boolean;
@@ -322,6 +333,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         this.plainKeySets = { next: new Map() };
         this.sharedDependents = [];
         this.dependentLayers = new WeakMap();
+        this.explicitInherited = undefined;
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
@@ -457,7 +469,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         applyStyler = true,
         dependents?: PlainObject
     ): TStyle {
-        const { options, styleOptions = options, styleKeys, styleDefaults, baseStyle } = this.source;
+        const { options, styleOptions = options, styleKeys, styleDefaults, baseStyle, inherits } = this.source;
         if (baseStyle != null) {
             return baseStyle(highlightState, selectionState, candidateState, applyStyler, dependents);
         }
@@ -471,7 +483,37 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
                 (styleOptions as PlainObject)[key] ??
                 style[key];
         }
+        if (inherits != null) this.unsetInherited(inherits, style, styled);
         return style as TStyle;
+    }
+
+    /** Clears each inherited key of a nested style that neither the options nor the `styler` set, for {@link finish}. */
+    private unsetInherited(inherits: Inherits<TStyle>, style: PlainObject, styled: StylerSources | undefined) {
+        this.explicitInherited ??= this.findExplicitInherited(inherits);
+        for (const [nested, explicit] of this.explicitInherited) {
+            const own = style[nested] as PlainObject | undefined;
+            if (own == null) continue;
+            const returned = styled?.overrides[nested] as PlainObject | undefined;
+            let unset: PlainObject | undefined;
+            for (const key of inherits[nested] ?? []) {
+                if (returned?.[key] != null || explicit.has(key)) continue;
+                unset ??= { ...own };
+                delete unset[key];
+            }
+            if (unset != null) style[nested] = unset;
+        }
+    }
+
+    private findExplicitInherited(inherits: Inherits<TStyle>) {
+        const { optionsPath } = this.source;
+        const found = new Map<keyof TStyle & string, Set<string>>();
+        for (const nested of Object.keys(inherits) as Array<keyof TStyle & string>) {
+            const keys = (inherits[nested] ?? []).filter((key) =>
+                this.graph.isExplicitOption([...optionsPath, nested, key])
+            );
+            found.set(nested, new Set(keys));
+        }
+        return found;
     }
 
     /** The style of an item in `states` without an item styler, which callers must not modify without a `datumStyle`. */

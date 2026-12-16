@@ -1035,6 +1035,38 @@ describe('Navigator', () => {
         });
     });
 
+    describe('mini chart box plot whiskers', () => {
+        const boxPlot = {
+            type: 'box-plot',
+            xKey: 'x',
+            minKey: 'y',
+            q1Key: 'y',
+            medianKey: 'y',
+            q3Key: 'y',
+            maxKey: 'y',
+        };
+        const data = Array.from({ length: 4 }, (_, i) => ({ x: `c${i}`, y: i + 1 }));
+
+        it.each([
+            ['follow the box of the mini chart series', {}, { stroke: 'green', strokeWidth: 1, strokeOpacity: 0.5 }],
+            [
+                'keep a whisker set on the main series',
+                { whisker: { stroke: 'black' } },
+                { stroke: 'black', strokeWidth: 1, strokeOpacity: 0.5 },
+            ],
+        ])('%s', async (_name, main, expected) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red', strokeWidth: 5, strokeOpacity: 0.5, ...main }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, stroke: 'green', strokeWidth: 1 }] },
+                },
+            } as AgCartesianChartOptions);
+            expect(getMiniChartSeriesOptions<{ whisker: object }>(chart).whisker).toMatchObject(expected);
+        });
+    });
+
     describe('mini chart shadow inheritance', () => {
         const ohlcData = Array.from({ length: 8 }, (_, i) => ({
             date: new Date(2024, 0, i + 1),

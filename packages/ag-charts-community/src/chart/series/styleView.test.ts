@@ -16,7 +16,7 @@ const NO_CALLBACKS: StyleViewCallbacks = {
 
 function makeView(highlightedItem: PlainObject, flat = false) {
     return new StyleView<Style>(
-        { viewGeneration: 0, resolvePartial: () => undefined },
+        { viewGeneration: 0, resolvePartial: () => undefined, isExplicitOption: () => false },
         {
             options: { fill: 'own', stroke: 'ownStroke', highlight: { highlightedItem } } as PlainObject,
             optionsPath: ['series', '0'],
