@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, _ModuleSupport } from 'ag-charts-community';
+import type { AgChartOptions, _ModuleSupport } from 'ag-charts-community';
 import {
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     besideBars,
@@ -11,6 +11,7 @@ import {
     hoverDatum,
     setupMockCanvas,
     setupMockConsole,
+    useGlowCharts,
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { Group, SERIES_GLOW_OVERLAY_Z_INDEX, compareZIndex } from 'ag-charts-core';
@@ -27,17 +28,11 @@ const GLOW = [0, 255, 0, 255];
 const NODE_GLOW = { enabled: true, fill: '#00ff00', fillOpacity: 1, spread: 12, blur: 0, gap: 0 };
 
 describe('a highlight glow of a series with links and nodes', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     // The pixels of one colour, after node 0 is hovered, so that the other nodes cast their `unhighlightedItem` glow.
     const hovered = async (type: 'sankey' | 'chord', glow: object | undefined) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: FLOW_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -53,20 +48,19 @@ describe('a highlight glow of a series with links and nodes', () => {
                     highlight: { unhighlightedItem: { opacity: 1, fillOpacity: 1, glow } },
                 },
             ],
-        } as AgChartOptions);
-        await waitForChartStability(chart);
-        const { ctx, id } = deproxy(chart);
-        ctx.highlightManager.updateHighlight(id, getFlowNodeData(chart)[0] as HighlightNodeDatum);
-        await waitForChartStability(chart);
+        });
+        const { ctx, id } = deproxy(chart());
+        ctx.highlightManager.updateHighlight(id, getFlowNodeData(chart())[0] as HighlightNodeDatum);
+        await waitForChartStability(chart());
 
-        return { links: countChartPixels(chart, LINK), glow: countChartPixels(chart, GLOW) };
+        return { links: countChartPixels(chart(), LINK), glow: countChartPixels(chart(), GLOW) };
     };
 
     it.each(['sankey', 'chord'] as const)(
         'covers the links of its own series with the glow of the nodes, which cast it above the series (%s)',
         async (type) => {
             const without = await hovered(type, undefined);
-            chart.destroy();
+            chart().destroy();
             const withGlow = await hovered(type, NODE_GLOW);
 
             expect(withGlow.glow).toBeGreaterThan(0);
@@ -76,13 +70,7 @@ describe('a highlight glow of a series with links and nodes', () => {
 });
 
 describe('the error bars of a series with a glow', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     it.each([0, 1] as const)(
         'are covered by the glow of the series beside them alone, with series %s glowing',
@@ -105,7 +93,7 @@ describe('the error bars of a series with a glow', () => {
             options.series = options.series.map((base, index) => ({ ...base, ...series(index) }));
             const gather = vi.spyOn(Group.prototype, 'gatherShadows');
             try {
-                chart = await createEnterpriseChart(options as AgChartOptions);
+                await createFrom(options);
                 const visited = gather.mock.contexts;
                 return {
                     series: visited.filter((node) => node instanceof ErrorBarGroup).length,
@@ -113,7 +101,7 @@ describe('the error bars of a series with a glow', () => {
                 };
             } finally {
                 gather.mockRestore();
-                chart?.destroy();
+                chart()?.destroy();
             }
         };
 

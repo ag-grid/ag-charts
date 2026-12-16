@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgDropShadowOptions, AgGlowOptions } from 'ag-charts-community';
+import type { AgChartInstance, AgDropShadowOptions, AgGlowOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     HIGHLIGHT_GLOW,
@@ -23,9 +23,8 @@ import {
     isOn,
     recordParamsByHighlightState,
     resetMockConsole,
-    setupMockCanvas,
-    setupMockConsole,
     themeShadow,
+    useGlowCharts,
 } from 'ag-charts-community-test';
 import { Rect, Sector } from 'ag-charts-core';
 import type { Shape } from 'ag-charts-core';
@@ -177,14 +176,7 @@ const CASES: Case[] = [
 ];
 
 describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const create = async (
         opts: {
@@ -199,17 +191,17 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
     ) => {
         const { first = {} } = opts;
         const itemStyler = opts.styler ?? ((params: any) => (testCase.isFirst(params) ? first : {}));
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: opts.data ?? testCase.data,
             animation: { enabled: false },
             legend: { enabled: false },
             series: [testCase.series({ ...opts, itemStyler })],
-        } as AgChartOptions);
+        });
 
         if (opts.hover) {
-            await hoverNode(chart, testCase.hover(chart));
+            await hoverNode(chart(), testCase.hover(chart()));
         }
-        return testCase.layers(chart);
+        return testCase.layers(chart());
     };
 
     // A series with one slot per item holds the glow where it would hold the shadow; the shadow is cast where it has no glow.
@@ -366,10 +358,10 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
             const merged = [inPlace[0].fillShadow, glowOf(inPlace[0])];
 
             // Hovering then leaving makes the items update in each state once, and leaving returns to the first.
-            await hoverNode(chart, testCase.hover(chart));
-            const castsSerialised = await countCastSerialisations(() => endHover(chart));
+            await hoverNode(chart(), testCase.hover(chart()));
+            const castsSerialised = await countCastSerialisations(() => endHover(chart()));
             expect(castsSerialised).toBe(0);
-            const after = testCase.layers(chart).inPlace[0];
+            const after = testCase.layers(chart()).inPlace[0];
             expect(after.fillShadow).toBe(merged[0]);
             expect(glowOf(after)).toBe(merged[1]);
         });
@@ -381,12 +373,12 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
             await create({ shadow: SHADOW, styler: () => cast });
 
             const hoverAndLeave = async () => {
-                await hoverNode(chart, testCase.hover(chart));
-                await endHover(chart);
+                await hoverNode(chart(), testCase.hover(chart()));
+                await endHover(chart());
             };
             await hoverAndLeave();
 
-            expect(await countCastMerges(getSeriesAt(chart), hoverAndLeave)).toBe(0);
+            expect(await countCastMerges(getSeriesAt(chart()), hoverAndLeave)).toBe(0);
         });
     });
 
@@ -456,7 +448,7 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
                 const castsOf = ({ inPlace, highlighted }: Layers) =>
                     [...inPlace, ...highlighted].flatMap((shape) => [shape.fillShadow, glowOf(shape)]);
                 const expected = castsOf(await create({ ...hovered, first: {} }));
-                chart.destroy();
+                chart().destroy();
 
                 const styled = await create({
                     ...hovered,
@@ -572,7 +564,7 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
             return { seen, styler };
         };
         const warnsOfTheCap = () => [
-            expect.stringContaining(`series '${getSeriesAt(chart).id}' has more than ${CAP} distinct`),
+            expect.stringContaining(`series '${getSeriesAt(chart()).id}' has more than ${CAP} distinct`),
         ];
 
         it('casts every distinct glow up to the cap, with no warning', async () => {
@@ -617,18 +609,11 @@ describe.each(CASES)('itemStyler shadow and glow ($name)', (testCase) => {
 });
 
 describe('itemStyler glow params of a treemap tile', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     it('are the glow the tile casts, with a group highlighted', async () => {
         const seen = new Map<string, any>();
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: HIERARCHY_SHADOW_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -650,15 +635,15 @@ describe('itemStyler glow params of a treemap tile', () => {
                     },
                 },
             ],
-        } as AgChartOptions);
+        });
 
-        const [group] = hierarchyRoot(chart).children;
+        const [group] = hierarchyRoot(chart()).children;
         seen.clear();
-        await hoverNode(chart, group);
+        await hoverNode(chart(), group);
 
         // The glow of a tile in the hovered group is cast by its glow-only copy, not by the tile drawn in place.
         const tiles = visible(
-            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart, 'highlightGlowSelection'),
+            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart(), 'highlightGlowSelection'),
             Rect
         ).filter((shape) => !(shape as Shape<HierarchyNode>).datum?.hasChildren);
         expect(tiles.length).toBeGreaterThan(1);
@@ -671,17 +656,10 @@ describe('itemStyler glow params of a treemap tile', () => {
 });
 
 describe('itemStyler shadow and glow (nodes with their own paths)', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     it('casts the glow of the styler for a treemap group while the group highlight is off', async () => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: HIERARCHY_SHADOW_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -694,9 +672,9 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
                     itemStyler: (params: any) => (params.datum.name === 'A' ? { glow: ITEM_GLOW } : {}),
                 },
             ],
-        } as AgChartOptions);
+        });
 
-        const groups = visible(getSeriesSelectionNodes<Shape<HierarchyNode>>(chart, 'datumSelection'), Rect).filter(
+        const groups = visible(getSeriesSelectionNodes<Shape<HierarchyNode>>(chart(), 'datumSelection'), Rect).filter(
             (shape) => (shape as Shape<HierarchyNode>).datum?.hasChildren
         );
         const glowing = groups.filter((shape) => isOn(shape.fillGlow));
@@ -707,7 +685,7 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
     });
 
     it('merges the glow of the styler for a treemap tile over the theme alone while a group is hovered', async () => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: HIERARCHY_SHADOW_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -720,18 +698,19 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
                     itemStyler: (params: any) => (params.datum.name === 'A1' ? { glow: { blur: 7 } } : {}),
                 },
             ],
-        } as AgChartOptions);
+        });
 
         // A tile in a hovered group inherits only the group's opacities, so no highlight glow is under the styler's.
         await hoverNode(
-            chart,
-            [...hierarchyRoot(chart)].find((node) => node.datum?.name === 'A')
+            chart(),
+            [...hierarchyRoot(chart())].find((node) => node.datum?.name === 'A')
         );
 
         // The glow of a tile in the hovered group is cast by its glow-only copy.
-        const tile = visible(getSeriesSelectionNodes<Shape<HierarchyNode>>(chart, 'highlightGlowSelection'), Rect).find(
-            (shape) => (shape as Shape<HierarchyNode>).datum?.datum?.name === 'A1'
-        );
+        const tile = visible(
+            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart(), 'highlightGlowSelection'),
+            Rect
+        ).find((shape) => (shape as Shape<HierarchyNode>).datum?.datum?.name === 'A1');
 
         expect(tile?.fillGlow).toMatchObject(glowShadow({ ...TILE_THEME_GLOW, blur: 7 }));
         expect(tile?.fillGlow?.fill).not.toBe(HIGHLIGHT_GLOW.fill);
@@ -739,7 +718,7 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
 
     describe('heatmap', () => {
         const create = async (cell: object, hoveredCell: object = {}) => {
-            chart = await createEnterpriseChart({
+            await createFrom({
                 data: [
                     { x: 'a', y: 'p', c: 1 },
                     { x: 'b', y: 'p', c: 2 },
@@ -760,8 +739,8 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
                         },
                     },
                 ],
-            } as AgChartOptions);
-            return getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
+            });
+            return getSeriesSelectionNodes<Shape>(chart(), 'datumSelection');
         };
 
         it('paints the cells of a series whose styler returns no cast in one batch, with no node of their own', async () => {
@@ -772,9 +751,9 @@ describe('itemStyler shadow and glow (nodes with their own paths)', () => {
             const cells = await create({}, { shadow: ITEM_SHADOW });
             expect(cells).toHaveLength(0);
 
-            await hoverDatum(chart);
+            await hoverDatum(chart());
 
-            const nodes = getSeriesSelectionNodes<Shape<{ datum: { c: number } }>>(chart, 'datumSelection');
+            const nodes = getSeriesSelectionNodes<Shape<{ datum: { c: number } }>>(chart(), 'datumSelection');
             expect(nodes).toHaveLength(4);
             const hovered = nodes.filter((node) => node.datum?.datum.c === 1);
             expect(hovered).toHaveLength(1);
