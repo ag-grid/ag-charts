@@ -4311,6 +4311,24 @@ export const SCATTER_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgCartesianChartOptions 
     series: [{ type: 'scatter', xKey: 'x', yKey: 'y', allowNullKeys: true } as any],
 };
 
+export const PIE_NULL_ANGLE_KEY_EXAMPLE: AgStandaloneChartOptions = {
+    data: [
+        { label: 'A', value: 10 },
+        { label: null, value: 20 },
+        { label: 'B', value: 15 },
+    ],
+    series: [{ type: 'pie', angleKey: 'value', calloutLabelKey: 'label' }],
+};
+
+export const DONUT_NULL_ANGLE_KEY_EXAMPLE: AgStandaloneChartOptions = {
+    data: [
+        { label: 'A', value: 10 },
+        { label: null, value: 20 },
+        { label: 'B', value: 15 },
+    ],
+    series: [{ type: 'donut', angleKey: 'value', calloutLabelKey: 'label' }],
+};
+
 export const PIE_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions = {
     data: [
         { asset: null, amount: 60000 },
@@ -4344,6 +4362,24 @@ export const DONUT_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions =
 };
 
 // PIE/DONUT UNDEFINED CATEGORY KEY EXAMPLES ======================================================
+
+export const PIE_UNDEFINED_CATEGORY_KEY_EXAMPLE: AgStandaloneChartOptions = {
+    data: [
+        { label: 'A', value: 10 },
+        { label: undefined, value: 20 },
+        { label: 'B', value: 15 },
+    ],
+    series: [{ type: 'pie', angleKey: 'value', calloutLabelKey: 'label' }],
+};
+
+export const DONUT_UNDEFINED_CATEGORY_KEY_EXAMPLE: AgStandaloneChartOptions = {
+    data: [
+        { label: 'A', value: 10 },
+        { label: undefined, value: 20 },
+        { label: 'B', value: 15 },
+    ],
+    series: [{ type: 'donut', angleKey: 'value', calloutLabelKey: 'label' }],
+};
 
 export const PIE_UNDEFINED_CATEGORY_KEY_ALLOWED_EXAMPLE: AgStandaloneChartOptions = {
     data: [

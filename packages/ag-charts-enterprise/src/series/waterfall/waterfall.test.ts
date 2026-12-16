@@ -1030,6 +1030,22 @@ describe('WaterfallSeries', () => {
             ],
         };
 
+        it('should reject null category key with warning', async () => {
+            const options: AgChartOptions = { ...WATERFALL_NULL_CATEGORY_KEY_OPTIONS };
+
+            chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [WaterfallSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            await compare();
+        });
+
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = {
                 ...WATERFALL_NULL_CATEGORY_KEY_OPTIONS,
@@ -1088,6 +1104,22 @@ describe('WaterfallSeries', () => {
                 },
             ],
         };
+
+        it('should reject undefined category key with warning', async () => {
+            const options: AgChartOptions = { ...WATERFALL_UNDEFINED_CATEGORY_KEY_OPTIONS };
+
+            chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [undefined] for [WaterfallSeries-1 / xValue] ignored:",
+    "[undefined]",
+  ],
+]
+`);
+            await compare();
+        });
 
         it('should accept undefined category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = {

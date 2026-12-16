@@ -1071,6 +1071,21 @@ describe('BoxPlotSeries', () => {
             ],
         };
 
+        it('should reject null category key with warning', async () => {
+            const options: AgChartOptions = { ...BOX_PLOT_NULL_CATEGORY_KEY_OPTIONS };
+            const chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [BoxPlotSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            await compareSnapshot(chart);
+        });
+
         it('should accept null category key when allowNullKeys is true', async () => {
             const series = withUndocumentedOptions(BOX_PLOT_NULL_CATEGORY_KEY_OPTIONS.series![0], {
                 allowNullKeys: true,
@@ -1134,6 +1149,21 @@ describe('BoxPlotSeries', () => {
                 },
             ],
         };
+
+        it('should reject undefined category key with warning', async () => {
+            const options: AgChartOptions = { ...BOX_PLOT_UNDEFINED_CATEGORY_KEY_OPTIONS };
+            const chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [undefined] for [BoxPlotSeries-1 / xValue] ignored:",
+    "[undefined]",
+  ],
+]
+`);
+            await compareSnapshot(chart);
+        });
 
         it('should accept undefined category key when allowNullKeys is true', async () => {
             const series = withUndocumentedOptions(BOX_PLOT_UNDEFINED_CATEGORY_KEY_OPTIONS.series![0], {
