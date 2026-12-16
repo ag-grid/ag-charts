@@ -640,6 +640,8 @@ export interface AgAnnotationsToolbarCustomButton<TContext = ContextDefault> ext
 export interface AgAnnotationsToolbarCustomSwitch<TContext = ContextDefault> extends ToolbarSwitch {
     /** The type of toolbar item. */
     type: 'switch';
+    /** Whether the switch is on. Set it to keep the switch in step with your app; otherwise the switch keeps its own state. */
+    checked?: boolean;
     /** Function called when the switch is toggled. */
     action: (event: AgToolbarButtonActionEvent<TContext>) => void;
 }

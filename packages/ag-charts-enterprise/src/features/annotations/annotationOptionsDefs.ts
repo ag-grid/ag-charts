@@ -320,6 +320,7 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                     optionsDefs<AgAnnotationsToolbarCustomSwitch>({
                         ...toolbarButtonOptionsDefs,
                         type: required(union('switch')),
+                        checked: boolean,
                         checkedOverrides: toolbarButtonOptionsDefs,
                         action: required(callback),
                     }),

@@ -127,6 +127,9 @@ export class AnnotationsToolbar {
         for (const index of this.customChecked.keys()) {
             if (!isCustomSwitch(this.configuredButtons[index])) this.customChecked.delete(index);
         }
+        for (const [index, button] of this.configuredButtons.entries()) {
+            if (isCustomSwitch(button) && button.checked != null) this.customChecked.set(index, button.checked);
+        }
         this.buttons = this.configuredButtons.map((button, index) => this.withSwitchStates(button, index));
     }
 
@@ -332,14 +335,15 @@ export class AnnotationsToolbar {
         const { action, type } = this.configuredButtons[index];
         if (action == null) return;
 
-        const params: AgToolbarButtonActionEvent = { event: event.sourceEvent };
-        if (type === 'switch') {
-            const checked = !(this.customChecked.get(index) ?? false);
-            this.customChecked.set(index, checked);
-            this.refreshSwitch(index);
-            params.checked = checked;
+        if (type !== 'switch') {
+            callWithContext(this.ctx.chartService, action, { event: event.sourceEvent });
+            return;
         }
-        callWithContext(this.ctx.chartService, action, params);
+
+        const checked = !(this.customChecked.get(index) ?? false);
+        callWithContext(this.ctx.chartService, action, { event: event.sourceEvent, checked });
+        this.customChecked.set(index, checked);
+        this.refreshSwitch(index);
     }
 
     private onToolbarButtonPressShowMenu(

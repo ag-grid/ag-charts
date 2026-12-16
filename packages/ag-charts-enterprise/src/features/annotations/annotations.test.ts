@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgAnnotation, AgAnnotationsEvent, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type {
+    AgAnnotation,
+    AgAnnotationsEvent,
+    AgAnnotationsToolbarItem,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import {
     clickAction,
     deproxy,
@@ -1152,7 +1158,7 @@ describe('Annotations', () => {
         });
 
         describe('custom buttons', () => {
-            const customButtonsOptions = (action: () => void, toggle: () => void) =>
+            const customButtonsOptions = (action: () => void, toggle: () => void, checked?: boolean) =>
                 withAnnotations({
                     enabled: true,
                     toolbar: {
@@ -1162,13 +1168,15 @@ describe('Annotations', () => {
                                 type: 'switch',
                                 icon: 'unlocked',
                                 tooltip: 'Toggle',
+                                checked,
                                 checkedOverrides: { icon: 'locked' },
                                 action: toggle,
                             },
-                        ] as unknown as AgAnnotationsToolbarButton[],
+                        ] satisfies AgAnnotationsToolbarItem[],
                     },
                 });
             const button = (title: string) => chartBody().querySelector<HTMLElement>(`button[title="${title}"]`)!;
+            const switchChecked = () => button('Toggle').getAttribute('aria-checked');
 
             it('calls the action of a command button with the press event and the chart context', async () => {
                 const action = vi.fn();
@@ -1218,6 +1226,32 @@ describe('Annotations', () => {
                 await waitForChartStability(chart);
 
                 expect(button('Toggle').getAttribute('aria-checked')).toBe('false');
+            });
+
+            it('takes a switch state from `checked` on every update', async () => {
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), vi.fn(), true));
+                expect(switchChecked()).toBe('true');
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('false');
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('true');
+            });
+
+            it('leaves a switch unchanged when its action throws', async () => {
+                const toggle = vi.fn(() => {
+                    throw new Error('Rejected');
+                });
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+
+                expect(switchChecked()).toBe('false');
+                expectErrorsCalls().toHaveLength(1);
             });
         });
 
