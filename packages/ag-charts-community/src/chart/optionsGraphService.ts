@@ -53,6 +53,7 @@ export class OptionsGraphService {
             styleKeys: MARKER_STYLE_KEYS,
             baseStyle: source.baseStyle,
             merge: mergeMarkerLayers,
+            flatMerge: true,
             stylerParams: source.stylerParams,
             series: source.series,
         });
