@@ -23,9 +23,7 @@ function makeView(highlightedItem: PlainObject, flat = false) {
             options: { fill: 'own', stroke: 'ownStroke', highlight: { highlightedItem } } as PlainObject,
             optionsPath: ['series', '0'],
             styleKeys: ['fill', 'stroke'],
-            ...(flat
-                ? { merge: mergeMarkerLayers as (...styles: Array<PlainObject | undefined>) => Style, flatMerge: true }
-                : {}),
+            ...(flat ? { merge: mergeMarkerLayers, flatMerge: true } : {}),
             series: NO_CALLBACKS,
         }
     );
