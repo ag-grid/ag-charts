@@ -16,6 +16,7 @@ import {
     expectPixelIdenticalAcrossUpdate,
     expectWarningMessages,
     expectWarningsCalls,
+    getSeriesAggregationInternals,
     getSeriesSelectionNodes,
     hoverAction,
     resetMockConsole,
@@ -144,7 +145,7 @@ describe('MapLineSeries', () => {
                 ...SIMPLIFIED_EXAMPLE,
                 series: [{ type: 'map-line', idKey: 'name', selection: { enabled: true }, ...series }],
             });
-            const target = deproxy(chart).series[0];
+            const target = getSeriesAggregationInternals(chart);
             chart.setSelection([{ seriesId: target.id, itemId: target.data!.getItemIdFromIndex(WIDEST) }]);
             await waitForChartStability(chart);
             return getSeriesSelectionNodes<Shape & { datum: { datumIndex: number } }>(chart, 'datumSelection').find(
