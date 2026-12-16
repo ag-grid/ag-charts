@@ -1004,11 +1004,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        const style =
-            item?.dependents == null
-                ? layered
-                : markerView.layer(highlightState, selectionState, candidateState, item.dependents);
-        return markerView.withItem(item, style);
+        return markerView.layerItem(item, layered, highlightState, selectionState, candidateState);
     };
 
     protected override updateDatumStyles({

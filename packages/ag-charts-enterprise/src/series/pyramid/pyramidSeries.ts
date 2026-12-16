@@ -1039,6 +1039,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         const { labelSelection, labelProperties, isHighlight = false, checkActiveHighlight = false } = opts;
         const params = this.labelStylerParams();
+        const labelPath = ['series', `${this.declarationOrder}`, 'stageLabel'];
 
         labelSelection.each((label, nodeDatum, datumIndex) => {
             const { visible, x, y, text, textAlign, textBaseline } = nodeDatum;
@@ -1046,7 +1047,15 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                 isHighlight || (checkActiveHighlight && activeHighlight?.datumIndex === datumIndex);
             const highlightStyle = this.getHighlightStyle(datumIsHighlighted, datumIndex);
 
-            const style = getLabelStyles(this, undefined, params, labelProperties, datumIsHighlighted, activeHighlight);
+            const style = getLabelStyles(
+                this,
+                undefined,
+                params,
+                labelProperties,
+                datumIsHighlighted,
+                activeHighlight,
+                labelPath
+            );
 
             const { color: fill, fontSize, fontStyle, fontWeight, fontFamily, lineHeight } = style;
             label.visible = visible && style.enabled === true;
