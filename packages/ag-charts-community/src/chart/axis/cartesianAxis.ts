@@ -84,6 +84,7 @@ import {
     resetAxisLineSelectionFn,
 } from './axisUtil';
 import { generateTicks, labelAlongExtent } from './generateTicks';
+import { pinnedTickLabelSpacing } from './generateTicksUtils';
 
 type AxisAnimationState = 'empty' | 'ready';
 type AxisAnimationEvent = { reset: undefined; resize: undefined; update: FromToDiff };
@@ -496,7 +497,11 @@ export abstract class CartesianAxis<
             const labelled = ticks.filter((tick) => tick.tickLabel != null && tick.tickLabel !== '');
             // An overflowing end label slides back inside while it stays clear of its neighbour, rather than being hidden.
             const slides = Math.abs(Math.cos(rotation)) > 1 - 1e-6;
-            const spacing = tickLabelSpacing(label.collision.threshold, rotation);
+            const spacing = tickLabelSpacing(
+                label.collision.threshold,
+                rotation,
+                pinnedTickLabelSpacing(this.options.interval, this.direction === ChartAxisDirection.Y)
+            );
             const slideInside = (tick: TickDatum | undefined, neighbour: TickDatum | undefined) => {
                 if (!slides || tick?.tickLabel == null) return;
                 const [min, max] = extentOf(tick);

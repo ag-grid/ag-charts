@@ -10,8 +10,12 @@ function isRotated(rotation: number) {
 }
 
 /** Gap kept along the text between cartesian tick labels drawn turned by `rotation` radians. */
-export function tickLabelSpacing(threshold: number | undefined, rotation: number): number {
-    return threshold ?? (isRotated(rotation) ? 0 : DEFAULT_TICK_LABEL_SPACING);
+export function tickLabelSpacing(
+    threshold: number | undefined,
+    rotation: number,
+    unrotatedDefault = DEFAULT_TICK_LABEL_SPACING
+): number {
+    return threshold ?? (isRotated(rotation) ? 0 : unrotatedDefault);
 }
 
 /** Gap kept across the text: rotated labels stack line to line, as lines of text do. */

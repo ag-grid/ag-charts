@@ -61,6 +61,7 @@ import {
     isLabelFitEnabled,
     keptChars,
     labelFitsRoom,
+    pinnedTickLabelSpacing,
     ticksEqual,
     ticksSpacing,
     timeIntervalMaxLabelSize,
@@ -139,7 +140,9 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const rotationOf = (fitIndex: number) => Math.min(fitIndex, lastRotationIndex);
     const rotationFits = Array.from({ length: rotations.length + 1 }, () => new WeakMap<TickData, RotationFit>());
     const labelPadding = expandLabelBoxExtent(label);
-    const spacingAt = (rotation: number) => tickLabelSpacing(label.collision.threshold, configuredRotation + rotation);
+    const pinnedSpacing = pinnedTickLabelSpacing(options.interval, options.isVertical);
+    const spacingAt = (rotation: number) =>
+        tickLabelSpacing(label.collision.threshold, configuredRotation + rotation, pinnedSpacing);
     const acrossAt = (rotation: number) => tickLabelSpacingAcross(spacingAt(rotation), configuredRotation + rotation);
     const alignAt = (rotation: number) =>
         getTextAlign(parallel, normalizeAngle360(configuredRotation + rotation), sideFlag, regularFlipFlag);
@@ -283,7 +286,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         for (let tick of ticks) {
             const maxWidth = maxWidths.get(tick) ?? Infinity;
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
-                const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
+                const floor = alwaysShow ? 1 : MIN_TRUNCATED_CHARS;
+                const minChars = Math.min(floor, keptChars(tick.fitSource ?? tick.tickLabel));
                 tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth, wrapping });
                 if (keptChars(tick.tickLabel) < minChars) return;
             }
@@ -351,15 +355,12 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             fit.overlapCount ??= countOverlaps(candidate, rotationIndex, Infinity);
             return fit.overlapCount;
         },
-        // Fixed ticks are only thinned where their labels overlap past any allowance, never to keep a gap.
         clearStride: (candidate: TickData, rotationIndex: number) => {
             const { ticks } = fitAt(candidate, rotationIndex).tickData;
-            const spacing = Math.min(0, spacingAt(labelFrame(rotationIndex).rotation));
-            if (countLabelOverlaps(ticks, rotationIndex, 1, spacing) === 0) return 1;
+            if (countLabelOverlaps(ticks, rotationIndex, 1) === 0) return 1;
             const labelCount = ticks.filter(isStridedLabel).length;
             for (let stride = 2; stride < labelCount; stride++) {
-                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1, spacing) === 0)
-                    return stride;
+                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1) === 0) return stride;
             }
             return Math.max(1, labelCount);
         },
@@ -405,7 +406,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             }
         },
         labelFit,
-        alwaysShow,
+        // Truncating always-shown labels are thinned once they cannot keep one character.
+        !label.enabled || (alwaysShow && !truncatesToClear),
         label.enabled ? rotations.length : 1,
         truncatesToClear
     );
