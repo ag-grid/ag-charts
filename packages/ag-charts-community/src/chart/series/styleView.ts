@@ -548,10 +548,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null) return;
         // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
-        const proxied = returnsProxiedKey(result, resolveOptions?.proxyPaths);
-        if (proxied || !isPlainResult(result)) {
-            return isEmptyObject(result) ? undefined : this.resolveItem(result, proxied ? resolveOptions : undefined);
-        }
+        if (returnsProxiedKey(result, resolveOptions?.proxyPaths)) return this.resolveItem(result, resolveOptions);
+        if (!isPlainResult(result)) return isEmptyObject(result) ? undefined : this.resolveItem(result);
         // Equal plain results are one object, so the emptiness check runs once per distinct result.
         this.sync();
         let item = this.plainItems.get(result);
