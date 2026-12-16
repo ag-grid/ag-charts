@@ -92,13 +92,13 @@ function datumShapesOf(chart: ChartOrProxy<any>, { seriesId, datumIndex }: ItemR
     return series.getRenderGroups().flatMap((group) => datumShapes(group, datumIndex));
 }
 
-/** The visible shapes, labels aside, of the datum at `datumIndex`, or of every datum where `anyDatum` is set. */
-function datumShapes(root: Node, datumIndex: unknown, into: Shape[] = [], anyDatum = false) {
+/** The visible shapes, labels aside, of the datum at `datumIndex`, or every one where `allShapes` is set. */
+function datumShapes(root: Node, datumIndex: unknown, into: Shape[] = [], allShapes = false) {
     if (!root.visible) return into;
     const index = (root.datum as { datumIndex?: unknown } | undefined)?.datumIndex;
-    const matches = anyDatum ? index !== undefined : sameIndex(index, datumIndex);
+    const matches = allShapes || sameIndex(index, datumIndex);
     if (root instanceof Shape && !(root instanceof Text) && matches) into.push(root);
-    if (root instanceof Group) for (const child of root.children()) datumShapes(child, datumIndex, into, anyDatum);
+    if (root instanceof Group) for (const child of root.children()) datumShapes(child, datumIndex, into, allShapes);
     return into;
 }
 
@@ -193,18 +193,26 @@ type DatumPath = { path?: number[] };
 
 const branchOf = (shape: Shape | undefined) => (shape?.datum as DatumPath | undefined)?.path;
 
-/** The opacity each drawn datum shape is composited at, with its fill and stroke opacity, keyed by shape. */
+// A shape with no datum (an area fill, the one path of an HLC series) stands for its series as a whole.
+const WHOLE_SERIES = 'whole series';
+
+const compositedOpacity = (node: Node) => {
+    let opacity = 1;
+    for (const ancestor of node.traverseUp(true)) opacity *= (ancestor as { opacity?: number }).opacity ?? 1;
+    return opacity;
+};
+
+/** The opacity each drawn shape is composited at, with its fill and stroke opacity, keyed by shape. */
 function datumAlphas(chart: ChartOrProxy<any>) {
-    const alphas = new Map<Shape, ShapeAlpha & ItemRef & DatumPath>();
+    const alphas = new Map<Node, ShapeAlpha & ItemRef & DatumPath>();
     for (const series of deproxy(chart).series) {
         for (const group of series.getRenderGroups()) {
             for (const shape of datumShapes(group, undefined, [], true)) {
-                let opacity = 1;
-                for (const node of shape.traverseUp(true)) opacity *= (node as { opacity?: number }).opacity ?? 1;
-                const { datumIndex } = shape.datum as { datumIndex?: unknown };
+                const datumIndex = (shape.datum as { datumIndex?: unknown } | undefined)?.datumIndex ?? WHOLE_SERIES;
                 const { fillOpacity, strokeOpacity } = shape;
                 const path = branchOf(shape);
-                alphas.set(shape, { seriesId: series.id, datumIndex, path, opacity, fillOpacity, strokeOpacity });
+                const alpha = { seriesId: series.id, datumIndex, path, fillOpacity, strokeOpacity };
+                alphas.set(shape, { ...alpha, opacity: compositedOpacity(shape) });
             }
         }
     }
@@ -218,19 +226,19 @@ const isDimmed = (before: ShapeAlpha, after: ShapeAlpha) =>
 
 const itemKey = ({ seriesId, datumIndex }: ItemRef) => `${seriesId}[${JSON.stringify(datumIndex)}]`;
 
+/** Whether the dimming of `item` is judged: the hovered series as a whole has no single bucket. */
+const isJudged = (item: ItemRef, target: ItemRef) =>
+    !sameItem(item, target) && !(item.datumIndex === WHOLE_SERIES && item.seriesId === target.seriesId);
+
 /**
  * The items other than `target` whose shapes the hover dimmed, as `seriesId[datumIndex]`. Dimming read from opacity,
  * fill opacity and stroke opacity: a highlight style that dims through the alpha of a fill colour would not register.
  */
-function dimmedItems(
-    before: Map<Shape, ShapeAlpha & ItemRef>,
-    after: Map<Shape, ShapeAlpha & ItemRef>,
-    target: ItemRef
-) {
+function dimmedItems(before: Map<Node, ShapeAlpha & ItemRef>, after: Map<Node, ShapeAlpha & ItemRef>, target: ItemRef) {
     const dimmed = new Set<string>();
-    for (const [shape, alpha] of after) {
-        const previous = before.get(shape);
-        if (previous == null || sameItem(alpha, target) || !isDimmed(previous, alpha)) continue;
+    for (const [node, alpha] of after) {
+        const previous = before.get(node);
+        if (previous == null || !isJudged(alpha, target) || !isDimmed(previous, alpha)) continue;
         dimmed.add(itemKey(alpha));
     }
     return [...dimmed].sort((a, b) => a.localeCompare(b));
@@ -256,7 +264,7 @@ function bucketOf(item: ItemRef & DatumPath, target: ItemRef & DatumPath): Highl
 /** The drawn items other than `target` that the resolved highlight options dim, as `seriesId[datumIndex]`. */
 function itemsOptionsDim(
     chart: ChartOrProxy<any>,
-    alphas: Map<Shape, ShapeAlpha & ItemRef & DatumPath>,
+    alphas: Map<Node, ShapeAlpha & ItemRef & DatumPath>,
     hovered: ItemRef
 ) {
     const [hoveredShape] = datumShapesOf(chart, hovered);
@@ -274,10 +282,21 @@ function itemsOptionsDim(
     };
     const expected = new Set<string>();
     for (const item of alphas.values()) {
-        if (!sameItem(item, target) && dims(item)) expected.add(itemKey(item));
+        if (isJudged(item, target) && dims(item)) expected.add(itemKey(item));
     }
     return [...expected].sort((a, b) => a.localeCompare(b));
 }
+
+/** One-series fixtures whose other items the scene does not draw as shapes with a datum, so no dimming is judged. */
+const NO_DIMMING_TO_JUDGE: Record<string, string> = {
+    heatmap: 'its cells are not shapes',
+    hlc: 'one path',
+    'linear-gauge': 'one datum',
+    organization: 'its cards carry no datum',
+    'radar-area': 'one path',
+    'radial-gauge': 'one datum',
+    'range-area': 'one path',
+};
 
 const C4_HOVER: SharedConformanceCase = {
     name: 'C4 hover shows the highlight, the tooltip and the series cursor',
@@ -287,7 +306,8 @@ const C4_HOVER: SharedConformanceCase = {
         const target = await datumTarget(chart, driver);
         expect(target.seriesId, 'a datum to hover').toBeDefined();
         const alphas = datumAlphas(chart);
-        expect(alphas.size, 'drawn datum shapes').toBeGreaterThan(0);
+        const judged = [...alphas.values()].filter((item) => isJudged(item, target));
+        expect(judged.length === 0, 'no item whose dimming is judged').toBe(fixture.seriesType in NO_DIMMING_TO_JUDGE);
         await hoverAt(driver, target.point);
 
         expect(
@@ -663,11 +683,10 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
 
         const items = legendItems(chart);
         expect(items.slice(0, 3).map(({ label }) => label)).toEqual(names);
-        // Items sharing a name are expected to share a colour, and the chart warns when they do not.
+        // Items sharing a name are expected to share a fill colour, and the chart warns when both have one that differs.
         const [fillA, fillB] = items.slice(0, 2).map(legendFill);
-        expect(fillA, 'legend fill').toBeDefined();
         expectWarningMessages(
-            fillA === fillB
+            fillA == null || fillB == null || fillA === fillB
                 ? []
                 : [
                       `AG Charts - legend item '${SHARED_NAME}' has multiple fill colours, this may cause unexpected behaviour.`,
