@@ -378,11 +378,68 @@ describe('MapMarkerSeries', () => {
         });
     });
 
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-marker', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
+        });
+        const [optioned] = getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart = destroyChart(chart);
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-marker', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+    });
+
     describe('colorScale', () => {
         const COLOR_EXAMPLE: AgChartOptions = {
             ...SIMPLIFIED_EXAMPLE,
             series: [{ type: 'map-shape-background' }, { type: 'map-marker', idKey: 'name', colorKey: 'population' }],
         };
+
+        const highlightedFill = async (series: object) => {
+            chart = await createEnterpriseChart({
+                ...COLOR_EXAMPLE,
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        colorKey: 'population',
+                        colorScale: { fills: [{ color: 'blue' }, { color: 'red' }] },
+                        ...series,
+                    },
+                ],
+            });
+            const [node] = getSeriesContextNodeData<UkNodeDatum>(chart, 1).nodeData;
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                deproxy(chart).series[1].contentGroup,
+                node.midPoint!.x,
+                node.midPoint!.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
+            const restingNode = getEnterpriseSelectionNodes<Marker>(chart, 'markerSelection', 1).find(
+                (marker) => marker.datum?.datumIndex === node.datumIndex
+            )!;
+            const highlighted = getSeriesGroup(chart, 'highlightNodeGroup', 1).children().next().value;
+            return { resting: restingNode.fill, highlighted: classCast(highlighted, Shape).fill };
+        };
+
+        it('a highlighted marker keeps its colour-scale fill by default', async () => {
+            const { resting, highlighted } = await highlightedFill({});
+            expect(highlighted).toBe(resting);
+            expect(highlighted).not.toBe(getSeriesOptions<AgMapMarkerSeriesOptions>(chart, 1).fill);
+        });
+
+        it('a highlightedItem fill beats the colour-scale fill', async () => {
+            const { highlighted } = await highlightedFill({ highlight: { highlightedItem: { fill: 'black' } } });
+            expect(highlighted).toBe('black');
+        });
 
         it('should render with continuous colorScale', async () => {
             const options: AgChartOptions = {

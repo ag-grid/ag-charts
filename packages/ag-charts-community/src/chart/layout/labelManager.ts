@@ -11,11 +11,11 @@ import {
     type PositionedCandidateResolver,
     type SeriesLabelDefaults,
     type SeriesLabels,
-    boxCollides,
     isPointLabelDatum,
     labelsAvoidAxisLabels,
     placeLabels,
     placedLabelObstacle,
+    placedLabelsOverlap,
 } from 'ag-charts-core';
 
 import type { ChartRegistry } from '../../module/moduleContext';
@@ -96,18 +96,13 @@ function overlapsAvoidedLabel(
     const { labelGroup } = label.datum;
     // The engine grows the label's box by the threshold, so a label that close counts as overlapping.
     const threshold = label.datum.threshold ?? defaults?.threshold ?? 0;
-    const x = label.x - threshold;
-    const y = label.y - threshold;
-    const width = label.width + 2 * threshold;
-    const height = label.height + 2 * threshold;
     for (const [id, others] of placed) {
         if (id === sourceId) continue;
         for (const other of others) {
             const { datum } = other;
             if (datum.obstacle === false || avoid?.[datum.obstacleCategory ?? 'label'] !== true) continue;
             if (labelGroup != null && datum.labelGroup === labelGroup) continue;
-            const box = other.rotation == null ? other : placedLabelObstacle(other).box;
-            if (boxCollides(box, x, y, width, height)) return true;
+            if (placedLabelsOverlap(label, other, threshold)) return true;
         }
     }
     return false;

@@ -7,6 +7,7 @@ import {
     firePreSeriesUpdate,
     getCaptionProxyElement,
     holdUpdateMutex,
+    runLayoutListeners,
     waitForUpdateQueueDrain,
 } from './chartAccessors';
 import { createChart, delay, deproxy, setupMockCanvas, setupMockConsole, waitForChartStability } from './utils';
@@ -147,6 +148,17 @@ describe('chart test accessors', () => {
 
             // The options set no subtitle, so its caption never created a proxy.
             expect(getCaptionProxyElement(inner.subtitle)).toBeUndefined();
+        });
+    });
+
+    describe('runLayoutListeners', () => {
+        it('returns the context the layout listeners leave', async () => {
+            chart = await createChart({ ...options, padding: { top: 5, right: 7, bottom: 9, left: 11 } });
+
+            const { gutters, seriesOverhang } = runLayoutListeners(chart);
+
+            expect(gutters).toEqual({ left: 11, right: 7 });
+            expect(seriesOverhang).toEqual({ left: 0, right: 0 });
         });
     });
 });
