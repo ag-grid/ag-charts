@@ -24,7 +24,7 @@ export interface StyleViewGraph {
     resolvePartial(
         path: string[],
         partial: PlainObject,
-        options: { pick: false; derivation?: PartialDerivation }
+        options: { pick: false; derivation?: PartialDerivation } & ItemResolveOptions
     ): PlainObject | undefined;
 }
 
@@ -83,6 +83,11 @@ export interface StyleViewCallbacks {
     ): object | undefined;
 }
 
+/** How an item styler result resolves: `proxyPaths` resolves a returned key as if it sat at another path. */
+export interface ItemResolveOptions {
+    readonly proxyPaths?: Record<string, string[]>;
+}
+
 /** An item styler result: the keys it returned, and the style keys the options graph derived from them. */
 export interface ItemOverrides {
     readonly overrides: PlainObject;
@@ -118,6 +123,13 @@ export function splitItemResult(
 }
 
 /** The object at `path` in `value`, or an empty one. */
+function returnsProxiedKey(result: PlainObject, proxyPaths: ItemResolveOptions['proxyPaths']): boolean {
+    for (const key in proxyPaths) {
+        if (key in result) return true;
+    }
+    return false;
+}
+
 function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObject {
     let nested: unknown = value;
     for (const key of path) {
@@ -406,10 +418,15 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link styleItem}. */
-    itemOverrides(itemStyler: Callback, itemId: unknown, params: () => object): ItemOverrides | undefined {
+    itemOverrides(
+        itemStyler: Callback,
+        itemId: unknown,
+        params: () => object,
+        resolveOptions?: ItemResolveOptions
+    ): ItemOverrides | undefined {
         const { series } = this.source;
         return series.cachedDatumCallback(itemId, () =>
-            this.itemResult(series.callWithContext(itemStyler, params()) as PlainObject | undefined)
+            this.itemResult(series.callWithContext(itemStyler, params()) as PlainObject | undefined, resolveOptions)
         );
     }
 
@@ -422,9 +439,13 @@ export class StyleView<TStyle extends PlainObject> {
      * An item styler `result` resolved through the options graph, for a caller that calls the styler itself. A plain
      * result, which only a `rememberResults` styler such as heatmap's returns, takes the cached fast path.
      */
-    itemResult(result: PlainObject | undefined): ItemOverrides | undefined {
+    itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null || isEmptyObject(result)) return;
-        if (!isPlainResult(result)) return this.resolveItem(result);
+        // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
+        const proxied = returnsProxiedKey(result, resolveOptions?.proxyPaths);
+        if (proxied || !isPlainResult(result)) {
+            return this.resolveItem(result, proxied ? resolveOptions : undefined);
+        }
         this.sync();
         let item = this.plainItems.get(result);
         if (item === undefined) {
@@ -454,15 +475,24 @@ export class StyleView<TStyle extends PlainObject> {
         // A first result can match the options by chance, and its dependents can follow its values, so the resolve must
         // also show no style reads the returned keys.
         const derivation: PartialDerivation = { keys: [...this.source.styleKeys, ...Object.keys(result)] };
-        const item = this.resolveItem(result, derivation);
+        const item = this.resolveItem(result, undefined, derivation);
         keySet.passthrough = item != null && derivation.derives !== true && objectsEqual(item.overrides, result);
         if (keySet.passthrough) keySet.dependents = item?.dependents;
         return item;
     }
 
-    private resolveItem(result: PlainObject, derivation?: PartialDerivation): ItemOverrides | undefined {
+    private resolveItem(
+        result: PlainObject,
+        resolveOptions?: ItemResolveOptions,
+        derivation?: PartialDerivation
+    ): ItemOverrides | undefined {
         const { graph, source } = this;
-        const resolved = graph.resolvePartial(source.optionsPath, result, { pick: false, derivation });
+        const proxyPaths = resolveOptions?.proxyPaths;
+        // The graph moves each proxied key of the partial it is given, so `result` keeps the keys it returned.
+        const resolved =
+            proxyPaths == null
+                ? graph.resolvePartial(source.optionsPath, result, { pick: false, derivation })
+                : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
         const { overrides, dependents } = splitItemResult(
             result,
