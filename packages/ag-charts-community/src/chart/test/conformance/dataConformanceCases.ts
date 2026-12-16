@@ -408,7 +408,9 @@ interface C14Row {
 
 const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
     name: 'C14 null, undefined and invalid datums warn once and are dropped',
-    applies: hasDatasets,
+    // Without a numeric value or position key (organization, map-line-background) no datum can be made invalid.
+    applies: (fixture) =>
+        hasDatasets(fixture) && (numericKeysByOption(fixture.options).size > 0 || positionKey(fixture) != null),
     each: (fixture) => {
         const rows: Record<string, C14Row> = {};
         const runs = (id: string) => !defectsFor(fixture, id).some((defect) => defect.skipRows);
