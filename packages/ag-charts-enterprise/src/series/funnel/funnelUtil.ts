@@ -1,8 +1,82 @@
-import { _ModuleSupport } from 'ag-charts-community';
+import { type AgFunnelSeriesStyle, type AgItemShadowStyle, _ModuleSupport } from 'ag-charts-community';
+import { type FillStrokeMorph, type Normalised, type NormalisedLineDash, cycledValue } from 'ag-charts-core';
 
 import type { FunnelConnector } from './funnelConnector';
 
-const { NODE_UPDATE_STATE_TO_PHASE_MAPPING } = _ModuleSupport;
+const { NODE_UPDATE_STATE_TO_PHASE_MAPPING, createDatumId } = _ModuleSupport;
+
+/** The style keys a funnel or pyramid stage reads from its series; its fill and stroke cycle per stage. */
+const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
+
+/** `style` with the stage's cycled fill and stroke where no state style or item styler set them. */
+function withStageColours<T extends { fill?: unknown; stroke?: unknown }>(
+    style: T,
+    fills: ReadonlyArray<T['fill']>,
+    strokes: ReadonlyArray<T['stroke']>,
+    index: number
+): T {
+    return {
+        ...style,
+        fill: style.fill ?? cycledValue(fills, index),
+        stroke: style.stroke ?? cycledValue(strokes, index),
+    };
+}
+
+/** The style of a funnel or pyramid stage, whose options share one shape. */
+export type StageStyle = Required<Normalised<AgFunnelSeriesStyle, never, FillStrokeMorph & NormalisedLineDash>> & {
+    opacity: number;
+} & AgItemShadowStyle;
+
+/** The style of each funnel or pyramid stage: its state layers and item styler result over its cycled colours. */
+export class StageStyleView {
+    private readonly view;
+
+    constructor(private readonly series: _ModuleSupport.Series<any, any, any>) {
+        this.view = series.ctx.optionsGraphService.styleView<StageStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: STAGE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
+    }
+
+    /** The style of the stage at `datumIndex`; `params` builds the item styler params from the style it overrides. */
+    itemStyle(
+        datumIndex: number | undefined,
+        isHighlight: boolean,
+        params: (highlightState: _ModuleSupport.HighlightState, style: StageStyle, datumIndex: number) => object
+    ): StageStyle {
+        const { series, view } = this;
+        const { itemStyler, fills, strokes } = series.options;
+        const activeHighlight = series.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = series.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = series.getDataSelectionState(datumIndex);
+        const candidateState = series.getDataCandidacyState(datumIndex);
+        const layered = view.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) {
+            return withStageColours(view.finish(layered), fills, strokes, datumIndex ?? 0);
+        }
+
+        const item = view.itemOverrides(itemStyler, createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), () =>
+            params(highlightState, withStageColours(layered, fills, strokes, datumIndex), datumIndex)
+        );
+        const styled = view.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState
+        );
+        return withStageColours(styled, fills, strokes, datumIndex);
+    }
+}
 
 type AnimatableConnectorDatum = {
     x0: number;

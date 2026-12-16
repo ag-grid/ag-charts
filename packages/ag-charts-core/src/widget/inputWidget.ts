@@ -10,6 +10,8 @@ export type InputWidgetType = 'number' | 'date' | 'datetime-local' | 'text';
  * keys still edit its value.
  */
 export class InputWidget extends Widget<HTMLInputElement> {
+    private revealsClippedValue = false;
+
     /** @param classNames - Extra class names, added after the base one. */
     constructor(type: InputWidgetType, ...classNames: string[]) {
         super(createElement('input'));
@@ -36,6 +38,10 @@ export class InputWidget extends Widget<HTMLInputElement> {
             this.elem.defaultValue = value;
         }
         this.elem.value = value;
+        // Reading the width forces layout, so only a hovered input, the one with a visible tooltip, is measured.
+        if (this.revealsClippedValue && this.elem.matches(':hover')) {
+            this.updateClippedTitle();
+        }
     }
 
     /**
@@ -58,6 +64,20 @@ export class InputWidget extends Widget<HTMLInputElement> {
             this.elem.min = String(min);
             this.elem.max = String(max);
         }
+    }
+
+    /** Shows the input's value as its tooltip while that value is clipped, and no tooltip otherwise. Call it once. */
+    revealClippedValue() {
+        if (this.revealsClippedValue) return;
+        this.revealsClippedValue = true;
+        this.addListener('mouseenter', () => this.updateClippedTitle());
+        this.addListener('input', () => this.updateClippedTitle());
+        this.addListener('mouseleave', () => this.setTitle(undefined));
+    }
+
+    private updateClippedTitle() {
+        const clipped = this.elem.scrollWidth > this.elem.clientWidth;
+        this.setTitle(clipped && this.value !== '' ? this.value : undefined);
     }
 
     /** Sets the `list` attribute to the id of a datalist of suggestions, or removes it when `undefined`. */

@@ -3325,4 +3325,10 @@ ignore:
             Used in build & dev - not included in final production build
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-12-06T01:37:38.503Z
+  SNYK-JS-DIFF-24169313:
+    - astro@7.4.2 > diff@9.0.0:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-13T01:40:18.424Z
 patch: {}

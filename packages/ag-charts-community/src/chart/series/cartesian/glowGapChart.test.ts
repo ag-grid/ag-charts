@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { AgCartesianChartOptions, AgChartOptions, AgDropShadowOptions } from 'ag-charts-types';
 
-import { BAND_GLOW, expectGlowBand, pixelsRightOf, visibleItems } from '../../test/glowRender';
+import { BAND_GLOW, expectGlowBand, hoverOptions, pixelsRightOf, visibleItems } from '../../test/glowRender';
+import { useGlowCharts } from '../../test/glowRenderSuite';
 import type { SeriesSelectionName } from '../../test/seriesAccessors';
 import {
     type Chart,
@@ -10,8 +11,6 @@ import {
     deproxy,
     expectWarningMessages,
     hoverAction,
-    setupMockCanvas,
-    setupMockConsole,
     waitForChartStability,
 } from '../../test/utils';
 
@@ -33,24 +32,13 @@ const isGlowing = (pixel: number[]) => pixel[0] === 255 && pixel[1] < 255;
 const isClear = (pixel: number[]) => Math.abs(pixel[1] - LAVENDER_GREEN) <= 2 && pixel[2] === 255;
 
 describe('glow gap in a chart', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
 
     let chart: Chart | undefined;
 
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-    });
-
     const create = async (options: AgChartOptions) => {
-        chart?.destroy();
-        const created = deproxy(
-            await createChart({ animation: { enabled: false }, legend: { enabled: false }, ...options })
-        );
-        chart = created;
-        await waitForChartStability(created);
-        return created;
+        chart = deproxy(await charts.createFrom(hoverOptions(options)));
+        return chart;
     };
 
     const firstItem = (selection?: SeriesSelectionName) => visibleItems(chart!, selection)[0];

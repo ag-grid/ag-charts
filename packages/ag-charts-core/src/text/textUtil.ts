@@ -5,6 +5,7 @@ import type { NormalisedContentSegment, NormalisedTextOrSegments } from '../opti
 import {
     EllipsisChar,
     type FontOptions,
+    LineSplitter,
     LtrEmbedding,
     PopDirectionalFormatting,
     TrimCharsRegex,
@@ -83,6 +84,13 @@ export function toFontString({ fontSize, fontStyle, fontWeight, fontFamily }: Fo
 
 export function toTextString(value: TextValue | undefined): string {
     return String(value ?? '');
+}
+
+/** The lines a plain-text `Text` draws `text` as: split at line breaks, each trimmed. */
+export function toDrawnLines(text: string): string[] {
+    const lines = text.split(LineSplitter);
+    for (let i = 0; i < lines.length; i++) lines[i] = lines[i].trim();
+    return lines;
 }
 
 type CoercedTextValue<R> = string | R | undefined;

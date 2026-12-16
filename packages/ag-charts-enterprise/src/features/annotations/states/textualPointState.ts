@@ -4,11 +4,10 @@ import type { AnnotationOptionsColorPickerType, DataPoint } from '../annotationT
 import type { AnnotationsCreateStateMachineContext } from '../annotationsSuperTypes';
 import type { TextualPointDatum } from '../datum/textualDatum';
 import type { TextualPointScene } from '../scenes/textualPointScene';
-import { maybeWrapText } from '../text/util';
 import { resizeFont, setColor } from '../utils/styles';
 import { isTextType } from '../utils/types';
 import type { AnnotationStateEvents } from './stateTypes';
-import { guardCancelAndExit, guardSaveAndExit } from './textualStateUtils';
+import { createTextSaveActions, guardCancelAndExit, guardSaveAndExit } from './textualStateUtils';
 
 const INHERITED_PROPERTIES = ['datum', 'node'] as const;
 
@@ -38,6 +37,7 @@ export abstract class TextualPointStateMachine<
         | 'fontSize'
         | 'render'
         | 'reset'
+        | 'toolbarPressSettings'
     >
 > {
     override debug = Debug.create(true, 'annotations');
@@ -119,23 +119,7 @@ export abstract class TextualPointStateMachine<
             ctx.delete();
         };
 
-        const actionSave = ({ textInputValue, bbox }: { textInputValue?: string; bbox?: BBox }) => {
-            if (bbox != null && textInputValue != null && textInputValue.length > 0) {
-                const { datum } = this;
-
-                if (!isTextType(datum)) {
-                    return;
-                }
-
-                const wrappedText = maybeWrapText(datum, textInputValue, bbox.width);
-                datum.text = wrappedText;
-
-                ctx.update();
-                ctx.recordAction(`Create ${datum.type} annotation`);
-            } else {
-                ctx.delete();
-            }
-        };
+        const { save: actionSave, saveAndOpenSettings: actionSettings } = createTextSaveActions(ctx, () => this.datum);
 
         super('start', {
             start: {
@@ -180,6 +164,10 @@ export abstract class TextualPointStateMachine<
                 click: {
                     target: StateMachine.parent,
                     action: actionSave,
+                },
+                toolbarPressSettings: {
+                    target: StateMachine.parent,
+                    action: actionSettings,
                 },
                 dragStart: {
                     target: StateMachine.parent,

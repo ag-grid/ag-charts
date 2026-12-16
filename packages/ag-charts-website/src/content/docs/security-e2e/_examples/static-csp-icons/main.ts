@@ -20,7 +20,7 @@ ModuleRegistry.registerModules([
     ZoomModule,
 ]);
 
-// An `<img>` icon, so the policy's `img-src data:` is exercised by more than the stylesheet's own icons.
+// A custom masked icon, so the policy's `img-src data:` is exercised by more than the stylesheet's own icons.
 const MENU_ICON_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5"><path d="M12 17V3m-6 8 6 6 6-6M19 21H5"/></svg>'
 )}`;
@@ -57,8 +57,7 @@ const options: AgCartesianChartOptions = {
         items: [
             {
                 label: 'Export',
-                // @ts-expect-error undocumented option
-                iconUrl: MENU_ICON_URL,
+                icon: { type: 'image', url: MENU_ICON_URL },
                 action: () => {},
             },
             'defaults',

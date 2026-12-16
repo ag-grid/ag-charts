@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import type { AgChartOptions, AgDropShadowOptions, _ModuleSupport } from 'ag-charts-community';
-import type { Chart } from 'ag-charts-community-test';
-import { deproxy, getSeriesSelectionNodes, setupMockCanvas, setupMockConsole } from 'ag-charts-community-test';
+import type { AgDropShadowOptions, _ModuleSupport } from 'ag-charts-community';
+import { deproxy, getSeriesSelectionNodes, useGlowCharts } from 'ag-charts-community-test';
 
 import { createEnterpriseChart } from '../test/utils';
 
@@ -45,16 +44,7 @@ const ITEM_CASES: ItemCase[] = [
 ];
 
 describe('item marker shadow fill and fillOpacity', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: Chart | undefined;
-
-    afterEach(() => {
-        chart?.destroy();
-        chart = undefined;
-        vi.restoreAllMocks();
-    });
+    const { createFrom } = useGlowCharts(createEnterpriseChart, { restoreMocks: true });
 
     const warnings = () => vi.mocked(console.warn).mock.calls.map(([message]) => String(message));
     const UNKNOWN_SHADOW_COLOR = expect.stringMatching(/Unknown option `[^`]*\.shadow\.color`/);
@@ -68,14 +58,13 @@ describe('item marker shadow fill and fillOpacity', () => {
         seriesShadow?: AgDropShadowOptions
     ) => {
         const created = deproxy(
-            await createEnterpriseChart({
+            await createFrom({
                 data: DATA,
                 animation: { enabled: false },
                 legend: { enabled: false },
                 series: [testCase.series(itemShadow, seriesShadow)],
-            } as AgChartOptions)
+            })
         );
-        chart = created;
         const casters = getSeriesSelectionNodes<_ModuleSupport.Marker>(created, 'datumSelection').filter(
             (marker) => marker.fillShadow?.enabled
         );
