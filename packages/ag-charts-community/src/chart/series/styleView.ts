@@ -35,7 +35,10 @@ export interface StyleViewOptions {
     readonly styler?: Callback;
 }
 
-/** The series a {@link StyleView} styles. */
+/**
+ * The series a {@link StyleView} styles. A series builds its source with `Object.create` over a spec, which a spread
+ * would drop, so read its fields rather than copy it.
+ */
 export interface StyleViewSource<TStyle extends PlainObject, TState extends number = HighlightState> {
     readonly options: StyleViewOptions;
     /** Where the series options sit in the options graph. */
@@ -180,6 +183,8 @@ export interface ItemStates<TState extends number = HighlightState> {
     readonly candidateState: SelectionState | undefined;
     /** Whether the series `styler` applies, which it does not for a style outside the series' items. */
     readonly applyStyler: boolean;
+    /** The highlight state of the series' own style and `styler`: none where the caller did not know the item's. */
+    readonly ownState: TState | HighlightState.None;
     /** The {@link styleStateIndex} of the states. */
     readonly key: number;
     /** Where styles in these states sit in a {@link StyleView}'s caches. */
@@ -187,27 +192,31 @@ export interface ItemStates<TState extends number = HighlightState> {
 }
 
 const itemStatesBySlot: Array<ItemStates<number> | undefined> = [];
+// Whether the styler applies, by whether the own style is in the item's highlight state or in none.
+const ITEM_VARIANTS = 4;
 
-/** The shared {@link ItemStates} of an item in these states. */
+/** The shared {@link ItemStates} of an item in these states; with `ownNone`, its own style is in none. */
 export function itemStates<TState extends number>(
     highlightState: TState,
     selectionState: SelectionState | undefined,
     candidateState: SelectionState | undefined,
-    applyStyler = true
+    applyStyler = true,
+    ownNone = false
 ): ItemStates<TState> {
     const key = styleStateIndex(highlightState, selectionState, candidateState);
+    const ownState = ownNone ? HighlightState.None : highlightState;
     // Interleaved, as a series with highlight states of its own numbers keys past `STYLE_STATE_COUNT`.
-    const slot = key * 2 + (applyStyler ? 0 : 1);
+    const slot = key * ITEM_VARIANTS + (ownState === highlightState ? 0 : 2) + (applyStyler ? 0 : 1);
     let states = itemStatesBySlot[slot];
     if (states === undefined) {
-        states = { highlightState, selectionState, candidateState, applyStyler, key, slot };
+        states = { highlightState, selectionState, candidateState, applyStyler, ownState, key, slot };
         itemStatesBySlot[slot] = states;
     }
     // A slot numbers its highlight state, so the states cached there hold this very value.
     return states as ItemStates<TState>;
 }
 
-const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * 2;
+const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * ITEM_VARIANTS;
 
 /** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
 function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
@@ -355,8 +364,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         const { slot } = states;
         let ownStyle = dependents == null ? this.ownStyles[slot] : undefined;
         if (ownStyle === undefined) {
-            const { highlightState, selectionState, candidateState, applyStyler } = states;
-            ownStyle = this.seriesStyle(highlightState, selectionState, candidateState, applyStyler, dependents);
+            const { ownState, selectionState, candidateState, applyStyler } = states;
+            ownStyle = this.seriesStyle(ownState, selectionState, candidateState, applyStyler, dependents);
             if (dependents == null) this.ownStyles[slot] = ownStyle;
         }
         return this.merge(stateStyle, datumStyle, ownStyle);

@@ -3005,7 +3005,14 @@ describe('BarSeries', () => {
                 });
             });
         });
-        test('the tooltip of a hovered bar has the styler style of its highlight state', async () => {
+        test('the tooltip of a hovered bar has the styler style of no highlight state', async () => {
+            const fills: Record<string, string> = {
+                none: 'red',
+                'highlighted-item': 'blue',
+                'unhighlighted-item': 'green',
+                'highlighted-series': 'yellow',
+                'unhighlighted-series': 'grey',
+            };
             const renderer = vi.fn((_params: AgBarSeriesTooltipRendererParams<D>) => ({}));
             chart = await createChart({
                 ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
@@ -3015,7 +3022,7 @@ describe('BarSeries', () => {
                         type: 'bar',
                         xKey: 'month',
                         yKey: 'sales',
-                        styler: ({ highlightState }) => ({ fill: highlightState === 'none' ? 'red' : 'blue' }),
+                        styler: ({ highlightState }) => ({ fill: fills[highlightState ?? 'none'] }),
                         tooltip: { renderer },
                     },
                     { type: 'bar', xKey: 'month', yKey: 'expenses' },
@@ -3024,8 +3031,7 @@ describe('BarSeries', () => {
 
             await hoverAction(133, 333)(chart);
 
-            expect(renderer).toHaveBeenCalled();
-            expect(renderer.mock.lastCall?.[0].fill).toBe('blue');
+            expect(renderer.mock.lastCall?.[0].fill).toBe('red');
         });
     });
 

@@ -1070,7 +1070,8 @@ export abstract class Series<
 
     /**
      * As {@link itemStates}, looking up the states of a caller that does not know them all. Without a `datumIndex` the
-     * style is outside the series' items, so the series `styler` does not apply.
+     * style is outside the series' items, so the series `styler` does not apply; without a `highlightState`, the series'
+     * own style and `styler` are in none, so a caller such as a tooltip adds no styler call of its own.
      */
     public lookUpItemStates(
         datumIndex: DatumIndex | undefined,
@@ -1082,6 +1083,7 @@ export abstract class Series<
         if (datumIndex !== undefined && highlightState !== undefined) {
             return itemStates(highlightState, selectionState, candidateState);
         }
+        const ownNone = highlightState === undefined;
         highlightState ??= this.getHighlightState(
             this.ctx.highlightManager?.getActiveHighlight(),
             isHighlight,
@@ -1089,7 +1091,7 @@ export abstract class Series<
         );
         selectionState ??= this.getDataSelectionState(datumIndex);
         candidateState ??= this.getDataCandidacyState(datumIndex);
-        return itemStates(highlightState, selectionState, candidateState, datumIndex !== undefined);
+        return itemStates(highlightState, selectionState, candidateState, datumIndex !== undefined, ownNone);
     }
 
     /**
