@@ -44,11 +44,11 @@ async function expectBarsPainted(canvas: Locator, rgb: readonly number[], not: r
     expect(await countPixels(canvas, not)).toBe(0);
 }
 
-/** The context menu's `data:` `<img>` icon has loaded, so the policy's `img-src data:` permits it. */
+/** The context menu's custom icon masks with its `data:` image; a blocked image is a console error. */
 async function expectMenuIconLoaded(page: Page) {
-    const icon = page.locator('.ag-charts-context-menu img').first();
+    const icon = page.locator('.ag-charts-context-menu__icon .ag-charts-icon').first();
     await expect(icon).toBeVisible();
-    await expect.poll(() => icon.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect(await icon.evaluate((el) => getComputedStyle(el).maskImage)).toContain('data:image/svg+xml');
 }
 
 test.describe('security', () => {

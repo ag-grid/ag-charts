@@ -2,7 +2,8 @@ import {
     type BaseAttributeTypeMap,
     ButtonWidget,
     createElement,
-    getIconClassNames,
+    createIconElement,
+    getIconKey,
     hasNoModifiers,
 } from 'ag-charts-core';
 import type { KeyboardClickBindingPredicate, KeyboardWidgetEvent } from 'ag-charts-core';
@@ -11,7 +12,7 @@ import type {
     AgAnnotationOptionsToolbarSwitchValue,
     AgAnnotationsToolbarButtonValue,
     AgAnnotationsToolbarSwitchValue,
-    AgIconName,
+    AgIcon,
     AgIconPosition,
     AgRangesButtonValue,
     AgTimeIntervalUnit,
@@ -32,7 +33,7 @@ type ButtonValue =
     | AgTimeIntervalUnit;
 
 export interface ToolbarButtonWidgetOptions {
-    icon?: AgIconName;
+    icon?: AgIcon;
     iconPosition?: AgIconPosition;
     label?: string;
     ariaLabel?: string;
@@ -125,7 +126,7 @@ function isArrowRightPredicate(widgetEvent: KeyboardWidgetEvent): boolean {
 }
 
 interface ToolbarButtonContent {
-    icon?: AgIconName;
+    icon?: AgIcon;
     iconAfter: boolean;
     label?: string;
 }
@@ -138,7 +139,8 @@ function createButtonChildren({ icon, iconAfter, label }: ToolbarButtonContent):
         children.push(labelElem);
     }
     if (icon != null) {
-        const iconElem = createElement('span', `${getIconClassNames(icon)} ag-charts-toolbar__icon`);
+        const iconElem = createIconElement(icon);
+        iconElem.classList.add('ag-charts-toolbar__icon');
         if (iconAfter) {
             children.push(iconElem);
         } else {
@@ -217,7 +219,7 @@ export class ToolbarButtonWidget extends ButtonWidget {
         const last = this.lastContent;
         if (
             last == null ||
-            last.icon !== content.icon ||
+            getIconKey(last.icon) !== getIconKey(content.icon) ||
             last.iconAfter !== content.iconAfter ||
             last.label !== content.label
         ) {

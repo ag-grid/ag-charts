@@ -1,10 +1,10 @@
-import type { AgIconName } from './icons';
+import type { AgIcon } from './icons';
 
 export type AgIconPosition = 'before' | 'after';
 
 export interface ToolbarButton {
     /** Icon to display on the button. */
-    icon?: AgIconName;
+    icon?: AgIcon;
     /**
      * Position of the icon, before or after the label.
      *

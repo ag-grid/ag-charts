@@ -1153,6 +1153,37 @@ describe('Annotations', () => {
             ]);
         });
 
+        it('keeps a custom menu button icon when an item is picked and after the reset', async () => {
+            const options = withAnnotations({
+                enabled: true,
+                toolbar: {
+                    buttons: [
+                        {
+                            icon: { type: 'image', svg: '<svg/>' },
+                            value: 'line-menu',
+                            tooltip: 'Lines',
+                        },
+                    ],
+                },
+            });
+            await prepareChart(undefined, options);
+            const button = () => chartBody().querySelector<HTMLElement>('button[title="Lines"]')!;
+            const iconVar = () =>
+                button().querySelector<HTMLElement>('.ag-charts-toolbar__icon')!.style.getPropertyValue('--icon');
+            const customIcon = iconVar();
+            expect(customIcon).toContain('data:image/svg+xml');
+
+            button().click();
+            await waitForChartStability(chart);
+            const rows = Array.from(chartBody().querySelectorAll<HTMLElement>('.ag-charts-menu__row'));
+            rows.find((row) => row.textContent === 'Trend Line')!.click();
+            await waitForChartStability(chart);
+            expect(iconVar()).toBe(customIcon);
+
+            await pressKey(chart, 'Escape');
+            expect(iconVar()).toBe(customIcon);
+        });
+
         it.each([
             ['disabled without annotations', [], 'true'],
             ['enabled with an annotation', [{ type: 'horizontal-line', value: 50 }], 'false'],
