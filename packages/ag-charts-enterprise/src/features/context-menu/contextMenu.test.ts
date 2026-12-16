@@ -262,6 +262,15 @@ describe('Context Menu', () => {
         expect(fontIcon?.style.fontFamily).toBe('Roboto, serif');
     });
 
+    it.each([
+        ['neither', { type: 'image' }],
+        ['both', { type: 'image', svg: '<svg/>', url: 'icon.svg' }],
+    ] as const)('warns about an image icon with %s of `svg` and `url`', async (_, icon) => {
+        chart = await createEnterpriseChart(chartOptions({ items: [{ label: 'Custom', icon }] }));
+
+        expectWarningsCalls().toHaveLength(1);
+    });
+
     describe('legend highlight state', () => {
         it('clears highlight when opening menu', async () => {
             chart = await createEnterpriseChart(chartOptions());

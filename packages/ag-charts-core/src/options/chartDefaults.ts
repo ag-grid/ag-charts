@@ -333,12 +333,18 @@ const iconName = union(
 
 const iconValidator = or(
     iconName,
-    optionsDefs<AgImageIcon>({
-        type: required(union('image')),
-        svg: string,
-        url: string,
-        mask: boolean,
-    }),
+    and(
+        optionsDefs<AgImageIcon>({
+            type: required(union('image')),
+            svg: string,
+            url: string,
+            mask: boolean,
+        }),
+        attachDescription((value) => {
+            const { svg, url } = value as AgImageIcon;
+            return (svg == null) !== (url == null);
+        }, 'exactly one of `svg` or `url`')
+    ),
     optionsDefs<AgFontIcon>({
         type: required(union('font')),
         content: required(string),

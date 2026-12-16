@@ -5,7 +5,7 @@ export type AgIcon = AgIconName | AgImageIcon | AgFontIcon;
 export interface AgImageIcon {
     /** Draws the icon from an image. */
     type: 'image';
-    /** SVG markup of the image. */
+    /** SVG markup of the image. Set either `svg` or `url`, not both. */
     svg?: string;
     /** URL of the image. An image from another origin needs CORS headers when `mask` is on. */
     url?: string;
