@@ -101,7 +101,7 @@ Add your own buttons to the toolbar to run any function from the chart, such as 
 
 In this example:
 
-- Click the 'Show Markers' switch to turn the series markers on and off. The chart keeps the switch's state, and passes it to `action` as `checked`.
+- Click the 'Show Markers' switch to turn the series markers on and off. The chart keeps the switch's state, and passes it to `action` as `checked`. To control the state from your app instead, set `checked` on the switch.
 - Click the 'Download' button to download the chart, using the file name from the chart's [`context`](./context/).
 - `action` also receives the DOM `event` that pressed the button.
 - The 'Lines' and 'Clear All' buttons are built-in buttons, so custom buttons can be mixed with them in any order.
