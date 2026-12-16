@@ -84,9 +84,8 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, Record<string, 
             'Engine Size (Cubic inches)': { owner: 'axis', wrapped: true, past: 'bottom', defect: 'bottomAxisTitle' },
             Frequency: { owner: 'axis', past: 'bottom', defect: 'leftAxisTitle' },
             '0': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
-            '120': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
-            '240': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
-            '360': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '160': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
+            '320': { owner: 'axis', past: 'bottom', defect: 'bottomTickLabels' },
         },
         '80x60': {
             'Engine Size (Cubic inches)': {
