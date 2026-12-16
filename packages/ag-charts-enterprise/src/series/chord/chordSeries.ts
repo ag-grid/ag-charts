@@ -4,6 +4,7 @@ import {
     type CallbackParamRules,
     type DynamicContext,
     type LabelAvoidance,
+    type LabelLineLayout,
     type NormalisedChordSeriesLinkStyle,
     type NormalisedChordSeriesNodeStyle,
     type NormalisedChordSeriesOwnOptions,
@@ -19,14 +20,13 @@ import {
     fitLabelText,
     getMinOuterRectSize,
     measureLabelText,
-    mergeDefaults,
     normalizeAngle360,
     resolveLabelFit,
     toDegrees,
     toPlainText,
     wrapText,
 } from 'ag-charts-core';
-import type { Path, Selection, TransformableText } from 'ag-charts-core';
+import type { FontOptions, Path, Selection, TransformableText } from 'ag-charts-core';
 import type { AgChordSeriesLabelFormatterParams, AgChordSeriesNodeItemStylerParams } from 'ag-charts-types';
 
 import { type FlowLinkDatumIndex, type FlowNodeDatumIndex, toFlowNodeOffset } from '../flow-proportion/flowDatumIndex';
@@ -36,9 +36,14 @@ import {
     FlowProportionSeries,
     type FlowProportionSeriesContext,
 } from '../flow-proportion/flowProportionSeries';
+import { FLOW_PART_STYLE_KEYS, type FlowPart } from '../flow-proportion/flowProportionUtil';
 import { ChordLink, type ChordLinkNodeEdge, bezierControlPoints } from './chordLink';
 
-const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles } = _ModuleSupport;
+const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
+
+type ChordPartStyle = Required<NormalisedChordSeriesNodeStyle> &
+    Pick<Required<NormalisedChordSeriesLinkStyle>, 'tension'>;
 
 interface ChordNodeDatum extends FlowProportionNodeDatum<ChordNodeDatum, ChordLinkDatum> {
     centerX: number;
@@ -97,6 +102,13 @@ interface ChordNodeDataContext extends FlowProportionSeriesContext<
 > {}
 
 const nodeMidAngle = (node: ChordNodeDatum) => node.startAngle + angleBetween(node.startAngle, node.endAngle) / 2;
+/** The lines a label collides by, drawn from its anchor outward or inward; a boxed label has none. */
+function chordLabelLines(style: Parameters<typeof labelHasBox>[0] & FontOptions, readsOutward: boolean) {
+    if (labelHasBox(style)) return undefined;
+    const layout: LabelLineLayout = { font: style, align: readsOutward ? 'left' : 'right' };
+    return layout;
+}
+
 export class ChordSeries extends FlowProportionSeries<
     ChordNodeDatum,
     ChordLinkDatum,
@@ -130,36 +142,88 @@ export class ChordSeries extends FlowProportionSeries<
         return new Sector<ChordNodeDatum>();
     }
 
-    /** The themed style of one node, its palette colours cycled by the node offset. */
-    private nodeStyle(index: number): Required<NormalisedChordSeriesNodeStyle> {
-        const { fills, strokes, node } = this.options;
-        const {
-            fillOpacity,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            cornerRadius,
-            fill = fills[index % fills.length],
-            stroke = strokes[index % strokes.length],
-        } = node;
-        return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset, cornerRadius };
+    private readonly nodeStyleView = this.createPartStyleView('node', [...FLOW_PART_STYLE_KEYS, 'cornerRadius']);
+    private readonly linkStyleView = this.createPartStyleView('link', [...FLOW_PART_STYLE_KEYS, 'tension']);
+
+    private createPartStyleView(part: FlowPart, styleKeys: ReadonlyArray<keyof ChordPartStyle>) {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<ChordPartStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`, part];
+            },
+            get styleOptions() {
+                return series.options[part];
+            },
+            styleKeys,
+            series,
+        });
     }
 
-    /** The themed style of one link, its palette colours cycled by the source node offset. */
-    private linkStyle(index: number): Required<NormalisedChordSeriesLinkStyle> {
-        const { fills, strokes, link } = this.options;
-        const {
-            fillOpacity,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            tension,
-            fill = fills[index % fills.length],
-            stroke = strokes[index % strokes.length],
-        } = link;
-        return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset, tension };
+    /** The style of one node or link, its palette colours cycled by the source node offset. */
+    private partStyle(
+        part: FlowPart,
+        datumIndex: number | undefined,
+        fromNodeDatumIndex: FlowNodeDatumIndex,
+        isHighlight: boolean,
+        stylerParams?: (style: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => object
+    ) {
+        const { fills, strokes, fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = this.options;
+        const partOptions = this.options[part];
+        const view = part === 'node' ? this.nodeStyleView : this.linkStyleView;
+
+        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const palette = {
+            fill: partOptions.fill ?? fills[nodeOffset % fills.length],
+            stroke: partOptions.stroke ?? strokes[nodeOffset % strokes.length],
+        };
+        const layered = view.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            palette
+        );
+        let style = getShapeStyle(view.finish(layered), fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
+
+        const { itemStyler } = partOptions;
+        if (itemStyler != null && stylerParams != null && datumIndex != null) {
+            const item = view.itemOverrides(
+                itemStyler,
+                createDatumId(datumIndex, part, isHighlight ? 'highlight' : 'node'),
+                () => stylerParams(style, highlightState)
+            );
+            if (item != null) {
+                style = getShapeStyle(
+                    view.styleItem(
+                        item,
+                        layered,
+                        datumIndex,
+                        isHighlight,
+                        highlightState,
+                        selectionState,
+                        candidateState,
+                        palette
+                    ),
+                    fillGradientDefaults,
+                    fillPatternDefaults,
+                    fillImageDefaults
+                );
+            }
+        }
+
+        // The palette makes every path a fresh merge, so `style` is this call's own to set opacity on.
+        const owned = style as ChordPartStyle & { opacity: number };
+        owned.opacity = 1;
+        return owned;
     }
 
     override createNodeData(): ChordNodeDataContext | undefined {
@@ -386,14 +450,24 @@ export class ChordSeries extends FlowProportionSeries<
     override getLabelData(): PointLabelDatum[] {
         if (!this.isLabelEnabled()) return [];
         const { label } = this.options;
-        const padding = expandLabelBoxExtent(label);
+        const params = this.makeLabelFormatterParams();
+        const sharedPadding = expandLabelBoxExtent(label);
+        const outwardLines = chordLabelLines(label, true);
+        const inwardLines = chordLabelLines(label, false);
         const data: ChordPlacedLabelDatum[] = [];
         for (const target of this.contextNodeData?.labelData ?? []) {
             const { text, centerX, centerY, radius, angle } = target;
-            const measured = measureLabelText(text, label);
+            params.size = target.size;
+            const style = getLabelStyles(this, undefined, params, label, false, undefined);
+            if (!style.enabled) continue;
+            const shared = style === label;
+            const padding = shared ? sharedPadding : expandLabelBoxExtent(style);
+            const measured = measureLabelText(text, style);
             const width = measured.width + padding.left + padding.right;
             const height = measured.height + padding.top + padding.bottom;
             const readsOutward = Math.cos(angle) >= 0;
+            const sharedLines = readsOutward ? outwardLines : inwardLines;
+            const lineLayout = shared ? sharedLines : chordLabelLines(style, readsOutward);
             const rotation = readsOutward ? angle : angle - Math.PI;
             // Box centre from the anchor, along and across the text as it reads.
             const along = readsOutward ? width / 2 - padding.left : padding.right - width / 2;
@@ -420,6 +494,7 @@ export class ChordSeries extends FlowProportionSeries<
                 alwaysShow: false,
                 avoid: NODE_LABEL_COLLISIONS,
                 positionedCandidates: [{ box, unbounded: true, rotation: rotationDeg, orientedCollision: true }],
+                lineLayout,
                 target,
             });
         }
@@ -447,13 +522,7 @@ export class ChordSeries extends FlowProportionSeries<
     protected updateLabelNodes(opts: {
         labelSelection: Selection<ChordNodeLabelDatum, TransformableText<ChordNodeLabelDatum>>;
     }) {
-        const params: AgChordSeriesLabelFormatterParams = {
-            toKey: this.options.toKey,
-            fromKey: this.options.fromKey,
-            sizeKey: this.options.sizeKey,
-            size: Number.NaN,
-        } satisfies RequireOptional<AgChordSeriesLabelFormatterParams>;
-
+        const params = this.makeLabelFormatterParams();
         const activeHighlightDatum = this.getHighlightedDatum();
         opts.labelSelection.each((label, labelNodeDatum) => {
             const { size, text, centerX, centerY, radius, angle, datumIndex, nodeDatum, hidden } = labelNodeDatum;
@@ -502,6 +571,16 @@ export class ChordSeries extends FlowProportionSeries<
         });
     }
 
+    private makeLabelFormatterParams(): AgChordSeriesLabelFormatterParams {
+        const { toKey, fromKey, sizeKey } = this.options;
+        return {
+            toKey,
+            fromKey,
+            sizeKey,
+            size: Number.NaN,
+        } satisfies RequireOptional<AgChordSeriesLabelFormatterParams>;
+    }
+
     protected updateNodeSelection(opts: {
         nodeData: ChordNodeDatum[];
         datumSelection: Selection<ChordNodeDatum, Sector<ChordNodeDatum>>;
@@ -514,40 +593,12 @@ export class ChordSeries extends FlowProportionSeries<
         fromNodeDatumIndex: FlowNodeDatumIndex,
         isHighlight: boolean
     ) {
-        const { fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = this.options;
-        const { itemStyler } = this.options.node;
-
-        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
-        const highlightStyle = this.getHighlightStyle(isHighlight, nodeDatum.datumIndex);
-        const selectionStyle = this.getSelectionStyle(nodeDatum.datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.nodeStyle(nodeOffset));
-
-        let style = getShapeStyle(baseStyle, fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
-
-        if (itemStyler != null && nodeDatum.datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(nodeDatum.datumIndex, 'node', isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(nodeDatum, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'node'],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-            if (overrides) {
-                style = getShapeStyle(
-                    mergeDefaults(overrides, style),
-                    fillGradientDefaults,
-                    fillPatternDefaults,
-                    fillImageDefaults
-                );
-            }
-        }
-
-        style.opacity = 1;
-
-        return style as typeof style & AgItemShadowStyle;
+        const stylerParams =
+            this.options.node.itemStyler == null
+                ? undefined
+                : (partStyle: ChordPartStyle) => this.makeItemStylerParams(nodeDatum, isHighlight, partStyle);
+        const style = this.partStyle('node', nodeDatum.datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
+        return style as Required<NormalisedChordSeriesNodeStyle> & { opacity: number } & AgItemShadowStyle;
     }
 
     private makeItemStylerParams(
@@ -652,49 +703,19 @@ export class ChordSeries extends FlowProportionSeries<
         isHighlight: boolean
     ) {
         const { id: seriesId, options } = this;
-        const { fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = options;
-        const { itemStyler } = options.link;
-
-        const nodeOffset = toFlowNodeOffset(fromNodeDatumIndex);
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.linkStyle(nodeOffset));
-
-        let style = getShapeStyle(baseStyle, fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
-
-        if (itemStyler != null && datumIndex != null) {
-            const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, 'link', isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const castState = this.getHighlightState(activeHighlight, isHighlight, fromNodeDatumIndex);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'link'],
-                        this.callWithContext(itemStyler, {
-                            seriesId,
-                            datum,
-                            shadow: this.getStylerShadow(this.options.link.shadow, castState),
-                            glow: this.getStylerGlow(this.options.link.glow, castState),
-                            highlightState: _ModuleSupport.toHighlightString(castState),
-                            ...style,
-                        })
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = getShapeStyle(
-                    mergeDefaults(overrides, style),
-                    fillGradientDefaults,
-                    fillPatternDefaults,
-                    fillImageDefaults
-                );
-            }
-        }
-
-        style.opacity = 1;
-
-        return style as typeof style & AgItemShadowStyle;
+        const stylerParams =
+            options.link.itemStyler == null
+                ? undefined
+                : (partStyle: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => ({
+                      seriesId,
+                      datum,
+                      shadow: this.getStylerShadow(options.link.shadow, highlightState),
+                      glow: this.getStylerGlow(options.link.glow, highlightState),
+                      highlightState: _ModuleSupport.toHighlightString(highlightState),
+                      ...partStyle,
+                  });
+        const style = this.partStyle('link', datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
+        return style as Omit<ChordPartStyle, 'cornerRadius'> & { opacity: number } & AgItemShadowStyle;
     }
 
     /**

@@ -7,7 +7,7 @@ import { AxisLabelSource } from './axisLabelSource';
 describe('AxisLabelSource', () => {
     it('contributes axis label boxes as obstacles, measured against the series rect', () => {
         const source = new AxisLabelSource('axisLabels:x', (seriesRect) => [
-            new BBox(110 - seriesRect.x, 220 - seriesRect.y, 30, 12),
+            { box: new BBox(110 - seriesRect.x, 220 - seriesRect.y, 30, 12) },
         ]);
 
         expect(source.usesPlacedLabels).toBe(false);

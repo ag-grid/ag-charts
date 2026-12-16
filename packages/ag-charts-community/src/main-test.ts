@@ -51,3 +51,5 @@ export * from './chart/test/conformance/describeSeriesConformance';
 export * from './chart/test/conformance/communitySeriesFixtures';
 export * from './chart/test/conformance/updateEqualsFreshCases';
 export { setupSharedMockCanvas } from './util/test/mockCanvas';
+export * from './chart/test/styledLabelBox';
+export * from './chart/test/drawnLines';

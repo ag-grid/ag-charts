@@ -464,6 +464,15 @@ function toWrappedLabel(text: NormalisedTextOrSegments): NormalisedTextOrSegment
     return isEmptyWrap(text) || text === EllipsisChar ? null : text;
 }
 
+/** Labels of ticks pinned by a step or values only need to stay apart, so they keep a smaller default gap. */
+export function pinnedTickLabelSpacing(
+    interval: { step?: unknown; values?: unknown } | undefined,
+    isVertical: boolean | undefined
+): number | undefined {
+    if (interval?.step == null && interval?.values == null) return undefined;
+    return isVertical ? 0 : 5;
+}
+
 export function isLabelFitEnabled(label: { maxWidth?: number; maxHeight?: number; minimumFontSize?: number }) {
     return label.maxWidth != null || label.maxHeight != null || label.minimumFontSize != null;
 }

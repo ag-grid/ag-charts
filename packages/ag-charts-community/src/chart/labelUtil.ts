@@ -46,6 +46,8 @@ import {
     isRotatable,
     itemLabelClearance,
     labelBoxCentreOffset,
+    labelLineAlign,
+    labelTextBreaksLines,
     lineHeightAtSize,
     markerLabelRect,
     measureLabelText,
@@ -78,7 +80,8 @@ import type { DataIdReader } from './data/dataSet';
 import {
     expandLabelBoxExtent,
     expandPlacementLabelBoxExtent,
-    resolvePlacementLabelBoxExtent,
+    labelHasBox,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
 } from './label';
 import { getItemId } from './series/pickManager';
@@ -309,7 +312,7 @@ function resolveCandidateLabelStyle<TParams>(
         pickPlacementStyle(label, placement.style),
         { placement: placement.reported, orientation }
     );
-    return { font: style, boxPadding: expandLabelBoxExtent(style), hidden: !style.enabled };
+    return { font: style, boxPadding: expandLabelBoxExtent(style), boxed: labelHasBox(style), hidden: !style.enabled };
 }
 
 /**
@@ -414,7 +417,7 @@ export function barLabelDataContext<TParams>(label: BarLabelSurface<TParams>): B
             const { width, height } = measureLabelText(text, label);
             return { width: width + box.left + box.right, height: height + box.top + box.bottom };
         },
-        fitFor: resolveLabelFitDescriptors(label, box, !alwaysShow),
+        fitFor: resolveLabelFitDescriptors(label, box, placementLabelHasBox(label), !alwaysShow),
     };
 }
 
@@ -498,7 +501,7 @@ export function getLabelStyles<TParams>(
     label: NormalisedCollisionFreeSeriesLabelOptions<TParams>,
     isHighlight: boolean,
     activeHighlight: HighlightNodeDatum | undefined,
-    labelPath: string[] = ['series', `${series.declarationOrder}`, 'label'],
+    labelPath?: string[],
     placementStyle?: NormalisedChartLabelPlacementStyleOptions,
     resolvedPlacement?: ResolvedPlacement
 ): NormalisedChartLabelStyleOptions & { fontSize: number } {
@@ -546,7 +549,7 @@ export function getLabelStyles<TParams>(
         const stylerOutput = series.cachedCallWithContext(label.itemStyler, { ...params, ...styleParams, lineHeight });
         const stylerResult =
             series.ctx.optionsGraphService.resolvePartial(
-                labelPath,
+                labelPath ?? ['series', `${series.declarationOrder}`, 'label'],
                 stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight),
                 { pick: false }
             ) ?? {};
@@ -908,6 +911,8 @@ interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     readonly region: BoxBounds | undefined;
     /** Drawn-box extent of the configured style at this placement, used when nothing restyles it. */
     readonly placementBox: Required<PaddingOptions>;
+    readonly placementBoxed: boolean;
+    readonly placementFont: FontOptions;
 }
 
 /** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
@@ -1022,10 +1027,12 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
         const reportedPlacement = (reportedPlacements?.[placementIndex] ?? placement) as TPlacement;
         // Per-placement drawn-box extent: an inside candidate uses insideStyle, an outside one outsideStyle,
         // so their padding/border differences move the anchor and size the footprint independently.
-        const placementBox = resolvePlacementLabelBoxExtent(
+        const placementStyle = resolvePlacementLabelStyle(
             label,
             pickPlacementStyle(label, toResolvedPlacement(placement))
         );
+        const placementBox = expandLabelBoxExtent(placementStyle);
+        const placementBoxed = labelHasBox(placementStyle);
         const isInside = placement.startsWith('inside');
         // Inside labels reserve `spacing` on the end they anchor against, so the gap survives the engine's
         // flush/containment (not just the anchor); centred labels reserve nothing.
@@ -1046,7 +1053,17 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
             // Node data outlives the render, so only a candidate something can still restyle carries the
             // inputs to rebuild itself; every other label's are dead as its candidate is built.
             const deferred = restyleable
-                ? { spec: args, placement, reportedPlacement, orientation, insideRegion, region, placementBox }
+                ? {
+                      spec: args,
+                      placement,
+                      reportedPlacement,
+                      orientation,
+                      insideRegion,
+                      region,
+                      placementBox,
+                      placementBoxed,
+                      placementFont: placementStyle,
+                  }
                 : undefined;
             candidates.push(
                 positionBarLabelCandidate(
@@ -1057,6 +1074,8 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
                     insideRegion,
                     region,
                     placementBox,
+                    placementBoxed,
+                    placementStyle,
                     undefined,
                     deferred
                 )
@@ -1083,6 +1102,8 @@ function positionBarLabelCandidate<TPlacement extends string>(
     insideRegion: BoxBounds | undefined,
     region: BoxBounds | undefined,
     placementBox: Required<PaddingOptions>,
+    placementBoxed: boolean,
+    placementFont: FontOptions,
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
@@ -1110,6 +1131,12 @@ function positionBarLabelCandidate<TPlacement extends string>(
     });
     const centre = writeLabelBoxCentre({ x: 0, y: 0 }, anchor, width, height, boxPadding);
     const shape = spec.fitted && isInside ? shapeAt?.(anchor) : undefined;
+    const boxed = style?.boxed ?? placementBoxed;
+    // The engine measures a fitted label's lines itself; an unfitted one names the text and font it draws.
+    const lines =
+        spec.fitted || boxed || text == null || !labelTextBreaksLines(text)
+            ? undefined
+            : { text, font: style?.font ?? placementFont, align: labelLineAlign(anchor.textAlign) };
     const { width: fw, height: fh } = getMinOuterRectSize(rotationDeg, width, height);
     return {
         box: { x: centre.x - fw / 2, y: centre.y - fh / 2, width: fw, height: fh },
@@ -1132,9 +1159,11 @@ function positionBarLabelCandidate<TPlacement extends string>(
                   shapeAlign: regionAlignOf(anchor.textBaseline),
                   anchor,
                   padding: boxPadding,
+                  boxed,
                   font: style?.font,
               }
             : undefined,
+        lines,
         deferred,
     };
 }
@@ -1144,7 +1173,17 @@ function restyleBarLabelCandidate<TPlacement extends string>(
     deferred: BarCandidateDeferred<TPlacement>,
     style: CandidateLabelStyle | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { spec, placement, reportedPlacement, orientation, insideRegion, region, placementBox } = deferred;
+    const {
+        spec,
+        placement,
+        reportedPlacement,
+        orientation,
+        insideRegion,
+        region,
+        placementBox,
+        placementBoxed,
+        placementFont,
+    } = deferred;
     return positionBarLabelCandidate(
         spec,
         placement,
@@ -1153,6 +1192,8 @@ function restyleBarLabelCandidate<TPlacement extends string>(
         insideRegion,
         region,
         placementBox,
+        placementBoxed,
+        placementFont,
         style,
         undefined
     );
