@@ -13,12 +13,14 @@ const option = (name) => rest.find((_, i, all) => all[i - 1] === name);
 /** Each job artifact holds job.json (its matrix entry) and results/<label>/ with gate.json and the pass reports. */
 function loadJobs(root) {
     if (!root || !existsSync(root)) return new Map();
+    // One matching artifact downloads into root itself; several download into one folder each.
+    const dirs = [root, ...readdirSync(root).map((name) => join(root, name))].filter((d) =>
+        existsSync(join(d, 'job.json'))
+    );
     const jobs = new Map();
-    for (const name of readdirSync(root)) {
-        const jobFile = join(root, name, 'job.json');
-        if (!existsSync(jobFile)) continue;
-        const job = JSON.parse(readFileSync(jobFile, 'utf8'));
-        const resultsDir = join(root, name, 'results', `${job.demo}-${job.mode}-${job.repeat}`);
+    for (const jobDir of dirs) {
+        const job = JSON.parse(readFileSync(join(jobDir, 'job.json'), 'utf8'));
+        const resultsDir = join(jobDir, 'results', `${job.demo}-${job.mode}-${job.repeat}`);
         const gateFile = join(resultsDir, 'gate.json');
         const gate = existsSync(gateFile) ? JSON.parse(readFileSync(gateFile, 'utf8')) : null;
         jobs.set(`${job.demo}-${job.mode}-${job.repeat}`, { job, resultsDir, rows: gate?.rows ?? null });
