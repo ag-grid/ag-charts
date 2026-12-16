@@ -409,6 +409,13 @@ type DerivedKeysForWidgetEvent<TWidgetEvent> =
         ? _DerivedKeysForWidgetEvent_Internal_branch<TWidgetEvent>
         : _DerivedKeysForWidgetEvent_HTML_branch<TWidgetEvent>;
 
+type DerivedWidgetAddListenerOptionsMap = { [K in DerivedKeysWhereIsNative]: WidgetListenerOptions } & {
+    [K in DerivedKeysWhereIsInternal]?: never;
+};
+
+export type WidgetListenerOptions = { readonly capture?: boolean };
+export type WidgetAddListenerOptions<K extends WidgetMetaKeys> = DerivedWidgetAddListenerOptionsMap[K];
+
 export class WidgetEventUtil {
     static alloc<K extends DerivedKeysWhereIsNative>(
         type: K,
