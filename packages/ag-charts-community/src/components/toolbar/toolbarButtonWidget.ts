@@ -22,6 +22,7 @@ import type {
 import type { LocaleManager } from '../../locale/localeManager';
 
 type ButtonValue =
+    | 'custom'
     | 'menu'
     | 'move'
     | AgAnnotationsToolbarButtonValue
@@ -93,6 +94,7 @@ const ARIA_HASPOPUP = {
     callout: 'false',
     clear: 'false',
     comment: 'false',
+    custom: 'false',
     delete: 'false',
     line: 'false',
     lock: 'false',
