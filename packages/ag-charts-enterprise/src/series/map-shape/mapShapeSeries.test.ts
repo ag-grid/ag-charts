@@ -28,7 +28,7 @@ import {
     testLegendItemName,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Transformable, ambientLogger } from 'ag-charts-core';
+import { type Shape, Transformable, ambientLogger } from 'ag-charts-core';
 
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -68,6 +68,8 @@ const HEATMAP_EXAMPLE: AgChartOptions = {
     ],
 };
 
+const geometryNodes = (chart: Chart) => getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
+
 describe('MapShapeSeries', () => {
     setupMockConsole();
     let chart: any;
@@ -84,6 +86,23 @@ describe('MapShapeSeries', () => {
     const compare = async (options?: MatchImageSnapshotOptions) => {
         await compareImageSnapshot(chart, ctx, { ...IMAGE_SNAPSHOT_DEFAULTS, ...options });
     };
+
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
+        });
+        const [optioned] = geometryNodes(chart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart.destroy();
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = geometryNodes(chart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+    });
 
     describe('Simple Chart', () => {
         it('should render a simple chart', async () => {
