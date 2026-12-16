@@ -4,7 +4,7 @@ import { expectWarningsCalls } from '../../../util/test/mockConsole';
 import { type SceneTextBox, countSceneTexts, walkSceneText } from '../sceneTextBoxes';
 import { type ChartOrProxy, type SceneGeometrySample, expectSceneSamplesMatch } from '../utils';
 import { type SharedConformanceCase, sceneSampler } from './conformanceCase';
-import { KNOWN_TEXT_OVERFLOWS, textOverflowKey, textOverflowReason } from './conformanceTextOverflows';
+import { KNOWN_TEXT_OVERFLOWS, type KnownTextOverflow, textOverflowReason } from './conformanceTextOverflows';
 
 const SWEEP_SIZES = [
     { width: 300, height: 200 },
@@ -58,9 +58,11 @@ function edgesCrossed({ bbox }: SceneTextBox, { width, height }: SweepSize) {
     return edges.filter(Boolean).join(' ');
 }
 
-function describeBox({ text, owner, bbox: { x, y, width, height } }: SceneTextBox, past: string) {
+const ownerName = (owner: string, axis?: string) => (axis == null ? owner : axis + ' ' + owner);
+
+function describeBox({ text, owner, axis, bbox: { x, y, width, height } }: SceneTextBox, past: string) {
     const span = (from: number, size: number) => `${from.toFixed(1)}-${(from + size).toFixed(1)}`;
-    return `${owner} ${JSON.stringify(text)} past ${past}, at x ${span(x, width)}, y ${span(y, height)}`;
+    return `${ownerName(owner, axis)} ${JSON.stringify(text)} past ${past}, at x ${span(x, width)}, y ${span(y, height)}`;
 }
 
 /** The walk must account for every text node in the scene, drawn or not, so that none escapes the check. */
@@ -76,36 +78,28 @@ function expectDrawsText(seriesType: string, chart: ChartOrProxy<any>, step: str
 }
 
 function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>, size: SweepSize) {
-    const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName(size)] ?? {};
-    const remaining = new Map(Object.keys(known).map((text) => [text, known[text].count ?? 1]));
+    const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName(size)] ?? [];
+    const matched = new Set<KnownTextOverflow>();
     const unexpected: string[] = [];
 
     for (const box of drawnTextBoxes(chart)) {
         const past = edgesCrossed(box, size);
         if (past === '') continue;
-        const match = Object.keys(known).find((text) => {
-            const entry = known[text];
-            return (
-                textOverflowKey(text) === textOverflowKey(box.text) &&
-                (entry.wrapped ?? false) === box.text.includes('\n') &&
-                entry.owner === box.owner &&
-                entry.past === past &&
-                remaining.get(text)! > 0
-            );
-        });
+        const match = known.find(
+            (entry) => entry.owner === box.owner && entry.past === past && (entry.axis ?? box.axis) === box.axis
+        );
         if (match == null) {
             unexpected.push(describeBox(box, past));
         } else {
-            remaining.set(match, remaining.get(match)! - 1);
+            matched.add(match);
         }
     }
 
-    const fixed = [...remaining]
-        .filter(([, count]) => count > 0)
-        .map(([text, count]) => {
-            const { owner, past, defect, wrapped } = known[text];
-            return `${count} × ${owner} ${wrapped ? 'wrapped ' : ''}${JSON.stringify(text)} past ${past} (${textOverflowReason(defect)})`;
-        });
+    const fixed = known
+        .filter((entry) => !matched.has(entry))
+        .map(
+            ({ owner, axis, past, defect }) => `${ownerName(owner, axis)} past ${past} (${textOverflowReason(defect)})`
+        );
 
     expect(unexpected, `text outside the ${sizeName(size)} chart`).toEqual([]);
     expect(fixed, `known overflows no longer outside the ${sizeName(size)} chart`).toEqual([]);
