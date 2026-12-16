@@ -1,7 +1,9 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     ChartAxisDirection,
+    ColumnOutline,
     type DynamicContext,
+    ItemOutlines,
     type NormalisedRadialColumnSeriesOwnOptions,
     RadialColumnShape,
     getRadialColumnWidth,
@@ -61,6 +63,26 @@ export class RadialColumnSeries extends RadialColumnSeriesBase<
             node.stackStartRadius = datum.stackStartRadius;
             node.stackEndRadius = datum.stackEndRadius;
         }
+    }
+
+    private readonly outlines = new ItemOutlines(() => new ColumnOutline());
+
+    protected override itemOutline(datum: RadialColumnNodeDatum, index: number) {
+        const { startAngle, endAngle, columnWidth, innerRadius, outerRadius, axisInnerRadius, axisOuterRadius } = datum;
+        return this.outlines
+            .at(index)
+            .set(
+                this.centerX,
+                this.centerY,
+                startAngle,
+                endAngle,
+                columnWidth,
+                innerRadius,
+                outerRadius,
+                axisInnerRadius,
+                axisOuterRadius,
+                this.isRadiusAxisCircle()
+            );
     }
 
     protected override getColumnWidth(startAngle: number, endAngle: number) {

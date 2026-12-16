@@ -128,6 +128,34 @@ const sunburstChart = (data: object[], series?: Record<string, unknown>): AgChar
 
 const TREEMAP_TILE = { label: { ...BOXED, minimumFontSize: 6 } };
 
+type RadialType = 'radial-bar' | 'radial-column' | 'nightingale';
+const RADIAL_TYPES: RadialType[] = ['radial-bar', 'radial-column', 'nightingale'];
+const radialData = [
+    { quarter: 'Q1', value: 60 },
+    { quarter: 'Q2', value: 85 },
+    { quarter: 'Q3', value: 40 },
+    { quarter: 'Q4', value: 70 },
+];
+const radialChart = (type: RadialType, series?: Record<string, unknown>): AgChartOptions => {
+    // A radial bar runs round the angle axis, where the other two stand on the radius axis.
+    const bar = type === 'radial-bar';
+    return {
+        data: radialData,
+        width: 400,
+        height: 400,
+        legend: { enabled: false },
+        series: [
+            {
+                type,
+                angleKey: bar ? 'value' : 'quarter',
+                radiusKey: bar ? 'quarter' : 'value',
+                label: { ...FITTED, enabled: true, formatter: () => LONG_TEXT },
+                ...series,
+            },
+        ],
+    };
+};
+
 const CASES: ItemPaddingCase[] = [
     {
         name: 'bar',
@@ -283,6 +311,10 @@ const CASES: ItemPaddingCase[] = [
             series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name', label: { ...BOXED }, ...padding }],
         }),
     },
+    ...RADIAL_TYPES.map((type) => ({
+        name: type,
+        options: (padding?: Record<string, unknown>) => radialChart(type, padding),
+    })),
     {
         name: 'scatter',
         options: (padding) =>
@@ -426,7 +458,14 @@ function paintedBoxes(label: Text): BBox[] {
  * Points `grow` from a box `label` paints, in canvas coordinates: along each side, and round each corner, where
  * the nearest point of the box is the corner itself rather than a side.
  */
-function boxOutline(label: Text, { x, y, width, height }: BBox, grow: number) {
+function boxOutline(label: Text, box: BBox, grow: number) {
+    // A negative grow shrinks the box itself, as the rounded corners only reach outwards.
+    const shrink = Math.max(0, -grow);
+    const x = box.x + shrink;
+    const y = box.y + shrink;
+    const width = Math.max(0, box.width - 2 * shrink);
+    const height = Math.max(0, box.height - 2 * shrink);
+    grow = Math.max(0, grow);
     const steps = 8;
     const points: { x: number; y: number }[] = [];
     const push = (px: number, py: number) => {
@@ -463,7 +502,7 @@ function labelsTooCloseToTheirItem(chart: ChartOrProxy, items: Item[], padding: 
     for (const label of drawnLabels(chart)) {
         const block = label.getTextMeasureBBox();
         const centre = Transformable.toCanvasPoint(label, block.x + block.width / 2, block.y + block.height / 2);
-        const points = paintedBoxes(label).flatMap((box) => boxOutline(label, box, Math.max(0, padding - tolerance)));
+        const points = paintedBoxes(label).flatMap((box) => boxOutline(label, box, padding - tolerance));
         const owner = items
             .filter((item) => item.contains(centre.canvasX, centre.canvasY))
             .sort((a, b) => a.area - b.area)
@@ -738,13 +777,6 @@ describe('itemPadding', () => {
                     series: [{ type: 'radar-line', angleKey: 'x', radiusKey: 'y', ...padding }],
                 }),
             },
-            ...(['radial-bar', 'radial-column', 'nightingale'] as const).map((type) => ({
-                name: type,
-                options: (padding: Record<string, unknown>): AgChartOptions => ({
-                    data: barData,
-                    series: [{ type, angleKey: 'x', radiusKey: 'y', label: { enabled: true }, ...padding }],
-                }),
-            })),
             {
                 name: 'treemap',
                 options: (padding) => ({
@@ -937,6 +969,22 @@ describe('itemPadding', () => {
                 name: 'donut',
                 options: fromCase('donut', { strokes: ['black'], strokeWidth: 1 }),
                 states: { highlight: stateStrokes(depth).highlight },
+            },
+            // A radial bar draws its stroke inside its sector; the other two centre theirs on the outline.
+            {
+                name: 'radial-bar',
+                options: fromCase('radial-bar', { stroke: 'black', strokeWidth: 1 }),
+                states: stateStrokes(depth),
+            },
+            {
+                name: 'radial-column',
+                options: fromCase('radial-column', { stroke: 'black', strokeWidth: 2 }),
+                states: stateStrokes(2 * depth),
+            },
+            {
+                name: 'nightingale',
+                options: fromCase('nightingale', { stroke: 'black', strokeWidth: 2 }),
+                states: { highlight: stateStrokes(2 * depth).highlight },
             },
             {
                 name: 'sunburst',

@@ -349,6 +349,7 @@ const radialBarOptions: AgPolarChartOptions = {
             itemStyler: createItemStyler('radialBar1'),
             label: {
                 enabled: true,
+                minimumFontSize: 6,
                 itemStyler: createItemStyler('radialBar1-label*'),
             },
         },
@@ -360,6 +361,7 @@ const radialBarOptions: AgPolarChartOptions = {
             itemStyler: createItemStyler('radialBar2'),
             label: {
                 enabled: true,
+                minimumFontSize: 6,
                 itemStyler: createItemStyler('radialBar2-label*'),
             },
         },

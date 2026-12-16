@@ -10,33 +10,44 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
+    ItemOutlines,
+    type LabelObstacle,
     type Normalised,
     type NormalisedRadialBarSeriesOwnOptions,
     type Point,
+    type PointLabelDatum,
     type PolarLabelDatum,
+    type PositionedCandidateResolver,
     type RequireOptional,
     Sector,
     SectorBox,
+    SectorOutline,
     angleBetween,
     isDefined,
     isGradientFill,
     maxValue,
     minValue,
     placedPolarLabel,
-    polarLabelData,
-    polarSectorObstacles,
+    polarOutlineObstacle,
     withoutCasts,
     writePlacedPolarLabels,
     zeroLike,
 } from 'ag-charts-core';
-import type { BBox, GradientParams, NormalisedLineDash, PlacedLabel, Selection } from 'ag-charts-core';
+import type {
+    BBox,
+    GradientParams,
+    NormalisedLineDash,
+    PlacedLabel,
+    RestingItemStyles,
+    Selection,
+} from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxis';
 import { readDatum } from '../../utils/datum';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
-import { createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
-import { restingPolarLabelStyles } from '../util/restingLabelStyle';
+import { radialLabelDatum, resolveRadialLabelSolve } from '../util/radialLabels';
+import { type RadialSeriesStyleResult, createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
 import { prepareRadialBarSeriesAnimationFunctions, resetRadialBarSelectionsFn } from './radialBarUtil';
 
 const {
@@ -423,6 +434,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
 
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
             .each((node, nodeDatum) => {
@@ -430,7 +442,10 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                 if (datum == null) return;
 
                 const highlightState = this.getHighlightState(activeHighlight, isHighlight, nodeDatum.datumIndex);
-                if (hasItemStylers) {
+                const restingStyle = selection.isGarbage(node) ? undefined : atRest?.of(nodeDatum);
+                if (restingStyle != null) {
+                    nodeDatum.style = restingStyle;
+                } else if (hasItemStylers) {
                     const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                     const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
 
@@ -535,15 +550,62 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     }
 
     override getLabelData() {
-        const { label } = this.options;
+        const { label, itemPadding, stroke, strokeWidth } = this.options;
         if (!label.enabled) return [];
-        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelFormatterParams());
-        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
+        const solve = resolveRadialLabelSolve(label, this.resolveLabelPlotRegion(label.collision));
+        const { nodeData, centerX, centerY } = this;
+        const data: PointLabelDatum[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            const datum = nodeData[i];
+            if (datum.label == null) continue;
+            const inset = this.restingStyles.labelInset(datum, itemPadding, stroke, strokeWidth);
+            const outline = this.itemOutline(datum, i);
+            data.push(radialLabelDatum(solve, datum.label, datum, outline, inset, centerX, centerY));
+        }
+        return data;
     }
 
-    getLabelObstacles() {
-        const sectors = this.nodeData.map(({ clipSector }) => clipSector);
-        return polarSectorObstacles(sectors, this.centerX, this.centerY);
+    getLabelObstacles(): LabelObstacle[] {
+        const { nodeData, id } = this;
+        const obstacles: LabelObstacle[] = [];
+        for (let i = 0; i < nodeData.length; i++) {
+            obstacles.push(polarOutlineObstacle(this.itemOutline(nodeData[i], i), id, nodeData[i].datumIndex));
+        }
+        return obstacles;
+    }
+
+    override getLabelCandidateResolver(): PositionedCandidateResolver | undefined {
+        const { label } = this.options;
+        if (!label.enabled) return undefined;
+        return this.polarCandidateResolver(label, this.makeLabelFormatterParams());
+    }
+
+    private readonly outlines = new ItemOutlines(() => new SectorOutline());
+
+    /** The outline of the sector `datum` draws, the series' `index`th, re-aimed in place. */
+    private itemOutline(datum: RadialBarNodeDatum, index: number) {
+        return this.outlines.at(index).set(this.centerX, this.centerY, datum.clipSector);
+    }
+
+    protected override itemStyleResolver() {
+        const series = this;
+        return function barStyleAtRest(datum: RadialBarNodeDatum) {
+            const { datumIndex } = datum;
+            return getItemStyle(
+                series,
+                datum,
+                false,
+                series.getHighlightState(undefined, false, datumIndex),
+                series.getDataSelectionState(datumIndex),
+                series.getDataCandidacyState(datumIndex)
+            );
+        };
+    }
+
+    declare protected readonly restingStyles: RestingItemStyles<RadialBarNodeDatum, RadialSeriesStyleResult>;
+
+    protected override hasItemLabels(): boolean {
+        return this.options.label.enabled;
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {

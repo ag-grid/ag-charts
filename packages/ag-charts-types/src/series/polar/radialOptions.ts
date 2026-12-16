@@ -7,16 +7,26 @@ import type {
     Styler,
 } from '../../chart/callbackOptions';
 import type { AgItemShadowStyle, AgItemShadowStylerParams } from '../../chart/dropShadowOptions';
-import type { AgChartLabelOptions } from '../../chart/labelOptions';
+import type {
+    AgChartLabelAutoFontSizeOptions,
+    AgChartLabelCollisionFitOptions,
+    AgChartLabelOptions,
+} from '../../chart/labelOptions';
 import type { AgSeriesTooltip, AgSeriesTooltipRendererParams } from '../../chart/tooltipOptions';
 import type { ContextDefault, DatumDefault, DatumKey, Opacity, PixelSize } from '../../chart/types';
-import type { FillOptions, LineDashOptions, ResolvedLineDash, StrokeOptions } from '../cartesian/commonOptions';
+import type {
+    FillOptions,
+    ItemPaddingOptions,
+    LineDashOptions,
+    ResolvedLineDash,
+    StrokeOptions,
+} from '../cartesian/commonOptions';
 import type { AgBaseSeriesThemeableOptions, AgMultiSeriesHighlightOptions } from '../seriesOptions';
 
 export interface AgBaseRadialSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
-    extends AgBaseSeriesThemeableOptions<TDatum, TContext>, AgRadialSeriesStyle {
+    extends AgBaseSeriesThemeableOptions<TDatum, TContext>, AgRadialSeriesStyle, ItemPaddingOptions {
     /** Configuration for the labels shown on top of data points. */
-    label?: AgChartLabelOptions<TDatum, AgRadialSeriesLabelFormatterParams<TDatum>, TContext>;
+    label?: AgRadialSeriesLabelOptions<TDatum, TContext>;
     /** Series-specific tooltip configuration. */
     tooltip?: AgSeriesTooltip<AgRadialSeriesTooltipRendererParams<TDatum, TContext>>;
     /** Function used to return formatting for entire series, based on the given parameters.*/
@@ -26,6 +36,12 @@ export interface AgBaseRadialSeriesThemeableOptions<TDatum = DatumDefault, TCont
     /** Configuration for highlighting when a series or legend item is hovered over. */
     highlight?: AgMultiSeriesHighlightOptions<AgRadialHighlightStyleOptions, AgRadialHighlightStyleOptions>;
 }
+
+export interface AgRadialSeriesLabelOptions<TDatum = DatumDefault, TContext = ContextDefault>
+    extends
+        AgChartLabelOptions<TDatum, AgRadialSeriesLabelFormatterParams<TDatum>, TContext>,
+        AgChartLabelCollisionFitOptions,
+        AgChartLabelAutoFontSizeOptions {}
 
 export interface AgRadialHighlightStyleOptions extends AgRadialSeriesStyle {
     /** The opacity of the whole series (line, fill, labels and markers, if any) */

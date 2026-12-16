@@ -5,6 +5,7 @@ import { traceMarkerShape } from '../chart/markerShapes';
 import { isSupportedMarkerShape } from '../chart/markerUtil';
 import type { ExtendedPath2D } from '../scene/extendedPath2D';
 import type { Point } from '../types/scene';
+import { type AxisSpan, addEdgeSpans, resetSpans } from './polygonSpans';
 
 /**
  * A marker shape's outline centred on the origin: at size `s` each vertex is `scale * s + offset`. A built-in
@@ -348,8 +349,8 @@ const NO_VERTICES = new Float64Array(0);
 
 /** Both spans in one edge pass, as the label retreat needs each axis per obstacle. */
 export function markerOutlineSpans(
-    outX: { min: number; max: number },
-    outY: { min: number; max: number },
+    outX: AxisSpan,
+    outY: AxisSpan,
     placed: PlacedMarkerOutline,
     left: number,
     top: number,
@@ -360,47 +361,16 @@ export function markerOutlineSpans(
     const scale = outline?.scale ?? NO_VERTICES;
     const offset = outline?.offset ?? NO_VERTICES;
     const n = scale.length;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
+    // Left empty on a miss, unlike a circle's point: callers only measure an obstacle their box overlaps.
+    resetSpans(outX, outY);
     let x0 = 0;
     let y0 = 0;
     for (let i = 0; n > 0 && i <= n; i += 2) {
         const j = i === n ? 0 : i;
         const x1 = cx + scale[j] * size + offset[j];
         const y1 = cy + scale[j + 1] * size + offset[j + 1];
-        if (i > 0) {
-            const yLo = Math.min(y0, y1);
-            const yHi = Math.max(y0, y1);
-            if (!(yHi < top || yLo > bottom)) {
-                const flat = yHi === yLo;
-                const enter = flat ? x0 : alongAt(x0, y0, x1, y1, Math.max(top, yLo));
-                const leave = flat ? x1 : alongAt(x0, y0, x1, y1, Math.min(bottom, yHi));
-                minX = Math.min(minX, enter, leave);
-                maxX = Math.max(maxX, enter, leave);
-            }
-            const xLo = Math.min(x0, x1);
-            const xHi = Math.max(x0, x1);
-            if (!(xHi < left || xLo > right)) {
-                const flat = xHi === xLo;
-                const enter = flat ? y0 : alongAt(y0, x0, y1, x1, Math.max(left, xLo));
-                const leave = flat ? y1 : alongAt(y0, x0, y1, x1, Math.min(right, xHi));
-                minY = Math.min(minY, enter, leave);
-                maxY = Math.max(maxY, enter, leave);
-            }
-        }
+        if (i > 0) addEdgeSpans(outX, outY, x0, y0, x1, y1, left, top, right, bottom);
         x0 = x1;
         y0 = y1;
     }
-    // Left empty on a miss, unlike a circle's point: callers only measure an obstacle their box overlaps.
-    outX.min = minX;
-    outX.max = maxX;
-    outY.min = minY;
-    outY.max = maxY;
-}
-
-/** The along-axis value of the edge `(a0, b0)`–`(a1, b1)` where it reaches `b`. */
-function alongAt(a0: number, b0: number, a1: number, b1: number, b: number): number {
-    return a0 + ((a1 - a0) * (b - b0)) / (b1 - b0);
 }

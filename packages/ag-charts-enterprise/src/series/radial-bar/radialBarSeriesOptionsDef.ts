@@ -8,12 +8,12 @@ import {
     constant,
     fillOptionsDef,
     glowOptionsDefs,
+    itemPaddingOptionsDef,
     lineDashOptionsDef,
     multiSeriesGlowHighlightOptionsDef,
     number,
     positiveNumber,
     required,
-    seriesLabelOptionsDefs,
     shadowOptionsDefs,
     string,
     strokeOptionsDef,
@@ -21,13 +21,18 @@ import {
     undocumentedDefs,
 } from 'ag-charts-core';
 
-import { radialSeriesItemStylerDef, radialSeriesStylerDef } from '../radial-column/radialColumnSeriesOptionsDef';
+import {
+    radialSeriesItemStylerDef,
+    radialSeriesLabelOptionsDef,
+    radialSeriesStylerDef,
+} from '../radial-column/radialColumnSeriesOptionsDef';
 
 export const radialBarSeriesThemeableOptionsDef: OptionsDefs<AgRadialBarSeriesThemeableOptions> = {
     cornerRadius: positiveNumber,
     styler: radialSeriesStylerDef,
     itemStyler: radialSeriesItemStylerDef,
-    label: seriesLabelOptionsDefs,
+    label: radialSeriesLabelOptionsDef,
+    ...itemPaddingOptionsDef,
     tooltip: tooltipOptionsDefs,
     shadow: shadowOptionsDefs,
     glow: glowOptionsDefs,

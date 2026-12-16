@@ -9,9 +9,9 @@ import type {
     CandidateLabelStyle,
     CandidateStyleResolver,
     DynamicContext,
-    FitRegion,
     FontOptions,
     IsAny,
+    ItemOutline,
     LabelAvoidance,
     LabelFit,
     LabelFitDescriptor,
@@ -25,7 +25,6 @@ import type {
     PositionedCandidateResolver,
     PositionedLabelCandidate,
     RectObstacleSource,
-    RegionAlign,
     Text,
 } from 'ag-charts-core';
 import {
@@ -41,11 +40,9 @@ import {
     fontWithSize,
     getMinOuterRectSize,
     insetItemRect,
-    insetItemRegion,
     insideBarContainer,
     insideBarValueInsets,
     isRotatable,
-    itemLabelClearance,
     labelBoxCentreOffset,
     labelLineAlign,
     labelTextBreaksLines,
@@ -54,8 +51,10 @@ import {
     measureLabelText,
     mergeDefaults,
     orientationAngles,
+    polarLabelStyleDatum,
     resolveLabelAvoidance,
     resolveLabelFitDescriptors,
+    restylePolarCandidate,
     rotatedLabelInset,
     stylerLineHeightOverrides,
     toRadians,
@@ -259,7 +258,7 @@ function toResolvedCompassPlacement(placement: LabelPlacement | undefined): Reso
 }
 
 /** A label surface carrying the placement-reactive style overrides a candidate style resolves against. */
-type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
+export type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
     insideStyle?: NormalisedChartLabelPlacementStyleOptions;
     outsideStyle?: NormalisedChartLabelPlacementStyleOptions;
 };
@@ -942,7 +941,7 @@ interface BarCandidateSpec {
     /** Source text, re-measured under a candidate's styled font; unset leaves the candidate unstyled. */
     readonly text?: NormalisedTextOrSegments;
     readonly fitted?: boolean;
-    readonly shapeAt?: (anchor: OrientationAnchor) => FitRegion | undefined;
+    readonly outline?: ItemOutline;
     readonly itemPadding: number;
 }
 
@@ -961,13 +960,6 @@ interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     readonly placementBox: Required<PaddingOptions>;
     readonly placementBoxed: boolean;
     readonly placementFont: FontOptions;
-}
-
-/** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
-function regionAlignOf(textBaseline: CanvasTextBaseline): RegionAlign {
-    if (textBaseline === 'top' || textBaseline === 'hanging') return 'start';
-    if (textBaseline === 'bottom' || textBaseline === 'alphabetic') return 'end';
-    return 'center';
 }
 
 /**
@@ -1021,10 +1013,10 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
     /** Attach the per-candidate fit inputs the engine needs to re-fit the text to each candidate. */
     fitted?: boolean;
     /**
-     * The shape an inside candidate's text is fitted to, for a series whose rect is only the bounding box
-     * of a non-rectangular mark. Each line is then wrapped to the width the shape offers where it lands.
+     * The item an inside candidate's text is fitted to, for a series whose rect is only the bounding box of a
+     * non-rectangular mark. Each line is then wrapped to the width the item offers where it lands.
      */
-    shapeAt?: (anchor: OrientationAnchor) => FitRegion | undefined;
+    outline?: ItemOutline;
     /** Source text, re-measured under a candidate's styled font; unset leaves every candidate unstyled. */
     text?: NormalisedTextOrSegments;
     /** Least distance an inside label's drawn box keeps from every edge of its bar; see `itemPadding`. */
@@ -1155,7 +1147,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { text, shapeAt, itemPadding } = spec;
+    const { text, itemPadding } = spec;
     const isInside = placement.startsWith('inside');
     const boxPadding = style?.boxPadding ?? placementBox;
     const glyph = style == null || text == null ? undefined : measureLabelText(text, style.font);
@@ -1178,7 +1170,7 @@ function positionBarLabelCandidate<TPlacement extends string>(
         crossReversed: spec.crossReversed ?? false,
     });
     const centre = writeLabelBoxCentre({ x: 0, y: 0 }, anchor, width, height, boxPadding);
-    const shape = spec.fitted && isInside ? shapeAt?.(anchor) : undefined;
+    const outline = spec.fitted && isInside ? spec.outline : undefined;
     const boxed = style?.boxed ?? placementBoxed;
     // The engine measures a fitted label's lines itself; an unfitted one names the text and font it draws.
     const lines =
@@ -1201,10 +1193,9 @@ function positionBarLabelCandidate<TPlacement extends string>(
         fitTo: spec.fitted
             ? {
                   container: insideRegion && orientedBarContainer(insideRegion, rotationDeg, boxPadding),
-                  // The shape is held clear by the drawn box and `itemPadding`, as the container is, or a
-                  // line wrapped to the full width of a taper draws its box outside the mark.
-                  shape: shape && insetItemRegion(shape, itemLabelClearance(itemPadding, boxPadding)),
-                  shapeAlign: regionAlignOf(anchor.textBaseline),
+                  // The engine holds the drawn box clear of the outline; `itemPadding` keeps it further in.
+                  outline,
+                  inset: itemPadding,
                   anchor,
                   padding: boxPadding,
                   boxed,
@@ -1294,5 +1285,25 @@ export function createBarPositionedCandidateResolver<TParams>(
             deferred.orientation
         );
         return restyleBarLabelCandidate(deferred, style);
+    };
+}
+
+/**
+ * The hook the placement engine resolves a polar label's candidates through, so the label is fitted in the
+ * style its `itemStyler` resolves at rest; `undefined` when the label has no `itemStyler`.
+ */
+export function createPolarCandidateResolver<TParams>(
+    series: SeriesLike,
+    label: PlacementStyledLabel<TParams>,
+    params: TParams
+): PositionedCandidateResolver | undefined {
+    if (label.itemStyler == null) return undefined;
+    // A polar label takes no compass placement, so the styler sees the placement of one given none.
+    const placement: CandidatePlacement = { style: toResolvedCompassPlacement(undefined), reported: undefined };
+    return function resolvePolarCandidate(datum, candidate) {
+        const styleDatum = polarLabelStyleDatum(datum) as SeriesNodeDatum | undefined;
+        if (styleDatum == null) return candidate;
+        const style = resolveCandidateLabelStyle(series, label, params, undefined, styleDatum, placement, undefined);
+        return restylePolarCandidate(datum, candidate, style);
     };
 }

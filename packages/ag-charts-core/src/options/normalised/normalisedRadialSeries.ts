@@ -14,10 +14,9 @@ import type {
 
 import type { Normalised } from './normalise';
 import type { NormalisedColorType, NormalisedDropShadowOptions, NormalisedLineDash } from './normalisedCommonOptions';
-import type { NormalisedCollisionFreeSeriesLabelOptions } from './normalisedLabelOptions';
+import type { NormalisedSeriesLabelOptions } from './normalisedLabelOptions';
 
-export type NormalisedRadialSeriesLabelOptions =
-    NormalisedCollisionFreeSeriesLabelOptions<AgRadialSeriesLabelFormatterParams>;
+export type NormalisedRadialSeriesLabelOptions = NormalisedSeriesLabelOptions<AgRadialSeriesLabelFormatterParams>;
 
 /** Undocumented axis bindings every radial series may carry. */
 interface RadialAxisKeys {
@@ -36,6 +35,7 @@ type RadialRequiredKeys =
     | 'lineDash'
     | 'lineDashOffset'
     | 'cornerRadius'
+    | 'itemPadding'
     | 'label';
 
 interface RadialOverrides {
