@@ -4,20 +4,19 @@ import { isFiniteNumericValue } from 'ag-charts-core';
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 
 import { MAX_ANIMATABLE_NODES } from '../../data/maxAnimatableNodes';
-import { expectPixelIdenticalAcrossUpdate } from '../bigintExamples';
+import { expectSamePixels } from '../expectSamePixels';
 import { getSeriesNodeData } from '../seriesAccessors';
 import {
     createSceneGeometrySampler,
     expectAnimatedEndpointsMatchStatic,
+    expectNonBlank,
     prepareTestOptions,
     spyOnAnimationFramesInTest,
     takeWarningMessages,
 } from '../utils';
 import type { FreshCaseContext, FreshConformanceCase } from './conformanceCase';
-import { type Datum, mapDatasets } from './conformanceData';
+import { type Datum, isDatum, mapDatasets } from './conformanceData';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
-
-const isDatum = (value: unknown): value is Datum => typeof value === 'object' && value != null && !Array.isArray(value);
 
 /** Options read as plain records, so that one helper serves every series' option type. */
 const fieldsOf = (options: object) => options as Datum;
@@ -75,8 +74,9 @@ const POSITION_WARNING_IDS: Record<string, string[]> = {
 
 const positionWarningIds = (option: string) => POSITION_WARNING_IDS[option] ?? [option.replace(/Key$/, 'Value')];
 
+const NULL_KEY_INDEX = 1;
 const nullKey = (key: string, value: null | undefined) => (data: Datum[]) =>
-    data.map((datum, index) => (index === 1 ? { ...datum, [key]: value } : datum));
+    data.map((datum, index) => (index === NULL_KEY_INDEX ? { ...datum, [key]: value } : datum));
 
 const INVALID_VALUES = { null: null, undefined: undefined, NaN: Number.NaN, string: 'invalid' };
 type InvalidKind = keyof typeof INVALID_VALUES;
@@ -122,7 +122,10 @@ const WITHOUT_DATUM_NODE_DATA = new Set(['chord', 'organization', 'sankey', 'sun
 const isUsable = (original: Datum | undefined, key: string, value: unknown) =>
     typeof original?.[key] === 'number' ? isFiniteNumericValue(value) : value != null || original?.[key] == null;
 
-/** The datums the nodes of series `index` were built from, a node built from several counting each. */
+/**
+ * The datums the nodes of series `index` were built from, a node built from several counting each. Read from node data
+ * because neither pixels nor the public API say which datum a node stands for.
+ */
 function nodeDatums(chart: AgChartInstance, index: number): Datum[] {
     return getSeriesNodeData<{ datum?: unknown; datums?: unknown }>(chart, index)
         .flatMap(({ datum, datums }) => [datum, datums].flat())
@@ -159,8 +162,11 @@ function droppedValidDatums(chart: AgChartInstance, options: SeriesConformanceFi
     return seriesWithData(options).flatMap(({ index, keys, data }) => {
         const [original] = data;
         const drawn = new Set(nodeDatums(chart, index).map((datum) => JSON.stringify(datum)));
-        return withChildren(data)
-            .filter((datum) => keys.every(({ key }) => isUsable(original, key, datum[key])))
+        const valid = withChildren(data).filter((datum) =>
+            keys.every(({ key }) => isUsable(original, key, datum[key]))
+        );
+        expect(valid.length, `valid datums of series ${index}`).toBeGreaterThan(0);
+        return valid
             .map((datum) => JSON.stringify(datum))
             .filter((datum) => !drawn.has(datum))
             .map((datum) => `series ${index} ${datum.slice(0, 80)}`);
@@ -169,7 +175,7 @@ function droppedValidDatums(chart: AgChartInstance, options: SeriesConformanceFi
 
 const hasDatasets = (fixture: SeriesConformanceFixture) => datasetsOf(fixture.options).length > 0;
 
-type C14Check = 'must warn' | 'other warnings' | 'warning id' | 'kept' | 'finite' | 'dropped';
+type C14Check = 'must warn' | 'other warnings' | 'warning id' | 'nodes' | 'kept' | 'finite' | 'dropped' | 'pixels';
 
 interface KnownDefect {
     /** The JIRA key, or the finding id under review, whose fix removes the entry. */
@@ -207,7 +213,7 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     {
         reference: 'AG-19804',
         defect: 'a number axis formats bigint ticks with grouping separators and number ticks without',
-        seriesTypes: ['area'],
+        seriesTypes: ['area', 'bar'],
         hideNumberAxisLabels: true,
     },
     {
@@ -252,10 +258,10 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     },
     {
         reference: 'AG-19819',
-        defect: 'one missing x makes valid x values warn as unsupported time values and drops some of them',
+        defect: 'one missing x makes valid x values warn as unsupported time values and drops every datum',
         seriesTypes: ['candlestick', 'hlc', 'ohlc'],
         rows: ['position key'],
-        checks: ['other warnings', 'dropped'],
+        checks: ['other warnings', 'warning id', 'nodes', 'dropped', 'pixels'],
     },
     {
         reference: 'AG-19820',
@@ -313,7 +319,24 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         values: ['null', 'undefined', 'NaN'],
         checks: ['must warn'],
     },
+    {
+        reference: 'F-18',
+        defect: 'a datum dropped for a missing category still widens the value axis',
+        seriesTypes: ['box-plot', 'radar-area', 'radar-line', 'range-area', 'range-bar'],
+        rows: ['position key'],
+        checks: ['pixels'],
+    },
+    {
+        reference: 'F-19',
+        defect: 'a datum dropped for a missing category still adds to the running total',
+        seriesTypes: ['waterfall'],
+        rows: ['position key'],
+        checks: ['pixels'],
+    },
 ];
+
+// Fills follow each datum's index in the data, so the datums left keep their colours, unlike data without the dropped one.
+const FILLS_BY_DATUM_INDEX = new Set(['donut', 'pie', 'pyramid']);
 
 const defectsFor = ({ seriesType }: SeriesConformanceFixture, row?: string) =>
     KNOWN_DEFECTS.filter(
@@ -354,6 +377,23 @@ async function expectSeriesNodesBetween(
     expect(drawn, 'series nodes drawn, against every datum').toBeLessThanOrEqual(full);
 }
 
+function expectC14Warnings(warnings: string[], id: string, warningIds: string[], skipped: Set<C14Check>) {
+    if (!skipped.has('other warnings')) {
+        expect(warnings.filter((message) => !message.includes('invalid value'))).toEqual([]);
+    }
+    expect(new Set(warnings).size, 'distinct warnings').toBe(warnings.length);
+    // A series may draw an invalid value as a gap without a warning, but not a missing position or optional value.
+    const mustWarn = !skipped.has('must warn') && (id === 'position key' || OPTIONAL_KEY_OPTIONS.has(id));
+    expect(warnings.length).toBeGreaterThanOrEqual(mustWarn ? 1 : 0);
+    // One missing position is one invalid value, so each property id it breaks warns once.
+    for (const warningId of skipped.has('warning id') ? [] : warningIds) {
+        expect(
+            warnings.filter((message) => message.includes(`/ ${warningId}]`)).length,
+            `warnings for ${warningId}`
+        ).toBe(1);
+    }
+}
+
 interface C14Row {
     /** The option whose values are invalid, or `position key`. */
     id: string;
@@ -390,37 +430,31 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
                 rows[`${value} position key`] = {
                     id: 'position key',
                     options: mapDatasets(fixture.options, nullKey(position.key, value)),
+                    valid: mapDatasets(fixture.options, (data) => data.filter((_, index) => index !== NULL_KEY_INDEX)),
                     warningIds: positionWarningIds(position.option),
                 };
             }
         }
+        if (Object.keys(rows).length === 0) throw new Error(`C14 has no rows for ${fixture.seriesType}`);
         return rows;
     },
-    run: async ({ fixture, create }, { id, options, kind, valid, warningIds }) => {
+    run: async ({ fixture, canvas, create, update }, { id, options, kind, valid, warningIds }) => {
         const skipped = new Set(
             defectsFor(fixture, id)
                 .filter(({ values }) => values == null || (kind != null && values.includes(kind)))
                 .flatMap((defect) => defect.checks ?? [])
         );
         const chart = await create(options);
-        const warnings = takeWarningMessages();
-        if (!skipped.has('other warnings')) {
-            expect(warnings.filter((message) => !message.includes('invalid value'))).toEqual([]);
-        }
-        expect(new Set(warnings).size, 'distinct warnings').toBe(warnings.length);
-        // A series may draw an invalid value as a gap without a warning, but not a missing position or optional value.
-        const mustWarn = !skipped.has('must warn') && (id === 'position key' || OPTIONAL_KEY_OPTIONS.has(id));
-        expect(warnings.length).toBeGreaterThanOrEqual(mustWarn ? 1 : 0);
-        for (const warningId of skipped.has('warning id') ? [] : warningIds) {
-            expect(
-                warnings.some((message) => message.includes(`/ ${warningId}]`)),
-                `a warning for ${warningId}`
-            ).toBe(true);
-        }
+        expectC14Warnings(takeWarningMessages(), id, warningIds, skipped);
 
         if (WITHOUT_DATUM_NODE_DATA.has(fixture.seriesType)) {
             await expectSeriesNodesBetween(chart, fixture, valid, mayKeepDatum(id), create);
         } else {
+            const nodes = seriesWithData(options).reduce(
+                (count, { index }) => count + nodeDatums(chart, index).length,
+                0
+            );
+            if (!skipped.has('nodes')) expect(nodes, 'node datums').toBeGreaterThan(0);
             if (!skipped.has('kept')) expect(keptInvalidValues(chart, fixture), 'datums kept with').toEqual([]);
             if (!skipped.has('dropped')) expect(droppedValidDatums(chart, options), 'valid datums dropped').toEqual([]);
         }
@@ -428,6 +462,14 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
 
         await chart.update(prepareTestOptions({ ...(options as AgChartOptions) }));
         expect(takeWarningMessages(), 'warnings repeated by a redraw').toEqual([]);
+
+        // A datum dropped for its position draws as if it were never in the data.
+        if (id === 'position key' && !skipped.has('pixels') && !FILLS_BY_DATUM_INDEX.has(fixture.seriesType)) {
+            const drawn = canvas.snapshot();
+            expectNonBlank(drawn);
+            await update(chart, valid!);
+            expectSamePixels(canvas.snapshot(), drawn);
+        }
     },
 };
 
@@ -515,21 +557,11 @@ const C15_ANIMATION_END_STATE: FreshConformanceCase = {
                 await chart.update(states[i]);
                 expect(frames.isAnimating(chart), `animating ${steps[i].step}`).toBe(animates(i));
             };
-            // A step's end state is compared as the end of its own transition or, for the initial load, the start of the next.
-            if (animates(i) || (i === 1 && animates(0))) {
-                await expectAnimatedEndpointsMatchStatic(
-                    frames,
-                    () => canvas.snapshot(),
-                    chart,
-                    states[i - 1],
-                    states[i],
-                    {
-                        transition,
-                    }
-                );
-            } else {
-                await transition();
-            }
+            // A step's end state is compared as the end of its own transition or, for the initial load, the start of the next;
+            // a step that does not animate is compared too, as its update must still reach the static render.
+            await expectAnimatedEndpointsMatchStatic(frames, () => canvas.snapshot(), chart, states[i - 1], states[i], {
+                transition,
+            });
         }
     },
 };
@@ -591,7 +623,7 @@ const C16_SERIES_TYPES = new Set(['bar', 'scatter', 'area', 'pie', 'radar-line',
 const C16_BIGINT_DATA: FreshConformanceCase = {
     name: 'C16 bigint data renders the same pixels as the same data as numbers',
     applies: (fixture) => hasDatasets(fixture) && C16_SERIES_TYPES.has(fixture.seriesType),
-    run: ({ fixture, canvas, create }: FreshCaseContext) => {
+    run: async ({ fixture, canvas, create, update }: FreshCaseContext) => {
         const options = defectsFor(fixture).some((defect) => defect.hideNumberAxisLabels)
             ? withoutNumberAxisLabels(fixture.options)
             : fixture.options;
@@ -600,12 +632,11 @@ const C16_BIGINT_DATA: FreshConformanceCase = {
         expect(keysWithoutDistinctValues(numbers), 'keys with one value once rounded').toEqual(
             keysWithoutDistinctValues(options)
         );
-        return expectPixelIdenticalAcrossUpdate(
-            canvas,
-            (chartOptions) => create(chartOptions) as Promise<AgChartInstance>,
-            numbers as AgChartOptions,
-            integerData(options, BigInt) as AgChartOptions
-        );
+        const chart = await create(numbers);
+        const drawn = canvas.snapshot();
+        expectNonBlank(drawn);
+        await update(chart, integerData(options, BigInt));
+        expectSamePixels(canvas.snapshot(), drawn);
     },
 };
 

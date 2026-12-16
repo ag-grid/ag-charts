@@ -1857,7 +1857,10 @@ function createAnimationFrames({ runToEndFrameMs = 16 }: { runToEndFrameMs?: num
         return capture;
     };
 
-    /** Whether an animation batch is running, so that a test of the animated path can fail when nothing animates. */
+    /**
+     * Whether an animation batch is running, so that a test of the animated path can fail when nothing animates. Read from
+     * the animation phase: no public API reports it, and pixels cannot tell a snap from an animation between equal frames.
+     */
     const isAnimating = (chartOrProxy: ChartOrProxy<any>) => currentPhaseIndex(chartOrProxy) < PHASE_ORDER.length;
 
     return {
