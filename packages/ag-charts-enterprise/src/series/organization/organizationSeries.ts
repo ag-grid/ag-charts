@@ -76,6 +76,17 @@ const LINK_STYLE_KEYS = [
 ] as const;
 
 // The node keys an item styler result can change by returning another key, such as a named dash by its width.
+const NODE_PAINT_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
+
 const EXPANDER_PAINT_KEYS = [
     'cornerRadius',
     'fill',
@@ -91,17 +102,6 @@ const EXPANDER_PAINT_KEYS = [
 const NO_STYLE_KEYS = [] as const;
 
 type NodeTextPart = 'title' | 'subtitle' | number;
-
-const NODE_PAINT_KEYS = [
-    'cornerRadius',
-    'fill',
-    'fillOpacity',
-    'lineDash',
-    'lineDashOffset',
-    'stroke',
-    'strokeOpacity',
-    'strokeWidth',
-] as const;
 
 // Shared so a series with no label tiers allocates nothing per node.
 const NO_LABEL_TIERS: NormalisedOrganizationSeriesNodeTextOptions[] = [];
@@ -1149,8 +1149,6 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                 return series.options.expander;
             },
             styleKeys: EXPANDER_PAINT_KEYS,
-            baseStyle: (_highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
-                mergeDefaults(dependents, series.getExpanderDefaultStyle()),
             series,
         });
     }
@@ -1472,7 +1470,10 @@ export class OrganizationSeries extends AbstractNetworkSeries<
                     style
                 )
         );
-        return expanderStyleView.layerItem(item, style, HighlightState.None, undefined, undefined);
+        return expanderStyleView.withItem(
+            item,
+            item?.dependents == null ? style : mergeDefaults(item.dependents, style)
+        );
     }
 
     private getNodeTextItemStylerStyle(

@@ -627,8 +627,10 @@ describe('PyramidSeries', () => {
             ],
         });
         const labels = getEnterpriseSelectionNodes<Text>(chart, 'stageLabelSelection').filter((node) => node.visible);
-        expect(labels.length).toBeGreaterThan(0);
-        expect(labels.map((node) => [node.fill, node.fontWeight])).toEqual(labels.map(() => ['blue', 'bold']));
+        expect(labels.map((node) => [node.fill, node.fontWeight])).toEqual([
+            ['blue', 'bold'],
+            ['blue', 'bold'],
+        ]);
     });
 
     describe('object-valued category data', () => {
