@@ -8,6 +8,7 @@ import {
     objectsEqual,
 } from 'ag-charts-core';
 
+import type { PartialDerivation } from '../../module/optionsGraph';
 import {
     type HighlightStyleOptionKey,
     type SelectionStyleOptionKey,
@@ -23,9 +24,8 @@ export interface StyleViewGraph {
     resolvePartial(
         path: string[],
         partial: PlainObject,
-        options: { pick: false; shared?: boolean } & ItemResolveOptions
+        options: { pick: false; shared?: boolean; derivation?: PartialDerivation } & ItemResolveOptions
     ): PlainObject | undefined;
-    dependsOnAny(path: string[], keys: ReadonlyArray<string>, sources: ReadonlyArray<string>): boolean;
 }
 
 /** The options a {@link StyleView} reads from a series. */
@@ -36,7 +36,7 @@ export interface StyleViewOptions {
 }
 
 /** The series a {@link StyleView} styles. */
-export interface StyleViewSource<TStyle extends PlainObject> {
+export interface StyleViewSource<TStyle extends PlainObject, TState extends number = HighlightState> {
     readonly options: StyleViewOptions;
     /** Where the series options sit in the options graph. */
     readonly optionsPath: string[];
@@ -50,14 +50,14 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly stylerPath?: ReadonlyArray<string>;
     /** The series' own style in a state, where it is not built from {@link styleKeys}. */
     readonly baseStyle?: (
-        highlightState: number,
+        highlightState: TState | HighlightState.None,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         applyStyler: boolean,
         dependents: PlainObject | undefined
     ) => TStyle;
     /** The highlight style by state, for a series with highlight states of its own; else the `highlight` option's. */
-    readonly highlightStyle?: (highlightState: number) => PlainObject | undefined;
+    readonly highlightStyle?: (highlightState: TState) => PlainObject | undefined;
     /** Merges styles, the left-most value of each key winning; `mergeDefaults` where unset. */
     readonly merge?: (...styles: Array<PlainObject | undefined>) => TStyle;
     /** Whether {@link merge} takes each key's first defined value whole, never merging nested objects. */
@@ -66,7 +66,7 @@ export interface StyleViewSource<TStyle extends PlainObject> {
     readonly inherits?: { readonly [K in keyof TStyle & string]?: ReadonlyArray<keyof TStyle & string> };
     /** The params of the series `styler`, for a series that has one. */
     readonly stylerParams?: (
-        highlightState: number,
+        highlightState: TState | HighlightState.None,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ) => object;
@@ -120,6 +120,13 @@ export function splitItemResult(
     return { overrides, dependents };
 }
 
+function returnsProxiedKey(result: PlainObject, proxyPaths: ItemResolveOptions['proxyPaths']): boolean {
+    for (const key in proxyPaths) {
+        if (key in result) return true;
+    }
+    return false;
+}
+
 /** The object at `path` in `value`, or an empty one. */
 function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObject {
     let nested: unknown = value;
@@ -129,12 +136,20 @@ function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObj
     return isPlainObject(nested) ? nested : {};
 }
 
-/** Plain results by their keys in order, and whether one with those keys passes through the options graph unchanged. */
+/**
+ * Plain results by their keys in order, and whether one with those keys passes through the options graph unchanged,
+ * with the `dependents` every such result derives.
+ */
 interface KeySetNode {
     readonly next: Map<string, KeySetNode>;
     passthrough?: boolean;
+    dependents?: PlainObject;
 }
 
+// Enough for the few distinct `dependents` a styler derives; past it, one derived per datum resolves unshared.
+const SHARED_DEPENDENTS_MAX = 16;
+
+// A view's own highlight states, such as a hierarchy series', must also number below this.
 const HIGHLIGHT_STATES = HighlightState.OtherItem + 1;
 // One slot per `SelectionState`, and one for a series without data selection.
 const SELECTION_SLOTS = SelectionState.OtherSeries + 2;
@@ -148,7 +163,7 @@ export const STYLE_STATE_COUNT = HIGHLIGHT_STATES * SELECTION_SLOTS * SELECTION_
 
 /** A number for each combination of states, to index a cache of styles by state. */
 export function styleStateIndex(
-    highlightState: number,
+    highlightState: HighlightState,
     selectionState: SelectionState | undefined,
     candidateState: SelectionState | undefined
 ): number {
@@ -159,8 +174,8 @@ export function styleStateIndex(
 }
 
 /** The states an item is styled in, shared between every item in them; see {@link itemStates}. */
-export interface ItemStates {
-    readonly highlightState: number;
+export interface ItemStates<TState extends number = HighlightState> {
+    readonly highlightState: TState;
     readonly selectionState: SelectionState | undefined;
     readonly candidateState: SelectionState | undefined;
     /** Whether the series `styler` applies, which it does not for a style outside the series' items. */
@@ -171,15 +186,15 @@ export interface ItemStates {
     readonly slot: number;
 }
 
-const itemStatesBySlot: Array<ItemStates | undefined> = [];
+const itemStatesBySlot: Array<ItemStates<number> | undefined> = [];
 
 /** The shared {@link ItemStates} of an item in these states. */
-export function itemStates(
-    highlightState: number,
+export function itemStates<TState extends number>(
+    highlightState: TState,
     selectionState: SelectionState | undefined,
     candidateState: SelectionState | undefined,
     applyStyler = true
-): ItemStates {
+): ItemStates<TState> {
     const key = styleStateIndex(highlightState, selectionState, candidateState);
     // Interleaved, as a series with highlight states of its own numbers keys past `STYLE_STATE_COUNT`.
     const slot = key * 2 + (applyStyler ? 0 : 1);
@@ -188,7 +203,8 @@ export function itemStates(
         states = { highlightState, selectionState, candidateState, applyStyler, key, slot };
         itemStatesBySlot[slot] = states;
     }
-    return states;
+    // A slot numbers its highlight state, so the states cached there hold this very value.
+    return states as ItemStates<TState>;
 }
 
 const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * 2;
@@ -222,7 +238,7 @@ interface SpliceBase {
  * Item styles by the one precedence rule: item styler result, selection, highlight, then the series' styled style.
  * Each state resolves once, until the options or callback results change.
  */
-export class StyleView<TStyle extends PlainObject> {
+export class StyleView<TStyle extends PlainObject, TState extends number = HighlightState> {
     private layers: Array<TStyle | undefined> = new Array(ITEM_SLOT_COUNT);
     private styles: Array<TStyle | undefined> = new Array(ITEM_SLOT_COUNT);
     // The selection and highlight styles, and the series' own style, by state, which a datum style layers between.
@@ -234,6 +250,9 @@ export class StyleView<TStyle extends PlainObject> {
     // Plain results are shared between equal returns, so one resolve serves every item that returned the same values.
     private plainItems = new WeakMap<object, ItemOverrides | null>();
     private plainKeySets: KeySetNode = { next: new Map() };
+    // Equal `dependents` share one object, with their layered styles by state.
+    private sharedDependents: PlainObject[] = [];
+    private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
     private options: StyleViewOptions | undefined;
     private generation = -1;
     private readonly flatMerge: boolean;
@@ -242,7 +261,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     constructor(
         private readonly graph: StyleViewGraph,
-        private readonly source: StyleViewSource<TStyle>
+        private readonly source: StyleViewSource<TStyle, TState>
     ) {
         this.flatMerge = source.flatMerge === true;
         this.splices = source.merge == null || this.flatMerge;
@@ -250,7 +269,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The style in a state, which callers must not modify. */
     get(
-        highlightState: number,
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
@@ -259,7 +278,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The style in a state before {@link StyleViewSource.inherits} applies, which item styler results go over. */
     layered(
-        highlightState: number,
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): TStyle {
@@ -292,28 +311,42 @@ export class StyleView<TStyle extends PlainObject> {
         this.stylers = new Array(STYLE_STATE_COUNT);
         this.plainItems = new WeakMap();
         this.plainKeySets = { next: new Map() };
+        this.sharedDependents = [];
+        this.dependentLayers = new WeakMap();
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
 
     /**
-     * The style in a state, resolved afresh, with any `dependents` in place of the series options they differ from, and
-     * any `datumStyle`, such as a colour-scale fill, over the series' own style and under the state styles.
+     * The style in a state with any `dependents` in place of the series options they differ from, and any `datumStyle`,
+     * such as a colour-scale fill, over the series' own style and under the state styles; callers must not modify it.
      */
     layer(
-        highlightState: number,
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         dependents?: PlainObject,
         datumStyle?: PlainObject
     ): TStyle {
         this.sync();
-        return this.layerStates(itemStates(highlightState, selectionState, candidateState), dependents, datumStyle);
+        return this.layerShared(itemStates(highlightState, selectionState, candidateState), dependents, datumStyle);
     }
 
     // The private methods below read the caches without syncing them: each public method syncs once first.
 
-    private layerStates(states: ItemStates, dependents?: PlainObject, datumStyle?: PlainObject): TStyle {
+    /** As {@link layerStates}, cached by state for shared `dependents` without a `datumStyle`. */
+    private layerShared(states: ItemStates<TState>, dependents?: PlainObject, datumStyle?: PlainObject): TStyle {
+        const layers = dependents == null || datumStyle != null ? undefined : this.dependentLayers.get(dependents);
+        if (layers == null) return this.layerStates(states, dependents, datumStyle);
+        let style = layers[states.slot];
+        if (style === undefined) {
+            style = this.layerStates(states, dependents);
+            layers[states.slot] = style;
+        }
+        return style;
+    }
+
+    private layerStates(states: ItemStates<TState>, dependents?: PlainObject, datumStyle?: PlainObject): TStyle {
         if (datumStyle != null && dependents == null) {
             const spliced = this.spliceDatumStyle(states, datumStyle, true);
             if (spliced !== undefined) return spliced;
@@ -334,7 +367,7 @@ export class StyleView<TStyle extends PlainObject> {
      * where no datum value changes it.
      */
     datumLayered(
-        highlightState: number,
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         datumStyle: PlainObject
@@ -347,7 +380,7 @@ export class StyleView<TStyle extends PlainObject> {
     /** Whether the state styles set `key`, so a datum value for it would never show. */
     stateSets(
         key: string,
-        highlightState: number,
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): boolean {
@@ -355,7 +388,7 @@ export class StyleView<TStyle extends PlainObject> {
         return this.stateStyle(itemStates(highlightState, selectionState, candidateState))[key] != null;
     }
 
-    private stateStyle(states: ItemStates): PlainObject {
+    private stateStyle(states: ItemStates<TState>): PlainObject {
         let stateStyle = this.stateStyles[states.key];
         if (stateStyle === undefined) {
             const { options, highlightStyle } = this.source;
@@ -378,7 +411,7 @@ export class StyleView<TStyle extends PlainObject> {
      * each datum value no state style sets replaces its value there, in a copy when `copy` is set or a value changes.
      * None where the merge would combine nested objects, or is the series' own.
      */
-    private spliceDatumStyle(states: ItemStates, datumStyle: PlainObject, copy: boolean): TStyle | undefined {
+    private spliceDatumStyle(states: ItemStates<TState>, datumStyle: PlainObject, copy: boolean): TStyle | undefined {
         if (!this.splices) return;
         const { flatMerge } = this;
         const { layered, stateStyle, nested } = this.spliceBase(states);
@@ -396,7 +429,7 @@ export class StyleView<TStyle extends PlainObject> {
         return (spliced ?? (copy ? { ...layered } : layered)) as TStyle;
     }
 
-    private spliceBase(states: ItemStates): SpliceBase {
+    private spliceBase(states: ItemStates<TState>): SpliceBase {
         let base = this.spliceBases[states.slot];
         if (base === undefined) {
             const layered = this.layeredStyle(states);
@@ -409,7 +442,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The series' own style in a state: with `applyStyler`, its `styler` result, over `dependents`, over its options. */
     seriesStyle(
-        highlightState: number,
+        highlightState: TState | HighlightState.None,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined,
         applyStyler = true,
@@ -433,7 +466,7 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** The style of an item in `states` without an item styler, which callers must not modify without a `datumStyle`. */
-    itemStyle(states: ItemStates, datumStyle?: PlainObject): TStyle {
+    itemStyle(states: ItemStates<TState>, datumStyle?: PlainObject): TStyle {
         this.sync();
         if (datumStyle != null) return this.finish(this.layerStates(states, undefined, datumStyle));
         let style = this.styles[states.slot];
@@ -452,7 +485,7 @@ export class StyleView<TStyle extends PlainObject> {
         itemStyler: Callback,
         itemId: unknown,
         params: (layered: TStyle) => object,
-        states: ItemStates,
+        states: ItemStates<TState>,
         datumStyle?: PlainObject
     ): TStyle {
         const layered = this.itemLayered(states, datumStyle);
@@ -464,12 +497,12 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** The {@link itemStyle} of an item before it is finished, which its item styler result goes over. */
-    itemLayered(states: ItemStates, datumStyle?: PlainObject): TStyle {
+    itemLayered(states: ItemStates<TState>, datumStyle?: PlainObject): TStyle {
         this.sync();
         return datumStyle == null ? this.layeredStyle(states) : this.layerStates(states, undefined, datumStyle);
     }
 
-    private layeredStyle(states: ItemStates): TStyle {
+    private layeredStyle(states: ItemStates<TState>): TStyle {
         let style = this.layers[states.slot];
         if (style === undefined) {
             style = this.layerStates(states);
@@ -479,10 +512,15 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /** An item's `layered` style, from {@link itemLayered}, under its item styler result, finished. */
-    layerItem(item: ItemOverrides | undefined, layered: TStyle, states: ItemStates, datumStyle?: PlainObject): TStyle {
+    layerItem(
+        item: ItemOverrides | undefined,
+        layered: TStyle,
+        states: ItemStates<TState>,
+        datumStyle?: PlainObject
+    ): TStyle {
         if (item?.dependents == null) return this.withItem(item, layered);
         this.sync();
-        return this.withItem(item, this.layerStates(states, item.dependents, datumStyle));
+        return this.withItem(item, this.layerShared(states, item.dependents, datumStyle));
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link layerItem}. */
@@ -503,12 +541,16 @@ export class StyleView<TStyle extends PlainObject> {
         return this.finish(item == null ? style : this.merge(item.overrides, style));
     }
 
-    /** An item styler `result` resolved through the options graph, for a caller that calls the styler itself. */
+    /**
+     * An item styler `result` resolved through the options graph, for a caller that calls the styler itself. A plain
+     * result, which only a `rememberResults` styler such as heatmap's returns, takes the cached fast path.
+     */
     itemResult(result: PlainObject | undefined, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
         if (result == null) return;
         // Each item resolves a proxied key at its own path, so equal results cannot share a resolve.
-        if (resolveOptions?.proxyPaths != null || !isPlainResult(result)) {
-            return isEmptyObject(result) ? undefined : this.resolveItem(result, resolveOptions);
+        const proxied = returnsProxiedKey(result, resolveOptions?.proxyPaths);
+        if (proxied || !isPlainResult(result)) {
+            return isEmptyObject(result) ? undefined : this.resolveItem(result, proxied ? resolveOptions : undefined);
         }
         // Equal plain results are one object, so the emptiness check runs once per distinct result.
         this.sync();
@@ -521,8 +563,8 @@ export class StyleView<TStyle extends PlainObject> {
     }
 
     /**
-     * Resolves the first plain result with each set of keys; when the graph returns it unchanged and derives nothing
-     * from it, later plain results with the same keys skip the graph.
+     * Resolves the first plain result with each set of keys; when the graph returns it unchanged and derives no style
+     * from its values, later plain results with the same keys skip the graph and share its `dependents`.
      */
     private resolvePlainItem(result: PlainObject): ItemOverrides | undefined {
         let keySet = this.plainKeySets;
@@ -534,28 +576,51 @@ export class StyleView<TStyle extends PlainObject> {
             }
             keySet = next;
         }
-        if (keySet.passthrough === true) return { overrides: result };
-        const item = this.resolveItem(result);
-        keySet.passthrough ??= item != null && item.dependents == null && objectsEqual(item.overrides, result);
-        // A first result can match the options by chance, so the graph must also show no style reads the returned keys.
-        if (keySet.passthrough) {
-            const { optionsPath, styleKeys } = this.source;
-            const keys = Object.keys(result);
-            keySet.passthrough = !this.graph.dependsOnAny(optionsPath, [...styleKeys, ...keys], keys);
+        if (keySet.passthrough != null) {
+            return keySet.passthrough ? { overrides: result, dependents: keySet.dependents } : this.resolveItem(result);
         }
+        // A first result can match the options by chance, and its dependents can follow its values, so the resolve must
+        // also show no style reads the returned keys.
+        const derivation: PartialDerivation = { keys: [...this.source.styleKeys, ...Object.keys(result)] };
+        const item = this.resolveItem(result, undefined, derivation);
+        keySet.passthrough = item != null && derivation.derives !== true && objectsEqual(item.overrides, result);
+        if (keySet.passthrough) keySet.dependents = item?.dependents;
         return item;
     }
 
-    private resolveItem(result: PlainObject, resolveOptions?: ItemResolveOptions): ItemOverrides | undefined {
+    private resolveItem(
+        result: PlainObject,
+        resolveOptions?: ItemResolveOptions,
+        derivation?: PartialDerivation
+    ): ItemOverrides | undefined {
         const { graph, source } = this;
         const proxyPaths = resolveOptions?.proxyPaths;
         // The graph moves each proxied key of the partial it is given, so `result` keeps the keys it returned.
         const resolved =
             proxyPaths == null
-                ? graph.resolvePartial(source.optionsPath, result, { pick: false, shared: true })
+                ? graph.resolvePartial(source.optionsPath, result, { pick: false, shared: true, derivation })
                 : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
-        return splitItemResult(result, resolved, source.styleKeys, source.styleOptions ?? source.options);
+        const { overrides, dependents } = splitItemResult(
+            result,
+            resolved,
+            source.styleKeys,
+            source.styleOptions ?? source.options
+        );
+        return { overrides, dependents: dependents && this.shareDependents(dependents) };
+    }
+
+    /** The shared object equal to `dependents`, so items deriving the same values share their layered styles. */
+    private shareDependents(dependents: PlainObject): PlainObject {
+        this.sync();
+        for (const shared of this.sharedDependents) {
+            if (objectsEqual(shared, dependents)) return shared;
+        }
+        if (this.sharedDependents.length < SHARED_DEPENDENTS_MAX) {
+            this.sharedDependents.push(dependents);
+            this.dependentLayers.set(dependents, new Array(ITEM_SLOT_COUNT));
+        }
+        return dependents;
     }
 
     private merge(...styles: Array<PlainObject | undefined>): TStyle {
@@ -565,7 +630,7 @@ export class StyleView<TStyle extends PlainObject> {
 
     /** The series `styler` result in a state, resolved once per state; none for an empty result. */
     styler(
-        highlightState: number,
+        highlightState: TState | HighlightState.None,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): StylerSources | undefined {

@@ -1583,6 +1583,18 @@ describe('OrganizationSeries', () => {
             expect(styled.cto).toEqual(plain.cto);
         });
 
+        it('scales each node dash by the strokeWidth its own item styler result returns', async () => {
+            const widths: Record<string, number> = { ceo: 4, cto: 2 };
+            const styled = await dashes({
+                node: { lineDash: 'dash', itemStyler: ({ datum }: any) => ({ strokeWidth: widths[datum.id] ?? 1 }) },
+            });
+            const four = await dashes({ node: { lineDash: 'dash', strokeWidth: 4 } });
+            const two = await dashes({ node: { lineDash: 'dash', strokeWidth: 2 } });
+
+            expect(styled.ceo).toEqual(four.ceo);
+            expect(styled.cto).toEqual(two.cto);
+        });
+
         it('scales a named link dash by the strokeWidth a link item styler returns', async () => {
             const styled = await dashes({ link: { lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) } });
             const wide = await dashes({ link: { lineDash: 'dash', strokeWidth: 4 } });
@@ -1925,6 +1937,43 @@ describe('OrganizationSeries', () => {
             await waitForChartStability(chart);
 
             expect(restyled).toHaveBeenCalledTimes(visibleCardCount());
+        });
+    });
+
+    describe('node part item stylers', () => {
+        function textNode(itemId: string, text: string): Text {
+            const walk = (node: Node): Text | undefined => {
+                if (node instanceof Text && node.text === text) return node;
+                if (!(node instanceof Group)) return;
+                for (const child of node.children()) {
+                    const found = walk(child);
+                    if (found) return found;
+                }
+            };
+            const found = walk(findCardNode(itemId));
+            expect(found).toBeDefined();
+            return found!;
+        }
+
+        it('draws a label itemStyler colour and an expander itemStyler style', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLE_ORG_CHART,
+                series: [
+                    {
+                        ...SIMPLE_ORG_CHART.series[0],
+                        node: {
+                            title: { key: 'name' },
+                            subtitle: { key: 'job' },
+                            labels: [{ key: 'location', itemStyler: () => ({ color: 'red' }) }],
+                        },
+                        expander: { lineDash: 'dash', itemStyler: () => ({ fill: 'lime', strokeWidth: 4 }) },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const expander = new Caster(findTaggedNode('cfo', OrganizationNodeTag.Expander)).cast(Rect).value;
+            expect(textNode('dev', 'New York').fill).toBe('red');
+            expect([expander.fill, expander.strokeWidth, expander.lineDash]).toEqual(['lime', 4, [12, 8]]);
         });
     });
 
@@ -2398,6 +2447,15 @@ describe('OrganizationSeries', () => {
             };
             chart = await createEnterpriseChart(options);
             expectWarningsCalls().toEqual([missingKeyWarning('subtitle')]);
+        });
+
+        it('should warn when a data update drops every element with an explicit key', async () => {
+            await createWithNode({ image: { key: 'avatar' }, title: { key: 'name' } });
+            chart.updateDelta({
+                data: SIMPLE_ORG_CHART.data!.map(({ id, parentId, name }: any) => ({ id, parentId, name })),
+            });
+            await waitForChartStability(chart);
+            expectWarningsCalls().toEqual([missingKeyWarning('avatar')]);
         });
 
         it('should not warn when a key is present in only some data elements', async () => {

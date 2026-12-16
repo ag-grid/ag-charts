@@ -43,6 +43,7 @@ import type {
     CrossLineLabelPosition,
     CrossLineType,
     DynamicContext,
+    LabelLineLayout,
     NormalisedAxisCrossLineLabelOptions,
     NormalisedAxisCrossLineOptions,
     PointLabelDatum,
@@ -340,6 +341,7 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
         // A re-layout settles the placement already chosen rather than choosing again.
         const indices = this.relayingOut ? [this.chosen] : Array.from(this.resolvedAnchors.keys());
         const sole = indices.length === 1;
+        const lineLayout = this.labelLineLayout();
         const positionedCandidates: PositionedLabelCandidate[] = [];
         let firstAnchor: Anchor | undefined;
         this.candidateIndices.clear();
@@ -353,11 +355,13 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
                 width: footprint.width,
                 height: footprint.height,
             };
+            const fitted = lineLayout == null ? undefined : this.fittedLabel(anchor);
             // Already the rotated footprint, so it carries no rotation for the engine to inflate it by again.
-            const candidate = {
+            const candidate: PositionedLabelCandidate = {
                 box: candidateBox,
                 region: keep && sole ? undefined : this.labelRegion(seriesRect, seriesArea, candidateBox, anchor, sole),
                 flushToRegion: false,
+                lines: fitted && { text: fitted.text, font: fontWithSize(this.label, fitted.fontSize) },
             };
             this.candidateIndices.set(candidate, index);
             positionedCandidates.push(candidate);
@@ -380,7 +384,14 @@ export class CartesianCrossLine implements CrossLine<NormalisedAxisCrossLineLabe
             avoid,
             threshold: collision?.threshold,
             positionedCandidates,
+            lineLayout,
         };
+    }
+
+    /** A label drawn without a border or fill collides by its lines; their footprint boxes are already turned. */
+    private labelLineLayout(): LabelLineLayout | undefined {
+        if (this.crossLineLabel.hasBoxing()) return;
+        return { align: 'center', rotation: this.label.rotation ?? 0 };
     }
 
     private labelRegion(

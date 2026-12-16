@@ -217,6 +217,23 @@ describe('TreemapSeries', () => {
             expect(await highlightNodeAndReadFill([0])).toEqual('cyan');
         });
 
+        it('tiles under a highlighted group take only its fillOpacity, until the tile itself is highlighted', async () => {
+            chart = deproxy(
+                await createEnterpriseChart(buildOptions({}, { highlightedItem: { fill: 'cyan', fillOpacity: 0.3 } }))
+            );
+            const tile = () =>
+                getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').find(
+                    (rect) => rect.datum === nodeAtPath([0, 0])
+                )!;
+            const restingFill = tile().fill;
+
+            await highlightNodeAndReadFill([0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 0.3]);
+
+            await highlightNodeAndReadFill([0, 0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 1]);
+        });
+
         it('suppresses all highlighting when both tile and group highlight.enabled are false', async () => {
             chart = deproxy(await createEnterpriseChart(buildOptions({ enabled: false }, { enabled: false })));
             expect(await highlightNodeAndReadFill([0, 0])).not.toEqual('lime');
@@ -2024,11 +2041,13 @@ describe('TreemapSeries', () => {
         it('a returned stroke takes the strokeWidth its part derives for a stroke', async () => {
             const rects = await styledRects(() => ({ stroke: 'red' }));
 
-            const widths = (isLeaf: boolean) =>
-                rects.filter((rect) => (rect.datum!.children.length === 0) === isLeaf).map((rect) => rect.strokeWidth);
-            expect(widths(true)).toEqual([2, 2, 2]);
-            expect(widths(false)).toEqual([1, 1]);
-            expect(rects.every((rect) => rect.stroke === 'red')).toBe(true);
+            expect(rects.map((rect) => [rect.datum?.datum?.name, rect.stroke, rect.strokeWidth])).toEqual([
+                ['A', 'red', 1],
+                ['a1', 'red', 2],
+                ['a2', 'red', 2],
+                ['B', 'red', 1],
+                ['b1', 'red', 2],
+            ]);
         });
     });
 

@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { AgCartesianChartOptions, AgChartInstance, AgChartOptions } from 'ag-charts-community';
-import { deproxy, getSeriesSelectionNodes, setupMockCanvas, setupMockConsole } from 'ag-charts-community-test';
+import type { AgCartesianChartOptions, AgChartOptions } from 'ag-charts-community';
+import { deproxy, getSeriesSelectionNodes, useGlowCharts } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 import type { Node, Rect, Sector } from 'ag-charts-core';
 
@@ -19,20 +19,13 @@ const BLACK: Pixel = [0, 0, 0, 255];
 const SOLID_SHADOW = { enabled: true, fill: '#000000', xOffset: 8, yOffset: 0, blur: 0 };
 
 describe('layer shadow batching of enterprise series', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const create = async (options: AgChartOptions) => {
-        chart = await createEnterpriseChart(options);
+        await createFrom(options);
     };
 
-    const context = () => deproxy(chart).ctx.scene.canvas.context;
+    const context = () => deproxy(chart()).ctx.scene.canvas.context;
 
     const pixelAt = (x: number, y: number): Pixel => [
         ...context().getImageData(Math.round(x), Math.round(y), 1, 1).data,
@@ -65,7 +58,7 @@ describe('layer shadow batching of enterprise series', () => {
         /** The tiles, with the canvas position of the middle of the strip of their group that lies to their right. */
         const tileGaps = () => {
             const gaps: { x: number; y: number }[] = [];
-            for (const rect of getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection')) {
+            for (const rect of getSeriesSelectionNodes<Rect<HierarchyNode>>(chart(), 'datumSelection')) {
                 if (!rect.visible || rect.datum!.children.length > 0) continue;
                 gaps.push(canvasPoint(rect.parentNode!, rect.x + rect.width + 4, rect.y + rect.height / 2));
             }
@@ -102,7 +95,7 @@ describe('layer shadow batching of enterprise series', () => {
             });
 
         const sectors = () =>
-            getSeriesSelectionNodes<Sector>(chart, 'datumSelection').filter((sector) => sector.visible);
+            getSeriesSelectionNodes<Sector>(chart(), 'datumSelection').filter((sector) => sector.visible);
 
         /** The outer sector of the widest angle, and the unit vector from the centre through its middle. */
         const widestLeaf = () => {
@@ -117,7 +110,7 @@ describe('layer shadow batching of enterprise series', () => {
             // Find where the outer ring is, then shift its shadow 10px towards the centre, over the ring within.
             await createSunburst(undefined);
             const { leaf, ux, uy } = widestLeaf();
-            chart.destroy();
+            chart().destroy();
 
             const shadow = { ...SOLID_SHADOW, xOffset: -10 * ux, yOffset: -10 * uy };
             await createSunburst(shadow);
@@ -218,9 +211,9 @@ describe('layer shadow batching of enterprise series', () => {
 
         const render = async (options: AgCartesianChartOptions) => {
             await create({ animation: { enabled: false }, legend: { enabled: false }, ...options });
-            const { width, height } = deproxy(chart).ctx.scene.canvas;
+            const { width, height } = deproxy(chart()).ctx.scene.canvas;
             const pixels = [...context().getImageData(0, 0, width, height).data];
-            chart.destroy();
+            chart().destroy();
             return pixels;
         };
 
@@ -301,7 +294,7 @@ describe('layer shadow batching of enterprise series', () => {
         };
 
         const visibleItems = <TItem extends Node>() =>
-            getSeriesSelectionNodes<TItem>(chart, 'datumSelection').filter((node) => node.visible);
+            getSeriesSelectionNodes<TItem>(chart(), 'datumSelection').filter((node) => node.visible);
 
         /** The first item drawn, with the canvas position of the middle of its body. */
         const firstCandlestick = () => {

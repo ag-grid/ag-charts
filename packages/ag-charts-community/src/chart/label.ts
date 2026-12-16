@@ -198,6 +198,15 @@ export function resolvePlacementLabelBoxExtent(
     return expandLabelBoxExtent(resolvePlacementLabelStyle(label, placementStyle));
 }
 
+/** Whether either placement draws a box, matching the extent {@link expandPlacementLabelBoxExtent} reserves. */
+export function placementLabelHasBox(label: PlacementStyledLabelOptions): boolean {
+    if (!label.enabled) return false;
+    return (
+        labelHasBox(resolvePlacementLabelStyle(label, label.insideStyle)) ||
+        labelHasBox(resolvePlacementLabelStyle(label, label.outsideStyle))
+    );
+}
+
 /**
  * Offset from a placed label's reserved top-left to its text anchor. The reservation spans the larger of
  * the two placements' extents, so the surplus is split evenly to keep the drawn box centred on whatever

@@ -36,11 +36,11 @@ import {
     placedPolarLabel,
     polarLabelData,
     polarLabelsBBox,
-    resolveLabelFitDescriptors,
     withoutCasts,
     writePlacedPolarLabels,
 } from 'ag-charts-core';
 
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 import { radarMarkerDrawMode } from './radarUtil';
 
 const {
@@ -60,12 +60,9 @@ const {
     computeMarkerFocusBounds,
     Marker,
     updateLabelNode,
-    expandLabelBoxExtent,
     getMarkerStyles,
     createDatumId,
     processedDataIsAnimatable,
-    toHighlightString,
-    toSelectionString,
 } = _ModuleSupport;
 
 interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -484,22 +481,13 @@ export abstract class RadarSeries<
         if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
-        const { markerView } = series;
-        const { marker } = ctx;
-        const states = series.itemStates(highlightState, selectionState, candidateState);
-        const layered = markerView.itemLayered(states);
-        const result = series.cachedCallWithContext(marker.itemStyler!, {
-            ...layered,
-            fill: series.filterItemStylerFillParams(layered.fill),
-            ...series.getDatumStylerProperties(datum.datum),
-            shadow: series.getStylerShadow(marker.shadow, highlightState),
-            glow: series.getStylerGlow(marker.glow, highlightState),
-            highlightState: toHighlightString(highlightState),
-            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
-            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
-            datum: datum.datum,
-        });
-        return markerView.layerItem(markerView.itemResult(result), layered, states);
+        return series.styleMarkerItem(
+            series.markerView,
+            ctx.marker,
+            datum.datum,
+            series.getDatumStylerProperties(datum.datum),
+            series.itemStates(highlightState, selectionState, candidateState)
+        );
     };
 
     protected updateDatumStyles(
@@ -618,9 +606,8 @@ export abstract class RadarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const boxPadding = expandLabelBoxExtent(label);
-        const style = { font: label, boxPadding, fit: resolveLabelFitDescriptors(label, boxPadding, false) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelStylerParams(), true);
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {

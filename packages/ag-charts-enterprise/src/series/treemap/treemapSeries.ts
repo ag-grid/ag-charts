@@ -13,6 +13,7 @@ import {
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     CUT_ONLY_GLOW,
     type CallbackParamRules,
     type DeepPartial,
@@ -73,7 +74,7 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { createDatumId, expandLabelBoxExtent, getLabelStyles } = _ModuleSupport;
+const { createDatumId, expandLabelBoxExtent, getLabelStyles, labelHasBox } = _ModuleSupport;
 
 class TreemapNode extends HierarchyNode<TreemapNode> {
     labelValue: string | undefined = undefined;
@@ -129,9 +130,10 @@ function labelFitDescriptor(
     text: NormalisedTextOrSegments,
     label: TreemapLabelOptions,
     overflowWidth?: number,
-    boxPadding = expandLabelBoxExtent(label)
+    boxPadding = expandLabelBoxExtent(label),
+    boxed = labelHasBox(label)
 ): LabelFitDescriptor {
-    const fit = autoSizedLabelFit(text, label, boxPadding);
+    const fit = autoSizedLabelFit(text, label, boxPadding, boxed);
     if (fit.fitOverflow == null || overflowWidth == null) return fit;
     return { ...fit, fitOverflow: { ...fit.fitOverflow, maxWidth: overflowWidth } };
 }
@@ -183,12 +185,6 @@ type PartStyle = Required<NormalisedTreemapSeriesStyle> & { opacity: number };
 const PART_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity'] as const satisfies ReadonlyArray<
     keyof PartStyle
 >;
-
-/**
- * Tile style view states from here on are a tile under a highlighted group, by the group's highlight state; those
- * before are the tile's own highlight state.
- */
-const UNDER_GROUP_HIGHLIGHT = HierarchyHighlightState.OtherBranch + 1;
 
 function nodeSize(node: TreemapNode) {
     return node.children.length > 0 ? node.sumSize - node.sizeValue : node.sizeValue;
@@ -554,10 +550,13 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const groupHighlightState = this.getGroupHighlightState(isHighlight, highlightedNode, nodeDatum);
         const isGroupHighlighted = (highlightedNode?.children.length ?? 0) > 0;
 
-        const view = isLeaf ? this.tileStyleView : this.groupStyleView;
-        let viewState: number = groupHighlightState;
-        if (isLeaf) {
-            viewState = isGroupHighlighted ? UNDER_GROUP_HIGHLIGHT + groupHighlightState : tileHighlightState;
+        let view = this.groupStyleView;
+        let viewState = groupHighlightState;
+        if (isLeaf && isGroupHighlighted) {
+            view = this.tileUnderGroupStyleView;
+        } else if (isLeaf) {
+            view = this.tileStyleView;
+            viewState = tileHighlightState;
         }
         const selectionState = isLeaf ? this.getDataSelectionState(nodeDatum.datumIndex) : undefined;
         const datumStyle = this.datumStyle(nodeDatum, isLeaf);
@@ -612,11 +611,18 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
     }
 
     private readonly tileStyleView = this.createStyleView('tile', (state) => this.getTileHighlightStyle(state));
+    // A tile under a highlighted group, by the group's highlight state.
+    private readonly tileUnderGroupStyleView = this.createStyleView('tile', (state) =>
+        this.getTileUnderGroupHighlightStyle(state)
+    );
     private readonly groupStyleView = this.createStyleView('group', (state) => this.getGroupHighlightStyle(state));
 
-    private createStyleView(part: 'tile' | 'group', highlightStyle: (state: number) => HighlightStyle | undefined) {
+    private createStyleView(
+        part: 'tile' | 'group',
+        highlightStyle: (state: HierarchyHighlightState) => HighlightStyle | undefined
+    ) {
         const series = this;
-        return this.createSeriesStyleView<PartStyle>({
+        return this.createSeriesStyleView<PartStyle, HierarchyHighlightState>({
             get options() {
                 return series.options[part];
             },
@@ -1000,10 +1006,12 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     /** A label at rest in its `itemStyler`'s font and box, so the fit reserves room for restyled text. */
     private styledLabel(node: TreemapNode, props: TreemapLabelOptions, tag: TextNodeTag) {
-        if (props.itemStyler == null) return { label: props, box: expandLabelBoxExtent(props) };
+        if (props.itemStyler == null) {
+            return { label: props, box: expandLabelBoxExtent(props), boxed: labelHasBox(props) };
+        }
         const path = this.labelPath(node.children.length === 0, tag);
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
-        return { label: styledLabelFont(props, style), box: expandLabelBoxExtent(style) };
+        return { label: styledLabelFont(props, style), box: expandLabelBoxExtent(style), boxed: labelHasBox(style) };
     }
 
     private styledLabelFit(
@@ -1012,8 +1020,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         props: TreemapLabelOptions,
         tag: TextNodeTag
     ) {
-        const { label, box } = this.styledLabel(node, props, tag);
-        return labelFitDescriptor(text, label, undefined, box);
+        const { label, box, boxed } = this.styledLabel(node, props, tag);
+        return labelFitDescriptor(text, label, undefined, box, boxed);
     }
 
     private updateLabelNodes() {
@@ -1160,7 +1168,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             box: { x: anchor.x - width / 2, y: anchor.y - height / 2, width, height },
             region: room,
             anchor,
-            fitTo: { container, anchor, padding: box },
+            fitTo: { container, anchor, padding: box, boxed: fit.boxed },
         };
         return {
             point: { x: 0, y: 0, size: 0 },
@@ -1173,6 +1181,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             threshold,
             positionedCandidates: [candidate],
             ownBox: room,
+            lineLayout: CANDIDATE_LINE_LAYOUT,
             node,
             tags,
             room,
@@ -1332,17 +1341,16 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         return isHighlight ? HierarchyHighlightState.Item : HierarchyHighlightState.OtherItem;
     }
 
-    /** The highlight style of a tile in its style view's `state`, which {@link UNDER_GROUP_HIGHLIGHT} describes. */
-    private getTileHighlightStyle(state: number): HighlightStyle | undefined {
-        // When a group is highlighted, tiles only inherit fillOpacity and strokeOpacity from the group highlight style
-        if (state >= UNDER_GROUP_HIGHLIGHT) {
-            const groupStyle = this.getGroupHighlightStyle(state - UNDER_GROUP_HIGHLIGHT);
-            if (groupStyle?.fillOpacity == null && groupStyle?.strokeOpacity == null) {
-                return undefined;
-            }
-            return { fillOpacity: groupStyle.fillOpacity, strokeOpacity: groupStyle.strokeOpacity };
+    /** A tile under a highlighted group takes only the fillOpacity and strokeOpacity of the group's highlight style. */
+    private getTileUnderGroupHighlightStyle(groupState: HierarchyHighlightState): HighlightStyle | undefined {
+        const groupStyle = this.getGroupHighlightStyle(groupState);
+        if (groupStyle?.fillOpacity == null && groupStyle?.strokeOpacity == null) {
+            return undefined;
         }
+        return { fillOpacity: groupStyle.fillOpacity, strokeOpacity: groupStyle.strokeOpacity };
+    }
 
+    private getTileHighlightStyle(state: HierarchyHighlightState): HighlightStyle | undefined {
         const { highlight } = this.options.tile;
         if (!highlight.enabled) {
             return undefined;

@@ -4,6 +4,7 @@ import {
     type CallbackParamRules,
     type DynamicContext,
     type LabelAvoidance,
+    type LabelLineLayout,
     type NormalisedChordSeriesLinkStyle,
     type NormalisedChordSeriesNodeStyle,
     type NormalisedChordSeriesOwnOptions,
@@ -25,7 +26,7 @@ import {
     toPlainText,
     wrapText,
 } from 'ag-charts-core';
-import type { Path, Selection, TransformableText } from 'ag-charts-core';
+import type { FontOptions, Path, Selection, TransformableText } from 'ag-charts-core';
 import type { AgChordSeriesLabelFormatterParams, AgChordSeriesNodeItemStylerParams } from 'ag-charts-types';
 
 import { type FlowLinkDatumIndex, type FlowNodeDatumIndex, toFlowNodeOffset } from '../flow-proportion/flowDatumIndex';
@@ -38,7 +39,8 @@ import {
 import { FLOW_PART_STYLE_KEYS, type FlowPart } from '../flow-proportion/flowProportionUtil';
 import { ChordLink, type ChordLinkNodeEdge, bezierControlPoints } from './chordLink';
 
-const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles } = _ModuleSupport;
+const { SeriesNodePickMode, createDatumId, expandLabelBoxExtent, getShapeStyle, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 type ChordPartStyle = Required<NormalisedChordSeriesNodeStyle> &
     Pick<Required<NormalisedChordSeriesLinkStyle>, 'tension'>;
@@ -100,6 +102,13 @@ interface ChordNodeDataContext extends FlowProportionSeriesContext<
 > {}
 
 const nodeMidAngle = (node: ChordNodeDatum) => node.startAngle + angleBetween(node.startAngle, node.endAngle) / 2;
+/** The lines a label collides by, drawn from its anchor outward or inward; a boxed label has none. */
+function chordLabelLines(style: Parameters<typeof labelHasBox>[0] & FontOptions, readsOutward: boolean) {
+    if (labelHasBox(style)) return undefined;
+    const layout: LabelLineLayout = { font: style, align: readsOutward ? 'left' : 'right' };
+    return layout;
+}
+
 export class ChordSeries extends FlowProportionSeries<
     ChordNodeDatum,
     ChordLinkDatum,
@@ -149,7 +158,7 @@ export class ChordSeries extends FlowProportionSeries<
         datumIndex: number | undefined,
         fromNodeDatumIndex: FlowNodeDatumIndex,
         isHighlight: boolean,
-        stylerParams?: (style: ChordPartStyle) => object
+        stylerParams?: (style: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => object
     ) {
         const { fills, strokes, fillGradientDefaults, fillPatternDefaults, fillImageDefaults } = this.options;
         const partOptions = this.options[part];
@@ -173,7 +182,7 @@ export class ChordSeries extends FlowProportionSeries<
             const item = view.itemOverrides(
                 itemStyler,
                 createDatumId(datumIndex, part, isHighlight ? 'highlight' : 'node'),
-                () => stylerParams(style)
+                () => stylerParams(style, highlightState)
             );
             if (item != null) {
                 style = getShapeStyle(
@@ -415,14 +424,24 @@ export class ChordSeries extends FlowProportionSeries<
     override getLabelData(): PointLabelDatum[] {
         if (!this.isLabelEnabled()) return [];
         const { label } = this.options;
-        const padding = expandLabelBoxExtent(label);
+        const params = this.makeLabelFormatterParams();
+        const sharedPadding = expandLabelBoxExtent(label);
+        const outwardLines = chordLabelLines(label, true);
+        const inwardLines = chordLabelLines(label, false);
         const data: ChordPlacedLabelDatum[] = [];
         for (const target of this.contextNodeData?.labelData ?? []) {
             const { text, centerX, centerY, radius, angle } = target;
-            const measured = measureLabelText(text, label);
+            params.size = target.size;
+            const style = getLabelStyles(this, undefined, params, label, false, undefined);
+            if (!style.enabled) continue;
+            const shared = style === label;
+            const padding = shared ? sharedPadding : expandLabelBoxExtent(style);
+            const measured = measureLabelText(text, style);
             const width = measured.width + padding.left + padding.right;
             const height = measured.height + padding.top + padding.bottom;
             const readsOutward = Math.cos(angle) >= 0;
+            const sharedLines = readsOutward ? outwardLines : inwardLines;
+            const lineLayout = shared ? sharedLines : chordLabelLines(style, readsOutward);
             const rotation = readsOutward ? angle : angle - Math.PI;
             // Box centre from the anchor, along and across the text as it reads.
             const along = readsOutward ? width / 2 - padding.left : padding.right - width / 2;
@@ -449,6 +468,7 @@ export class ChordSeries extends FlowProportionSeries<
                 alwaysShow: false,
                 avoid: NODE_LABEL_COLLISIONS,
                 positionedCandidates: [{ box, unbounded: true, rotation: rotationDeg, orientedCollision: true }],
+                lineLayout,
                 target,
             });
         }
@@ -476,13 +496,7 @@ export class ChordSeries extends FlowProportionSeries<
     protected updateLabelNodes(opts: {
         labelSelection: Selection<ChordNodeLabelDatum, TransformableText<ChordNodeLabelDatum>>;
     }) {
-        const params: AgChordSeriesLabelFormatterParams = {
-            toKey: this.options.toKey,
-            fromKey: this.options.fromKey,
-            sizeKey: this.options.sizeKey,
-            size: Number.NaN,
-        } satisfies RequireOptional<AgChordSeriesLabelFormatterParams>;
-
+        const params = this.makeLabelFormatterParams();
         const activeHighlightDatum = this.getHighlightedDatum();
         opts.labelSelection.each((label, labelNodeDatum) => {
             const { size, text, centerX, centerY, radius, angle, datumIndex, nodeDatum, hidden } = labelNodeDatum;
@@ -529,6 +543,16 @@ export class ChordSeries extends FlowProportionSeries<
             label.fillOpacity = opacity;
             label.setBoxing(style);
         });
+    }
+
+    private makeLabelFormatterParams(): AgChordSeriesLabelFormatterParams {
+        const { toKey, fromKey, sizeKey } = this.options;
+        return {
+            toKey,
+            fromKey,
+            sizeKey,
+            size: Number.NaN,
+        } satisfies RequireOptional<AgChordSeriesLabelFormatterParams>;
     }
 
     protected updateNodeSelection(opts: {
@@ -656,18 +680,14 @@ export class ChordSeries extends FlowProportionSeries<
         const stylerParams =
             options.link.itemStyler == null
                 ? undefined
-                : (partStyle: ChordPartStyle) => {
-                      const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-                      const castState = this.getHighlightState(activeHighlight, isHighlight, fromNodeDatumIndex);
-                      return {
-                          seriesId,
-                          datum,
-                          shadow: this.getStylerShadow(options.link.shadow, castState),
-                          glow: this.getStylerGlow(options.link.glow, castState),
-                          highlightState: _ModuleSupport.toHighlightString(castState),
-                          ...partStyle,
-                      };
-                  };
+                : (partStyle: ChordPartStyle, highlightState: _ModuleSupport.HighlightState) => ({
+                      seriesId,
+                      datum,
+                      shadow: this.getStylerShadow(options.link.shadow, highlightState),
+                      glow: this.getStylerGlow(options.link.glow, highlightState),
+                      highlightState: _ModuleSupport.toHighlightString(highlightState),
+                      ...partStyle,
+                  });
         const style = this.partStyle('link', datumIndex, fromNodeDatumIndex, isHighlight, stylerParams);
         return style as Omit<ChordPartStyle, 'cornerRadius'> & { opacity: number } & AgItemShadowStyle;
     }

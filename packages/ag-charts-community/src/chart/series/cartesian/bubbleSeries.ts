@@ -46,6 +46,7 @@ import {
     formatValue,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelLineAlign,
     labelMarkers,
     lineHeightAtSize,
     markerLabelRect,
@@ -90,6 +91,7 @@ import { createDatumId, processedDataIsAnimatable, valueProperty } from '../../d
 import {
     expandPlacementLabelBoxExtent,
     placedLabelTextOffset,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
 } from '../../label';
@@ -332,6 +334,7 @@ interface BubbleSeriesNodeDatumContext extends CartesianMarkerLikeContext<Bubble
     readonly labelInsidePadding: number | undefined;
     readonly labelTextDomain: any[];
     readonly labelPadding: { left: number; right: number; top: number; bottom: number };
+    readonly labelBoxed: boolean;
     readonly labelTextMeasurer: { measureLines: (text: string) => { width: number; height: number } };
     readonly labelFit: LabelFit | undefined;
     /**
@@ -843,6 +846,7 @@ export abstract class BubbleScatterSeries<
             labelInsidePadding: !insideOnly && insideRect ? itemPadding : undefined,
             labelTextDomain: [],
             labelPadding,
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelFit,
             labelInsideMarkerFit:
@@ -1249,7 +1253,10 @@ export abstract class BubbleScatterSeries<
 
     override getLabelDefaults() {
         const { label } = this.options;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        if (label.itemStyler == null && placementLabelHasBox(label)) return defaults;
+        return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 
     override getLabelCandidateStyler(): CandidateStyleResolver | undefined {

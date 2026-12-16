@@ -1,9 +1,4 @@
-import {
-    type AgFunnelSeriesLabelPlacement,
-    type AgFunnelSeriesStyle,
-    type AgItemShadowStyle,
-    _ModuleSupport,
-} from 'ag-charts-community';
+import { type AgFunnelSeriesLabelPlacement, type AgFunnelSeriesStyle, _ModuleSupport } from 'ag-charts-community';
 import type {
     DynamicContext,
     NormalisedFunnelSeriesOwnOptions,
@@ -19,7 +14,6 @@ import {
     type FunnelAnimationData,
     type FunnelNodeDatum,
     type FunnelStyledItem,
-    type NormalisedFunnelSeriesStyle,
 } from './baseFunnelSeries';
 import {
     FUNNEL_TO_BAR_PLACEMENT,
@@ -29,18 +23,10 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from './funnelLabelPlacement';
-import { STAGE_STYLE_KEYS, type StageColours, stageColoursOf } from './funnelUtil';
+import { type StageStyle, StageStyleView } from './funnelUtil';
 
-const {
-    resetBarSelectionsFn,
-    prepareBarAnimationFunctions,
-    midpointStartingBarPosition,
-    createDatumId,
-    pickPlacementStyle,
-    motion,
-} = _ModuleSupport;
-
-type FunnelStageStyle = Required<NormalisedFunnelSeriesStyle> & { opacity: number } & AgItemShadowStyle;
+const { resetBarSelectionsFn, prepareBarAnimationFunctions, midpointStartingBarPosition, pickPlacementStyle, motion } =
+    _ModuleSupport;
 
 /**
  * Consolidated type interface for FunnelSeries.
@@ -132,44 +118,22 @@ export class FunnelSeries extends BaseFunnelSeries<FunnelSeriesTypes> {
     protected getItemStyle(
         { datum, datumIndex }: Pick<FunnelNodeDatum, 'datum' | 'datumIndex'>,
         isHighlight: boolean
-    ): FunnelStageStyle {
-        const { styleView, id: seriesId, options } = this;
-        const { stageKey, valueKey, itemStyler, fills, strokes } = options;
-
-        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
-        const selectionState = this.getDataSelectionState(datumIndex);
-        const candidateState = this.getDataCandidacyState(datumIndex);
-        const stageColours = stageColoursOf(this.stageColours, fills, strokes, datumIndex);
-        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null) return styleView.itemStyle(states, stageColours);
-        return styleView.styledItem(
-            itemStyler,
-            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-            (layered) => ({
-                seriesId,
-                datum,
-                shadow: this.getStylerShadow(options.shadow, highlightState),
-                glow: this.getStylerGlow(options.glow, highlightState),
-                highlightState: _ModuleSupport.toHighlightString(highlightState),
-                stageKey,
-                valueKey,
-                ...layered,
-            }),
-            states,
-            stageColours
-        );
+    ): StageStyle {
+        const { id: seriesId, options } = this;
+        const { stageKey, valueKey } = options;
+        return this.stageStyles.itemStyle(datumIndex, isHighlight, (highlightState, style) => ({
+            seriesId,
+            datum,
+            shadow: this.getStylerShadow(options.shadow, highlightState),
+            glow: this.getStylerGlow(options.glow, highlightState),
+            highlightState: _ModuleSupport.toHighlightString(highlightState),
+            stageKey,
+            valueKey,
+            ...style,
+        }));
     }
 
-    private readonly styleView = this.createStyleView();
-    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
-
-    private createStyleView() {
-        return this.createSeriesStyleView<FunnelStageStyle>({
-            styleKeys: STAGE_STYLE_KEYS,
-            styleDefaults: { opacity: 1 },
-        });
-    }
+    private readonly stageStyles = new StageStyleView(this);
 
     protected override updateDatumNodes({
         datumSelection,

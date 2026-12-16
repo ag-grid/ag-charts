@@ -1060,11 +1060,11 @@ export abstract class Series<
     }
 
     /** The shared states a style view styles an item in. */
-    public itemStates(
-        highlightState: number,
+    public itemStates<TState extends number = HighlightState>(
+        highlightState: TState,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): ItemStates {
+    ): ItemStates<TState> {
         return itemStates(highlightState, selectionState, candidateState);
     }
 
@@ -1075,7 +1075,7 @@ export abstract class Series<
     public lookUpItemStates(
         datumIndex: DatumIndex | undefined,
         isHighlight: boolean,
-        highlightState?: number,
+        highlightState?: HighlightState,
         selectionState?: SelectionState,
         candidateState?: SelectionState
     ): ItemStates {
@@ -2047,10 +2047,10 @@ export abstract class Series<
     }
 
     /** A view of the styles of this series, or of the part of its options at `spec.path`. */
-    createSeriesStyleView<TStyle extends PlainObject>(
-        spec: SeriesStyleViewSpec<StyleViewSource<TStyle>>
-    ): StyleView<TStyle> {
-        return this.ctx.optionsGraphService.styleView(this.styleViewSource<StyleViewSource<TStyle>>(spec));
+    createSeriesStyleView<TStyle extends PlainObject, TState extends number = HighlightState>(
+        spec: SeriesStyleViewSpec<StyleViewSource<TStyle, TState>>
+    ): StyleView<TStyle, TState> {
+        return this.ctx.optionsGraphService.styleView(this.styleViewSource<StyleViewSource<TStyle, TState>>(spec));
     }
 
     /** A {@link createSeriesStyleView} of a marker style. */
@@ -2700,9 +2700,24 @@ export abstract class Series<
             isHighlight,
             datumIndex
         );
-        const selectionState = this.getDataSelectionState(datumIndex);
-        const candidateState = this.getDataCandidacyState(datumIndex);
-        const states = itemStates(highlightState, selectionState, candidateState);
+        const states = itemStates(
+            highlightState,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
+        return this.styleMarkerItem(view, marker, datum, params, states, datumStyle);
+    }
+
+    /** The {@link markerItemStyle} of a marker item in the given states, which a render pass already has. */
+    protected styleMarkerItem(
+        view: StyleView<MarkerLayerStyle>,
+        marker: Pick<NormalisedSeriesMarkerOptions<unknown>, 'itemStyler' | 'shadow' | 'glow'>,
+        datum: unknown,
+        params: object,
+        states: ItemStates,
+        datumStyle?: PlainObject
+    ): MarkerLayerStyle {
+        const { highlightState, selectionState, candidateState } = states;
         const layered = view.itemLayered(states, datumStyle);
         const { itemStyler } = marker;
         if (itemStyler == null) return view.finish(layered);

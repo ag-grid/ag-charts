@@ -21,6 +21,7 @@ import {
     type PointLabelDatum,
     PointerEvents,
     Selection,
+    type SeriesLabelDefaults,
     type SizedPoint,
     StateMachine,
     Text,
@@ -49,6 +50,7 @@ import type {
     BBox,
     InsideMarkerFit,
     InsideMarkerPolicyScratch,
+    LabelLineLayout,
     LabelMarkers,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
@@ -83,6 +85,7 @@ const {
     Marker,
     getLabelStyles,
     expandLabelBoxExtent,
+    labelHasBox,
 } = _ModuleSupport;
 
 type MapMarkerStyle = Required<NormalisedMapMarkerSeriesStyle> & { opacity: number };
@@ -180,6 +183,9 @@ export class MapMarkerSeries
         const hasLatLon = latitudeKey != null && longitudeKey != null;
         return super.hasData && (this.topology != null || hasLatLon);
     }
+
+    // The lines of an unboxed label in its resolved style; a boxed one collides by its box.
+    private labelLineLayout: LabelLineLayout | undefined;
 
     private readonly colorScale = new ColorScale();
     private readonly sizeScale = new LinearScale();
@@ -460,6 +466,7 @@ export class MapMarkerSeries
                     policy,
                     font: labelStyle,
                     boxPadding: box,
+                    boxed: labelHasBox(labelStyle),
                     fitOverflow,
                     insideMarker: insideMarkerFit,
                     boundByRegion: false,
@@ -715,6 +722,7 @@ export class MapMarkerSeries
             false,
             undefined
         );
+        this.labelLineLayout = labelHasBox(labelStyle) ? undefined : { font: labelStyle, align: 'center' };
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
         this.resolveLabelInsideMarkerFit(labelStyle);
@@ -1180,9 +1188,11 @@ export class MapMarkerSeries
         );
     }
 
-    override getLabelDefaults() {
+    override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const lineLayout = this.labelLineLayout;
+        return lineLayout == null ? defaults : { ...defaults, lineLayout };
     }
 
     override pickNodeClosestDatum(p: Point): _ModuleSupport.SeriesNodePickMatch | undefined {
