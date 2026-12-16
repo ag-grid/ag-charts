@@ -1,11 +1,11 @@
 import { expect } from 'vitest';
 
-import { ModuleRegistry, resetIds } from 'ag-charts-core';
+import { ModuleRegistry, dateToNumber, resetIds } from 'ag-charts-core';
 import type { AgChartInstance, AgChartOptions, AgChartTheme } from 'ag-charts-types';
 
 import { differingBytes } from '../expectSamePixels';
 import { canvasImage } from '../glowRender';
-import { expectSceneSamplesMatch, waitForChartStability } from '../utils';
+import { expectNonBlank, expectSceneSamplesMatch, waitForChartStability } from '../utils';
 import {
     type ConformanceTheme,
     type FreshCaseContext,
@@ -15,9 +15,10 @@ import {
 import { mapDatasets } from './conformanceData';
 import type { SeriesConformanceFixture, SeriesConformanceFixtureOptions } from './seriesConformanceFixture';
 
-function drawsMoreThanOneColour(rgba: Uint8ClampedArray) {
-    const pixels = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.byteLength / 4);
-    return pixels.some((pixel) => pixel !== pixels[0]);
+function paintsDifferently(a: AgChartInstance<any>, b: AgChartInstance<any>) {
+    const [imageA, imageB] = [canvasImage(a), canvasImage(b)];
+    expect(imageA.data.length, 'the two canvases are the same size').toBe(imageB.data.length);
+    return differingBytes(imageA, imageB) > 0;
 }
 
 /** An updated chart looks and behaves as a chart created with the options it was updated to. */
@@ -33,11 +34,8 @@ async function expectSameAsFresh(
     const fresh = await create(options, { theme });
 
     expectSceneSamplesMatch(sceneSampler(updated)(), sceneSampler(fresh)());
-    const expected = canvasImage(fresh);
-    expect(drawsMoreThanOneColour(expected.data), 'the fresh chart drew nothing').toBe(true);
-    expect(differingBytes(canvasImage(updated), expected) > 0, 'the updated chart paints differently').toBe(
-        paintOrderDiffers
-    );
+    expectNonBlank(canvasImage(fresh));
+    expect(paintsDifferently(updated, fresh), 'the updated chart paints differently').toBe(paintOrderDiffers);
     expect(updated.getState()).toEqual(fresh.getState());
     return fresh;
 }
@@ -113,8 +111,6 @@ const C10_SERIES_TYPE_CHANGED: FreshConformanceCase<string> = {
     },
 };
 
-const toComparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
-
 const xKeyOf = (options: SeriesConformanceFixtureOptions) =>
     ((options as AgChartOptions).series?.[0] as { xKey?: string } | undefined)?.xKey;
 
@@ -122,12 +118,17 @@ const xKeyOf = (options: SeriesConformanceFixtureOptions) =>
 function lowestXDatums(options: SeriesConformanceFixtureOptions, fraction: number) {
     const xKey = xKeyOf(options);
     return mapDatasets(options, (data) => {
-        const values = data.map((datum) => toComparable(xKey == null ? undefined : datum[xKey]));
-        if (!values.every((value): value is number => typeof value === 'number')) {
-            return data.slice(0, Math.ceil(data.length * fraction));
+        const values = data.map((datum) => dateToNumber(xKey == null ? undefined : datum[xKey]));
+        let kept;
+        if (values.every((value): value is number => typeof value === 'number')) {
+            const cut = values.toSorted((a, b) => a - b)[Math.floor(values.length * fraction)];
+            kept = data.filter((_, index) => values[index] < cut);
+        } else {
+            kept = data.slice(0, Math.ceil(data.length * fraction));
         }
-        const cut = values.toSorted((a, b) => a - b)[Math.floor(values.length * fraction)];
-        return data.filter((_, index) => values[index] < cut);
+        expect(kept.length, 'the data outside the window is a proper part of the data').toBeGreaterThan(0);
+        expect(kept.length, 'the data outside the window is a proper part of the data').toBeLessThan(data.length);
+        return kept;
     });
 }
 
@@ -231,9 +232,7 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap>
 
         // Pixels, not the scene sample, which records some paths (map lines) without their extent.
         const unzoomed = await create(withZoom(data(fixture)));
-        expect(differingBytes(canvasImage(fresh), canvasImage(unzoomed)) > 0, 'the zoom changes the drawing').toBe(
-            staysZoomed
-        );
+        expect(paintsDifferently(fresh, unzoomed), 'the zoom changes the drawing').toBe(staysZoomed);
     },
 };
 
