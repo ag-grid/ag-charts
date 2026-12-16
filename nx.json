@@ -300,6 +300,6 @@
   },
   "defaultProject": "all",
   "defaultBase": "latest",
-  "cacheDirectory": ".nx/cache",
+  "maxCacheSize": "10GB",
   "analytics": false
 }

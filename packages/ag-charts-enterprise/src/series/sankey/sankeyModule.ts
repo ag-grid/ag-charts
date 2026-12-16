@@ -51,7 +51,7 @@ export const SankeySeriesModule: SeriesModuleDefinition<AgSankeySeriesOptions> =
                         unhighlightedItem: { opacity: 0.3 },
                     },
                     ITEM_GLOW_BUCKETS,
-                    { glow: ['/series/$index/node/glow', '/series/$index/link/glow'], glowOnHover: false }
+                    { glow: ['/series/$index/node/glow', '/series/$index/link/glow'] }
                 ),
             },
             tooltip: SERIES_TOOLTIP_THEME,

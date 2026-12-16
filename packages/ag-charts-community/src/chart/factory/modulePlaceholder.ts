@@ -12,6 +12,7 @@ export interface ModulePlaceholder {
     /** The chart types a plugin applies to; absent when it applies everywhere. */
     chartTypes?: readonly ChartType[];
     enterprise?: boolean;
+    undocumented?: boolean;
     optionsKey?: string;
     axisTypes?: readonly string[];
     seriesTypes?: readonly string[];

@@ -15,8 +15,11 @@ const isAgThemeOrUndefined = (theme) => {
     return theme == null || (typeof theme === 'string' && theme.startsWith('ag-'));
 };
 
+const getFinancialTheme = (theme) => (theme.startsWith('ag-opal-financial') ? 'ag-opal-financial' : 'ag-financial');
+
 const getDarkmodeTheme = (theme = 'ag-default', preset) => {
-    const baseTheme = preset === 'price-volume' || preset === 'volume-profile' ? 'ag-financial' : theme.replace(/-dark$/, '');
+    const isFinancialPreset = preset === 'price-volume' || preset === 'volume-profile';
+    const baseTheme = isFinancialPreset ? getFinancialTheme(theme) : theme.replace(/-dark$/, '');
     return darkmode ? baseTheme + '-dark' : baseTheme;
 };
 

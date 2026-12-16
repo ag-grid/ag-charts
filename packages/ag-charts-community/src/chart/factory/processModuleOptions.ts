@@ -172,7 +172,7 @@ function sanitizeThemeModulesUncached(theme: ChartTheme, moduleRegistry: ModuleS
     });
 }
 
-export interface MissingModule {
+interface MissingModule {
     module: ModulePlaceholder;
     /** Public names of the supplied options that asked for the module, for the UMD feature warning. */
     features: string[];

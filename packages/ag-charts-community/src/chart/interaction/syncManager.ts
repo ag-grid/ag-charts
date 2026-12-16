@@ -29,7 +29,7 @@ export type SyncDerivedDomain = {
 };
 
 /** The parts of a chart's context its sync-group siblings may reach. */
-export type SyncMemberContext = Pick<
+type SyncMemberContext = Pick<
     ChartRegistry,
     'chartService' | 'chartState' | 'eventsHub' | 'highlightManager' | 'tooltipManager'
 >;

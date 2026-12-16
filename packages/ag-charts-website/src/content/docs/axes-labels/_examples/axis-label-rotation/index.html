@@ -1,20 +1,46 @@
 <div class="example-controls">
     <div class="controls-row">
-        Rotation:
-        <button onclick="disableRotation()">No rotation</button>
-        <button onclick="fixedRotation()">Fixed rotation</button>
-        <button onclick="autoRotation()">Auto rotation</button>
+        <span class="gap-right">Rotation:</span>
+        <div class="button-group gap-right" role="group" aria-label="Rotation">
+            <input
+                type="radio"
+                id="rotation-fallback"
+                name="rotation"
+                value="fallback"
+                checked
+                onchange="setRotation(event)"
+            />
+            <label for="rotation-fallback">[0, 335]</label>
+            <input type="radio" id="rotation-none" name="rotation" value="0" onchange="setRotation(event)" />
+            <label for="rotation-none">0</label>
+            <input type="radio" id="rotation-fixed" name="rotation" value="45" onchange="setRotation(event)" />
+            <label for="rotation-fixed">45</label>
+            <input type="radio" id="rotation-vertical" name="rotation" value="90" onchange="setRotation(event)" />
+            <label for="rotation-vertical">90</label>
+        </div>
+        <span class="gap-right">Labels:</span>
+        <div class="button-group gap-right" role="group" aria-label="Labels">
+            <input type="radio" id="labels-short" name="labels" value="year" checked onchange="setLabels(event)" />
+            <label for="labels-short">Short</label>
+            <input type="radio" id="labels-long" name="labels" value="country" onchange="setLabels(event)" />
+            <label for="labels-long">Long</label>
+        </div>
     </div>
     <div class="controls-row">
-        Values:
-        <button onclick="shortLabels()">Short labels</button>
-        <button onclick="longLabels()">Long labels</button>
-    </div>
-    <div class="controls-row">
-        Always Show:
-        <button onclick="alwaysShow()">true</button>
-        <button onclick="defaultCollision()">false (default)</button>
-        <button class="push-right" onclick="reset()">Reset</button>
+        <span class="gap-right">Always Show:</span>
+        <div class="button-group" role="group" aria-label="Always Show">
+            <input
+                type="radio"
+                id="always-show-false"
+                name="alwaysShow"
+                value="false"
+                checked
+                onchange="setAlwaysShow(event)"
+            />
+            <label for="always-show-false">false</label>
+            <input type="radio" id="always-show-true" name="alwaysShow" value="true" onchange="setAlwaysShow(event)" />
+            <label for="always-show-true">true</label>
+        </div>
     </div>
 </div>
 <div class="resizable-container">

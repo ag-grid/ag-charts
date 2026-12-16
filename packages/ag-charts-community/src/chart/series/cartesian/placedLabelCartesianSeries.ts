@@ -2,6 +2,7 @@ import type {
     BoxBounds,
     CandidateStyleResolver,
     InsideMarkerFit,
+    LabelMarkers,
     LabelMeasureContext,
     MeasuredLabel,
     NormalisedPlacedSeriesLabelOptions,
@@ -12,6 +13,7 @@ import type {
     PointLabelDatum,
     RestingItemStyle,
     SeriesLabelDefaults,
+    SizedPoint,
     Text,
     Writeable,
 } from 'ag-charts-core';
@@ -21,6 +23,8 @@ import {
     drawnStrokeWidth,
     insideMarkerPolicy,
     itemLabelClearance,
+    labelLineAlign,
+    labelMarkers,
     lineHeightAtSize,
     markerShapeAnalysis,
     measurePlacedLabel,
@@ -34,6 +38,7 @@ import type { AgMarkerShape } from 'ag-charts-types';
 import {
     expandPlacementLabelBoxExtent,
     placedLabelTextOffset,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
     styledLabelTextOffset,
 } from '../../label';
@@ -77,11 +82,12 @@ export interface PlacedLabelContext extends LabelMeasureContext {
 }
 
 /** A marker-anchored placed label's series-constant geometry, plus whether it is drawn at all. */
-export type MarkerLabelContext = PlacedLabelContext & { readonly labelsEnabled: boolean };
+type MarkerLabelContext = PlacedLabelContext & { readonly labelsEnabled: boolean };
 
 const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelsEnabled: false,
     labelPadding: { top: 0, right: 0, bottom: 0, left: 0 },
+    labelBoxed: false,
     labelTextMeasurer: { measureLines: () => ({ width: 0, height: 0 }) },
     labelFit: undefined,
     labelFitOverflow: undefined,
@@ -101,7 +107,10 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
  */
 export interface PlacedLabelSeriesTypes extends CartesianSeriesTypes {
     readonly labelParams: object;
-    readonly datum: CartesianSeriesNodeDatum & { readonly style?: NormalisedSeriesMarkerStyle };
+    readonly datum: CartesianSeriesNodeDatum & {
+        readonly point: Readonly<SizedPoint>;
+        readonly style?: NormalisedSeriesMarkerStyle;
+    };
     readonly label: SeriesNodeDatum &
         PointLabelDatum &
         MutablePlacedLabelFields & {
@@ -190,6 +199,7 @@ export abstract class PlacedLabelCartesianSeries<
         return {
             labelsEnabled: true,
             labelPadding,
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelFit: insideMarkerFit
                 ? insideMarkerPolicy(insideMarkerFit, markerShapeAnalysis(shape), markerSize)
@@ -229,6 +239,24 @@ export abstract class PlacedLabelCartesianSeries<
         return this.contextNodeData?.labelData ?? [];
     }
 
+    protected override hasLabelMarkers(): boolean {
+        return this.labelMarker.enabled;
+    }
+
+    getLabelMarkers(): LabelMarkers<DatumOf<TTypes>> | undefined {
+        const { enabled, shape, stroke, strokeWidth, itemStyler } = this.labelMarker;
+        const datums = this.contextNodeData?.nodeData;
+        if (!enabled || this.isLabelEnabled() || datums == null) return;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        const { restingStyles } = this;
+        return labelMarkers(
+            datums,
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
+    }
+
     protected override stampLabelMarkers(): void {
         const { enabled, itemStyler, shape } = this.labelMarker;
         if (!enabled || !this.restingStyles.enabled) return;
@@ -240,7 +268,11 @@ export abstract class PlacedLabelCartesianSeries<
 
     override getLabelDefaults(): SeriesLabelDefaults | undefined {
         const label = this.labelProperty;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        if (label.itemStyler == null && placementLabelHasBox(label)) return defaults;
+        // Drawn with the default `start` alignment from the box's leading edge.
+        return { ...defaults, lineLayout: { font: label, align: labelLineAlign('start', this.ctx.scene.isRtl) } };
     }
 
     override getLabelCandidateStyler(): CandidateStyleResolver | undefined {

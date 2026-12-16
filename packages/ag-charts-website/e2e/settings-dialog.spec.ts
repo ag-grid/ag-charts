@@ -31,6 +31,7 @@ test.describe('settings dialog', () => {
             page.getByRole('tabpanel', { name: 'Line' }).getByRole('button', { name: 'Line Color' })
         ).toBeVisible();
         await expect(page.getByRole('combobox', { name: 'Line Weight' })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Line Weight' })).not.toHaveAttribute('title');
         await expect(page.getByRole('radiogroup', { name: 'Dash' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Solid' })).toHaveAttribute('aria-checked', 'true');
         await expect(page.getByRole('radio', { name: 'Long-dashed' })).toHaveAttribute('aria-checked', 'false');
@@ -147,7 +148,27 @@ test.describe('settings dialog', () => {
         await expect(page.getByRole('tablist', { name: 'Settings' })).toHaveCount(0);
     });
 
-    test('coordinates: a price steps by the tick size from any value, and a daily date has no time', async ({
+    test('stays within a chart too short for its default position, opened and dragged', async ({ page }) => {
+        await page.setViewportSize({ width: 800, height: 300 });
+        await openTrendLineSettings(page, url);
+        const chart = (await page.locator(SELECTORS.wrapper).boundingBox())!;
+        const dialog = page.getByRole('dialog', { name: 'Annotation Settings' });
+
+        await expect.poll(async () => (await dialog.boundingBox())!.y).toBeGreaterThanOrEqual(chart.y);
+        const opened = (await dialog.boundingBox())!;
+        expect(opened.y + opened.height).toBeLessThanOrEqual(chart.y + chart.height);
+        expect(opened.x + opened.width).toBeLessThanOrEqual(chart.x + chart.width);
+
+        const handle = (await dialog.locator('.ag-charts-dialog__drag-handle').boundingBox())!;
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(0, 0, { steps: 5 });
+        await page.mouse.up();
+
+        await expect.poll(async () => (await dialog.boundingBox())!).toMatchObject({ x: chart.x, y: chart.y });
+    });
+
+    test('coordinates: tick-size steps, daily dates, matching input heights and the clipped-value tooltip', async ({
         page,
     }) => {
         await openTrendLineSettings(page, toExamplePageUrl('financial-charts-e2e', 'tick-size', 'vanilla').url);
@@ -174,7 +195,25 @@ test.describe('settings dialog', () => {
         await expect(price).toHaveValue('202.8');
         await expect(panel.locator('input:invalid')).toHaveCount(0);
 
+        // The date and the number input are the same height, so a row of them lines up.
+        const [dateBox, priceBox] = [await date.boundingBox(), await price.boundingBox()];
+        expect(dateBox!.height).toBe(priceBox!.height);
+
         await expect(panel).toHaveScreenshot('coordinates-tick-size.png');
+
+        // Only a clipped number has a tooltip, the whole value: fifteen digits clearly overflow the input.
+        const long = '123456789012345';
+        await expect(date).not.toHaveAttribute('title');
+        await expect(price).not.toHaveAttribute('title');
+        await price.fill(long);
+        await price.hover();
+        await expect(price).toHaveAttribute('title', long);
+        await page.mouse.move(0, 0);
+        await expect(price).not.toHaveAttribute('title');
+        await price.hover();
+        await expect(price).toHaveAttribute('title', long);
+        await price.fill('1');
+        await expect(price).not.toHaveAttribute('title');
     });
 
     test.describe('right-to-left', () => {

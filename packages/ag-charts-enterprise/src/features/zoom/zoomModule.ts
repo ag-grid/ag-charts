@@ -99,7 +99,7 @@ export const ZoomModule: PluginModuleDefinition<AgZoomOptions, _ModuleSupport.Ch
         },
         onDataChange: {
             strategy: 'preserveDomain',
-            stickToEnd: false, // TODO(olegat): change default to 'true'
+            stickToEnd: false,
         },
         anchorPointX: 'end',
         anchorPointY: 'middle',

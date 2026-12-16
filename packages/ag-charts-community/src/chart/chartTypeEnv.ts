@@ -29,12 +29,12 @@ export type SeriesHost = CoreSeriesHost<UnknownSeries>;
 export type AxesHost = CoreAxesHost<ChartAxes>;
 export type SeriesAxesHost = SeriesHost & AxesHost;
 
-export interface MiniChartHost extends SeriesAxesHost {
+interface MiniChartHost extends SeriesAxesHost {
     readonly enabled: boolean;
 }
 
 /** Installed by the `navigator` module; the cartesian chart type applies the mini chart's series and axes. */
-export interface NavigatorManager {
+interface NavigatorManager {
     miniChart?: MiniChartHost;
 }
 

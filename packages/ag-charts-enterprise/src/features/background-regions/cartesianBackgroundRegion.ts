@@ -5,8 +5,10 @@ import {
     type Bounds4,
     type BoxBounds,
     type DynamicContext,
+    type FontOptions,
     Group,
     type LabelFit,
+    type LabelLineLayout,
     type NormalisedSeriesAreaBackgroundRegion,
     type NormalisedSeriesAreaBackgroundRegionRange,
     type NormalisedTextOrSegments,
@@ -15,7 +17,6 @@ import {
     RANGE_LABEL_ANCHORS,
     type RangeLabelAnchor,
     Rect,
-    type Scale,
     ScaleAlignment,
     type TextMeasurer,
     Transformable,
@@ -46,7 +47,6 @@ import {
     turnedRoom,
     unzoomedPosition,
 } from 'ag-charts-core';
-import type { AgTimeInterval, AgTimeIntervalUnit } from 'ag-charts-types';
 
 type FittedLabel = { text: string; fontSize: number | undefined; measurer: TextMeasurer; key: string };
 
@@ -131,6 +131,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         if (!this.labelGroup.visible || this.labelBounds == null) return;
 
         const { collision } = this.opts.label ?? {};
+        const seriesArea = collision?.collideWith?.seriesArea === false;
+        const room = seriesArea ? seriesRect : container;
         const keep = this.keepsLabel;
         const anchors = this.resolvedAnchors;
         const sole = anchors.length === 1;
@@ -138,6 +140,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         let firstText: NormalisedTextOrSegments | undefined;
         const { chosen } = this;
         const drawn = this.measureLabel();
+        const lineLayout = this.labelLineLayout();
         // The label is laid out at each other placement to measure it there, as its text is fitted to each one's room.
         let laidOut = chosen;
         this.candidateIndices.clear();
@@ -148,7 +151,7 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             }
             const measured = index === chosen ? drawn : this.measureLabel();
             if (measured == null) continue;
-            const { footprint, text } = measured;
+            const { footprint, text, font } = measured;
             const { width, height } = footprint;
             firstText ??= text;
             const box = { x: footprint.x - seriesRect.x, y: footprint.y - seriesRect.y, width, height };
@@ -156,8 +159,9 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             const candidate: PositionedLabelCandidate = {
                 box,
                 size: { width, height },
-                region: keep && sole ? undefined : this.labelRegion(anchors[index], seriesRect, container),
+                region: keep && sole ? undefined : this.labelRegion(anchors[index], seriesRect, room),
                 flushToRegion: false,
+                lines: lineLayout && { text, font },
             };
             this.candidateIndices.set(candidate, index);
             positionedCandidates.push(candidate);
@@ -180,15 +184,20 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
             neverDrop: keep,
             obstacleCategory: 'regionLabel',
             avoid: {
-                ...resolveLabelAvoidance({ alwaysShow: true }),
-                seriesArea: false,
-                axisLabel: false,
-                crossLineLabel: true,
-                regionLabel: true,
+                ...resolveLabelAvoidance(collision ?? { alwaysShow: true }),
+                seriesArea,
+                axisLabel: collision?.collideWith?.axisLabels === false,
             },
             threshold: collision?.threshold,
             positionedCandidates,
+            lineLayout,
         };
+    }
+
+    /** A label drawn without a border or fill collides by its lines; their footprint boxes are already turned. */
+    private labelLineLayout(): LabelLineLayout | undefined {
+        if (this.labelNode.hasBoxing()) return;
+        return { align: 'center', rotation: this.opts.label?.rotation ?? 0 };
     }
 
     applyLabelPlacement(hidden: boolean, candidate: PositionedLabelCandidate | undefined) {
@@ -221,9 +230,13 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         return { x: box.x - seriesRect.x, y: box.y - seriesRect.y, width: box.width, height: box.height };
     }
 
-    private measureLabel(): { footprint: BBox; text: NormalisedTextOrSegments } | undefined {
+    private measureLabel(): { footprint: BBox; text: NormalisedTextOrSegments; font: FontOptions } | undefined {
         const text = this.drawnText();
-        return text == null ? undefined : { footprint: Transformable.toCanvas(this.labelNode), text };
+        if (text == null) return;
+        const { labelNode } = this;
+        const { fontSize, fontStyle, fontWeight, fontFamily, lineHeight } = labelNode;
+        const font = { fontSize, fontStyle, fontWeight, fontFamily, lineHeight };
+        return { footprint: Transformable.toCanvas(labelNode), text, font };
     }
 
     private drawnText(): NormalisedTextOrSegments | undefined {
@@ -422,8 +435,8 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
         const { opts, xAxis, yAxis } = this;
         if (!xAxis || !yAxis) return;
 
-        const x = this.getAxisExtent(index, xAxis.scale, opts.xRange, 'xRange');
-        const y = this.getAxisExtent(index, yAxis.scale, opts.yRange, 'yRange');
+        const x = this.getAxisExtent(index, xAxis, opts.xRange, 'xRange');
+        const y = this.getAxisExtent(index, yAxis, opts.yRange, 'yRange');
         if (!x || !y) return;
 
         const bounds = Vec4.from(x[0], y[0], x[1], y[1]);
@@ -479,11 +492,15 @@ export class CartesianBackgroundRegion implements _ModuleSupport.BackgroundRegio
      */
     private getAxisExtent(
         index: number,
-        scale: Scale<any, number, number | AgTimeInterval | AgTimeIntervalUnit>,
+        axis: _ModuleSupport.AxisContext,
         range: NormalisedSeriesAreaBackgroundRegionRange | undefined,
         optionsKey: string
     ): [number, number] | undefined {
         const { start, end } = range ?? {};
+        const { scale } = axis;
+
+        // An axis with every series hidden has no domain to resolve a bound against, which is not a mismatch.
+        if ((start != null || end != null) && !axis.hasDefinedDomain() && !axis.hasVisibleSeries()) return;
 
         if ((start != null && !isValidScaleValue(start, scale)) || (end != null && !isValidScaleValue(end, scale))) {
             this.ctx.logger.warnOnce(

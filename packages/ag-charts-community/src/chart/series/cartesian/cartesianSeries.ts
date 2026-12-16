@@ -93,6 +93,7 @@ export const DEFAULT_CARTESIAN_DIRECTION_NAMES = {
     [ChartAxisDirection.Y]: ['yName' as const],
 };
 
+type XValue = Date | number | undefined;
 type CartesianAnimationState = 'empty' | 'ready' | 'waiting' | 'clearing' | 'disabled';
 type CartesianAnimationEvent<TTypes extends CartesianSeriesTypes> = {
     update: CartesianAnimationData<DatumOf<TTypes>, NodeOf<TTypes>, LabelOf<TTypes>, ContextOf<TTypes>>;
@@ -673,6 +674,7 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
 
             this.markQuadtreeDirty();
             this._contextNodeData = this.createNodeData();
+            if (this._contextNodeData) this.updateMarkerDrawMode();
             this.stampLabelMarkers();
             const animationValid = this.isProcessedDataAnimatable();
             if (this._contextNodeData) {
@@ -1462,9 +1464,9 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
     // We need data model updates to know if a data set is sorted & unique - and at the same time
     // it should generate the equivalent of `SMALLEST_KEY_INTERVAL`. We'll use that value here
     override minTimeInterval() {
-        let xValues: Array<Date | number | undefined> | undefined;
+        let xValues: XValue[] | undefined;
         try {
-            xValues = this.keysOrValues<Date | number | undefined>('xValue');
+            xValues = this.keysOrValues<XValue>('xValue');
         } catch {
             // No xValue key - ignore
         }
@@ -1526,6 +1528,11 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         datumSelection: Selection<DatumOf<TTypes>, NodeOf<TTypes>>;
         isHighlight: boolean;
     }): void {
+        // Override point for sub-classes.
+    }
+
+    /** Decides how markers are drawn, before {@link stampLabelMarkers} resolves their resting styles. */
+    protected updateMarkerDrawMode(): void {
         // Override point for sub-classes.
     }
 

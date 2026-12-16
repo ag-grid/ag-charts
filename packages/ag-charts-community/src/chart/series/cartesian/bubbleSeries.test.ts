@@ -772,7 +772,6 @@ describe('BubbleSeries', () => {
         beforeEach(() => {
             styler = newFreezableMock<D, C, M>(
                 (params: AgBubbleSeriesStylerParams<D, C>): AgBubbleSeriesStylerResult | undefined => {
-                    // FIXME: there's no `params.title` value
                     if (params.seriesId === 'BubbleSeries-1') {
                         return {
                             fill: {

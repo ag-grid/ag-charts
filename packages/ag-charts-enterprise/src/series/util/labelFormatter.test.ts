@@ -225,6 +225,27 @@ describe('label formatter', () => {
             }));
             expect(format?.height).toBe(24);
         });
+
+        it('fits stacked labels exactly as tall as their fractional lineHeights', () => {
+            const [label, secondary] = [20.1, 12.2];
+            const props = {
+                enabled: true,
+                fontFamily: 'Verdana',
+                fontSize: 10,
+                minimumFontSize: 10,
+                wrapping: 'never',
+                truncate: false,
+            } as const;
+            const format = formatStackedLabels(
+                'A',
+                { ...props, lineHeight: label },
+                'B',
+                { ...props, lineHeight: secondary },
+                { padding: 0 },
+                (height) => ({ width: 1000, height, meta: undefined })
+            );
+            expect(format?.height).toBeCloseTo(label + secondary);
+        });
     });
 
     describe('formatStackedLabels', () => {
@@ -314,6 +335,45 @@ describe('label formatter', () => {
                 () => ({ width: 1000, height: 1000, meta: undefined })
             );
             expect(format).toMatchSnapshot();
+        });
+
+        it('shrinks steadily as a circular bound shrinks, truncating at the floor before hiding', () => {
+            const font = { enabled: true, fontFamily: 'Verdana', wrapping: 'on-space' } as const;
+            const format = (radius: number) =>
+                formatStackedLabels(
+                    '89%',
+                    { ...font, fontSize: 56, minimumFontSize: 18, truncate: false },
+                    'Grid Performance',
+                    { ...font, fontSize: 14, minimumFontSize: 12, truncate: true },
+                    { padding: 0 },
+                    (height) => ({
+                        width: 2 * Math.sqrt(Math.max(radius ** 2 - (height / 2) ** 2, 0)),
+                        height: Math.min(height, 2 * radius),
+                        meta: undefined,
+                    })
+                );
+
+            const sizes: Array<[number, number, string] | undefined> = [];
+            for (let radius = 80; radius >= 20; radius -= 0.5) {
+                const layout = format(radius);
+                sizes.push(
+                    layout && [
+                        layout.label!.fontSize,
+                        layout.secondaryLabel!.fontSize,
+                        String(layout.secondaryLabel!.text),
+                    ]
+                );
+            }
+
+            const firstHidden = sizes.indexOf(undefined);
+            expect(firstHidden).toBeGreaterThan(0);
+            expect(sizes.slice(firstHidden).every((size) => size == null)).toBe(true);
+            const shown = sizes.slice(0, firstHidden) as Array<[number, number, string]>;
+            for (let i = 1; i < shown.length; i++) {
+                expect(shown[i][0]).toBeLessThanOrEqual(shown[i - 1][0]);
+                expect(shown[i][1]).toBeLessThanOrEqual(shown[i - 1][1]);
+            }
+            expect(shown.at(-1)).toEqual([18, 12, expect.stringMatching(/^Grid.*…$/)]);
         });
     });
 });

@@ -98,6 +98,75 @@ export function allocateCanvas(width: number, height: number): SpreadCanvas | un
 export function disposeCanvas(canvas: OffscreenCanvas) {
     canvas.width = 0;
     canvas.height = 0;
+    const copy = partCopies.get(canvas);
+    if (copy != null) {
+        partCopies.delete(canvas);
+        disposeCanvas(copy.canvas);
+    }
+}
+
+/** The canvas that each canvas has a part copied into, where a part of a canvas casts no shadow. */
+const partCopies = new WeakMap<OffscreenCanvas, SpreadCanvas>();
+
+let shadowOfPart: boolean | undefined;
+
+/** Makes {@link getShadowSource} take `casts` as whether a part of a canvas casts a shadow, or probe again if it is undefined. */
+export function overrideShadowOfPart(casts?: boolean) {
+    shadowOfPart = casts;
+}
+
+/**
+ * Whether a part of a canvas, drawn outside the canvas that it is drawn on, casts a shadow onto it. Safari clips the draw of a
+ * part to where the part lands, which clips its shadow away too.
+ */
+function castsShadowOfPart(): boolean {
+    if (shadowOfPart == null) {
+        try {
+            const OffscreenCanvasCtor = getOffscreenCanvas();
+            const source = new OffscreenCanvasCtor(8, 8);
+            source.getContext('2d')!.fillRect(0, 0, 4, 4);
+            const context = new OffscreenCanvasCtor(8, 8).getContext('2d')!;
+            context.shadowColor = '#000';
+            context.shadowBlur = 1;
+            context.shadowOffsetX = 16;
+            context.drawImage(source, 0, 0, 4, 4, -14, 2, 4, 4);
+            // The alpha at the centre of where the shadow lands.
+            shadowOfPart = context.getImageData(4, 4, 1, 1).data[3] > 0;
+        } catch {
+            shadowOfPart = true;
+        }
+    }
+    return shadowOfPart;
+}
+
+/**
+ * What to draw the part of `canvas` at (`x`, `y`) from, for it to cast a shadow: `canvas`, or where a part casts none, a copy of
+ * the part, which is drawn whole, from (0, 0).
+ */
+export function getShadowSource(
+    canvas: OffscreenCanvas,
+    x: number,
+    y: number,
+    width: number,
+    height: number
+): OffscreenCanvas {
+    const whole = x === 0 && y === 0 && width === canvas.width && height === canvas.height;
+    if (whole || castsShadowOfPart()) return canvas;
+
+    let copy = partCopies.get(canvas);
+    if (copy == null) {
+        copy = allocateCanvas(width, height);
+        if (copy == null) return canvas;
+        partCopies.set(canvas, copy);
+    } else if (copy.canvas.width === width && copy.canvas.height === height) {
+        copy.context.clearRect(0, 0, width, height);
+    } else {
+        // Resizing a canvas clears it.
+        copy.canvas.width = width;
+        copy.canvas.height = height;
+    }
+    copy.context.drawImage(canvas, x, y, width, height, 0, 0, width, height);
+    return copy.canvas;
 }
 
 export function releaseSpreadCanvas(ctx: object) {

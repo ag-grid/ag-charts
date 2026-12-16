@@ -1553,4 +1553,1737 @@ ignore:
             Local workspace package - its dependencies are scanned and triaged in its own project
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-11-29T20:42:59.245Z
+  SNYK-JS-UNDICI-23775814:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.152Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.153Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.154Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.155Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.156Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.157Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.158Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.159Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.160Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.161Z
+  SNYK-JS-UNDICI-23775807:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.162Z
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.163Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.164Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.165Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.166Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.167Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.168Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.169Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.170Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.171Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.172Z
+  SNYK-JS-DOMUTILS-23745867:
+    - '@angular/build@21.2.29 > beasties@0.4.1 > css-select@6.0.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.173Z
+    - '@angular/build@21.2.29 > beasties@0.4.1 > htmlparser2@10.1.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.174Z
+  SNYK-JS-CROSSSPAWN-23184495:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.175Z
+  SNYK-JS-UNDICI-23775839:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.176Z
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.177Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.178Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.179Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.180Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.181Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.182Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.183Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.184Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.185Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.186Z
+  SNYK-JS-TAR-23314599:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.187Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.188Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.189Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.190Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.191Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.192Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.193Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.194Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.195Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.196Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.197Z
+  SNYK-JS-TAR-23314595:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.198Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.199Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.200Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.201Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.202Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.203Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.204Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.205Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.206Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.207Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.208Z
+  SNYK-JS-TAR-23314552:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.209Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.210Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.211Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.212Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.213Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.214Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.215Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.216Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.217Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.218Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.219Z
+  SNYK-JS-UNDICI-23775828:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.220Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.221Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.222Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.223Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.224Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.225Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.226Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.227Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.228Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.229Z
+  SNYK-JS-CROSSSPAWN-23184493:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.230Z
+  SNYK-JS-TAR-23314559:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.231Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.232Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.233Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.234Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.235Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.236Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.237Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.238Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.239Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.240Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.241Z
+  SNYK-JS-TAR-23314562:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.242Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.243Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.244Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.245Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.246Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.247Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.248Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.249Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.250Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.251Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.252Z
+  SNYK-JS-TAR-23314608:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.253Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.254Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.255Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.256Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.257Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.258Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.259Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.260Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.261Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.262Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.263Z
+  SNYK-JS-UNDICI-23775829:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.264Z
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.265Z
+  SNYK-JS-UNDICI-23775810:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.266Z
+  SNYK-JS-TAR-23314544:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.267Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.268Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.269Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.270Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.271Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.272Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.273Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.274Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.275Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.276Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.277Z
+  SNYK-JS-UNDICI-23775847:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.278Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.279Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.280Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.281Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.282Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.283Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.284Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.285Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.286Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.287Z
+  SNYK-JS-TAR-23314548:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.288Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.289Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.290Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.291Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.292Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.293Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.294Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.295Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.296Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.297Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.298Z
+  SNYK-JS-TAR-23314617:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.299Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.300Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.301Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.302Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.303Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.304Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.305Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.306Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.307Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.308Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.309Z
+  SNYK-JS-TAR-23314582:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.310Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.311Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.312Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.313Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.314Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.315Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.316Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.317Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.318Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.319Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.320Z
+  SNYK-JS-UNDICI-23775833:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.321Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.322Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.323Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.324Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.325Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.326Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.327Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.328Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.329Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.330Z
+  SNYK-JS-UNDICI-23775844:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.331Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.332Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.333Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.334Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.335Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.336Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.337Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.338Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.339Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.340Z
+  SNYK-JS-TAR-23314577:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.341Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.342Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.343Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.344Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.345Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.346Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.347Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.348Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.349Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.350Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.351Z
+  SNYK-JS-TAR-23314571:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.352Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.353Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.354Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.355Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.356Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.357Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.358Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.359Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.360Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.361Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.362Z
+  SNYK-JS-TAR-23314611:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.363Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.364Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.365Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.366Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.367Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.368Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.369Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.370Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.371Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.372Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.373Z
+  SNYK-JS-TAR-23314540:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.374Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.375Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.376Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.377Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.378Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.379Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.380Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.381Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.382Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.383Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.384Z
+  SNYK-JS-TAR-23314592:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.385Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.386Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.387Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.388Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.389Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.390Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.391Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.392Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.393Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.394Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.395Z
+  SNYK-JS-TAR-23314605:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.396Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.397Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.398Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.399Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.400Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.401Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.402Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.403Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.404Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.405Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.406Z
+  SNYK-JS-UNDICI-23775821:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.407Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.408Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.409Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.410Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.411Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.412Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.413Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.414Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.415Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.416Z
+  SNYK-JS-VITE-23188818:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.417Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.418Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.419Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.420Z
+    - '@angular/build@21.2.29 > vite@7.3.7':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.421Z
+    - vite@8.3.4:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.422Z
+  SNYK-JS-TAR-23314614:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.423Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.424Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.425Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.426Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.427Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.428Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.429Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.430Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.431Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.432Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.433Z
+  SNYK-JS-UNDICI-23775819:
+    - '@angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.434Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.435Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.436Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.437Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.438Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.439Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.440Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.441Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.442Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.443Z
+  SNYK-JS-TAR-23314602:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.444Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.445Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.446Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.447Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.448Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.449Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.450Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.451Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.452Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.453Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.454Z
+  SNYK-JS-CROSSSPAWN-23184491:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.455Z
+  SNYK-JS-DOMUTILS-23745872:
+    - '@angular/build@21.2.29 > beasties@0.4.1 > css-select@6.0.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.456Z
+    - '@angular/build@21.2.29 > beasties@0.4.1 > htmlparser2@10.1.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.457Z
+  SNYK-JS-TAR-23314539:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.458Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.459Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.460Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.461Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.462Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.463Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.464Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.465Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.466Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.467Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.468Z
+  SNYK-JS-TAR-23314556:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.469Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.470Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.471Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.472Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.473Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.474Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.475Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.476Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.477Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.478Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.479Z
+  SNYK-JS-TAR-23314568:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.480Z
+    - ag-charts-enterprise@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.481Z
+    - ag-charts-react@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.482Z
+    - ag-charts-vue3@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.483Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.484Z
+    - vite@8.3.4 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.485Z
+    - '@angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.486Z
+    - '@playwright/test@1.60.0 > playwright@1.60.0 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.487Z
+    - '@angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.488Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.489Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.490Z
 patch: {}

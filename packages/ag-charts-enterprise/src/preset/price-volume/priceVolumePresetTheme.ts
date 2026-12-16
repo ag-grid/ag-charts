@@ -26,7 +26,7 @@ const handle: WithThemeParams<AgAnnotationHandleStyles> = {
 };
 
 const axisLabel: WithThemeParams<AgAnnotationAxisLabel> = {
-    color: 'white',
+    color: { $ref: 'chartBackgroundColor' },
     fill: { $ref: 'annotationColor' },
 };
 
@@ -44,7 +44,10 @@ const font: WithThemeParams<TextOptions> = {
 const background = { fill: { $ref: 'annotationColor' }, fillOpacity: 0.2 } as const;
 
 // The shading of the axes matches the annotations' backgrounds, which are denser than the default.
-const axes = { axisLabel: { color: 'white' }, axisShading: { fillOpacity: background.fillOpacity } } as const;
+const axes = {
+    axisLabel: { color: { $ref: 'chartBackgroundColor' } },
+    axisShading: { fillOpacity: background.fillOpacity },
+} as const;
 
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
@@ -125,7 +128,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     comment: {
         ...font,
         ...axes,
-        color: 'white',
+        color: { $ref: 'chartBackgroundColor' },
         fontWeight: 700,
         handle: { ...handle },
         fill: { $ref: 'annotationColor' },
@@ -188,7 +191,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
             handle: { ...handle },
             statistics: {
                 ...MEASURER_STATISTICS_THEME,
-                color: '#fff',
+                color: { $ref: 'chartBackgroundColor' },
                 fill: { $ref: 'annotationColor' },
                 strokeWidth: 0,
                 divider: { ...QUICK_MEASURER_DIVIDER_THEME },
@@ -205,7 +208,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
             },
             statistics: {
                 ...MEASURER_STATISTICS_THEME,
-                color: '#fff',
+                color: { $ref: 'chartBackgroundColor' },
                 fill: '#e35c5c',
                 strokeWidth: 0,
                 divider: { ...QUICK_MEASURER_DIVIDER_THEME },

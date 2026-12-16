@@ -4,7 +4,13 @@ import type {
     NormalisedDropShadowOptions,
     ResolvedDropShadowOptions,
 } from '../options/normalised/normalisedCommonOptions';
-import { type SpreadCanvas, allocateCanvas, disposeCanvas, releaseSpreadCanvas } from './canvas/spreadCanvas';
+import {
+    type SpreadCanvas,
+    allocateCanvas,
+    disposeCanvas,
+    getShadowSource,
+    releaseSpreadCanvas,
+} from './canvas/spreadCanvas';
 import type { MatrixFrame } from './matrix';
 import type { Node, RenderContext } from './node';
 import type { ShadowClip, ShadowFrame, ShadowRegion } from './shadowCollector';
@@ -1929,15 +1935,16 @@ function blurMask(
     } else {
         // The mask is drawn this far to the left, so that none of it is on the layer. The shadow offset brings its shadow back.
         const distance = maskWidth;
+        const source = getShadowSource(canvas, sourceX, sourceY, sourceWidth, sourceHeight);
         dest.globalAlpha = 1;
         dest.shadowColor = colour;
         dest.shadowOffsetX = (offsetX + distance) * scaleX;
         dest.shadowOffsetY = offsetY * scaleY;
         dest.shadowBlur = blur;
         dest.drawImage(
-            canvas,
-            sourceX,
-            sourceY,
+            source,
+            source === canvas ? sourceX : 0,
+            source === canvas ? sourceY : 0,
             sourceWidth,
             sourceHeight,
             -padLeft - distance + sourceX,

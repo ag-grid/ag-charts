@@ -41,6 +41,7 @@ import { __clearChartThemeCacheForTests } from '../chart/mapping/themes';
 import { BarSeriesModule } from '../chart/series/cartesian/barSeriesModule';
 import { LineSeriesModule } from '../chart/series/cartesian/lineSeriesModule';
 import * as examples from '../chart/test/examples';
+import { describeOnV8, useFastPropertiesProbe } from '../chart/test/fastProperties';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { captureUncaught } from '../chart/test/utils';
 import { ChartTheme } from '../chart/themes/chartTheme';
@@ -578,6 +579,44 @@ describe('ChartOptions', () => {
         });
     });
 
+    describe('axis ariaLabel', () => {
+        const SERIES: AgCartesianChartOptions['series'] = [{ type: 'line', xKey: 'x', yKey: 'y' }];
+
+        it('keeps an ariaLabel set on the axis', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom', ariaLabel: 'Months' } },
+            });
+
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBe('Months');
+            expect(console.warn).not.toHaveBeenCalled();
+        });
+
+        it('ignores an ariaLabel from a theme override on an axis type', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom' } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { ariaLabel: 'Months' } } } } },
+            });
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
+        });
+
+        it('ignores an ariaLabel from a theme override on an axis position', () => {
+            const options = prepareOptions<AgCartesianChartOptions>({
+                series: SERIES,
+                axes: { x: { type: 'category', position: 'bottom' } },
+                // @ts-expect-error `ariaLabel` names one axis, so themes cannot set it
+                theme: { overrides: { common: { axes: { category: { bottom: { ariaLabel: 'Months' } } } } } },
+            });
+            expect(optionAt(options, 'axes.x.ariaLabel')).toBeUndefined();
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('ariaLabel'));
+        });
+    });
+
     describe('type warnings', () => {
         it('warns when a series type is missing', () => {
             prepareOptions({
@@ -646,6 +685,18 @@ describe('ChartOptions', () => {
             expect(message).toContain('Unknown type `nmuber` at `axes.y.type`');
             expect(message).toContain("'number'");
             expect(message).toContain('ignoring.');
+        });
+
+        it('does not suggest an undocumented axis type for a misspelt theme axis key', () => {
+            prepareOptions({
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                theme: { overrides: { common: { axes: { 'inset-numbr': {} } } } } as AgChartOptions['theme'],
+            });
+
+            expect(console.warn).toHaveBeenCalledTimes(1);
+            expect((console.warn as Mock).mock.calls[0][0]).toBe(
+                'AG Charts - Unknown option `theme.overrides.common.axes.inset-numbr`, ignoring.'
+            );
         });
 
         it('warns when an enterprise axis type is not registered', () => {
@@ -1156,6 +1207,29 @@ describe('ChartOptions', () => {
         });
     });
 
+    describeOnV8('series options property layout', () => {
+        // Series read their options per datum; dictionary-mode objects turn each read into a hash lookup. This
+        // covers the options graph output only; the heatmap tests check what a series reads as `this.options`.
+        const hasFastProperties = useFastPropertiesProbe();
+
+        const barOptions = (fill: string): AgChartOptions => ({
+            data: [{ x: 'a', y: 1 }],
+            series: [{ type: 'bar', xKey: 'x', yKey: 'y', fill }],
+        });
+
+        it('keeps fast properties on created and delta-updated series options', () => {
+            const base = new ChartOptions(barOptions('red'), {} as AgChartOptions, {}, {}, {});
+            const [created] = base.processedOptions.series!;
+            expect(Object.keys(created).length).toBeGreaterThan(20);
+            expect(hasFastProperties(created)).toBe(true);
+
+            const updated = new ChartOptions(base, barOptions('blue'), {}, {}, {});
+            const [delta] = updated.processedOptions.series!;
+            expect(delta).toMatchObject({ fill: 'blue' });
+            expect(hasFastProperties(delta)).toBe(true);
+        });
+    });
+
     describe('circular opaque payloads (CRT-1143 regression)', () => {
         // A `context` may hold self-references (AG Grid's cross-filter passes a component instance), so
         // the `update()` diff walk must skip these opaque pass-throughs by name or it overflows the stack.
@@ -1210,6 +1284,28 @@ describe('ChartOptions', () => {
 
             const context: Record<string, unknown> = {};
             context.context = context;
+            let updated!: ChartOptions;
+            expect(() => {
+                updated = new ChartOptions(base, { ...lineOptions(), context } as AgChartOptions, {}, {}, {});
+            }).not.toThrow();
+            expect(updated.processedOptions.context).toBe(context);
+        });
+
+        it('survives a full update() from one self-referential plain context to another', () => {
+            const selfReferential = () => {
+                const context: Record<string, unknown> = {};
+                context.context = context;
+                return context;
+            };
+            const base = new ChartOptions(
+                { ...lineOptions(), context: selfReferential() } as AgChartOptions,
+                {} as AgChartOptions,
+                {},
+                {},
+                {}
+            );
+
+            const context = selfReferential();
             let updated!: ChartOptions;
             expect(() => {
                 updated = new ChartOptions(base, { ...lineOptions(), context } as AgChartOptions, {}, {}, {});

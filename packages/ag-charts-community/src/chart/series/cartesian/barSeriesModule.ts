@@ -20,6 +20,7 @@ import {
     type SeriesModuleDefinition,
     fillThemeTemplate,
     themeLineHeight,
+    undocumentedThemeOptions,
     withGlowThemeDefaults,
 } from 'ag-charts-core';
 import type { AgBarSeriesOptions, ExtensibleSeriesTheme } from 'ag-charts-types';
@@ -43,7 +44,7 @@ const themeTemplate: ExtensibleSeriesTheme<'bar'> = {
         strokeWidth: { $isUserOption: ['./stroke', 2, 0] },
         ...STROKE_STYLE_THEME_DEFAULTS,
         cornerRadius: 0,
-        gap: 0,
+        ...undocumentedThemeOptions({ gap: 0 }),
         label: {
             ...LABEL_BOXING_TOP_LEVEL_DEFAULTS,
             ...SERIES_LABEL_FIT_DEFAULTS,

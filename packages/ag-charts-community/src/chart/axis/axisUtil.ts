@@ -32,7 +32,7 @@ export interface TickDatum {
     fitSource?: NormalisedTextOrSegments;
     /** Font size a label shrank to towards `minimumFontSize`; unset when it keeps the label's own size. */
     fontSize?: number;
-    /** Label options with this label's `itemStyler` overrides, which it was fitted with; unset without a styler. */
+    /** Label options with this label's `itemStyler` overrides, which it was fitted and measured with; unset without a styler. */
     labelStyle?: ChartAxisLabel;
     isPrimary: boolean;
     textMetrics: Size;
@@ -60,13 +60,13 @@ export interface AxisFillDatum {
     fillOpacity: number | undefined;
 }
 
-export interface AxisAnimationContext {
+interface AxisAnimationContext {
     visible: boolean;
     min: number;
     max: number;
 }
 
-export interface AxisGroupDatum {
+interface AxisGroupDatum {
     rotation: number;
     rotationCenterX: number;
     rotationCenterY: number;
@@ -84,18 +84,15 @@ export interface AxisLabelDatum {
     range: number[];
 }
 
-export type AxisGroupTranslation = Pick<AxisGroupDatum, 'translationX' | 'translationY'>;
+type AxisGroupTranslation = Pick<AxisGroupDatum, 'translationX' | 'translationY'>;
 
 export type AxisLineDatumCoords = Pick<AxisLineDatum, 'x1' | 'x2' | 'y1' | 'y2'>;
 
-export type AxisLineOpacity = AxisLineDatumCoords & { opacity?: number };
+type AxisLineOpacity = AxisLineDatumCoords & { opacity?: number };
 
 export type AxisGroupDatumTranslation = Pick<AxisGroupDatum, 'translationX' | 'translationY'>;
 
-export type AxisLabelDatumRotation = Pick<
-    AxisLabelDatum,
-    'x' | 'y' | 'rotationCenterX' | 'rotationCenterY' | 'rotation'
->;
+type AxisLabelDatumRotation = Pick<AxisLabelDatum, 'x' | 'y' | 'rotationCenterX' | 'rotationCenterY' | 'rotation'>;
 
 export function prepareAxisAnimationContext(axis: { range: number[] }): AxisAnimationContext {
     const [requestedRangeMin, requestedRangeMax] = findMinMax(axis.range);

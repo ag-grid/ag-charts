@@ -29,7 +29,7 @@ const COUNT_KEY: Record<ValidationSeverity, { one: string; other: string }> = {
     deprecation: { one: 'overlayValidationDeprecationCountSingular', other: 'overlayValidationDeprecationCount' },
 };
 
-export interface ValidationOverlayParams {
+interface ValidationOverlayParams {
     agDocument: AgDocument;
     localeManager: LocaleManager;
     grouped: GroupedValidationIssues;

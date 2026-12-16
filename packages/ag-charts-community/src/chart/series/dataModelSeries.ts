@@ -238,8 +238,23 @@ export abstract class DataModelSeries<
             const node: TDatum | undefined = nodeData[nodeBoundaryIndex];
             return node.datumIndex === desiredDatumIndex || this.isInBucket(node, desiredDatumIndex);
         };
+        const findCurrent = (): number | undefined => {
+            let nodeIndex: number | undefined;
+            if (matchesBoundary(lower, clampedDatumIndex)) {
+                nodeIndex = lower;
+            }
+            if (matchesBoundary(upper, clampedDatumIndex)) {
+                nodeIndex = upper;
+            }
+            // The focused node may have been disabled since (e.g. a pie sector hidden from the legend).
+            if (nodeIndex !== undefined && !this.isDatumEnabled(nodeData, nodeIndex)) {
+                nodeIndex = searchForward(nodeIndex, +1) ?? searchBackward(nodeIndex, -1);
+            }
+            return nodeIndex;
+        };
         const boundaryFallbacks = (): number | undefined => {
-            if ((opts.otherIndexDelta satisfies number) !== 0 && this.isDatumMissingOrInvalid(clampedDatumIndex)) {
+            // Not when stepping along the series: that searches past gaps itself.
+            if (opts.datumIndexDelta === 0 && this.isDatumMissingOrInvalid(clampedDatumIndex)) {
                 return lower ?? upper;
             }
         };
@@ -256,16 +271,11 @@ export abstract class DataModelSeries<
                 nextNodeIndex = searchForward(upper, opts.datumIndexDelta);
             }
         } /* opts.datumIndexDelta === 0 */ else {
-            if (matchesBoundary(lower, clampedDatumIndex)) {
-                nextNodeIndex = lower;
-            }
-            if (matchesBoundary(upper, clampedDatumIndex)) {
-                nextNodeIndex = upper;
-            }
+            nextNodeIndex = findCurrent();
         }
 
-        // If the user is changing the focus to another series type that missing the current datumIndex, then fallback
-        // to either lower or upper bound:
+        // The focused series has no datum at this index (e.g. after changing or hiding series), so fall back to the
+        // nearest node:
         nextNodeIndex ??= boundaryFallbacks();
 
         if (nextNodeIndex === undefined) {

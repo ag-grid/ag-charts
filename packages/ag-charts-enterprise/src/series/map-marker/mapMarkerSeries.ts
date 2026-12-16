@@ -21,6 +21,7 @@ import {
     type PointLabelDatum,
     PointerEvents,
     Selection,
+    type SeriesLabelDefaults,
     type SizedPoint,
     StateMachine,
     Text,
@@ -36,9 +37,9 @@ import {
     insideMarkerPolicy,
     isSupportedMarkerShape,
     itemLabelClearance,
+    labelMarkers,
     markerShapeAnalysis,
     measureLabelText,
-    mergeDefaults,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
     stampRestingMarker,
@@ -49,6 +50,8 @@ import type {
     BBox,
     InsideMarkerFit,
     InsideMarkerPolicyScratch,
+    LabelLineLayout,
+    LabelMarkers,
     MarkerShapeAnalysis,
     NormalisedTextOrSegments,
     RestingItemStyles,
@@ -82,9 +85,24 @@ const {
     Marker,
     getLabelStyles,
     expandLabelBoxExtent,
+    labelHasBox,
 } = _ModuleSupport;
 
-export interface MapMarkerNodeLabelDatum extends PointLabelDatum {
+type MapMarkerStyle = Required<NormalisedMapMarkerSeriesStyle> & { opacity: number };
+
+const MAP_MARKER_STYLE_KEYS = [
+    'size',
+    'shape',
+    'fill',
+    'fillOpacity',
+    'stroke',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+] as const;
+
+interface MapMarkerNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
     readonly datumId: string | number | boolean;
 }
@@ -165,6 +183,9 @@ export class MapMarkerSeries
         const hasLatLon = latitudeKey != null && longitudeKey != null;
         return super.hasData && (this.topology != null || hasLatLon);
     }
+
+    // The lines of an unboxed label in its resolved style; a boxed one collides by its box.
+    private labelLineLayout: LabelLineLayout | undefined;
 
     private readonly colorScale = new ColorScale();
     private readonly sizeScale = new LinearScale();
@@ -445,6 +466,7 @@ export class MapMarkerSeries
                     policy,
                     font: labelStyle,
                     boxPadding: box,
+                    boxed: labelHasBox(labelStyle),
                     fitOverflow,
                     insideMarker: insideMarkerFit,
                     boundByRegion: false,
@@ -700,6 +722,7 @@ export class MapMarkerSeries
             false,
             undefined
         );
+        this.labelLineLayout = labelHasBox(labelStyle) ? undefined : { font: labelStyle, align: 'center' };
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
         this.resolveLabelInsideMarkerFit(labelStyle);
@@ -952,63 +975,48 @@ export class MapMarkerSeries
         { datumIndex, datum, colorValue, sizeValue }: Partial<MapMarkerNodeDatum>,
         isHighlight: boolean
     ): Required<NormalisedMapMarkerSeriesStyle> & AgItemShadowStyle {
-        const { options, colorScale } = this;
+        const { styleView, options, colorScale } = this;
         const { colorKey, colorScale: colorScaleProps, itemStyler } = options;
-        const { missingDataFill } = colorScaleProps;
 
-        const { size, shape, fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } =
-            options;
-        const ownStyle: Required<NormalisedMapMarkerSeriesStyle> & { opacity: number } = {
-            size,
-            shape,
-            fill,
-            fillOpacity,
-            opacity: 1,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-        };
-        const highlightStyle: Partial<NormalisedMapMarkerSeriesStyle> = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, ownStyle);
-
+        let fill: NormalisedMapMarkerSeriesStyle['fill'];
         if (colorValue != null) {
-            const fillOverride = this.isColorScaleValid()
-                ? colorScale.convert(colorValue)
-                : colorScaleProps.fills[0]?.color;
-            if (fillOverride != null) {
-                baseStyle.fill = fillOverride;
-            }
-        } else if (colorKey != null && missingDataFill != null && highlightStyle?.fill == null) {
-            baseStyle.fill = missingDataFill;
+            fill = this.isColorScaleValid() ? colorScale.convert(colorValue) : colorScaleProps.fills[0]?.color;
+        } else if (colorKey != null) {
+            fill = colorScaleProps.missingDataFill;
         }
+        const size = sizeValue == null ? undefined : this.scaleMarkerSize(sizeValue);
+        const datumStyle = fill == null && size == null ? undefined : { fill, size };
 
-        if (sizeValue != null && selectionStyle?.size == null && highlightStyle?.size == null) {
-            baseStyle.size = this.scaleMarkerSize(sizeValue);
-        }
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const layered = styleView.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        );
+        if (itemStyler == null || datumIndex == null) return styleView.finish(layered);
 
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
-
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, baseStyle);
-            }
-        }
-        // fill/stroke refs are resolved during theme-merge before reaching here.
-        return style;
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            () => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered)
+        );
+        return styleView.styleItem(
+            item,
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            datumStyle
+        );
     }
 
     private makeLabelFormatterParams() {
@@ -1028,6 +1036,23 @@ export class MapMarkerSeries
             labelKey,
             labelName,
         };
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.ctx.optionsGraphService.styleView<MapMarkerStyle>({
+            get options() {
+                return series.options;
+            },
+            get optionsPath() {
+                return ['series', `${series.declarationOrder}`];
+            },
+            styleKeys: MAP_MARKER_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            series,
+        });
     }
 
     private makeItemStylerParams(
@@ -1170,9 +1195,29 @@ export class MapMarkerSeries
         return this.contextNodeData?.labelData ?? [];
     }
 
-    override getLabelDefaults() {
+    protected override hasLabelMarkers(): boolean {
+        return true;
+    }
+
+    getLabelMarkers(): LabelMarkers<MapMarkerNodeDatum> | undefined {
+        const datums = this.contextNodeData?.nodeData;
+        if (this.isLabelEnabled() || datums == null) return;
+        const { shape, stroke, strokeWidth, itemStyler } = this.options;
+        const style = { shape, strokeWidth: drawnStrokeWidth(stroke, strokeWidth) };
+        const { restingStyles } = this;
+        return labelMarkers(
+            datums,
+            () => style,
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            itemStyler != null
+        );
+    }
+
+    override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
-        return resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, toArray(label.placement), label.spacing);
+        const lineLayout = this.labelLineLayout;
+        return lineLayout == null ? defaults : { ...defaults, lineLayout };
     }
 
     override pickNodeClosestDatum(p: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

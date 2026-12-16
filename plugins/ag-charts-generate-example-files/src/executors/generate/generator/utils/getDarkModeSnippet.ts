@@ -65,8 +65,11 @@ const canResolveVars = (container) =>
     container != null &&
     getComputedStyle(container).getPropertyValue('--ag-example-chart-background-color').trim() !== '';
 
+const getFinancialTheme = (theme) => (theme.startsWith('ag-opal-financial') ? 'ag-opal-financial' : 'ag-financial');
+
 const getDarkmodeTheme = (theme = 'ag-default', preset) => {
-    const baseTheme = preset === 'price-volume' || preset === 'volume-profile' ? 'ag-financial' : theme.replace(/-dark$/, '');
+    const isFinancialPreset = preset === 'price-volume' || preset === 'volume-profile';
+    const baseTheme = isFinancialPreset ? getFinancialTheme(theme) : theme.replace(/-dark$/, '');
     return isDarkmode() ? baseTheme + '-dark' : baseTheme;
 };
 
@@ -110,8 +113,12 @@ __chartAPI.optionsMutationFn = function update(options, preset) {
 
     if (options.container != null) swappedContainers.add(options.container);
 
+    // Opal's font stack leads with a Google Font, which the chart only loads when asked to.
+    const isOpalTheme = baseTheme?.startsWith('ag-opal');
+
     return {
         ...options,
+        ...(isOpalTheme ? { loadGoogleFonts: options.loadGoogleFonts ?? true } : null),
         theme: isThemeObject
             ? { ...theme, baseTheme: getDarkmodeTheme(baseTheme, preset) }
             : getDarkmodeTheme(baseTheme, preset),

@@ -375,11 +375,68 @@ describe('MapMarkerSeries', () => {
         });
     });
 
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-marker', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
+        });
+        const [optioned] = getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart = destroyChart(chart);
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-marker', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = getEnterpriseSelectionNodes<Shape>(chart, 'markerSelection');
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+    });
+
     describe('colorScale', () => {
         const COLOR_EXAMPLE: AgChartOptions = {
             ...SIMPLIFIED_EXAMPLE,
             series: [{ type: 'map-shape-background' }, { type: 'map-marker', idKey: 'name', colorKey: 'population' }],
         };
+
+        const highlightedFill = async (series: object) => {
+            chart = await createEnterpriseChart({
+                ...COLOR_EXAMPLE,
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        idKey: 'name',
+                        colorKey: 'population',
+                        colorScale: { fills: [{ color: 'blue' }, { color: 'red' }] },
+                        ...series,
+                    },
+                ],
+            });
+            const [node] = getSeriesContextNodeData<UkNodeDatum>(chart, 1).nodeData;
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                deproxy(chart).series[1].contentGroup,
+                node.midPoint!.x,
+                node.midPoint!.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
+            const restingNode = getEnterpriseSelectionNodes<Marker>(chart, 'markerSelection', 1).find(
+                (marker) => marker.datum?.datumIndex === node.datumIndex
+            )!;
+            const highlighted = getSeriesGroup(chart, 'highlightNodeGroup', 1).children().next().value;
+            return { resting: restingNode.fill, highlighted: classCast(highlighted, Shape).fill };
+        };
+
+        it('a highlighted marker keeps its colour-scale fill by default', async () => {
+            const { resting, highlighted } = await highlightedFill({});
+            expect(highlighted).toBe(resting);
+            expect(highlighted).not.toBe(getSeriesOptions<AgMapMarkerSeriesOptions>(chart, 1).fill);
+        });
+
+        it('a highlightedItem fill beats the colour-scale fill', async () => {
+            const { highlighted } = await highlightedFill({ highlight: { highlightedItem: { fill: 'black' } } });
+            expect(highlighted).toBe('black');
+        });
 
         it('should render with continuous colorScale', async () => {
             const options: AgChartOptions = {
@@ -1232,6 +1289,58 @@ describe('MapMarkerSeries', () => {
             expect(placed.length).toBeLessThan(data.length);
             expect(new Set(drawn)).toEqual(new Set(placed));
             expect(drawn).toHaveLength(placed.length);
+        });
+    });
+
+    describe('markers of a series without labels', () => {
+        it.each([
+            ['moves a label of another series off them', [7.6], {}, ['bottom']],
+            ['hides a label they leave no room for', [7.6, 6.4], {}, []],
+            ['keeps a label that may overlap them in place', [7.6, 6.4], { collideWith: { markers: true } }, ['top']],
+        ])('%s', async (_, blockerLatitudes, collision, placements) => {
+            const area = {
+                type: 'Feature' as const,
+                properties: { name: 'Area' },
+                geometry: {
+                    type: 'Polygon' as const,
+                    coordinates: [
+                        [
+                            [-1, -1],
+                            [23, -1],
+                            [23, 15],
+                            [-1, 15],
+                            [-1, -1],
+                        ],
+                    ],
+                },
+            };
+            chart = await createEnterpriseChart({
+                animation: { enabled: false },
+                topology: { type: 'FeatureCollection', features: [area] },
+                series: [
+                    { type: 'map-shape-background' },
+                    {
+                        type: 'map-marker',
+                        data: [{ name: 'Labelled', lon: 11, lat: 7 }],
+                        labelKey: 'name',
+                        latitudeKey: 'lat',
+                        longitudeKey: 'lon',
+                        size: 6,
+                        label: { enabled: true, placement: ['top', 'bottom'], collision },
+                    },
+                    {
+                        type: 'map-marker',
+                        data: blockerLatitudes.map((lat) => ({ lon: 11, lat })),
+                        latitudeKey: 'lat',
+                        longitudeKey: 'lon',
+                        size: 30,
+                    },
+                ],
+            });
+
+            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((label) => label.placement)).toEqual(
+                placements
+            );
         });
     });
 

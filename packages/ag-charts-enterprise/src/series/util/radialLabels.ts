@@ -33,9 +33,10 @@ export function resolveRadialLabelSolve(
 ): RadialLabelSolve {
     const { collision } = label;
     const policy = resolveLabelFit(label, !collision.alwaysShow);
+    const boxed = labelHasBox(label);
     return {
-        style: { font: label, boxPadding: expandLabelBoxExtent(label) },
-        policy: policy && { ...policy, boxed: labelHasBox(label) },
+        style: { font: label, boxPadding: expandLabelBoxExtent(label), boxed },
+        policy: policy && { ...policy, boxed },
         avoid: resolveLabelAvoidance(collision),
         alwaysShow: collision.alwaysShow,
         threshold: collision.threshold,
@@ -57,8 +58,9 @@ export function radialLabelDatum(
     centreY: number
 ): PointLabelDatum {
     const { style, policy, avoid, alwaysShow, threshold, region } = solve;
-    const { font, boxPadding } = style;
-    const fit = policy == null ? undefined : { text: label.text, policy, font, boxPadding, boundByRegion: false };
+    const { font, boxPadding, boxed } = style;
+    const fit =
+        policy == null ? undefined : { text: label.text, policy, font, boxPadding, boxed, boundByRegion: false };
     const collision = { avoid, alwaysShow, threshold, entityIndex: styleDatum.datumIndex, region, styleDatum };
     const fitTarget = fit == null ? undefined : { outline, inset };
     return polarLabelDatum(label, style, centreX, centreY, undefined, fitTarget, fit, collision);

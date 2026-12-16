@@ -2679,6 +2679,13 @@ export function getLegendItemStates(
         }));
 }
 
+/** The CSS cursor of every legend item's proxy button, in legend order. */
+export function getLegendItemCursors(chartOrProxy: ChartOrProxy<any>): string[] {
+    return getLegendModule(deproxy(chartOrProxy))
+        .itemSelection.nodes()
+        .map(({ proxyButton }) => proxyButton?.getElement().style.cursor ?? '');
+}
+
 /** Moves the pointer onto the centre of the legend item at `index` (legend order) the way a pointer does. */
 export async function hoverLegendItem(chartOrProxy: ChartOrProxy<any>, index: number): Promise<void> {
     const [centreX, centreY] = getLegendItemCentre(chartOrProxy, index);

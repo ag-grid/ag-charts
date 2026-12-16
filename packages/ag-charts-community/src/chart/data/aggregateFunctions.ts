@@ -44,17 +44,6 @@ export function sumValues(
     return out;
 }
 
-export function sum(id: string, matchGroupId: string) {
-    const result: AggregatePropertyDefinition<any, any, [AgNumericValue, AgNumericValue]> = {
-        id,
-        matchGroupIds: [matchGroupId],
-        type: 'aggregate',
-        aggregateFunction: (values, _keys, out) => sumValues(values, out),
-    };
-
-    return result;
-}
-
 export function groupSum(
     id: string,
     opts?: { matchGroupId?: string; visible?: boolean }
@@ -144,9 +133,9 @@ export function area(id: string, aggFn: AggregatePropertyDefinition<any, any, an
         id,
         matchGroupIds: matchGroupId == null ? undefined : [matchGroupId],
         type: 'aggregate',
-        aggregateFunction: (values, keyRange = [], out) => {
+        aggregateFunction: (values, keyRange, out) => {
             // Subtract bigint key edges before narrowing: narrowing first collapses the width to 0 beyond a double's ULP.
-            const keyWidth = Number(subtractValues(keyRange[1], keyRange[0]));
+            const keyWidth = Number(subtractValues(keyRange?.[1], keyRange?.[0]));
             // Narrow in place: the inner result is `out` when the inner function honours it, else its own tuple.
             const density: [number, number] = aggFn.aggregateFunction(values, undefined, out);
             density[0] = Number(density[0]) / keyWidth;

@@ -85,8 +85,6 @@ export class StateMachine<
         this.debug(`%c${this.constructor.name} | init -> ${defaultState}`, debugColor);
     }
 
-    // TODO: handle events which do not require data without requiring `undefined` to be passed as as parameter, while
-    // also still requiring data to be passed to those events which do require it.
     transition<Event extends keyof Events & string>(event: Event, data?: Events[Event]) {
         const shouldTransitionSelf = this.transitionChild(event, data);
 
@@ -151,7 +149,6 @@ export class StateMachine<
     }
 
     transitionAsync<Event extends keyof Events & string>(event: Event, data?: Events[Event]) {
-        // TODO: consider merging this with transition
         setTimeout(() => {
             this.transition(event, data);
         }, 0);

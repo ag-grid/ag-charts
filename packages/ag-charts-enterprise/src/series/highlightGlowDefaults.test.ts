@@ -343,6 +343,7 @@ const SHEET: SheetRow[] = [
     ...['sankey', 'chord'].map((series): SheetRow => ({
         series,
         options: { fromKey: 'from', toKey: 'to', sizeKey: 'size' },
+        highlightedItemGlow: true,
         dimItem: 0.3,
         glow: ['node.glow', 'link.glow'],
         glowNumbers: COMMON,
@@ -886,6 +887,11 @@ describe('unhighlightedItem opacity by highlight mode', () => {
         { type: 'bar', xKey: 'category', yKey: 'low' },
     ];
     const PIE = [{ type: 'pie', angleKey: 'value' }];
+    const LINES = [
+        { type: 'line', xKey: 'category', yKey: 'value' },
+        { type: 'line', xKey: 'category', yKey: 'low' },
+    ];
+    const RADAR = [{ type: 'radar-line', angleKey: 'category', radiusKey: 'value' }];
 
     const itemOpacity = (series: object[], mode: 'shared' | 'single', extra: object = {}) => {
         const { processedOptions } = prepareProcessedOptions({
@@ -899,22 +905,16 @@ describe('unhighlightedItem opacity by highlight mode', () => {
 
     const withSeriesOpacity = (series: object[], highlight: object) => series.map((s) => ({ ...s, highlight }));
 
-    // In `shared` mode the other items of the hovered series dim with the other series, and in `single` mode keep their own default.
+    // A set unhighlightedSeries opacity differs from every row's unhighlightedItem default, so it shows through if mode leaks in.
     it.each([
-        ['bar', BARS, { shared: [0.5, 0.5], single: [1, 1] }],
-        ['pie', PIE, { shared: [0.5], single: [0.5] }],
-    ])('%s follows unhighlightedSeries in shared mode only', (_name, series, expected) => {
-        expect(itemOpacity(series, 'shared')).toEqual(expected.shared);
-        expect(itemOpacity(series, 'single')).toEqual(expected.single);
-    });
-
-    it.each([
-        ['bar', BARS, { shared: [0.2, 0.2], single: [1, 1] }],
-        ['pie', PIE, { shared: [0.2], single: [0.5] }],
-    ])('%s takes the unhighlightedSeries opacity that is set in shared mode', (_name, series, expected) => {
+        ['bar', BARS, 1],
+        ['pie', PIE, 0.5],
+        ['line', LINES, 1],
+        ['radar-line', RADAR, 1],
+    ])('%s keeps its unhighlightedItem default in both modes', (_name, series, itemDefault) => {
         const set = withSeriesOpacity(series, { unhighlightedSeries: { opacity: 0.2 } });
-        expect(itemOpacity(set, 'shared')).toEqual(expected.shared);
-        expect(itemOpacity(set, 'single')).toEqual(expected.single);
+        expect(itemOpacity(set, 'shared')).toEqual(series.map(() => itemDefault));
+        expect(itemOpacity(set, 'single')).toEqual(series.map(() => itemDefault));
     });
 
     describe.each(['shared', 'single'] as const)('in %s mode', (mode) => {
@@ -1138,32 +1138,47 @@ function changedPixels(
     return { inside, outside };
 }
 
-describe('series with no hover glow', () => {
+describe('hovered item glow of sankey and chord', () => {
     useChart();
 
     const FLOW = { fromKey: 'from', toKey: 'to', sizeKey: 'size' };
     const NO_GLOW = { highlightedItem: { glow: { enabled: false } } };
     const GLOW = { highlightedItem: { glow: { enabled: true } } };
+    const DATUM_OF = { node: getFlowNodeData, link: getFlowLinkData };
+    const OTHER = { node: 'link', link: 'node' } as const;
 
-    // A series that glows on hover draws the same with its glow turned off, and differently with it turned on.
-    describe.each([
-        ['sankey nodes', 'sankey', getFlowNodeData],
-        ['sankey links', 'sankey', getFlowLinkData],
-        ['chord nodes', 'chord', getFlowNodeData],
-        ['chord links', 'chord', getFlowLinkData],
-    ] as const)('%s', (_name, type, datumOf) => {
-        it('draws no glow on a hovered item', async () => {
-            const hovered = async (highlight?: object) => {
-                await create({ data: FLOW_DATA, series: [{ type, ...FLOW, highlight }] });
-                await hoverNode(chart!, datumOf(chart!)[0]);
-                return canvasImage(chart!);
-            };
+    describe.each(['sankey', 'chord'] as const)('%s', (type) => {
+        const hovered = async (part: 'node' | 'link', options: object = {}) => {
+            await create({ data: FLOW_DATA, series: [{ type, ...FLOW, ...options }] });
+            await hoverNode(chart!, DATUM_OF[part](chart!)[0]);
+            return canvasImage(chart!);
+        };
 
-            const byDefault = await hovered();
-            expectSamePixels(byDefault, await hovered(NO_GLOW));
-            expect(differingBytes(byDefault, await hovered(GLOW)), 'a glow that is set draws').toBeGreaterThan(0);
+        it.each(['node', 'link'] as const)('glows on a hovered %s by default', async (part) => {
+            const byDefault = await hovered(part);
+
+            expectSamePixels(byDefault, await hovered(part, { highlight: GLOW }));
+            expect(differingBytes(byDefault, await hovered(part, { highlight: NO_GLOW }))).toBeGreaterThan(0);
         });
+
+        it.each(['node', 'link'] as const)(
+            '%s.glow.enabled: false turns off the hover glow of that part alone',
+            async (part) => {
+                const off = { [part]: { glow: { enabled: false } } };
+                const other = OTHER[part];
+
+                expectSamePixels(await hovered(part, off), await hovered(part, { ...off, highlight: NO_GLOW }));
+                expect(
+                    differingBytes(await hovered(other, off), await hovered(other, { ...off, highlight: NO_GLOW })),
+                    `the hovered ${other} still glows`
+                ).toBeGreaterThan(0);
+            }
+        );
     });
+});
+
+describe('series with no hover glow', () => {
+    useChart();
 
     // The hover redraws the line over itself, so it may change the line's own pixels, but a glow would reach past them.
     it('map-line: draws nothing around a hovered line', async () => {
@@ -1222,7 +1237,7 @@ describe('a user-set hover glow default', () => {
     useChart();
 
     const FLOW = { fromKey: 'from', toKey: 'to', sizeKey: 'size' };
-    const DEFAULTS = { part0: true, part1: true };
+    const DEFAULTS = { part0: false, part1: false };
 
     const hovered = async (options: object = {}) => {
         await create({ data: FLOW_DATA, series: [{ type: 'sankey', ...FLOW, ...options }] });

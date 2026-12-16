@@ -177,9 +177,9 @@ export class LegendDOMProxy {
 
                 const enabled = interactive && visible;
                 const pointerEnabled = (interactive || contextMenuAvailable) && visible;
-                // Discrete colour-scale bin items don't toggle and don't drive series highlight, so the
-                // pointer cursor is misleading — see `suppressHighlight` on CategoryLegendDatum.
-                l.proxyButton.setCursor(datum.suppressHighlight ? 'default' : 'pointer');
+                // Pointer events stay on for the context menu, but only a clickable item gets the pointer
+                // cursor. Colour-scale bin items never do — see `suppressHighlight` on CategoryLegendDatum.
+                l.proxyButton.setCursor(interactive && !datum.suppressHighlight ? 'pointer' : 'default');
                 l.proxyButton.setEnabled(enabled);
                 l.proxyButton.setPointerEvents(pointerEnabled ? undefined : 'none');
                 l.proxyButton.setBounds(bbox);

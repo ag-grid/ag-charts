@@ -67,7 +67,7 @@ type InteractionEvents = {
         textInputValue: string | undefined;
     };
     resize: {
-        bbox: BBox;
+        bbox?: BBox;
         textInputValue?: string;
     };
 };

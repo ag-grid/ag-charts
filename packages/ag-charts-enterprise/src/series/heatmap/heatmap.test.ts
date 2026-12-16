@@ -22,6 +22,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeOnV8,
     expectNoAnimation,
     expectNonBlank,
     expectPixelIdenticalAcrossUpdate,
@@ -39,6 +40,7 @@ import {
     spyOnAnimationFrames,
     stubChartImageLoader,
     tabIntoChart,
+    useFastPropertiesProbe,
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
@@ -56,6 +58,7 @@ import {
     SHADOW,
     collectShapes,
     createEnterpriseChart,
+    createStockThemedChart,
     itemNodes,
     prepareEnterpriseTestOptions,
     renderEnterpriseChartImage,
@@ -197,6 +200,41 @@ describe('HeatmapSeries', () => {
         });
         await compare();
     });
+
+    it.each(['ag-opal', 'ag-opal-dark'] as const)(
+        'CRT-1287: %s dims the heatmap label background from the shared seriesLabelInsideBackgroundColor token',
+        async (theme) => {
+            chart = deproxy(
+                await createStockThemedChart(
+                    {
+                        ...EXAMPLE_OPTIONS,
+                        series: [
+                            {
+                                type: 'heatmap',
+                                xKey: 'year',
+                                yKey: 'person',
+                                colorKey: 'spending',
+                                label: { enabled: true },
+                            },
+                        ],
+                    },
+                    theme
+                )
+            );
+
+            const { label } = getSeriesOptions<{ label: { fill?: string; fillOpacity?: number } }>(chart);
+            const tokenAlphaMatch = label.fill?.match(/^rgba\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*([\d.]+)\s*\)$/);
+            expect(tokenAlphaMatch, `resolved label.fill "${label.fill}"`).toBeTruthy();
+
+            // The token every other Opal inside label shares (`seriesLabelInsideBackgroundColor`), not a
+            // heatmap-specific literal.
+            const tokenAlpha = Number(tokenAlphaMatch![1]);
+            expect(tokenAlpha).toBeCloseTo(0.7);
+            // Dimmed further so more of the cell colour shows through, to the same effective opacity as before.
+            expect(label.fillOpacity).toBeCloseTo(6 / 7);
+            expect(tokenAlpha * label.fillOpacity!).toBeCloseTo(0.6);
+        }
+    );
 
     describe('AG-16306 - clearing data', () => {
         it('should clear heatmap when data is updated to empty array', async () => {
@@ -1339,6 +1377,34 @@ describe('HeatmapSeries', () => {
         });
     });
 
+    describeOnV8('options property layout', () => {
+        // The heatmap reads its options per cell; dictionary-mode options turn each read into a hash lookup.
+        const hasFastProperties = useFastPropertiesProbe();
+
+        it('keeps fast properties on the options the series reads, created and delta-updated', async () => {
+            const series = (colorScale: AgHeatmapSeriesOptions['colorScale']): AgHeatmapSeriesOptions => ({
+                type: 'heatmap',
+                xKey: 'year',
+                yKey: 'person',
+                colorKey: 'spending',
+                colorScale,
+                itemStyler: () => undefined,
+            });
+            chart = deproxy(await createEnterpriseChart({ data: EXAMPLE_OPTIONS.data, series: [series(undefined)] }));
+            const created = getSeriesOptions(chart);
+            expect(Object.keys(created).length).toBeGreaterThanOrEqual(20);
+            expect(hasFastProperties(created)).toBe(true);
+
+            const colorScale = { fills: [{ color: 'green' }, { color: 'yellow' }] };
+            void chart.publicApi!.updateDelta({ series: [series(colorScale)] });
+            await waitForChartStability(chart);
+            const updated = getSeriesOptions<AgHeatmapSeriesOptions>(chart);
+            expect(updated).not.toBe(created);
+            expect(updated.colorScale?.fills).toEqual(colorScale.fills);
+            expect(hasFastProperties(updated)).toBe(true);
+        });
+    });
+
     describe('shadow', () => {
         const buildOptions = (seriesShadow?: typeof SHADOW): AgChartOptions => ({
             data: EXAMPLE_OPTIONS.data,
@@ -1798,6 +1864,16 @@ describe('HeatmapSeries', () => {
             expect(cellStrokes(chart)).toEqual(strokes);
         });
 
+        it.each([
+            ['the theme strokeWidth', {}, [2, 0, 2, 0]],
+            ['the strokeWidth option', { strokeWidth: 5 }, [5, 5, 5, 5]],
+        ])('an itemStyler that sets only a stroke draws the cell with %s', async (_, overrides, widths) => {
+            const itemStyler = ({ datum }: { datum: { person: string } }) =>
+                datum.person === 'A' ? { stroke: 'black' } : {};
+            chart = deproxy(await createEnterpriseChart(rawOptions({ ...overrides, itemStyler })));
+            expect(strokeWidths(chart)).toEqual(widths);
+        });
+
         it('applies an itemStyler that depends on the highlight state and drops it when the pointer leaves', async () => {
             const itemStyler = ({ highlightState }: { highlightState: string }) =>
                 highlightState === 'unhighlighted-item' ? { strokeWidth: 5 } : {};
@@ -1972,7 +2048,7 @@ describe('HeatmapSeries', () => {
                 expect(strokeWidths(chart)).toEqual([2, 2, 2, 2]);
             });
 
-            it('leaves a flat result out of the options graph', async () => {
+            it('resolves the first flat result with a set of keys, and not the later ones', async () => {
                 const data = Array.from({ length: 12 }, (_, i) => ({ year: `${2000 + i}`, person: 'A', spending: i }));
                 const itemStyler = ({ datum }: StylerParams) => ({ strokeWidth: 1 + (datum.spending % 3) });
                 const options = rawOptions({ itemStyler }, data);
@@ -1987,19 +2063,32 @@ describe('HeatmapSeries', () => {
                     await waitForChartStability(chart);
 
                     expect(strokeWidths(chart)).toEqual(data.map((d) => 1 + (d.spending % 3)));
-                    expect(resolvePartial).not.toHaveBeenCalled();
+                    expect(resolvePartial).toHaveBeenCalledTimes(1);
                 } finally {
                     resolvePartial.mockRestore();
                 }
             });
 
+            it('derives a style from a later flat result although the first equals the series option', async () => {
+                // The first cell returns the series' own strokeWidth, so only the `$path` read tells the later ones apart.
+                const itemStyler = ({ datum }: StylerParams) => ({ strokeWidth: datum.spending === 10 ? 1 : 0.5 });
+                chart = deproxy(
+                    await createEnterpriseChart({
+                        ...rawOptions({ strokeWidth: 1, itemStyler }),
+                        theme: { overrides: { heatmap: { series: { strokeOpacity: { $path: './strokeWidth' } } } } },
+                    } as unknown as AgChartOptions)
+                );
+
+                expect(cellShapes(chart).map((rect) => rect.strokeOpacity)).toEqual([1, 0.5, 0.5, 0.5]);
+            });
+
             it('warns once about an invalid result value and still applies the valid properties', async () => {
                 const itemStyler = ({ datum }: StylerParams) =>
                     datum.person === 'A' ? { strokeWidth: 'thick', stroke: 'black' } : { strokeWidth: 5 };
-                const unstyled = await freshCellFills(rawOptions(), strokeWidths);
 
                 chart = deproxy(await createEnterpriseChart(rawOptions({ itemStyler })));
-                expect(strokeWidths(chart)).toEqual(DATA.map((d, i) => (d.person === 'A' ? unstyled[i] : 5)));
+                // The valid stroke gives cell A the strokeWidth the theme gives a stroke.
+                expect(strokeWidths(chart)).toEqual(DATA.map((d) => (d.person === 'A' ? 2 : 5)));
                 expectWarningsCalls().toMatchInlineSnapshot(`
                   [
                     [
@@ -2312,7 +2401,7 @@ describe('HeatmapSeries', () => {
                 return resolvePartial;
             }
 
-            it('applies about 256 distinct fills to the cells that asked for them, skipping the options graph', async () => {
+            it('applies about 256 distinct fills to the cells that asked for them, resolving only the first', async () => {
                 const DISTINCT = 256;
                 const data = Array.from({ length: DISTINCT * 2 }, (_, i) => ({
                     year: `${2000 + (i % 40)}`,
@@ -2325,7 +2414,7 @@ describe('HeatmapSeries', () => {
 
                 const resolvePartial = await updateWatchingResolvePartial(options);
                 try {
-                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(0);
+                    expect(resolvedStylerResults(resolvePartial)).toHaveLength(1);
                     const fills = cellFills(chart);
                     expect(fills).toHaveLength(data.length);
                     expect(new Set(fills).size).toBe(DISTINCT);
@@ -2334,6 +2423,19 @@ describe('HeatmapSeries', () => {
                     expect(fills).toEqual(expected);
                     expect(fills[0]).toBe(fills[DISTINCT]);
                     expect(fills[1]).not.toBe(fills[0]);
+                } finally {
+                    resolvePartial.mockRestore();
+                }
+            });
+
+            it('draws the cells of an item styler returning an empty result without resolving it', async () => {
+                const options = rawOptions({ itemStyler: () => ({}) });
+                const unstyled = await freshCellFills(rawOptions({}));
+
+                const resolvePartial = await updateWatchingResolvePartial(options);
+                try {
+                    expect(resolvePartial).not.toHaveBeenCalled();
+                    expect(cellFills(chart)).toEqual(unstyled);
                 } finally {
                     resolvePartial.mockRestore();
                 }

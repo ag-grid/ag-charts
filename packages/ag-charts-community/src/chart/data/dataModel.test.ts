@@ -32,7 +32,7 @@ import {
     verifyReprocessMatchesBaseline,
 } from './data-model/test/testUtils';
 import type { GroupByFn } from './dataModel';
-import { DataModel, KEY_SORT_ORDERS } from './dataModel';
+import { KEY_SORT_ORDERS } from './dataModel';
 import { DataSet } from './dataSet';
 import {
     SMALLEST_KEY_INTERVAL,
@@ -3426,15 +3426,12 @@ describe('DataModel', () => {
             const scopedWarnOnce = vi.spyOn(logger, 'warnOnce').mockImplementation(() => {});
             const fallbackWarnOnce = vi.spyOn(ambientLogger, 'warnOnce').mockImplementation(() => {});
 
-            const dataModel = new DataModel<any, any, true>(
+            const dataModel = createDataModel(
                 {
                     props: [{ ...rangeKey('kp'), validation: (v: unknown) => v instanceof Date }, value('vp')],
                     groupByKeys: true,
                 },
-                logger,
-                'standalone',
-                false,
-                undefined
+                logger
             );
 
             dataModel.processData(
@@ -3453,15 +3450,12 @@ describe('DataModel', () => {
             const scopedWarnOnce = vi.spyOn(logger, 'warnOnce').mockImplementation(() => {});
             const fallbackWarnOnce = vi.spyOn(ambientLogger, 'warnOnce').mockImplementation(() => {});
 
-            const dataModel = new DataModel<any, any, true>(
+            const dataModel = createDataModel(
                 {
                     props: [scoped(keyProperty('kp', 'time')), scoped(valueProperty('vp', 'number'))],
                     groupByKeys: true,
                 },
-                logger,
-                'standalone',
-                false,
-                undefined
+                logger
             );
 
             dataModel.processData(basicDataSet([{ kp: 'not-a-date', vp: 5 }]));

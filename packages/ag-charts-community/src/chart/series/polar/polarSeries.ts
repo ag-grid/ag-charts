@@ -15,8 +15,8 @@ import {
 import { type PickFocusInputs, SeriesNodePickMode } from '../pickTypes';
 import type { ShapeFillBBox } from '../shapeUtil';
 
-export type PolarAnimationState = 'empty' | 'ready' | 'waiting' | 'clearing';
-export type PolarAnimationEvent = {
+type PolarAnimationState = 'empty' | 'ready' | 'waiting' | 'clearing';
+type PolarAnimationEvent = {
     update: PolarAnimationData;
     updateData: undefined;
     highlight: undefined;
@@ -29,7 +29,7 @@ export type PolarAnimationEvent = {
 export type PolarAnimationData = { duration?: number };
 
 /** Keys every polar series carries in its plain options. */
-export type PolarSeriesKeys = {
+type PolarSeriesKeys = {
     angleKey: string;
     angleName?: string;
     angleKeyAxis?: string;

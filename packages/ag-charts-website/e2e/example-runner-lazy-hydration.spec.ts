@@ -9,6 +9,8 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 // Eighteen runners, among the most rendered on any docs page
 const PAGE_PATH = 'javascript/zoom/';
+// The shared `Code` component's lazily imported highlighter module, on the dev server or in a build
+const HIGHLIGHTER_REQUEST = /\/codeHighlighter\b[^/]*$/;
 
 test.describe('Example runner lazy hydration', () => {
     test('mounts and fetches source only for runners the reader reaches', async ({ page }) => {
@@ -51,5 +53,32 @@ test.describe('Example runner lazy hydration', () => {
         await lastRunner.getByRole('button', { name: 'Code', exact: true }).click();
         await expect(lastRunner.getByRole('button', { name: 'Preview', exact: true })).toBeVisible();
         expect(await lastRunner.evaluate(documentTop)).toBe(topBefore);
+    });
+
+    // Code blocks are highlighted at build time, and a runner's code viewer is only created when
+    // its Code tab is opened, so the highlighter waits until a reader asks for the example's code.
+    test('loads the code highlighter only when the Code tab is opened', async ({ page }) => {
+        const highlighterRequests: string[] = [];
+        page.on('request', (request) => {
+            if (HIGHLIGHTER_REQUEST.test(request.url())) {
+                highlighterRequests.push(request.url());
+            }
+        });
+
+        const contentsLoaded = page.waitForResponse(/\/examples\/.*\/contents\.json/);
+        await gotoUrl(page, toPageUrl(PAGE_PATH));
+        const runner = page.locator('.example-runner-outer').first();
+        await runner.scrollIntoViewIfNeeded();
+        await contentsLoaded;
+        const codeButton = runner.getByRole('button', { name: 'Code', exact: true });
+        await expect(codeButton).toBeVisible();
+
+        // Give the runner time to render the source it fetched
+        await page.waitForTimeout(2000);
+        expect(highlighterRequests, 'highlighter requests before Code is opened').toEqual([]);
+
+        await codeButton.click();
+        await expect.poll(() => highlighterRequests.length).toBeGreaterThan(0);
+        await expect(runner.locator('[data-shiki]')).toBeVisible();
     });
 });

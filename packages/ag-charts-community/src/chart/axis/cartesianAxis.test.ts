@@ -31,6 +31,7 @@ import {
     pickAxisValue,
 } from '../test/axisAccessors';
 import { BIG, expectPixelIdenticalAcrossUpdate, expectPixelsChangeAcrossUpdate } from '../test/bigintExamples';
+import { drawnLineBoxes } from '../test/drawnLines';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
@@ -1196,6 +1197,87 @@ describe('CartesianAxis', () => {
         return chart;
     };
 
+    describe('CRT-1336 wrapped labels in a band narrower than a word', () => {
+        const players = ['Cristiano Ronaldo', 'Lionel Messi', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah'];
+        const options = (truncate: boolean, fit?: AgCategoryAxisOptions['label']): AgCartesianChartOptions => ({
+            data: players.map((player, i) => ({ player, goals: i + 1 })),
+            axes: {
+                x: {
+                    type: 'category',
+                    position: 'bottom',
+                    label: { rotation: 0, truncate, collision: { alwaysShow: true }, ...fit },
+                },
+                y: { type: 'number', position: 'left' },
+            },
+            series: [{ type: 'bar', xKey: 'player', yKey: 'goals' }],
+        });
+
+        const fits = [{}, { maxWidth: 200 }, { minimumFontSize: 8 }];
+        it.each([500, 300, 200].flatMap((width) => fits.map((fit) => [width, fit] as const)))(
+            'keeps labels wrapped at width %d with %o',
+            async (width, fit) => {
+                await renderChart(options(false, fit), width);
+
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(players.map((player) => player.replace(' ', '\n')));
+            }
+        );
+
+        it.each([{ maxHeight: 20 }, { maxWidth: 30 }])('still keeps labels within %o', async (cap) => {
+            await renderChart(options(false, { ...cap, minimumFontSize: 12 }), 200);
+
+            for (const node of getAxisLabelNodes(chart, 'bottom')) {
+                const { width, height } = getLocalBox(node);
+                expect(width).toBeLessThanOrEqual(cap.maxWidth ?? Infinity);
+                expect(height).toBeLessThanOrEqual(cap.maxHeight ?? Infinity);
+            }
+        });
+
+        it.each([false, true])('renders the docs example labels with truncate %s', async (truncate) => {
+            const sportStars = [
+                'Usain Bolt',
+                'Serena Williams',
+                'Michael Phelps',
+                'Simone Biles',
+                'Lionel Messi',
+                'Roger Federer',
+                'Katie Ledecky',
+                'Cristiano Ronaldo',
+                'Naomi Osaka',
+                'LeBron James',
+                'Max Verstappen',
+            ];
+            await renderChart(
+                {
+                    data: sportStars.map((sportStar, i) => ({ sportStar, value: ((i + 3) * 397) % 1000 })),
+                    axes: {
+                        x: {
+                            type: 'category',
+                            position: 'bottom',
+                            label: { rotation: 0, truncate, collision: { alwaysShow: true } },
+                        },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'bar', xKey: 'sportStar', yKey: 'value' }],
+                },
+                600
+            );
+
+            await compare(`crt-1336-always-shown-labels-truncate-${truncate}`);
+        });
+
+        it('truncates labels to clear their neighbours when truncate is true', async () => {
+            await renderChart(options(true), 300);
+
+            const nodes = getAxisLabelNodes(chart, 'bottom');
+            expect(nodes).toHaveLength(players.length);
+            expect(nodes.map(getLabelText).some((text) => text.includes('…'))).toBe(true);
+            const boxes = nodes.map((node) => Transformable.toCanvas(node));
+            for (let i = 1; i < boxes.length; i++) {
+                expect(boxes[i - 1].x + boxes[i - 1].width).toBeLessThanOrEqual(boxes[i].x);
+            }
+        });
+    });
+
     describe('AG-18833 label maxWidth / maxHeight', () => {
         const LONG_NO_SPACES = `test${'x'.repeat(50)}`;
         const LONG_WITH_SPACES = 'one two three four five six seven eight nine ten';
@@ -1542,6 +1624,35 @@ describe('CartesianAxis', () => {
                 expect(group.datum.fontSize).toBeLessThan(12);
                 expect(Transformable.toCanvas(group).width).toBeLessThanOrEqual(140.5);
             });
+
+            it.each([false, true])(
+                'CRT-1324 shrinks leaves towards minimumFontSize to fit their bands with alwaysShow %s',
+                async (alwaysShow) => {
+                    const data = ['North', 'South', 'East', 'West', 'Central'].flatMap((group) =>
+                        Array.from({ length: 12 }, (_, i) => ({ location: [group, `M${i + 1}`], value: i + 1 }))
+                    );
+                    await renderChart({
+                        data,
+                        axes: {
+                            y: {
+                                type: 'grouped-category',
+                                position: 'left',
+                                label: { collision: { alwaysShow }, minimumFontSize: 3 },
+                                depthOptions: [{}, { label: { rotation: 0 } }],
+                            },
+                            x: { type: 'number', position: 'bottom' },
+                        },
+                        series: [{ type: 'bar', direction: 'horizontal', xKey: 'location', yKey: 'value' }],
+                    });
+
+                    const leaves = getAxisLabelNodes(chart, 'left').filter((node) =>
+                        getLabelText(node).startsWith('M')
+                    );
+                    expect(leaves).toHaveLength(data.length);
+                    for (const leaf of leaves) expect(leaf.datum.fontSize).toBeLessThan(12);
+                    expect(axisLabelsOverlap(leaves.map((leaf) => Transformable.toCanvas(leaf)))).toBe(false);
+                }
+            );
 
             it('hides a label that does not fit when truncate is false', async () => {
                 await renderChart(groupedOptions('left', { maxWidth: 30, wrapping: 'never', truncate: false }));
@@ -2185,7 +2296,7 @@ describe('CartesianAxis', () => {
             });
 
             it.each<[string, AgCategoryAxisOptions['label']]>([
-                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey' }) }],
+                ['boxed by their itemStyler', { itemStyler: () => ({ fill: 'lightgrey', padding: 0 }) }],
                 [
                     'with a taller rich-text segment',
                     { formatter: ({ value }) => [{ text: String(value) }, { text: '.', fontSize: 36 }] },
@@ -2308,6 +2419,43 @@ describe('CartesianAxis', () => {
             for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
         });
 
+        describe('always shown and truncated at the last rotation', () => {
+            const teamsOptions = (count: number): AgCartesianChartOptions => ({
+                data: Array.from({ length: count }, (_, i) => ({
+                    team: i % 2 === 0 ? `Marketing Communications ${i}` : `Customer Support Operations ${i}`,
+                    value: i + 1,
+                })),
+                axes: {
+                    x: { type: 'category', position: 'bottom', label: { collision: { alwaysShow: true } } },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'bar', xKey: 'team', yKey: 'value' }],
+            });
+
+            it('truncates every label below the usual floor rather than overlapping them', async () => {
+                chart = await createChart(teamsOptions(10));
+                await chart.updateDelta({ width: 320 });
+                await waitForChartStability(chart);
+
+                const nodes = getAxisLabelNodes(chart, 'bottom');
+                const kept = nodes.map((node) => getLabelText(node).replace('…', ''));
+                expect(kept).toHaveLength(10);
+                expect(kept.filter((text) => text.length === 0)).toEqual([]);
+                expect(Math.min(...kept.map((text) => text.length))).toBeLessThan(3);
+                for (const node of nodes) expect(node.datum.rotation).toBeCloseTo(toRadians(335));
+            });
+
+            it('shows every nth label when a label cannot keep one character', async () => {
+                chart = await createChart(teamsOptions(32));
+
+                const nodes = getAxisLabelNodes(chart, 'bottom');
+                const texts = nodes.map(getLabelText);
+                expect(texts.length).toBeLessThan(32);
+                expect(texts.filter((text) => text.replace('…', '').length === 0)).toEqual([]);
+                await compare('category-axis-always-shown-labels-truncated');
+            });
+        });
+
         it('keeps unrotated labels the collision threshold apart, turning them rather than removing any', async () => {
             const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
             const options = (threshold?: number): AgCartesianChartOptions => ({
@@ -2362,9 +2510,18 @@ describe('CartesianAxis', () => {
             });
             const allValues = Array.from({ length: 21 }, (_, i) => String(i));
 
-            it('labels every tick whose labels do not overlap, whatever the collision threshold', async () => {
+            it('labels every nth tick that keeps the collision threshold, keeping every tick', async () => {
                 chart = await createChart(options({ collision: { threshold: 30 } }));
-                expect(getAxisLabelTexts(chart, 'left')).toEqual(allValues);
+                const nodes = getAxisLabelNodes(chart, 'left');
+                const values = nodes.map((node) => Number(getLabelText(node)));
+                const stride = values[1] - values[0];
+                expect(stride).toBeGreaterThan(1);
+                expect(values).toEqual(Array.from(values, (_, i) => values[0] + i * stride));
+                expect(getAxisTickLayout(chart, 'left').gridLines).toHaveLength(allValues.length);
+                const boxes = nodes.map((node) => Transformable.toCanvas(node)).sort((a, b) => a.y - b.y);
+                for (let i = 1; i < boxes.length; i++) {
+                    expect(boxes[i].y - (boxes[i - 1].y + boxes[i - 1].height)).toBeGreaterThanOrEqual(30);
+                }
             });
 
             it('labels every nth tick that clears overlapping labels, keeping every tick', async () => {
@@ -2380,6 +2537,47 @@ describe('CartesianAxis', () => {
             it('labels every tick when labels are always shown', async () => {
                 chart = await createChart(options({ fontSize: 30, collision: { alwaysShow: true } }));
                 expect(getAxisLabelTexts(chart, 'left')).toEqual(allValues);
+            });
+
+            it('keeps horizontal labels 5px apart by default', async () => {
+                const horizontalOptions: AgCartesianChartOptions = {
+                    data: NUMERIC_DATA,
+                    axes: {
+                        x: {
+                            type: 'number',
+                            position: 'bottom',
+                            min: 0,
+                            max: 20,
+                            interval: { step: 1 },
+                            label: { rotation: 0 },
+                        },
+                        y: { type: 'number', position: 'left' },
+                    },
+                    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                };
+                const gaps = () => {
+                    const boxes = getAxisLabelNodes(chart, 'bottom')
+                        .map((node) => Transformable.toCanvas(node))
+                        .sort((a, b) => a.x - b.x);
+                    return boxes.slice(1).map((box, i) => box.x - (boxes[i].x + boxes[i].width));
+                };
+                const resize = async (width: number) => {
+                    await chart.updateDelta({ width });
+                    await waitForChartStability(chart);
+                };
+
+                chart = await createChart(horizontalOptions);
+                await resize(500);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues);
+                expect(Math.min(...gaps())).toBeGreaterThanOrEqual(5);
+                expect(Math.min(...gaps())).toBeLessThan(10);
+
+                await resize(440);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues.filter((_, i) => i % 2 === 0));
+
+                await chart.updateDelta({ axes: { x: { label: { collision: { threshold: 10 } } } } });
+                await resize(500);
+                expect(getAxisLabelTexts(chart, 'bottom')).toEqual(allValues.filter((_, i) => i % 2 === 0));
             });
         });
     });
@@ -4051,6 +4249,7 @@ describe('CartesianAxis', () => {
                             label: {
                                 rotation: 45,
                                 collision: { alwaysShow: !avoidCollisions },
+                                truncate: avoidCollisions,
                                 ...(verticalAlign == null ? {} : { verticalAlign }),
                             },
                         },
@@ -4208,7 +4407,8 @@ describe('CartesianAxis', () => {
                 const denseOptions = (
                     count: number,
                     rotation: number,
-                    avoidCollisions: boolean
+                    avoidCollisions: boolean,
+                    variant: 'plain' | 'boxed'
                 ): AgCartesianChartOptions => ({
                     data: Array.from({ length: count }, (_, i) => ({ category: `${LINES[i % 5]}${i}`, value: i })),
                     width: 600,
@@ -4218,24 +4418,58 @@ describe('CartesianAxis', () => {
                         y: {
                             type: 'category',
                             position: 'left',
-                            label: { rotation, collision: { alwaysShow: !avoidCollisions }, formatter: multiline },
+                            label: {
+                                rotation,
+                                collision: { alwaysShow: !avoidCollisions },
+                                truncate: avoidCollisions,
+                                ...labelVariants[variant],
+                            },
                         },
                     },
                     series: [{ type: 'bar', direction: 'horizontal', xKey: 'category', yKey: 'value' }],
+                });
+                // Each drawn line, backed out of the rotation the labels share as `collidingPairs` does their boxes.
+                const collidingLinePairs = (nodes: AxisLabelNode[]) => {
+                    const lines = nodes.map((node) => {
+                        const anchor = rotatePoint(node.x, node.y, -node.rotation);
+                        return drawnLineBoxes(node).map((line) =>
+                            line.clone().translate(anchor.x - node.x, anchor.y - node.y)
+                        );
+                    });
+                    let count = 0;
+                    for (let i = 0; i < lines.length; i += 1) {
+                        for (let j = i + 1; j < lines.length; j += 1) {
+                            if (lines[i].some((a) => lines[j].some((b) => a.collidesBBox(b)))) count += 1;
+                        }
+                    }
+                    return count;
+                };
+
+                it.each([
+                    [40, 60],
+                    [60, 45],
+                ])('leaves no overlapping pair of %d boxed labels at rotation %d', async (count, rotation) => {
+                    await renderChart(denseOptions(count, rotation, false, 'boxed'));
+                    // Anti-vacuous: without avoidance this geometry really does overlap.
+                    expect(collidingPairs(getAxisLabelNodes(chart, 'left'))).toBeGreaterThan(0);
+
+                    await renderChart(denseOptions(count, rotation, true, 'boxed'));
+                    const nodes = getAxisLabelNodes(chart, 'left');
+                    expect(nodes.length).toBeGreaterThan(1);
+                    expect(collidingPairs(nodes)).toBe(0);
                 });
 
                 it.each([
                     [40, 60],
                     [60, 45],
-                ])('leaves no overlapping pair of %d labels at rotation %d', async (count, rotation) => {
-                    await renderChart(denseOptions(count, rotation, false));
-                    // Anti-vacuous: without avoidance this geometry really does overlap.
-                    expect(collidingPairs(getAxisLabelNodes(chart, 'left'))).toBeGreaterThan(0);
+                ])('interleaves %d unboxed labels at rotation %d by their lines', async (count, rotation) => {
+                    await renderChart(denseOptions(count, rotation, false, 'plain'));
+                    expect(collidingLinePairs(getAxisLabelNodes(chart, 'left'))).toBeGreaterThan(0);
 
-                    await renderChart(denseOptions(count, rotation, true));
+                    await renderChart(denseOptions(count, rotation, true, 'plain'));
                     const nodes = getAxisLabelNodes(chart, 'left');
-                    expect(nodes.length).toBeGreaterThan(1);
-                    expect(collidingPairs(nodes)).toBe(0);
+                    expect(collidingPairs(nodes)).toBeGreaterThan(0);
+                    expect(collidingLinePairs(nodes)).toBe(0);
                 });
             });
         });
@@ -4320,6 +4554,7 @@ describe('CartesianAxis', () => {
                         label: {
                             rotation: 45,
                             collision: { alwaysShow: !avoidCollisions },
+                            truncate: avoidCollisions,
                             ...(verticalAlign == null ? {} : { verticalAlign }),
                         },
                     },

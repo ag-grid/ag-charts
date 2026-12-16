@@ -1,9 +1,11 @@
 import {
+    type AxisLabelBox,
     BandScale,
     type BoxBounds,
     CategoryScale,
     ContinuousScale,
     DiscreteTimeScale,
+    type LabelLineExtents,
     OrdinalTimeScale,
     type ResolvedTextAlign,
     type Scale,
@@ -17,9 +19,11 @@ import {
     estimateTickCount,
     findMinMax,
     findRangeExtent,
+    fontWithSize,
     getTickTimeInterval,
     intervalMilliseconds,
     isArray,
+    labelTextBreaksLines,
     lowestGranularityForInterval,
     normalizeAngle360,
     normalizeAngle360FromDegrees,
@@ -29,9 +33,11 @@ import {
     tickLabelSpacingAcross,
     toDegrees,
     toPlainText,
+    writeLabelLineExtents,
 } from 'ag-charts-core';
 import type { PaddingOptions, TextWrap, VerticalAlign } from 'ag-charts-types';
 
+import type { ChartAxisLabel } from '../chartAxis';
 import { expandLabelBoxExtent, labelHasBox } from '../label';
 import { getVerticalAlignShift } from './axisLabelUtil';
 import type { TickInterval } from './axisTick';
@@ -55,6 +61,7 @@ import {
     isLabelFitEnabled,
     keptChars,
     labelFitsRoom,
+    pinnedTickLabelSpacing,
     ticksEqual,
     ticksSpacing,
     timeIntervalMaxLabelSize,
@@ -129,11 +136,13 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     const alwaysShow = !label.enabled || label.collision.alwaysShow;
     // Time ticks thin to a sparser interval rather than truncating to clear their neighbours.
     const truncatesToClear =
-        !alwaysShow && label.truncate === true && BandScale.is(options.scale) && !DiscreteTimeScale.is(options.scale);
+        label.truncate === true && BandScale.is(options.scale) && !DiscreteTimeScale.is(options.scale);
     const rotationOf = (fitIndex: number) => Math.min(fitIndex, lastRotationIndex);
     const rotationFits = Array.from({ length: rotations.length + 1 }, () => new WeakMap<TickData, RotationFit>());
     const labelPadding = expandLabelBoxExtent(label);
-    const spacingAt = (rotation: number) => tickLabelSpacing(label.collision.threshold, configuredRotation + rotation);
+    const pinnedSpacing = pinnedTickLabelSpacing(options.interval, options.isVertical);
+    const spacingAt = (rotation: number) =>
+        tickLabelSpacing(label.collision.threshold, configuredRotation + rotation, pinnedSpacing);
     const acrossAt = (rotation: number) => tickLabelSpacingAcross(spacingAt(rotation), configuredRotation + rotation);
     const alignAt = (rotation: number) =>
         getTextAlign(parallel, normalizeAngle360(configuredRotation + rotation), sideFlag, regularFlipFlag);
@@ -156,7 +165,9 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const [start, end] = alongBounds;
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         const drawn = configuredRotation + rotation;
-        const slides = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
+        const slides =
+            options.slideAcrossLabels === true ||
+            Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn)) > 1 - 1e-6;
         const turned = Math.cos(drawn) < 1 - 1e-9;
         const extentOf = (tick: TickDatum) =>
             labelAlongExtent(
@@ -204,18 +215,11 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     // Rotated labels stack line to line, so unboxed plain-text ones may overlap by the leading above and below their
     // glyphs. Rich text sets its own sizes, so its leading is unknown.
     const axisBoxed = labelHasBox(label);
-    const boxedByTick = new Map<string, boolean>();
-    const isBoxed = (tick: TickDatum) => {
-        if (options.labelBoxed == null) return axisBoxed;
-        let boxed = boxedByTick.get(tick.tickId);
-        if (boxed == null) {
-            boxed = options.labelBoxed(tick);
-            boxedByTick.set(tick.tickId, boxed);
-        }
-        return boxed;
-    };
+    const isBoxed = (tick: TickDatum) => (tick.labelStyle == null ? axisBoxed : labelHasBox(tick.labelStyle));
     const glyphInset = (tick: TickDatum) =>
         isArray(tick.tickLabel) || isBoxed(tick) ? 0 : outerLeading(tick, label.fontSize);
+    const tickLines = (tick: TickDatum, textAlign: ResolvedTextAlign) =>
+        isBoxed(tick) ? undefined : tickLabelLines(tick, label, textAlign);
     const labelBoxes = (ticks: TickDatum[], rotationIndex: number) => {
         const { rotation, textAlign, textBaseline } = labelFrame(rotationIndex);
         // Where the band flush will leave each label, rather than where the anchor sits now: rotated
@@ -231,7 +235,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             textBaseline,
             textAlign,
             bandOffsets,
-            Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined
+            Math.cos(configuredRotation + rotation) < 1 - 1e-9 ? glyphInset : undefined,
+            tickLines
         );
     };
     // Turned labels truncated to clear their neighbours go on one line where that shows every label; where labels are
@@ -258,8 +263,14 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         const drawn = configuredRotation + rotation;
         const alongText = Math.abs(options.isVertical ? Math.sin(drawn) : Math.cos(drawn));
         const spacing = spacingAt(rotation);
+        const horizontalPadding = (tick: TickDatum) => {
+            const { left, right } = tickLabelBoxExtent(tick, labelPadding);
+            return left + right;
+        };
         const maxWidthApart = (a: TickDatum, b: TickDatum) =>
-            Math.abs(b.translation - a.translation) * alongText - spacing - labelPadding.left - labelPadding.right;
+            Math.abs(b.translation - a.translation) * alongText -
+            spacing -
+            (horizontalPadding(a) + horizontalPadding(b)) / 2;
         const labelled = ticks.filter((tick) => tick.tickLabel != null && tick.tickLabel !== '');
         const boxes = labelBoxes(ticks, lastRotationIndex);
         const maxWidths = new Map<TickDatum, number>();
@@ -275,7 +286,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
         for (let tick of ticks) {
             const maxWidth = maxWidths.get(tick) ?? Infinity;
             if (!tick.isPrimary && tick.tickLabel != null && tick.textMetrics.width > maxWidth) {
-                const minChars = Math.min(MIN_TRUNCATED_CHARS, keptChars(tick.fitSource ?? tick.tickLabel));
+                const floor = alwaysShow ? 1 : MIN_TRUNCATED_CHARS;
+                const minChars = Math.min(floor, keptChars(tick.fitSource ?? tick.tickLabel));
                 tick = fitTickAtRotation(options, tick, rotations[lastRotationIndex], Infinity, { maxWidth, wrapping });
                 if (keptChars(tick.tickLabel) < minChars) return;
             }
@@ -343,15 +355,12 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             fit.overlapCount ??= countOverlaps(candidate, rotationIndex, Infinity);
             return fit.overlapCount;
         },
-        // Fixed ticks are only thinned where their labels overlap past any allowance, never to keep a gap.
         clearStride: (candidate: TickData, rotationIndex: number) => {
             const { ticks } = fitAt(candidate, rotationIndex).tickData;
-            const spacing = Math.min(0, spacingAt(labelFrame(rotationIndex).rotation));
-            if (countLabelOverlaps(ticks, rotationIndex, 1, spacing) === 0) return 1;
+            if (countLabelOverlaps(ticks, rotationIndex, 1) === 0) return 1;
             const labelCount = ticks.filter(isStridedLabel).length;
             for (let stride = 2; stride < labelCount; stride++) {
-                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1, spacing) === 0)
-                    return stride;
+                if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1) === 0) return stride;
             }
             return Math.max(1, labelCount);
         },
@@ -397,7 +406,8 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             }
         },
         labelFit,
-        alwaysShow,
+        // Truncating always-shown labels are thinned once they cannot keep one character.
+        !label.enabled || (alwaysShow && !truncatesToClear),
         label.enabled ? rotations.length : 1,
         truncatesToClear
     );
@@ -679,19 +689,22 @@ function calculateRawTicks<TScale extends Scale<TDatum, number, TickInterval<TSc
                     timeInterval = minTimeInterval;
                 }
 
-                const intervalTicks =
-                    timeInterval == null
-                        ? undefined
-                        : getTimeIntervalTicks(
-                              scale,
-                              visibleRange,
-                              tickCount,
-                              maxTickCount,
-                              tickParams,
-                              timeInterval,
-                              reverse,
-                              minimumTimeGranularity
-                          );
+                const intervalTicksFor = (tickInterval: AnyTimeInterval) =>
+                    getTimeIntervalTicks(
+                        scale,
+                        visibleRange,
+                        tickCount,
+                        maxTickCount,
+                        tickParams,
+                        tickInterval,
+                        reverse,
+                        minimumTimeGranularity
+                    );
+                let intervalTicks = timeInterval == null ? undefined : intervalTicksFor(timeInterval);
+                if (intervalTicks?.promotedInterval != null) {
+                    timeInterval = intervalTicks.promotedInterval;
+                    intervalTicks = intervalTicksFor(timeInterval);
+                }
                 if (intervalTicks) {
                     ({ ticks: rawTicks, primaryTicksIndices, alignment } = intervalTicks);
                 } else {
@@ -792,34 +805,57 @@ function createLabelData(
     anchorOffset: number,
     rotation: number,
     isVertical: boolean,
-    labelPadding: Required<PaddingOptions>,
+    axisPadding: Required<PaddingOptions>,
     textBaseline: VerticalAlign,
     textAlign: ResolvedTextAlign,
     bandOffsets?: number[],
-    glyphInset?: (tick: TickDatum) => number
+    glyphInset?: (tick: TickDatum) => number,
+    linesOf?: (tick: TickDatum, textAlign: ResolvedTextAlign) => LabelLineExtents | undefined
 ) {
-    const labelData: BoxBounds[] = [];
-    const xPadding = labelPadding.left + labelPadding.right;
-    const yPadding = labelPadding.top + labelPadding.bottom;
+    const labelData: AxisLabelBox[] = [];
 
     for (let i = 0; i < tickData.length; i += 1) {
         const { tickLabel, textMetrics, translation, labelShift = 0 } = tickData[i];
         if (tickLabel == null || tickLabel === '') continue;
 
+        const padding = tickLabelBoxExtent(tickData[i], axisPadding);
         const inset = glyphInset?.(tickData[i]) ?? 0;
         const cross = labelOffset + (bandOffsets?.[i] ?? 0);
         const along = translation + anchorOffset + labelShift;
         // The boxes are compared in each label's own frame: its anchor where the axis draws it, turned by `rotation`.
         const { x, y } = isVertical ? rotatePoint(cross, along, -rotation) : rotatePoint(along, -cross, -rotation);
-        const width = textMetrics.width + xPadding;
-        const height = textMetrics.height + yPadding - 2 * inset;
-        const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - labelPadding.top + inset;
-        const left = x - textAlignShift(textMetrics.width, textAlign) - labelPadding.left;
+        const width = textMetrics.width + padding.left + padding.right;
+        const height = textMetrics.height + padding.top + padding.bottom - 2 * inset;
+        const top = y + getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - padding.top + inset;
+        const left = x - textAlignShift(textMetrics.width, textAlign) - padding.left;
 
-        labelData.push({ x: left, y: top, width, height });
+        const lines = linesOf?.(tickData[i], textAlign);
+        if (lines == null) {
+            labelData.push({ x: left, y: top, width, height });
+        } else {
+            labelData.push({ x: left, y: top, width, height, lines, lineInset: inset });
+        }
     }
 
     return labelData;
+}
+
+const tickLineCache = new WeakMap<
+    TickDatum,
+    { label: ChartAxisLabel; textAlign: ResolvedTextAlign; lines: LabelLineExtents | undefined }
+>();
+
+/** A multi-line label's lines, measured once per tick, label style and alignment. */
+function tickLabelLines(tick: TickDatum, label: ChartAxisLabel, textAlign: ResolvedTextAlign) {
+    const { tickLabel } = tick;
+    if (tickLabel == null || !labelTextBreaksLines(tickLabel)) return;
+    const cached = tickLineCache.get(tick);
+    if (cached?.label === label && cached.textAlign === textAlign) return cached.lines;
+    const out: number[] = [];
+    const font = fontWithSize(tick.labelStyle ?? label, tick.fontSize);
+    const lines = writeLabelLineExtents(out, tickLabel, font, textAlign) === 0 ? undefined : out;
+    tickLineCache.set(tick, { label, textAlign, lines });
+    return lines;
 }
 
 /** Half the leading of a label's lines: the space their line box leaves above and below the glyphs. */
@@ -831,16 +867,31 @@ function outerLeading({ tickLabel, textMetrics, fontSize, labelStyle }: TickDatu
     return Math.max(0, (textMetrics.height / lines - size) / 2);
 }
 
+const styledBoxExtents = new WeakMap<ChartAxisLabel, Required<PaddingOptions>>();
+
+/** The extent of a label's box beyond its text: its `itemStyler` one when styled, otherwise the axis's `axisExtent`. */
+function tickLabelBoxExtent({ labelStyle }: TickDatum, axisExtent: Required<PaddingOptions>) {
+    if (labelStyle == null) return axisExtent;
+    let extent = styledBoxExtents.get(labelStyle);
+    if (extent == null) {
+        extent = expandLabelBoxExtent(labelStyle);
+        styledBoxExtents.set(labelStyle, extent);
+    }
+    return extent;
+}
+
 /** How far along the axis a label's padded box reaches, as drawn turned by `rotation` from the horizontal. */
 export function labelAlongExtent(
-    { textMetrics, translation }: TickDatum,
+    tick: TickDatum,
     anchorOffset: number,
     rotation: number,
     isVertical: boolean,
-    labelPadding: Required<PaddingOptions>,
+    axisPadding: Required<PaddingOptions>,
     textBaseline: VerticalAlign,
     textAlign: ResolvedTextAlign
 ): [number, number] {
+    const { textMetrics, translation } = tick;
+    const labelPadding = tickLabelBoxExtent(tick, axisPadding);
     const left = -textAlignShift(textMetrics.width, textAlign) - labelPadding.left;
     const top = getVerticalAlignShift(textMetrics.height, 'top', textBaseline) - labelPadding.top;
     const right = left + textMetrics.width + labelPadding.left + labelPadding.right;

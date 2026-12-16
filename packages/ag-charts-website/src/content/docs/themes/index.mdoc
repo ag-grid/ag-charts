@@ -38,7 +38,7 @@ type AgChartThemeName =
     | 'ag-opal-dark';
 ```
 
-The `ag-opal` and `ag-opal-dark` themes give each series a pattern and raise text contrast, for people with low vision or colour blindness. See [Accessible Themes](./accessibility-themes/).
+The `ag-opal` and `ag-opal-dark` themes give each series a pattern and raise text contrast, for people with low vision or colour blindness. See [Opal Theme](./opal-theme/).
 
 Select a theme in the example below to apply it to the chart.
 
@@ -101,7 +101,7 @@ These arrays are:
 - `strokes` - the stroke colours used around the edges of shapes.
 - `markerShapes` - the marker shapes, used by all series with markers except Bubble Series.
 - `colorScaleFills` - the colours of the [colour scale](./colour-scale/), used by all series with a colour scale.
-- `lineDashes` - the [line dash](./fills-borders/#line-dash) patterns, used for the strokes of Line, Area, Range Area, Radar Line and Radar Area Series.
+- `lineDashes` - the [line dash](./fills-strokes/#line-dash) patterns, used for the strokes of Line, Area, Range Area, Radar Line, Radar Area and Map Line Series.
 
 {% chartExampleRunner title="Palette" name="palettes" type="generated"  /%}
 
@@ -169,9 +169,10 @@ The chart `textColor` is derived from the controls. With no `onto`, `mix` fades 
 ```js format="snippet"
 const myTheme = {
     params: {
-        accentColor: '#0d7680',
-        subtleTextColor: { ref: 'textColor', mix: 0.6 },
-        tooltipBackgroundColor: { ref: 'accentColor', mix: 0.1, onto: 'backgroundColor' },
+        accentColor: '#2f6df0',
+        backgroundColor: '#ffffff',
+        foregroundColor: '#1b2a4a',
+        textColor: { ref: 'accentColor', mix: 0.35 },
     },
 };
 ```

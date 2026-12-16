@@ -10,7 +10,7 @@ import type { AnnotationOptionsColorPickerType } from '../annotationTypes';
 import { type PointDatum, createPointDatum } from './pointDatum';
 import { type StartEndDatum, createStartEndDatum } from './startEndDatum';
 
-export interface TextualFields extends FontFields, LabelFields {
+interface TextualFields extends FontFields, LabelFields {
     text: string;
 }
 

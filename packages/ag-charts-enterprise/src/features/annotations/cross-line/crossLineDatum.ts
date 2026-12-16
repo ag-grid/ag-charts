@@ -14,7 +14,7 @@ import {
 import { AnnotationType } from '../annotationTypes';
 import type { PointType } from '../utils/scale';
 
-export interface CrossLineTypeDatum extends AnnotationDatumBase, StrokeFields, LineStyleFields {
+interface CrossLineTypeDatum extends AnnotationDatumBase, StrokeFields, LineStyleFields {
     value?: PointType;
     handle: HandleDatum;
     axisLabel: AxisLabelDatum;

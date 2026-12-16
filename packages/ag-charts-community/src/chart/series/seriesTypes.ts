@@ -5,6 +5,7 @@ import type {
     ChartAxisDirection,
     DomainWithMetadata,
     Group,
+    LabelMarkers,
     LabelObstacle,
     Node,
     PlacedLabel,
@@ -53,9 +54,7 @@ interface ChartAxisLike {
 
 export type DatumIndex = number;
 export type ItemId = string;
-export type ItemType = 'positive' | 'negative' | 'total' | 'subtotal' | 'up' | 'down' | 'low' | 'high' | 'close';
-
-export type SeriesNodeEventTypes = 'nodeContextMenuAction' | 'seriesNodeClick' | 'seriesNodeDoubleClick';
+type ItemType = 'positive' | 'negative' | 'total' | 'subtotal' | 'up' | 'down' | 'low' | 'high' | 'close';
 
 export type DatumRangeReader = (sampledDatumIndex: number) => [number, number] | undefined;
 
@@ -178,6 +177,8 @@ export interface ISeries<TDatum extends SeriesNodeDatum, TOptions extends ISerie
      */
     getLabelCandidateResolver?(): PositionedCandidateResolver | undefined;
     getLabelObstacles?(): LabelObstacle[] | undefined;
+    /** Markers drawn without labels of their own, which other labels avoid. */
+    getLabelMarkers?(): LabelMarkers | undefined;
     getTooltipContent(datumIndex: DatumIndex, removeThisDatum: TDatum | undefined): TooltipContent | undefined;
     getDatumAriaMeta(seriesDatum: TDatum, description: string): ISeriesAriaMeta | undefined;
     getCategoryValue(datumIndex: number): any;
@@ -244,7 +245,7 @@ export interface ISeries<TDatum extends SeriesNodeDatum, TOptions extends ISerie
     ensureBucketLookupFeature(): BucketLookupFeature | undefined;
 }
 
-export interface CrosshairSnapConfig {
+interface CrosshairSnapConfig {
     /** Key properties to snap to, or `undefined` when the series has no list. */
     readonly snapTo: readonly string[] | undefined;
     readonly mode: 'all' | 'nearest';

@@ -2,6 +2,7 @@ import { type TextAlign, _ModuleSupport } from 'ag-charts-community';
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     type InternalAgGradientColor,
     type LinearScale,
     type NormalisedGaugeColorStop,
@@ -15,6 +16,7 @@ import {
     cachedTextMeasurer,
     getColorStops,
     isArray,
+    labelLineAlign,
     measureTextSegments,
     toNumberOrUndefined,
     toPlainText,
@@ -32,7 +34,7 @@ import {
 import { type LabelFormatting, formatSingleLabel } from '../util/labelFormatter';
 import type { LinearGaugeLabelDatum } from './linearGaugeTypes';
 
-export function createLinearGradient(
+function createLinearGradient(
     fills: NormalisedGaugeColorStop[] | undefined,
     fillMode: AgGaugeFillMode,
     defaultColorRange: string[],
@@ -559,19 +561,31 @@ export function linearGaugeLabelDatum(
     bboxes: LinearGaugeLabelBBoxes
 ): GaugePointLabelDatum | undefined {
     const { placements, collision } = labelDatum;
+    const candidateAt = (
+        id: number,
+        placement: AgLinearGaugeLabelPlacement,
+        { box, region, layout, align }: LinearGaugeLabelLayout
+    ): GaugeLabelCandidate => {
+        const style = isOutsidePlacement(placement) ? labelDatum.outsideStyle : labelDatum.insideStyle;
+        if (_ModuleSupport.labelHasBox(style)) return { id, box, region };
+        const { fontStyle, fontWeight, fontFamily } = labelDatum;
+        const font = { fontSize: layout.fontSize, fontStyle, fontWeight, fontFamily, lineHeight: layout.lineHeight };
+        const lineAlign = opts.horizontal ? horizontalTextAligns[align] : 'center';
+        return { id, box, region, lines: { text: layout.text, font, align: labelLineAlign(lineAlign) } };
+    };
     const candidates: GaugeLabelCandidate[] = [];
     const overflowing: GaugeLabelCandidate[] = [];
     for (let index = 0; index < placements.length; index++) {
         const fitted = layoutLinearGaugeLabel(labelText, labelDatum, placements[index], false, opts, bboxes);
         if (fitted != null) {
-            candidates.push({ id: index, box: fitted.box, region: fitted.region });
+            candidates.push(candidateAt(index, placements[index], fitted));
             continue;
         }
         const overflow = collision?.alwaysShow
             ? layoutLinearGaugeLabel(labelText, labelDatum, placements[index], true, opts, bboxes)
             : undefined;
         if (overflow != null) {
-            overflowing.push({ id: placements.length + index, box: overflow.box, region: overflow.region });
+            overflowing.push(candidateAt(placements.length + index, placements[index], overflow));
         }
     }
 
@@ -583,7 +597,9 @@ export function linearGaugeLabelDatum(
         candidates.concat(overflowing),
         collision,
         false,
-        seriesArea
+        seriesArea,
+        undefined,
+        CANDIDATE_LINE_LAYOUT
     );
 }
 

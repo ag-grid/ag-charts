@@ -1,4 +1,4 @@
-import { AgCartesianChartOptions, AgCharts, AgUnitTimeAxisThemeOptions, LegendModule } from 'ag-charts-community';
+import { AgCartesianChartOptions, AgCharts, AgTimeAxisOptions, LegendModule } from 'ag-charts-community';
 import { LineSeriesModule, ModuleRegistry, NumberAxisModule, TimeAxisModule } from 'ag-charts-community';
 
 ModuleRegistry.registerModules([LegendModule, LineSeriesModule, NumberAxisModule, TimeAxisModule]);
@@ -64,7 +64,7 @@ const options: AgCartesianChartOptions = {
 const chart = AgCharts.create(options);
 
 function intervalChange(event: Event) {
-    const axis = options.axes!.x as AgUnitTimeAxisThemeOptions;
+    const axis = options.axes!.x as AgTimeAxisOptions;
 
     switch ((event.target as HTMLInputElement).value) {
         case 'month':

@@ -690,6 +690,48 @@ describe('Quadrant Preset', () => {
             expect(ctx.snapshot()).toMatchImage(shorthandImage);
         });
     });
+
+    describe('shared region padding', () => {
+        const sharedPaddingOptions = (): AgQuadrantChartOptions => {
+            const base = regionLabelOptions('inside-outer-outer');
+            const options: AgQuadrantChartOptions = {
+                ...base,
+                regions: { ...base.regions, padding: 30, topLeft: { ...base.regions?.topLeft, padding: 0 } },
+            };
+            prepareEnterpriseTestOptions(options);
+            return options;
+        };
+
+        it('applies regions.padding to every region a region padding does not override', () => {
+            const cartesianOptions = createQuadrant(
+                sharedPaddingOptions(),
+                undefined,
+                undefined,
+                undefined,
+                new Logger(),
+                () => undefined
+            );
+
+            expect(cartesianOptions.seriesArea?.backgroundRegions?.map((region) => region.padding)).toEqual([
+                0, 30, 30, 30,
+            ]);
+        });
+
+        it('should render to canvas as expected', async () => {
+            chart = AgCharts.createQuadrantChart(sharedPaddingOptions());
+            await compare();
+        });
+
+        it('rejects an invalid regions.padding once, at the path the user set', async () => {
+            const options = sharedPaddingOptions();
+            options.regions = { ...options.regions, padding: 'wide' as unknown as number };
+
+            chart = AgCharts.createQuadrantChart(options);
+            await waitForChartStability(chart);
+
+            expectWarningsCalls().toEqual([[expect.stringContaining('`regions.padding`')]]);
+        });
+    });
 });
 
 // The preset `themeTemplate` is baked into the resolved `ChartTheme`, so charts sharing a theme

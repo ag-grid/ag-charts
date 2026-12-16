@@ -37,6 +37,7 @@ import type {
     AgRadiusCategoryAxisOptions,
     AgRadiusNumberAxisOptions,
     AgRangeCrossLineOptions,
+    AgTickLabelCollisionOptions,
     AgTimeAxisOptions,
     AgTimeAxisParentLevel,
     AgTimeInterval,
@@ -54,6 +55,8 @@ import type { NormalisedChartLabelCollisionOptions, NormalisedLabelFitOptions } 
 
 // --- Label normalised shapes ---
 export type NormalisedAxisLabelCollisionOptions = Normalised<AgAxisLabelCollisionOptions, 'alwaysShow'>;
+
+export type NormalisedTickLabelCollisionOptions = Normalised<AgTickLabelCollisionOptions, 'alwaysShow'>;
 
 // `mirrored`/`parallel` are axis-instance state managed by `Axis.updateDirection()`, not user-facing options.
 type AxisLabelRequiredKeys =

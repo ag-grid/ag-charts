@@ -793,12 +793,13 @@ export class OutlineFitRegion implements FitRegion {
     private padX = 0;
     private padY = 0;
     private inset = 0;
+    private symmetric = false;
     private readonly span: [number, number] = [0, 0];
 
     /**
      * `centred` holds the block centred on `(x, y)`, so it is drawn in the bands it was wrapped to; otherwise
      * the region offers all the room above and below, for a block hung from the outline's top. No more than
-     * `reach` is offered either way.
+     * `reach` is offered either way. `symmetric` also holds each line centred on `x`.
      */
     set(
         outline: ItemOutline,
@@ -808,9 +809,11 @@ export class OutlineFitRegion implements FitRegion {
         padY: number,
         inset: number,
         centred = true,
-        reach = Infinity
+        reach = Infinity,
+        symmetric = false
     ): this {
         this.outline = outline;
+        this.symmetric = symmetric;
         this.x = x;
         this.y = y;
         this.padX = padX;
@@ -837,6 +840,10 @@ export class OutlineFitRegion implements FitRegion {
         }
         const left = span[0] - x + padX - EPSILON;
         const right = span[1] - x - padX + EPSILON;
+        if (this.symmetric) {
+            const half = Math.max(0, Math.min(-left, right));
+            return [-half, half];
+        }
         if (left <= right) return [left, right];
         const mid = (left + right) / 2;
         return [mid, mid];

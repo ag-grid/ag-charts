@@ -66,8 +66,7 @@ let updateInterval: ReturnType<typeof setInterval> | undefined;
 /** inScope */
 function update() {
     data = applyLiveUpdate(data);
-    options.data = data;
-    chart.update(options);
+    chart.updateDelta({ data });
 }
 
 /** inScope */
@@ -107,16 +106,13 @@ function toggleUpdates() {
 }
 
 function setColor(value: string) {
-    options.flashOnUpdate!.fill = value;
-    chart.update(options);
+    chart.updateDelta({ flashOnUpdate: { fill: value } });
 }
 
 function setFlashDuration(value: string) {
-    options.flashOnUpdate!.flashDuration = Number(value);
-    chart.update(options);
+    chart.updateDelta({ flashOnUpdate: { flashDuration: Number(value) } });
 }
 
 function setFadeDuration(value: string) {
-    options.flashOnUpdate!.fadeOutDuration = Number(value);
-    chart.update(options);
+    chart.updateDelta({ flashOnUpdate: { fadeOutDuration: Number(value) } });
 }

@@ -2,6 +2,7 @@ import type { PaddingOptions } from 'ag-charts-types';
 
 import type { BoxBounds } from '../geometry/boxBounds';
 import type { ItemOutline } from '../geometry/itemOutline';
+import { type LabelLineAlign, type LabelLineLayout, labelLineAlign } from '../geometry/labelLines';
 import {
     type CandidateFitTarget,
     type CandidateLabelStyle,
@@ -50,11 +51,13 @@ export interface PolarLabelCollision {
 }
 
 /** The room a fitted polar label fits to: a container, or the outline of its item. */
-export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'outline' | 'inset'>;
+export type PolarFitTarget = Pick<CandidateFitTarget, 'container' | 'outline' | 'inset' | 'anchored'>;
 
 export interface PolarLabelStyle {
     readonly font: FontOptions;
     readonly boxPadding: Required<PaddingOptions>;
+    /** Drawn in a box, which it collides by rather than by its lines. */
+    readonly boxed: boolean;
     readonly fit?: (text: NormalisedTextOrSegments) => LabelFitDescriptor | undefined;
 }
 
@@ -78,16 +81,24 @@ const FIXED_LABEL_COLLISIONS: LabelAvoidance = {
     axisLabel: false,
 };
 
-/** Label solve input for labels drawn at `(centreX, centreY)` plus each label's own offset. */
-export function polarLabelData(
-    nodeData: Iterable<{ readonly label?: PolarLabelDatum; readonly point?: Readonly<SizedPoint> }>,
-    style: PolarLabelStyle,
+/**
+ * Label solve input for labels drawn at `(centreX, centreY)` plus each label's own offset, each in the style
+ * `styleOf` resolves for its node; a node without a style draws no label.
+ */
+export function polarLabelData<
+    TNode extends { readonly label?: PolarLabelDatum; readonly point?: Readonly<SizedPoint> },
+>(
+    nodeData: Iterable<TNode>,
+    styleOf: (node: TNode) => PolarLabelStyle | undefined,
     centreX: number,
     centreY: number
 ): PointLabelDatum[] {
     const data: PointLabelDatum[] = [];
-    for (const { label, point } of nodeData) {
-        if (label != null) data.push(polarLabelDatum(label, style, centreX, centreY, point));
+    for (const node of nodeData) {
+        const { label, point } = node;
+        if (label == null) continue;
+        const style = styleOf(node);
+        if (style != null) data.push(polarLabelDatum(label, style, centreX, centreY, point));
     }
     return data;
 }
@@ -106,12 +117,12 @@ export function polarLabelDatum(
     fit?: LabelFitDescriptor,
     collision?: PolarLabelCollision
 ): PointLabelDatum {
-    const { font, boxPadding: padding } = style;
+    const { font, boxPadding: padding, boxed } = style;
     const { text, textAlign, textBaseline } = label;
     const anchor = { x: centreX + label.x, y: centreY + label.y, textAlign, textBaseline };
     const box = polarLabelBox(text, anchor, font, padding);
     const labelFit = fit ?? style.fit?.(text);
-    const fitTo = labelFit && { ...fitTarget, anchor, padding };
+    const fitTo = labelFit && { ...fitTarget, anchor, padding, boxed };
     const datum: PolarPointLabelDatum = {
         target: label,
         origin: anchor,
@@ -132,6 +143,7 @@ export function polarLabelDatum(
                 ? { box, unbounded: true, fitTo }
                 : { box, region: collision.region, flushToRegion: false, fitTo },
         ],
+        lineLayout: boxed ? undefined : sharedLineLayout(font, labelLineAlign(textAlign)),
     };
     return datum;
 }
@@ -165,15 +177,27 @@ export function restylePolarCandidate(
 ): PositionedLabelCandidate {
     if (style == null || !isPolarPointLabelDatum(datum)) return candidate;
     if (style.hidden === true) return { ...candidate, hidden: true };
-    const { font, boxPadding: padding } = style;
+    const { font, boxPadding: padding, boxed } = style;
     const box = polarLabelBox(datum.target.text, datum.origin, font, padding);
-    const fitTo = candidate.fitTo && { ...candidate.fitTo, font, padding };
+    const fitTo = candidate.fitTo && { ...candidate.fitTo, font, padding, boxed };
     return { ...candidate, box, size: box, fitTo };
 }
 
 /** A polar item's outline as a `shape` obstacle, owned by the datum it draws. */
 export function polarOutlineObstacle(outline: ItemOutline, sourceId: string, entityIndex: number): LabelObstacle {
     return { kind: 'outline', box: outline.bounds, outline, category: 'shape', sourceId, entityIndex };
+}
+
+// OPTIMIZATION: one layout per style font and alignment, not one per datum.
+const lineLayouts = new WeakMap<FontOptions, Partial<Record<LabelLineAlign, LabelLineLayout>>>();
+function sharedLineLayout(font: FontOptions, align: LabelLineAlign): LabelLineLayout {
+    let byAlign = lineLayouts.get(font);
+    if (byAlign == null) {
+        byAlign = {};
+        lineLayouts.set(font, byAlign);
+    }
+    byAlign[align] ??= { font, align };
+    return byAlign[align];
 }
 
 /** Records on each label whether the solve kept it, and the text and size it was fitted at. */

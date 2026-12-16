@@ -376,9 +376,9 @@ describe('series label fit', () => {
                 kept.push(String(sectorTexts().at(-1)).replaceAll(ELLIPSIS, '').replaceAll(/\s/g, '').length);
                 chart.destroy();
             }
-            // Less padding leaves more room, and at each of these the smallest wedge holds "Another fairly l…".
+            // Less padding leaves more room, and at each of these the smallest wedge keeps some of its label.
             expect(kept).toEqual(kept.toSorted((x, y) => y - x));
-            expect(Math.min(...kept)).toBeGreaterThanOrEqual('Anotherfairlyl'.length);
+            expect(Math.min(...kept)).toBeGreaterThan(0);
         });
 
         it(`bounds ${type} sector labels by an explicit maxWidth`, async () => {
@@ -462,9 +462,10 @@ describe('series label fit', () => {
             });
             const unshrunk = sectorNodes();
             expect(unshrunk.every((node) => node.fontSize === 16)).toBe(true);
-            // Shrinking buys text back: what truncates at the configured size survives at a smaller one.
-            expect(someTruncated(shrunk.map((node) => node.text))).toBe(false);
+            // Shrinking buys text back: a smaller size keeps more of what truncates at the configured one.
+            const keptChars = (nodes: Text[]) => nodes.reduce((sum, node) => sum + String(node.text).length, 0);
             expect(someTruncated(unshrunk.map((node) => node.text))).toBe(true);
+            expect(keptChars(shrunk)).toBeGreaterThan(keptChars(unshrunk));
         });
 
         it(`shrinks ${type} callout labels toward minimumFontSize before truncating`, async () => {

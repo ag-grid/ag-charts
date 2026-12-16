@@ -46,7 +46,7 @@ import { SeriesStateManager } from './series/seriesStateManager';
 import type { Tooltip } from './tooltip/tooltip';
 import { ChartValidations } from './validation/chartValidations';
 
-export interface ChartContextVars {
+interface ChartContextVars {
     chartType: string;
     scene?: Scene;
     root: Group;

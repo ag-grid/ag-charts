@@ -22,8 +22,7 @@ import {
     hoverLegendItem,
     itShadowsTheHoveredItem,
     recordParamsByHighlightState,
-    setupMockCanvas,
-    setupMockConsole,
+    useGlowCharts,
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { Color, RadialColumnShape, Rect, Sector, Transformable, overrideTintableShadows } from 'ag-charts-core';
@@ -77,8 +76,6 @@ interface SeriesCase {
     glow: GlowDefaults;
     /** Whether the glow takes the neutral colour of the theme, not the colour of the item it surrounds. */
     neutralFill?: true;
-    /** Set where the hovered item glows only when the glow is enabled, not by default. */
-    glowOnHover?: false;
 }
 
 interface GlowDefaults {
@@ -265,7 +262,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'sankey nodes',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: Rect,
         hover: FLOW_NODE,
@@ -283,7 +279,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'chord nodes',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: Sector,
         hover: FLOW_NODE,
@@ -301,7 +296,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'sankey links',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: SankeyLink,
         hover: FLOW_LINK,
@@ -319,7 +313,6 @@ const SERIES: SeriesCase[] = [
     {
         name: 'chord links',
         glow: GLOW,
-        glowOnHover: false,
         data: FLOW_DATA,
         kind: ChordLink,
         hover: FLOW_LINK,
@@ -589,14 +582,7 @@ const HLC_CASE: SeriesCase = {
 };
 
 describe('highlight glow (enterprise series)', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     /** Whether a shape casts anything: its glow, or a shadow, which a highlight copy never casts. */
     const casts = (shape: Shape) => shape.fillShadow?.enabled === true || shape.fillGlow?.enabled === true;
@@ -611,10 +597,10 @@ describe('highlight glow (enterprise series)', () => {
         const drawn = (shapes: Iterable<Shape>) =>
             [...shapes].filter((shape) => (shape.constructor as unknown) === testCase.kind && shape.visible);
         if (testCase.layers) {
-            const { inPlace, highlighted } = testCase.layers(chart);
+            const { inPlace, highlighted } = testCase.layers(chart());
             return { inPlace: drawn(inPlace), highlighted: drawn(highlighted) };
         }
-        const series = getSeriesAt(chart);
+        const series = getSeriesAt(chart());
         return {
             inPlace: drawn(collectShapes(series.contentGroup)),
             highlighted: drawn(collectShapes(series.highlightGroup)),
@@ -623,7 +609,7 @@ describe('highlight glow (enterprise series)', () => {
 
     /** Raises the highlight on `datum` (or clears it) as the pointer would. */
     const raiseHighlight = (datum?: HighlightNodeDatum) => {
-        const { ctx, id } = deproxy(chart);
+        const { ctx, id } = deproxy(chart());
         ctx.highlightManager.updateHighlight(id, datum);
     };
 
@@ -634,18 +620,18 @@ describe('highlight glow (enterprise series)', () => {
         drawingMode: 'cutout' | 'overlay' = 'cutout'
     ) => {
         // The series of a case belongs to one chart kind, which a union of every chart kind's options cannot say.
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: testCase.data,
             animation: { enabled: false },
             legend: { enabled: false },
             highlight: { drawingMode },
             ...testCase.chartOptions,
             series: [testCase.series(shadow, highlightOptions)],
-        } as AgChartOptions);
+        });
 
-        const datum = testCase.hover?.(chart) ?? getSeriesNodeData<HighlightNodeDatum>(chart)[0];
+        const datum = testCase.hover?.(chart()) ?? getSeriesNodeData<HighlightNodeDatum>(chart())[0];
         if (datum != null) raiseHighlight(datum);
-        await waitForChartStability(chart);
+        await waitForChartStability(chart());
 
         return layersOf(testCase);
     };
@@ -678,7 +664,7 @@ describe('highlight glow (enterprise series)', () => {
             const [node] = highlighted;
             const { x, y, width } = Transformable.toCanvas(node);
             const pixelAt = (px: number, py: number) => [
-                ...deproxy(chart).ctx.scene.canvas.context.getImageData(Math.round(px), Math.round(py), 1, 1).data,
+                ...deproxy(chart()).ctx.scene.canvas.context.getImageData(Math.round(px), Math.round(py), 1, 1).data,
             ];
             // On the upper wick, level with the glow that is cast from it.
             const centre = x + width / 2;
@@ -731,14 +717,14 @@ describe('highlight glow (enterprise series)', () => {
             const { highlighted } = await hoverItem(stroked, undefined, { highlightedItem: { glow } }, drawingMode);
             const { x, y, width, height } = Transformable.toCanvas(highlighted[0]);
             const region = [
-                ...deproxy(chart).ctx.scene.canvas.context.getImageData(
+                ...deproxy(chart()).ctx.scene.canvas.context.getImageData(
                     Math.round(x) - 8,
                     Math.round(y) - 8,
                     Math.round(width) + 16,
                     Math.round(height) + 16
                 ).data,
             ];
-            chart.destroy();
+            chart().destroy();
             return region;
         };
 
@@ -804,7 +790,7 @@ describe('highlight glow (enterprise series)', () => {
                 const glowFill = highlighted[0].getCastShadow('glow')?.fill;
                 expect(sameColour(glowFill, expected)).toBe(false);
                 expect(sameColour(glowFill, NEUTRAL_FILL)).toBe(true);
-                chart.destroy();
+                chart().destroy();
             }
         });
 
@@ -837,7 +823,7 @@ describe('highlight glow (enterprise series)', () => {
                     const glowFill = castGlowOf(highlighted[0])?.fill;
                     expect(sameColour(glowFill, expected)).toBe(false);
                     expect(sameColour(glowFill, NEUTRAL_FILL)).toBe(true);
-                    chart.destroy();
+                    chart().destroy();
                 }
             }
         );
@@ -854,18 +840,18 @@ describe('highlight glow (enterprise series)', () => {
                 shadow: SHADOW,
                 highlight: { unhighlightedItem: { glow: HIGHLIGHT_GLOW } },
             };
-            chart = await createEnterpriseChart({
+            await createFrom({
                 data: ukData,
                 topology: ukTopology,
                 animation: { enabled: false },
                 legend: { enabled: false },
                 series: [sibling, sibling],
-            } as AgChartOptions);
-            raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart, 0)[0]);
-            await waitForChartStability(chart);
+            });
+            raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart(), 0)[0]);
+            await waitForChartStability(chart());
 
             const drawn = (index: number) =>
-                [...collectShapes(getSeriesAt(chart, index).contentGroup)].filter(
+                [...collectShapes(getSeriesAt(chart(), index).contentGroup)].filter(
                     (shape) => shape instanceof GeoGeometry && shape.visible
                 );
             const [hovered, ...others] = drawn(0);
@@ -970,14 +956,7 @@ describe('highlight glow (enterprise series)', () => {
             vi.mocked(console.warn).mockClear();
         });
 
-        it.runIf(testCase.glowOnHover === false)('casts no glow unless it is enabled', async () => {
-            const { highlighted } = await hoverItem(testCase, undefined);
-
-            expect(highlighted.length).toBeGreaterThan(0);
-            expect(highlighted.filter(casts)).toHaveLength(0);
-        });
-
-        it.runIf(testCase.glowOnHover !== false)('casts the theme glow from the hovered item by default', async () => {
+        it('casts the theme glow from the hovered item by default', async () => {
             const { highlighted } = await hoverItem(testCase, undefined);
 
             expect(highlighted.filter(casts)).toHaveLength(copies);
@@ -1051,18 +1030,18 @@ describe('highlight glow (enterprise series)', () => {
         it('moves the glow from one hovered item to the next and ends it with the hover', async () => {
             await hoverItem(testCase, undefined, { highlightedItem: { glow: HIGHLIGHT_GLOW } });
 
-            const nodeData = () => getSeriesNodeData<HighlightNodeDatum>(chart);
-            const first = testCase.hover?.(chart) ?? nodeData()[0];
-            const next = testCase.hoverNext?.(chart) ?? nodeData().find((d) => d.datumIndex !== first.datumIndex);
+            const nodeData = () => getSeriesNodeData<HighlightNodeDatum>(chart());
+            const first = testCase.hover?.(chart()) ?? nodeData()[0];
+            const next = testCase.hoverNext?.(chart()) ?? nodeData().find((d) => d.datumIndex !== first.datumIndex);
             raiseHighlight(next);
-            await waitForChartStability(chart);
+            await waitForChartStability(chart());
 
             const moved = layersOf(testCase);
             expect(moved.highlighted.filter(casts)).toHaveLength(copies);
             expect(castOptionsOf(moved.highlighted.find(casts)!)).toMatchObject(glowShadow(HIGHLIGHT_GLOW));
 
             raiseHighlight();
-            await waitForChartStability(chart);
+            await waitForChartStability(chart());
 
             const { inPlace } = layersOf(testCase);
             expect(inPlace.filter(casts)).toHaveLength(0);
@@ -1079,11 +1058,11 @@ describe('highlight glow (enterprise series)', () => {
                 });
 
                 // A legend item of a stage is a highlight with an index but no datum, and nothing to draw.
-                const [stage] = getSeriesNodeData<HighlightNodeDatum>(chart);
+                const [stage] = getSeriesNodeData<HighlightNodeDatum>(chart());
                 raiseHighlight();
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
                 raiseHighlight({ ...stage, datum: undefined, itemId: undefined });
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
 
                 const { inPlace, highlighted } = layersOf(testCase);
                 expect(inPlace.length).toBeGreaterThan(1);
@@ -1100,7 +1079,7 @@ describe('highlight glow (enterprise series)', () => {
     /** The visible shapes of each layer of the flow chart. */
     const flowLayers = () => {
         const shapes = (name: Parameters<typeof getSeriesGroup>[1]) =>
-            collectShapes(getSeriesGroup(chart, name)).filter((shape) => shape.visible);
+            collectShapes(getSeriesGroup(chart(), name)).filter((shape) => shape.visible);
         return {
             nodes: shapes('nodeGroup'),
             links: shapes('linkGroup'),
@@ -1112,19 +1091,19 @@ describe('highlight glow (enterprise series)', () => {
     };
 
     const createFlowChart = async (type: string, series: object, legend = false) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: FLOW_DATA,
             animation: { enabled: false },
             legend: { enabled: legend },
             series: [{ type, fromKey: 'from', toKey: 'to', sizeKey: 'size', ...series }],
-        } as AgChartOptions);
+        });
     };
 
     /** A sankey or chord chart with `part` hovered, and the visible shapes of each of its layers. */
     const hoverFlowPart = async (type: string, series: object, part: 'node' | 'link') => {
         await createFlowChart(type, series);
-        raiseHighlight(part === 'node' ? FLOW_NODE(chart) : FLOW_LINK(chart));
-        await waitForChartStability(chart);
+        raiseHighlight(part === 'node' ? FLOW_NODE(chart()) : FLOW_LINK(chart()));
+        await waitForChartStability(chart());
         return flowLayers();
     };
 
@@ -1172,29 +1151,29 @@ describe('highlight glow (enterprise series)', () => {
         ];
 
         it.each(REJECTING)('warns about and drops highlightedItem.shadow on $name', async ({ testCase, build }) => {
-            chart = await createEnterpriseChart({
+            await createFrom({
                 data: testCase.data,
                 animation: { enabled: false },
                 legend: { enabled: false },
                 ...testCase.chartOptions,
                 series: [build({ shadow: SHADOW })],
-            } as AgChartOptions);
+            });
 
             const messages = warnings().filter((message) => message.includes('highlightedItem.shadow'));
             expect(messages.length).toBeGreaterThan(0);
             vi.mocked(console.warn).mockClear();
 
             // No shadow is cast from the highlight copy for the rejected option; the copy casts the default glow alone.
-            const datum = testCase.hover?.(chart) ?? getSeriesNodeData<HighlightNodeDatum>(chart)[0];
+            const datum = testCase.hover?.(chart()) ?? getSeriesNodeData<HighlightNodeDatum>(chart())[0];
             raiseHighlight(datum);
-            await waitForChartStability(chart);
+            await waitForChartStability(chart());
             const { highlighted } = layersOf(testCase);
             expect(highlighted.filter((shape) => shape.fillShadow?.enabled === true)).toHaveLength(0);
             expect(highlighted.filter((shape) => shape.fillGlow?.enabled === true)).toHaveLength(1);
         });
 
         it('warns about and drops highlightedItem.shadow on a cone funnel, which has no item shadow to swap', async () => {
-            chart = await createEnterpriseChart({
+            await createFrom({
                 data: STAGE_DATA,
                 animation: { enabled: false },
                 legend: { enabled: false },
@@ -1206,10 +1185,10 @@ describe('highlight glow (enterprise series)', () => {
                         highlight: { highlightedItem: { shadow: SHADOW } },
                     },
                 ],
-            } as unknown as AgChartOptions);
+            });
 
             expect(warnings().filter((message) => message.includes('highlightedItem.shadow'))).toHaveLength(1);
-            expect(getSeriesOptions<any>(chart).highlight?.highlightedItem ?? {}).not.toHaveProperty('shadow');
+            expect(getSeriesOptions<any>(chart()).highlight?.highlightedItem ?? {}).not.toHaveProperty('shadow');
             vi.mocked(console.warn).mockClear();
         });
 
@@ -1217,15 +1196,15 @@ describe('highlight glow (enterprise series)', () => {
             'warns about and drops %s.shadow on a series that has the bucket',
             async (bucket) => {
                 const testCase = seriesNamed('radial-bar');
-                chart = await createEnterpriseChart({
+                await createFrom({
                     data: testCase.data,
                     animation: { enabled: false },
                     legend: { enabled: false },
                     series: [{ ...testCase.series(undefined, {}), highlight: { [bucket]: { shadow: SHADOW } } }],
-                } as AgChartOptions);
+                });
 
                 expect(warnings().filter((message) => message.includes(`${bucket}.shadow`))).toHaveLength(1);
-                expect(getSeriesOptions<any>(chart).highlight[bucket]).not.toHaveProperty('shadow');
+                expect(getSeriesOptions<any>(chart()).highlight[bucket]).not.toHaveProperty('shadow');
                 vi.mocked(console.warn).mockClear();
             }
         );
@@ -1273,7 +1252,7 @@ describe('highlight glow (enterprise series)', () => {
                 series: (shadow, highlight) => ({ ...unstroked.series(shadow, highlight), strokeWidth: 0 }),
             };
             const batched = () =>
-                [...getSeriesAt(chart).contentGroup.descendants()].some(
+                [...getSeriesAt(chart()).contentGroup.descendants()].some(
                     (node) => node instanceof HeatmapCellBatch && node.visible
                 );
             // A legend item highlights the series with no datum index, and no cell can take the bucket.
@@ -1290,8 +1269,8 @@ describe('highlight glow (enterprise series)', () => {
                 await hoverItem({ ...heatmap, hover: legend }, undefined, bucket);
                 expect(batched()).toBe(true);
 
-                raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
-                await waitForChartStability(chart);
+                raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart())[0]);
+                await waitForChartStability(chart());
                 expect(batched()).toBe(false);
             });
 
@@ -1303,11 +1282,11 @@ describe('highlight glow (enterprise series)', () => {
 
             const castsBucket = (shape: Shape) => shape.fillShadow?.fill === HIGHLIGHT_SHADOW.fill;
             const cellsOf = (seriesIndex: number) =>
-                [...collectShapes(getSeriesAt(chart, seriesIndex).contentGroup)].filter(
+                [...collectShapes(getSeriesAt(chart(), seriesIndex).contentGroup)].filter(
                     (shape) => shape instanceof Rect && shape.visible
                 );
             const batchedIn = (seriesIndex: number) =>
-                [...getSeriesAt(chart, seriesIndex).contentGroup.descendants()].some(
+                [...getSeriesAt(chart(), seriesIndex).contentGroup.descendants()].some(
                     (node) => node instanceof HeatmapCellBatch && node.visible
                 );
 
@@ -1323,21 +1302,21 @@ describe('highlight glow (enterprise series)', () => {
                 expect(inPlace.filter((cell) => cell.fillShadow?.enabled === true)).toHaveLength(1);
 
                 raiseHighlight();
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
                 expect(batched()).toBe(true);
             });
 
             it('leaves the cells of another heatmap batched in shared mode, as a heatmap has no category to share', async () => {
                 const { series } = heatmap;
-                chart = await createEnterpriseChart({
+                await createFrom({
                     data: GRID_DATA,
                     animation: { enabled: false },
                     legend: { enabled: false },
                     highlight: { mode: 'shared' },
                     series: [0, 1].map(() => series(undefined, { highlightedItem: { shadow: HIGHLIGHT_SHADOW } })),
-                } as AgChartOptions);
-                raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart, 0)[0]);
-                await waitForChartStability(chart);
+                });
+                raiseHighlight(getSeriesNodeData<HighlightNodeDatum>(chart(), 0)[0]);
+                await waitForChartStability(chart());
 
                 expect([batchedIn(0), batchedIn(1)]).toEqual([false, true]);
                 expect([0, 1].map((index) => cellsOf(index).filter(castsBucket).length)).toEqual([1, 0]);
@@ -1352,21 +1331,22 @@ describe('highlight glow (enterprise series)', () => {
                     seriesShadow: SHADOW,
                     copies,
                     hover: (seriesShadow, highlightedItem) => hoverItem(testCase, seriesShadow, { highlightedItem }),
-                    series: () => getSeriesAt(chart),
+                    series: () => getSeriesAt(chart()),
                     moveHover: async () => {
                         raiseHighlight(
-                            testCase.hoverNext?.(chart) ??
-                                getSeriesNodeData<HighlightNodeDatum>(chart).find(
+                            testCase.hoverNext?.(chart()) ??
+                                getSeriesNodeData<HighlightNodeDatum>(chart()).find(
                                     (datum) =>
-                                        datum.datumIndex !== getSeriesNodeData<HighlightNodeDatum>(chart)[0].datumIndex
+                                        datum.datumIndex !==
+                                        getSeriesNodeData<HighlightNodeDatum>(chart())[0].datumIndex
                                 )
                         );
-                        await waitForChartStability(chart);
+                        await waitForChartStability(chart());
                         return layersOf(testCase).inPlace;
                     },
                     endHover: async () => {
                         raiseHighlight();
-                        await waitForChartStability(chart);
+                        await waitForChartStability(chart());
                         return layersOf(testCase).inPlace;
                     },
                 });
@@ -1374,7 +1354,7 @@ describe('highlight glow (enterprise series)', () => {
         );
     });
 
-    // Configuring one part must neither strip the other of its effect on a hover nor give it a default one.
+    // Configuring one part must neither strip the other of its effect on a hover nor give it one beyond the hover glow.
     describe.each(['sankey', 'chord'])('%s: the highlightedItem bucket follows the hovered part', (type) => {
         const EFFECTS = {
             glow: {
@@ -1397,7 +1377,7 @@ describe('highlight glow (enterprise series)', () => {
             const { node, link, of, resolved } = EFFECTS[effect];
 
             describe.each(['node', 'link'] as const)('hovering a %s', (part) => {
-                it('keeps every link casting its own effect when only link is configured, and gives no node one', async () => {
+                it('keeps every link casting its own effect when only link is configured, and gives no node one but the hover glow', async () => {
                     const layers = await hover({ link: { [effect]: link } }, part);
 
                     // The hovered link casts from its highlight copy for a glow, and in place for a shadow.
@@ -1405,18 +1385,18 @@ describe('highlight glow (enterprise series)', () => {
                     expect(links).toHaveLength(4);
                     for (const shape of links) expect(of(shape)).toMatchObject(resolved(link as never));
                     expect(casting([...layers.nodes, ...layers.focusNodes, ...layers.highlightNodes], of)).toHaveLength(
-                        0
+                        effect === 'glow' && part === 'node' ? 1 : 0
                     );
                 });
 
-                it('keeps every node casting its own effect when only node is configured, and gives no link one', async () => {
+                it('keeps every node casting its own effect when only node is configured, and gives no link one but the hover glow', async () => {
                     const layers = await hover({ node: { [effect]: node } }, part);
 
                     const nodes = casting([...layers.nodes, ...layers.highlightNodes], of);
                     expect(nodes).toHaveLength(4);
                     for (const shape of nodes) expect(of(shape)).toMatchObject(resolved(node as never));
                     expect(casting([...layers.links, ...layers.focusLinks, ...layers.highlightLinks], of)).toHaveLength(
-                        0
+                        effect === 'glow' && part === 'link' ? 1 : 0
                     );
                 });
             });
@@ -1468,7 +1448,7 @@ describe('highlight glow (enterprise series)', () => {
         const expectLabelOpacities = (strong: Record<string, number>) =>
             expect(
                 Object.fromEntries(
-                    getSeriesSelectionNodes<Shape & { text: string }>(chart, 'labelSelection').map((l) => [
+                    getSeriesSelectionNodes<Shape & { text: string }>(chart(), 'labelSelection').map((l) => [
                         l.text,
                         l.opacity,
                     ])
@@ -1478,28 +1458,28 @@ describe('highlight glow (enterprise series)', () => {
         /** A chart with a legend, which the pointer hovers a node of through the legend. */
         const createLegendChart = async (options: object = series) => {
             await createFlowChart(type, options, true);
-            expect(getFlowNodeData(chart)).toHaveLength(4);
+            expect(getFlowNodeData(chart())).toHaveLength(4);
         };
 
         describe('hovering a legend item', () => {
             it('gives its node the highlightedItem shadow, as hovering the node does', async () => {
                 await createLegendChart();
-                raiseHighlight(FLOW_NODE(chart));
-                await waitForChartStability(chart);
+                raiseHighlight(FLOW_NODE(chart()));
+                await waitForChartStability(chart());
                 const hoveredNode = nodeBlurs();
                 expect(hoveredNode).toEqual([1, 11, 11, 11]);
                 raiseHighlight();
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
 
-                await hoverLegendItem(chart, 0);
+                await hoverLegendItem(chart(), 0);
                 expect(nodeBlurs()).toEqual(hoveredNode);
             });
 
             it('keeps every node casting its series shadow when the itemId matches no node', async () => {
                 await createLegendChart();
-                const { series: hovered } = FLOW_NODE(chart);
+                const { series: hovered } = FLOW_NODE(chart());
                 raiseHighlight({ series: hovered, itemId: 'not a node', datum: undefined, datumIndex: Number.NaN });
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
 
                 expect(nodeBlurs()).toEqual([11, 11, 11, 11]);
             });
@@ -1507,19 +1487,19 @@ describe('highlight glow (enterprise series)', () => {
             it('moves the highlightedItem shadow straight to the next item, and takes it off when the hover ends', async () => {
                 await createLegendChart();
                 // The legend lists the nodes in the order they were first read, which is not that of the node data.
-                const legendIds = getSeriesAt(chart)
+                const legendIds = getSeriesAt(chart())
                     .getLegendData('category')
                     .map((datum) => datum.itemId);
-                const castFrom = (itemId: unknown) => getFlowNodeData(chart).map((n) => (n.id === itemId ? 1 : 11));
+                const castFrom = (itemId: unknown) => getFlowNodeData(chart()).map((n) => (n.id === itemId ? 1 : 11));
 
-                await hoverLegendItem(chart, 0);
+                await hoverLegendItem(chart(), 0);
                 expect(nodeBlurs()).toEqual(castFrom(legendIds[0]));
-                await hoverLegendItem(chart, 1);
+                await hoverLegendItem(chart(), 1);
                 expect(nodeBlurs()).toEqual(castFrom(legendIds[1]));
                 expect(castFrom(legendIds[0])).not.toEqual(castFrom(legendIds[1]));
 
                 // The pointer leaves the legend for an empty corner of the chart.
-                await hoverAction(1, 1)(chart);
+                await hoverAction(1, 1)(chart());
                 expect(nodeBlurs()).toEqual([11, 11, 11, 11]);
             });
 
@@ -1532,20 +1512,20 @@ describe('highlight glow (enterprise series)', () => {
                         highlightedItem: { ...series.highlight.highlightedItem, opacity: HIGHLIGHTED },
                     },
                 });
-                raiseHighlight(FLOW_NODE(chart));
-                await waitForChartStability(chart);
+                raiseHighlight(FLOW_NODE(chart()));
+                await waitForChartStability(chart());
                 expectLabelOpacities({ A: HIGHLIGHTED, C: 1, D: 1 });
 
-                const { fromNode, toNode } = FLOW_LINK(chart);
-                raiseHighlight(FLOW_LINK(chart));
-                await waitForChartStability(chart);
+                const { fromNode, toNode } = FLOW_LINK(chart());
+                raiseHighlight(FLOW_LINK(chart()));
+                await waitForChartStability(chart());
                 expectLabelOpacities({ [fromNode.id]: HIGHLIGHTED, [toNode.id]: HIGHLIGHTED });
 
                 raiseHighlight();
-                await waitForChartStability(chart);
+                await waitForChartStability(chart());
                 expectLabelOpacities({ A: 1, B: 1, C: 1, D: 1 });
 
-                await hoverLegendItem(chart, 0);
+                await hoverLegendItem(chart(), 0);
                 expectLabelOpacities({ A: HIGHLIGHTED, C: 1, D: 1 });
             });
         });
@@ -1592,14 +1572,14 @@ describe('highlight glow (enterprise series)', () => {
         const SERIES_BUCKETS = [...ITEM_BUCKETS, 'highlightedSeries', 'unhighlightedSeries'];
 
         const resolvedOptions = async (theme: string, series: object, data: object[] = HIERARCHY_SHADOW_DATA) => {
-            chart = await createEnterpriseChart({
+            await createFrom({
                 theme,
                 data,
                 animation: { enabled: false },
                 legend: { enabled: false },
                 series: [series],
-            } as AgChartOptions);
-            return getSeriesOptions<any>(chart);
+            });
+            return getSeriesOptions<any>(chart());
         };
 
         // Each bucket follows whether the series-level `glow`, which holds the glow theme defaults, is on.
@@ -1724,7 +1704,7 @@ describe('highlight glow (enterprise series)', () => {
             for (const bucket of SERIES_BUCKETS) {
                 expect(options.highlight?.[bucket]?.glow).toBeUndefined();
             }
-            chart.destroy();
+            chart().destroy();
         });
     });
 });

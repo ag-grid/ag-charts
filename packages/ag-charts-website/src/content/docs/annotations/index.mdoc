@@ -55,16 +55,95 @@ The menu items in the toolbar can be customised by configuring the `toolbar.butt
 
 In the above example:
 
-- Only the Text Annotations and Delete button are available.
+- Only the Text Annotations and Delete buttons are available.
 - The order of these is switched.
+
+### Custom Buttons
+
+Add your own buttons to the toolbar to run any function from the chart, such as downloading it or changing its options. A custom button has an `action` callback in place of a `value`.
+
+{% chartExampleRunner title="Annotations Custom Buttons" name="annotations-custom-buttons" type="generated" /%}
+
+```js format="snippet"
+{
+    context: { fileName: 'monthly-sales-revenue' },
+    annotations: {
+        enabled: true,
+        toolbar: {
+            buttons: [
+                {
+                    icon: 'trend-line-drawing',
+                    value: 'line-menu',
+                    tooltip: 'Lines',
+                },
+                {
+                    type: 'switch',
+                    icon: 'line-series',
+                    tooltip: 'Show Markers',
+                    checkedOverrides: { icon: 'line-with-markers-series' },
+                    action: ({ checked }) => setMarkersEnabled(checked === true),
+                },
+                {
+                    icon: { type: 'image', svg: DOWNLOAD_SVG },
+                    tooltip: 'Download',
+                    action: ({ context }) => download(context),
+                },
+                {
+                    icon: 'delete',
+                    value: 'clear',
+                    tooltip: 'Clear All',
+                },
+            ],
+        },
+    },
+}
+```
+
+In this example:
+
+- Click the 'Show Markers' switch to turn the series markers on and off. The chart keeps the switch's state, and passes it to `action` as `checked`. To control the state from your app instead, set `checked` on the switch.
+- Click the 'Download' button to download the chart, using the file name from the chart's [`context`](./context/).
+- `action` also receives the DOM `event` that pressed the button.
+- The 'Lines' and 'Clear All' buttons are built-in buttons, so custom buttons can be mixed with them in any order.
+
+A button `icon` can be a built-in icon name, an image or a font icon, as on [Context Menu items](./context-menu/#icons). Toolbar icons, custom ones included, scale with `toolbar.buttonSize` and take the button's text colour. A font icon shows a single glyph, so put any text in `label`.
+
+Custom buttons can also be set in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) at `theme.overrides.common.annotations.toolbar.buttons`, which is how a [Financial Chart](./financial-charts-toolbar/#custom-buttons) takes them. An `action` set there receives the chart's `context`, as it does when set in the `annotations` options.
+
+## Action Buttons
+
+Selecting an annotation shows an options toolbar for editing its colour, style and settings.
+
+Set `optionsToolbar.showActionButtons: true` to add 'Apply' and 'Cancel' buttons to the colour picker and settings dialogue opened from it.
+
+{% chartExampleRunner title="Annotations Action Buttons" name="annotations-action-buttons" type="generated" /%}
+
+```js format="snippet"
+{
+    annotations: {
+        enabled: true,
+        optionsToolbar: {
+            showActionButtons: true,
+        },
+    },
+}
+```
+
+In this example:
+
+- Click the horizontal line, then open the colour picker from the options toolbar to see the 'Apply' and 'Cancel' buttons.
+- Use the "Hide Action Buttons" button to remove them. Changes then apply as they are made, and clicking away will close the colour picker and settings dialogue.
+- {% kbd "↵ Enter" /%} always applies and {% kbd "Esc" /%} always cancels, whether the buttons are shown or not.
+
+See the [API Reference](#api-reference) for the available options.
 
 ## Magnet
 
-The magnet snaps the points of a drawing to the nearest data point as it is created or dragged.
+The magnet option snaps the points of an annotation to the nearest data point as it is created or as a handle is dragged.
 
 {% chartExampleRunner title="Annotations Magnet" name="annotations-magnet" type="generated" /%}
 
-Set `magnet.enabled` to `true` to turn the magnet on.
+Set `magnet.enabled` to `true` to turn the magnet on. Use `range` to determine the strength of the magnet, in pixels.
 
 ```js format="snippet"
 {
@@ -78,15 +157,16 @@ Set `magnet.enabled` to `true` to turn the magnet on.
 }
 ```
 
-In this configuration:
+In this example:
 
-- The magnet is on, so the points of a drawing snap to the nearest data value, such as the open, high, low or close of a candlestick.
-- The `range` of `30` pixels means points only snap when the pointer is within 30 pixels of a value. Click 'Nearest' to set `range` to `'nearest'`, which snaps from any distance, and 'Range of 30px' to go back.
-- Holding {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating or dragging inverts the magnet: it snaps when the magnet is off, and does not snap when it is on.
+- The magnet is on, so when creating an annotation or dragging a handle, its points will snap to data points within range.
+- With a `range` of `30`, annotations will only snap when the pointer is within 30 pixels of a value.
+- Click 'Nearest' to set `range` to `'nearest'`, which will snap to the nearest data point at any distance.
+- Holding {% kbd "^ Ctrl"/%} whilst creating or dragging a handle will invert the magnet - snapping when the magnet is off and not snapping when it is on.
 
 ### Magnet Switch
 
-The Financial Charts toolbar includes a switch button that turns the magnet on and off. On other charts, add a switch button with the `'magnet'` value to the `toolbar.buttons` array, as the example above does:
+To add a switch button to the toolbar, add it to the `toolbar.buttons` array, as in the example above.
 
 ```js format="snippet"
 {
@@ -113,15 +193,15 @@ In this configuration:
 - The switch button turns `magnet.enabled` on and off.
 - The `icon` shows when the magnet is off, and `checkedOverrides` replaces the icon with the magnet when it is on.
 
-For the Financial Charts toolbar, set the `magnet` options in a [theme override](/themes-api/#reference-AgChartTheme-overrides-common-annotations), and see [Financial Charts Toolbar](./financial-charts-toolbar/#magnet).
-
 ## Axis Labels and Shading
 
-Annotations can label each of their points on the axes, and shade the axes between those points, to show the values they cover.
+Annotations can display an axis label at each of their points, with shading along the axis between these points. This provides a clear visual indication of the values that an annotation covers.
 
 {% chartExampleRunner title="Annotations Axis Labels and Shading" name="annotations-axis-labels" type="generated" /%}
 
-By default, axis labels and shading appear while an annotation is selected or being drawn. Set `annotations.axisLabel.visible` to `'always'` to show them for every annotation, or to `'never'` to hide them. Horizontal and vertical lines default to `'always'`.
+By default, axis labels and shading are always shown for horizontal and vertical line annotations, and when the annotation is selected for all other types.
+
+Use the `axisLabel.visible` option to change this to `'always'`, `'selected'` or `'never'`.
 
 ```js format="snippet"
 {
@@ -134,14 +214,24 @@ By default, axis labels and shading appear while an annotation is selected or be
 }
 ```
 
-In this configuration:
+The `visible` options can be set in the following places:
 
-- `axisLabel.visible` is `'always'`, so the annotations show their axis labels and shading without being selected.
+- In the `annotations` options to apply to all annotations.
+- In the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) to apply to all annotations of a specific type.
+- In the options of a specific annotation within `initialState` or `setState()` to apply to a specific annotation.
+
+In this example:
+
+- Use the buttons to set `axisLabel.visible` to `'selected'`, `'always'` or `'never'`, or to remove it and use the defaults.
+- The `horizontal-line` annotation has a single label on the y-axis.
 - The `line` annotation has a label for each end on both axes, with shading between them.
 - The `comment` annotation has one point, so it has a label on each axis but no shading.
 - Draw another annotation from the toolbar to see its labels and shading.
 
-Use the `axisLabel` and `axisShading` options of an annotation type in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) to set `visible` for one type, or to style its labels and shading.
+The styling of the axis labels and shading can be set with the `axisLabel` and `axisShading` options
+in the [theme overrides](/themes-api/#reference-AgChartTheme-overrides-common-annotations) for each annotation type, or on a specific annotation within `initialState` or `setState()`.
+
+See the [API Reference](#api-reference) for the available options.
 
 ## Keyboard Shortcuts
 
@@ -150,12 +240,15 @@ The following keyboard shortcuts can be used.
 - {% kbd "^ Ctrl"/%}+{% kbd "Z"/%} will undo any drawing and annotation actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "Y"/%} will redo any undo actions.
 - {% kbd "^ Ctrl"/%}+{% kbd "C"/%} will copy the selected drawing or annotation.
+- {% kbd "^ Ctrl"/%}+{% kbd "X"/%} will cut the selected drawing or annotation.
 - {% kbd "^ Ctrl"/%}+{% kbd "V"/%} will paste the copied drawing or annotation.
 - {% kbd "Delete"/%} or {% kbd "⌫ Backspace" /%} will delete the selected item.
-- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel.
+- Arrow keys ({% kbd "←"/%} {% kbd "↑"/%} {% kbd "→"/%} {% kbd "↓"/%}) will move the selected drawing or annotation by 1 pixel, or by one category on a category axis.
   Use in combination with {% kbd "^ Ctrl"/%} or {% kbd "⇧ Shift"/%} to move by 10 pixels.
+- For precise positioning, open the annotation's settings dialogue from the options toolbar and use the 'Coordinates' tab to type exact X and Y values for each point. This is an easy way for keyboard users to move a drawing or annotation without dragging it.
+- {% kbd "Esc" /%} will cancel a drawing in progress.
 - Holding down {% kbd "⇧ Shift"/%} whilst creating a drawing or dragging a handle will snap it to the nearest 45° angle.
-- Holding down {% kbd "^ Ctrl"/%} or {% kbd "⌘ Cmd"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
+- Holding down {% kbd "^ Ctrl"/%} whilst creating a drawing or dragging a handle will invert the [magnet](#magnet).
 
 Drawings and annotations can also be created, moved, copied and deleted without a mouse. See [Annotations Keyboard Navigation](./accessibility-keyboard-navigation/#annotations) for the full key sequence and an example.
 
@@ -214,6 +307,14 @@ To customise the initial look of Drawings and Annotations, use [Theme Override O
 
 {% tabItem id="AgAnnotationsOptions" label="Annotation Options" %}
 {% apiReference id="AgAnnotationsOptions" /%}
+{% /tabItem %}
+
+{% tabItem id="AgAnnotationSelectionAxisLabel" label="Axis Label" %}
+{% apiReference id="AgAnnotationSelectionAxisLabel" /%}
+{% /tabItem %}
+
+{% tabItem id="AgAnnotationAxisShading" label="Axis Shading" %}
+{% apiReference id="AgAnnotationAxisShading" /%}
 {% /tabItem %}
 
 {% /tabs %}

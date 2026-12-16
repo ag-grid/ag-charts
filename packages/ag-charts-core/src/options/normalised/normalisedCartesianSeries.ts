@@ -210,6 +210,8 @@ export type NormalisedBarSeriesOwnOptions = Normalised<
     selectionGroup?: string;
     /** Undocumented: `false` keeps the pointer from highlighting the bars or showing their tooltip, though they can still be clicked. */
     hoverable?: boolean;
+    /** Undocumented: the pixel gap between neighbouring segments in a stack. */
+    gap?: number;
 };
 
 export type NormalisedBarSeriesOptions = NormalisedSeriesOptions<NormalisedBarSeriesOwnOptions> &

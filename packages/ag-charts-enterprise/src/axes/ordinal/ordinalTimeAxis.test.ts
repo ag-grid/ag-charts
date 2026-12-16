@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgBaseChartOptions, AgCartesianAxisType, AgCartesianChartOptions } from 'ag-charts-community';
+import type {
+    AgBaseChartOptions,
+    AgCartesianAxisType,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import type { ChartOrProxy } from 'ag-charts-community-test';
 import {
     applyIntervalBetween,
@@ -577,6 +582,62 @@ describe('Ordinal Time Axis Examples', () => {
 
             await compareAxisSnapshots(chart, ctx, { types: ['ordinal-time'] });
         });
+
+        const weekdays = (start: Date, days: number) =>
+            Array.from(
+                { length: days },
+                (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+            ).filter((date) => date.getDay() !== 0 && date.getDay() !== 6);
+        const yearOfWeekdays = weekdays(new Date(2023, 3, 25), 367);
+        const twoWeeksOfHalfHours = weekdays(new Date(2024, 2, 4), 12).flatMap((day) =>
+            Array.from(
+                { length: 13 },
+                (_, slot) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 30 + slot * 30)
+            )
+        );
+
+        it.each(
+            [
+                {
+                    name: 'weekday data by month when a day step only reaches month starts',
+                    dates: yearOfWeekdays,
+                    width: 1150,
+                    labels: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', '2024', 'Feb', 'Mar', 'Apr'],
+                },
+                {
+                    name: 'weekday data by fewer months on a narrow chart',
+                    dates: yearOfWeekdays,
+                    width: 500,
+                    labels: ['May', 'Jul', 'Sep', 'Nov', '2024', 'Mar'],
+                },
+                {
+                    name: 'half-hourly data by day',
+                    dates: twoWeeksOfHalfHours,
+                    width: 800,
+                    labels: [' 5', ' 6', ' 7', ' 8', '11', '12', '13', '14', '15'],
+                },
+                {
+                    name: 'uniform hourly data by week',
+                    dates: Array.from({ length: 1489 }, (_, hour) => new Date(2023, 11, 31, 20 + hour)),
+                    width: 1000,
+                    labels: ['Jan', ' 8', '15', '22', 'Feb', ' 8', '15', '22', 'Mar', ' 2'],
+                },
+            ].flatMap((row) => [false, true].map((reverse) => ({ ...row, reverse })))
+        )('labels $name (reverse: $reverse)', async ({ dates, width, labels, reverse }) => {
+            chart = await createEnterpriseChart<AgCartesianChartOptions>({
+                data: dates.map((date) => ({ date, price: 1 })),
+                series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
+                axes: {
+                    y: { type: 'number', position: 'left' },
+                    x: { type: 'ordinal-time', position: 'bottom', reverse, parentLevel: { enabled: true } },
+                },
+            });
+            // The test harness fixes the canvas width, so resize after creation.
+            await chart.updateDelta({ width });
+            await waitForChartStability(chart);
+
+            expect(getAxisLabelTexts(chart, 'bottom')).toEqual(labels);
+        });
     });
 
     it('renders only the parent tier when base labels are disabled', async () => {
@@ -618,6 +679,40 @@ describe('Ordinal Time Axis Examples', () => {
         // Base tier removed; parent (month) tier retained.
         expect(parentOnly.length).toBeGreaterThan(0);
         expect(parentOnly.every(isParentTier)).toBe(true);
+    });
+
+    it('does not repeat a month label when two ticks fall in one month', async () => {
+        chart = await createEnterpriseChart<AgCartesianChartOptions>({
+            data: Array.from({ length: 547 }, (_, day) => ({ date: new Date(2023, 0, 1 + day), price: 1 })),
+            series: [{ type: 'line', xKey: 'date', yKey: 'price' }],
+            axes: {
+                y: { type: 'number', position: 'left' },
+                x: { type: 'ordinal-time', position: 'bottom' },
+            },
+        });
+        await chart.updateDelta({ width: 1400 });
+        await waitForChartStability(chart);
+
+        expect(getAxisLabelTexts(chart, 'bottom')).toEqual([
+            'Jan 2023',
+            'Feb 2023',
+            'Mar 2023',
+            'Apr 2023',
+            'May 2023',
+            'Jun 2023',
+            'Jul 2023',
+            'Aug 2023',
+            'Sep 2023',
+            'Oct 2023',
+            'Nov 2023',
+            'Dec 2023',
+            'Jan 2024',
+            'Feb 2024',
+            'Mar 2024',
+            'Apr 2024',
+            'May 2024',
+            'Jun 2024',
+        ]);
     });
 
     it('should render interval on as expected', async () => {
@@ -811,5 +906,58 @@ describe('Ordinal Time Axis Examples', () => {
             expect(node.getBBox().width).toBeLessThanOrEqual(60.5);
         }
         expectWarningsCalls().toEqual([]);
+    });
+});
+
+describe('Ordinal Time Axis wide labels', () => {
+    setupMockConsole();
+    const ctx = setupMockCanvas({ width: 1400, height: 400 });
+    let chart: AgChartInstance | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    it('should render a reversed uniform axis and two ticks in one month as expected', async () => {
+        const hourly = Array.from({ length: 1489 }, (_, hour) => ({
+            hour: new Date(2023, 11, 31, 20 + hour),
+            price: 60 + 20 * Math.sin(hour / 120),
+        }));
+        const daily = Array.from({ length: 547 }, (_, day) => ({
+            day: new Date(2023, 0, 1 + day),
+            price: 40 + 20 * Math.sin(day / 45),
+        }));
+        chart = await createEnterpriseChart<AgCartesianChartOptions>({
+            series: [
+                {
+                    type: 'line',
+                    data: hourly,
+                    xKey: 'hour',
+                    yKey: 'price',
+                    xKeyAxis: 'hourly',
+                    yName: 'Hourly',
+                    marker: { enabled: false },
+                },
+                {
+                    type: 'line',
+                    data: daily,
+                    xKey: 'day',
+                    yKey: 'price',
+                    xKeyAxis: 'daily',
+                    yName: 'Daily',
+                    marker: { enabled: false },
+                },
+            ],
+            axes: {
+                y: { type: 'number', position: 'left' },
+                hourly: { type: 'ordinal-time', position: 'top', reverse: true, parentLevel: { enabled: true } },
+                daily: { type: 'ordinal-time', position: 'bottom' },
+            },
+        });
+        await chart.updateDelta({ width: 1400, height: 400 });
+        await waitForChartStability(chart);
+
+        await compareImageSnapshot(chart, ctx);
     });
 });

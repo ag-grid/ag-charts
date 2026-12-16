@@ -32,7 +32,7 @@ export interface LineSeriesDataAggregationFilter {
     stale?: boolean;
 }
 
-export interface PartialLineAggregationResult {
+interface PartialLineAggregationResult {
     /** Levels computed immediately (includes the target level) */
     immediate: LineSeriesDataAggregationFilter[];
     /** Function to compute remaining coarser levels, or undefined if all levels computed */
@@ -267,7 +267,7 @@ export function computeLineAggregation(
  * @param options - Configuration options including targetRange
  * @returns Partial result with the immediate level and a function to compute all levels
  */
-export function computeLineAggregationPartial(
+function computeLineAggregationPartial(
     domain: [number, number],
     xValues: any[],
     yValues: any[],

@@ -121,6 +121,20 @@ export abstract class Popover<Options extends PopoverOptions = PopoverOptions> e
         return this.widget.getPanel();
     }
 
+    /** Moves `position` so the popover lies within the chart, keeping its top and start edges in view if it is larger. */
+    protected keepWithinBounds(position: Point): Point {
+        const popover = this.widget.getPanel();
+        if (!popover) return position;
+
+        const { domManager } = this.ctx;
+        const { width, height } = domManager.getBoundingClientRect();
+        const maxX = width - popover.offsetWidth;
+        const x = domManager.isRtl ? Math.min(maxX, Math.max(0, position.x)) : Math.max(0, Math.min(position.x, maxX));
+        const y = Math.max(0, Math.min(position.y, height - popover.offsetHeight));
+
+        return { x, y };
+    }
+
     protected updatePosition(position: Partial<Point>) {
         const popover = this.widget.getPanel();
         if (!popover) return;

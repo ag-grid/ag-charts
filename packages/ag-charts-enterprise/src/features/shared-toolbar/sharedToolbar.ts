@@ -1,7 +1,9 @@
 import { _ModuleSupport } from 'ag-charts-community';
-import { AbstractModuleInstance, type BBox, type DynamicContext, NativeWidget } from 'ag-charts-core';
+import { AbstractModuleInstance, type BBox, type DynamicContext, NativeWidget, getIconKey } from 'ag-charts-core';
 
 import type { SharedToolbarSection } from './sharedToolbarTypes';
+
+type ToolbarLayoutContext = Pick<_ModuleSupport.LayoutContext, 'layoutBox' | 'gutters'>;
 
 export interface SharedToolbarWithSection<
     ButtonOptions extends _ModuleSupport.ToolbarButtonOptions = _ModuleSupport.ToolbarButtonOptions,
@@ -18,7 +20,7 @@ export interface SharedToolbarWithSection<
     | 'toggleButtonEnabledByIndex'
     | 'clearActiveButton'
 > {
-    layout: (layoutBox: BBox, padding?: number) => void;
+    layout: (layoutContext: ToolbarLayoutContext, padding?: number) => void;
     setButtonSize: (buttonSize: number | undefined) => void;
 }
 
@@ -64,9 +66,6 @@ export class SharedToolbar extends AbstractModuleInstance {
             this.createSharedToolbar();
         }
 
-        if (section === 'chartToolbar' && this.sharedToolbar) {
-            this.sharedToolbar.setAriaLabelId('ariaLabelFinancialCharts');
-        }
         return this.toolbarWithSection<ButtonOptions>(section);
     }
 
@@ -89,7 +88,7 @@ export class SharedToolbar extends AbstractModuleInstance {
         const sharedToolbar = this.sharedToolbar!;
 
         const withSection = {
-            layout: (layoutBox: BBox, padding: number = 0) => {
+            layout: ({ layoutBox, gutters }: ToolbarLayoutContext, padding: number = 0) => {
                 // Only perform the layout for the first section to call to prevent multiple shrinkings per update
                 if (
                     this.firstLayoutSection != null &&
@@ -113,7 +112,10 @@ export class SharedToolbar extends AbstractModuleInstance {
                 this.columnLayout = columnLayout;
                 this.setColumnBounds(sharedToolbar, columnLayout);
 
-                layoutBox.shrink(width + sharedToolbar.horizontalSpacing + padding, isRtl ? 'right' : 'left');
+                const gap = sharedToolbar.horizontalSpacing + padding;
+                const side = isRtl ? 'right' : 'left';
+                layoutBox.shrink(width + gap, side);
+                gutters[side] = gap;
             },
             addToolbarListener: <K extends keyof _ModuleSupport.ToolbarEventMap>(
                 eventType: K,
@@ -124,7 +126,7 @@ export class SharedToolbar extends AbstractModuleInstance {
                     if (sectionIndex < 0) return;
                     const event = {
                         ...sharedEvent,
-                        button: this.sectionButtons[section][sectionIndex],
+                        button: { ...this.sectionButtons[section][sectionIndex], index: sectionIndex },
                     };
                     handler(event as any);
                 });
@@ -153,6 +155,9 @@ export class SharedToolbar extends AbstractModuleInstance {
                 } else {
                     this.activeSections.add(section);
                 }
+                sharedToolbar.setAriaLabelId(
+                    this.activeSections.has('chartToolbar') ? 'ariaLabelFinancialCharts' : 'ariaLabelAnnotationsToolbar'
+                );
 
                 let sum = 0;
 
@@ -215,6 +220,7 @@ export class SharedToolbar extends AbstractModuleInstance {
 
         columnLayout.width = width;
         this.setColumnBounds(sharedToolbar, columnLayout);
+        // Only the column's width changes, so the gutter beside it stays as it is.
         layoutBox.shrink(delta, this.ctx.domManager.isRtl ? 'right' : 'left');
     }
 
@@ -253,7 +259,7 @@ export class SharedToolbar extends AbstractModuleInstance {
             const active = this.activeSections.has(section) ? '1' : '0';
             const size = this.sectionButtonSize[section] ?? '';
             const buttons = this.sectionButtons[section]
-                .map((b) => `${b.label ?? ''}~${b.icon ?? ''}~${b.iconPosition ?? ''}`)
+                .map((b) => `${b.label ?? ''}~${getIconKey(b.icon)}~${b.iconPosition ?? ''}`)
                 .join(',');
             return `${section}:${active}:${size}:${buttons}`;
         }).join('|');

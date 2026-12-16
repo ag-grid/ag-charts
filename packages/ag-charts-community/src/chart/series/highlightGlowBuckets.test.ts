@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Rect, Sector, Transformable } from 'ag-charts-core';
 import type { Shape } from 'ag-charts-core';
-import type { AgChartOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { Chart } from '../chart';
 import { Marker } from '../marker/marker';
+import { hoverOptions } from '../test/glowRender';
+import { useGlowCharts } from '../test/glowRenderSuite';
 import {
     getLegendItemNodes,
     getSeriesAt,
@@ -15,15 +16,7 @@ import {
     getSeriesOptions,
 } from '../test/seriesAccessors';
 import { HIGHLIGHT_GLOW, HIGHLIGHT_SHADOW, SERIES_SHADOW, XY_DATA, glowShadow, shapesOf } from '../test/shadowFixtures';
-import {
-    SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-    createChart,
-    deproxy,
-    hoverAction,
-    setupMockCanvas,
-    setupMockConsole,
-    waitForChartStability,
-} from '../test/utils';
+import { createChart, deproxy, hoverAction, waitForChartStability } from '../test/utils';
 
 const GLOW_SHADOW = glowShadow(HIGHLIGHT_GLOW);
 
@@ -64,21 +57,12 @@ const DATA = XY_DATA.map(({ x, y }, i) => ({ x, v: y, w: i + 2 }));
 describe.each(SERIES)(
     'glow on the buckets other than highlightedItem ($name, two series, first item of the first hovered)',
     ({ series, kind }) => {
-        setupMockConsole();
-        setupMockCanvas();
+        const charts = useGlowCharts(createChart);
         let chart: Chart;
-        afterEach(() => chart?.destroy());
 
         const hover = async (highlight: object, shadow?: object) => {
-            chart = deproxy(
-                await createChart({
-                    data: DATA,
-                    animation: { enabled: false },
-                    legend: { enabled: false },
-                    ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                    series: [series('v', shadow, highlight), series('w', shadow, highlight)],
-                } as AgChartOptions)
-            );
+            const seriesOptions = [series('v', shadow, highlight), series('w', shadow, highlight)];
+            chart = deproxy(await charts.create(seriesOptions, DATA, hoverOptions()));
             chart.ctx.highlightManager.updateHighlight(chart.id, getSeriesNodeData<HighlightNodeDatum>(chart)[0]);
             await waitForChartStability(chart);
             const inPlace = (i: number) => shapesOf(getSeriesAt(chart, i).contentGroup, kind);
@@ -193,21 +177,11 @@ describe.each(SERIES)(
 );
 
 describe('glow when the hover moves between series', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => chart?.destroy());
 
     const create = async (seriesOptions: object[]) => {
-        chart = deproxy(
-            await createChart({
-                data: DATA,
-                animation: { enabled: false },
-                legend: { enabled: false },
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                series: seriesOptions,
-            } as AgChartOptions)
-        );
+        chart = deproxy(await charts.create(seriesOptions, DATA, hoverOptions()));
     };
 
     const hoverDatum = async (seriesIndex: number, datumIndex: number) => {
@@ -246,10 +220,8 @@ describe('glow when the hover moves between series', () => {
 });
 
 describe('glow on rings linked through legendItemKey', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => chart?.destroy());
 
     const RING_DATA = [
         { browser: 'Chrome', share: 0.6 },
@@ -259,7 +231,7 @@ describe('glow on rings linked through legendItemKey', () => {
 
     const hoverFirstLegendItem = async (highlight: object) => {
         chart = deproxy(
-            await createChart({
+            await charts.createFrom({
                 animation: { enabled: false },
                 series: [
                     {
@@ -282,7 +254,7 @@ describe('glow on rings linked through legendItemKey', () => {
                         highlight,
                     },
                 ],
-            } as AgChartOptions)
+            })
         );
         const { x, y } = Transformable.toCanvas(getLegendItemNodes(chart)[0]).computeCenter();
         await hoverAction(x, y)(chart);
@@ -337,10 +309,8 @@ describe('glow on rings linked through legendItemKey', () => {
 });
 
 describe('highlightedItem.shadow with highlight.mode: shared', () => {
-    setupMockConsole();
-    setupMockCanvas();
+    const charts = useGlowCharts(createChart);
     let chart: Chart;
-    afterEach(() => chart?.destroy());
 
     const CATEGORIES = [
         { x: 1, v: 5, w: 7 },
@@ -349,7 +319,7 @@ describe('highlightedItem.shadow with highlight.mode: shared', () => {
 
     const createShared = async (highlightedItem: object) => {
         chart = deproxy(
-            await createChart({
+            await charts.createFrom({
                 data: CATEGORIES,
                 animation: { enabled: false },
                 legend: { enabled: false },
@@ -365,7 +335,7 @@ describe('highlightedItem.shadow with highlight.mode: shared', () => {
                     shadow: SERIES_SHADOW,
                     highlight: { highlightedItem },
                 })),
-            } as AgChartOptions)
+            })
         );
     };
     // Options cannot clear the opacity that the theme gives the dimmed items, so drop it from the resolved options.

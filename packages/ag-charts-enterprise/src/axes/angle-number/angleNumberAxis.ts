@@ -1,4 +1,4 @@
-import { type FormatterParams, _ModuleSupport } from 'ag-charts-community';
+import { type AgFormatterParams, _ModuleSupport } from 'ag-charts-community';
 import type { AxisID, DomainWithMetadata, DynamicContext, NormalisedAngleNumberAxisOptions } from 'ag-charts-core';
 import {
     type ScaleTickParams,
@@ -120,7 +120,7 @@ export class AngleNumberAxis extends AngleAxis<AgNumericValue, LinearAngleScale,
         value: any,
         params: _ModuleSupport.FormatDatumParams,
         fractionDigits?: number
-    ): FormatterParams<any> {
+    ): AgFormatterParams<any> {
         const { datum, seriesId, legendItemName, key, source, property, domain, boundSeries } = params;
         return {
             type: 'number',

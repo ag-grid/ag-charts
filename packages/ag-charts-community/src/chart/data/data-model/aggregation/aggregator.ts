@@ -10,8 +10,8 @@ import type { ScopeCacheManager } from '../utils/scopeCache';
 
 function maxDatumCount(datumIndices: DataGroup['datumIndices'], indices: number[]) {
     let max = 0;
-    for (let i = 0; i < indices.length; i++) {
-        const length = datumIndices[indices[i]]?.length ?? 0;
+    for (const index of indices) {
+        const length = datumIndices[index]?.length ?? 0;
         if (length > max) max = length;
     }
     return max;

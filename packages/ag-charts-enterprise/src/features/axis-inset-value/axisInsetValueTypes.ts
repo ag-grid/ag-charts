@@ -1,6 +1,6 @@
 import type { AgCartesianAxisPosition, AgCssColorOrRef, TextOptions } from 'ag-charts-types';
 
-export interface AxisInsetValueLabelFormatterParams {
+interface AxisInsetValueLabelFormatterParams {
     /** The category the block belongs to, as read from `categoryKey`. */
     readonly category: unknown;
     /** The block's value, as read from `valueKey`. */

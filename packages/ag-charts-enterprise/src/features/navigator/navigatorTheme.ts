@@ -44,9 +44,7 @@ const validMiniChartSeriesTypes: AgMiniChartSeriesOptions['type'][] = [
     'waterfall',
 ];
 
-// TODO: This is deeply hacky. The priceVolume preset area series is mapped to a line series with various additional
-// options that need to be omitted. This needs some kind of remap operation that takes the union of options between
-// the two series instead of a simple omit list.
+// The priceVolume preset renders its area series as a line series, so the area-only options are omitted by name.
 const priceVolumePresetIgnoredMiniChartProperties = [
     'itemStyler',
     'simpleItemStyler',
@@ -366,7 +364,6 @@ export const NAVIGATOR_THEME: WithThemeParams<AgNavigatorOptions> = {
                     true
                 ),
                 {
-                    // TODO: this should be a $switch but switches can not resolve the case value yet
                     $if: [
                         {
                             $or: validMiniChartSeriesTypes.map((type) => ({

@@ -4,6 +4,7 @@ import {
     arrayOf,
     boolean,
     buttonNameAdvisory,
+    callback,
     colorOrRef,
     fillOptionsDef,
     fontOptionsDef,
@@ -13,6 +14,7 @@ import {
     padding,
     positiveNumber,
     positiveNumberNonZero,
+    ratio,
     required,
     string,
     strokeOptionsDef,
@@ -34,6 +36,8 @@ import type {
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
     AgAnnotationsToolbarButton,
+    AgAnnotationsToolbarCustomButton,
+    AgAnnotationsToolbarCustomSwitch,
     AgAnnotationsToolbarSwitch,
     AgCalloutAnnotationStyles,
     AgChannelAnnotationMiddle,
@@ -77,7 +81,7 @@ const annotationAxisLabelStylesDef: OptionsDefs<AgAnnotationAxisLabelStyles> = {
     ...lineDashOptionsDef,
 };
 
-export const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
+const annotationAxisLabelOptionsDef: OptionsDefs<AgAnnotationAxisLabel> = {
     enabled: boolean,
     ...annotationAxisLabelStylesDef,
 };
@@ -129,6 +133,7 @@ const annotationChannelMiddleDefs: OptionsDefs<AgChannelAnnotationMiddle> = {
 };
 
 const annotationMeasurerStatisticsOptionsDefs: OptionsDefs<AgMeasurerAnnotationStatistics> = {
+    cornerRadius: positiveNumber,
     divider: strokeOptionsDef,
     ...fillOptionsDef,
     ...strokeOptionsDef,
@@ -175,7 +180,7 @@ export const annotationCrossLineStyleDefs: OptionsDefs<AgCrossLineAnnotationStyl
     ...strokeOptionsDef,
 };
 
-export const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> = {
+const annotationChannelStyleDefs: OptionsDefs<AgChannelAnnotationStyles> = {
     visible: boolean,
     locked: boolean,
     readOnly: boolean,
@@ -201,6 +206,7 @@ export const annotationParallelChannelStyleDefs: OptionsDefs<AgParallelChannelAn
 export const annotationFibonacciStylesDefs: OptionsDefs<AgFibonacciAnnotationStyles> = {
     label: fontOptionsDef,
     showFill: boolean,
+    fillOpacity: ratio,
     isMultiColor: boolean,
     strokes: arrayOf(colorOrRef),
     rangeStroke: colorOrRef,
@@ -310,6 +316,18 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                         type: required(union('switch')),
                         value: required(union('magnet')),
                         checkedOverrides: toolbarButtonOptionsDefs,
+                    }),
+                    optionsDefs<AgAnnotationsToolbarCustomSwitch>({
+                        ...toolbarButtonOptionsDefs,
+                        type: required(union('switch')),
+                        checked: boolean,
+                        checkedOverrides: toolbarButtonOptionsDefs,
+                        action: required(callback),
+                    }),
+                    optionsDefs<AgAnnotationsToolbarCustomButton>({
+                        ...toolbarButtonOptionsDefs,
+                        type: union('button'),
+                        action: required(callback),
                     })
                 ),
                 'annotation toolbar buttons array'

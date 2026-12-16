@@ -26,7 +26,7 @@ export type LabelFormatSource<TParams, TDatum> = Pick<
 type LabelFormatParams<TParams, TDatum> = AgChartLabelFormatterParams<TDatum> & RequireOptional<TParams>;
 
 /** Formats `value` via the label `formatter`, then its `format` string; `cache` keeps the compiled format string. */
-export function formatLabelValue<TParams, TDatum>(
+function formatLabelValue<TParams, TDatum>(
     label: LabelFormatSource<TParams, TDatum>,
     cache: { formatterCache: FormatterCache | undefined },
     formatWithContext: ContextFormatter<LabelFormatParams<TParams, TDatum>>,
@@ -91,7 +91,7 @@ export class LabelValueFormatter<TParams = never, TDatum = any> implements AxisF
 
 /** A label carrying both placement styles, resolved once the placement engine picks a side. */
 /** Placement styles are absent on series whose labels expose none (cone funnel); the label's own style then applies. */
-export type PlacementStyledLabelOptions = NormalisedChartLabelStyleOptions & {
+type PlacementStyledLabelOptions = NormalisedChartLabelStyleOptions & {
     enabled: boolean;
     insideStyle?: NormalisedChartLabelPlacementStyleOptions;
     outsideStyle?: NormalisedChartLabelPlacementStyleOptions;
@@ -196,6 +196,15 @@ export function resolvePlacementLabelBoxExtent(
     placementStyle: NormalisedChartLabelPlacementStyleOptions | undefined
 ): Required<PaddingOptions> {
     return expandLabelBoxExtent(resolvePlacementLabelStyle(label, placementStyle));
+}
+
+/** Whether either placement draws a box, matching the extent {@link expandPlacementLabelBoxExtent} reserves. */
+export function placementLabelHasBox(label: PlacementStyledLabelOptions): boolean {
+    if (!label.enabled) return false;
+    return (
+        labelHasBox(resolvePlacementLabelStyle(label, label.insideStyle)) ||
+        labelHasBox(resolvePlacementLabelStyle(label, label.outsideStyle))
+    );
 }
 
 /**

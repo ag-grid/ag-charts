@@ -58,7 +58,7 @@ function rotationChange(e: Event) {
     const value = (e.target as HTMLInputElement).value;
 
     switch (value) {
-        case 'auto':
+        case 'fallback':
             categoryAxis.label!.rotation = [0, 335];
             numberAxis.label!.rotation = [0, 335];
             break;

@@ -8,6 +8,7 @@ import {
     SERIES_TOOLTIP_THEME,
     STROKE_STYLE_THEME_DEFAULTS,
     type SeriesModuleDefinition,
+    lineDashThemeDefault,
     multiSeriesHighlightStyle,
     seriesSelectionTheme,
     themeLineHeight,
@@ -19,6 +20,8 @@ import { TopologyChartModule } from '../../charts/topologyChartModule';
 import { MAP_COLOR_SCALE_THEME, MAP_THEME_DEFAULTS, applyMapPalette } from '../map-util/mapThemeDefaults';
 import { MapLineSeries } from './mapLineSeries';
 import { mapLineSeriesOptionsDef, mapLineSeriesThemeableOptionsDef } from './mapLineSeriesOptionsDef';
+
+const SELECTION_THEME = seriesSelectionTheme(0.6, 0.2);
 
 export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions> = {
     type: 'series',
@@ -40,6 +43,8 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
             colorScale: MAP_COLOR_SCALE_THEME,
             strokeWidth: 1,
             ...STROKE_STYLE_THEME_DEFAULTS,
+            // `$mapPalette` skips background series, so the dash rotates in step with the stroke colour.
+            lineDash: lineDashThemeDefault({ $mapPalette: 'lineDash' }),
             maxStrokeWidth: 3,
             label: {
                 ...LABEL_BOXING_DEFAULTS,
@@ -58,7 +63,14 @@ export const MapLineSeriesModule: SeriesModuleDefinition<AgMapLineSeriesOptions>
                 ...ITEM_GLOW_BUCKETS,
                 ...SERIES_GLOW_BUCKETS,
             ]),
-            selection: seriesSelectionTheme(0.6, 0.2),
+            selection: {
+                ...SELECTION_THEME,
+                selectedItem: {
+                    ...SELECTION_THEME.selectedItem,
+                    // A `sizeKey` encodes data in the stroke width, which a selected line keeps.
+                    strokeWidth: { $if: [{ $path: '../../sizeKey' }, undefined, 2] },
+                },
+            },
         },
         tooltip: {
             range: 'exact',

@@ -22,7 +22,14 @@ import {
     resolvePadding,
     toCanvasTextBaseline,
 } from '../../rendering/textMeasurer';
-import { forceLtrNumbers, isDirectionNeutral, resolveTextAlign, toFontString, toTextString } from '../../text/textUtil';
+import {
+    forceLtrNumbers,
+    isDirectionNeutral,
+    resolveTextAlign,
+    toDrawnLines,
+    toFontString,
+    toTextString,
+} from '../../text/textUtil';
 import type { RequireOptional } from '../../types/global';
 import type { SerializedNodeState, SerializedTextProps } from '../../types/scene';
 import type { FontOptions, MeasuredImageSegment, TextMetricsBox } from '../../types/text';
@@ -87,7 +94,7 @@ export class Text<D = unknown> extends Shape<D> {
             ...super.serializeProps(),
             x: this.x,
             y: this.y,
-            text: this.text == null ? undefined : String(this.text),
+            text: this.text == null ? undefined : toPlainText(this.text),
         };
     }
 
@@ -124,8 +131,7 @@ export class Text<D = unknown> extends Shape<D> {
                 this.richText.setScene();
                 this.richText = undefined;
             }
-            const lines = toTextString(this.text).split(LineSplitter);
-            this.lines = this.trimText ? lines.map((line) => line.trim()) : lines;
+            this.lines = Text.toLines(toTextString(this.text), this.trimText);
         }
     }
 
@@ -217,8 +223,19 @@ export class Text<D = unknown> extends Shape<D> {
             return new BBox(x - offsetLeft, y - offsetTop, width, totalHeight);
         } else {
             const lineHeight = options.lineHeight ?? options.font.lineHeight;
-            return Text.computeBBox(toTextString(text).split(LineSplitter), x, y, { ...options, lineHeight });
+            return Text.computeBBox(toDrawnLines(toTextString(text)), x, y, { ...options, lineHeight });
         }
+    }
+
+    private static toLines(text: string, trimText: boolean) {
+        return trimText ? toDrawnLines(text) : text.split(LineSplitter);
+    }
+
+    /** The box a detached `Text` holding plain `text` with `props` measures before its transforms, without the node. */
+    static measurePlainTextBBox(text: string, x: number, y: number, props: TextSizeProperties): BBox {
+        if (text === '') return new BBox(x, y, 0, 0);
+        const { lineHeight, textAlign, textBaseline } = props;
+        return Text.computeBBox(Text.toLines(text, true), x, y, { font: props, lineHeight, textAlign, textBaseline });
     }
 
     private static computeBBox(

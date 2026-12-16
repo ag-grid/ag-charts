@@ -1,12 +1,15 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixture';
 import { SELECTORS, gotoExample, gotoUrl, setupIntrinsicAssertions, toExamplePageUrl } from './util';
 
 const BLACK = 'rgb(0, 0, 0)';
 const ORANGE = 'rgb(255, 109, 0)';
+const GREEN = 'rgb(0, 200, 83)';
 const RED = 'rgb(255, 0, 0)';
 const RED_FOCUS_SHADOW = 'rgb(255, 0, 0) 0px 0px 0px 3px';
+
+const ACTIVE_CLASS = /ag-charts-toolbar__button--active/;
 
 // Longer than the toolbar's 0.25s border-colour transition, so a leaked colour has finished arriving.
 const TRANSITION_SETTLE_MS = 400;
@@ -49,6 +52,13 @@ const finishTransitions = (page: Page) =>
             if (animation instanceof CSSTransition) animation.finish();
         }
     });
+
+/** Draws a horizontal line from the Trend Lines menu and selects it, which shows the annotation toolbar. */
+const drawHorizontalLine = async (page: Page) => {
+    await page.getByTitle('Trend Lines').click();
+    await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
+    await page.locator(SELECTORS.seriesArea).click();
+};
 
 const zoomButtons = (page: Page) => page.locator('.ag-charts-zoom-buttons');
 
@@ -121,6 +131,53 @@ test.describe('button state theme params', () => {
         });
     });
 
+    test('the edge between range buttons keeps the active colour as the active state moves across it', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('range-buttons', 'range-buttons', 'vanilla');
+        await gotoExample(page, url);
+        const rangeButtons = page.locator('.ag-charts-range-buttons--buttons');
+        const yearToDate = page.getByRole('button', { name: 'YTD' });
+        const oneYear = page.getByRole('button', { name: '1Y' });
+
+        // Clicked with the pointer, in both directions, as a different button covers the shared edge in each. The
+        // pointer rests on the button first, so the transition caught is the click's and not the hover's.
+        await oneYear.click();
+        for (const [button, label] of [
+            [yearToDate, 'YTD'],
+            [oneYear, '1Y'],
+        ] as const) {
+            await button.hover();
+            await page.waitForTimeout(TRANSITION_SETTLE_MS);
+            await finishTransitions(page);
+            const frozen = freezeTransitions(page, `[aria-label="${label}"]`, MID_TRANSITION_MS);
+            await button.click();
+            await frozen;
+            await expect(button).toHaveClass(ACTIVE_CLASS);
+            await expect(rangeButtons).toHaveScreenshot(`button-state-activating-range-button-${label}.png`, {
+                animations: 'allow',
+            });
+            await finishTransitions(page);
+        }
+    });
+
+    test('a gapped range button beside the active one keeps its own border colour', async ({ page }) => {
+        const { url } = toExamplePageUrl('range-buttons-e2e', 'styles', 'vanilla');
+        await gotoExample(page, url);
+        await page.getByText('Theme Top').click();
+        const teenagers = page.getByRole('button', { name: 'Teenagers' });
+        await teenagers.click();
+        await expect(teenagers).toHaveClass(ACTIVE_CLASS);
+        await page.mouse.move(0, 0);
+        await finishTransitions(page);
+
+        // Gapped buttons share no edge, so the neighbour's side does not take the active colour.
+        const sides = await page
+            .getByRole('button', { name: 'Young Adults' })
+            .evaluate((el) => [getComputedStyle(el).borderInlineStartColor, getComputedStyle(el).borderInlineEndColor]);
+        expect(sides[0]).toBe(sides[1]);
+    });
+
     test('focused toolbar buttons, range buttons and menu rows use the focusShadow param', async ({ page }) => {
         // Not `gotoExample`, whose `#e2e=true` theme override replaces the example's `focusShadow`.
         const { url } = toExamplePageUrl('financial-charts-e2e', 'focus-shadow', 'vanilla');
@@ -152,12 +209,62 @@ test.describe('button state theme params', () => {
         await expect(menuRow).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
         await expect(menu).toHaveScreenshot('focus-shadow-menu-row.png', { animations: 'disabled' });
     });
+
+    test('selected radio buttons of the annotation settings dialog look like the active toolbar button', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
+        await gotoExample(page, url);
+        await drawHorizontalLine(page);
+
+        // The Settings button is active while the dialog is open, so it is the reference for the active state.
+        const settings = page.getByTitle('Settings');
+        await settings.click();
+        await expect(settings).toHaveClass(ACTIVE_CLASS);
+        await finishTransitions(page);
+
+        const dialog = page.getByRole('dialog', { name: 'Annotation Settings' });
+        const group = (name: string) => dialog.getByRole('radiogroup', { name });
+        const selected = (name: string) => group(name).locator('[aria-checked=true]');
+        const look = (button: Locator) =>
+            button.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return {
+                    background: style.backgroundColor,
+                    color: style.color,
+                    borderColor: style.borderInlineStartColor,
+                    borderWidth: style.borderInlineStartWidth,
+                };
+            });
+
+        const active = await look(settings);
+        expect(active.borderColor).toBe(GREEN);
+
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+        await expect(group('Dash')).toHaveScreenshot('button-state-settings-dialog-dash.png', {
+            animations: 'disabled',
+        });
+
+        // Hovering the selected option must not swap in the hover state.
+        await selected('Dash').hover();
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+
+        await page.mouse.move(0, 0);
+        await page.getByRole('tab', { name: 'Text' }).click();
+        await expect.poll(() => look(selected('Position'))).toEqual(active);
+        await expect.poll(() => look(selected('Align'))).toEqual(active);
+        await finishTransitions(page);
+        await expect(group('Position')).toHaveScreenshot('button-state-settings-dialog-position.png', {
+            animations: 'disabled',
+        });
+        await expect(group('Align')).toHaveScreenshot('button-state-settings-dialog-align.png', {
+            animations: 'disabled',
+        });
+    });
 });
 
 test.describe('shared toolbar button state', () => {
     setupIntrinsicAssertions(test);
-
-    const ACTIVE_CLASS = /ag-charts-toolbar__button--active/;
 
     test.beforeEach(async ({ page }) => {
         const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
@@ -192,9 +299,7 @@ test.describe('shared toolbar button state', () => {
             { animations: 'disabled' }
         );
 
-        await page.getByTitle('Trend Lines').click();
-        await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
-        await page.locator(SELECTORS.seriesArea).click();
+        await drawHorizontalLine(page);
 
         const lineColor = page.getByTitle('Line Color');
         const settings = page.getByTitle('Settings');

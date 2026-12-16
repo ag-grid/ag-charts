@@ -3,6 +3,7 @@ import { isNotJavascriptFramework } from '@ag-website-shared/markdoc/functions/i
 import { getMigrationVersionPatch, migrationVersion } from '@ag-website-shared/markdoc/functions/migrationVersion';
 import { heading } from '@ag-website-shared/markdoc/nodes/heading';
 import { br } from '@ag-website-shared/markdoc/tags/br';
+import { conformanceLevel } from '@ag-website-shared/markdoc/tags/conformanceLevel';
 import { embedSnippet } from '@ag-website-shared/markdoc/tags/embedSnippet';
 import { enterpriseIcon } from '@ag-website-shared/markdoc/tags/enterpriseIcon';
 import { expandingSection } from '@ag-website-shared/markdoc/tags/expandingSection';
@@ -16,6 +17,7 @@ import { imageCaption } from '@ag-website-shared/markdoc/tags/imageCaption';
 import { kbd } from '@ag-website-shared/markdoc/tags/kbd';
 import { majorTable } from '@ag-website-shared/markdoc/tags/majorTable';
 import { note } from '@ag-website-shared/markdoc/tags/note';
+import { dash, reportTable } from '@ag-website-shared/markdoc/tags/reportTable';
 import { tabItem, tabs } from '@ag-website-shared/markdoc/tags/tabs';
 import { touchImage } from '@ag-website-shared/markdoc/tags/touchimage';
 import { trialLicenceForm } from '@ag-website-shared/markdoc/tags/trialLicenceForm';
@@ -136,5 +138,8 @@ export default defineMarkdocConfig({
             render: component('./src/components/theme-params/ThemeParamsReference.astro'),
         },
         majorTable,
+        reportTable,
+        dash,
+        conformanceLevel,
     },
 });

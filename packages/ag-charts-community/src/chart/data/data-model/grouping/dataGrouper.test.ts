@@ -1,208 +1,66 @@
 import { describe, expect, it } from 'vitest';
 
-import { testLogger } from 'ag-charts-test';
-
 import { expectWarningsCalls, setupMockConsole } from '../../../test/utils';
-import { DataModel } from '../../dataModel';
 import type { GroupByFn } from '../../dataModelTypes';
-import { DataSet } from '../../dataSet';
-import { categoryKey, categoryKeyAllowNull, scopedValue } from '../test/testUtils';
+import { categoryKey, categoryKeyAllowNull, createDataModel, dataSetsByScope, scopedValue } from '../test/testUtils';
 import { toKeyString } from '../utils/helpers';
 
 describe('DataGrouper', () => {
     describe('Column Batch Merging', () => {
-        it('should merge batches with identical keys and invalidKeys', () => {
-            const dataSet1 = new DataSet(
+        const rowsOf = (keys: number[], columns: string[]) =>
+            keys.map((key) => ({ key, ...Object.fromEntries(columns.map((column) => [column, key * 10])) }));
+        const both = ['scope1', 'scope2'];
+
+        // Scope 1 always holds keys 1 and 2.
+        it.each([
+            ['merge batches with identical keys', [1, 2], [['valueA'], ['valueB']], [[1], [2]], [both, both], 2],
+            [
+                'not merge batches with different keys',
+                [3, 4],
+                [['value'], ['value']],
+                [[1], [2], [3], [4]],
+                [['scope1'], ['scope1'], ['scope2'], ['scope2']],
+                2,
+            ],
+            [
+                'merge batches with multiple columns per scope',
+                [1, 2],
                 [
-                    { key: 1, valueA: 10 },
-                    { key: 2, valueA: 20 },
+                    ['valueA1', 'valueA2'],
+                    ['valueB1', 'valueB2'],
                 ],
-                testLogger
-            );
-
-            const dataSet2 = new DataSet(
-                [
-                    { key: 1, valueB: 100 },
-                    { key: 2, valueB: 200 },
+                [[1], [2]],
+                [both, both],
+                4,
+            ],
+        ])('should %s', (_name, scope2Keys, [columns1, columns2], groupKeys, rowScopes, columnCount) => {
+            const dataModel = createDataModel({
+                props: [
+                    categoryKey('key', ['scope1']),
+                    categoryKey('key', ['scope2']),
+                    ...columns1.map((column) => scopedValue('scope1', column)),
+                    ...columns2.map((column) => scopedValue('scope2', column)),
                 ],
-                testLogger
+                groupByKeys: true,
+            });
+
+            const result = dataModel.processData(
+                dataSetsByScope({ scope1: rowsOf([1, 2], columns1), scope2: rowsOf(scope2Keys, columns2) })
             );
+            if (result?.type !== 'grouped') throw new Error('expected grouped data');
 
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('key', ['scope1']),
-                        categoryKey('key', ['scope2']),
-                        scopedValue('scope1', 'valueA'),
-                        scopedValue('scope2', 'valueB'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
+            const scopesWithRows = (datumIndices: readonly (readonly number[])[]) =>
+                both.filter((scope) =>
+                    datumIndices.some((d, c) => d != null && d.length > 0 && result.columnScopes[c].has(scope))
+                );
 
-            const data = new Map<string, DataSet<any>>([
-                ['scope1', dataSet1],
-                ['scope2', dataSet2],
-            ]);
-
-            const result = dataModel.processData(data);
-
-            // Both scopes have the same keys [1, 2], so batches should be merged
-            expect(result).toBeDefined();
-            expect(result?.type).toBe('grouped');
-            if (result?.type === 'grouped') {
-                expect(result.groups).toHaveLength(2);
-                // Verify that data from both scopes is present
-                expect(result.groups[0].keys).toEqual([1]);
-                expect(result.groups[1].keys).toEqual([2]);
-            }
-        });
-
-        it('should not merge batches with different keys', () => {
-            const dataSet1 = new DataSet(
-                [
-                    { key: 1, value: 10 },
-                    { key: 2, value: 20 },
-                ],
-                testLogger
-            );
-
-            const dataSet2 = new DataSet(
-                [
-                    { key: 3, value: 30 },
-                    { key: 4, value: 40 },
-                ],
-                testLogger
-            );
-
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('key', ['scope1']),
-                        categoryKey('key', ['scope2']),
-                        scopedValue('scope1', 'value'),
-                        scopedValue('scope2', 'value'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
-
-            const data = new Map<string, DataSet<any>>([
-                ['scope1', dataSet1],
-                ['scope2', dataSet2],
-            ]);
-
-            const result = dataModel.processData(data);
-
-            // Different keys mean batches should NOT be merged
-            expect(result).toBeDefined();
-            expect(result?.type).toBe('grouped');
-            if (result?.type === 'grouped') {
-                // All 4 groups should be present
-                expect(result.groups).toHaveLength(4);
-            }
-        });
-
-        it('should handle edge case with undefined invalidData and invalidKeys', () => {
-            const dataSet1 = new DataSet(
-                [
-                    { key: 1, value: 10 },
-                    { key: 2, value: 20 },
-                ],
-                testLogger
-            );
-
-            const dataSet2 = new DataSet(
-                [
-                    { key: 1, value: 100 },
-                    { key: 2, value: 200 },
-                ],
-                testLogger
-            );
-
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('key', ['scope1']),
-                        categoryKey('key', ['scope2']),
-                        scopedValue('scope1', 'value'),
-                        scopedValue('scope2', 'value'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
-
-            const data = new Map<string, DataSet<any>>([
-                ['scope1', dataSet1],
-                ['scope2', dataSet2],
-            ]);
-
-            const result = dataModel.processData(data);
-
-            // All data is valid, so batches with same keys should merge cleanly
-            expect(result).toBeDefined();
-            expect(result?.type).toBe('grouped');
-            if (result?.type === 'grouped') {
-                expect(result.groups).toHaveLength(2);
-                expect(result.groups[0].validScopes.size).toBeGreaterThan(0);
-                expect(result.groups[1].validScopes.size).toBeGreaterThan(0);
-            }
-        });
-
-        it('should merge batches with multiple columns per scope', () => {
-            const dataSet1 = new DataSet(
-                [
-                    { key: 1, valueA1: 10, valueA2: 15 },
-                    { key: 2, valueA1: 20, valueA2: 25 },
-                ],
-                testLogger
-            );
-
-            const dataSet2 = new DataSet(
-                [
-                    { key: 1, valueB1: 100, valueB2: 150 },
-                    { key: 2, valueB1: 200, valueB2: 250 },
-                ],
-                testLogger
-            );
-
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        categoryKey('key', ['scope1']),
-                        categoryKey('key', ['scope2']),
-                        scopedValue('scope1', 'valueA1'),
-                        scopedValue('scope1', 'valueA2'),
-                        scopedValue('scope2', 'valueB1'),
-                        scopedValue('scope2', 'valueB2'),
-                    ],
-                    groupByKeys: true,
-                },
-                testLogger
-            );
-
-            const data = new Map<string, DataSet<any>>([
-                ['scope1', dataSet1],
-                ['scope2', dataSet2],
-            ]);
-
-            const result = dataModel.processData(data);
-
-            expect(result).toBeDefined();
-            expect(result?.type).toBe('grouped');
-            if (result?.type === 'grouped') {
-                expect(result.groups).toHaveLength(2);
-                // All groups should have both scopes as valid
-                for (const group of result.groups) {
-                    expect(group.validScopes.has('scope1')).toBe(true);
-                    expect(group.validScopes.has('scope2')).toBe(true);
-                }
-                // Verify column count (2 value columns per scope = 4 total)
-                expect(result.columns).toHaveLength(4);
-            }
+            // `validScopes` only drops a scope for invalid data; a scope with no rows for the group stays valid.
+            expect({
+                keys: result.groups.map((g) => g.keys),
+                rowScopes: result.groups.map((g) => scopesWithRows(g.datumIndices)),
+                validScopes: result.groups.map((g) => [...g.validScopes]),
+                columns: result.columns.length,
+            }).toEqual({ keys: groupKeys, rowScopes, validScopes: groupKeys.map(() => both), columns: columnCount });
         });
     });
 
@@ -213,25 +71,16 @@ describe('DataGrouper', () => {
         const summarise = (rows: { k: unknown }[], mode: 'function' | 'scopes'): Summary[] => {
             const scopes = mode === 'function' ? ['s1'] : ['s1', 's2'];
             const groupByFn: GroupByFn | undefined = mode === 'function' ? () => (keys) => [keys[0]] : undefined;
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        ...scopes.map((scope) => categoryKeyAllowNull('k', [scope])),
-                        ...scopes.map((scope) => scopedValue(scope, 'v')),
-                    ],
-                    groupByKeys: mode === 'scopes' ? true : undefined,
-                    groupByFn,
-                },
-                testLogger
-            );
-            const data = new Map(
-                scopes.map((scope) => [
-                    scope,
-                    new DataSet(
-                        rows.map((r) => ({ ...r, v: 1 })),
-                        testLogger
-                    ),
-                ])
+            const dataModel = createDataModel({
+                props: [
+                    ...scopes.map((scope) => categoryKeyAllowNull('k', [scope])),
+                    ...scopes.map((scope) => scopedValue(scope, 'v')),
+                ],
+                groupByKeys: mode === 'scopes' ? true : undefined,
+                groupByFn,
+            });
+            const data = dataSetsByScope(
+                Object.fromEntries(scopes.map((scope) => [scope, rows.map((r) => ({ ...r, v: 1 }))]))
             );
 
             const result = dataModel.processData(data);
@@ -394,22 +243,19 @@ describe('DataGrouper', () => {
                 'two scopes': undefined,
             };
             const groupByFn = groupByFns[mode];
-            const dataModel = new DataModel<any, any, true>(
-                {
-                    props: [
-                        ...keyProps.flatMap((prop) => scopes.map((scope) => categoryKeyAllowNull(prop, [scope]))),
-                        ...scopes.map((scope) => scopedValue(scope, 'v')),
-                    ],
-                    groupByKeys: mode === 'two scopes' ? true : undefined,
-                    groupByFn,
-                },
-                testLogger
-            );
+            const dataModel = createDataModel({
+                props: [
+                    ...keyProps.flatMap((prop) => scopes.map((scope) => categoryKeyAllowNull(prop, [scope]))),
+                    ...scopes.map((scope) => scopedValue(scope, 'v')),
+                ],
+                groupByKeys: mode === 'two scopes' ? true : undefined,
+                groupByFn,
+            });
             const rows = tuples.map((keys) => ({
                 ...Object.fromEntries(keys.map((key, i) => [keyProps[i], key])),
                 v: 1,
             }));
-            const data = new Map(scopes.map((scope) => [scope, new DataSet(rows, testLogger)]));
+            const data = dataSetsByScope(Object.fromEntries(scopes.map((scope) => [scope, rows])));
 
             const result = dataModel.processData(data);
             if (result?.type !== 'grouped') throw new Error('expected grouped data');
@@ -556,19 +402,11 @@ describe('DataGrouper', () => {
                 ['Dates', (n: number) => new Date(n)],
             ])('should group %s by bin, with out-of-range datums in one empty-keyed group', (_name, toKey) => {
                 const xs = [3, 12, 25, 3, 40, 14, -5, 29, 40, 0, 10];
-                const dataModel = new DataModel<any, any, true>(
-                    { props: [categoryKey('x'), scopedValue('test', 'v')], groupByFn: () => binOf },
-                    testLogger
-                );
-                const data = new Map([
-                    [
-                        'test',
-                        new DataSet(
-                            xs.map((x) => ({ x: toKey(x), v: 1 })),
-                            testLogger
-                        ),
-                    ],
-                ]);
+                const dataModel = createDataModel<true>({
+                    props: [categoryKey('x'), scopedValue('test', 'v')],
+                    groupByFn: () => binOf,
+                });
+                const data = dataSetsByScope({ test: xs.map((x) => ({ x: toKey(x), v: 1 })) });
 
                 const result = dataModel.processData(data);
                 if (result?.type !== 'grouped') throw new Error('expected grouped data');
@@ -585,39 +423,28 @@ describe('DataGrouper', () => {
         });
 
         describe('with scopes that differ', () => {
-            const rowsFor = (scopeRows: Record<string, unknown>[]) => new DataSet(scopeRows, testLogger);
-
             it('should group equal Dates from different scopes and report which scopes hold valid data', () => {
-                const dataModel = new DataModel<any, any, true>(
-                    {
-                        props: [
-                            categoryKeyAllowNull('k', ['s1']),
-                            categoryKeyAllowNull('k', ['s2']),
-                            { ...scopedValue('s1', 'v'), validation: (v: unknown) => typeof v === 'number' },
-                            scopedValue('s2', 'v'),
-                        ],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
-                const data = new Map([
-                    [
-                        's1',
-                        rowsFor([
-                            { k: new Date(1000), v: 1 },
-                            { k: new Date(2000), v: 'not a number' },
-                            { k: new Date(3000), v: 3 },
-                        ]),
+                const dataModel = createDataModel({
+                    props: [
+                        categoryKeyAllowNull('k', ['s1']),
+                        categoryKeyAllowNull('k', ['s2']),
+                        { ...scopedValue('s1', 'v'), validation: (v: unknown) => typeof v === 'number' },
+                        scopedValue('s2', 'v'),
                     ],
-                    [
-                        's2',
-                        rowsFor([
-                            { k: new Date(2000), v: 20 },
-                            { k: new Date(1000), v: 10 },
-                            { k: new Date(4000), v: 40 },
-                        ]),
+                    groupByKeys: true,
+                });
+                const data = dataSetsByScope({
+                    s1: [
+                        { k: new Date(1000), v: 1 },
+                        { k: new Date(2000), v: 'not a number' },
+                        { k: new Date(3000), v: 3 },
                     ],
-                ]);
+                    s2: [
+                        { k: new Date(2000), v: 20 },
+                        { k: new Date(1000), v: 10 },
+                        { k: new Date(4000), v: 40 },
+                    ],
+                });
 
                 const result = dataModel.processData(data);
                 if (result?.type !== 'grouped') throw new Error('expected grouped data');
@@ -641,36 +468,27 @@ describe('DataGrouper', () => {
 
             it('should group a single-key scope with a two-key scope by their string forms', () => {
                 // `['1-2']` and `[1, 2]` share the string `1-2`, so they are one group, as they are today.
-                const dataModel = new DataModel<any, any, true>(
-                    {
-                        props: [
-                            categoryKeyAllowNull('a', ['s1', 's2']),
-                            categoryKeyAllowNull('b', ['s2']),
-                            scopedValue('s1', 'v'),
-                            scopedValue('s2', 'v'),
-                        ],
-                        groupByKeys: true,
-                    },
-                    testLogger
-                );
-                const data = new Map([
-                    [
-                        's1',
-                        rowsFor([
-                            { a: 1, v: 1 },
-                            { a: '1-2', v: 2 },
-                            { a: 2, v: 3 },
-                        ]),
+                const dataModel = createDataModel({
+                    props: [
+                        categoryKeyAllowNull('a', ['s1', 's2']),
+                        categoryKeyAllowNull('b', ['s2']),
+                        scopedValue('s1', 'v'),
+                        scopedValue('s2', 'v'),
                     ],
-                    [
-                        's2',
-                        rowsFor([
-                            { a: 1, b: 2, v: 4 },
-                            { a: 3, b: 4, v: 5 },
-                            { a: 1, b: 2, v: 6 },
-                        ]),
+                    groupByKeys: true,
+                });
+                const data = dataSetsByScope({
+                    s1: [
+                        { a: 1, v: 1 },
+                        { a: '1-2', v: 2 },
+                        { a: 2, v: 3 },
                     ],
-                ]);
+                    s2: [
+                        { a: 1, b: 2, v: 4 },
+                        { a: 3, b: 4, v: 5 },
+                        { a: 1, b: 2, v: 6 },
+                    ],
+                });
 
                 const result = dataModel.processData(data);
                 if (result?.type !== 'grouped') throw new Error('expected grouped data');

@@ -114,7 +114,6 @@ function radialGaugeOptions(opts: AgRadialGaugeOptions): GaugeChartResult {
         id,
         type,
         cursor,
-        context,
         nodeClickRange,
         value,
         scale,

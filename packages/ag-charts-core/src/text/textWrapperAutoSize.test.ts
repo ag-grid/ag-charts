@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalisedContentSegment, NormalisedTextSegment } from '../options/normalised/normalisedCommonOptions';
-import type { MeasuredSegment } from '../types/text';
+import type { FontOptions, MeasuredSegment } from '../types/text';
 import {
     type AutoSizedLabelText,
+    type LabelFit,
+    LabelFitCache,
     findLargestFittingFontSize,
     findLargestFontSizeDescending,
     fitLabelTextAutoSize,
@@ -20,9 +22,10 @@ vi.mock('../rendering/canvasUtil', () => ({
         font: '10px',
         measureText(text: string) {
             const fontSize = Number.parseFloat(this.font);
+            const charWidth = this.font.endsWith(' serif') ? fontSize * 1.2 : fontSize;
             return {
                 // Zero-width spaces and the word joiner the wrapper guards segment edges with draw nothing.
-                width: [...text.replaceAll(/[\u200B\u2060]/g, '')].length * fontSize,
+                width: [...text.replaceAll(/[\u200B\u2060]/g, '')].length * charWidth,
                 fontBoundingBoxAscent: fontSize * 1.2,
                 fontBoundingBoxDescent: fontSize * 0.3,
                 emHeightAscent: fontSize * 1.2,
@@ -435,6 +438,58 @@ describe('fitLabelTextAutoSize turned', () => {
         measurerRequests.count = 0;
         expect(String(fitLabelTextAutoSize('x'.repeat(100), fit, small).text)).toMatch(/^x+…$/);
         expect(measurerRequests.count).toBeLessThan(100);
+    });
+});
+
+describe('LabelFitCache', () => {
+    const text = 'Industrial Fasteners Wholesale 1';
+    const baseFont: FontOptions = { fontSize: 10, fontFamily: 'sans-serif' };
+    const baseFit: LabelFit = {
+        wrapping: 'on-space',
+        overflowStrategy: 'ellipsis',
+        clipLineBreaks: true,
+        hideOverflowingEllipsis: true,
+        rotated: { rotation: 335, width: Infinity, height: 80 },
+    };
+    let cache: LabelFitCache;
+
+    beforeEach(() => {
+        cache = new LabelFitCache();
+    });
+
+    it('fits a label again as it first fitted it', () => {
+        const first = cache.fit(text, baseFit, baseFont);
+        expect(cache.fit(text, { ...baseFit }, { ...baseFont })).toEqual(first);
+        expect(fitLabelTextAutoSize(text, baseFit, baseFont)).toEqual(first);
+    });
+
+    it.each<[string, Partial<LabelFit>, Partial<FontOptions>]>([
+        ['font size', {}, { fontSize: 14 }],
+        ['font family', {}, { fontFamily: 'serif' }],
+        ['line height', {}, { lineHeight: 30 }],
+        ['rotation', { rotated: { rotation: 300, width: Infinity, height: 80 } }, {}],
+        ['room across', { rotated: { rotation: 335, width: Infinity, height: 40 } }, {}],
+        ['room along', { rotated: { rotation: 335, width: 120, height: 80 } }, {}],
+        ['wrapping', { wrapping: 'never' }, {}],
+        ['max width', { maxWidth: 60 }, {}],
+        ['max height', { maxHeight: 20 }, {}],
+        ['overflow strategy', { overflowStrategy: 'hide' }, {}],
+        ['minimum font size', { minimumFontSize: 6 }, {}],
+    ])('fits again when the %s changes', (_name, fitChange, fontChange) => {
+        const fit = { ...baseFit, ...fitChange };
+        const changedFont = { ...baseFont, ...fontChange };
+        const before = cache.fit(text, baseFit, baseFont);
+        const after = cache.fit(text, fit, changedFont);
+        expect(after).not.toEqual(before);
+        expect(fitLabelTextAutoSize(text, fit, changedFont)).toEqual(after);
+    });
+
+    it('fits each text on its own', () => {
+        const other = 'Welding Consumables 2';
+        const first = cache.fit(text, baseFit, baseFont);
+        const second = cache.fit(other, baseFit, baseFont);
+        expect(second.text).not.toEqual(first.text);
+        expect(fitLabelTextAutoSize(other, baseFit, baseFont)).toEqual(second);
     });
 });
 

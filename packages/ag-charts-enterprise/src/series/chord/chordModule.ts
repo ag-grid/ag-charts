@@ -40,7 +40,6 @@ export const ChordSeriesModule: SeriesModuleDefinition<AgChordSeriesOptions> = {
             strokes: { $palette: 'strokes' },
             highlight: withGlowThemeDefaults(singleSeriesHighlightStyle(0.3), ITEM_GLOW_BUCKETS, {
                 glow: ['/series/$index/node/glow', '/series/$index/link/glow'],
-                glowOnHover: false,
             }),
             tooltip: SERIES_TOOLTIP_THEME,
             label: {

@@ -3,6 +3,7 @@ import {
     createBigIntTickBins,
     createBigIntTicks,
     createTicks,
+    estimateTickCount,
     niceBigIntDomain,
     tickFormat,
 } from './ticks';
@@ -209,5 +210,15 @@ describe('createBigIntBins', () => {
         for (let i = 1; i < bins.length; i++) {
             expect(bins[i][0]).toBe(bins[i - 1][1]);
         }
+    });
+});
+
+describe('estimateTickCount', () => {
+    it('estimates no ticks for a zero-width zoom window', () => {
+        expect(estimateTickCount(500, 0, undefined, undefined, 5, 50)).toEqual({
+            minTickCount: 0,
+            maxTickCount: 0,
+            tickCount: 0,
+        });
     });
 });

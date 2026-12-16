@@ -118,7 +118,9 @@ export type NormalisedBubbleScatterSeriesOwnOptions = Omit<
         AgBubbleSeriesStylerParams<unknown, unknown> | AgScatterSeriesStylerParams<unknown, unknown>,
         AgBubbleSeriesStylerResult | AgScatterSeriesStylerResult | undefined
     >;
-    itemStyler?: BubbleScatterOverrides<AgBubbleSeriesOptionsKeys | AgScatterSeriesOptionsKeys>['itemStyler'];
+    itemStyler?: NonNullable<
+        BubbleScatterOverrides<AgBubbleSeriesOptionsKeys | AgScatterSeriesOptionsKeys>['itemStyler']
+    >;
 };
 
 export type NormalisedBubbleScatterSeriesOptions = NormalisedSeriesOptions<NormalisedBubbleScatterSeriesOwnOptions> &

@@ -178,17 +178,27 @@
     box-shadow: inset 0 0 0 1px #0003;
 }
 
-.ag-charts-color-picker__hue-input::before,
-.ag-charts-color-picker__alpha-input::before {
-    position: absolute;
-    content: '';
-    display: block;
-    top: calc(50% - var(--track-height) / 2);
-    left: var(--inset);
-    right: var(--inset);
-    height: var(--track-height);
-    border-radius: var(--ag-charts-color-picker-track-border-radius);
-    box-shadow: inset 0 0 0 1px #0003;
+/* Safari does not draw ::before on inputs, so the input's padding box is the track. */
+/* Thumb travel follows the runnable track, so its negative margin undoes the transparent border's inset. */
+@supports selector(::-webkit-slider-thumb) {
+    .ag-charts-color-picker__hue-input,
+    .ag-charts-color-picker__alpha-input {
+        --border-inset: max(0px, var(--inset));
+        --track-overflow: 0px;
+        box-sizing: border-box;
+        height: max(var(--thumb-size), var(--track-height));
+        margin-inline: calc(var(--border-inset) * -1);
+        border: var(--border-inset) solid transparent;
+        border-radius: calc(var(--ag-charts-color-picker-track-border-radius) + var(--border-inset));
+        background-clip: padding-box;
+        box-shadow: inset 0 0 0 1px #0003;
+    }
+
+    .ag-charts-color-picker__hue-input::-webkit-slider-runnable-track,
+    .ag-charts-color-picker__alpha-input::-webkit-slider-runnable-track {
+        height: var(--thumb-size);
+        margin: calc(var(--inset) * -1);
+    }
 }
 
 .ag-charts-color-picker__multi-color-button {
@@ -235,20 +245,20 @@
     );
 }
 
-.ag-charts-color-picker__hue-input::before {
-    /* Conceptually we're insetting the gradient by thumb-size */
-    /* However, the track has a negative margin, so the actual value is track-height */
-    background: linear-gradient(
-        to right,
-        #f00,
-        #f00 calc((100% - var(--track-height)) * 0 / 6 + var(--track-height) / 2),
-        #ff0 calc((100% - var(--track-height)) * 1 / 6 + var(--track-height) / 2),
-        #0f0 calc((100% - var(--track-height)) * 2 / 6 + var(--track-height) / 2),
-        #0ff calc((100% - var(--track-height)) * 3 / 6 + var(--track-height) / 2),
-        #00f calc((100% - var(--track-height)) * 4 / 6 + var(--track-height) / 2),
-        #f0f calc((100% - var(--track-height)) * 5 / 6 + var(--track-height) / 2),
-        #f00 calc((100% - var(--track-height)) * 6 / 6 + var(--track-height) / 2)
-    );
+@supports selector(::-webkit-slider-thumb) {
+    .ag-charts-color-picker__hue-input {
+        background-image: linear-gradient(
+            to right,
+            #f00,
+            #f00 calc((100% - var(--track-height)) * 0 / 6 + var(--track-height) / 2),
+            #ff0 calc((100% - var(--track-height)) * 1 / 6 + var(--track-height) / 2),
+            #0f0 calc((100% - var(--track-height)) * 2 / 6 + var(--track-height) / 2),
+            #0ff calc((100% - var(--track-height)) * 3 / 6 + var(--track-height) / 2),
+            #00f calc((100% - var(--track-height)) * 4 / 6 + var(--track-height) / 2),
+            #f0f calc((100% - var(--track-height)) * 5 / 6 + var(--track-height) / 2),
+            #f00 calc((100% - var(--track-height)) * 6 / 6 + var(--track-height) / 2)
+        );
+    }
 }
 
 .ag-charts-color-picker__alpha-input {
@@ -262,10 +272,13 @@
         var(--checker) top left / 4px 4px;
 }
 
-.ag-charts-color-picker__alpha-input::before {
-    background:
-        linear-gradient(to right, transparent, var(--color)),
-        var(--checker) top left / 4px 4px;
+@supports selector(::-webkit-slider-thumb) {
+    .ag-charts-color-picker__alpha-input {
+        background-image: linear-gradient(to right, transparent, var(--color)), var(--checker);
+        background-size:
+            auto,
+            4px 4px;
+    }
 }
 
 .ag-charts-color-picker__color-field {

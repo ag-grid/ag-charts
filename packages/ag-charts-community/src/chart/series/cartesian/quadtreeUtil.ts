@@ -19,7 +19,7 @@ export type QuadtreeCompatibleNode<D> = Node<D> & DistantObject & { readonly mid
  * A shape's bounds before any gap inset, for a series whose drawn nodes leave the gap unpicked. One per node lifetime:
  * `setBounds` updates it in place, so a rebuild allocates nothing.
  */
-export class QuadtreePickBBox extends BBox {
+class QuadtreePickBBox extends BBox {
     readonly midPoint = { x: 0, y: 0 };
 
     constructor() {

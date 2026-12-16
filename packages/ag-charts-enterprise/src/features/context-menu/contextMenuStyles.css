@@ -48,9 +48,10 @@
     -moz-appearance: none;
 }
 
-.ag-charts-context-menu__icon > img {
+.ag-charts-context-menu__icon > * {
     width: var(--ag-charts-icon-size);
     height: var(--ag-charts-icon-size);
+    font-size: var(--ag-charts-icon-size);
 }
 
 .ag-charts-context-menu__icon,

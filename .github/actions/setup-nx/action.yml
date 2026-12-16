@@ -83,6 +83,13 @@ outputs:
 runs:
     using: 'composite'
     steps:
+        # nx.json leaves cacheDirectory unset so local checkouts share one per-user cache in ~/.nx.
+        # CI restores and saves the workspace .nx/cache and .nx/workspace-data, so pin it there
+        # before the core runs anything. Each workflow that runs Nx also sets it at workflow level.
+        - name: Pin Nx cache to the workspace
+          shell: bash
+          run: echo "NX_CACHE_DIRECTORY=.nx/cache" >> "$GITHUB_ENV"
+
         - name: Setup Nx (shared core)
           id: core
           uses: ./external/ag-shared/github/actions/setup-nx-core

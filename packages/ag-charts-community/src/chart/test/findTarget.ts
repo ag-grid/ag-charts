@@ -4,7 +4,6 @@ import {
     BBox,
     BoundedTextWidget,
     ListWidget,
-    NativeWidget,
     Node,
     Selection,
     SliderWidget,
@@ -160,27 +159,17 @@ function findNavigatorTarget(navigatorModule: unknown, clientX: number, clientY:
 }
 
 /**
- * An axis proxy element covers its axis area whenever any axis feature has requested one — zoom,
- * the scrollbar, or the context menu, which is enabled by default. `.ag-charts-proxy-elem` sets
- * `pointer-events: auto`, so a click there lands on the proxy rather than on the chart container,
- * and `isClickable` covers the cases where it does not (hidden, or pointer events disabled because
- * the axis overlaps the series area).
+ * An axis owns an element sized to its axis area when it has a title, or an axis feature such as zoom, the
+ * scrollbar, the context menu (enabled by default) or a click listener. `isClickable` covers the cases where
+ * it does not take the pointer (hidden, or pointer events disabled).
  */
-function findAxisTarget(axisInteractionModule: unknown, clientX: number, clientY: number): MockEvent | undefined {
-    if (axisInteractionModule === undefined) return undefined;
-
-    const domProxy = new Caster(axisInteractionModule)
-        .findProperty('axes')
-        .castProperty('axes', Array)
-        .findArrayElementProperties('axes', 'div')
-        .castArrayElementProperties('axes', 'div', NativeWidget).value;
-
-    for (const axis of domProxy.axes) {
-        const bbox = axis.div.getBounds();
-        if (isClickable(axis.div) && boxContainsExclusive(bbox, clientX, clientY)) {
+function findAxisTarget(widgets: WidgetSet, clientX: number, clientY: number): MockEvent | undefined {
+    for (const axisWidget of axisRegionWidgets(widgets)) {
+        const bbox = axisWidget.getBounds();
+        if (isClickable(axisWidget) && boxContainsExclusive(bbox, clientX, clientY)) {
             const offsetX = clientX - bbox.x;
             const offsetY = clientY - bbox.y;
-            const target = axis.div.getElement();
+            const target = axisWidget.getElement();
             return makeMockEvent({ target, offsetX, offsetY, clientX, clientY });
         }
     }
@@ -237,7 +226,7 @@ export function findChartTarget(chart: Chart, clientX: number, clientY: number):
     return (
         findLegendTarget(getModule('legend'), clientX, clientY) ??
         findNavigatorTarget(getModule('navigator'), clientX, clientY) ??
-        findAxisTarget(getModule('axis-interaction'), clientX, clientY) ??
+        findAxisTarget(widgets, clientX, clientY) ??
         findCaptionTarget(chart, clientX, clientY) ??
         findSeriesAreaTarget(chart, widgets, clientX, clientY)
     );

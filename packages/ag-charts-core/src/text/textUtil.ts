@@ -5,6 +5,7 @@ import type { NormalisedContentSegment, NormalisedTextOrSegments } from '../opti
 import {
     EllipsisChar,
     type FontOptions,
+    LineSplitter,
     LtrEmbedding,
     PopDirectionalFormatting,
     TrimCharsRegex,
@@ -83,6 +84,13 @@ export function toFontString({ fontSize, fontStyle, fontWeight, fontFamily }: Fo
 
 export function toTextString(value: TextValue | undefined): string {
     return String(value ?? '');
+}
+
+/** The lines a plain-text `Text` draws `text` as: split at line breaks, each trimmed. */
+export function toDrawnLines(text: string): string[] {
+    const lines = text.split(LineSplitter);
+    for (let i = 0; i < lines.length; i++) lines[i] = lines[i].trim();
+    return lines;
 }
 
 type CoercedTextValue<R> = string | R | undefined;
@@ -189,7 +197,7 @@ const BreakSpacesRegex = /[\t \u1680\u2000-\u2006\u2008-\u200A\u200B\u205F\u3000
 export function isBreakSpace(grapheme: string | undefined) {
     if (grapheme?.length !== 1) return false;
     // OPTIMIZATION: runs per grapheme while wrapping, so compares char codes rather than testing BreakSpacesRegex.
-    const code = grapheme.charCodeAt(0);
+    const code = grapheme.codePointAt(0)!;
     return (
         code === 0x20 ||
         code === 0x09 ||
@@ -261,7 +269,7 @@ const graphemeSegmenter =
 /** Printable ASCII: every code unit is its own grapheme, so the segmenter has nothing to join. */
 function isPrintableAscii(text: string): boolean {
     for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
+        const code = text.codePointAt(i)!;
         if (code < 0x20 || code > 0x7e) return false;
     }
     return true;

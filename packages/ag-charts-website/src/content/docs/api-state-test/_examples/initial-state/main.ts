@@ -58,6 +58,7 @@ function saveState() {
     const newState = chart.getState();
     state = newState;
     console.log('Saved', state);
+    (document.getElementById('restoreButton') as HTMLButtonElement).disabled = false;
 }
 
 function restoreState() {

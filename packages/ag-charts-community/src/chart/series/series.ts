@@ -20,6 +20,7 @@ import type {
     NormalisedSeriesTooltipOptions,
     NormalisedTextOrSegments,
     PlacedLabel,
+    PlainObject,
     Point,
     PointLabelDatum,
     PositionedCandidateResolver,
@@ -70,6 +71,7 @@ import type {
     AgActiveItemState,
     AgChartLabelFormatterParams,
     AgDrawingMode,
+    AgFormatterParams,
     AgGlowOptions,
     AgInitialStateLegendOptions,
     AgItemShadowStyle,
@@ -79,7 +81,6 @@ import type {
     AgNodeContextMenuActionEvent,
     AgSeriesVisibilityChange,
     AgShadowHighlightStyleOptions,
-    FormatterParams,
     FormatterPropertyType,
     Listener,
     HighlightState as PublicHighlightState,
@@ -119,7 +120,7 @@ import type {
     SeriesNodePickMatch,
 } from './pickTypes';
 import { SeriesNodePickMode } from './pickTypes';
-import { mergeMarkerStyles, mergeMarkerStylesPair } from './seriesMarker';
+import { type MarkerLayerStyle, mergeMarkerStyles, mergeMarkerStylesPair } from './seriesMarker';
 import {
     getHighlightGlow,
     getHighlightStyle,
@@ -144,6 +145,7 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
+import type { StyleView } from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -209,7 +211,7 @@ const HOVER_GLOW = { glow: { enabled: true } };
 const HOVERED_IN_PLACE = -1;
 
 /** The hovered item, whose in-place copy is hidden where its highlight-layer copy is drawn smaller. */
-export type InPlaceHide = { datumIndex: DatumIndex };
+type InPlaceHide = { datumIndex: DatumIndex };
 
 export type SeriesNodeDataContext<S = SeriesNodeDatum, L = S> = {
     itemId: string;
@@ -247,7 +249,7 @@ export type MarkerStyleApply<TSeries, TCtx, TDatum extends { style?: unknown }, 
 ) => TDatum['style'];
 
 /** Styles one item the way the draw path does, in the state the series' lookups answer. */
-export type ItemStyleResolver<TItem> = ItemStyleOf<TItem, RestingItemStyle>;
+type ItemStyleResolver<TItem> = ItemStyleOf<TItem, RestingItemStyle>;
 
 function noItemStyle(): undefined {
     return undefined;
@@ -263,7 +265,7 @@ export interface MarkerStylePassOptions<TSeries, TCtx, TDatum extends { style?: 
 }
 
 /** Option keys of a series; the bare `object` stands for unknown options and admits any key. */
-export type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
+type SeriesOptionKey<TOpts extends object> = object extends TOpts ? string : keyof TOpts & string;
 
 export type SeriesDirectionKeysMapping<TOpts extends object> = {
     [key in ChartAxisDirection | FormatterPropertyType]?: SeriesOptionKey<TOpts>[];
@@ -1999,7 +2001,7 @@ export abstract class Series<
 
     /** Each item's resting style, which alone places its in-item label; empty unless an item styler restyles items. */
     protected readonly restingStyles = new RestingItemStyles<TDatum, RestingItemStyle>(
-        () => this.hasItemLabels() && this.hasItemStylers(),
+        () => (this.hasItemLabels() || this.hasLabelMarkers()) && this.hasItemStylers(),
         () => this.restingStyleResolver(),
         (item) => this.restingStyleKey(item)
     );
@@ -2054,6 +2056,11 @@ export abstract class Series<
 
     /** Whether the series draws labels inside its items that fit to their item's edges. */
     protected hasItemLabels(): boolean {
+        return false;
+    }
+
+    /** Whether the series draws markers without labels, which other labels avoid as drawn at rest. */
+    protected hasLabelMarkers(): boolean {
         return false;
     }
 
@@ -2435,7 +2442,7 @@ export abstract class Series<
         const { formatManager } = ctx;
         const formatInContext = this.callWithContext.bind(this);
 
-        const format = (formatParams: FormatterParams<any>) =>
+        const format = (formatParams: AgFormatterParams<any>) =>
             label.formatValue(formatInContext, formatParams.type, formatParams.value, params) ??
             formatManager.format(formatInContext, formatParams) ??
             (value == null ? '' : String(value));
@@ -2485,6 +2492,14 @@ export abstract class Series<
         }
     }
 
+    /** Whether an item in `selectionState`, staged by `candidateState`, is unselected, as `hideWithSize0` hides it. */
+    protected isUnselectedItem(
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined
+    ): boolean {
+        return isUnselected(stagedSelectionState(selectionState, candidateState));
+    }
+
     public getMarkerStyle<TParams>(
         marker: NormalisedSeriesMarkerOptions<TParams>,
         { datumIndex, datum, point }: Partial<TDatum>,
@@ -2517,7 +2532,7 @@ export abstract class Series<
             opts?.selectionState ?? this.getDataSelectionState(datumIndex);
         const candidateState: SelectionState | undefined = this.getDataCandidacyState(datumIndex);
 
-        if (hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+        if (hideWithSize0 && this.isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
 
@@ -2579,6 +2594,87 @@ export abstract class Series<
         }
 
         return markerStyle;
+    }
+
+    /**
+     * The style of a marker item through `view`, for callers outside the render pass that draws it. The item styler
+     * sees `params` over the item's layered style; `datumStyle` sits between the state styles and the series' own.
+     */
+    protected markerItemStyle(
+        view: StyleView<MarkerLayerStyle>,
+        marker: Pick<NormalisedSeriesMarkerOptions<unknown>, 'itemStyler' | 'shadow' | 'glow'>,
+        datumIndex: number,
+        datum: unknown,
+        isHighlight: boolean,
+        params: object,
+        datumStyle?: PlainObject
+    ): MarkerLayerStyle {
+        // The states the render pass styles this item in, so both read the same state styles and styler results.
+        const highlightState = this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        return this.styleMarkerItem(
+            view,
+            marker,
+            datumIndex,
+            datum,
+            isHighlight,
+            params,
+            highlightState,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex),
+            datumStyle
+        );
+    }
+
+    /** The {@link markerItemStyle} of a marker item in the given states, which a render pass already has. */
+    protected styleMarkerItem(
+        view: StyleView<MarkerLayerStyle>,
+        marker: Pick<NormalisedSeriesMarkerOptions<unknown>, 'itemStyler' | 'shadow' | 'glow'>,
+        datumIndex: number,
+        datum: unknown,
+        isHighlight: boolean,
+        params: object,
+        highlightState: HighlightState,
+        selectionState: SelectionState | undefined,
+        candidateState: SelectionState | undefined,
+        datumStyle?: PlainObject
+    ): MarkerLayerStyle {
+        const layered = view.itemLayered(
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        );
+        const { itemStyler } = marker;
+        if (itemStyler == null) return view.finish(layered);
+        const result = this.cachedCallWithContext(itemStyler, {
+            seriesId: this.id,
+            ...layered,
+            fill: this.filterItemStylerFillParams(layered.fill),
+            ...params,
+            shadow: this.getStylerShadow(marker.shadow, highlightState),
+            glow: this.getStylerGlow(marker.glow, highlightState),
+            highlightState: toHighlightString(highlightState),
+            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
+            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
+            datum,
+        });
+        return view.styleItem(
+            view.itemResult(result),
+            layered,
+            datumIndex,
+            isHighlight,
+            highlightState,
+            selectionState,
+            candidateState,
+            datumStyle
+        );
     }
 
     protected applyMarkerStyle(

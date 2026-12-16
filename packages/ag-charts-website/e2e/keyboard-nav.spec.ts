@@ -7,7 +7,9 @@ import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
 import {
     SELECTORS,
+    closeToBounds,
     gotoExample,
+    readFocusIndicatorBounds,
     readSwapchainText,
     repeat,
     setupIntrinsicAssertions,
@@ -1008,6 +1010,71 @@ test.describe('keyboard-nav', () => {
                 expect(await getActive(page)).toEqual(state(datums[2]));
             });
         });
+    });
+
+    test.describe('CRT-1304 Shift+Tab after hiding the focused series from the legend', () => {
+        const variants = [
+            {
+                name: 'line',
+                example: 'CRT-1304-hidden-series-line',
+                // The 2nd series has no Monday value, so focus falls back to Tuesday.
+                activeItem: { type: 'series-node', itemId: 1, seriesId: 'LineSeries-2' },
+                datum: { day: 'Tue', first: 5, second: 4 },
+                bounds: { x: 408.5, y: 488, width: 11, height: 11 },
+                announcement: 'Tue; Second; 4',
+            },
+            {
+                name: 'pie',
+                example: 'CRT-1304-hidden-series-pie',
+                activeItem: { type: 'series-node', itemId: 1, seriesId: 'PieSeries-1' },
+                datum: { mode: 'Train', count: 5 },
+                bounds: { x: 164.9, y: 36, width: 476.3, height: 482.5 },
+                announcement: 'Train; 5',
+            },
+        ] as const;
+
+        async function popEvents(page: Page): Promise<unknown> {
+            return popPreventables(page, 'popEvents');
+        }
+
+        for (const { name, example, activeItem, datum, bounds, announcement } of variants) {
+            test.describe(name, () => {
+                test.beforeEach(async ({ page }) => {
+                    await gotoExample(page, toExamplePageUrl('accessibility-e2e', example, 'vanilla').url);
+                    await page.keyboard.press('Tab'); // Series area: 1st series, 1st datum.
+                    await page.keyboard.press('Tab'); // Legend: 1st item.
+                    await page.keyboard.press('Space'); // Hide it.
+                    await waitForAllChartUpdates(page);
+                    await popEvents(page);
+                    await page.keyboard.press('Shift+Tab'); // Back to the series area.
+                });
+
+                test('screenshot', async ({ page }) => {
+                    await expect(page).toHaveScreenshot(`CRT-1304-hidden-series-${name}-focus.png`);
+                });
+                test('popEvents', async ({ page }) => {
+                    expect(await popEvents(page)).toEqual([
+                        {
+                            activeItem,
+                            datum,
+                            dataIdKey: undefined,
+                            defaultPrevented: false,
+                            frozen: false,
+                            preventDefault: PREVENT_DEFAULT_STUB,
+                            source: 'user-interaction',
+                            type: 'activeChange',
+                        },
+                    ]);
+                });
+                test('getState', async ({ page }) => {
+                    expect((await getChartState(page)).active).toEqual({ activeItem, frozen: false });
+                });
+                test('focus', async ({ page }) => {
+                    expect(await readSwapchainText(page)).toEqual(announcement);
+                    expect(await readFocusIndicatorBounds(page)).toEqual(closeToBounds(bounds, 0));
+                });
+            });
+        }
     });
 
     test.describe('AG-17708 interactive captions', () => {

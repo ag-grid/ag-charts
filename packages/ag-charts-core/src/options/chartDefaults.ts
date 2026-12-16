@@ -20,14 +20,17 @@ import {
     type AgContextMenuItemLiteral,
     type AgContextMenuItemShowOn,
     type AgContextMenuItemType,
+    type AgCrossLineLabelCollisionOptions,
     type AgDropShadowOptions,
     type AgErrorBarOptions,
     type AgErrorBarSeriesLabelCollideWithOptions,
     type AgErrorBarSeriesLabelCollisionFitOptions,
     type AgErrorBarSeriesLabelCollisionOptions,
     type AgErrorBarThemeableOptions,
+    type AgFontIcon,
     type AgGlowOptions,
     type AgGradientLegendOptions,
+    type AgImageIcon,
     type AgInitialFocus,
     type AgInterpolationType,
     type AgItemShadowStyle,
@@ -37,6 +40,7 @@ import {
     type AgSeriesMarkerOptions,
     type AgSeriesMarkerStyle,
     type AgSeriesTooltip,
+    type AgTickLabelCollisionOptions,
     type AgTimeInterval,
     type AgTooltipRendererDataRow,
     type AgTooltipRendererResult,
@@ -53,7 +57,9 @@ import {
     colorOrRef,
     colorUnion,
     fillOptionsDef,
+    fontFamilyFull,
     fontOptionsDef,
+    fontWeight,
     highlightOptionsDef,
     labelBoxOptionsDef,
     lineDashOptionsDef,
@@ -88,6 +94,7 @@ import {
     constant,
     date,
     defined,
+    deprecated,
     greaterThan,
     htmlElement,
     lessThan,
@@ -267,6 +274,88 @@ const contextMenuItemLiterals: AgContextMenuItemLiteral[] = [
     'separator',
 ];
 
+const iconName = union(
+    'align-center',
+    'align-left',
+    'align-right',
+    'arrow-drawing',
+    'arrow-down-drawing',
+    'arrow-up-drawing',
+    'callout-annotation',
+    'candlestick-series',
+    'chevron-filled-down',
+    'chevron-right',
+    'close',
+    'comment-annotation',
+    'date-range-drawing',
+    'date-price-range-drawing',
+    'delete',
+    'disjoint-channel-drawing',
+    'drag-handle',
+    'fill-color',
+    'line-style-solid',
+    'line-style-dashed',
+    'line-style-dotted',
+    'high-low-series',
+    'hlc-series',
+    'hollow-candlestick-series',
+    'horizontal-line-drawing',
+    'line-color',
+    'line-series',
+    'line-with-markers-series',
+    'locked',
+    'magnet',
+    'measurer-drawing',
+    'move',
+    'no-magnet',
+    'note-annotation',
+    'ohlc-series',
+    'pan-end',
+    'pan-left',
+    'pan-right',
+    'pan-start',
+    'parallel-channel-drawing',
+    'position-bottom',
+    'position-center',
+    'position-top',
+    'price-label-annotation',
+    'price-range-drawing',
+    'reset',
+    'settings',
+    'step-line-series',
+    'text-annotation',
+    'trend-line-drawing',
+    'fibonacci-retracement-drawing',
+    'fibonacci-retracement-trend-based-drawing',
+    'unlocked',
+    'vertical-line-drawing',
+    'zoom-in',
+    'zoom-out'
+);
+
+const iconValidator = or(
+    iconName,
+    and(
+        optionsDefs<AgImageIcon>({
+            type: required(union('image')),
+            svg: string,
+            url: string,
+            mask: boolean,
+        }),
+        attachDescription((value) => {
+            const { svg, url } = value as AgImageIcon;
+            return (svg == null) !== (url == null);
+        }, 'exactly one of `svg` or `url`')
+    ),
+    optionsDefs<AgFontIcon>({
+        type: required(union('font')),
+        content: required(string),
+        family: fontFamilyFull,
+        weight: fontWeight,
+        color,
+    })
+);
+
 const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> = {
     type: strictUnion<AgContextMenuItemType>()('action', 'separator'),
     showOn: strictUnion<AgContextMenuItemShowOn>()(
@@ -279,12 +368,10 @@ const contextMenuItemObjectDef: OptionsDefs<Extract<AgContextMenuItem, object>> 
         'legend-item'
     ),
     label: required(string),
+    icon: iconValidator,
     enabled: boolean,
     action: callback,
     items: (value: unknown, context: ValidatorContext) => contextMenuItemsArray(value, context),
-    ...undocumentedDefs({
-        iconUrl: string,
-    }),
 };
 
 const contextMenuItemObjectValidator: Validator = optionsDefs(contextMenuItemObjectDef);
@@ -322,64 +409,7 @@ export const toolbarButtonOptionsDefs: OptionsDefs<ToolbarButton> = {
     ariaLabel: string,
     tooltip: string,
     iconPosition: union('before', 'after'),
-    icon: union(
-        'align-center',
-        'align-left',
-        'align-right',
-        'arrow-drawing',
-        'arrow-down-drawing',
-        'arrow-up-drawing',
-        'callout-annotation',
-        'candlestick-series',
-        'chevron-filled-down',
-        'chevron-right',
-        'close',
-        'comment-annotation',
-        'date-range-drawing',
-        'date-price-range-drawing',
-        'delete',
-        'disjoint-channel-drawing',
-        'drag-handle',
-        'fill-color',
-        'line-style-solid',
-        'line-style-dashed',
-        'line-style-dotted',
-        'high-low-series',
-        'hlc-series',
-        'hollow-candlestick-series',
-        'horizontal-line-drawing',
-        'line-color',
-        'line-series',
-        'line-with-markers-series',
-        'locked',
-        'magnet',
-        'measurer-drawing',
-        'move',
-        'no-magnet',
-        'note-annotation',
-        'ohlc-series',
-        'pan-end',
-        'pan-left',
-        'pan-right',
-        'pan-start',
-        'parallel-channel-drawing',
-        'position-bottom',
-        'position-center',
-        'position-top',
-        'price-label-annotation',
-        'price-range-drawing',
-        'reset',
-        'settings',
-        'step-line-series',
-        'text-annotation',
-        'trend-line-drawing',
-        'fibonacci-retracement-drawing',
-        'fibonacci-retracement-trend-based-drawing',
-        'unlocked',
-        'vertical-line-drawing',
-        'zoom-in',
-        'zoom-out'
-    ),
+    icon: iconValidator,
 };
 
 const formatter = or(string, callbackOf(textOrSegments));
@@ -495,6 +525,11 @@ export const legendOptionsDefs: OptionsDefs<AgChartLegendOptions> = {
     },
 };
 
+export const tickLabelCollisionOptionsDefs: OptionsDefs<AgTickLabelCollisionOptions> = {
+    threshold: number,
+    alwaysShow: boolean,
+};
+
 // The `gradientLegend` plugin module re-validates these options on a second pass; both passes must share one definition.
 export const gradientLegendOptionsDefs: OptionsDefs<AgGradientLegendOptions> = {
     enabled: boolean,
@@ -513,7 +548,8 @@ export const gradientLegendOptionsDefs: OptionsDefs<AgGradientLegendOptions> = {
     scale: {
         label: {
             ...fontOptionsDef,
-            minSpacing: positiveNumber,
+            minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
+            collision: tickLabelCollisionOptionsDefs,
             format: numberFormatValidator,
             formatter: callback,
         },
@@ -841,6 +877,12 @@ const seriesLabelCollisionOptionsDef: OptionsDefs<AgSeriesLabelCollisionOptions>
     threshold: number,
     alwaysShow: boolean,
     collideWith: collideWithOptionsDef,
+};
+
+export const crossLineLabelCollisionOptionsDef: OptionsDefs<AgCrossLineLabelCollisionOptions> = {
+    threshold: number,
+    alwaysShow: boolean,
+    collideWith: { ...collideWithOptionsDef, errorBars: boolean },
 };
 
 const errorBarSeriesCollideWithOptionsDef: OptionsDefs<AgErrorBarSeriesLabelCollideWithOptions> = {

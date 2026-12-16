@@ -26,6 +26,7 @@ import {
     getSeriesDataNodeGroup,
     getSeriesOptions,
     getSeriesSelectionNodes,
+    getVisibleLabelNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -596,6 +597,28 @@ describe('ConeFunnelSeries', () => {
             chart = await createEnterpriseChart(options);
             await compare();
         });
+    });
+
+    describe('default label placement', () => {
+        it.each([false, true])(
+            'shows every value label of a horizontal cone funnel, enableRtl=%s',
+            async (enableRtl) => {
+                chart = await createEnterpriseChart({
+                    enableRtl,
+                    data: [
+                        { group: 'Page Visit', value: 490 },
+                        { group: 'Enquiry', value: 340 },
+                        { group: 'Quote', value: 300 },
+                        { group: 'Sale', value: 290 },
+                    ],
+                    seriesArea: { padding: { left: 20, right: 20 } },
+                    series: [{ type: 'cone-funnel', stageKey: 'group', valueKey: 'value', direction: 'horizontal' }],
+                });
+
+                const texts = getVisibleLabelNodes(chart).map((node) => node.text);
+                expect(texts.toSorted((a, b) => a.localeCompare(b))).toEqual(['290', '300', '340', '490']);
+            }
+        );
     });
 
     describe('animation', () => {

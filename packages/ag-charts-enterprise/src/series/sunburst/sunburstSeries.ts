@@ -66,7 +66,8 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles } = _ModuleSupport;
+const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 class SunburstNode extends HierarchyNode<SunburstNode> {
     labelText: NormalisedTextOrSegments | undefined = undefined;
@@ -920,11 +921,35 @@ export class SunburstSeries extends HierarchySeries<
         const parallel = candidate(LabelPlacement.Parallel);
         if (!ring.wedge && ring.sweep >= Math.PI / 4) return [parallel];
 
-        const perpendicular = candidate(LabelPlacement.Perpendicular);
+        const perpendicular = [candidate(LabelPlacement.Perpendicular)];
+        if (!ring.wedge) {
+            // Tried first and wins ties on dropped text: a label moves outwards only to keep more of it.
+            perpendicular.unshift(this.centredPerpendicularCandidate(ring, outline));
+        }
         const parallelRoom = sectorFormRoom(ring, LabelPlacement.Parallel, naturalHeight);
         return parallelRoom >= sectorFormRoom(ring, LabelPlacement.Perpendicular, naturalHeight)
-            ? [parallel, perpendicular]
-            : [perpendicular, parallel];
+            ? [parallel, ...perpendicular]
+            : [...perpendicular, parallel];
+    }
+
+    /** A perpendicular stack held on the ring's middle radius, fitted to the room symmetric about it there. */
+    private centredPerpendicularCandidate(ring: SunburstLabelRing, outline: SectorOutline): SunburstLabelCandidate {
+        const { translationX: centreX, translationY: centreY } = this.contentGroup;
+        const { theta, innerRadius, outerRadius } = ring;
+        const radius = (innerRadius + outerRadius) / 2;
+        const x = centreX + Math.cos(theta) * radius;
+        const y = centreY + Math.sin(theta) * radius;
+        const anchor: OrientationAnchor = { x, y, textAlign: 'center', textBaseline: 'middle' };
+        return {
+            box: { x, y, width: 0, height: 0 },
+            region: { x: 0, y: 0, width: 2 * centreX, height: 2 * centreY },
+            flushToRegion: false,
+            unbounded: true,
+            rotation: (theta * 180) / Math.PI,
+            fitTo: { outline, anchor, padding: NO_PADDING, boxed: false, anchored: true },
+            labelPlacement: LabelPlacement.Perpendicular,
+            rankByDroppedText: true,
+        };
     }
 
     private sectorLabelOutline(ring: SunburstLabelRing): SectorOutline {
@@ -973,7 +998,7 @@ export class SunburstSeries extends HierarchySeries<
             flushToRegion: false,
             unbounded: true,
             rotation: (rotation * 180) / Math.PI,
-            fitTo: { outline, anchor, centreFor, padding: NO_PADDING },
+            fitTo: { outline, anchor, centreFor, padding: NO_PADDING, boxed: false },
             labelPlacement,
         };
     }
@@ -1085,10 +1110,11 @@ export class SunburstSeries extends HierarchySeries<
         props: NormalisedSunburstSeriesOwnOptions['label'] | NormalisedSunburstSeriesOwnOptions['secondaryLabel'],
         key: 'label' | 'secondaryLabel'
     ) {
-        if (props.itemStyler == null) return autoSizedLabelFit(text, props, expandLabelBoxExtent(props));
+        if (props.itemStyler == null)
+            return autoSizedLabelFit(text, props, expandLabelBoxExtent(props), labelHasBox(props));
         const path = ['series', `${this.declarationOrder}`, key];
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
-        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style));
+        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style), labelHasBox(style));
     }
 
     private updateLabelNodes() {

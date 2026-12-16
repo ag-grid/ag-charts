@@ -31,6 +31,7 @@ import type {
 
 import type { RequireOptional } from '../../types/global';
 import type { Normalised } from './normalise';
+import type { NormalisedTickLabelCollisionOptions } from './normalisedAxisOptions';
 import type { FillStrokeMorph, NormalisedLineDash } from './normalisedCommonOptions';
 import type {
     NormalisedChartLabelPlacementStyleOptions,
@@ -63,8 +64,8 @@ export type NormalisedRadialGaugeScaleIntervalOptions = AgRadialGaugeScaleInterv
 
 export type NormalisedRadialGaugeScaleLabelOptions = Normalised<
     AgRadialGaugeScaleLabel,
-    'enabled' | 'fontSize' | 'fontFamily' | 'spacing' | 'avoidCollisions',
-    { color?: CssColor }
+    'enabled' | 'fontSize' | 'fontFamily' | 'spacing' | 'collision',
+    { color?: CssColor; collision: NormalisedTickLabelCollisionOptions }
 >;
 
 export type NormalisedRadialGaugeScaleOptions = Normalised<
@@ -118,7 +119,7 @@ export type NormalisedRadialGaugeTargetOptions = Normalised<
 
 export type NormalisedRadialGaugeDefaultTargetOptions = Normalised<
     AgRadialGaugeTarget,
-    'shape' | 'placement' | 'spacing' | 'size' | 'rotation' | 'label',
+    'shape' | 'placement' | 'spacing' | 'size' | 'rotation' | 'label' | 'fill' | GaugeStyleRequiredKeys,
     FillStrokeMorph & {
         value?: never;
         label: Normalised<
@@ -126,7 +127,7 @@ export type NormalisedRadialGaugeDefaultTargetOptions = Normalised<
             'enabled' | 'fontStyle' | 'fontWeight' | 'fontSize' | 'fontFamily' | 'spacing',
             LabelBoxOverrides & { color: CssColor }
         >;
-    }
+    } & NormalisedLineDash
 >;
 
 type RadialGaugeRequiredKeys =
@@ -167,8 +168,8 @@ export type NormalisedRadialGaugeSeriesOwnOptions = Normalised<
 
 export type NormalisedLinearGaugeScaleLabelOptions = Normalised<
     AgLinearGaugeScaleLabel,
-    'enabled' | 'spacing' | 'avoidCollisions',
-    { color?: CssColor }
+    'enabled' | 'spacing' | 'collision',
+    { color?: CssColor; collision: NormalisedTickLabelCollisionOptions }
 >;
 
 export type NormalisedLinearGaugeScaleOptions = Normalised<

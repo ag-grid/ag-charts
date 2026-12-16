@@ -48,7 +48,7 @@ import type { LocaleManager } from '../locale/localeManager';
  * TODO: widen this interface once the generic return-type mismatch with the enterprise
  * `SharedToolbar.getSharedToolbar<ButtonOptions>` signature can be resolved.
  */
-export interface SharedToolbarLike {
+interface SharedToolbarLike {
     destroy(): void;
 }
 

@@ -1,5 +1,6 @@
 import {
     AgCharts,
+    AgCssColorOrRef,
     AgTopologyChartOptions,
     ContextMenuModule,
     LegendModule,
@@ -18,15 +19,17 @@ import { tubeTopology } from './tubeTopology';
 ModuleRegistry.registerModules([LegendModule, MapLineSeriesModule, MapShapeSeriesModule]);
 const sizeDomain = [0, 141537];
 
-const tubeLineColours = {
+// The darkest lines mix in the theme foreground to stay legible on dark themes; their brighter bases keep the real
+// line colours on light themes.
+const tubeLineColours: Record<string, AgCssColorOrRef> = {
     Bakerloo: '#B26300',
     'Hammersmith & City': '#F589A6',
     Jubilee: '#838D93',
     Victoria: '#039BE5',
     District: '#007D32',
-    Metropolitan: '#9B0058',
-    Northern: '#000000',
-    Piccadilly: '#0019A8',
+    Metropolitan: { ref: 'foregroundColor', mix: 0.2, ontoColor: '#BC0066' },
+    Northern: { ref: 'foregroundColor' },
+    Piccadilly: { ref: 'foregroundColor', mix: 0.3, ontoColor: '#0017E3' },
     'Waterloo & City': '#76D0BD',
     Circle: '#FFC80A',
     Central: '#DC241F',
@@ -116,7 +119,7 @@ const options: AgTopologyChartOptions = {
             data,
             idKey: 'section',
             sizeKey: 'passengers',
-            stroke: tubeLineColours[line as keyof typeof tubeLineColours],
+            stroke: tubeLineColours[line],
             sizeDomain,
             strokeWidth: 1.5,
             maxStrokeWidth: 6,
