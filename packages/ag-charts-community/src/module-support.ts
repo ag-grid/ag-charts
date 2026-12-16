@@ -282,6 +282,7 @@ export {
     expandLabelBoxExtent,
     expandPlacementLabelBoxExtent,
     labelHasBox,
+    placementLabelHasBox,
     placedLabelTextOffset,
     resolvePlacementLabelBoxExtent,
     resolvePlacementLabelStyle,

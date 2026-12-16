@@ -885,6 +885,32 @@ describe('series label fit', () => {
         expect(someTruncated(nestedLabelTexts())).toBe(true);
     });
 
+    it('wraps radar labels in the font their itemStyler draws them at', async () => {
+        const data = [
+            { subject: 'Maths', grade: 8, label: 'A medium length label' },
+            { subject: 'English', grade: 7, label: 'Another medium label' },
+            { subject: 'History', grade: 6, label: 'Two words' },
+        ];
+        const wrappedTexts = async (label: Partial<FitLabel> & { itemStyler?: () => { fontSize: number } }) => {
+            chart?.destroy();
+            chart = await createEnterpriseChart({
+                data,
+                series: [
+                    {
+                        type: 'radar-line',
+                        angleKey: 'subject',
+                        radiusKey: 'grade',
+                        label: perDatumLabel({ maxWidth: 120, wrapping: 'on-space', ...label }),
+                    },
+                ],
+            });
+            return drawnLabels().map((node) => node.text);
+        };
+        const large = await wrappedTexts({ fontSize: 24 });
+        expect(large).not.toEqual(await wrappedTexts({ fontSize: 12 }));
+        expect(await wrappedTexts({ fontSize: 12, itemStyler: () => ({ fontSize: 24 }) })).toEqual(large);
+    });
+
     it('keeps radar labels too narrow for a character as an ellipsis', async () => {
         const data = [
             { subject: 'Maths', grade: 8, label: 'Maths' },
@@ -1218,6 +1244,21 @@ describe('series label fit', () => {
             expect(boxes.length).toBeGreaterThan(0);
             expect(boxes.every((box) => box.width <= 40 + 1)).toBe(true);
             expect(someTruncated(flatLabelTexts())).toBe(true);
+        });
+
+        it('fits labels with the box their itemStyler draws', async () => {
+            const drawnCount = async (label: AgMapShapeSeriesOptions['label']) => {
+                chart?.destroy();
+                chart = await createEnterpriseChart({
+                    data: usData,
+                    topology: usTopology,
+                    series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name', label: { fontSize: 10, ...label } }],
+                });
+                return drawnLabels().length;
+            };
+            const boxed = await drawnCount({ fill: 'white', padding: 8 });
+            expect(boxed).toBeLessThan(await drawnCount({}));
+            expect(await drawnCount({ itemStyler: () => ({ fill: 'white', padding: 8 }) })).toBe(boxed);
         });
 
         // Two 10px lines exactly fill a 20px maxHeight, which must not be mistaken for filling the shape.

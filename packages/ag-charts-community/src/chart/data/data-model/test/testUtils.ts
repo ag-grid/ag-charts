@@ -6,8 +6,8 @@ import {
     area as actualArea,
     groupAverage as actualGroupAverage,
     groupCount as actualGroupCount,
+    groupSum as actualGroupSum,
     range as actualRange,
-    sum as actualSum,
 } from '../../aggregateFunctions';
 import type { AggregatePropertyDefinition, GroupedData, PropertyId, Scoped } from '../../dataModel';
 import { DataModel } from '../../dataModel';
@@ -84,7 +84,7 @@ export const accumulatedPropertyValue = (property: string, groupId: string = pro
     processor: accumulatedValue(true),
 });
 
-export const sum = (groupId: string) => actualSum(`sum-${groupId}`, groupId);
+export const sum = (groupId: string) => actualGroupSum(`sum-${groupId}`, { matchGroupId: groupId });
 
 export const scopedSum = (scopes: string[], groupId: string) => ({ ...sum(groupId), scopes });
 

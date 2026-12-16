@@ -2334,7 +2334,7 @@ export class DonutSeries extends PolarSeries<
             if (!visible) continue;
             const label: PolarLabelDatum = { x, y, text, ...align };
             calloutLabels.set(datum.datumIndex, label);
-            this.pushLabel(data, label, { font, boxPadding: expandLabelBoxExtent(style) });
+            this.pushLabel(data, label, { font, boxPadding: expandLabelBoxExtent(style), boxed: labelHasBox(style) });
         }
     }
 
@@ -2361,6 +2361,7 @@ export class DonutSeries extends PolarSeries<
             if (datum.sectorLabel == null || outerRadius === 0) continue;
 
             const font = this.getLabelStyle(datum, sectorLabel, 'sectorLabel');
+            const boxed = labelHasBox(font);
             const labelRadius = innerRadius * (1 - positionRatio) + outerRadius * positionRatio + positionOffset;
             const x = centred ? 0 : datum.midCos * labelRadius;
             const y = centred ? 0 : datum.midSin * labelRadius;
@@ -2373,7 +2374,7 @@ export class DonutSeries extends PolarSeries<
             } else {
                 const sector = this.sectorLabelBounds(datum, innerRadius);
                 const place = sectorLabelPlacer({ x, y }, sector, boxPadding, font, centerX, centerY, drawnAsFitted);
-                fitPolicy = labelHasBox(font) ? boxedPolicy : unboxedPolicy;
+                fitPolicy = boxed ? boxedPolicy : unboxedPolicy;
                 fitTarget = { place };
             }
 
@@ -2385,8 +2386,8 @@ export class DonutSeries extends PolarSeries<
                 textBaseline: 'middle',
             };
             sectorLabels.set(datum.datumIndex, label);
-            const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boundByRegion: true };
-            this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit);
+            const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boxed, boundByRegion: true };
+            this.pushLabel(data, label, { font, boxPadding, boxed }, fitTarget, fit);
         }
     }
 
@@ -2401,7 +2402,7 @@ export class DonutSeries extends PolarSeries<
         if (this.bboxIntersectsSurroundingSeries(box)) return;
 
         this.titleLabel = label;
-        this.pushLabel(data, label, { font: title, boxPadding: NO_PADDING });
+        this.pushLabel(data, label, { font: title, boxPadding: NO_PADDING, boxed: false });
     }
 
     private innerLabelData(data: PointLabelDatum[]) {
@@ -2431,7 +2432,7 @@ export class DonutSeries extends PolarSeries<
             prev = bottom + marginBottom(i);
             const label: PolarLabelDatum = { x: 0, y: bottom, text: texts[i], ...align };
             this.innerLabelTargets.push(label);
-            this.pushLabel(data, label, { font: innerLabels[i], boxPadding: NO_PADDING });
+            this.pushLabel(data, label, { font: innerLabels[i], boxPadding: NO_PADDING, boxed: false });
         }
     }
 

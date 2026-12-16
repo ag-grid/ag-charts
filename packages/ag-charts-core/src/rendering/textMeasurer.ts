@@ -3,7 +3,7 @@ import type { ImageSegment, Padding, PaddingOptions } from 'ag-charts-types';
 import { isArray } from '../data/typeGuards';
 import type { NormalisedContentSegment, NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { LRUCache } from '../structures/lruCache';
-import { lineHeightAtSize, toFontString, toTextString } from '../text/textUtil';
+import { lineHeightAtSize, toDrawnLines, toFontString, toTextString } from '../text/textUtil';
 import {
     type FontOptions,
     type ITextMeasurer,
@@ -60,7 +60,7 @@ export class TextMeasurer implements ITextMeasurer {
     }
 
     measureLines(text: string | string[]): MultilineTextMetricsBox {
-        const lines = typeof text === 'string' ? text.split(LineSplitter) : text;
+        const lines = typeof text === 'string' ? toDrawnLines(text) : text;
         let width = 0;
         let height = 0;
         const lineMetrics = lines.map((line) => {

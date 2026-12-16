@@ -64,7 +64,8 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles } = _ModuleSupport;
+const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 class SunburstNode extends HierarchyNode<SunburstNode> {
     labelText: NormalisedTextOrSegments | undefined = undefined;
@@ -986,7 +987,7 @@ export class SunburstSeries extends HierarchySeries<
             box: { x, y, width: 0, height: 0 },
             region: { x: 0, y: 0, width: 2 * centreX, height: 2 * centreY },
             rotation: (rotation * 180) / Math.PI,
-            fitTo: { shape, anchor, centreFor, padding: NO_PADDING },
+            fitTo: { shape, anchor, centreFor, padding: NO_PADDING, boxed: false },
             labelPlacement,
             rankByDroppedText,
         };
@@ -1092,10 +1093,11 @@ export class SunburstSeries extends HierarchySeries<
         props: NormalisedSunburstSeriesOwnOptions['label'] | NormalisedSunburstSeriesOwnOptions['secondaryLabel'],
         key: 'label' | 'secondaryLabel'
     ) {
-        if (props.itemStyler == null) return autoSizedLabelFit(text, props, expandLabelBoxExtent(props));
+        if (props.itemStyler == null)
+            return autoSizedLabelFit(text, props, expandLabelBoxExtent(props), labelHasBox(props));
         const path = ['series', `${this.declarationOrder}`, key];
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
-        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style));
+        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style), labelHasBox(style));
     }
 
     private updateLabelNodes() {

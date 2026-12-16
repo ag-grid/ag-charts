@@ -13,6 +13,7 @@ import {
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     CUT_ONLY_GLOW,
     type CallbackParamRules,
     type DeepPartial,
@@ -73,7 +74,7 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { createDatumId, expandLabelBoxExtent, getLabelStyles } = _ModuleSupport;
+const { createDatumId, expandLabelBoxExtent, getLabelStyles, labelHasBox } = _ModuleSupport;
 
 class TreemapNode extends HierarchyNode<TreemapNode> {
     labelValue: string | undefined = undefined;
@@ -129,9 +130,10 @@ function labelFitDescriptor(
     text: NormalisedTextOrSegments,
     label: TreemapLabelOptions,
     overflowWidth?: number,
-    boxPadding = expandLabelBoxExtent(label)
+    boxPadding = expandLabelBoxExtent(label),
+    boxed = labelHasBox(label)
 ): LabelFitDescriptor {
-    const fit = autoSizedLabelFit(text, label, boxPadding);
+    const fit = autoSizedLabelFit(text, label, boxPadding, boxed);
     if (fit.fitOverflow == null || overflowWidth == null) return fit;
     return { ...fit, fitOverflow: { ...fit.fitOverflow, maxWidth: overflowWidth } };
 }
@@ -1010,10 +1012,12 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     /** A label at rest in its `itemStyler`'s font and box, so the fit reserves room for restyled text. */
     private styledLabel(node: TreemapNode, props: TreemapLabelOptions, tag: TextNodeTag) {
-        if (props.itemStyler == null) return { label: props, box: expandLabelBoxExtent(props) };
+        if (props.itemStyler == null) {
+            return { label: props, box: expandLabelBoxExtent(props), boxed: labelHasBox(props) };
+        }
         const path = this.labelPath(node.children.length === 0, tag);
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
-        return { label: styledLabelFont(props, style), box: expandLabelBoxExtent(style) };
+        return { label: styledLabelFont(props, style), box: expandLabelBoxExtent(style), boxed: labelHasBox(style) };
     }
 
     private styledLabelFit(
@@ -1022,8 +1026,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         props: TreemapLabelOptions,
         tag: TextNodeTag
     ) {
-        const { label, box } = this.styledLabel(node, props, tag);
-        return labelFitDescriptor(text, label, undefined, box);
+        const { label, box, boxed } = this.styledLabel(node, props, tag);
+        return labelFitDescriptor(text, label, undefined, box, boxed);
     }
 
     private updateLabelNodes() {
@@ -1170,7 +1174,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             box: { x: anchor.x - width / 2, y: anchor.y - height / 2, width, height },
             region: room,
             anchor,
-            fitTo: { container, anchor, padding: box },
+            fitTo: { container, anchor, padding: box, boxed: fit.boxed },
         };
         return {
             point: { x: 0, y: 0, size: 0 },
@@ -1183,6 +1187,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             threshold,
             positionedCandidates: [candidate],
             ownBox: room,
+            lineLayout: CANDIDATE_LINE_LAYOUT,
             node,
             tags,
             room,

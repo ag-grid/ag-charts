@@ -125,6 +125,7 @@ export class Annotations extends AbstractModuleInstance {
     private readonly state: AnnotationsStateMachine;
     private annotationData: AnnotationDatum[] = [];
     private settingsTextDatum?: TextualDatumType;
+    private settingsDraft = false;
     private readonly defaults = new AnnotationDefaults();
     private dataModel?: _ModuleSupport.DataModel<any, any>;
     private processedData?: _ModuleSupport.ProcessedData<any>;
@@ -508,12 +509,18 @@ export class Annotations extends AbstractModuleInstance {
                 this.optionsToolbar.setAnchorScene(node);
             },
 
-            showAnnotationSettings: (active: number, sourceEvent?: Event, initialTab: 'line' | 'text' = 'line') => {
+            showAnnotationSettings: (
+                active: number,
+                sourceEvent?: Event,
+                initialTab: 'line' | 'text' = 'line',
+                draft = false
+            ) => {
                 const datum = this.annotationData.at(active);
 
                 if (!hasSettings(datum) || isEphemeralType(datum)) return;
 
                 this.settingsTextDatum = isTextType(datum) ? datum : undefined;
+                this.settingsDraft = draft;
 
                 const onChangeColor =
                     (colorType: AnnotationOptionsColorPickerType) =>
@@ -1742,7 +1749,9 @@ export class Annotations extends AbstractModuleInstance {
     /** As the inline editor does, deletes a text annotation left empty once the settings dialog closes. */
     private deleteTextClearedInSettings() {
         const datum = this.settingsTextDatum;
+        const draft = this.settingsDraft;
         this.settingsTextDatum = undefined;
+        this.settingsDraft = false;
         if (datum?.text !== '') return;
 
         const index = this.annotationData.indexOf(datum);
@@ -1750,7 +1759,8 @@ export class Annotations extends AbstractModuleInstance {
 
         const wasActive = this.state.isActive(index);
         this.annotationData.splice(index, 1);
-        this.recordActionAfterNextUpdate(`Delete ${datum.type} annotation`);
+        // A draft was never recorded, so there is nothing to undo.
+        if (!draft) this.recordActionAfterNextUpdate(`Delete ${datum.type} annotation`);
         if (wasActive) this.reset();
         this.update();
     }
