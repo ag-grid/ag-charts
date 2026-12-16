@@ -5,7 +5,12 @@ import type { AgChartInstance, AgChartOptions, AgChartState, AgGaugeOptions } fr
 
 import type { AgCharts } from '../../../api/agCharts';
 import { setupMockCanvas, setupSharedMockCanvas } from '../../../util/test/mockCanvas';
-import { setupMockConsole } from '../../../util/test/mockConsole';
+import {
+    expectErrorsCalls,
+    expectWarningsCalls,
+    resetMockConsole,
+    setupMockConsole,
+} from '../../../util/test/mockConsole';
 import {
     type SceneGeometrySample,
     expectSceneSamplesMatch,
@@ -90,41 +95,71 @@ export function describeSeriesConformance(
             describe('on one shared chart', () => {
                 const canvas = setupSharedMockCanvas();
 
-                let chart: AgChartInstance<any>;
+                let chart: AgChartInstance<any> | undefined;
                 let created: {
                     scene: SceneGeometrySample;
                     image: ReturnType<typeof canvas.snapshot>;
                     state: AgChartState;
                 };
+                let caseFailed = false;
 
-                beforeAll(async () => {
-                    chart = createInstance(agCharts, fixture, prepare(fixture, fixture.options));
-                    await waitForChartStability(chart);
-                    created = { scene: sceneSampler(chart)(), image: canvas.snapshot(), state: chart.getState() };
-                });
+                // Bespoke: the console mock checks per test, so a warning here would be blamed on the first case.
+                const createSharedChart = async () => {
+                    chart?.destroy();
+                    resetMockConsole();
+                    const instance = createInstance(agCharts, fixture, prepare(fixture, fixture.options));
+                    chart = instance;
+                    await waitForChartStability(instance);
+                    expectWarningsCalls().toEqual([]);
+                    expectErrorsCalls().toEqual([]);
+                    created = { scene: sceneSampler(instance)(), image: canvas.snapshot(), state: instance.getState() };
+                    return instance;
+                };
+
+                beforeAll(createSharedChart);
 
                 afterAll(() => {
                     chart?.destroy();
                 });
 
                 // Each case must leave the chart as it was created: no highlight, active item or focus box left behind.
-                afterEach(async () => {
-                    await waitForChartStability(chart);
-                    expectSceneSamplesMatch(sceneSampler(chart)(), created.scene);
-                    expect(canvas.snapshot()).toMatchImage(created.image);
-                    expect(chart.getState()).toEqual(created.state);
+                // After a case fails, or leaves the chart changed, the chart is recreated so later cases start clean.
+                afterEach(async ({ task }) => {
+                    if (caseFailed) {
+                        caseFailed = false;
+                        await createSharedChart();
+                        return;
+                    }
+                    const instance = chart!;
+                    try {
+                        await waitForChartStability(instance);
+                        expectSceneSamplesMatch(sceneSampler(instance)(), created.scene);
+                        expect(canvas.snapshot()).toMatchImage(created.image);
+                        expect(instance.getState()).toEqual(created.state);
+                    } catch (error) {
+                        await createSharedChart();
+                        const detail = error instanceof Error ? error.message : String(error);
+                        throw new Error(`"${task.name}" passed but left the shared chart changed: ${detail}`, {
+                            cause: error,
+                        });
+                    }
                 });
 
                 for (const testCase of sharedCases) {
-                    it(testCase.name, () =>
-                        testCase.run({
-                            fixture,
-                            chart,
-                            canvas,
-                            driver: createConformanceDriver(chart),
-                            options: () => prepare(fixture, fixture.options),
-                        })
-                    );
+                    it(testCase.name, async () => {
+                        try {
+                            await testCase.run({
+                                fixture,
+                                chart: chart!,
+                                canvas,
+                                driver: createConformanceDriver(chart!),
+                                options: () => prepare(fixture, fixture.options),
+                            });
+                        } catch (error) {
+                            caseFailed = true;
+                            throw error;
+                        }
+                    });
                 }
             });
         }

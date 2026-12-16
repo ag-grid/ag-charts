@@ -14,7 +14,6 @@ import {
     chartImageData,
     composeContactSheet,
     differingContactSheetCells,
-    getAxisLabelFills,
     getSeriesOptions,
     prepareRealThemeTestOptions,
     setupMockConsole,
@@ -52,23 +51,16 @@ export interface ThemeSheetCheck {
 
 export const THEME_SHEET_CHECKS: ThemeSheetCheck[] = [LABEL_CONTRAST_CHECK];
 
-/** What the theme resolves to, unlike the light test params that `prepareTestOptions` substitutes. */
-export interface RealThemeExpectation {
-    background: string;
-    firstLineStroke: string;
-    axisLabelColor: string;
-}
-
 /** The themes with a sheet: the ag-default and Opal families, where most theme-only differences live. */
-const SHEET_THEMES = {
-    'ag-default': { background: '#ffffff', firstLineStroke: '#5090dc', axisLabelColor: '#181d1f' },
-    'ag-default-dark': { background: '#192232', firstLineStroke: '#5090dc', axisLabelColor: '#fff' },
-    'ag-opal': { background: '#ffffff', firstLineStroke: '#346cae', axisLabelColor: '#333333' },
-    'ag-opal-dark': { background: '#000000', firstLineStroke: '#7acdff', axisLabelColor: '#b3b3b3' },
-    'ag-opal-financial-dark': { background: '#000000', firstLineStroke: '#7acdff', axisLabelColor: '#b3b3b3' },
-} satisfies Partial<Record<AgChartThemeName, RealThemeExpectation>>;
+const SHEET_THEMES = [
+    'ag-default',
+    'ag-default-dark',
+    'ag-opal',
+    'ag-opal-dark',
+    'ag-opal-financial-dark',
+] as const satisfies readonly AgChartThemeName[];
 
-export type SheetThemeName = keyof typeof SHEET_THEMES;
+export type SheetThemeName = (typeof SHEET_THEMES)[number];
 
 const PALETTE_VARIATION = 'a palette variation on ag-default, whose sheets show the shared layout';
 
@@ -85,7 +77,7 @@ const THEMES_WITHOUT_SHEETS = {
     'ag-financial': "the financial layout of ag-default, outside the sheets' scope",
     'ag-financial-dark': "the financial layout of ag-default-dark, outside the sheets' scope",
     'ag-opal-financial': 'the light variant of ag-opal-financial-dark, which has a sheet',
-} satisfies Partial<Record<AgChartThemeName, string>>;
+} satisfies Record<Exclude<AgChartThemeName, SheetThemeName>, string>;
 
 // The data and series of the Opal docs example `opal-theme-series-types`, with labels on wherever the series has them.
 const QUARTERS = [
@@ -265,14 +257,14 @@ const COLUMNS = 6;
 /** The light test palette's first fill, which a theme that kept its real palette never resolves to. */
 const TEST_PALETTE_FILL = '#f3622d';
 
-const hex = (pixel: ArrayLike<number>) =>
-    `#${Array.from(pixel, (channel) => channel.toString(16).padStart(2, '0'))
-        .slice(0, 3)
-        .join('')}`;
-
-// Exact pixels: a palette colour moved a few steps stays under the default per-pixel colour threshold, and a change
-// confined to text or stroke edges is otherwise skipped as antialiasing.
-const SHEET_SNAPSHOT_OPTIONS = { ...IMAGE_SNAPSHOT_DEFAULTS, customDiffConfig: { threshold: 0, includeAA: true } };
+// Exact pixels, whatever SNAPSHOT_FAILURE_THRESHOLD is: a palette colour moved a few steps stays under the default
+// per-pixel colour threshold, and a change confined to text or stroke edges is otherwise skipped as antialiasing.
+const SHEET_SNAPSHOT_OPTIONS = {
+    ...IMAGE_SNAPSHOT_DEFAULTS,
+    failureThreshold: 0,
+    failureThresholdType: 'pixel' as const,
+    customDiffConfig: { threshold: 0, includeAA: true },
+};
 
 /**
  * Renders every tile once in the real `theme`, compares them as one contact-sheet image, then runs each check on the
@@ -282,8 +274,9 @@ export function describeThemeContactSheet(
     theme: SheetThemeName,
     { tiles = THEME_SHEET_TILES, checks = THEME_SHEET_CHECKS } = {}
 ) {
-    const expected: RealThemeExpectation = SHEET_THEMES[theme];
-    const snapshotIdentifier = `${theme}-contact-sheet`;
+    const snapshotIdentifier = (sheetTheme: SheetThemeName) => `${sheetTheme}-contact-sheet`;
+    const storedSheet = (sheetTheme: SheetThemeName) =>
+        join(dirname(expect.getState().testPath!), '__image_snapshots__', `${snapshotIdentifier(sheetTheme)}.png`);
 
     describe(`${theme} contact sheet`, () => {
         setupMockConsole();
@@ -331,29 +324,30 @@ export function describeThemeContactSheet(
         });
 
         it('classifies every theme as on a sheet or not', () => {
-            const classified = { ...SHEET_THEMES, ...THEMES_WITHOUT_SHEETS } satisfies Record<
-                AgChartThemeName,
-                unknown
-            >;
-            const registered = Object.keys(themes);
-            const onBoth = Object.keys(SHEET_THEMES).filter((name) => name in THEMES_WITHOUT_SHEETS);
+            const classified = [...SHEET_THEMES, ...Object.keys(THEMES_WITHOUT_SHEETS)];
+            const onBoth = SHEET_THEMES.filter((name) => name in THEMES_WITHOUT_SHEETS);
             expect(onBoth).toEqual([]);
-            expect(Object.keys(classified).toSorted(byName)).toEqual(registered.toSorted(byName));
+            expect(classified.toSorted(byName)).toEqual(Object.keys(themes).toSorted(byName));
         });
 
-        it('renders the real theme', () => {
-            const render = (seriesType: string) => renders.find(({ tile }) => tile.seriesType === seriesType)!;
-
-            const { stroke } = getSeriesOptions<{ stroke: string }>(render('line').chart, 0);
+        it('renders the real theme, not the test palette', () => {
+            const line = renders.find(({ tile }) => tile.seriesType === 'line')!;
+            const { stroke } = getSeriesOptions<{ stroke: string }>(line.chart, 0);
             expect(stroke).not.toBe(TEST_PALETTE_FILL);
-            expect(stroke).toBe(expected.firstLineStroke);
+        });
 
-            // A bar chart leaves its corner to the background, in every theme's layout.
-            expect(hex(render('bar').image.data.subarray(0, 4))).toBe(expected.background);
-
-            const axisLabelFills = getAxisLabelFills(render('bar').chart, 'left');
-            expect(axisLabelFills.length).toBeGreaterThan(0);
-            expect(new Set(axisLabelFills)).toEqual(new Set([expected.axisLabelColor]));
+        // Every tile differs between any two of these themes, so a tile drawn the same as another theme's stored sheet
+        // means the theme was not applied there.
+        it('draws every tile unlike the other themes', async () => {
+            const images = renders.map(({ image }) => image);
+            const matching: Record<string, string[]> = {};
+            for (const other of SHEET_THEMES) {
+                if (other === theme) continue;
+                const differing = new Set(await differingContactSheetCells(images, COLUMNS, storedSheet(other)));
+                const same = renders.filter((_, index) => !differing.has(index)).map(({ tile }) => tile.name);
+                if (same.length > 0) matching[other] = same;
+            }
+            expect(matching).toEqual({});
         });
 
         it('contact sheet', async () => {
@@ -361,15 +355,10 @@ export function describeThemeContactSheet(
             try {
                 expect(composeContactSheet(images, COLUMNS)).toMatchImageSnapshot({
                     ...SHEET_SNAPSHOT_OPTIONS,
-                    customSnapshotIdentifier: snapshotIdentifier,
+                    customSnapshotIdentifier: snapshotIdentifier(theme),
                 });
             } catch (error) {
-                const stored = join(
-                    dirname(expect.getState().testPath!),
-                    '__image_snapshots__',
-                    `${snapshotIdentifier}.png`
-                );
-                const differing = await differingContactSheetCells(images, COLUMNS, stored);
+                const differing = await differingContactSheetCells(images, COLUMNS, storedSheet(theme));
                 const names = differing.map((index) => renders[index].tile.name).join(', ');
                 throw new Error(`Tiles that differ: ${names}\n${String(error)}`, { cause: error });
             }
