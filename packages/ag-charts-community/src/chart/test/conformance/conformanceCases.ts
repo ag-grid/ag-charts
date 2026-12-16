@@ -16,6 +16,7 @@ import {
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
 import type {
+    ConformanceExample,
     ConformanceLegendKind,
     SeriesConformanceFixture,
     SeriesConformanceFixtureOptions,
@@ -23,26 +24,34 @@ import type {
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
-    run: ({ fixture, chart, canvas }) => compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults),
+    run: async ({ fixture, chart, canvas }) => {
+        await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
+        await fixture.assertions?.(chart);
+    },
 };
 
 /**
  * C1 and C2 for each further chart of the fixture, on one chart: these replace the gallery examples suite, which
- * rendered and updated every example.
+ * rendered, checked and updated every example.
  */
-const C1_C2_EXAMPLE: FreshConformanceCase<SeriesConformanceFixtureOptions> = {
+const C1_C2_EXAMPLE: FreshConformanceCase<ConformanceExample<SeriesConformanceFixtureOptions>> = {
     name: 'C1 default render and C2 update with the same options',
     each: ({ examples }) => examples ?? {},
     run: async ({ fixture, canvas, create, update }, example) => {
-        const chart = await create(example);
+        const chart = await create(example.options);
+        await example.assertions?.(chart);
         await compareImageSnapshot(chart, canvas, fixture.imageSnapshotDefaults);
-        await expectUnchangedBy({ chart, canvas }, () => update(chart, example));
+        await expectUnchangedBy({ chart, canvas }, () => update(chart, example.options));
+        await example.assertions?.(chart);
     },
 };
 
 const C2_UPDATE_WITH_SAME_OPTIONS: SharedConformanceCase = {
     name: 'C2 update with the same options changes nothing',
-    run: (context) => expectUnchangedBy(context, () => context.chart.update(context.options())),
+    run: async (context) => {
+        await expectUnchangedBy(context, () => context.chart.update(context.options()));
+        await context.fixture.assertions?.(context.chart);
+    },
 };
 
 /** Without annotations or an active item, which an empty state clears by design, there is nothing to restore. */
