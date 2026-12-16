@@ -23,16 +23,9 @@ export class StageStyleView {
     private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     constructor(private readonly series: _ModuleSupport.Series<any, any, any>) {
-        this.view = series.ctx.optionsGraphService.styleView<StageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        this.view = series.createSeriesStyleView<StageStyle>({
             styleKeys: STAGE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 
@@ -51,28 +44,13 @@ export class StageStyleView {
         const stageColours = this.stageColours;
         stageColours.fill = cycledValue(fills, datumIndex ?? 0);
         stageColours.stroke = cycledValue(strokes, datumIndex ?? 0);
-        const layered = view.itemLayered(
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
-            undefined,
-            stageColours
-        );
-        if (itemStyler == null || datumIndex == null) return view.finish(layered);
-
-        const item = view.itemOverrides(itemStyler, createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), () =>
-            params(highlightState, layered, datumIndex)
-        );
-        return view.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState,
+        const states = series.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) return view.itemStyle(states, stageColours);
+        return view.styledItem(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            (layered) => params(highlightState, layered, datumIndex),
+            states,
             stageColours
         );
     }
