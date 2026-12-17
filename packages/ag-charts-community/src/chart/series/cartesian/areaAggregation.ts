@@ -238,7 +238,7 @@ export function computeAreaAggregation(
         let currentGroup = -1;
 
         // OPTIMIZATION: indexed loops, as `for...of` over a TypedArray allocates an iterator result per element until optimised.
-        for (let i = 0; i < previousIndices.length; i++) {
+        for (let i = 0; i < previousIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
             const datumIndex = previousIndices[i];
             const group = aggregationIndexType(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf);
             if (group === -1) continue;
@@ -266,7 +266,7 @@ export function computeAreaAggregation(
         let metaIndicesIdx = 0;
         currentGroup = -1;
 
-        for (let i = 0; i < previousIndices.length; i++) {
+        for (let i = 0; i < previousIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
             const datumIndex = previousIndices[i];
             const group = aggregationIndexType(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf);
             if (group === -1) continue;

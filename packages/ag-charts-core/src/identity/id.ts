@@ -27,7 +27,7 @@ export function createId<T extends IDTypes | string = string>(instance: Identifi
     let className = Object.hasOwn(constructor, 'className') ? constructor.className : constructor.name;
 
     if (className == null || className === '') {
-        const constructorName = String(constructor);
+        const constructorName = String(constructor); // NOSONAR: S6551, the constructor is a class, so this prints its source
         Debug.inDevelopmentMode(() => {
             throw new Error(`The ${constructorName} is missing the 'className' property.`);
         });
