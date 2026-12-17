@@ -106,7 +106,7 @@ it('should do stuff when double clicking', () => {
 });
 ```
 
-Assertions lean towards this preference too.
+Steps and assertions lean towards this preference too.
 
 Good Example:
 ```ts
@@ -123,9 +123,15 @@ test('example 1', () => {
 })
 
 test('example 2', () => {
-  doSomething();
-  // OKAY! It's not a natural language sentence, but inlining `retrieveSomething()` can help speed up skimming.
-  expect(retrieveSomething()).toMatchObject({ version: '10' })
+  // OKAY! Permitted within reason when it makes sense
+  await clickAction(100, 200)(chart);
+
+  // GOOD! This describes the steps in a similar structure to how you would in natural language.
+  // The `await` keyword doesn't follow natural language structuring, but that's OKAY.
+  await clickFirstLegendItem();
+
+  // OKAY! It's not a natural language sentence, but inlining actual & expected values can help speed up skimming.
+  expect(retrieveSomething()).toMatchObject({ foobar: 'foorbar' })
 })
 ```
 
