@@ -26,7 +26,7 @@ function checkChartState(expectation: unknown) {
   expect(result).toBe(expectation); // BAD! Should be in test()
 }
 
-// BAD (usually). for-loop is DRY-not-DAMP. OKAY in some use cases (see Repetition).
+// BAD (usually): the for-loop is DRY-not-DAMP. OKAY in some use cases (see Repetition).
 for (const t of someList) {
   test(t.name, async () => {
     // OKAY for individual tests that need custom initialisation.
@@ -114,16 +114,16 @@ test('example 1', () => {
   // OKAY to inline complex logic, so long as these lines are not unreasonably duplicated in many other places.
   const complicatedInitialisationPart1 = doInit();
   const part2 = moreInit(complicatedInitialisationPart1);
-  const part3 = evenMoreInit(complicatedInitialisationPart1, part3);
+  const part3 = evenMoreInit(complicatedInitialisationPart1, part2);
   const currentState = part3.getState();
 
   // GOOD! The assertion is structured like a natural language "expect current state to equal five", so
   // it's very easy to read.
   expect(currentState).toEqual(5);
-})
+});
 
-test('example 2', () => {
-  // OKAY! Permitted within reason when it makes sense
+test('example 2', async () => {
+  // OKAY! Permitted within reason when it makes sense.
   await clickAction(100, 200)(chart);
 
   // GOOD! This describes the steps in a similar structure to how you would in natural language.
@@ -131,8 +131,8 @@ test('example 2', () => {
   await clickFirstLegendItem();
 
   // OKAY! It's not a natural language sentence, but inlining actual & expected values can help speed up skimming.
-  expect(retrieveSomething()).toMatchObject({ foobar: 'foorbar' })
-})
+  expect(retrieveSomething()).toMatchObject({ foobar: 'foobar' });
+});
 ```
 
 # Black Box Testing
@@ -188,7 +188,7 @@ Bad Example:
 
 Inlining introspection within tests is permitted within reason. In some cases, such as for common introspection methods
 that are widely used across lots of tests, the author may want to consider using a shared accessor. The intent is to
-improvement maintainability by reducing the number of failure points.
+improve maintainability by reducing the number of failure points.
 
 Bad Example:
 ```ts
@@ -196,71 +196,72 @@ Bad Example:
 test('example1', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
-})
+});
 test('example2', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
-})
+});
 test('example3', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
-})
+});
 test('example4', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
-})
+});
 // ... a dozen more similar tests
 ```
 
 Good Example:
 ```ts
-// GOOD! The `(chart as any).some.introspection.stuff` intropection is implemented by a shared function
-import { getSomeIntrospectionStuff } from './myExampleAccessor'
+// GOOD! The `(chart as any).some.introspection.stuff` introspection is implemented by a shared function
+import { getSomeIntrospectionStuff } from './myExampleAccessor';
 
 test('example1', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
-})
+});
 test('example2', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
-})
+});
 test('example3', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
-})
+});
 test('example4', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
-})
+});
 // ... a dozen more similar tests
 ```
 
-Shared accessors are not required, they should be used when it's reasonable to do so.
+Shared accessors are not required; they should be used when it's reasonable to do so.
 
 Example:
 ```ts
-import { example1Accessor, example2Accessor, example3Accessor } from './myExampleAccessor'
+import { example1Accessor, example2Accessor, example3Accessor } from './myExampleAccessor';
 
-// BAD! The usefulness of many single-use accessors is questionable, as it does not effectively address single point of failure concern.
+// BAD! The usefulness of many single-use accessors is questionable, as they do not effectively address the
+// single-point-of-failure concern.
 test('example1', () => {
   const value = example1Accessor(chart);
-})
+});
 test('example2', () => {
   const value = example2Accessor(chart);
-})
+});
 test('example3', () => {
   const value = example3Accessor(chart);
-})
+});
 // ... a dozen more similar tests
 
-// OKAY, a shared accessor used by only a handful of tests is argubly low-value.
+// OKAY, a shared accessor used by only a handful of tests is arguably low-value.
 test('example4', () => {
   const value = (chart as any).some.rare.use.case;
-})
+});
 test('example5', () => {
   const value = (chart as any).some.rare.use.case;
-})
+});
 ```
 
 # Repetition
@@ -325,8 +326,8 @@ test.each([
   ['test-name1', 2, ['ArrowLeft'], 'A'],
   ['test-name2', 2, ['ArrowLeft', 'ArrowRight'], 'B'],
   ['test-name3', 1, ['ArrowUp'], 'C'],
-])('%s', (testname, tabPressCount, extrakeys, expected) => {
-  // BAD! Conditions like these are a big red flag: One should seriously question whether "test-name3" belongs in this
+])('%s', (testname, tabPressCount, extraKeys, expected) => {
+  // BAD! Conditions like these are a big red flag: one should seriously question whether "test-name3" belongs in this
   // test-suite grouping if it needs this special case; a separate and distinct test() fixture for "test-name3" is
   // probably best.
   let myOptions: AgChartOptions;
@@ -346,9 +347,9 @@ test.each([
   }
 
   // BAD in most cases, but OKAY in some cases. E.g. writing DAMP `pressKey('ArrowLeft');pressKey('ArrowRight');` is
-  // usually sufficiently readable, but a utility like `pressKeys(extrakeys)` with an internal for-loop may also be
+  // usually sufficiently readable, but a utility like `pressKeys(extraKeys)` with an internal for-loop may also be
   // sensible.
-  for (const k of extrakeys) {
+  for (const k of extraKeys) {
     pressKey(k);
   }
 
@@ -548,7 +549,7 @@ Good Example:
 ```ts
 test('test name', () => {
   step1();
-  // GOOD! All assertion are checked even some fail.
+  // GOOD! All assertions are checked even if some fail.
   expect.soft(popEvents()).toEqual(expectedEvents1);
   expect.soft(getChartState()).toEqual(expectedChartState1);
   expect.soft(takeScreenshot()).toMatchImageSnapshot();
@@ -565,12 +566,11 @@ test('test name', () => {
 
   // and so on ...
 });
-
 ```
 
 Acceptable Example:
 ```ts
-// OKAY in some situation (e.g. older tests), but usually discouraged.
+// OKAY in some situations (e.g. older tests), but usually discouraged.
 describe('test name', () => {
   beforeEach(() => {
     doTest(); // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
@@ -592,14 +592,14 @@ describe('test name', () => {
 
 The intent here is to speed up testing by raising failures in parallel rather than in sequence. E.g. if all four
 assertions are broken but only the first failure is reported, then the developer/agent needs to fix the failure, re-run
-the test, see next failure, and repeat... which can be counterproductive.
+the test, see the next failure, and repeat... which can be counterproductive.
 
 This is particularly useful for tests of large and complex objects where lots of things can go wrong. For example,
 objects returned by `AgCharts.create` can have various parts worth testing: an API state, an event queue, a
 canvas/bitmap, a scene representation, a DOM sub-tree, and so on... Although these various parts are related to one
 another, they often operate independently and can fall out of sync with one another. In other words, it is easy to
 accidentally commit a change that breaks something like canvas-rendering without breaking the API state or event
-dispatching. Therefore testing these large expensive parts in parallel is valuable.
+dispatching. Therefore testing these large, expensive parts in parallel is valuable.
 
 # Typing
 
