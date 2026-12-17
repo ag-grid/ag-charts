@@ -414,13 +414,8 @@ const C6_KEYBOARD_FOCUS: SharedConformanceCase = {
         expect(keyboardTooltip.presented).toBe(fixture.capabilities.tooltip);
 
         await hoverAt(driver, point);
-        const samePick = sameItem(highlighted(chart), keyboard);
-        // Overlapping markers: the pick takes the top one, which must then sit under the focus box as well.
-        expect(
-            samePick || focusIndicatorContainsCanvasPoint(chart, focusedDatumPoint(chart)),
-            `hover picks ${JSON.stringify(highlighted(chart))}, outside the focus box of ${JSON.stringify(keyboard)}`
-        ).toBe(true);
-        expect(samePick ? chartTooltip(chart).text : keyboardTooltip.text, 'hover tooltip').toBe(keyboardTooltip.text);
+        expect(highlighted(chart), 'hover at the focused datum picks it').toEqual(keyboard);
+        expect(chartTooltip(chart), 'hover tooltip').toEqual(keyboardTooltip);
 
         await leaveKeyboardFocus(driver);
         expect(getActiveHighlight(chart)).toBeUndefined();
