@@ -213,15 +213,18 @@ export function floorToBand(date: Date, scale: UnitTimeScale): Date | undefined 
  * annotation at a position the axis cannot convert is not drawn and cannot be selected again: a category must be one
  * of the axis's, a log axis takes only the sign of its domain, and an ordinal time axis puts a date on its nearest
  * bar. A value is not bound to the domain otherwise, as data loaded later can change it, and a time band axis puts a
- * date on its band. A height or a series area position is not bound to the axis, but a band offset is bound to its
- * band.
+ * date on its band. A height or a pixel offset is not bound to the axis, but a band offset is bound to its band and a
+ * percentage to the series area.
  */
 export function resolveCoordinate(
     field: CoordinateField,
     parsed: ParsedCoordinate,
     context: AnnotationContext
 ): ParsedCoordinate | undefined {
-    if (isHeightRow(field.row) || isPositionKind(field.kind)) {
+    if (field.kind === 'ratio') {
+        return typeof parsed === 'number' && parsed >= 0 && parsed <= 100 ? parsed : undefined;
+    }
+    if (isHeightRow(field.row) || field.kind === 'offset') {
         return parsed;
     }
     if (parsed instanceof Date && field.withHiddenTime) {
@@ -433,6 +436,7 @@ function createPositionFields(
             axis,
             kind: 'ratio',
             value: formatHundredths((ratio ?? 0) * 100),
+            range: { min: 0, max: 100 },
             toProps: (parsed) => (typeof parsed === 'number' ? withPart({ ratio: parsed / 100 }) : undefined),
         },
         {

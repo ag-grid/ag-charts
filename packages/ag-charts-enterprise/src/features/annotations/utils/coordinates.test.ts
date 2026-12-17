@@ -126,7 +126,7 @@ describe('annotation coordinates', () => {
             expect(fields[3].toProps(9)).toEqual({ end: { y: 9 } });
         });
 
-        it('lists the percentage and pixels of an axis given as a position, filling in a missing part', () => {
+        it('lists the percentage and pixels of an axis given as a position, filling in a missing part and bounding the percentage', () => {
             const datum = {
                 ...lineDatum.create(),
                 start: { x: { ratio: 0.25, offset: 10 }, y: 2 },
@@ -144,6 +144,12 @@ describe('annotation coordinates', () => {
                 ['end', 'y', 'offset', '4'],
             ]);
             expect(fields[4].toProps(50)).toEqual({ end: { y: { ratio: 0.5, offset: 4 } } });
+
+            expect(resolveCoordinate(fields[0], 0, context)).toBe(0);
+            expect(resolveCoordinate(fields[0], 100, context)).toBe(100);
+            expect(resolveCoordinate(fields[0], 100.01, context)).toBeUndefined();
+            expect(resolveCoordinate(fields[0], -1, context)).toBeUndefined();
+            expect(resolveCoordinate(fields[1], -500, context)).toBe(-500);
         });
 
         it('adds the retracement end of a trend based fibonacci as a third point', () => {
