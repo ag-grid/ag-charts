@@ -397,7 +397,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     private statesPending = false;
     private readonly overwrittenPaths: Array<Array<string>> = [];
     private readonly overwrittenValues: unknown[] = [];
-    private readonly resolvingTargets = new Set<string>();
+    // The vertices a partial has resolved into the resolved options, which it need not resolve again.
+    private readonly partialResolved = new Set<Vertex<unknown>>();
     private partialPath: Array<string> | undefined;
 
     // Records the already resolved root ancestors, i.e. vertices with a path of a single segment
@@ -919,16 +920,9 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     resolvePartialTarget(path: Array<string>) {
         const { partialPath } = this;
         if (partialPath == null || path.length <= partialPath.length || !startsWithPath(path, partialPath)) return;
-        const key = path.join('.');
-        if (this.resolvingTargets.has(key)) return;
         const vertex = this.findVertexAtPath(path);
-        if (vertex == null) return;
-        this.resolvingTargets.add(key);
-        try {
-            this.resolveVertex(vertex);
-        } finally {
-            this.resolvingTargets.delete(key);
-        }
+        if (vertex == null || this.partialResolved.has(vertex)) return;
+        this.resolveVertex(vertex);
     }
 
     setResolveFresh(fresh: boolean) {
@@ -1514,6 +1508,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             }
         }
 
+        if (this.userPartialOptions != null && object === this.resolved) this.partialResolved.add(vertex);
         this.resolveVertexInEdgePriority(vertex, object, pathArray, prune);
         this.resolveVertexAutoEnable(vertex, object, pathArray);
         this.resolveVertexChildren(vertex, object, prune);
@@ -1960,6 +1955,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 this.edgePriority = OptionsGraph.EDGE_PRIORITY;
                 this.userPartialOptions = undefined;
                 this.partialPath = undefined;
+                this.partialResolved.clear();
             }
 
             // Copy the resolved values from the correct option structure back into the given paths.

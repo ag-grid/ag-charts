@@ -412,10 +412,22 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     resolveStates() {
         this.sync();
         if (this.derivationSources()?.size === 0) return;
+        // Without a series styler, states with the same staged selection share their state styles and what they derive.
+        const shareStaged = this.source.options.styler == null;
+        const byStaged: Array<PlainObject | null | undefined> = [];
         for (let highlightState = 0; highlightState < HIGHLIGHT_STATES; highlightState++) {
             for (const selectionState of SELECTION_STATES) {
                 for (const candidateState of SELECTION_STATES) {
-                    this.statesDerived(itemStates(highlightState as TState, selectionState, candidateState));
+                    const states = itemStates(highlightState as TState, selectionState, candidateState);
+                    if (!shareStaged) {
+                        this.statesDerived(states);
+                        continue;
+                    }
+                    const staged =
+                        highlightState * SELECTION_SLOTS +
+                        selectionSlot(stagedSelectionState(selectionState, candidateState));
+                    byStaged[staged] ??= this.statesDerived(states) ?? null;
+                    this.stateDerived[states.key] = byStaged[staged];
                 }
             }
         }
