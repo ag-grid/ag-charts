@@ -3702,6 +3702,21 @@ describe('AreaSeries', () => {
     });
 
     describe('null category key', () => {
+        it('should reject null category key with warning', async () => {
+            const options: AgChartOptions = examples.AREA_NULL_CATEGORY_KEY_EXAMPLE;
+            chart = await createChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [AreaSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            await compare();
+        });
+
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = examples.AREA_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
             chart = await createChart(options);

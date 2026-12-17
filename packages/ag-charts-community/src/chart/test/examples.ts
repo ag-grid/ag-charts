@@ -4264,6 +4264,15 @@ export const BUBBLE_NULL_CATEGORY_KEY_EXAMPLE: AgCartesianChartOptions = {
     series: [{ type: 'bubble', xKey: 'x', yKey: 'y', sizeKey: 'y' }],
 };
 
+export const SCATTER_NULL_CATEGORY_KEY_EXAMPLE: AgCartesianChartOptions = {
+    data: DATA_NULL_CATEGORY_KEY,
+    axes: {
+        x: { type: 'category', position: 'bottom' },
+        y: { type: 'number', position: 'left' },
+    },
+    series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }],
+};
+
 // NULL CATEGORY KEY ALLOWED TEST EXAMPLES (with allowNullKeys: true) =============================
 
 export const BAR_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE: AgCartesianChartOptions = {

@@ -105,6 +105,22 @@ describe('ScatterSeries', () => {
     });
 
     describe('null category key', () => {
+        it('should reject null category key with warning', async () => {
+            const options: AgChartOptions = examples.SCATTER_NULL_CATEGORY_KEY_EXAMPLE;
+
+            chart = await createChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [ScatterSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            await compare();
+        });
+
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = examples.SCATTER_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
 
@@ -116,6 +132,33 @@ describe('ScatterSeries', () => {
     });
 
     describe('undefined category key', () => {
+        it('should reject undefined category key with warning', async () => {
+            const options: AgChartOptions = {
+                data: [
+                    { x: 'A', y: 10 },
+                    { x: undefined, y: 20 },
+                    { x: 'B', y: 15 },
+                ],
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left' },
+                },
+                series: [{ type: 'scatter', xKey: 'x', yKey: 'y' }],
+            };
+
+            chart = await createChart(options);
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [undefined] for [ScatterSeries-1 / xValue] ignored:",
+    "[undefined]",
+  ],
+]
+`);
+            await compare();
+        });
+
         it('should accept undefined category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = {
                 data: [

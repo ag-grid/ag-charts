@@ -92,9 +92,12 @@ const invalidateKeys =
             return invalid;
         });
 
+const withChildren = (data: Datum[]): Datum[] =>
+    data.flatMap((datum) => [datum, ...(isDataset(datum.children) ? withChildren(datum.children) : [])]);
+
 /** The datum keys each `*Key` option binds across the series, for the options whose values are numbers. */
 function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<string, Set<string>> {
-    const datums = datasetsOf(options).flat();
+    const datums = datasetsOf(options).flatMap(withChildren);
     const byOption = new Map<string, Set<string>>();
     for (const { option, key } of seriesKeys(options).flat()) {
         if (!datums.some((datum) => typeof datum[key] === 'number')) continue;
@@ -153,9 +156,6 @@ function keptInvalidValues(chart: AgChartInstance, fixture: SeriesConformanceFix
         );
     });
 }
-
-const withChildren = (data: Datum[]): Datum[] =>
-    data.flatMap((datum) => [datum, ...(isDataset(datum.children) ? withChildren(datum.children) : [])]);
 
 /** The datums of `options` valid in every key their series reads that no node was built from. */
 function droppedValidDatums(chart: AgChartInstance, options: SeriesConformanceFixtureOptions): string[] {
@@ -320,6 +320,13 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['must warn'],
     },
     {
+        reference: 'F-26',
+        defect: 'an invalid size value is accepted with no warning, the same shape as F-7 for colour',
+        seriesTypes: ['sunburst', 'treemap'],
+        rows: ['sizeKey'],
+        checks: ['must warn'],
+    },
+    {
         reference: 'F-23',
         defect: 'a datum dropped for a missing category still widens the value axis',
         seriesTypes: ['box-plot', 'radar-area', 'radar-line', 'range-area', 'range-bar'],
@@ -414,14 +421,20 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
     each: (fixture) => {
         const rows: Record<string, C14Row> = {};
         const runs = (id: string) => !defectsFor(fixture, id).some((defect) => defect.skipRows);
+        const datumCount = (options: SeriesConformanceFixtureOptions) =>
+            datasetsOf(options).flatMap(withChildren).length;
         for (const [option, keys] of numericKeysByOption(fixture.options)) {
             if (!runs(option)) continue;
+            const valid = mapDatasets(fixture.options, withoutInvalidated(keys));
+            if (datumCount(valid) === datumCount(fixture.options)) {
+                throw new Error(`C14 makes no ${option} value of ${fixture.seriesType} invalid`);
+            }
             for (const kind of Object.keys(INVALID_VALUES) as InvalidKind[]) {
                 rows[`${kind} ${option}`] = {
                     id: option,
                     options: mapDatasets(fixture.options, invalidateKeys(keys, kind)),
                     kind,
-                    valid: mapDatasets(fixture.options, withoutInvalidated(keys)),
+                    valid,
                     warningIds: [],
                 };
             }
