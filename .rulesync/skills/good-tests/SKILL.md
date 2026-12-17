@@ -6,7 +6,7 @@ claudecode:
   disable-model-invocation: true
 ---
 
-# DAMP-not-DRY
+# 1. DAMP-not-DRY
 
 Definitions:
 
@@ -89,7 +89,7 @@ Note that the DRY principle is still applicable in tests, such as for utility fu
 do not have tests, so the correctness of a test must be verified manually by the reader. Therefore, it should be trivial
 for humans to immediately see if the test is correct with very minimal cognitive effort.
 
-# Wording
+# 2. Wording
 
 Both `it` and `test` variants are permitted. There's a slight preference towards wording the code in a way that
 reads like natural language, but there's flexibility on this. The intent is to make it quick to skim and easy to
@@ -137,7 +137,7 @@ it('example 2', async () => {
 });
 ```
 
-# Black Box Testing
+# 3. Black Box Testing
 
 Avoid white-box testing (reflection / introspection). AG Charts internals generally do not have formal invariants and
 therefore assumptions of internals should be avoided. Favour black-box testing of the public AG Charts API instead
@@ -267,9 +267,9 @@ it('example5', () => {
 });
 ```
 
-# Repetition
+# 4. Repetition
 
-## Loops and Fixtures
+## 4.1. Loops and Fixtures
 
 Both `for`/`test.each` and `beforeEach`/`afterEach` are permitted to reduce repetition. The pattern used broadly depends
 on what the test is doing.
@@ -488,7 +488,7 @@ it('is unset when the title is disabled', async () => {
 });
 ```
 
-## Repetitive Steps
+## 4.2. Repetitive Steps
 
 Repeated steps can use either a repeat-utility or copy/paste the steps verbatim:
 
@@ -533,7 +533,7 @@ it('should do something many times', () => {
 });
 ```
 
-## Soft Assertions
+# 5. Soft Assertions
 
 In some cases, soft or nested test assertions MAY be desirable. The examples below are Playwright e2e tests
 (`*.spec.ts`); Vitest also supports `expect.soft`.
@@ -606,7 +606,7 @@ another, they often operate independently and can fall out of sync with one anot
 accidentally commit a change that breaks something like canvas-rendering without breaking the API state or event
 dispatching. Therefore testing these large, expensive parts in parallel is valuable.
 
-# Typing
+# 6. Typing
 
 Using TypeScript assertions like `as` or the non-null assertion `!` is permitted (within reason), but using the `Caster`
 utility is preferable when applicable. Where practical, assumptions about typing should be verified.
