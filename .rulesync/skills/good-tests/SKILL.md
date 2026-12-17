@@ -25,12 +25,12 @@ Bad Example:
 ```ts
 function checkChartState(expectation: unknown) {
   const result = chart.foobar(); // imagine this is many lines long.
-  expect(result).toBe(expectation); // BAD! Should be in test()
+  expect(result).toBe(expectation); // BAD! Should be in it()
 }
 
 // BAD (usually): the for-loop is DRY-not-DAMP. OKAY in some use cases (see Repetition).
 for (const t of someList) {
-  test(t.name, async () => {
+  it(t.name, async () => {
     // OKAY for individual tests that need custom initialisation.
     // BAD for initialising multiple tests the same way.
     chart = await createChart();
@@ -73,12 +73,12 @@ describe('my collection', () => {
     expect(chart).toBeDefined(); // OKAY for initialisation
   });
 
-  test('my first test', async () => {
+  it('my first test', async () => {
     await clickCenter(10, 10);
     expect(popChartState()).toBe(something);
   });
 
-  test('my other test', async () => {
+  it('my other test', async () => {
     await clickCenter(20, 20);
     expect(popChartState()).toBe(somethingElse);
   });
@@ -92,7 +92,7 @@ for humans to immediately see if the test is correct with very minimal cognitive
 # Wording
 
 Both `it` and `test` variants are permitted. There's a slight preference towards wording the code in a way that
-structures like natural language, but there's flexibility on this. The intent is to make it quick to skim and easy to
+reads like natural language, but there's flexibility on this. The intent is to make it quick to skim and easy to
 understand.
 
 Good Example:
@@ -112,7 +112,7 @@ Steps and assertions lean towards this preference too.
 
 Good Example:
 ```ts
-test('example 1', () => {
+it('example 1', () => {
   // OKAY to inline complex logic, so long as these lines are not unreasonably duplicated in many other places.
   const complicatedInitialisationPart1 = doInit();
   const part2 = moreInit(complicatedInitialisationPart1);
@@ -124,7 +124,7 @@ test('example 1', () => {
   expect(currentState).toEqual(5);
 });
 
-test('example 2', async () => {
+it('example 2', async () => {
   // OKAY! Permitted within reason when it makes sense.
   await clickAction(100, 200)(chart);
 
@@ -150,7 +150,7 @@ asserted.
 
 Bad Example:
 ```ts
-test('my example', async () => {
+it('my example', async () => {
   chart = await createChart();
 
   // BAD! Test checks internal invariants of the chart object
@@ -160,7 +160,7 @@ test('my example', async () => {
 
 Acceptable Example:
 ```ts
-test('my example', async () => {
+it('my example', async () => {
   chart = await createChart();
 
   // OKAY, in this case the internals are used only to assist with web-browser emulation/automation.
@@ -170,8 +170,9 @@ test('my example', async () => {
 ```
 
 Introspecting the internals through public APIs is also permitted. It all depends on how the value is
-retrieved. Anything delivered through the public API (callback argument, event, getter, ...) may be asserted. Generated
-values or undocumented APIs are also permitted, but discouraged when an alternative documented public API exists.
+retrieved. Anything delivered through the public API (callback argument, event, getter, ...) may be asserted, including
+implicit values that the user did not explicitly request, such as generated IDs, defaults and computed values.
+Undocumented APIs are also permitted, but discouraged when an alternative documented public API exists.
 
 Acceptable Example:
 ```ts
@@ -195,19 +196,19 @@ improve maintainability by reducing the number of failure points.
 Bad Example:
 ```ts
 // BAD! The `(chart as any).some.introspection.stuff` is repeated way too often
-test('example1', () => {
+it('example1', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
 });
-test('example2', () => {
+it('example2', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
 });
-test('example3', () => {
+it('example3', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
 });
-test('example4', () => {
+it('example4', () => {
   const value = (chart as any).some.introspection.stuff;
   // ...
 });
@@ -219,19 +220,19 @@ Good Example:
 // GOOD! The `(chart as any).some.introspection.stuff` introspection is implemented by a shared function
 import { getSomeIntrospectionStuff } from './myExampleAccessor';
 
-test('example1', () => {
+it('example1', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
 });
-test('example2', () => {
+it('example2', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
 });
-test('example3', () => {
+it('example3', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
 });
-test('example4', () => {
+it('example4', () => {
   const value = getSomeIntrospectionStuff(chart);
   // ...
 });
@@ -246,22 +247,22 @@ import { example1Accessor, example2Accessor, example3Accessor } from './myExampl
 
 // BAD! The usefulness of many single-use accessors is questionable, as they do not effectively address the
 // single-point-of-failure concern.
-test('example1', () => {
+it('example1', () => {
   const value = example1Accessor(chart);
 });
-test('example2', () => {
+it('example2', () => {
   const value = example2Accessor(chart);
 });
-test('example3', () => {
+it('example3', () => {
   const value = example3Accessor(chart);
 });
 // ... a dozen more similar tests
 
 // OKAY, a shared accessor used by only a handful of tests is arguably low-value.
-test('example4', () => {
+it('example4', () => {
   const value = (chart as any).some.rare.use.case;
 });
-test('example5', () => {
+it('example5', () => {
   const value = (chart as any).some.rare.use.case;
 });
 ```
@@ -275,8 +276,8 @@ on what the test is doing.
 
 Good Example (such as in lower-level unit tests):
 ```ts
-// We have a function `add()`, and we want to step multiple input/output permutations on that function.
-test.each([
+// We have a function `add()`, and we want to test multiple input/output permutations on that function.
+it.each([
   [2, 3, 5],
   [5.5, 5.5, 11],
   [-3, 10, 7],
@@ -292,7 +293,7 @@ Also Good Example:
 // GOOD! Using a template literal allows the author to customise preformatted text alignment (without being
 // auto-formatted by a tool like prettier). Note how all decimal points '.' are aligned; this is much easier
 // for humans to read.
-test.each`
+it.each`
   operand1 | operand2 | result
   ${ 2.0}  | ${ 3.0}  | ${ 5}
   ${ 5.5}  | ${ 5.5}  | ${11}
@@ -309,7 +310,7 @@ describe('name of grouping', () => {
     // all application test initialisation like `createChart` or `openPage`
     // ...
   });
-  test.each([
+  it.each([
     [1, '2020'],
     [2, '2021'],
     [3, '2022'],
@@ -324,13 +325,13 @@ describe('name of grouping', () => {
 
 Bad Example:
 ```ts
-test.each([
+it.each([
   ['test-name1', 2, ['ArrowLeft'], 'A'],
   ['test-name2', 2, ['ArrowLeft', 'ArrowRight'], 'B'],
   ['test-name3', 1, ['ArrowUp'], 'C'],
 ])('%s', (testname, tabPressCount, extraKeys, expected) => {
   // BAD! Conditions like these are a big red flag: one should seriously question whether "test-name3" belongs in this
-  // test-suite grouping if it needs this special case; a separate and distinct test() fixture for "test-name3" is
+  // test-suite grouping if it needs this special case; a separate and distinct it() fixture for "test-name3" is
   // probably best.
   let myOptions: AgChartOptions;
   if (testname === 'test-name3') {
@@ -340,7 +341,7 @@ test.each([
   }
   createMyChart(myOptions);
 
-  // BAD! Whenever possible, avoid logic inside the test(). Favour very step-by-step instructions.
+  // BAD! Whenever possible, avoid logic inside the it(). Favour very step-by-step instructions.
   for (let i = 0; i < tabPressCount; i++) {
     // OKAY. Not forbidden, but suspicious. Is the test trying to initialise focus? Or are we specifically testing the
     // Tab key? If it's the former, then using a utility function like `tabIntoSeriesArea()` or `tabIntoLegend()` might
@@ -364,7 +365,7 @@ Good Example:
 import { tabIntoSeriesArea, tabIntoLegend } from 'util.ts';
 
 // GOOD! The special-case "test-name3" is unrelated and kept on its own.
-test('test-name3', async () => {
+it('test-name3', async () => {
   await createMyChart(makeSpecialOptions());
   await tabIntoSeriesArea();
   await pressKey('ArrowLeft');
@@ -377,11 +378,11 @@ describe('name of test grouping', () => {
     await createMyChart(makeDefaultOptions());
     await tabIntoLegend();
   });
-  test('test-name1', async () => {
+  it('test-name1', async () => {
     await pressKey('ArrowLeft');
     expect(getSomething()).toBe('A');
   });
-  test('test-name2', async () => {
+  it('test-name2', async () => {
     await pressKey('ArrowLeft');
     await pressKey('ArrowRight');
     expect(getSomething()).toBe('B');
@@ -398,7 +399,7 @@ describe('name of test grouping', () => {
   });
 
   // Using for/test.each is especially GOOD if the reproduction steps never change, only the inputs & outputs.
-  test.each([
+  it.each([
     [inputA1, inputA2, outputA1, outputA2],
     [inputB1, inputB2, outputB1, outputB2],
   ])('input %s output %s', (inputStart, inputEnd, expectedIntermediateOutput, expectedFinalOutput) => {
@@ -417,7 +418,7 @@ Be aware that overdoing `test.each` can make things trickier for humans to read 
 
 Bad Example:
 ```ts
-test.each([
+it.each([
   // BAD! The input is long and styled like an object list instead of a table.
   {
     name: 'prefers the ariaLabel over the title',
@@ -459,29 +460,29 @@ async function createChartWithXAxis(x) {
   await createChart(monthsOptions(x));
 }
 
-// GOOD! The content of each `test` is so short (just 2 lines) that DRY-ing them up is not worthwhile.
-test('prefers the ariaLabel over the title', async () => {
+// GOOD! The content of each `it` is so short (just 2 lines) that DRY-ing them up is not worthwhile.
+it('prefers the ariaLabel over the title', async () => {
   // GOOD! name, input, output and steps are all beside each other, minimising necessary eye movements.
   await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Months');
 });
-test('falls back to the title', async () => {
+it('falls back to the title', async () => {
   await createChartWithXAxis({ title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Title');
 });
-test('falls back to the title for an empty ariaLabel', async () => {
+it('falls back to the title for an empty ariaLabel', async () => {
   await createChartWithXAxis({ ariaLabel: '', title: { text: 'Title' } });
   expect(getAriaLabel()).toBe('Title');
 });
-test('uses the formatted title', async () => {
+it('uses the formatted title', async () => {
   await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
   expect(getAriaLabel()).toBe('Formatted');
 });
-test('is unset without an ariaLabel or title', async () => {
+it('is unset without an ariaLabel or title', async () => {
   await createChartWithXAxis({});
   expect(getAriaLabel()).toBe(null);
 });
-test('is unset when the title is disabled', async () => {
+it('is unset when the title is disabled', async () => {
   await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
   expect(getAriaLabel()).toBe(null);
 });
@@ -534,36 +535,37 @@ it('should do something many times', () => {
 
 ## Soft Assertions
 
-In some cases, soft or nested test assertions MAY be desirable.
+In some cases, soft or nested test assertions MAY be desirable. The examples below are Playwright e2e tests
+(`*.spec.ts`); Vitest also supports `expect.soft`.
 
 Acceptable Example:
 ```ts
-test('test name', () => {
-  doTest(); // OKAY if `doTest` is fairly small, not too complicated, or not too significant.
-  expect(popEvents()).toEqual(expectedEvents);
-  expect(getChartState()).toEqual(expectedChartState);
-  expect(takeScreenshot()).toMatchImageSnapshot();
-  expect(exportSvg()).toMatchObject(expectedSvgExport);
+test('test name', async ({ page }) => {
+  await doTest(page); // OKAY if `doTest` is fairly small, not too complicated, or not too significant.
+  expect(await popEvents(page)).toEqual(expectedEvents);
+  expect(await getChartState(page)).toEqual(expectedChartState);
+  await expect(page).toHaveScreenshot('test-name.png');
+  expect(await exportSvg(page)).toMatchObject(expectedSvgExport);
 });
 ```
 
 Good Example:
 ```ts
-test('test name', () => {
-  step1();
+test('test name', async ({ page }) => {
+  await step1(page);
   // GOOD! All assertions are checked even if some fail.
-  expect.soft(popEvents()).toEqual(expectedEvents1);
-  expect.soft(getChartState()).toEqual(expectedChartState1);
-  expect.soft(takeScreenshot()).toMatchImageSnapshot();
-  expect.soft(exportSvg()).toMatchObject(expectedSvgExport1);
+  expect.soft(await popEvents(page)).toEqual(expectedEvents1);
+  expect.soft(await getChartState(page)).toEqual(expectedChartState1);
+  await expect.soft(page).toHaveScreenshot('test-name-step1.png');
+  expect.soft(await exportSvg(page)).toMatchObject(expectedSvgExport1);
   // GOOD! Step 2 assertions depend on a successful Step 1, so ending the test early here makes sense.
   expect(test.info().errors).toHaveLength(0); // block step 2 if a soft assertion failure is detected.
 
-  step2();
-  expect.soft(popEvents()).toEqual(expectedEvents2);
-  expect.soft(getChartState()).toEqual(expectedChartState2);
-  expect.soft(takeScreenshot()).toMatchImageSnapshot();
-  expect.soft(exportSvg()).toMatchObject(expectedSvgExport2);
+  await step2(page);
+  expect.soft(await popEvents(page)).toEqual(expectedEvents2);
+  expect.soft(await getChartState(page)).toEqual(expectedChartState2);
+  await expect.soft(page).toHaveScreenshot('test-name-step2.png');
+  expect.soft(await exportSvg(page)).toMatchObject(expectedSvgExport2);
   expect(test.info().errors).toHaveLength(0);
 
   // and so on ...
@@ -573,21 +575,22 @@ test('test name', () => {
 Acceptable Example:
 ```ts
 // OKAY in some situations (e.g. older tests), but usually discouraged.
-describe('test name', () => {
-  beforeEach(() => {
-    doTest(); // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
+test.describe('test name', () => {
+  test.beforeEach(async ({ page }) => {
+    // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
+    await doTest(page);
   });
-  test('events', () => {
-    expect(popEvents()).toEqual(expectedEvents);
+  test('events', async ({ page }) => {
+    expect(await popEvents(page)).toEqual(expectedEvents);
   });
-  test('state', () => {
-    expect(getChartState()).toEqual(expectedChartState);
+  test('state', async ({ page }) => {
+    expect(await getChartState(page)).toEqual(expectedChartState);
   });
-  test('screenshot', () => {
-    expect(takeScreenshot()).toMatchImageSnapshot();
+  test('screenshot', async ({ page }) => {
+    await expect(page).toHaveScreenshot('test-name.png');
   });
-  test('svg', () => {
-    expect(exportSvg()).toMatchObject(expectedSvgExport);
+  test('svg', async ({ page }) => {
+    expect(await exportSvg(page)).toMatchObject(expectedSvgExport);
   });
 });
 ```
@@ -605,8 +608,8 @@ dispatching. Therefore testing these large, expensive parts in parallel is valua
 
 # Typing
 
-Using TypeScript assertions like `as` or `noNull!` is permitted (within reason), but using the `Caster` utility is
-preferable when applicable. Where practical, assumptions about typing should be verified.
+Using TypeScript assertions like `as` or the non-null assertion `!` is permitted (within reason), but using the `Caster`
+utility is preferable when applicable. Where practical, assumptions about typing should be verified.
 
 Acceptable Example:
 ```ts
