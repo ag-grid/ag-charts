@@ -1,7 +1,9 @@
 ---
 targets: ['*']
 name: good-tests
-description: 'Style guide on how to write good tests: DAMP-not-DRY, black-box testing through the public API, when loops, test.each and beforeEach/afterEach help or hurt, repetitive steps, nested assertions and typing. Use when writing, reviewing or refactoring unit (*.test.ts) or e2e (*.spec.ts) tests.'
+description: 'Style guide on how to write good tests: DAMP-not-DRY, black-box testing through the public API, when loops, test.each and beforeEach/afterEach help or hurt, repetitive steps, soft assertions and typing. Apply only when the user explicitly asks for the good-tests skill; do not load it otherwise.'
+claudecode:
+  disable-model-invocation: true
 ---
 
 # DAMP-not-DRY
