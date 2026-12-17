@@ -298,6 +298,40 @@ describe('OptionsGraph', () => {
         });
     });
 
+    describe('resolvePartial isolation', () => {
+        const themeConfig = {
+            line: {
+                subtitle: { text: 'theme', fontSize: 9 },
+                title: { $merge: [{ $path: '/subtitle' }] },
+                series: { stroke: 'red', marker: { stroke: { $path: '/series/0/stroke' } } },
+            },
+        };
+
+        it('leaves the resolved options as they were', () => {
+            const graph = new OptionsGraph(themeConfig, prepareOptions({}));
+            const options = graph.resolve(testLogger);
+            const partial: PlainObject | undefined = graph.resolvePartial(
+                testLogger,
+                ['series', '0'],
+                { stroke: 'black' },
+                { pick: false }
+            );
+
+            expect(partial?.marker).toEqual({ stroke: 'black' });
+            expect(options.series[0]).toMatchObject({ stroke: 'red', marker: { stroke: 'red' } });
+        });
+
+        it('keeps the user options over what the theme grafts', () => {
+            const graph = new OptionsGraph(themeConfig, prepareOptions({ title: { text: 'user' } }));
+            graph.resolve(testLogger);
+
+            expect(graph.resolvePartial(testLogger, ['title'], { fontSize: 3 }, { pick: false })).toMatchObject({
+                text: 'user',
+                fontSize: 3,
+            });
+        });
+    });
+
     it('should resolve options', () => {
         const themeConfig = {
             bar: {

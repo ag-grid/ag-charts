@@ -1039,7 +1039,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         const { labelSelection, labelProperties, isHighlight = false, checkActiveHighlight = false } = opts;
         const params = this.labelStylerParams();
-        const labelPath = ['series', `${this.declarationOrder}`, 'stageLabel'];
+        const labelPath = [...this.optionsPath, 'stageLabel'];
 
         labelSelection.each((label, nodeDatum, datumIndex) => {
             const { visible, x, y, text, textAlign, textBaseline } = nodeDatum;

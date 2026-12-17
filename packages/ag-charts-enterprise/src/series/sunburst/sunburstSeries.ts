@@ -1085,15 +1085,15 @@ export class SunburstSeries extends HierarchySeries<
     ) {
         if (props.itemStyler == null)
             return autoSizedLabelFit(text, props, expandLabelBoxExtent(props), labelHasBox(props));
-        const path = ['series', `${this.declarationOrder}`, key];
+        const path = [...this.optionsPath, key];
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
         return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style), labelHasBox(style));
     }
 
     private updateLabelNodes() {
         const highlightedNode = this.getActiveHighlightNode();
-        const labelPath = ['series', `${this.declarationOrder}`, 'label'];
-        const secondaryLabelPath = ['series', `${this.declarationOrder}`, 'secondaryLabel'];
+        const labelPath = [...this.optionsPath, 'label'];
+        const secondaryLabelPath = [...this.optionsPath, 'secondaryLabel'];
 
         const updateText = (node: SunburstNode, text: TransformableText, tag: TextNodeTag, highlighted: boolean) => {
             const { depth, contentHeight } = node;

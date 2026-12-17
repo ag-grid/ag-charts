@@ -572,7 +572,9 @@ class AgChartsInternal {
                 }
                 return resolved;
             },
-            (path) => optionsGraph.getOptionSource(path)
+            (path) => optionsGraph.getOptionSource(path),
+            (path, keys) => optionsGraph.derivationSources(path, keys),
+            (resolveStates) => optionsGraph.releaseStates(resolveStates)
         );
     }
 
@@ -674,6 +676,7 @@ class AgChartsInternal {
         chart.requestFactoryUpdate((chartRef) => {
             debug.group('>>>> Chart.applyOptions()', () => {
                 chartRef.applyOptions(chartOptions);
+                chartRef.ctx.optionsGraphService.releaseStates();
                 // If there are a lot of update calls, `requestFactoryUpdate()` may skip callbacks,
                 // so we need to remove all queue items up to the last successfully applied item.
                 const queueIdx = chartRef.queuedUserOptions.indexOf(chartOptions.userOptions) + 1;

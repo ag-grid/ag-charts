@@ -685,6 +685,26 @@ export abstract class Series<
     }
 
     declarationOrder: number = -1;
+    // Where the options sit in the options graph, where not at `declarationOrder` under `series`.
+    private optionsLocation: string[] | undefined;
+    private seriesOptionsPath: { order: number; location: string[] | undefined; path: string[] } | undefined;
+
+    /** Places the series options at `path` in the options graph, as a mini chart's series are. */
+    setOptionsPath(path: string[] | undefined) {
+        this.optionsLocation = path;
+    }
+
+    /** Where the series options sit in the options graph, which callers must not modify. */
+    get optionsPath(): string[] {
+        const { declarationOrder: order, optionsLocation: location } = this;
+        let cached = this.seriesOptionsPath;
+        if (cached?.order !== order || cached.location !== location) {
+            cached = { order, location, path: location ?? ['series', `${order}`] };
+            this.seriesOptionsPath = cached;
+        }
+        return cached.path;
+    }
+
     private _broughtToFront = false;
     private _raisedAtRest = false;
     setSeriesIndex(index: number, forceUpdate = false) {
@@ -2063,7 +2083,7 @@ export abstract class Series<
     private styleViewSource<TSource extends object>(spec: SeriesStyleViewSpec<TSource>): TSource {
         const series = this;
         const path = [...(spec.path ?? [])];
-        let pathOrder: number | undefined;
+        let seriesPath: string[] | undefined;
         let optionsPath: string[] = [];
         const supplied: { [K in SeriesSuppliedSourceKey]: PropertyDescriptor } = {
             // Read on every state lookup, so whether the spec has its own is decided once.
@@ -2073,9 +2093,9 @@ export abstract class Series<
             },
             optionsPath: {
                 get: () => {
-                    if (pathOrder !== series.declarationOrder) {
-                        pathOrder = series.declarationOrder;
-                        optionsPath = ['series', `${pathOrder}`, ...path];
+                    if (seriesPath !== series.optionsPath) {
+                        seriesPath = series.optionsPath;
+                        optionsPath = [...seriesPath, ...path];
                     }
                     return optionsPath;
                 },
@@ -2625,7 +2645,7 @@ export abstract class Series<
 
         // Lazy resolvePath — only the resolveStyler/itemStyler branches consume it.
         let resolvePath: string[] | undefined;
-        const getResolvePath = () => (resolvePath ??= ['series', `${this.declarationOrder}`, ...resolveMarkerSubPath]);
+        const getResolvePath = () => (resolvePath ??= [...this.optionsPath, ...resolveMarkerSubPath]);
 
         if (resolveStyler) {
             const resolveOpt = { permissivePath: true };
@@ -2722,7 +2742,7 @@ export abstract class Series<
         const { highlightState, selectionState, candidateState } = states;
         const layered = view.itemLayered(states, datumStyle);
         const { itemStyler } = marker;
-        if (itemStyler == null) return view.finish(layered);
+        if (itemStyler == null) return layered;
         const result = this.cachedCallWithContext(itemStyler, {
             seriesId: this.id,
             ...layered,

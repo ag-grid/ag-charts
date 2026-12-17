@@ -948,6 +948,7 @@ function pathOperation(graph: OptionsGraphInterface, vertex: VertexInterface, va
     if (path === UNRESOLVABLE_PATH) {
         return;
     }
+    if (!customBranch) graph.resolvePartialTarget(path);
     const resolved = customBranch ? getPathSafe(customBranch, path) : graph.getResolvedPath(path);
 
     if (resolved != null) {

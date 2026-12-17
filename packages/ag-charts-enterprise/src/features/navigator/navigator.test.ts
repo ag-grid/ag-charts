@@ -30,6 +30,7 @@ import { ChartAxisDirection, type Group } from 'ag-charts-core';
 import { CANVAS_WIDTH } from 'ag-charts-test';
 
 import { getStockData } from '../../preset/test/stockData';
+import { BoxPlotNode } from '../../series/box-plot/boxPlotNode';
 import {
     findSceneNodes,
     getMiniChart,
@@ -1064,6 +1065,42 @@ describe('Navigator', () => {
                 },
             } as AgCartesianChartOptions);
             expect(getMiniChartSeriesOptions<{ whisker: object }>(chart).whisker).toMatchObject(expected);
+        });
+
+        it('draws a whisker set on the mini chart series', async () => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red' }],
+                navigator: {
+                    enabled: true,
+                    miniChart: {
+                        enabled: true,
+                        series: [{ ...boxPlot, stroke: 'green', whisker: { stroke: 'black' } }],
+                    },
+                },
+            } as AgCartesianChartOptions);
+            const wicks = collectShapes(getMiniChart(chart).root).map(
+                (shape) => (shape as { wickStroke?: string }).wickStroke
+            );
+            expect(wicks.filter((stroke) => stroke != null)).toEqual(['black', 'black', 'black', 'black']);
+        });
+
+        it.each([
+            ['whisker', { whisker: { stroke: 'black' } }, '#aa4520'],
+            ['box plot', { stroke: 'black' }, 'black'],
+        ])('resolves a styler of the %s against the mini chart series options', async (_name, style, stroke) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, strokeWidth: 9 }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, strokeWidth: 1, styler: () => style }] },
+                },
+            } as AgCartesianChartOptions);
+            const boxes = collectShapes(getMiniChart(chart).root).filter((shape) => shape instanceof BoxPlotNode);
+            expect(boxes.map((box) => [box.stroke, box.strokeWidth, box.wickStroke, box.wickStrokeWidth])).toEqual(
+                Array(4).fill([stroke, 1, 'black', 1])
+            );
         });
     });
 

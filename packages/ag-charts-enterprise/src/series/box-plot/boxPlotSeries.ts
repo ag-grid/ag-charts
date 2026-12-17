@@ -73,8 +73,6 @@ const BOX_PLOT_STYLE_KEYS = [
     'whisker',
 ] as const;
 
-const WHISKER_INHERITED_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
-
 /** Whisker style after theme-merge: colour refs are resolved before reaching this point. */
 type NormalisedBoxPlotWhiskerOptions = Normalised<AgBoxPlotWhiskerOptions, never, FillStrokeMorph & NormalisedLineDash>;
 
@@ -848,7 +846,6 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         return this.createSeriesStyleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
             styleKeys: BOX_PLOT_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            inherits: { whisker: WHISKER_INHERITED_KEYS },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
         });
