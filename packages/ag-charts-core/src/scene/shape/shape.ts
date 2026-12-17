@@ -557,7 +557,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     revision = 0;
 
     override markDirty(property?: string): void {
-        this.revision++;
+        // Setters in the base constructors run this before `revision = 0` is assigned; `undefined + 1` would be NaN.
+        this.revision = (this.revision ?? 0) + 1;
         super.markDirty(property);
         this.cachedDefaultGradientFillBBox = undefined;
     }
