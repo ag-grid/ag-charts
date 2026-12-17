@@ -4,7 +4,7 @@ import type { PlainObject } from 'ag-charts-core';
 
 import { mergeMarkerLayers } from './seriesMarker';
 import { HighlightState } from './seriesTypes';
-import { StyleView, type StyleViewCallbacks } from './styleView';
+import { StyleView, type StyleViewCallbacks, type StyleViewGraph, itemStates } from './styleView';
 
 type Style = { fill?: unknown; stroke?: unknown };
 
@@ -14,13 +14,14 @@ const NO_CALLBACKS: StyleViewCallbacks = {
     cachedDatumCallback: () => undefined,
 };
 
-function makeView(highlightedItem: PlainObject, flat = false) {
+function makeView(highlightedItem: PlainObject, flat = false, graph?: Partial<StyleViewGraph>) {
     return new StyleView<Style>(
         {
             viewGeneration: 0,
             optionsGeneration: 0,
             resolvePartial: () => undefined,
             derivationSources: () => new Set(),
+            ...graph,
         },
         {
             options: { fill: 'own', stroke: 'ownStroke', highlight: { highlightedItem } } as PlainObject,
@@ -78,6 +79,30 @@ describe('StyleView', () => {
 
             expect(spliced.fill).toBeNull();
             expect(spliced).toEqual(view.layer(HighlightState.Item, undefined, undefined, undefined, datum));
+        });
+    });
+
+    describe('layerItem', () => {
+        it('resolves an item result with the state styles once per state', () => {
+            let resolves = 0;
+            const view = makeView({ stroke: 'blue' }, false, {
+                resolvePartial: (_path, partial) => {
+                    resolves++;
+                    return partial;
+                },
+                derivationSources: () => new Set(['stroke']),
+            });
+            const states = itemStates(HighlightState.Item, undefined, undefined);
+            const item = { overrides: { fill: 'red' }, returned: { fill: 'red' } };
+            const layered = view.itemLayered(states);
+
+            const first = view.layerItem(item, layered, states);
+            const before = resolves;
+            const second = view.layerItem(item, layered, states);
+
+            expect(first).toMatchObject({ fill: 'red', stroke: 'blue' });
+            expect(second).toBe(first);
+            expect(resolves).toBe(before);
         });
     });
 

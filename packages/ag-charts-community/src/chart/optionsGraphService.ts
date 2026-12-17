@@ -100,6 +100,9 @@ export class OptionsGraphService {
         this.releaseStatesCallback = releaseStatesCallback;
         this.optionsGen++;
         this.invalidateViews();
+        for (const ref of this.views) {
+            if (ref.deref() == null) this.views.delete(ref);
+        }
     }
 
     /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
