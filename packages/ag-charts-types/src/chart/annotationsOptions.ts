@@ -256,7 +256,7 @@ export interface AgCrossLineAnnotation extends Writeable, Visible, StrokeOptions
 
 export interface AgFibonacciAnnotation
     extends
-        AnnotationLinePoints,
+        AnnotationValueLinePoints,
         Extendable,
         Writeable,
         Visible,
@@ -278,7 +278,7 @@ export interface AgFibonacciRetracementAnnotation extends AgFibonacciAnnotation 
 export interface AgFibonacciRetracementTrendBasedAnnotation extends AgFibonacciAnnotation {
     type: 'fibonacci-retracement-trend-based';
     /** The retracement end point of the fibonacci annotation. */
-    endRetracement: AgAnnotationPoint;
+    endRetracement: AgAnnotationValuePoint;
 }
 
 // ***********************

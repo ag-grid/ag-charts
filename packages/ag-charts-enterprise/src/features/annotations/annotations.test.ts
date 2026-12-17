@@ -1219,17 +1219,6 @@ describe('Annotations', () => {
                 { type: 'arrow', start: { x: atRatio(0.05), y: { offset: 20 } }, end: { x: { ratio: 0.3 }, y: 40 } },
                 { type: 'horizontal-line', value: { ratio: 0.5 } },
                 { type: 'vertical-line', value: { ratio: 0.35, offset: 10 } },
-                {
-                    type: 'fibonacci-retracement',
-                    start: { x: { ratio: 0.45 }, y: { ratio: 0.9 } },
-                    end: { x: { ratio: 0.6 }, y: { ratio: 0.6 } },
-                },
-                {
-                    type: 'fibonacci-retracement-trend-based',
-                    start: { x: { ratio: 0.65 }, y: 20 },
-                    end: { x: { ratio: 0.75 }, y: 40 },
-                    endRetracement: { x: { ratio: 0.85 }, y: 30 },
-                },
                 { type: 'text', x: { ratio: 0.1 }, y: { ratio: 0.3 }, text: 'Text' },
                 { type: 'comment', x: { ratio: 0.25 }, y: 30, text: 'Comment' },
                 { type: 'note', x: atRatio(0.4), y: { ratio: 0.3 }, text: 'Note' },
@@ -1252,11 +1241,7 @@ describe('Annotations', () => {
             const annotations: AgAnnotation[] = [
                 { type: 'line', start: { x: { ratio: 0.2 }, y: { offset: 100 } }, end: { x: atRatio(0.8), y: 70 } },
                 { type: 'horizontal-line', value: { ratio: 0.3, offset: 10 } },
-                {
-                    type: 'fibonacci-retracement',
-                    start: { x: { ratio: 0.1 }, y: 20 },
-                    end: { x: atRatio(0.8), y: { ratio: 0.8 } },
-                },
+                { type: 'arrow', start: { x: { ratio: 0.1 }, y: 20 }, end: { x: atRatio(0.8), y: { ratio: 0.8 } } },
             ];
             await prepareChart(
                 { annotations },
@@ -1326,6 +1311,12 @@ describe('Annotations', () => {
                     start: { x: atRatio(0.2), y: 20 },
                     end: { x: atRatio(0.8), y: { offset: 40 } as never },
                 },
+                { type: 'text', x: { ratio: 1.5 }, y: 50, text: 'Beyond' },
+                {
+                    type: 'fibonacci-retracement',
+                    start: { x: atRatio(0.2), y: { ratio: 0.2 } as never },
+                    end: { x: atRatio(0.8), y: 40 },
+                },
             ]);
 
             expectWarningsCalls().toEqual([
@@ -1334,14 +1325,18 @@ describe('Annotations', () => {
                 [warning('annotations[2][type=text].x', '{"groupPercentage":0.5}', COORDINATE)],
                 [warning('annotations[3][type=parallel-channel].start.x', '{"ratio":0.2}', VALUE)],
                 [warning('annotations[4][type=date-range].end.y', '{"offset":40}', VALUE)],
+                [warning('annotations[5][type=text].x', '{"ratio":1.5}', COORDINATE)],
+                [warning('annotations[6][type=fibonacci-retracement].start.y', '{"ratio":0.2}', VALUE)],
             ]);
-            const [empty, half, grouping, channel, measurer] = chart.getState().annotations ?? [];
-            expect(chart.getState().annotations).toHaveLength(5);
+            const [empty, half, grouping, channel, measurer, beyond, fibonacci] = chart.getState().annotations ?? [];
+            expect(chart.getState().annotations).toHaveLength(7);
             expect(empty).not.toHaveProperty('x');
             expect(half).not.toHaveProperty('x');
             expect(grouping).not.toHaveProperty('x');
             expect(channel).not.toHaveProperty('start.x');
             expect(measurer).not.toHaveProperty('end.y');
+            expect(beyond).not.toHaveProperty('x');
+            expect(fibonacci).not.toHaveProperty('start.y');
         });
     });
 

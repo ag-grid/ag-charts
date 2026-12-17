@@ -7,7 +7,7 @@ import { CollidableLine } from '../scenes/collidableLineScene';
 import { FibonacciScene } from '../scenes/fibonacciScene';
 import { DivariantHandle } from '../scenes/handle';
 import type { StartEndHandle } from '../scenes/startEndScene';
-import { SNAP_TO_ANGLE, getDragStartState, invertMagnetPoint, snapToAngle, translate } from '../utils/coords';
+import { SNAP_TO_ANGLE, getDragStartState, snapToAngle, translate } from '../utils/coords';
 import { createFibonacciRangesData, getFibonacciCoords } from '../utils/fibonacci';
 import { validateDatumPoint } from '../utils/validation';
 import { convertLine, convertPoint, convertSelectionPoints, invertCoords } from '../utils/values';
@@ -159,7 +159,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
         this[activeHandle].toggleDragging(true);
         const point = snapping
             ? this.snapToAngle(datum, target, context)
-            : invertMagnetPoint(this[activeHandle].drag(target).point, context, datum[activeHandle]);
+            : invertCoords(context.magnet(this[activeHandle].drag(target).point), context);
 
         if (!point || !validateDatumPoint(context, point)) return;
 
@@ -184,7 +184,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
 
         const fixed = convertPoint(datum[fixedHandle], context);
 
-        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context, datum[activeHandle]);
+        return invertCoords(snapToAngle(coords, fixed, SNAP_TO_ANGLE), context);
     }
 
     public translatePoints({
@@ -202,13 +202,7 @@ export class FibonacciRetracementTrendBasedScene extends FibonacciScene<Fibonacc
         translation: Point;
         context: AnnotationContext;
     }) {
-        const points = translate(
-            { start, end, endRetracement },
-            translation,
-            context,
-            { overflowContinuous: 2 },
-            { start: datum.start, end: datum.end, endRetracement: datum.endRetracement }
-        );
+        const points = translate({ start, end, endRetracement }, translation, context, { overflowContinuous: 2 });
 
         datum.start.x = points.start.x;
         datum.end.x = points.end.x;

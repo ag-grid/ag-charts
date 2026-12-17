@@ -11,6 +11,7 @@ import {
     optionsDefs,
     or,
     positiveNumber,
+    ratio,
     required,
     string,
     textAlign,
@@ -45,7 +46,7 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     );
     const position = attachDescription(
         and(
-            optionsDefs<{ ratio: number; offset: number }>({ ratio: number, offset: number }),
+            optionsDefs<{ ratio: number; offset: number }>({ ratio, offset: number }),
             (v) => isObject(v) && (v.ratio != null || v.offset != null)
         ),
         'a `{ ratio, offset }` position'
@@ -69,7 +70,7 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
         axisLabel: { ...annotationCrossLineAxisLabelDef, textAlign },
         text: lineText,
     };
-    const fibonacci = { ...annotationFibonacciStylesDefs, ...startEnd, ...axes, text: lineText, reverse: boolean };
+    const fibonacci = { ...annotationFibonacciStylesDefs, ...valueStartEnd, ...axes, text: lineText, reverse: boolean };
     const measurer = { ...annotationMeasurerStylesDefs, ...valueStartEnd, ...axes, text: lineText };
     const quickMeasurerDirection = annotationQuickMeasurerStylesDefs.up;
     const callout = { ...annotationCalloutStylesDefs, ...startEnd, ...axes, text: string, padding: positiveNumber };
@@ -96,7 +97,7 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
                 text: channelText,
             },
             'fibonacci-retracement': fibonacci,
-            'fibonacci-retracement-trend-based': { ...fibonacci, endRetracement: point },
+            'fibonacci-retracement-trend-based': { ...fibonacci, endRetracement: valuePoint },
             text: { ...annotationTextStylesDef, ...textual },
             comment: { ...annotationCommentStylesDefs, ...textual },
             note: { ...annotationNoteStylesDefs, ...textual },
