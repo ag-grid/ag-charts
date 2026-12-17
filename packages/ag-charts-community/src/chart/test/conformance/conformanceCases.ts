@@ -15,6 +15,7 @@ import {
     unorderedGeometry,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
+import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
 import type {
     ConformanceExample,
     ConformanceLegendKind,
@@ -347,6 +348,7 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
     CAPABILITIES_MATCH,
     BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    C12_SIZE_SWEEP,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
