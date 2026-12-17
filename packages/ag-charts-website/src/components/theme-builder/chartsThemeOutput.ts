@@ -5,9 +5,15 @@ import {
     toThemePalette,
 } from '@ag-website-shared/components/theme-builder/palette';
 
-import type { AgChartTheme, AgChartThemeName, AgChartThemePalette, AgChartThemeParams } from 'ag-charts-community';
+import type {
+    AgChartTheme,
+    AgChartThemeName,
+    AgChartThemeOverrides,
+    AgChartThemePalette,
+    AgChartThemeParams,
+} from 'ag-charts-community';
 
-import { toPatternFills } from './chartsTheme';
+import { hasPatternFills, toPatternFills } from './chartsTheme';
 
 /**
  * The outbound half of the shadow-theme adapter (see `chartsTheme.ts`): the
@@ -90,6 +96,16 @@ const toChartThemePalette = (
         : themePalette;
 };
 
+// A pattern is unreadable at marker size. The accessible themes fill markers solid
+// in its stroke colour; any other base theme has to be told to.
+const SOLID_MARKER_FILL = { fill: { type: 'solid' } } as const;
+const SOLID_MARKER_OVERRIDES: AgChartThemeOverrides = {
+    line: { series: { marker: SOLID_MARKER_FILL } },
+    area: { series: { marker: SOLID_MARKER_FILL } },
+    scatter: { series: SOLID_MARKER_FILL },
+    'radar-line': { series: { marker: SOLID_MARKER_FILL } },
+};
+
 export const toChartTheme = ({
     baseTheme,
     params,
@@ -98,10 +114,12 @@ export const toChartTheme = ({
     patternFills,
 }: ChartsThemeSelection): AgChartTheme => {
     const themeParams = toChartThemeParams(params);
+    const hasPalette = !paletteIsEmpty(palette);
     return {
         baseTheme,
         ...(Object.keys(themeParams).length > 0 ? { params: themeParams } : {}),
-        ...(paletteIsEmpty(palette) ? {} : { palette: toChartThemePalette(palette, strokeDirection, patternFills) }),
+        ...(hasPalette ? { palette: toChartThemePalette(palette, strokeDirection, patternFills) } : {}),
+        ...(hasPalette && patternFills && !hasPatternFills(baseTheme) ? { overrides: SOLID_MARKER_OVERRIDES } : {}),
     };
 };
 
