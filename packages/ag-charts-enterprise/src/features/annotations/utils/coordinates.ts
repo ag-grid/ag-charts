@@ -421,7 +421,10 @@ function createBandOffsetFields(
     ];
 }
 
-/** The parts of a series area position, each change keeping the other part. */
+/**
+ * The parts of a series area position, each change keeping the other part. Editing a part the position lacks adds it,
+ * and drags then keep the ratio and move the offset.
+ */
 function createPositionFields(
     row: CoordinateRow,
     axis: 'x' | 'y',

@@ -126,7 +126,7 @@ describe('annotation coordinates', () => {
             expect(fields[3].toProps(9)).toEqual({ end: { y: 9 } });
         });
 
-        it('lists the percentage and pixels of an axis given as a position, filling in a missing part and bounding the percentage', () => {
+        it('lists the percentage and pixels of an axis given as a position, adds a missing part on edit and bounds the percentage', () => {
             const datum = {
                 ...lineDatum.create(),
                 start: { x: { ratio: 0.25, offset: 10 }, y: 2 },

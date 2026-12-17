@@ -1281,7 +1281,7 @@ describe('Annotations', () => {
             ]);
         });
 
-        it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part', async () => {
+        it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part and adding a missing one', async () => {
             await prepareFixedAxesChart([
                 {
                     type: 'line',
