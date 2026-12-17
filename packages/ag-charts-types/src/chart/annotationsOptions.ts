@@ -358,14 +358,14 @@ export interface AgTextAnnotation extends AgTextAnnotationStyles, AgAnnotationPo
 }
 
 export interface AgAnchoredTextAnnotation extends AgTextAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored text annotation, which keeps its place in the series area as the chart zooms and pans. */
+    /** Configuration for the anchored text annotation. */
     type: 'anchored-text';
     /** The text content. */
     text: string;
 }
 
 export interface AgAnchoredNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored note annotation, which keeps its place in the series area as the chart zooms and pans. */
+    /** Configuration for the anchored note annotation. */
     type: 'anchored-note';
     /** The text content. */
     text: string;

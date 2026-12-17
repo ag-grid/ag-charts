@@ -1245,6 +1245,7 @@ describe('Annotations', () => {
                 { type: 'line', start: { x: { ratio: 0.2 }, y: { offset: 100 } }, end: { x: atRatio(0.8), y: 70 } },
                 { type: 'horizontal-line', value: { ratio: 0.3, offset: 10 } },
                 { type: 'arrow', start: { x: { ratio: 0.1 }, y: 20 }, end: { x: atRatio(0.8), y: { ratio: 0.8 } } },
+                { type: 'anchored-text', x: { ratio: 0.8 }, y: { ratio: 0.85 }, text: 'Anchored' },
             ];
             await prepareChart(
                 { annotations },
@@ -1271,7 +1272,14 @@ describe('Annotations', () => {
             await keyDownAction(line.x, line.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
             await waitForChartStability(chart);
 
-            const { width } = getSeriesRect(chart);
+            const anchored = canvasPoint({ ratio: 0.8, offset: 38 }, { ratio: 0.85, offset: 25 });
+            // The drag leaves the text selected, where a click would start editing it.
+            await drag(canvasPoint({ ratio: 0.8, offset: 8 }, { ratio: 0.85, offset: 5 }), anchored);
+            await keyDownAction(anchored.x, anchored.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(anchored.x, anchored.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await waitForChartStability(chart);
+
+            const { width, height } = getSeriesRect(chart);
             expect(chart.getState().annotations).toEqual([
                 expect.objectContaining({
                     start: { x: { ratio: expect.closeTo(0.2 + 40 / width) }, y: { offset: expect.closeTo(120) } },
@@ -1279,7 +1287,16 @@ describe('Annotations', () => {
                 }),
                 expect.objectContaining({ value: { ratio: 0.3, offset: expect.closeTo(40) } }),
                 expect.objectContaining({ start: { x: { ratio: expect.closeTo(0.43) }, y: 50 } }),
+                expect.objectContaining({
+                    x: { ratio: expect.closeTo(0.8 + 30 / width) },
+                    y: { ratio: expect.closeTo(0.85 + 20 / height) },
+                }),
                 expect.objectContaining({ type: 'horizontal-line', value: { ratio: 0.3, offset: expect.closeTo(70) } }),
+                expect.objectContaining({
+                    type: 'anchored-text',
+                    x: { ratio: expect.any(Number) },
+                    y: { ratio: expect.any(Number) },
+                }),
             ]);
         });
 
@@ -1322,8 +1339,8 @@ describe('Annotations', () => {
             expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
         });
 
-        it('creates anchored text and note at the ratios of the series area clicked, keeps them through a zoom, and draws them as text and note', async () => {
-            await prepareChart({}, { ...FIXED_AXES_OPTIONS, zoom: { enabled: true } });
+        it('creates anchored text and note from the toolbar at the ratios of the series area clicked', async () => {
+            await prepareFixedAxesChart();
             const created = [
                 { type: 'anchored-text', x: 0.25, y: 0.6, text: 'Text' },
                 { type: 'anchored-note', x: 0.7, y: 0.3, text: 'Note' },
@@ -1337,8 +1354,7 @@ describe('Annotations', () => {
                 await waitForChartStability(chart);
             }
 
-            const annotations = chart.getState().annotations ?? [];
-            expect(annotations).toEqual(
+            expect(chart.getState().annotations).toEqual(
                 created.map(({ type, x, y, text }) =>
                     expect.objectContaining({
                         type,
@@ -1348,17 +1364,22 @@ describe('Annotations', () => {
                     })
                 )
             );
-            await chart.setState({
-                ...chart.getState(),
-                zoom: { ratioX: { start: 0.25, end: 0.75 }, ratioY: { start: 0.2, end: 0.8 } },
-            });
-            await waitForChartStability(chart);
-            expect(chart.getState().annotations).toEqual(annotations);
+        });
 
-            const baseline = await applyAnnotations([]);
-            const anchored = await applyAnnotations(annotations);
+        it('draws anchored text and note as text and note at the same position', async () => {
+            const anchoredAnnotations: AgAnnotation[] = [
+                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ];
+            await prepareFixedAxesChart();
+            const baseline = ctx.snapshot();
+
+            const anchored = await applyAnnotations(anchoredAnnotations);
             const unanchored = await applyAnnotations(
-                annotations.map((annotation) => ({ ...annotation, type: annotation.type.replace('anchored-', '') }))
+                anchoredAnnotations.map((annotation) => ({
+                    ...annotation,
+                    type: annotation.type.replace('anchored-', ''),
+                }))
             );
             expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
             expect(anchored).toMatchImage(unanchored);

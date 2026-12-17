@@ -22,6 +22,7 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         return AnnotationScene.isCheck(value, AnnotationType.Note);
     }
 
+    // Anchored notes share this scene, and its type, which `NoteScene.is` checks.
     type = AnnotationType.Note;
 
     protected override textPosition: 'top' | 'bottom' = 'bottom';

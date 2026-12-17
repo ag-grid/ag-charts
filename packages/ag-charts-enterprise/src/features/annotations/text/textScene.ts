@@ -11,6 +11,7 @@ export class TextScene extends TextualPointScene<TextTypeDatum> {
         return AnnotationScene.isCheck(value, AnnotationType.Text);
     }
 
+    // Anchored text shares this scene, and its type, which `TextScene.is` checks.
     type = AnnotationType.Text;
 
     protected override readonly textPosition = 'bottom' as const;

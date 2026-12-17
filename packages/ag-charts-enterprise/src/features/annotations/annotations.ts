@@ -398,8 +398,11 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             create: (type: AnnotationType, datum: AnnotationDatum) => {
-                const context = this.getAnnotationContext();
-                if (context && isAnchoredType(datum)) Object.assign(datum, toSeriesAreaRatios(datum, context));
+                if (isAnchoredType(datum)) {
+                    const context = this.getAnnotationContext();
+                    if (!context) return;
+                    Object.assign(datum, toSeriesAreaRatios(datum, context));
+                }
                 this.createAnnotation(type, datum);
             },
 
