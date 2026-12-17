@@ -94,7 +94,7 @@ structures like natural language, but there's flexibility on this. The intent is
 understand.
 
 Good Example:
-```
+```ts
 // GOOD! "test double clicks" is a sentence in natural language.
 test('double clicks', () => {
   // ...
@@ -109,7 +109,7 @@ it('should do stuff when double clicking', () => {
 Assertions lean towards this preference too.
 
 Good Example:
-```
+```ts
 test('example 1', () => {
   // OKAY to inline complex logic, so long as these lines are not unreasonably duplicated in many other places.
   const complicatedInitialisationPart1 = doInit();
@@ -178,6 +178,83 @@ Bad Example:
 ```ts
   // BAD! Same value, but reached by introspection rather than delivered by the API.
   expect((deproxy(chart) as any).series[0].id).toBe('BarSeries-1');
+```
+
+Inlining introspection within tests is permitted within reason. In some cases, such as for common introspection methods
+that are widely used across lots of tests, the author may want to consider using a shared accessor. The intent is to
+improvement maintainability by reducing the number of failure points.
+
+Bad Example:
+```ts
+// BAD! The `(chart as any).some.introspection.stuff` is repeated way too often
+test('example1', () => {
+  const value = (chart as any).some.introspection.stuff;
+  // ...
+})
+test('example2', () => {
+  const value = (chart as any).some.introspection.stuff;
+  // ...
+})
+test('example3', () => {
+  const value = (chart as any).some.introspection.stuff;
+  // ...
+})
+test('example4', () => {
+  const value = (chart as any).some.introspection.stuff;
+  // ...
+})
+// ... a dozen more similar tests
+```
+
+Good Example:
+```ts
+// GOOD! The `(chart as any).some.introspection.stuff` intropection is implemented by a shared function
+import { getSomeIntrospectionStuff } from './myExampleAccessor'
+
+test('example1', () => {
+  const value = getSomeIntrospectionStuff(chart);
+  // ...
+})
+test('example2', () => {
+  const value = getSomeIntrospectionStuff(chart);
+  // ...
+})
+test('example3', () => {
+  const value = getSomeIntrospectionStuff(chart);
+  // ...
+})
+test('example4', () => {
+  const value = getSomeIntrospectionStuff(chart);
+  // ...
+})
+// ... a dozen more similar tests
+```
+
+Shared accessors are not required, they should be used when it's reasonable to do so.
+
+Example:
+```ts
+import { example1Accessor, example2Accessor, example3Accessor } from './myExampleAccessor'
+
+// BAD! The usefulness of many single-use accessors is questionable, as it does not effectively address single point of failure concern.
+test('example1', () => {
+  const value = example1Accessor(chart);
+})
+test('example2', () => {
+  const value = example2Accessor(chart);
+})
+test('example3', () => {
+  const value = example3Accessor(chart);
+})
+// ... a dozen more similar tests
+
+// OKAY, a shared accessor used by only a handful of tests is argubly low-value.
+test('example4', () => {
+  const value = (chart as any).some.rare.use.case;
+})
+test('example5', () => {
+  const value = (chart as any).some.rare.use.case;
+})
 ```
 
 # Repetition
