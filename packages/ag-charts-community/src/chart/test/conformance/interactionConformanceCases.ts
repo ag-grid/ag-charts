@@ -69,16 +69,27 @@ function chartTooltip(chart: ChartOrProxy<any>) {
 /**
  * Where to point at the datum keyboard focus is on: the shared focused-datum point where both the datum's drawn shape
  * and the focus box cover it, else a point in the focus box that the shape covers (a map-line road misses the box
- * centre, and the inset focus outline of a thin sunburst wedge starts well outside its apex).
+ * centre, and the inset focus outline of a thin sunburst wedge starts well outside its apex). Points that a shape drawn
+ * over the datum also covers are avoided where possible: a treemap group's tiles sit on top of the group's own rect.
  */
 function focusedDatumPoint(chart: ChartOrProxy<any>): CanvasPoint {
     const [canvasX, canvasY] = getFocusedDatumCanvasPoint(chart);
     const active = getActiveHighlight(chart)!;
-    const shapes = datumShapesOf(chart, { seriesId: active.series.id, datumIndex: active.datumIndex });
+    const series = getSeriesAt(chart, seriesIndexOf(chart, active.series.id));
+    const drawn = series.getRenderGroups().flatMap((group) => datumShapes(group, undefined, [], true));
+    const shapes = drawn.filter((shape) => sameIndex(datumIndexOf(shape), active.datumIndex));
+    const above = drawn.slice(drawn.indexOf(shapes[0]) + 1).filter((shape) => !shapes.includes(shape));
     const box = getFocusIndicatorCanvasBBox(chart);
-    if (box.containsPoint(canvasX, canvasY)) return pointOnShapes(shapes, { canvasX, canvasY }, box);
-    return pointCoveredBy(shapes, box) ?? { canvasX, canvasY };
+    const preferred = { canvasX, canvasY };
+    const topmost = (point: CanvasPoint) => covers(shapes, point) && !covers(above, point);
+    if (box.containsPoint(canvasX, canvasY) && topmost(preferred)) return preferred;
+    const uncovered = pointWhere(topmost, box);
+    if (uncovered) return uncovered;
+    if (box.containsPoint(canvasX, canvasY)) return pointOnShapes(shapes, preferred, box);
+    return pointCoveredBy(shapes, box) ?? preferred;
 }
+
+const datumIndexOf = (shape: Shape) => (shape.datum as { datumIndex?: unknown } | undefined)?.datumIndex;
 
 type ItemRef = { seriesId?: string; datumIndex?: unknown };
 
@@ -117,6 +128,14 @@ const covers = (shapes: Shape[], point: CanvasPoint) =>
 /** Scans the box on a grid, centre outwards, for a point the shapes cover. */
 function pointCoveredBy(shapes: Shape[], box: { x: number; y: number; width: number; height: number }) {
     if (shapes.length === 0) return;
+    return pointWhere((point) => covers(shapes, point), box);
+}
+
+/** Scans the box on a grid, centre outwards, for a point that passes `test`. */
+function pointWhere(
+    test: (point: CanvasPoint) => boolean,
+    box: { x: number; y: number; width: number; height: number }
+) {
     const steps = 16;
     const offsets = Array.from({ length: steps + 1 }, (_, i) => i / steps).sort(
         (a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5)
@@ -124,7 +143,7 @@ function pointCoveredBy(shapes: Shape[], box: { x: number; y: number; width: num
     for (const fx of offsets) {
         for (const fy of offsets) {
             const point = { canvasX: box.x + fx * box.width, canvasY: box.y + fy * box.height };
-            if (covers(shapes, point)) return point;
+            if (test(point)) return point;
         }
     }
 }
