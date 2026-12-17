@@ -484,13 +484,9 @@ export abstract class RadarSeries<
         return series.styleMarkerItem(
             series.markerView,
             ctx.marker,
-            datum.datumIndex,
             datum.datum,
-            ctx.isHighlight,
             series.getDatumStylerProperties(datum.datum),
-            highlightState,
-            selectionState,
-            candidateState
+            series.itemStates(highlightState, selectionState, candidateState)
         );
     };
 
@@ -1000,22 +996,13 @@ export abstract class RadarSeries<
 
     private createMarkerView() {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['marker'],
             stylerPath: ['marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.markerStyle(highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

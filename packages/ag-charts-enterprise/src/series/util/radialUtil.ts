@@ -47,7 +47,6 @@ export interface RadialSeriesStyleResult
 interface RadialSectorSeries<D extends BaseNodeDatum> {
     readonly id: string;
     readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>;
-    readonly declarationOrder: number;
     readonly context?: { nodeData: D[] };
     readonly options: {
         readonly angleKey: string;
@@ -71,23 +70,15 @@ interface RadialSectorSeries<D extends BaseNodeDatum> {
     cachedDatumCallback<T>(id: any, fn: () => T): T | undefined;
     filterItemStylerFillParams(fill: AgColorType | undefined): InternalAgColorType | undefined;
     getDatumId(datum: D): string | number | boolean | undefined;
-    getHighlightStyle(
-        isHighlight?: boolean,
-        datumIndex?: number,
-        highlightState?: _ModuleSupport.HighlightState
-    ): AgRadialSeriesStyle;
     getHighlightState(
         datum: _ModuleSupport.HighlightNodeDatum | undefined,
         isHighlight?: boolean,
         datumIndex?: number
     ): _ModuleSupport.HighlightState;
     getStylerShadow: _ModuleSupport.Series<any, any>['getStylerShadow'];
+    createSeriesStyleView: _ModuleSupport.Series<any, any>['createSeriesStyleView'];
+    lookUpItemStates: _ModuleSupport.Series<any, any>['lookUpItemStates'];
     getStylerGlow: _ModuleSupport.Series<any, any>['getStylerGlow'];
-    getSelectionStyle(
-        datumIndex?: number,
-        selectionState?: _ModuleSupport.SelectionState,
-        candidateState?: _ModuleSupport.SelectionState
-    ): AgRadialSeriesStyle | undefined;
     getSelectionStateString(datumIndex: number | undefined): SelectionStateString | undefined;
     getCandidateStateString(datumIndex: number | undefined): SelectionStateString | undefined;
 }
@@ -139,18 +130,11 @@ function makeStylerParams(
 
 /** The style view of a radial bar or column series, which the series holds as its `styleView`. */
 export function createRadialStyleView(series: RadialSectorSeries<BaseNodeDatum>) {
-    return series.ctx.optionsGraphService.styleView<RadialSeriesStyleResult>({
-        get options() {
-            return series.options;
-        },
-        get optionsPath() {
-            return ['series', `${series.declarationOrder}`];
-        },
+    return series.createSeriesStyleView<RadialSeriesStyleResult>({
         styleKeys: RADIAL_STYLE_KEYS,
         styleDefaults: { opacity: 1 },
         stylerParams: (highlightState, selectionState, candidateState) =>
             makeStylerParams(series, highlightState, selectionState, candidateState),
-        series,
     });
 }
 
@@ -216,15 +200,15 @@ export function getItemStyle<D extends BaseNodeDatum, S extends RadialStyledSeri
     const { styleView, options } = series;
     const { itemStyler } = options;
     const datumIndex = nodeDatum?.datumIndex;
+    const states = series.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
     if (itemStyler == null || nodeDatum == null) {
-        return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        return styleView.itemStyle(states);
     }
 
-    const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-    const item = styleView.itemOverrides(
+    return styleView.styledItem(
         itemStyler,
         createDatumId(series.getDatumId(nodeDatum), isHighlight ? 'highlight' : 'node'),
-        () => makeItemStylerParams(series, nodeDatum, isHighlight, layered)
+        (layered) => makeItemStylerParams(series, nodeDatum, isHighlight, layered),
+        states
     );
-    return styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, selectionState, candidateState);
 }

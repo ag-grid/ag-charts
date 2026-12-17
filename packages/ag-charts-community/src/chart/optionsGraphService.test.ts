@@ -62,4 +62,25 @@ describe('OptionsGraphService item casts', () => {
             expect(getItemCastBase(result?.[key] as object)).toBe(filled);
         }
     );
+
+    it.each(['shadow', 'glow'] as const)(
+        'leaves a shared result of the graph as it was when it drops or restores the %s',
+        (key) => {
+            const filled = { enabled: true, blur: 8, spread: 3 };
+            const resolved = { [key]: filled, fill: 'red' };
+            const service = new OptionsGraphService({} as Logger);
+            // The graph's partial cache hands every shared read the same entry.
+            service.updateCallback(() => resolved as never);
+            const shared = { pick: false, shared: true };
+
+            const dropped = service.resolvePartial(['series', '0'], { [key]: null, fill: 'red' }, shared);
+            const cast = service.resolvePartial(['series', '0'], { [key]: { blur: 8 }, fill: 'red' }, shared);
+            const unshared = service.resolvePartial(['series', '0'], { fill: 'red' });
+
+            expect(dropped).toEqual({ fill: 'red' });
+            expect(cast?.[key]).toEqual({ blur: 8 });
+            expect(unshared).toEqual({ [key]: filled, fill: 'red' });
+            expect(resolved).toEqual({ [key]: filled, fill: 'red' });
+        }
+    );
 });

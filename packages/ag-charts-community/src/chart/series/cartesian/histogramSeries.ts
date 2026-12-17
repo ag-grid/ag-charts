@@ -990,36 +990,27 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         const { styleView } = this;
         const { itemStyler } = this.options;
         const bin = datumIndex == null ? undefined : this.calculatedBins[datumIndex];
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState);
         if (itemStyler == null || bin == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, undefined, undefined);
+            return styleView.itemStyle(states);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, undefined, undefined);
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(bin, isHighlight, layered)
+            (layered) => this.makeItemStylerParams(bin, isHighlight, layered),
+            states
         );
-        return styleView.styleItem(item, layered, datumIndex, isHighlight, highlightState, undefined, undefined);
     }
 
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<
-            RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }
-        >({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }>({
             styleKeys: HISTOGRAM_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState) => series.makeStylerParams(highlightState),
-            series,
         });
     }
 
