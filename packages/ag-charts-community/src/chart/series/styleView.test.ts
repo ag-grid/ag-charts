@@ -12,8 +12,6 @@ const NO_CALLBACKS: StyleViewCallbacks = {
     cachedCallWithContext: () => undefined,
     callWithContext: () => undefined,
     cachedDatumCallback: () => undefined,
-    getHighlightStyle: () => undefined,
-    getSelectionStyle: () => undefined,
 };
 
 function makeView(highlightedItem: PlainObject, flat = false) {
