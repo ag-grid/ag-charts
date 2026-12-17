@@ -35,7 +35,8 @@ import type { AgNumericValue, CssColor } from 'ag-charts-types';
 import { RadiusCategoryAxis } from '../../axes/radius-category/radiusCategoryAxis';
 import { readDatum } from '../../utils/datum';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
-import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
+import { createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 import { prepareRadialBarSeriesAnimationFunctions, resetRadialBarSelectionsFn } from './radialBarUtil';
 
 const {
@@ -55,7 +56,6 @@ const {
     createDatumId,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -101,6 +101,8 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     }
 
     private readonly groupScale = new CategoryScale<string>();
+
+    readonly styleView = createRadialStyleView(this);
 
     private contextNodeData?: RadialBarSeriesNodeDataContext;
 
@@ -420,9 +422,6 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const fillBBox = this.getShapeFillBBox();
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
-        // No itemStyler: style is a pure function of (highlightState, selectionState); cache by state.
-        const styleCache =
-            hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
         const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
@@ -436,32 +435,14 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                     const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                     const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
 
-                    if (styleCache == null) {
-                        nodeDatum.style = getItemStyle(
-                            this,
-                            nodeDatum,
-                            isHighlight,
-                            highlightState,
-                            selectionState,
-                            candidateState
-                        );
-                    } else {
-                        const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}`;
-                        let cached = styleCache.get(stateKey);
-                        if (cached === undefined) {
-                            // Concrete nodeDatum required: getStyle treats `undefined` as "ignore styler".
-                            cached = getItemStyle(
-                                this,
-                                nodeDatum,
-                                isHighlight,
-                                highlightState,
-                                selectionState,
-                                candidateState
-                            );
-                            styleCache.set(stateKey, cached);
-                        }
-                        nodeDatum.style = cached;
-                    }
+                    nodeDatum.style = getItemStyle(
+                        this,
+                        nodeDatum,
+                        isHighlight,
+                        highlightState,
+                        selectionState,
+                        candidateState
+                    );
                 }
 
                 const style = nodeDatum.style ?? contextNodeData.styles[highlightState];
@@ -558,8 +539,8 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelFormatterParams());
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     getLabelObstacles() {

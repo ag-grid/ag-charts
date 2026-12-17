@@ -21,6 +21,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
@@ -42,8 +43,9 @@ import {
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { type Sector } from 'ag-charts-core';
+import { type Sector, type Shape } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -363,6 +365,45 @@ describe('RadialColumnSeries', () => {
         };
         chart = await createEnterpriseChart(options);
         await compare();
+    });
+
+    describe('item styler stroke', () => {
+        const styledItems = async (type: 'radial-column' | 'radial-bar', stroked: object) => {
+            chart = await createEnterpriseChart({
+                data: EXAMPLE_OPTIONS.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        angleKey: 'quarter',
+                        radiusKey: 'Mountain air',
+                        lineDash: 'dash',
+                        itemStyler: ({ datum }: { datum: { quarter: string } }) =>
+                            datum.quarter === `Q2'22` ? stroked : {},
+                    },
+                ],
+            } as AgChartOptions);
+            return getSeriesSelectionNodes<Shape>(chart, 'itemSelection');
+        };
+
+        it.each(['radial-column', 'radial-bar'] as const)(
+            '%s: a stroke-only item styler gets the themed strokeWidth',
+            async (type) => {
+                const [plain, stroked] = await styledItems(type, { stroke: 'red' });
+                expect(plain.strokeWidth).toBe(0);
+                expect(stroked.strokeWidth).toBe(1);
+                expect(stroked.lineDash).toEqual([3, 2]);
+            }
+        );
+
+        it.each(['radial-column', 'radial-bar'] as const)(
+            '%s: an item styler strokeWidth rescales a named lineDash',
+            async (type) => {
+                const [, widened] = await styledItems(type, { stroke: 'red', strokeWidth: 4 });
+                expect(widened.strokeWidth).toBe(4);
+                expect(widened.lineDash).toEqual([12, 8]);
+            }
+        );
     });
 
     describe('cornerRadius', () => {
@@ -1798,3 +1839,5 @@ describe('RadialColumnSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['radial-column'], AgCharts);

@@ -105,6 +105,7 @@ const {
     updateLabelNode,
     createCandidateStyleResolver,
     expandPlacementLabelBoxExtent,
+    placementLabelHasBox,
     placedLabelTextOffset,
     pickPlacementStyle,
     fixNumericExtent,
@@ -553,6 +554,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             labelFit: resolveLabelFit(label, !label.collision.alwaysShow),
             labelStyled: label.itemStyler != null,
             labelPadding: expandPlacementLabelBoxExtent(label),
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelPlacements: {
                 low: coarsePlacements.map((coarse) => enginePlacement(coarse, 'low')),
@@ -1323,7 +1325,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             return HIDDEN_MARKER_STYLE;
         }
         const markerView = series.markerViews[itemType];
-        const layered = markerView.layered(highlightState, selectionState, candidateState);
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
         const marker = series.itemMarkers[itemType];
         const result = series.cachedCallWithContext(marker.itemStyler!, {
             seriesId: series.id,
@@ -1338,11 +1341,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             datum: datum.datum,
         });
         const item = markerView.itemResult(result);
-        const style =
-            item?.dependents == null
-                ? layered
-                : markerView.layer(highlightState, selectionState, candidateState, item.dependents);
-        return markerView.withItem(item, style);
+        return markerView.layerItem(item, layered, states);
     };
 
     // No itemStyler: style is a pure function of (highlightState, selectionState, itemType).
@@ -1548,7 +1547,11 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
     override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
         // Placements are supplied per datum, so a series-level list would never be consulted.
-        return resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        return label.itemStyler == null && placementLabelHasBox(label)
+            ? defaults
+            : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override updatePlacedLabelData(labelData: PlacedLabel<RangeAreaLabelDatum>[]) {
@@ -1724,22 +1727,13 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
     private createMarkerView(itemType: AgRangeAreaSeriesItemType) {
         const series = this;
-        return this.ctx.optionsGraphService.markerStyleView({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType, 'marker'];
-            },
-            get styleOptions() {
-                return series.options.item[itemType].marker as PlainObject;
-            },
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
             stylerPath: ['item', itemType, 'marker'],
             baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
                 series.itemMarkerStyle(itemType, highlightState, dependents),
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

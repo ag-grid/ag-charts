@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgCartesianChartOptions,
     AgChartOptions,
@@ -13,17 +14,21 @@ import {
     clickAction,
     compareImageSnapshot,
     deproxy,
+    describeSeriesConformance,
     expectPixelIdenticalAcrossUpdate,
     expectWarningMessages,
     expectWarningsCalls,
+    getSeriesAggregationInternals,
+    getSeriesSelectionNodes,
     hoverAction,
     resetMockConsole,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Transformable } from 'ag-charts-core';
+import { type Shape, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { createEnterpriseChart, itemNodes } from '../../test/utils';
 import { ukRoadData } from '../map-test/ukRoadData';
 import ukRoadTopology from '../map-test/ukRoadTopology.json';
@@ -112,6 +117,60 @@ describe('MapLineSeries', () => {
 
             const strokes = new Set(itemNodes(chart).map((node) => node.stroke));
             expect(strokes).toEqual(new Set(['red']));
+        });
+    });
+
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-line', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
+        });
+        const [optioned] = itemNodes(chart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart.destroy();
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-line', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = itemNodes(chart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+    });
+
+    describe('selection', () => {
+        const WIDEST = ukRoadData.reduce(
+            (widest, road, index) => (road.dailyVehicles > ukRoadData[widest].dailyVehicles ? index : widest),
+            0
+        );
+
+        const selectedWidth = async (series: object) => {
+            chart = await createEnterpriseChart({
+                ...SIMPLIFIED_EXAMPLE,
+                series: [{ type: 'map-line', idKey: 'name', selection: { enabled: true }, ...series }],
+            });
+            const target = getSeriesAggregationInternals(chart);
+            chart.setSelection([{ seriesId: target.id, itemId: target.data!.getItemIdFromIndex(WIDEST) }]);
+            await waitForChartStability(chart);
+            return getSeriesSelectionNodes<Shape & { datum: { datumIndex: number } }>(chart, 'datumSelection').find(
+                (node) => node.datum.datumIndex === WIDEST
+            )?.strokeWidth;
+        };
+
+        it('a selected sizeKey line keeps its data strokeWidth', async () => {
+            expect(await selectedWidth({ sizeKey: 'dailyVehicles' })).toBe(3);
+        });
+
+        it('a selectedItem strokeWidth beats the sizeKey strokeWidth', async () => {
+            expect(
+                await selectedWidth({
+                    sizeKey: 'dailyVehicles',
+                    selection: { enabled: true, selectedItem: { strokeWidth: 5 } },
+                })
+            ).toBe(5);
+        });
+
+        it('a selected line without a sizeKey gets the themed strokeWidth', async () => {
+            expect(await selectedWidth({})).toBe(2);
         });
     });
 
@@ -690,3 +749,5 @@ describe('MapLineSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-line'], AgCharts);

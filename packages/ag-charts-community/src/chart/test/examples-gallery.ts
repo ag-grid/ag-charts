@@ -192,8 +192,11 @@ export const COMMUNITY_AND_ENTERPRISE_EXAMPLES = {
         enterprise: true,
     },
     XY_HISTOGRAM_WITH_MEAN_EXAMPLE: {
-        options: examples.HISTOGRAM_WITH_SPECIFIED_BINS_EXAMPLE,
-        assertions: cartesianChartAssertions({ axisTypes: { x: 'number', y: 'number' }, seriesTypes: ['histogram'] }),
+        options: examples.XY_HISTOGRAM_WITH_MEAN_EXAMPLE,
+        assertions: cartesianChartAssertions({
+            axisTypes: { x: 'number', y: 'number' },
+            seriesTypes: ['histogram', 'scatter'],
+        }),
         enterprise: true,
     },
     GROUPED_CATEGORY_AXIS_EXAMPLE: {

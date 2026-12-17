@@ -18,6 +18,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     doubleClickAction,
     dragAction,
     expectSceneSamplesMatch,
@@ -38,6 +39,7 @@ import { BBox, Group, Rect, Text, Transformable } from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     getNetworkContentBBox,
     getNetworkLayout,
@@ -1937,6 +1939,43 @@ describe('OrganizationSeries', () => {
             await waitForChartStability(chart);
 
             expect(restyled).toHaveBeenCalledTimes(visibleCardCount());
+        });
+    });
+
+    describe('node part item stylers', () => {
+        function textNode(itemId: string, text: string): Text {
+            const walk = (node: Node): Text | undefined => {
+                if (node instanceof Text && node.text === text) return node;
+                if (!(node instanceof Group)) return;
+                for (const child of node.children()) {
+                    const found = walk(child);
+                    if (found) return found;
+                }
+            };
+            const found = walk(findCardNode(itemId));
+            expect(found).toBeDefined();
+            return found!;
+        }
+
+        it('draws a label itemStyler colour and an expander itemStyler style', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLE_ORG_CHART,
+                series: [
+                    {
+                        ...SIMPLE_ORG_CHART.series[0],
+                        node: {
+                            title: { key: 'name' },
+                            subtitle: { key: 'job' },
+                            labels: [{ key: 'location', itemStyler: () => ({ color: 'red' }) }],
+                        },
+                        expander: { lineDash: 'dash', itemStyler: () => ({ fill: 'lime', strokeWidth: 4 }) },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const expander = new Caster(findTaggedNode('cfo', OrganizationNodeTag.Expander)).cast(Rect).value;
+            expect(textNode('dev', 'New York').fill).toBe('red');
+            expect([expander.fill, expander.strokeWidth, expander.lineDash]).toEqual(['lime', 4, [12, 8]]);
         });
     });
 
@@ -4148,3 +4187,5 @@ describe('OrganizationSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.organization, AgCharts);

@@ -8,6 +8,7 @@ import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
     AgBarSeriesStylerParams,
+    AgBarSeriesTooltipRendererParams,
     AgCartesianChartOptions,
     AgChartInstance,
     AgChartOptions,
@@ -39,6 +40,8 @@ import {
     withUndocumentedChartOptions,
     withUndocumentedOptions,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
     DATA_INVALID_DOMAIN_LOG_AXIS,
@@ -3004,6 +3007,34 @@ describe('BarSeries', () => {
                 });
             });
         });
+        test('the tooltip of a hovered bar has the styler style of no highlight state', async () => {
+            const fills: Record<string, string> = {
+                none: 'red',
+                'highlighted-item': 'blue',
+                'unhighlighted-item': 'green',
+                'highlighted-series': 'yellow',
+                'unhighlighted-series': 'grey',
+            };
+            const renderer = vi.fn((_params: AgBarSeriesTooltipRendererParams<D>) => ({}));
+            chart = await createChart({
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        styler: ({ highlightState }) => ({ fill: fills[highlightState ?? 'none'] }),
+                        tooltip: { renderer },
+                    },
+                    { type: 'bar', xKey: 'month', yKey: 'expenses' },
+                ],
+            });
+
+            await hoverAction(133, 333)(chart);
+
+            expect(renderer.mock.lastCall?.[0].fill).toBe('red');
+        });
     });
 
     describe('segmentation', () => {
@@ -5747,3 +5778,5 @@ describe('BarSeries stacked stroke wider than the visible segment', () => {
         await compareImageSnapshot(chart, ctx);
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.bar, AgCharts);

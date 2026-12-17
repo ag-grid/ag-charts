@@ -8,19 +8,8 @@ const { NODE_UPDATE_STATE_TO_PHASE_MAPPING, createDatumId } = _ModuleSupport;
 /** The style keys a funnel or pyramid stage reads from its series; its fill and stroke cycle per stage. */
 const STAGE_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
-/** `style` with the stage's cycled fill and stroke where no state style or item styler set them. */
-function withStageColours<T extends { fill?: unknown; stroke?: unknown }>(
-    style: T,
-    fills: ReadonlyArray<T['fill']>,
-    strokes: ReadonlyArray<T['stroke']>,
-    index: number
-): T {
-    return {
-        ...style,
-        fill: style.fill ?? cycledValue(fills, index),
-        stroke: style.stroke ?? cycledValue(strokes, index),
-    };
-}
+/** A stage's cycled fill and stroke, which sit under its state styles and item styler result. */
+type StageColours = { fill: unknown; stroke: unknown };
 
 /** The style of a funnel or pyramid stage, whose options share one shape. */
 export type StageStyle = Required<Normalised<AgFunnelSeriesStyle, never, FillStrokeMorph & NormalisedLineDash>> & {
@@ -30,18 +19,13 @@ export type StageStyle = Required<Normalised<AgFunnelSeriesStyle, never, FillStr
 /** The style of each funnel or pyramid stage: its state layers and item styler result over its cycled colours. */
 export class StageStyleView {
     private readonly view;
+    // One per series, as `layer` and `merge` copy a datum style rather than keep it.
+    private readonly stageColours: StageColours = { fill: undefined, stroke: undefined };
 
     constructor(private readonly series: _ModuleSupport.Series<any, any, any>) {
-        this.view = series.ctx.optionsGraphService.styleView<StageStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        this.view = series.createSeriesStyleView<StageStyle>({
             styleKeys: STAGE_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 
@@ -57,24 +41,18 @@ export class StageStyleView {
         const highlightState = series.getHighlightState(activeHighlight, isHighlight, datumIndex);
         const selectionState = series.getDataSelectionState(datumIndex);
         const candidateState = series.getDataCandidacyState(datumIndex);
-        const layered = view.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
-        if (itemStyler == null || datumIndex == null) {
-            return withStageColours(view.finish(layered), fills, strokes, datumIndex ?? 0);
-        }
-
-        const item = view.itemOverrides(itemStyler, createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), () =>
-            params(highlightState, withStageColours(layered, fills, strokes, datumIndex), datumIndex)
+        const stageColours = this.stageColours;
+        stageColours.fill = cycledValue(fills, datumIndex ?? 0);
+        stageColours.stroke = cycledValue(strokes, datumIndex ?? 0);
+        const states = series.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) return view.itemStyle(states, stageColours);
+        return view.styledItem(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            (layered) => params(highlightState, layered, datumIndex),
+            states,
+            stageColours
         );
-        const styled = view.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
-        );
-        return withStageColours(styled, fills, strokes, datumIndex);
     }
 }
 

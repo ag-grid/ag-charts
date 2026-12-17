@@ -12,6 +12,7 @@ import { _ModuleSupport } from 'ag-charts-community';
 import {
     BBox,
     type BoxBounds,
+    CANDIDATE_LINE_LAYOUT,
     type CallbackParamRules,
     ChartAxisDirection,
     ColorScale,
@@ -76,6 +77,7 @@ const {
     findQuadtreeMatch,
     expandLabelBoxExtent,
     getLabelStyles,
+    labelHasBox,
     updateLabelNode,
 } = _ModuleSupport;
 
@@ -941,9 +943,16 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         } else {
             fill = 'transparent';
         }
-        // The data fill sits under a selection or highlight fill. The copy is the cell's own, so overrides write into it.
-        let layered = styleView.layered(highlightState, selectionState, candidateState);
-        let style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
+        // A scratch datum style; the layered style is the cell's own copy, so overrides write into it.
+        const datumStyle = this.cellDatumStyle;
+        datumStyle.fill = fill;
+        let style = styleView.layer(
+            highlightState,
+            selectionState,
+            candidateState,
+            undefined,
+            datumStyle
+        ) as Required<NormalisedHeatmapSeriesStyle>;
 
         if (itemStyler != null && datumIndex != null) {
             const stateStyle = style;
@@ -952,8 +961,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 this.makeItemStylerParams(datum, datumIndex, isHighlight, stateStyle, itemStyleContext)
             );
             if (item?.dependents != null) {
-                layered = styleView.layer(highlightState, selectionState, candidateState, item.dependents);
-                style = { ...layered, fill: layered.fill ?? fill } as Required<NormalisedHeatmapSeriesStyle>;
+                style = styleView.layer(
+                    highlightState,
+                    selectionState,
+                    candidateState,
+                    item.dependents,
+                    datumStyle
+                ) as Required<NormalisedHeatmapSeriesStyle>;
             }
             if (item != null) return applyOverrides(style, item.overrides);
         }
@@ -961,20 +975,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         return style;
     }
 
+    private readonly cellDatumStyle: { fill: string } = { fill: 'transparent' };
     private readonly styleView = this.createStyleView();
 
     private createStyleView() {
-        const series = this;
-        return this.ctx.optionsGraphService.styleView<HeatmapCellStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<HeatmapCellStyle>({
             styleKeys: HEATMAP_STYLE_KEYS,
             styleDefaults: { fillOpacity: 1, opacity: 1 },
-            series,
         });
     }
 
@@ -1241,6 +1248,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         const avoid = resolveLabelAvoidance({ ...label.collision, alwaysShow });
         const threshold = label.collision?.threshold ?? 0;
         const boxPadding = expandLabelBoxExtent(label);
+        const boxed = labelHasBox(label);
         const data: HeatmapPlacedLabelDatum[] = [];
         for (const labelDatum of this.contextNodeData?.labelData ?? []) {
             const { text, anchorX, anchorY, xSpan, ySpan } = labelDatum;
@@ -1257,12 +1265,13 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 label.textAlign,
                 label.verticalAlign,
                 glyph,
-                boxPadding
+                boxPadding,
+                boxed
             );
             data.push({
                 point: { x: 0, y: 0, size: 0 },
                 label: { text, width: candidate.box.width, height: candidate.box.height },
-                fit: autoSizedLabelFit(text, label, boxPadding),
+                fit: autoSizedLabelFit(text, label, boxPadding, boxed),
                 anchor: undefined,
                 placement: undefined,
                 neverDrop: alwaysShow,
@@ -1271,6 +1280,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 positionedCandidates: [candidate],
                 ownBox: region,
                 entityIndex: labelDatum.datumIndex,
+                lineLayout: CANDIDATE_LINE_LAYOUT,
                 target: labelDatum,
             });
         }
@@ -1302,6 +1312,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 verticalAlign,
                 measureLabelText(target.text, style),
                 expandLabelBoxExtent(style),
+                labelHasBox(style),
                 style,
                 !style.enabled
             );
@@ -1337,6 +1348,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
         verticalAlign: VerticalAlign,
         glyph: { width: number; height: number },
         boxPadding: Required<PaddingOptions>,
+        boxed: boolean,
         font?: FontOptions,
         hidden?: boolean
     ): HeatmapLabelCandidate {
@@ -1365,6 +1377,7 @@ export class HeatmapSeries extends _ModuleSupport.CartesianSeries<HeatmapSeriesT
                 },
                 anchor,
                 padding: boxPadding,
+                boxed,
                 font,
             },
         };

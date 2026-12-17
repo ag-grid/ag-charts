@@ -1926,24 +1926,17 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         }
 
         const { styleView } = this;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+            return styleView.itemStyle(states);
         }
 
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-        const itemId = createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node');
-        const item = styleView.itemOverrides(itemStyler, itemId, () =>
-            this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered),
+            states
         );
     }
 
@@ -1951,18 +1944,11 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
     private createStyleView() {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`];
-            },
+        return this.createSeriesStyleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
             styleKeys: BAR_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
-            series,
         });
     }
 

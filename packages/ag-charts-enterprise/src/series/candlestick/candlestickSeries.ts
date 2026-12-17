@@ -37,6 +37,18 @@ interface CandlestickSeriesTypes extends OhlcSeriesBaseTypes {
 }
 
 export class CandlestickSeries extends OhlcSeriesBase<CandlestickSeriesTypes> {
+    protected readonly itemStyleKeys = [
+        'fill',
+        'fillOpacity',
+        'stroke',
+        'strokeWidth',
+        'strokeOpacity',
+        'lineDash',
+        'lineDashOffset',
+        'cornerRadius',
+        'wick',
+    ] as const;
+
     static override readonly className = 'CandleStickSeries';
     static readonly type = 'candlestick' as const;
 

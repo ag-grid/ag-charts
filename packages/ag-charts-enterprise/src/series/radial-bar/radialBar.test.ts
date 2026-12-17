@@ -21,6 +21,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectProgresses,
@@ -38,6 +39,7 @@ import {
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -1159,3 +1161,5 @@ describe('RadialBarSeries', () => {
         );
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['radial-bar'], AgCharts);

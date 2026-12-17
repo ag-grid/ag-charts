@@ -1912,6 +1912,8 @@ jobs:
             deployments: write
             # pr-report-comment installs @ag-grid/dev-prompts from GitHub Packages.
             packages: read
+            # The staging deploy reaches the build server through Session Manager as gh-staging-deployer.
+            id-token: write
         needs:
             [
                 detect-changes,
@@ -2001,17 +2003,27 @@ jobs:
                       ${{ steps.snapshot-notify.outputs.updated != 'true' && 'snapshot-status' || '' }}
                       ${{ needs.detect-changes.outputs.run_full_ci != 'true' && 'snapshot-review' || '' }}
 
+            # The report job installs no workspace dependencies, so jrm is not in node_modules here, and
+            # the runner's preinstalled Yarn is Classic (1.22), which refuses this Yarn 4 project. Provide
+            # Node and Corepack, then fetch jrm with `yarn dlx`, as ag-grid's report job does.
+            - name: Setup Node.js
+              if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
+              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Enable corepack
+              if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
+              run: corepack enable
+
             - name: Merge JUnit Report XMLs
               if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
               continue-on-error: true
               run: |
-                  # junit-report-merger (jrm) is a root devDependency, so it's already
-                  # in node_modules/.bin — no separate global install needed under
-                  # Yarn 4 (which removed `yarn global add` entirely).
                   reports=$(find test-results/ -name \*.xml -type f -exec basename \{\} \; | sort | uniq)
                   mkdir -p reports/
                   echo "$reports" | (while read name ; do
-                    yarn exec jrm reports/${name} "test-results/**/${name}"
+                    yarn dlx -p junit-report-merger jrm reports/${name} "test-results/**/${name}"
                   done)
 
             - name: Test Report
@@ -2137,10 +2149,19 @@ jobs:
                   echo "sha=${sha}" >> $GITHUB_OUTPUT
                   echo "Commit currently on staging: ${sha:-<unknown>}"
 
+            - name: AWS credentials for the staging deploy
+              if: github.event_name == 'push' && github.ref == 'refs/heads/latest' && needs.website_build.outputs.build == 'success' && steps.lastJobStatus.outputs.workflowStatus != 'failure'
+              uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+              with:
+                  role-to-assume: arn:aws:iam::116606402151:role/gh-staging-deployer
+                  aws-region: eu-west-1
+
             - name: Deploy to Staging
               id: deploy_to_staging
               if: github.event_name == 'push' && github.ref == 'refs/heads/latest' && needs.website_build.outputs.build == 'success' && steps.lastJobStatus.outputs.workflowStatus != 'failure'
               env:
+                  STAGING_INSTANCE_ID: i-082d1545ccbd99068
+                  STAGING_BUNDLE_BUCKET: ag-grid-staging-deploys-116606402151
                   SSH_PRIVATE_KEY: |
                       ${{ secrets.STAGING_SSH_KEY }}
                   SSH_HOST: ${{ secrets.STAGING_HOST }}

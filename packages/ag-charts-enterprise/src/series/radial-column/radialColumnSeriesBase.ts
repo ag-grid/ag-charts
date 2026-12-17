@@ -31,7 +31,8 @@ import type { NormalisedLineDash } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import { AngleCategoryAxis } from '../../axes/angle-category/angleCategoryAxis';
-import { type RadialSeriesStyleResult, getItemStyle, getStyle } from '../util/radialUtil';
+import { createRadialStyleView, getItemStyle, getStyle } from '../util/radialUtil';
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 
 const {
     DEFAULT_POLAR_DIRECTION_KEYS,
@@ -51,7 +52,6 @@ const {
     SeriesNodePickMode,
     motion,
     updateLabelNode,
-    expandLabelBoxExtent,
     getItemStyles,
 } = _ModuleSupport;
 
@@ -104,6 +104,8 @@ export abstract class RadialColumnSeriesBase<
     }
 
     private readonly groupScale = new CategoryScale<string>();
+
+    readonly styleView = createRadialStyleView(this);
 
     public contextNodeData?: RadialColumnSeriesNodeDataContext;
 
@@ -475,9 +477,6 @@ export abstract class RadialColumnSeriesBase<
         const fillBBox = this.getShapeFillBBox();
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
-        // No itemStyler: style is a pure function of (highlightState, selectionState); cache by state.
-        const styleCache =
-            hasItemStylers && this.options.itemStyler == null ? new Map<string, RadialSeriesStyleResult>() : undefined;
         const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
@@ -489,32 +488,14 @@ export abstract class RadialColumnSeriesBase<
                 const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
                 const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
                 if (hasItemStylers) {
-                    if (styleCache == null) {
-                        nodeDatum.style = getItemStyle(
-                            this,
-                            nodeDatum,
-                            isHighlight,
-                            highlightState,
-                            selectionState,
-                            candidateState
-                        );
-                    } else {
-                        const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}`;
-                        let cached = styleCache.get(stateKey);
-                        if (cached === undefined) {
-                            // Concrete nodeDatum required: getStyle treats `undefined` as "ignore styler".
-                            cached = getItemStyle(
-                                this,
-                                nodeDatum,
-                                isHighlight,
-                                highlightState,
-                                selectionState,
-                                candidateState
-                            );
-                            styleCache.set(stateKey, cached);
-                        }
-                        nodeDatum.style = cached;
-                    }
+                    nodeDatum.style = getItemStyle(
+                        this,
+                        nodeDatum,
+                        isHighlight,
+                        highlightState,
+                        selectionState,
+                        candidateState
+                    );
                 }
                 const bringToFront = !_ModuleSupport.isUnselected(selectionState);
                 node.zIndex = bringToFront ? 1 : 0;
@@ -599,8 +580,8 @@ export abstract class RadialColumnSeriesBase<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const style = { font: label, boxPadding: expandLabelBoxExtent(label) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelFormatterParams());
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
