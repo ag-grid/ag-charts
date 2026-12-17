@@ -68,6 +68,8 @@ export function getToolbarIconSize(buttonSize: number, defaultButtonSize: number
 
 type ButtonValueHasPopupRule = { readonly [K in Extract<ButtonValue, string>]: BaseAttributeTypeMap['aria-haspopup'] };
 const ARIA_HASPOPUP = {
+    'anchored-note': 'false',
+    'anchored-text': 'false',
     'disjoint-channel': 'false',
     'fibonacci-menu': 'menu',
     'fibonacci-retracement': 'false',

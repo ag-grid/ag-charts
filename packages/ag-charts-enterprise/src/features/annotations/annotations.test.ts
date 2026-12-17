@@ -47,6 +47,7 @@ import {
     getAnnotationYAxisDomain,
     giveChartLayout,
     hasAnnotationAxisButton,
+    pressAnnotationToolbarCreate,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { AxisLabelScene } from './scenes/axisLabelScene';
@@ -1160,7 +1161,8 @@ describe('Annotations', () => {
             );
 
         const VALUE = 'a number or bigint, a string or a date or an object';
-        const COORDINATE = `${VALUE} or a \`{ ratio, offset }\` position`;
+        const POSITION = 'a `{ ratio, offset }` position';
+        const COORDINATE = `${VALUE} or ${POSITION}`;
         const warning = (option: string, input: string, expecting: string) =>
             `AG Charts - Option \`${option}\` cannot be set to \`${input}\`; expecting ${expecting}, ignoring.`;
 
@@ -1320,7 +1322,49 @@ describe('Annotations', () => {
             expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
         });
 
-        it('warns about and drops a coordinate that is neither a value nor a position, or a position where only values go', async () => {
+        it('creates anchored text and note at the ratios of the series area clicked, keeps them through a zoom, and draws them as text and note', async () => {
+            await prepareChart({}, { ...FIXED_AXES_OPTIONS, zoom: { enabled: true } });
+            const created = [
+                { type: 'anchored-text', x: 0.25, y: 0.6, text: 'Text' },
+                { type: 'anchored-note', x: 0.7, y: 0.3, text: 'Note' },
+            ] as const;
+            for (const { type, x, y, text } of created) {
+                pressAnnotationToolbarCreate(chart, type);
+                await clickAt(canvasPoint(x, y));
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                textArea.innerText = text;
+                textArea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                await waitForChartStability(chart);
+            }
+
+            const annotations = chart.getState().annotations ?? [];
+            expect(annotations).toEqual(
+                created.map(({ type, x, y, text }) =>
+                    expect.objectContaining({
+                        type,
+                        text,
+                        x: { ratio: expect.closeTo(x, 2) },
+                        y: { ratio: expect.closeTo(y, 2) },
+                    })
+                )
+            );
+            await chart.setState({
+                ...chart.getState(),
+                zoom: { ratioX: { start: 0.25, end: 0.75 }, ratioY: { start: 0.2, end: 0.8 } },
+            });
+            await waitForChartStability(chart);
+            expect(chart.getState().annotations).toEqual(annotations);
+
+            const baseline = await applyAnnotations([]);
+            const anchored = await applyAnnotations(annotations);
+            const unanchored = await applyAnnotations(
+                annotations.map((annotation) => ({ ...annotation, type: annotation.type.replace('anchored-', '') }))
+            );
+            expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
+            expect(anchored).toMatchImage(unanchored);
+        });
+
+        it('warns about and drops a coordinate that is neither a value nor a position, or of the wrong kind for its annotation', async () => {
             await prepareFixedAxesChart([
                 { type: 'text', x: {} as never, y: 50, text: 'Empty' },
                 { type: 'text', x: { ratio: 'half' } as never, y: 50, text: 'Half' },
@@ -1342,6 +1386,7 @@ describe('Annotations', () => {
                     start: { x: atRatio(0.2), y: { ratio: 0.2 } as never },
                     end: { x: atRatio(0.8), y: 40 },
                 },
+                { type: 'anchored-text', x: 50 as never, y: { ratio: 0.5 }, text: 'Value' },
             ]);
 
             expectWarningsCalls().toEqual([
@@ -1352,9 +1397,11 @@ describe('Annotations', () => {
                 [warning('annotations[4][type=date-range].end.y', '{"offset":40}', VALUE)],
                 [warning('annotations[5][type=text].x', '{"ratio":1.5}', COORDINATE)],
                 [warning('annotations[6][type=fibonacci-retracement].start.y', '{"ratio":0.2}', VALUE)],
+                [warning('annotations[7][type=anchored-text].x', '50', POSITION)],
             ]);
-            const [empty, half, grouping, channel, measurer, beyond, fibonacci] = chart.getState().annotations ?? [];
-            expect(chart.getState().annotations).toHaveLength(7);
+            const [empty, half, grouping, channel, measurer, beyond, fibonacci, anchored] =
+                chart.getState().annotations ?? [];
+            expect(chart.getState().annotations).toHaveLength(8);
             expect(empty).not.toHaveProperty('x');
             expect(half).not.toHaveProperty('x');
             expect(grouping).not.toHaveProperty('x');
@@ -1362,6 +1409,7 @@ describe('Annotations', () => {
             expect(measurer).not.toHaveProperty('end.y');
             expect(beyond).not.toHaveProperty('x');
             expect(fibonacci).not.toHaveProperty('start.y');
+            expect(anchored).not.toHaveProperty('x');
         });
     });
 

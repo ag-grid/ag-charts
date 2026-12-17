@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_CS_CZ: Record<string, string> = {
     toolbarAnnotationsSettings: 'Nastavení',
     toolbarAnnotationsShapeAnnotations: 'Šipky',
     toolbarAnnotationsText: 'Text',
+    toolbarAnnotationsAnchoredText: 'Ukotvený text',
+    toolbarAnnotationsAnchoredNote: 'Ukotvená poznámka',
     toolbarAnnotationsTextAnnotations: 'Textové poznámky',
     toolbarAnnotationsTextColor: 'Barva textu',
     toolbarAnnotationsTextSize: 'Velikost textu',
