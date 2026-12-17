@@ -25,18 +25,8 @@ interface IWidget<TElement extends HTMLElement> {
 
 export type BeforeWidget<T extends IWidget<HTMLElement>> = T & { domIndex: number };
 
-/**
- * Writes the inline style `property`, or removes it when `value` is `undefined`, unless `style` already holds that
- * value. Comparing with the element, not a copy of the last write, keeps it right whoever wrote last; reading the
- * inline style does not force a layout.
- */
-function setInlineStyleIfChanged(style: CSSStyleDeclaration, property: string, value: string | undefined) {
-    if (style.getPropertyValue(property) === (value ?? '')) return;
-    if (value == null) {
-        style.removeProperty(property);
-    } else {
-        style.setProperty(property, value);
-    }
+function removeInlineStyle(style: CSSStyleDeclaration, property: string) {
+    if (style.getPropertyValue(property) !== '') style.removeProperty(property);
 }
 
 enum WidgetLifetime {
@@ -111,6 +101,17 @@ export abstract class Widget<
     protected htmlListener?: WidgetListenerHTML;
     protected internalListener?: WidgetListenerInternal;
     private canvasOrigin?: CanvasOrigin;
+    // How the browser serialised a written style value that does not read back as written (e.g. a number with reduced
+    // precision), keyed by property. It maps a value to its serialisation, so it stays right whoever writes the style.
+    private serialisedStyles?: Map<string, { value: string; serialised: string }>;
+    // Likewise for `setRotation()`, keyed by its numbers so that an unchanged rotation formats no strings.
+    private serialisedRotation?: {
+        angle: number;
+        originX: number;
+        originY: number;
+        transform: string;
+        transformOrigin: string;
+    };
     private lifetime = WidgetLifetime.LIVE;
     public destroyListener?: () => void; // Temporary fix for RTI-2977
 
@@ -118,7 +119,23 @@ export abstract class Widget<
 
     /** Writes the inline style `property`, or removes it when `value` is `undefined`, unless it already has that value. */
     protected setStyleIfChanged(property: string, value: string | undefined) {
-        setInlineStyleIfChanged(this.elem.style, property, value);
+        const { style } = this.elem;
+        if (value == null) {
+            removeInlineStyle(style, property);
+            return;
+        }
+        // Comparing with the element, not a copy of the last write, keeps this right whoever wrote last; reading the
+        // inline style does not force a layout.
+        const current = style.getPropertyValue(property);
+        if (current === value) return;
+        const known = this.serialisedStyles?.get(property);
+        if (known?.value === value && known.serialised === current) return;
+        style.setProperty(property, value);
+        const serialised = style.getPropertyValue(property);
+        if (serialised !== value) {
+            this.serialisedStyles ??= new Map();
+            this.serialisedStyles.set(property, { value, serialised });
+        }
     }
 
     protected setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
@@ -330,12 +347,29 @@ export abstract class Widget<
     setRotation(angle: number | undefined, originX = 0, originY = 0) {
         const { style } = this.elemContainer ?? this.elem;
         if (angle == null) {
-            setInlineStyleIfChanged(style, 'transform', undefined);
-            setInlineStyleIfChanged(style, 'transform-origin', undefined);
-        } else {
-            setInlineStyleIfChanged(style, 'transform', `rotate(${angle}rad)`);
-            setInlineStyleIfChanged(style, 'transform-origin', `${originX}px ${originY}px`);
+            removeInlineStyle(style, 'transform');
+            removeInlineStyle(style, 'transform-origin');
+            return;
         }
+        const known = this.serialisedRotation;
+        if (
+            known?.angle === angle &&
+            known.originX === originX &&
+            known.originY === originY &&
+            style.transform === known.transform &&
+            style.transformOrigin === known.transformOrigin
+        ) {
+            return;
+        }
+        style.setProperty('transform', `rotate(${angle}rad)`);
+        style.setProperty('transform-origin', `${originX}px ${originY}px`);
+        this.serialisedRotation = {
+            angle,
+            originX,
+            originY,
+            transform: style.transform,
+            transformOrigin: style.transformOrigin,
+        };
     }
 
     /** Sets the CSS `border-radius` in CSS pixels, or removes it when `undefined`. */
