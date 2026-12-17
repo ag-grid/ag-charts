@@ -86,7 +86,7 @@ function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>
         const past = edgesCrossed(box, size);
         if (past === '') continue;
         const match = known.find(
-            (entry) => entry.owner === box.owner && entry.past === past && (entry.axis ?? box.axis) === box.axis
+            (entry) => entry.owner === box.owner && entry.past === past && entry.axis === box.axis
         );
         if (match == null) {
             unexpected.push(describeBox(box, past));

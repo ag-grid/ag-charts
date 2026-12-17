@@ -2,18 +2,16 @@ import { type BBox, Group, type Node, Text, Transformable } from 'ag-charts-core
 
 import { type ChartOrProxy, deproxy } from './utils';
 
-/**
- * What drew a text: a series, an axis title, axis tick labels, other axis text, a legend, a caption (title, subtitle,
- * footnote), or anything else.
- */
-export type SceneTextOwner = 'series' | 'axis title' | 'axis labels' | 'axis' | 'legend' | 'caption' | 'other';
+/** What drew a text: a series, an axis title, axis tick labels, other axis text, a legend, a caption, or anything else. */
+export type SceneTextOwner =
+    'series' | 'axis title' | 'axis labels' | 'axis' | 'legend' | 'title' | 'subtitle' | 'footnote' | 'other';
 
 /** A text node as drawn: its text, its box in canvas pixels cut to the clip rects around it, and what drew it. */
 export interface SceneTextBox {
     text: string;
     bbox: BBox;
     owner: SceneTextOwner;
-    /** For an axis title, the id of its axis. */
+    /** For an axis title or axis tick labels, its axis position (`bottom`, `left`, …), else the axis id. */
     axis?: string;
 }
 
@@ -36,10 +34,18 @@ function groupClipRect(group: Group): BBox | undefined {
 }
 
 function sceneRoot(chartOrProxy: ChartOrProxy<any>) {
-    const { seriesRoot } = deproxy(chartOrProxy);
+    const chart = deproxy(chartOrProxy);
+    const { seriesRoot, title, subtitle, footnote } = chart;
     const root = seriesRoot.parentNode;
     if (root == null) throw new Error('The chart has no scene root.');
-    return { root, seriesRoot };
+    const captions = new Map<Node, SceneTextOwner>([
+        [title.node, 'title'],
+        [subtitle.node, 'subtitle'],
+        [footnote.node, 'footnote'],
+    ]);
+    const axes = chart.axes as unknown as Iterable<{ id: string; position?: string; axisGroup: Node }>;
+    const axisGroups = new Map<Node, string>(Array.from(axes, (axis) => [axis.axisGroup, axis.position ?? axis.id]));
+    return { root, seriesRoot, captions, axisGroups };
 }
 
 /** Any node's children, whatever its class, so that a count does not depend on the walk's idea of a container. */
@@ -59,12 +65,13 @@ export function countSceneTexts(chartOrProxy: ChartOrProxy<any>): number {
     return countTexts(sceneRoot(chartOrProxy).root);
 }
 
-/** Axis groups are named `<axis id>-Axis-heading` for the title and `<axis id>-Axis-tick-labels` for the labels. */
-function axisPartOf(group: Node, ownership: TextOwnership): TextOwnership {
-    if (ownership.owner !== 'axis' || group.name == null) return ownership;
-    const heading = /^(.*)-Axis-heading$/.exec(group.name);
-    if (heading) return { owner: 'axis title', axis: heading[1] };
-    if (group.name.endsWith('-Axis-tick-labels')) return { owner: 'axis labels' };
+/** Within an axis's group, the title group's name ends `-Axis-heading` and the tick labels' `-Axis-tick-labels`. */
+function axisPartOf(group: Node, ownership: TextOwnership, axisGroups: Map<Node, string>): TextOwnership {
+    if (ownership.owner !== 'axis') return ownership;
+    const axis = axisGroups.get(group);
+    if (axis != null) return { owner: 'axis', axis };
+    if (group.name?.endsWith('-Axis-heading')) return { owner: 'axis title', axis: ownership.axis };
+    if (group.name?.endsWith('-Axis-tick-labels')) return { owner: 'axis labels', axis: ownership.axis };
     return ownership;
 }
 
@@ -72,7 +79,6 @@ function ownerOf(layer: Node, seriesRoot: Node): SceneTextOwner {
     if (layer === seriesRoot) return 'series';
     if (layer.name?.startsWith('Axes')) return 'axis';
     if (layer.name === 'legend') return 'legend';
-    if (layer.name === 'titles') return 'caption';
     return 'other';
 }
 
@@ -91,7 +97,7 @@ function childClipOf(group: Group, clip: BBox | undefined): { clip: BBox | undef
  * it.
  */
 export function walkSceneText(chartOrProxy: ChartOrProxy<any>): SceneTextWalk {
-    const { root, seriesRoot } = sceneRoot(chartOrProxy);
+    const { root, seriesRoot, captions, axisGroups } = sceneRoot(chartOrProxy);
     const result: SceneTextWalk = { boxes: [], skipped: { hidden: 0, transparent: 0, empty: 0, clipped: 0 } };
 
     const walk = (node: Node, clip: BBox | undefined, ownership: TextOwnership | undefined) => {
@@ -100,7 +106,8 @@ export function walkSceneText(chartOrProxy: ChartOrProxy<any>): SceneTextWalk {
         } else if ((node instanceof Group || node instanceof Text) && node.opacity <= 0) {
             result.skipped.transparent += countTexts(node);
         } else if (node instanceof Text) {
-            visitText(node, clip, ownership ?? { owner: 'other' });
+            const caption = captions.get(node);
+            visitText(node, clip, caption == null ? (ownership ?? { owner: 'other' }) : { owner: caption });
         } else if (node instanceof Group) {
             const children = childClipOf(node, clip);
             if (children == null) {
@@ -109,7 +116,7 @@ export function walkSceneText(chartOrProxy: ChartOrProxy<any>): SceneTextWalk {
             }
             for (const child of node.children()) {
                 const childOwnership = node === root ? { owner: ownerOf(child, seriesRoot) } : ownership;
-                walk(child, children.clip, childOwnership && axisPartOf(child, childOwnership));
+                walk(child, children.clip, childOwnership && axisPartOf(child, childOwnership, axisGroups));
             }
         }
     };
