@@ -1,6 +1,11 @@
 import type { JsonLdObject } from '@ag-website-shared/utils/structuredData';
 
-import { buildDocsPageStructuredData, getDocsPageUrl, getExampleSourceCodeProperties } from './docsStructuredData';
+import {
+    buildDocsPageStructuredData,
+    getDocsBreadcrumbItems,
+    getDocsPageUrl,
+    getExampleSourceCodeProperties,
+} from './docsStructuredData';
 
 const CANONICAL_URL_BASE = 'https://www.ag-grid.com/charts';
 
@@ -124,6 +129,39 @@ describe('buildDocsPageStructuredData', () => {
             `${CANONICAL_URL_BASE}/`,
             `${CANONICAL_URL_BASE}/javascript/quick-start/`,
         ]);
+    });
+});
+
+describe('getDocsBreadcrumbItems', () => {
+    test('builds the visible trail on the site base URL', () => {
+        expect(
+            getDocsBreadcrumbItems({
+                siteUrl: '/charts/',
+                framework: 'react',
+                pageName: 'heatmap-series',
+                title: 'Heatmap',
+            })
+        ).toEqual([
+            { name: 'AG Charts', url: '/charts/' },
+            { name: 'React Charts', url: '/charts/react/' },
+            { name: 'Heatmap', url: '/charts/react/heatmap-series/' },
+        ]);
+    });
+
+    test('lists the same pages as the BreadcrumbList', () => {
+        const page = { framework: 'vue', pageName: 'events', title: 'Events' } as const;
+        const nodes = buildDocsPageStructuredData({
+            ...page,
+            canonicalUrlBase: CANONICAL_URL_BASE,
+            description: 'A page.',
+        });
+
+        expect(getDocsBreadcrumbItems({ ...page, siteUrl: CANONICAL_URL_BASE })).toEqual(
+            (findNode(nodes, 'BreadcrumbList').itemListElement as JsonLdObject[]).map(({ name, item }) => ({
+                name,
+                url: item,
+            }))
+        );
     });
 });
 

@@ -2,10 +2,8 @@ import type { Framework, MenuItem } from '@ag-grid-types';
 import { Icon } from '@ag-website-shared/components/icon/Icon';
 import { MarkdownActions } from '@ag-website-shared/components/markdown-actions/MarkdownActions';
 import { FrameworkSelectorInsideDocs } from '@components/framework-selector-inside-doc/FrameworkSelectorInsideDocs';
-import { isFrameworkLandingHub } from '@constants';
 import { getFrameworkDisplayText } from '@utils/framework';
 import { useSyncFrameworkStoreState } from '@utils/hooks/useSyncFrameworkStoreState';
-import { urlWithBaseUrl } from '@utils/urlWithBaseUrl';
 import { urlWithPrefix } from '@utils/urlWithPrefix';
 import type { FunctionComponent } from 'react';
 
@@ -38,7 +36,6 @@ export const Header: FunctionComponent<Props> = ({
     useSyncFrameworkStoreState(framework);
 
     const frameworkName = framework == null ? undefined : `${getFrameworkDisplayText(framework)} Charts`;
-    const hasLandingHub = framework != null && isFrameworkLandingHub(framework);
     const hasEyebrow = !suppressFrameworkHeader && framework != null;
 
     return (
@@ -50,17 +47,7 @@ export const Header: FunctionComponent<Props> = ({
                     must stay outside it, or it would read as part of the heading. `data-page-title` is
                     how the Algolia indexer finds the page title within the heading. */}
                 <h1 className={styles.docsPageTitle}>
-                    {hasEyebrow && (
-                        <span className={styles.headerFramework}>
-                            {hasLandingHub ? (
-                                <a className={styles.headerFrameworkLink} href={urlWithBaseUrl(`/${framework}/`)}>
-                                    {frameworkName}
-                                </a>
-                            ) : (
-                                frameworkName
-                            )}
-                        </span>
-                    )}
+                    {hasEyebrow && <span className={styles.headerFramework}>{frameworkName}</span>}
                     <span className={styles.titleText} data-page-title>
                         {title}
                     </span>
