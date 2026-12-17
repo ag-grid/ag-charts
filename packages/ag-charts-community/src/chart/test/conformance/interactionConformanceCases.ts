@@ -539,6 +539,12 @@ function seriesPaints(chart: ChartOrProxy<any>, seriesId: string) {
     return paints;
 }
 
+/** What an item legend entry's own datum draws, or the whole series for a series legend entry. */
+function legendItemPaints(chart: ChartOrProxy<any>, { seriesId, itemId }: { seriesId?: string; itemId?: unknown }) {
+    if (typeof itemId !== 'number') return seriesPaints(chart, seriesId!);
+    return new Set(datumShapesOf(chart, { seriesId, datumIndex: itemId }).flatMap(paintsOf));
+}
+
 // Scoped to the chart, as a chart another test leaves behind keeps its own legend buttons in the page.
 function legendButtons(chart: ChartOrProxy<any>) {
     const proxies = deproxy(chart).ctx.domManager.getParent('canvas-proxy');
@@ -565,10 +571,10 @@ function keyboardActive(chart: AgChartInstance<any>): ItemRef | undefined {
     return item?.type === 'series-node' ? { seriesId: item.seriesId, datumIndex: item.itemId } : undefined;
 }
 
-/** Series types whose legend swatches are known not to match what the series draws, by finding id. */
-const SWATCH_MISMATCH_FINDINGS: Record<string, string> = {
+/** Legend items whose swatches are known not to match what their datum draws, by series type and finding id. */
+const SWATCH_MISMATCH_FINDINGS: Partial<Record<string, { finding: string; labels: string[] }>> = {
     // F-14: cone-funnel draws its stages as one band fewer, so the last stage's swatch colour is drawn nowhere.
-    'cone-funnel': 'F-14',
+    'cone-funnel': { finding: 'F-14', labels: ['Paid'] },
 };
 
 // Keyboard focus enters on the first datum, and ArrowRight takes it to the datum of this data row.
@@ -603,19 +609,21 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
         const items = legendItems(chart);
         expect(items.length).toBeGreaterThan(0);
 
-        const undrawn: string[] = [];
+        const undrawn: Array<{ label: string; paints: string[] }> = [];
         for (const item of items) {
             const swatch = swatchPaints(item.node);
             expect(swatch.size, `${item.label} swatch`).toBeGreaterThan(0);
-            const paints = seriesPaints(chart, item.seriesId!);
-            for (const paint of swatch) if (!paints.has(paint)) undrawn.push(`${item.label}: ${paint}`);
+            const paints = legendItemPaints(chart, item);
+            const missing = [...swatch].filter((paint) => !paints.has(paint));
+            if (missing.length > 0) undrawn.push({ label: item.label, paints: missing });
         }
-        // A finding is exempt only while it reproduces, so fixing it fails here until its entry is removed.
-        const finding = SWATCH_MISMATCH_FINDINGS[fixture.seriesType];
+        // A finding is exempt only for its own items and only while it reproduces, so fixing it fails here until its
+        // entry is removed.
+        const known = SWATCH_MISMATCH_FINDINGS[fixture.seriesType];
         expect(
-            undrawn.length > 0 ? (finding ?? undrawn) : undefined,
-            'swatch colours the series draws nowhere'
-        ).toEqual(finding);
+            undrawn.map(({ label }) => label),
+            `swatch colours their item does not draw: ${JSON.stringify(undrawn)}, known: ${JSON.stringify(known ?? null)}`
+        ).toEqual(known?.labels ?? []);
         const toggles = fixture.capabilities.legend !== 'static';
         expect(getLegendItemCursors(chart)).toEqual(items.map(() => (toggles ? 'pointer' : 'default')));
         if (!toggles) return;
