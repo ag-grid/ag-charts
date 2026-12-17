@@ -1893,7 +1893,7 @@ export function spyOnAnimationFrames() {
 
 // Guards against a vacuously-identical comparison: a chart that failed to render leaves the
 // snapshot canvas uniform, and two uniform snapshots always match.
-export function expectNonBlank(image: ImageData): void {
+export function expectNonBlank(image: { data: Uint8ClampedArray<ArrayBufferLike> }): void {
     const [r, g, b, a] = image.data;
     let uniform = true;
     for (let i = 4; uniform && i < image.data.length; i += 4) {
