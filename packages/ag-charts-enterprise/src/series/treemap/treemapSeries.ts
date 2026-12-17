@@ -560,7 +560,8 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         }
         const selectionState = isLeaf ? this.getDataSelectionState(nodeDatum.datumIndex) : undefined;
         const datumStyle = this.datumStyle(nodeDatum, isLeaf);
-        const layered = view.layer(viewState, selectionState, undefined, undefined, datumStyle);
+        const states = this.itemStates(viewState, selectionState, undefined);
+        const layered = view.itemLayered(states, datumStyle);
         if (itemStyler == null) return layered;
 
         const item = view.itemOverrides(
@@ -577,7 +578,7 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
                 );
             }
         );
-        return view.layerItem(item, layered, viewState, selectionState, undefined, datumStyle);
+        return view.layerItem(item, layered, states, datumStyle);
     }
 
     /** A node's fill and stroke: its colour scale fill, else its part's own colours, else its part's palette colours. */
@@ -621,17 +622,14 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         highlightStyle: (state: HierarchyHighlightState) => HighlightStyle | undefined
     ) {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<PartStyle, HierarchyHighlightState>({
+        return this.createSeriesStyleView<PartStyle, HierarchyHighlightState>({
             get options() {
                 return series.options[part];
             },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, part];
-            },
+            path: [part],
             styleKeys: PART_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
             highlightStyle,
-            series,
         });
     }
 

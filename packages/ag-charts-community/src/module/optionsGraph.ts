@@ -100,6 +100,8 @@ export interface OptionsGraphAccessorResolvePartialOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;
+    /** The caller only reads the result, so a cached one is returned without a copy. */
+    shared?: boolean;
     /** Asks whether an option at one of `keys` derives its value from a given option, setting `derives` if so. */
     derivation?: PartialDerivation;
 }
@@ -1722,7 +1724,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         this.cachedPartials.invalidateIfStale(this.resolved);
 
         const cacheKey = this.cachedPartials.keyFor(path, partialOptions, resolveOptions);
-        const cached = cacheKey == null ? undefined : this.cachedPartials.read(cacheKey);
+        const cached =
+            cacheKey == null ? undefined : this.cachedPartials.read(cacheKey, resolveOptions?.shared === true);
         const derivation = resolveOptions?.derivation;
         if (cached) {
             if (derivation != null && cached.derives) derivation.derives = true;
