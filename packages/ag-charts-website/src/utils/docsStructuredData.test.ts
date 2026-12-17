@@ -5,6 +5,7 @@ import {
     getDocsBreadcrumbItems,
     getDocsPageUrl,
     getExampleSourceCodeProperties,
+    getVisibleDocsBreadcrumbItems,
 } from './docsStructuredData';
 
 const CANONICAL_URL_BASE = 'https://www.ag-grid.com/charts';
@@ -162,6 +163,29 @@ describe('getDocsBreadcrumbItems', () => {
                 url: item,
             }))
         );
+    });
+});
+
+describe('getVisibleDocsBreadcrumbItems', () => {
+    test('matches the BreadcrumbList trail for a framework with a landing hub', () => {
+        const page = { siteUrl: '/charts/', framework: 'react', pageName: 'heatmap-series', title: 'Heatmap' } as const;
+
+        expect(getVisibleDocsBreadcrumbItems(page)).toEqual(getDocsBreadcrumbItems(page));
+    });
+
+    test('shows the framework step as plain text for a framework without a landing hub, including on quick start', () => {
+        expect(
+            getVisibleDocsBreadcrumbItems({
+                siteUrl: '/charts/',
+                framework: 'javascript',
+                pageName: 'quick-start',
+                title: 'Quick Start',
+            })
+        ).toEqual([
+            { name: 'AG Charts', url: '/charts/' },
+            { name: 'JavaScript Charts' },
+            { name: 'Quick Start', url: '/charts/javascript/quick-start/' },
+        ]);
     });
 });
 

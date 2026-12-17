@@ -36,18 +36,22 @@ export const Header: FunctionComponent<Props> = ({
     useSyncFrameworkStoreState(framework);
 
     const frameworkName = framework == null ? undefined : `${getFrameworkDisplayText(framework)} Charts`;
-    const hasEyebrow = !suppressFrameworkHeader && framework != null;
+    const showFrameworkName = !suppressFrameworkHeader && framework != null;
 
     return (
         <header className={styles.docsPageHeader}>
             {/* `#top` is the side navigation's scroll target, so it sits on the container rather than
                 the h1: the h1 is `display: contents` and so has no box to scroll to. */}
-            <div id="top" className={hasEyebrow ? styles.pageTitleContainer : styles.pageTitleContainerNoEyebrow}>
-                {/* The framework name must stay inside the h1 to count towards it for SEO; the version
-                    must stay outside it, or it would read as part of the heading. `data-page-title` is
-                    how the Algolia indexer finds the page title within the heading. */}
+            <div
+                id="top"
+                className={version == null ? styles.pageTitleContainer : styles.pageTitleContainerWithVersion}
+            >
+                {/* The framework name must stay inside the h1 to count towards it for SEO, but is hidden on
+                    screen, where the breadcrumb above the header already shows it. The version must stay
+                    outside the h1, or it would read as part of the heading. `data-page-title` is how the
+                    Algolia indexer finds the page title within the heading. */}
                 <h1 className={styles.docsPageTitle}>
-                    {hasEyebrow && <span className={styles.headerFramework}>{frameworkName}</span>}
+                    {showFrameworkName && <span className={styles.headerFramework}>{frameworkName}</span>}
                     <span className={styles.titleText} data-page-title>
                         {title}
                     </span>

@@ -86,10 +86,9 @@ describe('Header', () => {
             expect(html).not.toContain('frameworkSelector');
         });
 
-        it('lays the title row out without the framework name column', () => {
-            expect(renderHeader(frameworkless)).toContain('pageTitleContainerNoEyebrow');
-            expect(renderHeader({ suppressFrameworkHeader: true })).toContain('pageTitleContainerNoEyebrow');
-            expect(renderHeader()).not.toContain('pageTitleContainerNoEyebrow');
+        it('adds a row for the version above the title only when there is a version', () => {
+            expect(renderHeader({ ...frameworkless, version: '14.1.0' })).toContain('pageTitleContainerWithVersion');
+            expect(renderHeader(frameworkless)).not.toContain('pageTitleContainerWithVersion');
         });
     });
 });

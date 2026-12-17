@@ -29,53 +29,53 @@
     letter-spacing: -1.2px;
 }
 
-// Above the docs-search breakpoint the controls span both rows, so they sit level with the eyebrow
-// instead of pushing the title down.
+// Narrow screens stack the controls above the title; from the docs-search breakpoint up they
+// sit to its right.
 .pageTitleContainer {
     display: grid;
     width: 100%;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 1fr;
     grid-template-areas:
-        'meta version'
-        'actions actions'
-        'title title';
+        'actions'
+        'title';
     row-gap: $spacing-size-3;
     column-gap: $spacing-size-3;
 
     @media screen and (min-width: $breakpoint-docs-search-medium) {
-        grid-template-columns: auto 1fr auto;
-        grid-template-areas:
-            'meta version actions'
-            'title title actions';
+        grid-template-columns: 1fr auto;
+        grid-template-areas: 'title actions';
     }
 }
 
-// Without the eyebrow the version leads the row, rather than sitting after an empty column and its gap.
-.pageTitleContainerNoEyebrow {
+// A page that shows the version in its header (the docs pages show it in the breadcrumb) puts it
+// above the title. Above the docs-search breakpoint the controls span both rows, so they sit level
+// with the version instead of pushing the title down.
+.pageTitleContainerWithVersion {
     @extend .pageTitleContainer;
 
-    grid-template-columns: 1fr;
     grid-template-areas:
         'version'
         'actions'
         'title';
 
     @media screen and (min-width: $breakpoint-docs-search-medium) {
-        grid-template-columns: 1fr auto;
         grid-template-areas:
             'version actions'
             'title actions';
     }
 }
 
-// Framework name, inside the h1, so it opts back out of the heading type it inherits.
+// Framework name, inside the h1 for SEO but hidden on screen, as the breadcrumb shows it.
 .headerFramework {
-    grid-area: meta;
-    align-self: baseline;
-    font-size: var(--text-fs-base);
-    font-weight: var(--text-semibold);
-    line-height: var(--text-lh-body-base);
-    color: var(--color-text-brand-primary);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 
 // Outside the h1, so it does not read as part of the heading.
