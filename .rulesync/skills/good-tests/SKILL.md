@@ -87,6 +87,48 @@ Note that the DRY principle is still applicable in tests, such as for utility fu
 do not have tests, so the correctness of a test must be verified manually by the reader. Therefore, it should be trivial
 for humans to immediately see if the test is correct with very minimal cognitive effort.
 
+# Wording
+
+Both `it` and `test` variants are permitted. There's a slight preference towards wording the code in a way that
+structures like natural language, but there's flexibility on this. The intent is to make it quick to skim and easy to
+understand.
+
+Good Example:
+```
+// GOOD! "test double clicks" is a sentence in natural language.
+test('double clicks', () => {
+  // ...
+});
+
+// GOOD! "it should do stuff when double clicking" is also a natural language sentence.
+it('should do stuff when double clicking', () => {
+  // ...
+});
+```
+
+Assertions lean towards this preference too.
+
+Good Example:
+```
+test('example 1', () => {
+  // OKAY to inline complex logic, so long as these lines are not unreasonably duplicated in many other places.
+  const complicatedInitialisationPart1 = doInit();
+  const part2 = moreInit(complicatedInitialisationPart1);
+  const part3 = evenMoreInit(complicatedInitialisationPart1, part3);
+  const currentState = part3.getState();
+
+  // GOOD! The assertion is structured like a natural language "expect current state to equal five", so
+  // it's very easy to read.
+  expect(currentState).toEqual(5);
+})
+
+test('example 2', () => {
+  doSomething();
+  // OKAY! It's not a natural language sentence, but inlining `retrieveSomething()` can help speed up skimming.
+  expect(retrieveSomething()).toMatchObject({ version: '10' })
+})
+```
+
 # Black Box Testing
 
 Avoid white-box testing (reflection / introspection). AG Charts internals generally do not have formal invariants and
@@ -125,7 +167,7 @@ values or undocumented APIs are also permitted, but discouraged when an alternat
 
 Acceptable Example:
 ```ts
-test('should generate default ID', async () => {
+it('should generate default ID', async () => {
   chart = await createChart(); // init 1 bar series with a click listener mock in variable `clickMock`.
   await clickSomething();
   expect(clickMock).toHaveBeenCalledWith(expect.objectContaining({ seriesId: 'BarSeries-1' }));
@@ -368,7 +410,7 @@ Good Example:
 // The `repeat` utility will call a function N times in a loop
 import { repeat } from 'util.ts';
 
-test('name of test', () => {
+it('should do something 7 times', () => {
   // GOOD! It's immediately obvious to human readers that doTheThing() is run seven times.
   repeat(7, () => doTheThing());
   expect(actual).toBe(expected);
@@ -377,7 +419,7 @@ test('name of test', () => {
 
 Acceptable Example:
 ```ts
-test('name of test', () => {
+it('should do something 2 times', () => {
   // OKAY! It's very obvious to the human readers that doTheThing() is run twice.
   // GOOD for a small number of repetitions.
   doTheThing();
@@ -388,7 +430,7 @@ test('name of test', () => {
 
 Bad Example:
 ```ts
-test('name of test', () => {
+it('should do something many times', () => {
   // BAD! Far too repetitive, and it's not immediately obvious to human readers that doTheThing() is run ten times.
   doTheThing();
   doTheThing();
