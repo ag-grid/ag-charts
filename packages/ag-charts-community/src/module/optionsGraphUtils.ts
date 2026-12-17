@@ -116,13 +116,8 @@ export function isRatio(value: unknown): value is number {
 export function hasPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {
-        // Since this is called so often on large multi series charts, inline the check for `isKey`
-        const isPartKey =
-            typeof part === 'string' &&
-            result != null &&
-            (typeof result === 'object' || Array.isArray(result)) &&
-            part in result;
-        if (!isPartKey) return false;
+        // Own keys of plain objects/arrays only, so a path can't escape the options tree into host/runtime values.
+        if (!isObjectLike(result) || !Object.hasOwn(result, part)) return false;
         result = result[part as any];
     }
     return true;
@@ -132,8 +127,8 @@ export function hasPathSafe(object: PlainObject, path: string[]) {
 export function hasTemplatePathSafe(object: PlainObject, path: string[]) {
     let result: unknown = object;
     for (const part of path) {
-        if (result == null || typeof result !== 'object') return false;
-        if (!(part in result)) {
+        if (!isObjectLike(result)) return false;
+        if (!Object.hasOwn(result, part)) {
             if (Array.isArray(result) || !isListIndex(part)) return false;
             continue;
         }
@@ -145,13 +140,7 @@ export function hasTemplatePathSafe(object: PlainObject, path: string[]) {
 export function getPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {
-        // Since this is called so often on large multi series charts, inline the check for `isKey`
-        const isPartKey =
-            typeof part === 'string' &&
-            result != null &&
-            (typeof result === 'object' || Array.isArray(result)) &&
-            part in result;
-        if (!isPartKey) return;
+        if (!isObjectLike(result) || !Object.hasOwn(result, part)) return;
         result = result[part as any];
     }
     return result as unknown;

@@ -869,25 +869,17 @@ export abstract class OhlcSeriesBase<
         );
         const selectionState = this.getDataSelectionState(datumIndex);
         const candidateState = this.getDataCandidacyState(datumIndex);
-        const layered = styleView.itemLayered(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.finish(layered);
+            return styleView.itemStyle(states);
         }
 
         const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
-        const item = styleView.itemOverrides(
+        return styleView.styledItem(
             itemStyler,
             createDatumId(createDatumId(xValue), isHighlight ? 'highlight' : 'node'),
-            () => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered)
-        );
-        return styleView.styleItem(
-            item,
-            layered,
-            datumIndex,
-            isHighlight,
-            highlightState,
-            selectionState,
-            candidateState
+            (layered) => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered),
+            states
         );
     }
 
@@ -898,21 +890,12 @@ export abstract class OhlcSeriesBase<
 
     private createItemStyleView(itemType: 'up' | 'down') {
         const series = this;
-        return this.ctx.optionsGraphService.styleView<OhlcBaseStyle>({
-            get options() {
-                return series.options;
-            },
-            get optionsPath() {
-                return ['series', `${series.declarationOrder}`, 'item', itemType];
-            },
-            get styleOptions() {
-                return series.options.item[itemType];
-            },
+        return this.createSeriesStyleView<OhlcBaseStyle>({
+            path: ['item', itemType],
             get styleKeys() {
                 return series.itemStyleKeys;
             },
             styleDefaults: { opacity: 1 },
-            series,
         });
     }
 
