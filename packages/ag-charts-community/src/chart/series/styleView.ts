@@ -282,8 +282,10 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     // Equal `dependents` share one object, with their layered styles by state.
     private sharedDependents: PlainObject[] = [];
     private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
+    // The layered style of each item result that resolves with the state styles, by state.
+    private returnedLayers = new WeakMap<ItemOverrides, Array<TStyle | null | undefined>>();
     // The options that each state's styles derive by themselves, by state; kept until the options change, as the
-    // options graph they resolve through may since have cleared.
+    // options graph they resolve through may since have cleared. One that holds a series styler result goes with it.
     private stateDerived: Array<PlainObject | null | undefined> = new Array(ITEM_SLOT_COUNT);
     private sources: { readonly keys: ReadonlySet<string> | undefined } | undefined;
     private options: StyleViewOptions | undefined;
@@ -328,6 +330,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
             this.optionsGeneration = graph.optionsGeneration;
         }
         if (this.generation === graph.viewGeneration && !optionsChanged) return;
+        // A graph with a series styler is never cleared, so what derives from its result resolves again.
+        if (source.options.styler != null) this.stateDerived = new Array(ITEM_SLOT_COUNT);
         this.layers = new Array(ITEM_SLOT_COUNT);
         this.styles = new Array(ITEM_SLOT_COUNT);
         this.stateStyles = new Array(STYLE_STATE_COUNT);
@@ -338,6 +342,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         this.plainKeySets = { next: new Map() };
         this.sharedDependents = [];
         this.dependentLayers = new WeakMap();
+        this.returnedLayers = new WeakMap();
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
@@ -662,18 +667,44 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     ): TStyle {
         if (item == null) return layered;
         this.sync();
-        const { returned } = item;
-        const resolved = returned == null ? undefined : this.resolveLayers(states, returned, datumStyle);
-        if (returned != null && resolved != null) {
-            const overrides: PlainObject = {};
-            for (const key of Object.keys(returned)) {
-                overrides[key] = resolved[key];
-            }
-            const derived = this.derivedStyle(resolved, states);
-            return this.merge(overrides, this.stateStyle(states), datumStyle, derived, this.ownStyle(states));
-        }
+        const style =
+            datumStyle == null ? this.returnedLayer(item, states) : this.layerReturned(item, states, datumStyle);
+        if (style != null) return style;
         if (item.dependents == null) return this.withItem(item, layered);
         return this.withItem(item, this.layerShared(states, item.dependents, datumStyle));
+    }
+
+    /** {@link layerReturned} without a datum style, once per item result and state. */
+    private returnedLayer(item: ItemOverrides, states: ItemStates<TState>): TStyle | undefined {
+        if (item.returned == null) return;
+        let byState = this.returnedLayers.get(item);
+        if (byState == null) {
+            byState = new Array(ITEM_SLOT_COUNT);
+            this.returnedLayers.set(item, byState);
+        }
+        let style = byState[states.slot];
+        if (style === undefined) {
+            style = this.layerReturned(item, states) ?? null;
+            byState[states.slot] = style;
+        }
+        return style ?? undefined;
+    }
+
+    /** An item's result as returned, resolved with the state styles; none where it needs no resolve with them. */
+    private layerReturned(
+        item: ItemOverrides,
+        states: ItemStates<TState>,
+        datumStyle?: PlainObject
+    ): TStyle | undefined {
+        const { returned } = item;
+        const resolved = returned == null ? undefined : this.resolveLayers(states, returned, datumStyle);
+        if (returned == null || resolved == null) return;
+        const overrides: PlainObject = {};
+        for (const key of Object.keys(returned)) {
+            overrides[key] = resolved[key];
+        }
+        const derived = this.derivedStyle(resolved, states);
+        return this.merge(overrides, this.stateStyle(states), datumStyle, derived, this.ownStyle(states));
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link layerItem}. */

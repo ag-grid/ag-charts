@@ -573,6 +573,17 @@ describe('BoxPlotSeries', () => {
             }
         );
 
+        it('a highlighted whisker follows a series styler result that changed since the last highlight', async () => {
+            let stroke = 'black';
+            await create({ styler: () => ({ stroke }), highlight: { highlightedItem: { strokeWidth: 6 } } });
+            await hoverDatum(chart!, 0, 0);
+            stroke = 'green';
+            await hoverDatum(chart!, 0, 1);
+
+            const [highlighted] = getSeriesSelectionNodes<WickNode>(chart!, 'highlightSelection');
+            expect(wick(highlighted)).toEqual({ stroke: 'green', strokeWidth: 6 });
+        });
+
         it.each([
             ['follows the selected box stroke width', undefined, 7],
             ['keeps the series whisker stroke width', 1, 1],
