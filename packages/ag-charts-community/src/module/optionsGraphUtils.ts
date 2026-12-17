@@ -121,6 +121,23 @@ export function pathEntersShallowKey(path: string[]) {
     return path.some((part) => SHALLOW_OPTION_KEYS.has(part));
 }
 
+// An ancestor path resolves to an object that still carries its opaque branches, so strip them from
+// anything handed to an operator — otherwise `$path: '/series/0'` leaks the series' `data` wholesale.
+export function excludeShallowKeys(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map(excludeShallowKeys);
+    }
+    if (isObjectLike(value)) {
+        const result: PlainObject = {};
+        for (const key of Object.keys(value)) {
+            if (SHALLOW_OPTION_KEYS.has(key)) continue;
+            result[key] = excludeShallowKeys((value as PlainObject)[key]);
+        }
+        return result;
+    }
+    return value;
+}
+
 export function hasPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {

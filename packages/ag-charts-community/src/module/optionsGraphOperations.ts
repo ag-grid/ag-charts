@@ -44,6 +44,7 @@ import {
     USER_OPTIONS_EDGE,
     USER_PARTIAL_OPTIONS_EDGE,
     type VertexInterface,
+    excludeShallowKeys,
     getPathLastIndex,
     getPathSafe,
     isRatio,
@@ -955,7 +956,7 @@ function pathOperation(graph: OptionsGraphInterface, vertex: VertexInterface, va
     }
 
     if (resolved != null) {
-        return resolved;
+        return excludeShallowKeys(resolved);
     }
 
     if (hasDefaultValue) {

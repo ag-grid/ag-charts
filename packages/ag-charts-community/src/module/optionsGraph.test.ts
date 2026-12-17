@@ -61,6 +61,31 @@ describe('OptionsGraph', () => {
             expect(options.title?.text).toBe('safe');
         });
 
+        it('$path to an ancestor object does not expose nested host payload branches', () => {
+            const overrides = { line: { title: { $path: '/series/0' } } };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(JSON.stringify(options.title ?? null)).not.toContain(secret);
+        });
+
+        it.each(['$merge', '$clone'])(
+            '%s of an ancestor path does not graft nested host payload branches',
+            (operator) => {
+                const overrides = { line: { title: { [operator]: { $path: '/series/0' } } } };
+                const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+                expect(JSON.stringify(options.title ?? null)).not.toContain(secret);
+            }
+        );
+
+        it('a theme operator still resolves a legitimate ancestor object path', () => {
+            const userOptions = prepareOptions({ subtitle: { text: 'hello' } });
+            const overrides = { line: { title: { $path: '/subtitle' } } };
+            const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title?.text).toBe('hello');
+        });
+
         it('a theme operator still resolves a legitimate option path', () => {
             const userOptions = prepareOptions({ subtitle: { text: 'hello' } });
             const overrides = { line: { title: { text: { $path: '/subtitle/text' } } } };
