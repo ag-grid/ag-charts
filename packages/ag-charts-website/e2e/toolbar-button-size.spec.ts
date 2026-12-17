@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+
 import type { AgCharts } from 'ag-charts-enterprise';
 
 import { expect, test } from './fixture';
