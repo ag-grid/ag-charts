@@ -21,6 +21,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     doubleClickAction,
     doubleTapAction,
     expectAnimatedEndpointsMatchStatic,
@@ -42,6 +43,7 @@ import {
 } from 'ag-charts-community-test';
 import type { Sector } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getLegendHighlightCallerIds } from '../../test/enterpriseSeriesAccessors';
 import { createEnterpriseChart, createStockThemedChart, prepareEnterpriseTestOptions } from '../../test/utils';
 import type { RadialColumnNodeDatum } from '../radial-column/radialColumnSeriesBase';
@@ -1079,3 +1081,5 @@ describe('NightingaleSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.nightingale, AgCharts);

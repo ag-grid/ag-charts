@@ -22,6 +22,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
@@ -42,6 +43,7 @@ import {
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     DEFAULT_DISABLED_SHADOW,
     SHADOW,
@@ -1403,3 +1405,5 @@ describe('BoxPlotSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['box-plot'], AgCharts);
