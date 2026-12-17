@@ -529,23 +529,48 @@ it('should do something many times', () => {
 });
 ```
 
-## Nested Assertions
+## Soft Assertions
 
-In some cases, nesting test assertions MAY be desirable.
+In some cases, soft or nested test assertions MAY be desirable.
 
 Acceptable Example:
 ```ts
 test('test name', () => {
-  doTest(); // okay if `doTest` is fairly small, not too complicated, or not too significant.
+  doTest(); // OKAY if `doTest` is fairly small, not too complicated, or not too significant.
   expect(popEvents()).toEqual(expectedEvents);
   expect(getChartState()).toEqual(expectedChartState);
   expect(takeScreenshot()).toMatchImageSnapshot();
-  expect(exportSvg()).toMatchXML(expectedSvgExport);
+  expect(exportSvg()).toMatchObject(expectedSvgExport);
 });
 ```
 
 Good Example:
 ```ts
+test('test name', () => {
+  step1();
+  // GOOD! All assertion are checked even some fail.
+  expect.soft(popEvents()).toEqual(expectedEvents1);
+  expect.soft(getChartState()).toEqual(expectedChartState1);
+  expect.soft(takeScreenshot()).toMatchImageSnapshot();
+  expect.soft(exportSvg()).toMatchObject(expectedSvgExport1);
+  // GOOD! Step 2 assertions depend on a successful Step 1, so ending the test early here makes sense.
+  expect(test.info().errors).toHaveLength(0); // block step 2 if a soft assertion failure is detected.
+
+  step2();
+  expect.soft(popEvents()).toEqual(expectedEvents2);
+  expect.soft(getChartState()).toEqual(expectedChartState2);
+  expect.soft(takeScreenshot()).toMatchImageSnapshot();
+  expect.soft(exportSvg()).toMatchObject(expectedSvgExport2);
+  expect(test.info().errors).toHaveLength(0);
+
+  // and so on ...
+});
+
+```
+
+Acceptable Example:
+```ts
+// OKAY in some situation (e.g. older tests), but usually discouraged.
 describe('test name', () => {
   beforeEach(() => {
     doTest(); // e.g. a more complex test with lots of initialisation, complexity, and/or significantly large steps.
@@ -560,14 +585,14 @@ describe('test name', () => {
     expect(takeScreenshot()).toMatchImageSnapshot();
   });
   test('svg', () => {
-    expect(exportSvg()).toMatchXML(expectedSvgExport);
+    expect(exportSvg()).toMatchObject(expectedSvgExport);
   });
 });
 ```
 
 The intent here is to speed up testing by raising failures in parallel rather than in sequence. E.g. if all four
-assertions are broken, the developer/agent needs to fix the test, re-run the test, see a new failure (i.e. the next
-failure), and repeat... which can be counterproductive.
+assertions are broken but only the first failure is reported, then the developer/agent needs to fix the failure, re-run
+the test, see next failure, and repeat... which can be counterproductive.
 
 This is particularly useful for tests of large and complex objects where lots of things can go wrong. For example,
 objects returned by `AgCharts.create` can have various parts worth testing: an API state, an event queue, a
@@ -575,79 +600,6 @@ canvas/bitmap, a scene representation, a DOM sub-tree, and so on... Although the
 another, they often operate independently and can fall out of sync with one another. In other words, it is easy to
 accidentally commit a change that breaks something like canvas-rendering without breaking the API state or event
 dispatching. Therefore testing these large expensive parts in parallel is valuable.
-
-The important thing is not to overdo this.
-
-Bad Example (overdone):
-```ts
-describe('my simple test', () => {
-  let x: number;
-  let y: number;
-  beforeEach(() => {
-    [x, y] = doSomethingWithCoordinates();
-  });
-  // BAD! The `[x, y]` object can simply be matched with `[20, 100]`
-  test('x', () => { expect(x).toBe(20); });
-  test('y', () => { expect(y).toBe(100); });
-});
-
-describe('my more complex test', () => {
-  let myStringBuilder: StringBuilder;
-  beforeEach(() => {
-    myStringBuilder = new StringBuilder();
-    myStringBuilder.setDelimiter(' ');
-    myStringBuilder.append('I am adding');
-    myStringBuilder.append(3);
-    myStringBuilder.append('string components.');
-  });
-  // BAD! Unless the StringBuilder getters are highly sophisticated, the assertion nesting is probably overdone.
-  test('delimiter', () => {
-    expect(myStringBuilder.getDelimiter()).toBe(' ');
-  });
-  test('capacity', () => {
-    expect(myStringBuilder.getCapacity()).toBeGreaterThanOrEqual(3);
-  });
-  test('components', () => {
-    expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
-  });
-  test('render', () => {
-    expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
-  });
-});
-```
-
-Good Example (not overdone):
-```ts
-test('my simple test', () => {
-  // GOOD! Simple one-liner test.
-  expect(doSomethingWithCoordinates()).toEqual([20, 100]);
-});
-
-test('my more complex test', () => {
-  // GOOD, assuming that running this unit test is relatively fast & cheap.
-  const myStringBuilder = new StringBuilder();
-  myStringBuilder.setDelimiter(' ');
-  myStringBuilder.append('I am adding');
-  myStringBuilder.append(3);
-  myStringBuilder.append('string components.');
-
-  // GOOD if the test object supports this (but not strictly required).
-  // Multiple failing assertions would all be reported in one run.
-  expect(myStringBuilder).toMatchObject({
-    delimiter: ' ',
-    capacity: matchLargerOrEqual(3),
-    components: ['I am adding', 3, 'string components.'],
-    render: 'I am adding 3 string components.',
-  });
-
-  // Also GOOD alternative, particularly for functions that compute a value rather than simply retrieve a value
-  // (e.g. like `buildRender()`)
-  expect(myStringBuilder.getDelimiter()).toBe(' ');
-  expect(myStringBuilder.getCapacity()).toBeGreaterThanOrEqual(3);
-  expect(myStringBuilder.getComponents()).toEqual(['I am adding', 3, 'string components.']);
-  expect(myStringBuilder.buildRender()).toEqual('I am adding 3 string components.');
-});
-```
 
 # Typing
 
