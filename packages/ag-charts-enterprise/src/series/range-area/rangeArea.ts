@@ -934,8 +934,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                low: this.getLowOrHighMarkerStyles('low'),
-                high: this.getLowOrHighMarkerStyles('high'),
+                low: getMarkerStyles(this, this.markerViews.low),
+                high: getMarkerStyles(this, this.markerViews.high),
             },
             segments: undefined,
             intersectionSegments: undefined,
@@ -998,10 +998,6 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         result.intersectionSegments = intersectionSegments;
 
         return result;
-    }
-
-    private getLowOrHighMarkerStyles(lowOrHigh: 'low' | 'high') {
-        return getMarkerStyles(this, this.markerViews[lowOrHigh]);
     }
 
     private createLabelData(

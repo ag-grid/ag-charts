@@ -782,9 +782,9 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                high: this.getItemMarkerStyles('high'),
-                low: this.getItemMarkerStyles('low'),
-                close: this.getItemMarkerStyles('close'),
+                high: getMarkerStyles(this, this.markerViews.high),
+                low: getMarkerStyles(this, this.markerViews.low),
+                close: getMarkerStyles(this, this.markerViews.close),
             },
         };
     }
@@ -809,10 +809,6 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         result.strokeData = { high, low, close };
 
         return result;
-    }
-
-    private getItemMarkerStyles(itemType: AgHlcSeriesItemType) {
-        return getMarkerStyles(this, this.markerViews[itemType]);
     }
 
     protected override isPathOrSelectionDirty(): boolean {

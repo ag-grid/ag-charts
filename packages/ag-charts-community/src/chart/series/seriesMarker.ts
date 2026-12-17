@@ -27,7 +27,10 @@ const MARKER_LAYER_KEYS = [...MARKER_STYLE_KEYS, 'opacity'] as const;
 /** A marker style merged by {@link mergeMarkerLayers} over a base layer that sets every style key. */
 export type MarkerLayerStyle = Required<NormalisedSeriesMarkerStyle> & { opacity?: number } & AgItemShadowStyle;
 
-/** Left-most defined value of each marker style key over any number of layers; `shadow` and `glow` come only from a layer that sets them. */
+/**
+ * The left-most defined value of each marker style key over any number of layers; `shadow` and `glow` come only from
+ * a layer that sets them.
+ */
 export function mergeMarkerLayers(
     ...layers: Array<(MergeMarkerStyleSource & AgItemShadowStyle) | undefined>
 ): MarkerLayerStyle {
