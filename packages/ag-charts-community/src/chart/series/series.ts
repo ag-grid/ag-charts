@@ -39,7 +39,6 @@ import {
     EventEmitter,
     GLOW_THEME_DEFAULTS,
     Group,
-    HIDDEN_MARKER_STYLE,
     HOVER_GLOW_PART_DEFAULTS,
     LRUCache,
     PointerEvents,
@@ -121,7 +120,7 @@ import type {
     SeriesNodePickMatch,
 } from './pickTypes';
 import { SeriesNodePickMode } from './pickTypes';
-import { type MarkerLayerStyle, mergeMarkerStyles, mergeMarkerStylesPair } from './seriesMarker';
+import { MARKER_STYLE_KEYS, type MarkerLayerStyle } from './seriesMarker';
 import {
     getHighlightGlow,
     getHighlightStyle,
@@ -146,7 +145,14 @@ import {
     type SeriesNodeDatum,
 } from './seriesTypes';
 import { type ShapeFillBBox } from './shapeUtil';
-import { type ItemStates, type StyleView, type StyleViewOptions, type StyleViewSource, itemStates } from './styleView';
+import {
+    type ItemOverrides,
+    type ItemStates,
+    type StyleView,
+    type StyleViewOptions,
+    type StyleViewSource,
+    itemStates,
+} from './styleView';
 import { hasDimmedOpacity, isDatumHighlight, resolveMarkerDrawingMode } from './util';
 
 /** The key of a merge that has nothing under it. */
@@ -2607,100 +2613,20 @@ export abstract class Series<
         return isUnselected(stagedSelectionState(selectionState, candidateState));
     }
 
-    public getMarkerStyle<TParams>(
-        marker: NormalisedSeriesMarkerOptions<TParams>,
-        { datumIndex, datum, point }: Partial<TDatum>,
-        params?: TParams,
-        opts?: {
-            highlightState?: HighlightState;
-            /** Pre-resolved by per-datum hot paths to skip the getDataSelectionState() lookup. */
-            selectionState?: SelectionState;
-            isHighlight?: boolean;
-            checkForHighlight?: boolean;
-            resolveMarkerSubPath?: string[];
-            resolveStyler?: boolean;
-            hideWithSize0?: boolean;
-        },
-        defaultOverrideStyle: NormalisedSeriesMarkerStyle & { size: number } = {
-            size: point?.size ?? marker.size ?? 0,
-        },
-        inheritedStyle?: NormalisedSeriesMarkerStyle
-    ) {
-        const { itemStyler } = marker;
-        const {
-            highlightState,
-            isHighlight = false,
-            checkForHighlight = true,
-            resolveMarkerSubPath = ['marker'],
-            resolveStyler = false,
-            hideWithSize0 = false,
-        } = opts ?? {};
-        const selectionState: SelectionState | undefined =
-            opts?.selectionState ?? this.getDataSelectionState(datumIndex);
-        const candidateState: SelectionState | undefined = this.getDataCandidacyState(datumIndex);
-
-        if (hideWithSize0 && this.isUnselectedItem(selectionState, candidateState)) {
-            return HIDDEN_MARKER_STYLE;
+    /**
+     * A marker's own style in a state: the keys the series styler returned, then those an item styler derived, then
+     * those the series styler derived, then the marker options.
+     */
+    protected ownMarkerStyle(
+        sources: ItemOverrides | undefined,
+        dependents: PlainObject | undefined,
+        options: NormalisedSeriesMarkerStyle
+    ): Required<NormalisedSeriesMarkerStyle> {
+        const style: PlainObject = {};
+        for (const key of MARKER_STYLE_KEYS) {
+            style[key] = sources?.overrides[key] ?? dependents?.[key] ?? sources?.dependents?.[key] ?? options[key];
         }
-
-        // Lazy resolvePath — only the resolveStyler/itemStyler branches consume it.
-        let resolvePath: string[] | undefined;
-        const getResolvePath = () => (resolvePath ??= [...this.optionsPath, ...resolveMarkerSubPath]);
-
-        if (resolveStyler) {
-            const resolveOpt = { permissivePath: true };
-            const resolved = this.ctx.optionsGraphService.resolvePartial(
-                getResolvePath(),
-                defaultOverrideStyle,
-                resolveOpt
-            );
-            if (resolved) {
-                defaultOverrideStyle = { ...resolved, size: resolved.size ?? defaultOverrideStyle.size };
-            }
-        }
-
-        const highlightStyle: NormalisedSeriesMarkerStyle | undefined = checkForHighlight
-            ? this.getHighlightStyle(isHighlight, datumIndex, highlightState)
-            : undefined;
-        const selectionStyle: NormalisedSeriesMarkerStyle | undefined =
-            checkForHighlight && this.isSelectionEnabled()
-                ? this.getSelectionStyle(datumIndex, selectionState, candidateState)
-                : undefined;
-        let markerStyle = mergeMarkerStyles(
-            selectionStyle,
-            highlightStyle,
-            defaultOverrideStyle,
-            marker,
-            inheritedStyle
-        );
-
-        if (itemStyler != null && params != null) {
-            const castState =
-                highlightState ??
-                this.getHighlightState(this.ctx.highlightManager?.getActiveHighlight(), isHighlight, datumIndex);
-            const highlightStateString = toHighlightString(castState);
-            const selectionStateString = selectionState === undefined ? undefined : toSelectionString(selectionState);
-            const candidateStateString = candidateState === undefined ? undefined : toSelectionString(candidateState);
-            const fill = this.filterItemStylerFillParams(markerStyle.fill);
-
-            const style = this.cachedCallWithContext(itemStyler, {
-                seriesId: this.id,
-                ...markerStyle,
-                fill,
-                ...params,
-                shadow: this.getStylerShadow(marker.shadow, castState),
-                glow: this.getStylerGlow(marker.glow, castState),
-                highlightState: highlightStateString,
-                selectionState: selectionStateString,
-                candidateState: candidateStateString,
-                datum,
-            });
-            const resolved = this.ctx.optionsGraphService.resolvePartial(getResolvePath(), style);
-
-            markerStyle = mergeMarkerStylesPair(resolved, markerStyle);
-        }
-
-        return markerStyle;
+        return style as Required<NormalisedSeriesMarkerStyle>;
     }
 
     /**

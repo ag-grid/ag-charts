@@ -812,8 +812,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
     }
 
     private getItemMarkerStyles(itemType: AgHlcSeriesItemType) {
-        const line = this.options.item[itemType];
-        return getMarkerStyles(this, line, line.marker);
+        return getMarkerStyles(this, this.markerViews[itemType]);
     }
 
     protected override isPathOrSelectionDirty(): boolean {
@@ -1197,24 +1196,8 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         highlightState: _ModuleSupport.HighlightState | undefined,
         dependents: PlainObject | undefined
     ): Required<NormalisedSeriesMarkerStyle> {
-        const marker = this.options.item[itemType].marker;
         const sources = this.stylerSources(itemType, highlightState);
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
-        const line = this.getStyle(highlightState).item[itemType];
-        const own = <K extends keyof NormalisedSeriesMarkerStyle>(key: K) =>
-            styled[key] ?? dependents?.[key] ?? derived?.[key] ?? marker[key];
-        return {
-            fill: own('fill') ?? line.stroke,
-            fillOpacity: own('fillOpacity'),
-            shape: own('shape'),
-            size: own('size'),
-            lineDash: own('lineDash'),
-            lineDashOffset: own('lineDashOffset'),
-            stroke: own('stroke') ?? line.stroke,
-            strokeOpacity: own('strokeOpacity') ?? line.strokeOpacity,
-            strokeWidth: own('strokeWidth') ?? line.strokeWidth,
-        };
+        return this.ownMarkerStyle(sources, dependents, this.options.item[itemType].marker);
     }
 
     private readonly markerViews = {

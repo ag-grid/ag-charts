@@ -1413,6 +1413,27 @@ describe('Chart', () => {
 
             expect(seriesNodeClick).toHaveBeenCalledTimes(1);
         });
+
+        // The series styler sets the width of a stroke the highlight only reveals, so the drawn width is the styler's.
+        it('fires seriesNodeClick when clicking a highlighted stroke the series styler widened', async () => {
+            const seriesNodeClick = vi.fn();
+            const { cx, cy } = await createMarkerChart(
+                createOptions(seriesNodeClick, {
+                    marker: { size: 20, stroke: 'blue' },
+                    styler: () => ({ marker: { strokeWidth: 10, strokeOpacity: 0 } }),
+                    highlight: { highlightedItem: { strokeOpacity: 1 } },
+                })
+            );
+
+            await hoverAction(cx, cy)(chart);
+            await waitForChartStability(chart);
+            await hoverAction(cx + 12, cy)(chart);
+            await waitForChartStability(chart);
+            await clickAction(cx + 12, cy)(chart);
+            await waitForChartStability(chart);
+
+            expect(seriesNodeClick).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('click event coordinates', () => {
