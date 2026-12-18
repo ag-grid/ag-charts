@@ -2102,8 +2102,7 @@ export class DonutSeries extends PolarSeries<
     ) {
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         return getLabelStyles(this, datum, this.makeLabelFormatterParams(), label, isHighlight, activeHighlight, [
-            'series',
-            `${this.declarationOrder}`,
+            ...this.optionsPath,
             labelPath,
         ]);
     }

@@ -225,7 +225,7 @@ export class OrganizationSeries extends AbstractNetworkSeries<
 
         // A key left at its theme default is usually absent from the data, so only a configured key warns when missing.
         const missingKeyOptions = (part: 'image' | 'title' | 'subtitle') =>
-            this.ctx.optionsGraphService.isExplicitOption(['series', `${this.declarationOrder}`, 'node', part, 'key'])
+            this.ctx.optionsGraphService.isExplicitOption([...this.optionsPath, 'node', part, 'key'])
                 ? {}
                 : { missingValue: undefined };
 

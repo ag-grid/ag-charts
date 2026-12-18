@@ -92,7 +92,7 @@ import type { StyleView, StyleViewCallbacks } from './series/styleView';
 interface SeriesLike extends StyleViewCallbacks {
     id: string;
     ctx: DynamicContext<ChartRegistry>;
-    declarationOrder: number;
+    readonly optionsPath: string[];
     readonly data?: DataIdReader;
     get visible(): boolean;
     cachedCallWithContext<F extends Callback>(fn: F, params: CallbackParam<F>): ReturnType<F> | undefined;
@@ -597,11 +597,9 @@ export function getLabelStyles<TParams>(
         };
         const lineHeight = drawnLineHeight(resolvedLabel);
         const stylerOutput = series.cachedCallWithContext(label.itemStyler, { ...params, ...styleParams, lineHeight });
-        const item = labelStyleView(
-            series,
-            labelPath ?? ['series', `${series.declarationOrder}`, 'label'],
-            label
-        ).itemResult(stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight));
+        const item = labelStyleView(series, labelPath ?? [...series.optionsPath, 'label'], label).itemResult(
+            stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight)
+        );
         return mergeDefaults(item?.overrides, item?.dependents, styleParams, resolvedLabel);
     }
 

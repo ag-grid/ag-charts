@@ -183,6 +183,8 @@ function miniChartLineDashTheme(type: string, { own, nested = [] }: (typeof mini
         const withinParent = strokeWidth != null && STROKE_WIDTHS_WITHIN_PARENT.has(strokeWidth);
         node.lineDash = lineDashThemeDefault(inheritedLineDash(keys, { withinParent }), strokeWidth);
     }
+    // The first `whisker` grafted wins, so the box plot's whisker defaults sit beside its dash.
+    if (type === 'box-plot') Object.assign(theme.whisker, miniChartWhiskerTheme);
     return theme;
 }
 
@@ -195,6 +197,25 @@ const miniChartMarkerTheme = {
         $isUserOption: ['/series/$index/marker/enabled', { $path: ['/series/$index/marker/enabled', false] }, false],
     },
 };
+
+/** A mini-chart whisker follows the mini-chart box, unless the user set the whisker of the main series. */
+const MINI_CHART_WHISKER_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDashOffset'];
+const miniChartWhiskerTheme = Object.fromEntries(
+    MINI_CHART_WHISKER_KEYS.map((key) => {
+        const mainWhisker = `/series/$index/whisker/${key}`;
+        const miniBox = `/navigator/miniChart/series/$index/${key}`;
+        // A mini-chart box copies the stroke of a main box plot only.
+        const copied = {
+            $if: [
+                { $eq: [{ $path: '/series/$index/type' }, 'box-plot'] },
+                { $path: `/series/$index/${key}` },
+                { $path: `../${key}` },
+            ],
+        };
+        const box = { $isUserOption: [miniBox, { $path: miniBox }, copied] };
+        return [key, { $isUserOption: [mainWhisker, { $path: mainWhisker }, box] }];
+    })
+);
 
 /** The dotted paths of the `lineDash` locations of a mini-chart series type. */
 function lineDashPaths(type: string) {
@@ -278,7 +299,14 @@ function miniChartSeriesTheme(seriesPath: object, typePath: object, resolveLineD
                             ],
                             ['ohlc', ignored('ohlc', omitInheritedStyling(commonIgnoredMiniChartProperties))],
                             ['bar', ignored('bar', omitInheritedStyling(barIgnoredMiniChartProperties))],
-                            ['box-plot', ignored('box-plot', omitInheritedStyling(boxPlotIngnoredMiniChartProperties))],
+                            [
+                                'box-plot',
+                                ignored('box-plot', [
+                                    ...omitInheritedStyling(boxPlotIngnoredMiniChartProperties),
+                                    // The main series resolves these from its own box, so they are not copied.
+                                    ...MINI_CHART_WHISKER_KEYS.map((key) => `whisker.${key}`),
+                                ]),
+                            ],
                             ['bubble', ignored('bubble', omitInheritedStyling(bubbleIgnoredMiniChartProperties))],
                             ['heatmap', omitInheritedStyling(heatmapIgnoredMiniChartProperties)],
                             [

@@ -1388,7 +1388,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     /** Options path of an item type's label, which the styler result is resolved against. */
     private labelPath(itemType: WaterfallNodeDatum['itemType']): string[] {
         const propertyItemId = itemType === 'subtotal' ? 'total' : itemType;
-        return ['series', `${this.declarationOrder}`, 'item', propertyItemId, 'label'];
+        return [...this.optionsPath, 'item', propertyItemId, 'label'];
     }
 
     protected updateLabelNodes({
