@@ -43,7 +43,12 @@
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
+      "inputs": [
+        "allTransitiveOutputs",
+        "{projectRoot}/.npmignore",
+        "{workspaceRoot}/tools/package/agent-docs/ag-charts-angular.md",
+        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+      ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
         "cwd": "{projectRoot}/dist/ag-charts-angular",
@@ -51,7 +56,7 @@
         "commands": [
           "mkdir -p ../../../../dist/packages",
           "touch yarn.lock",
-          "yarn pack -o ../../../../dist/{projectRoot}.tgz"
+          "../../../../tools/package/with-agent-docs.sh ag-charts-angular yarn pack -o ../../../../dist/{projectRoot}.tgz"
         ]
       }
     },

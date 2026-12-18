@@ -80,12 +80,20 @@
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
+      "inputs": [
+        "allTransitiveOutputs",
+        "{projectRoot}/.npmignore",
+        "{workspaceRoot}/tools/package/agent-docs/ag-charts-enterprise.md",
+        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+      ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
         "cwd": "{projectRoot}",
         "parallel": false,
-        "commands": ["mkdir -p ../../dist/packages", "yarn pack -o ../../dist/packages/ag-charts-enterprise.tgz"]
+        "commands": [
+          "mkdir -p ../../dist/packages",
+          "../../tools/package/with-agent-docs.sh ag-charts-enterprise yarn pack -o ../../dist/packages/ag-charts-enterprise.tgz"
+        ]
       }
     },
     "pack:extract": {

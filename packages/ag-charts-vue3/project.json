@@ -28,12 +28,20 @@
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
+      "inputs": [
+        "allTransitiveOutputs",
+        "{projectRoot}/.npmignore",
+        "{workspaceRoot}/tools/package/agent-docs/ag-charts-vue3.md",
+        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+      ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
         "cwd": "{projectRoot}",
         "parallel": false,
-        "commands": ["mkdir -p ../../dist/packages", "yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"]
+        "commands": [
+          "mkdir -p ../../dist/packages",
+          "../../tools/package/with-agent-docs.sh ag-charts-vue3 yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"
+        ]
       }
     },
     "pack:extract": {

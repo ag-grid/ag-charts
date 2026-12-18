@@ -149,7 +149,8 @@ function checkAllowedExtension(filename) {
     }
 }
 
-const rootFiles = new Set(['package.json', 'README.md', 'LICENSE.txt', 'LICENSE.html']);
+// AGENTS.md and CLAUDE.md are the guide for coding agents that `with-agent-docs.sh` adds at pack time.
+const rootFiles = new Set(['package.json', 'README.md', 'LICENSE.txt', 'LICENSE.html', 'AGENTS.md', 'CLAUDE.md']);
 // Angular's packager lays its output out at the package root instead.
 const publishesFromDist = packageJson.main?.startsWith('./dist/') ?? false;
 function checkInsideDist(filename) {

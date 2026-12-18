@@ -10,11 +10,38 @@
         "{workspaceRoot}/tools/release/validateDistArtefacts.js",
         "{workspaceRoot}/packages/ag-charts-community/package.json",
         "{workspaceRoot}/packages/ag-charts-enterprise/package.json",
-        "{workspaceRoot}/package.json"
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/libraries/ag-charts-eslint-rules/rules/module-mappings.generated.mjs"
       ],
       "executor": "nx:run-commands",
       "options": {
         "command": "node --test tools/package/*.test.js"
+      }
+    },
+    "pack:verify": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        {
+          "projects": [
+            "ag-charts-angular",
+            "ag-charts-community",
+            "ag-charts-core",
+            "ag-charts-enterprise",
+            "ag-charts-locale",
+            "ag-charts-react",
+            "ag-charts-types",
+            "ag-charts-vue3"
+          ],
+          "target": "pack:extract"
+        }
+      ],
+      "inputs": [
+        "default",
+        "{workspaceRoot}/dist/packages/contents/**/*",
+        "{workspaceRoot}/libraries/ag-charts-eslint-rules/rules/module-mappings.generated.mjs"
+      ],
+      "options": {
+        "command": "node tools/package/check-agent-docs.js dist/packages/contents"
       }
     }
   },
