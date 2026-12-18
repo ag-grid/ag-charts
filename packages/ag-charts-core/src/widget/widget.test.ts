@@ -461,11 +461,30 @@ describe('Widget', () => {
     });
 
     describe('capture click listener', () => {
-        let button: ButtonWidget;
-        afterEach(() => button.destroy());
+        let owner: Widget | undefined;
+        afterEach(() => {
+            owner?.destroy();
+            owner = undefined;
+        });
+
+        it('runs on a click that a child stops from propagating, while a bubble listener does not', () => {
+            const parent = makeWidget();
+            const child = makeWidget();
+            owner = parent;
+            parent.addChild(child);
+            const heard: string[] = [];
+            parent.addListener('click', () => heard.push('capture'), { capture: true });
+            parent.addListener('click', () => heard.push('bubble'));
+            child.addListener('click', (event) => event.sourceEvent.stopPropagation());
+
+            child.getElement().click();
+
+            expect(heard).toEqual(['capture']);
+        });
 
         it('hears a keyboard activation of a button once, as a keyboard click', () => {
-            button = new ButtonWidget();
+            const button = new ButtonWidget();
+            owner = button;
             const devices: string[] = [];
             button.addListener('click', (event) => devices.push(event.device), { capture: true });
 
