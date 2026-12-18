@@ -63,7 +63,7 @@ describe('package `pack` targets feed the published tarballs', () => {
 
         it('writes <repo>/dist/packages/<name>.tgz', () => {
             const cwd = resolve(repoRoot, pack.options.cwd.replaceAll('{projectRoot}', projectRoot));
-            const yarnPack: string = pack.options.commands.find((c: string) => c.startsWith('yarn pack'));
+            const yarnPack: string = pack.options.commands.find((c: string) => /(^|\s)yarn pack\s/.test(c));
             const output = yarnPack.match(/ -o (\S+)/)![1].replaceAll('{projectRoot}', projectRoot);
 
             const written = isAbsolute(output) ? output : resolve(cwd, output);

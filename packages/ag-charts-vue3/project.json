@@ -28,12 +28,20 @@
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
+      "inputs": [
+        "allTransitiveOutputs",
+        "{projectRoot}/.npmignore",
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh"
+      ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
         "cwd": "{projectRoot}",
         "parallel": false,
-        "commands": ["mkdir -p ../../dist/packages", "yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"]
+        "commands": [
+          "mkdir -p ../../dist/packages",
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"
+        ]
       }
     },
     "pack:extract": {
