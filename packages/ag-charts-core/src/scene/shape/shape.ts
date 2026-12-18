@@ -557,7 +557,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     revision = 0;
 
     override markDirty(property?: string): void {
-        this.revision++;
+        // Setters in the base constructors run this before `revision = 0` is assigned; `undefined + 1` would be NaN.
+        this.revision = (this.revision ?? 0) + 1;
         super.markDirty(property);
         this.cachedDefaultGradientFillBBox = undefined;
     }
@@ -1060,8 +1061,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         out: SilhouetteBounds,
         bboxOverride?: BBox
     ): boolean {
-        const localBBox: BBox | undefined =
-            bboxOverride ?? (hasLocalTransform(this) ? this.computeBBoxWithoutTransforms() : this.getBBox());
+        const localBBox: BBox | undefined = bboxOverride ?? this.getSilhouetteBBox();
         if (localBBox == null) return false;
 
         const { a, b, c, d, e, f } = matrix;
@@ -1631,6 +1631,11 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     /** Whether the shape snaps its geometry to the device pixel grid, which can move it up to a pixel past its bounds. */
     protected isCrisp(): boolean {
         return false;
+    }
+
+    /** The local bounds that the shadow pre-pass measures the shape's silhouette from. */
+    protected getSilhouetteBBox(): BBox | undefined {
+        return hasLocalTransform(this) ? this.computeBBoxWithoutTransforms() : this.getBBox();
     }
 
     /** Whether everything the shape draws lies within its bounds and stroke reach. False where its path can go past them. */

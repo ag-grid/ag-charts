@@ -124,13 +124,22 @@ const Fields = styled('div')`
     gap: 12px;
 `;
 
+// A long font name truncates rather than squeezing its neighbour out of the row.
 const LeftBiasRow = styled('div')`
     display: flex;
     gap: 12px;
+    > * {
+        min-width: 0;
+    }
     > :nth-of-type(1) {
         flex: 2;
     }
     > :nth-of-type(2) {
         flex: 1;
+    }
+    [role='combobox'] > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 `;
