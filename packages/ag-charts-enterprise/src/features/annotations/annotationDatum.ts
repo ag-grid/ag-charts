@@ -1,6 +1,12 @@
 import type { FontStyle, FontWeight, Formatter, TextAlign } from 'ag-charts-community';
-import { FONT_SIZE, generateUUID, isObject } from 'ag-charts-core';
-import type { AgAnnotationAxisVisibility, AgLineDashName, Padding, PixelSize } from 'ag-charts-types';
+import { FONT_SIZE, type ShapeColor, generateUUID, isObject } from 'ag-charts-core';
+import type {
+    AgAnnotationAxisVisibility,
+    AgAnnotationMarkerShape,
+    AgLineDashName,
+    Padding,
+    PixelSize,
+} from 'ag-charts-types';
 
 import type {
     AnnotationOptionsColorPickerType,
@@ -63,6 +69,18 @@ interface AxisLabelFormatterParams {
 export interface HandleDatum extends StrokeFields, LineStyleFields, FillFields {}
 
 export interface BackgroundDatum extends FillFields {}
+
+export interface MarkerLabelDatum extends Partial<FontFields> {
+    text?: string;
+}
+
+export interface MarkerDatum extends StrokeFields, LineStyleFields {
+    shape?: AgAnnotationMarkerShape;
+    size?: number;
+    fill?: ShapeColor;
+    fillOpacity?: number;
+    label: MarkerLabelDatum;
+}
 
 export interface ChannelMiddleDatum extends StrokeFields, LineStyleFields {
     visible?: boolean;
@@ -173,6 +191,10 @@ export function createHandleDatum(): HandleDatum {
 
 export function createBackgroundDatum(): BackgroundDatum {
     return {};
+}
+
+export function createMarkerDatum(): MarkerDatum {
+    return { label: {} };
 }
 
 export function createChannelMiddleDatum(): ChannelMiddleDatum {

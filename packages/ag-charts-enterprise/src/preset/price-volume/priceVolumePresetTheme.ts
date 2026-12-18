@@ -16,6 +16,7 @@ import {
     DEFAULT_FIBONACCI_STROKES,
     MAGNET_THEME,
     MEASURER_STATISTICS_THEME,
+    NOTE_MARKER_THEME,
     QUICK_MEASURER_DIVIDER_THEME,
 } from '../../features/annotations/annotationsTheme';
 
@@ -85,10 +86,7 @@ const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
     ...font,
     ...axes,
     color: { $ref: 'annotationTextboxTextColor' },
-    fill: { $ref: 'annotationColor' },
-    stroke: { $ref: 'chartBackgroundColor' },
-    strokeWidth: 1,
-    strokeOpacity: 1,
+    marker: NOTE_MARKER_THEME,
     handle: { ...handle },
     background: {
         fill: { $ref: 'annotationTextboxBackgroundColor' },

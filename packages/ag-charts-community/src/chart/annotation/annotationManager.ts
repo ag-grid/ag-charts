@@ -57,8 +57,7 @@ export class AnnotationManager implements MementoOriginator<AnnotationsMemento> 
         memento: AnnotationsMemento | undefined,
         source: MementoRestoreSource = 'api-call'
     ) {
-        // Migrate state saved by older versions: `lineStyle` became a `lineDash` name.
-        const migrated = (memento ?? []).map(migrateLineStyle);
+        const migrated = (memento ?? []).map(migrateAnnotation);
 
         this.annotations = this.validateAnnotations(this.cleanData(migrated)).map((annotation) => {
             const annotationTheme = this.getAnnotationTypeStyles(annotation.type);
@@ -89,7 +88,12 @@ export class AnnotationManager implements MementoOriginator<AnnotationsMemento> 
     }
 
     public setAnnotationStyles(styles: AgAnnotationsThemeableOptions) {
-        this.styles = styles;
+        // The theme only sets a note's deprecated top-level colours from user overrides, so they win over its marker.
+        this.styles = {
+            ...styles,
+            note: migrateNoteColors(styles.note, true),
+            'anchored-note': migrateNoteColors(styles['anchored-note'], true),
+        };
     }
 
     public getAnnotationTypeStyles(
@@ -137,12 +141,38 @@ const LINE_STYLE_DASH_NAMES = new Map([
 ]);
 
 /** Migrates state saved by an older version. It runs before theme defaults are merged, so they cannot pass for a saved `lineDash`. */
-export function migrateLineStyle<T>(annotation: T): T {
+export function migrateAnnotation<T>(annotation: T): T {
+    const migrated = migrateLineStyle(annotation);
+    return isNote(migrated) ? migrateNoteColors(migrated, false) : migrated;
+}
+
+// `lineStyle` became a `lineDash` name.
+function migrateLineStyle<T>(annotation: T): T {
     if (!isObject(annotation) || !('lineStyle' in annotation)) return annotation;
 
     const { lineStyle, ...rest } = annotation as Record<string, unknown>;
     const lineDash = isString(lineStyle) ? LINE_STYLE_DASH_NAMES.get(lineStyle) : undefined;
     return (rest.lineDash == null && lineDash != null ? { ...rest, lineDash } : rest) as T;
+}
+
+const NOTE_COLOR_KEYS = ['fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth'];
+
+function isNote(annotation: unknown) {
+    return isObject(annotation) && (annotation.type === 'note' || annotation.type === 'anchored-note');
+}
+
+// A note's top-level colours moved to its `marker`.
+function migrateNoteColors<T>(note: T, overrideMarker: boolean): T {
+    if (!isObject(note) || !NOTE_COLOR_KEYS.some((key) => key in note)) return note;
+
+    const { marker, ...rest } = note as Record<string, unknown>;
+    const migratedMarker: Record<string, unknown> = isPlainObject(marker) ? { ...marker } : {};
+    for (const key of NOTE_COLOR_KEYS) {
+        if (!(key in rest)) continue;
+        if (overrideMarker || migratedMarker[key] == null) migratedMarker[key] = rest[key];
+        delete rest[key];
+    }
+    return { ...rest, marker: migratedMarker } as T;
 }
 
 // A null in restored state unsets the field, so it falls back to its default rather than failing validation.
