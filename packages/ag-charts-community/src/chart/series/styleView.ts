@@ -229,6 +229,13 @@ export function itemStates<TState extends number>(
 
 const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * ITEM_VARIANTS;
 
+/** Whether an item styler result resolves with the layers of a state; see {@link StyleView.resolveLayers}. */
+enum ReturnedResolve {
+    Never,
+    Always,
+    WhereReturnedReads,
+}
+
 /** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
 function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
     for (const key in datumStyle) {
@@ -284,8 +291,9 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
     // The item result of each shared graph resolve, so equal results are one item.
     private resolvedItems = new WeakMap<PlainObject, ItemOverrides>();
-    // The layered style of each item result that resolves with the state styles, by state.
-    private returnedLayers = new WeakMap<ItemOverrides, Array<TStyle | null | undefined>>();
+    // The layered style of each item result that resolves with the state styles, in the states it was styled in.
+    private returnedLayers = new WeakMap<ItemOverrides, Map<number, TStyle>>();
+    private returnedResolves: Array<ReturnedResolve | undefined> = new Array(ITEM_SLOT_COUNT);
     // The options that each state's styles derive by themselves, by state; kept until the options change, as the
     // options graph they resolve through may since have cleared. One that holds a series styler result goes with it.
     private stateDerived: Array<PlainObject | null | undefined> = new Array(ITEM_SLOT_COUNT);
@@ -346,6 +354,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         this.dependentLayers = new WeakMap();
         this.resolvedItems = new WeakMap();
         this.returnedLayers = new WeakMap();
+        this.returnedResolves = new Array(ITEM_SLOT_COUNT);
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
@@ -679,18 +688,38 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
 
     /** {@link layerReturned} without a datum style, once per item result and state. */
     private returnedLayer(item: ItemOverrides, states: ItemStates<TState>): TStyle | undefined {
-        if (item.returned == null) return;
-        let byState = this.returnedLayers.get(item);
-        if (byState == null) {
-            byState = new Array(ITEM_SLOT_COUNT);
-            this.returnedLayers.set(item, byState);
+        const { returned } = item;
+        if (returned == null) return;
+        const resolve = this.returnedResolve(states);
+        if (resolve === ReturnedResolve.Never) return;
+        if (resolve === ReturnedResolve.WhereReturnedReads && !readsAny(this.derivationSources(), returned)) return;
+        let bySlot = this.returnedLayers.get(item);
+        if (bySlot == null) {
+            bySlot = new Map();
+            this.returnedLayers.set(item, bySlot);
         }
-        let style = byState[states.slot];
+        let style = bySlot.get(states.slot);
         if (style === undefined) {
-            style = this.layerReturned(item, states) ?? null;
-            byState[states.slot] = style;
+            style = this.layerReturned(item, states);
+            if (style !== undefined) bySlot.set(states.slot, style);
         }
-        return style ?? undefined;
+        return style;
+    }
+
+    /** What {@link resolveLayers} decides for an item styler result in `states` without a datum style. */
+    private returnedResolve(states: ItemStates<TState>): ReturnedResolve {
+        let resolve = this.returnedResolves[states.slot];
+        if (resolve === undefined) {
+            const sources = this.derivationSources();
+            const stylerReturned = this.stylerReturned(states);
+            if (readsAny(sources, this.stateStyle(states)) || readsAny(sources, stylerReturned)) {
+                resolve = ReturnedResolve.Always;
+            } else {
+                resolve = stylerReturned == null ? ReturnedResolve.Never : ReturnedResolve.WhereReturnedReads;
+            }
+            this.returnedResolves[states.slot] = resolve;
+        }
+        return resolve;
     }
 
     /** An item's result as returned, resolved with the state styles; none where it needs no resolve with them. */
