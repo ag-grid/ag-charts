@@ -166,10 +166,13 @@ function migrateNoteColors<T>(note: T, overrideMarker: boolean): T {
     if (!isObject(note) || !NOTE_COLOR_KEYS.some((key) => key in note)) return note;
 
     const { marker, ...rest } = note as Record<string, unknown>;
+    // Leave an invalid marker for validation to report.
+    if (marker != null && !isPlainObject(marker)) return note;
+
     const migratedMarker: Record<string, unknown> = isPlainObject(marker) ? { ...marker } : {};
     for (const key of NOTE_COLOR_KEYS) {
         if (!(key in rest)) continue;
-        if (overrideMarker || migratedMarker[key] == null) migratedMarker[key] = rest[key];
+        if (rest[key] != null && (overrideMarker || migratedMarker[key] == null)) migratedMarker[key] = rest[key];
         delete rest[key];
     }
     return { ...rest, marker: migratedMarker } as T;
