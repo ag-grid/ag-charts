@@ -26,11 +26,12 @@ export function createId<T extends IDTypes | string = string>(instance: Identifi
     const constructor = instance.constructor;
     let className = Object.hasOwn(constructor, 'className') ? constructor.className : constructor.name;
 
-    Debug.inDevelopmentMode(() => {
-        if (className == null || className === '') {
-            throw new Error(`The ${String(constructor)} is missing the 'className' property.`);
-        }
-    });
+    if (className == null || className === '') {
+        const constructorName = String(constructor); // NOSONAR: S6551, the constructor is a class, so this prints its source
+        Debug.inDevelopmentMode(() => {
+            throw new Error(`The ${constructorName} is missing the 'className' property.`);
+        });
+    }
     className ??= 'Unknown';
 
     const nextId = (ID_MAP.get(className) ?? 0) + 1;
