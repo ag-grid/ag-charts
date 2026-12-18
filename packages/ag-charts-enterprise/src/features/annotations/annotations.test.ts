@@ -11,6 +11,7 @@ import type {
 import {
     clickAction,
     deproxy,
+    differingBytes,
     doubleClickAction,
     dragAction,
     expectErrorsCalls,
@@ -397,6 +398,18 @@ describe('Annotations', () => {
                 ],
             });
             await compare();
+        });
+
+        it('spaces the lines of a marker label by its lineHeight', async () => {
+            await prepareChart();
+            const label = { text: 'A\nB' };
+            const note = { type: 'note', text: 'Lines', x: { __type: 'date', value: '2024-07-01' }, y: 75 };
+            const natural = await applyAnnotations([{ ...note, marker: { shape: 'circle', size: 40, label } }]);
+            const spaced = await applyAnnotations([
+                { ...note, marker: { shape: 'circle', size: 40, label: { ...label, lineHeight: 30 } } },
+            ]);
+
+            expect(differingBytes(spaced, natural)).toBeGreaterThan(0);
         });
 
         const SAVED_NOTE = { type: 'note', text: 'Saved', x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
