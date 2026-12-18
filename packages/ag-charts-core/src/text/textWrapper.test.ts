@@ -54,6 +54,20 @@ vi.mock('../rendering/canvasUtil', () => ({
     }),
 }));
 
+// Sums the input length of every graphemeSegments call so a test can prove the row loop segments once,
+// not once per wrapped row. The passthrough leaves segmentation behaviour unchanged.
+const segmentedChars = vi.hoisted(() => ({ total: 0 }));
+vi.mock('./textUtil', async (importActual) => {
+    const actual = await importActual<typeof import('./textUtil')>();
+    return {
+        ...actual,
+        graphemeSegments: (text: string) => {
+            segmentedChars.total += text.length;
+            return actual.graphemeSegments(text);
+        },
+    };
+});
+
 // Zero-width spaces, joiners and word joiners draw nothing; every other codepoint counts as one character.
 function joinedWidth(text: string, charWidth: number, join: number) {
     const length = [...text.replaceAll(/[\u200B\u2060\u200D]/g, '')].length;
@@ -2243,6 +2257,61 @@ describe('wrapping fits each line as drawn, not by the sum of its characters', (
                     );
                 }
             }
+        }
+    });
+});
+
+describe('bounds the wrapping cost of a very long label', () => {
+    const font = { fontSize: 12 };
+
+    it('segments each source line once rather than re-segmenting the remainder per row', () => {
+        const label = 'ab '.repeat(2000);
+        segmentedChars.total = 0;
+        const lines = wrapLines(label, { font, maxWidth: 90 });
+        expect(lines.length).toBeGreaterThan(100);
+        expect(segmentedChars.total).toBeGreaterThan(label.length / 2);
+        expect(segmentedChars.total).toBeLessThan(label.length * 4);
+    });
+
+    it('stays bounded when each wrap point orphans a combining mark from its base space', () => {
+        const label = 'ab  \u0301'.repeat(2000);
+        segmentedChars.total = 0;
+        const lines = wrapLines(label, { font, maxWidth: 90 });
+        expect(lines.length).toBeGreaterThan(100);
+        expect(segmentedChars.total).toBeGreaterThan(label.length / 2);
+        expect(segmentedChars.total).toBeLessThan(label.length * 4);
+    });
+
+    it('wraps a long rotated label in linear time', () => {
+        const label = 'ab '.repeat(2000);
+        segmentedChars.total = 0;
+        fitLabelText(
+            label,
+            { wrapping: 'on-space', overflowStrategy: 'ellipsis', rotated: { rotation: 45, width: 120, height: 120 } },
+            font
+        );
+        // The turned fit issues a geometry-bounded number of whole-label wraps, each linear after one segmentation.
+        expect(segmentedChars.total).toBeGreaterThan(label.length / 2);
+        expect(segmentedChars.total).toBeLessThan(label.length * 40);
+    });
+
+    it.each(['ellipsis', 'hide'] as const)(
+        'clips a very long label to the same lines as a shorter overflowing prefix (%s)',
+        (overflow) => {
+            const options = { font, maxWidth: 90, maxHeight: 65, overflow };
+            const long = wrapLines('ab '.repeat(2000), options);
+            const prefix = wrapLines('ab '.repeat(40), options);
+            expect(long).toEqual(prefix);
+        }
+    );
+
+    it('keeps grapheme boundaries wrapping a long combining-mark label across many rows', () => {
+        const label = 'e\u0301 '.repeat(300);
+        const lines = wrapLines(label, { font, maxWidth: 65 });
+        expect(lines.length).toBeGreaterThan(50);
+        for (const line of lines) {
+            expect(hasOrphanedCombiningMark(line)).toBe(false);
+            expect(mockMeasurer.textWidth(line)).toBeLessThanOrEqual(65);
         }
     });
 });
