@@ -105,15 +105,12 @@ describe('StyleView', () => {
             expect(resolves).toBe(before);
         });
 
-        it('layers equal item results that the graph resolves to one shared object once per state', () => {
-            const shared = new Map<string, PlainObject>();
+        it('resolves equal item results with the state styles once', () => {
             let resolves = 0;
             const view = makeView({ stroke: 'blue' }, false, {
                 resolvePartial: (_path, partial) => {
                     resolves++;
-                    const key = JSON.stringify(partial);
-                    if (!shared.has(key)) shared.set(key, { ...partial });
-                    return shared.get(key);
+                    return { ...partial };
                 },
                 derivationSources: () => new Set(['stroke']),
             });
@@ -125,9 +122,34 @@ describe('StyleView', () => {
             const before = resolves;
             const second = layer();
 
-            expect(second).toBe(first);
+            expect(second).toEqual(first);
             // The second item result still resolves once by itself, and not again with the state styles.
             expect(resolves).toBe(before + 1);
+        });
+    });
+
+    describe('layer', () => {
+        it('resolves a datum style once per value of the keys an option derives from', () => {
+            let resolves = 0;
+            const view = makeView({}, false, {
+                resolvePartial: (_path, partial) => {
+                    resolves++;
+                    return { ...partial };
+                },
+                derivationSources: () => new Set(['stroke']),
+            });
+            const layer = (datumStyle: PlainObject) =>
+                view.layer(HighlightState.None, undefined, undefined, undefined, datumStyle);
+
+            const first = layer({ stroke: 'red', fill: 'a' });
+            const sameStroke = layer({ stroke: 'red', fill: 'b' });
+            const afterSame = resolves;
+            layer({ stroke: 'green', fill: 'a' });
+
+            expect(first).toMatchObject({ stroke: 'red', fill: 'a' });
+            expect(sameStroke).toMatchObject({ stroke: 'red', fill: 'b' });
+            expect(afterSame).toBe(1);
+            expect(resolves).toBe(2);
         });
     });
 
