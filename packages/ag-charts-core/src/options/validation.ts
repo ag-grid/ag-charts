@@ -118,6 +118,12 @@ export interface ValidateParams {
     silentAdvisories?: boolean;
     /** Accept a theme operator (`{ $op: ... }`) wherever a value is expected, as theme templates and overrides may. */
     themeOperators?: boolean;
+    /** The chart's module scope, for defs that embed another series' options. */
+    moduleRegistry?: SeriesModuleLookup;
+}
+
+export interface SeriesModuleLookup {
+    getSeriesModule(type: string): { readonly options?: OptionsDefs<any> } | undefined;
 }
 
 export enum ErrorType {

@@ -16,8 +16,8 @@ const scenarios = [
     {
         name: 'Mixed modules A',
         import: '{ BoxPlotSeriesModule, NavigatorModule }',
-        srcLimit: '356 kB',
-        distLimit: '357 kB',
+        srcLimit: '302 kB',
+        distLimit: '303 kB',
     },
     {
         name: 'Mixed modules B',

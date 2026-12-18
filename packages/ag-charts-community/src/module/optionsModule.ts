@@ -771,6 +771,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             skipDisabledNodeValidation: true,
             silentAdvisories: true,
             logger: this.logger,
+            moduleRegistry: this.moduleRegistry,
         };
 
         this.validateSeriesOptions(processedOptions, secondPassParams);
@@ -929,7 +930,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     }
 
     private get validateParams(): ValidateParams {
-        return { logger: this.logger };
+        return { logger: this.logger, moduleRegistry: this.moduleRegistry };
     }
 
     private logValidationErrors(invalid: ValidationError[]) {

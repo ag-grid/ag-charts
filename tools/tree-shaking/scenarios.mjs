@@ -51,6 +51,32 @@ export const scenarios = [
         },
     },
     {
+        name: 'enterprise: bar + navigator',
+        imports: {
+            'ag-charts-enterprise': [
+                'AgCharts',
+                'ModuleRegistry',
+                'BarSeriesModule',
+                'NumberAxisModule',
+                'CategoryAxisModule',
+                'NavigatorModule',
+            ],
+        },
+    },
+    {
+        name: 'enterprise: line + zoom, no navigator',
+        imports: {
+            'ag-charts-enterprise': [
+                'AgCharts',
+                'ModuleRegistry',
+                'LineSeriesModule',
+                'NumberAxisModule',
+                'CategoryAxisModule',
+                'ZoomModule',
+            ],
+        },
+    },
+    {
         name: 'enterprise: box plot',
         imports: {
             'ag-charts-enterprise': [
