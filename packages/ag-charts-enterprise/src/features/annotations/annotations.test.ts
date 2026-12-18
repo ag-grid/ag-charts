@@ -1154,8 +1154,9 @@ describe('Annotations', () => {
         const dialogTabs = () =>
             Array.from(chartBody().querySelectorAll('.ag-charts-dialog__tab-button'), (button) => button.textContent);
         const dialogInputs = () =>
-            Array.from(chartBody().querySelectorAll('.ag-charts-dialog input[aria-label]'), (input) =>
-                input.getAttribute('aria-label')
+            Array.from(
+                chartBody().querySelectorAll<HTMLInputElement>('.ag-charts-dialog input[aria-label]'),
+                (input) => [input.getAttribute('aria-label'), input.value]
             );
 
         const VALUE = 'a number or bigint, a string or a date or an object';
@@ -1280,19 +1281,43 @@ describe('Annotations', () => {
             ]);
         });
 
-        it('offers coordinate inputs only for the axes that an axis value positions', async () => {
+        it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part and adding a missing one', async () => {
             await prepareFixedAxesChart([
-                { type: 'line', start: { x: { ratio: 0.2 }, y: 50 }, end: { x: atRatio(0.8), y: { ratio: 0.5 } } },
+                {
+                    type: 'line',
+                    start: { x: { ratio: 0.2 }, y: 50 },
+                    end: { x: atRatio(0.8), y: { ratio: 0.5, offset: 4 } },
+                },
                 { type: 'horizontal-line', value: { ratio: 0.2 } },
             ]);
+            const body = chartBody();
 
-            await openAnnotationSettings(chart, canvasPoint(0.5, 0.5));
+            await openAnnotationSettings(chart, canvasPoint(0.5, { ratio: 0.5, offset: 2 }));
             expect(dialogTabs()).toEqual(['Line', 'Text', 'Coordinates']);
-            expect(dialogInputs()).toEqual(['Start: Y', 'End: X']);
+            expect(dialogInputs()).toEqual([
+                ['Start: X position %', '20'],
+                ['Start: X position px', '0'],
+                ['Start: Y', '50'],
+                ['End: X', expect.stringMatching(/^2024-10-/)],
+                ['End: Y position %', '50'],
+                ['End: Y position px', '4'],
+            ]);
+
+            await commitInput(body, 'Start: X position px', '10');
+            await commitInput(body, 'End: Y position %', '25');
+            expect(chart.getState().annotations?.[0]).toMatchObject({
+                start: { x: { ratio: 0.2, offset: 10 }, y: 50 },
+                end: { y: { ratio: 0.25, offset: 4 } },
+            });
             await press('.ag-charts-dialog__close-button');
 
             await openAnnotationSettings(chart, canvasPoint(0.5, 0.2));
-            expect(dialogTabs()).toEqual(['Line', 'Text']);
+            expect(dialogInputs()).toEqual([
+                ['Value: Y position %', '20'],
+                ['Value: Y position px', '0'],
+            ]);
+            await commitInput(body, 'Value: Y position px', '-6');
+            expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
         });
 
         it('warns about and drops a coordinate that is neither a value nor a position, or a position where only values go', async () => {
