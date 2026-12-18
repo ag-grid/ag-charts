@@ -257,6 +257,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             allKeyMappings,
             keySortOrders,
             keyHasIsoStrings,
+            keyRejections,
         } = this.extractKeys(keyDefs, sources, getProcessValue);
 
         const {
@@ -278,7 +279,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             (def, scope, processValue) => {
                 const keyDef = keyEquivalentValueDefs.get(def);
                 const keys = keyDef == null ? undefined : allKeyMappings.get(keyDef)?.get(scope);
-                return sharedKeyReader(keys, invalidKeys.get(scope), processValue);
+                return sharedKeyReader(keys, keys && keyRejections.get(keys), processValue);
             }
         );
 
@@ -356,6 +357,8 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
         const allKeys = new Map<(typeof keyDefs)[number], Map<ScopeId, unknown[]>>();
         const keySortOrders = new Map<number, SortOrderEntry>();
         const keyHasIsoStrings: boolean[] = [];
+        // Rejections per key column; invalidKeys holds only the last key definition's rejections for a scope.
+        const keyRejections = new Map<unknown[], boolean[] | undefined>();
 
         let keyDefKeys: Map<ScopeId, unknown[]>;
         let scopeDataProcessed: Map<unknown[], ScopeId>;
@@ -456,6 +459,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
                 if (missingScopeData) {
                     missingData.set(scope, missingScopeData);
                 }
+                keyRejections.set(keys, invalidScopeKeys);
             }
 
             // Store the computed sort order entry for this key definition
@@ -479,6 +483,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             allKeyMappings: allKeys,
             keySortOrders,
             keyHasIsoStrings,
+            keyRejections,
         };
     }
 

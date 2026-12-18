@@ -382,6 +382,21 @@ describe('DataExtractor', () => {
                 expectSameDomainsAndFlags(data, [index], name === 'no key' ? [1, 2, 3, 4, undefined] : [1, 2, 3, 4]);
             });
 
+            it('runs the value processor for rows its own key rejected when another key rejects other rows', () => {
+                const dataModel = createDataModel({
+                    props: [
+                        { ...keyProperty('x', 'unit-time', { id: 'xKey' }), scopes: ['test'] },
+                        { ...keyProperty('z', 'category', { id: 'zKey' }), scopes: ['test'] },
+                        { ...valueProperty('x', 'unit-time', { id: 'xValue' }), scopes: ['test'] },
+                    ],
+                });
+                const result = dataModel.processData(basicDataSet([{ z: 'a' }, { x: 2 }, { x: 3, z: 'b' }]))!;
+                expectWarningsCalls().not.toHaveLength(0);
+
+                expect(result.domain.keys[0]).toEqual([2, 3, undefined]);
+                expect(result.domain.values[0]).toEqual([2, 3, undefined]);
+            });
+
             it('matches the Set path for several rejected keys', () => {
                 const data: object[] = [
                     { x: null, y: 0 },
