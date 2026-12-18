@@ -467,7 +467,15 @@ export class SeriesAreaManager extends BaseManager {
     }
 
     private onZoomChangeComplete(event: ZoomChangeCompleteEvent): void {
+        const { appliedHoverEvent } = this.highlight;
+        const { lastHover } = this.tooltip;
         this.clearAll();
+
+        // A programmatic zoom moves the content but not the pointer, so pick again under it on the redraw.
+        if (event.source === 'chart-update' && this.getHoverDevice() === 'pointer') {
+            this.highlight.stashedHoverEvent ??= appliedHoverEvent;
+            this.tooltip.lastHover ??= lastHover;
+        }
         this.focus.pendingViewportFocus = computePendingViewportFocus(event);
     }
 
