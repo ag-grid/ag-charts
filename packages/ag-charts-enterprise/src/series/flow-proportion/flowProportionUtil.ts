@@ -69,36 +69,106 @@ export function computeNodeGraph<N extends Node, L extends Link<N>>(
     return { links, nodeGraph, maxPathLength };
 }
 
-function findCircularLinks<N extends Node, L extends Link<N>>(links: L[], link: L, into: Set<L>, stack: L[]) {
-    const stackIndex = stack.indexOf(link);
-    if (stackIndex !== -1) {
-        for (let i = stackIndex; i < stack.length; i += 1) {
-            into.add(stack[i]);
+interface SccFrame {
+    id: string;
+    next: number;
+}
+
+function computeStronglyConnectedComponents(links: readonly Link<Node>[]) {
+    const adjacency = new Map<string, string[]>();
+    const ensure = (id: string) => {
+        let successors = adjacency.get(id);
+        if (successors == null) {
+            successors = [];
+            adjacency.set(id, successors);
         }
-        return;
+        return successors;
+    };
+    for (const { fromNode, toNode } of links) {
+        ensure(toNode.id);
+        ensure(fromNode.id).push(toNode.id);
     }
 
-    stack.push(link);
-    const { toNode } = link;
-    for (const next of links) {
-        if (next.fromNode === toNode) {
-            findCircularLinks(links, next, into, stack);
+    const sccIds = new Map<string, number>();
+    const index = new Map<string, number>();
+    const lowLink = new Map<string, number>();
+    const onStack = new Set<string>();
+    const componentStack: string[] = [];
+    let nextIndex = 0;
+    let nextSccId = 0;
+
+    const enter = (id: string) => {
+        index.set(id, nextIndex);
+        lowLink.set(id, nextIndex);
+        nextIndex += 1;
+        componentStack.push(id);
+        onStack.add(id);
+    };
+    const relaxLowLink = (id: string, candidate: number) => {
+        lowLink.set(id, Math.min(lowLink.get(id)!, candidate));
+    };
+    const closeComponent = (id: string) => {
+        let member: string;
+        do {
+            member = componentStack.pop()!;
+            onStack.delete(member);
+            sccIds.set(member, nextSccId);
+        } while (member !== id);
+        nextSccId += 1;
+    };
+
+    const visitFrame = (workStack: SccFrame[], frame: SccFrame) => {
+        if (frame.next === 0) {
+            enter(frame.id);
+        }
+
+        const successors = adjacency.get(frame.id)!;
+        if (frame.next < successors.length) {
+            const successor = successors[frame.next];
+            frame.next += 1;
+            if (!index.has(successor)) {
+                workStack.push({ id: successor, next: 0 });
+            } else if (onStack.has(successor)) {
+                relaxLowLink(frame.id, index.get(successor)!);
+            }
+            return true;
+        }
+
+        if (lowLink.get(frame.id) === index.get(frame.id)) {
+            closeComponent(frame.id);
+        }
+        return false;
+    };
+
+    for (const root of adjacency.keys()) {
+        if (index.has(root)) continue;
+
+        const workStack: SccFrame[] = [{ id: root, next: 0 }];
+        while (workStack.length > 0) {
+            const frame = workStack.at(-1)!;
+            if (visitFrame(workStack, frame)) continue;
+
+            workStack.pop();
+            const parent = workStack.at(-1);
+            if (parent != null) {
+                relaxLowLink(parent.id, lowLink.get(frame.id)!);
+            }
         }
     }
-    stack.pop();
+
+    return sccIds;
 }
 
 function removeCircularLinks<N extends Node, L extends Link<N>>(links: L[], logger: Logger) {
-    const circularLinks = new Set<L>();
-    for (const link of links) {
-        findCircularLinks(links, link, circularLinks, []);
+    const sccIds = computeStronglyConnectedComponents(links);
+    const isCircular = (link: L) => sccIds.get(link.fromNode.id) === sccIds.get(link.toNode.id);
+
+    if (!links.some(isCircular)) {
+        return links;
     }
 
-    if (circularLinks.size !== 0) {
-        logger.warnOnce('Some links formed circular references. These will be removed from the output.');
-    }
-
-    return circularLinks.size === 0 ? links : links.filter((link) => !circularLinks.has(link));
+    logger.warnOnce('Some links formed circular references. These will be removed from the output.');
+    return links.filter((link) => !isCircular(link));
 }
 
 function computePathLength<N extends Node, L extends Link<N>>(
