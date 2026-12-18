@@ -1,3 +1,9 @@
+/**
+ * The shared and fresh cases of the series conformance suite.
+ *
+ * F-<n> ids in this file are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting
+ * Product review.
+ */
 import { expect } from 'vitest';
 
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
@@ -15,6 +21,7 @@ import {
     unorderedGeometry,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
+import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
 import type {
     ConformanceExample,
     ConformanceLegendKind,
@@ -346,6 +353,7 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
     CAPABILITIES_MATCH,
     BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    C12_SIZE_SWEEP,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
