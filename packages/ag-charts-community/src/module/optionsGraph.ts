@@ -47,6 +47,7 @@ import {
     PATH_EDGE,
     PRUNE_EDGE,
     RESOLVED_TO_BRANCH,
+    SHALLOW_OPTION_KEYS,
     USER_OPTIONS_EDGE,
     USER_PARTIAL_OPTIONS_EDGE,
     getPathSafe,
@@ -239,10 +240,6 @@ export function createOptionsGraph(
         };
     });
 }
-
-// Opaque user pass-through payloads, never descended into — so a user-supplied cycle in one of
-// them (e.g. `context` holding a self-referential object) cannot overflow an options walk.
-export const SHALLOW_OPTION_KEYS = new Set<string>(['context', 'data', 'topology']);
 
 // Array values here are ordered fallback lists or severity sets, so a user array replaces the theme
 // default wholesale rather than merging index-by-index. Non-array values are still descended.

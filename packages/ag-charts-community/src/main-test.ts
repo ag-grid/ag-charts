@@ -43,6 +43,7 @@ export * from './chart/test/syncFixtures';
 export * from './chart/test/glowGapFixtures';
 export * from './chart/test/sectorGlowJoins';
 export * from './chart/test/sceneTextBoxes';
+export * from './chart/test/seriesLabelContrast';
 export * from './chart/test/conformance/seriesConformanceFixture';
 export * from './chart/test/conformance/conformanceCase';
 export * from './chart/test/conformance/conformanceCases';

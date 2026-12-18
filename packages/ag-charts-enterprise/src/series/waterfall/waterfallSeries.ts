@@ -1,4 +1,5 @@
 import type {
+    AgDrawingMode,
     AgItemShadowStyle,
     AgWaterfallSeriesItemStylerParams,
     AgWaterfallSeriesItemType,
@@ -1154,9 +1155,11 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<WaterfallNodeDatum, Rect<WaterfallNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1175,6 +1178,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
             rect.setStyleProperties(style as Required<NormalisedWaterfallSeriesStyle>, fillBBox);
 
             rect.cornerRadius = style.cornerRadius ?? 0;
+            rect.drawingMode = drawingMode;
             const { shadow, glow } = this.getItemConfig(datum.itemType);
             rect.fillShadow = this.resolveItemShadow(
                 shadow,

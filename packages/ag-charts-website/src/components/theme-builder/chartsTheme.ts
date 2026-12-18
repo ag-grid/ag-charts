@@ -229,6 +229,9 @@ export const getShadowTheme = (themeName: AgChartThemeName): Theme => {
     return theme;
 };
 
+export const hasPatternFills = (themeName: AgChartThemeName): boolean =>
+    getThemeInstance(themeName).palette.fills.some(isPatternFill);
+
 /** `ag-opal`'s patterns, recoloured per series; `ag-opal-dark` shares them. */
 const PATTERN_TEMPLATES = getThemeInstance('ag-opal').palette.fills.filter(isPatternFill);
 

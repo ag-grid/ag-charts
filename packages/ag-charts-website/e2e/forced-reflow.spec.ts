@@ -5,7 +5,15 @@ import {
     formatReflowDiagnostics,
     traceAction,
 } from './forcedReflowDetection';
-import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForAllChartUpdates } from './util';
+import {
+    SELECTORS,
+    gotoExample,
+    hoverCanvas,
+    locateCanvas,
+    setupIntrinsicAssertions,
+    toExamplePageUrl,
+    waitForAllChartUpdates,
+} from './util';
 
 // CDP tracing is Chrome-specific; skip on other browsers.
 test.describe('forced reflow detection', () => {
@@ -195,6 +203,23 @@ test.describe('forced reflow detection', () => {
             applyPendingResize: visibleRows,
             updateBaseFont: 1,
         });
+    });
+
+    test('zoom button hover should not cause forced reflows', async ({ page }) => {
+        await gotoExample(page, toExamplePageUrl('financial-charts-e2e', 'zoom-navigator', 'vanilla').url);
+        const { height } = await locateCanvas(page);
+        await hoverCanvas(page, { x: 100, y: height / 2 });
+
+        const events = await traceAction(page, async () => {
+            await hoverCanvas(page, { x: 200, y: height - 100 });
+            await page.waitForTimeout(200);
+            await hoverCanvas(page, { x: 300, y: height - 90 });
+            await page.waitForTimeout(200);
+        });
+        const filtered = filterAgChartsReflows(analyseForcedReflows(events));
+        expect(filtered.count, formatReflowDiagnostics(filtered)).toBe(0);
+
+        await expect(page.getByTitle('Zoom in')).toBeVisible();
     });
 
     test('crosshair label hover should not cause forced reflows', async ({ page }) => {

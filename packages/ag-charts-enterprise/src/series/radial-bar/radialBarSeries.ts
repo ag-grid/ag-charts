@@ -422,6 +422,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
         const fillBBox = this.getShapeFillBBox();
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
@@ -453,6 +454,7 @@ export class RadialBarSeries extends _ModuleSupport.PolarSeries<
                     isGradientFill(fill) && fill.bounds !== 'item' ? { centerX: 0, centerY: 0 } : undefined;
 
                 node.setStyleProperties(style as NormalisedRadialSeriesStyle, fillBBox, fillParams);
+                node.drawingMode = drawingMode;
 
                 node.fillShadow = this.resolveItemShadow(
                     shadow,
