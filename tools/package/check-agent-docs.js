@@ -114,6 +114,13 @@ function checkGuide(pkg, text, contentsDir, exports) {
         if (name == null || /^[A-Z]+$/.test(name)) continue; // all-caps words such as `README` or `UMD`
         if (!everything.has(name)) errors.push(`${pkg}: \`${span}\` is not exported by any AG Charts package`);
     }
+    // Module names anywhere in the text, including inside calls such as `registerModules([AllCommunityModule])`.
+    const reported = new Set();
+    for (const [name] of text.matchAll(/\b[A-Z]\w+Module\w*/g)) {
+        if (everything.has(name) || reported.has(name) || errors.some((e) => e.includes(`\`${name}\``))) continue;
+        reported.add(name);
+        errors.push(`${pkg}: module \`${name}\` is not exported by any AG Charts package`);
+    }
     return errors;
 }
 

@@ -204,6 +204,13 @@ describe('check-agent-docs', () => {
         ]);
     });
 
+    it('reports a module name inside a call that is not exported', async () => {
+        const guide = GUIDE + 'Call `ModuleRegistry.registerModules([AllCommunityModules])` first.\n';
+        assert.deepEqual(await run(packedFixture({ guide })), [
+            'ag-charts-community: module `AllCommunityModules` is not exported by any AG Charts package',
+        ]);
+    });
+
     it('reports a missing CLAUDE.md', async () => {
         assert.deepEqual(await run(packedFixture({ claude: null })), [
             'ag-charts-community: CLAUDE.md missing or does not import @AGENTS.md',
