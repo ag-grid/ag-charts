@@ -1,3 +1,4 @@
+// F-<n> ids are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
 import { expect } from 'vitest';
 
 import {
