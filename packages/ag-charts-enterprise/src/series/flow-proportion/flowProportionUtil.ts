@@ -69,99 +69,131 @@ export function computeNodeGraph<N extends Node, L extends Link<N>>(
     return { links, nodeGraph, maxPathLength };
 }
 
-interface SccFrame {
-    id: string;
-    next: number;
+const UNVISITED = -1;
+
+interface LinkCsr {
+    idToIndex: Map<string, number>;
+    nodeCount: number;
+    /** Successors of node `v` are `targets[offsets[v] .. offsets[v + 1]]`. */
+    offsets: Int32Array;
+    targets: Int32Array;
 }
 
-function computeStronglyConnectedComponents(links: readonly Link<Node>[]) {
-    const adjacency = new Map<string, string[]>();
-    const ensure = (id: string) => {
-        let successors = adjacency.get(id);
-        if (successors == null) {
-            successors = [];
-            adjacency.set(id, successors);
+/** Dense-index the link endpoints and store the adjacency as a flat compressed-sparse-row graph. */
+function buildLinkCsr(links: readonly Link<Node>[]): LinkCsr {
+    const idToIndex = new Map<string, number>();
+    const indexOf = (id: string) => {
+        let i = idToIndex.get(id);
+        if (i === undefined) {
+            i = idToIndex.size;
+            idToIndex.set(id, i);
         }
-        return successors;
+        return i;
     };
+    const edgeFrom: number[] = [];
+    const edgeTo: number[] = [];
     for (const { fromNode, toNode } of links) {
-        ensure(toNode.id);
-        ensure(fromNode.id).push(toNode.id);
+        edgeFrom.push(indexOf(fromNode.id));
+        edgeTo.push(indexOf(toNode.id));
     }
+    const nodeCount = idToIndex.size;
+    const edgeCount = edgeFrom.length;
 
-    const sccIds = new Map<string, number>();
-    const index = new Map<string, number>();
-    const lowLink = new Map<string, number>();
-    const onStack = new Set<string>();
-    const componentStack: string[] = [];
+    const offsets = new Int32Array(nodeCount + 1);
+    for (let e = 0; e < edgeCount; e += 1) offsets[edgeFrom[e] + 1] += 1;
+    for (let v = 0; v < nodeCount; v += 1) offsets[v + 1] += offsets[v];
+
+    const targets = new Int32Array(edgeCount);
+    const cursor = offsets.slice(0, nodeCount);
+    for (let e = 0; e < edgeCount; e += 1) targets[cursor[edgeFrom[e]]++] = edgeTo[e];
+
+    return { idToIndex, nodeCount, offsets, targets };
+}
+
+/**
+ * Iterative Tarjan strongly-connected-components; two nodes share the returned SCC id iff they lie
+ * on a common directed cycle. Traversal state is held in reusable index-keyed typed arrays (one DFS
+ * stack shared across roots) to avoid per-node allocation on each Sankey node-data refresh.
+ */
+function computeStronglyConnectedComponents(links: readonly Link<Node>[]) {
+    const { idToIndex, nodeCount, offsets, targets } = buildLinkCsr(links);
+
+    const nodeIndex = new Int32Array(nodeCount).fill(UNVISITED);
+    const lowLink = new Int32Array(nodeCount);
+    const onStack = new Uint8Array(nodeCount);
+    const sccIds = new Int32Array(nodeCount).fill(UNVISITED);
+
+    const componentStack = new Int32Array(nodeCount);
+    let componentTop = 0;
     let nextIndex = 0;
     let nextSccId = 0;
-
-    const enter = (id: string) => {
-        index.set(id, nextIndex);
-        lowLink.set(id, nextIndex);
-        nextIndex += 1;
-        componentStack.push(id);
-        onStack.add(id);
-    };
-    const relaxLowLink = (id: string, candidate: number) => {
-        lowLink.set(id, Math.min(lowLink.get(id)!, candidate));
-    };
-    const closeComponent = (id: string) => {
-        let member: string;
+    const closeComponent = (root: number) => {
+        let member: number;
         do {
-            member = componentStack.pop()!;
-            onStack.delete(member);
-            sccIds.set(member, nextSccId);
-        } while (member !== id);
+            member = componentStack[--componentTop];
+            onStack[member] = 0;
+            sccIds[member] = nextSccId;
+        } while (member !== root);
         nextSccId += 1;
     };
 
-    const visitFrame = (workStack: SccFrame[], frame: SccFrame) => {
-        if (frame.next === 0) {
-            enter(frame.id);
-        }
+    // DFS frames as parallel arrays (node + next-successor cursor), the stack reused across roots.
+    const frameNode = new Int32Array(nodeCount);
+    const frameNext = new Int32Array(nodeCount);
 
-        const successors = adjacency.get(frame.id)!;
-        if (frame.next < successors.length) {
-            const successor = successors[frame.next];
-            frame.next += 1;
-            if (!index.has(successor)) {
-                workStack.push({ id: successor, next: 0 });
-            } else if (onStack.has(successor)) {
-                relaxLowLink(frame.id, index.get(successor)!);
+    for (let root = 0; root < nodeCount; root += 1) {
+        if (nodeIndex[root] !== UNVISITED) continue;
+
+        frameNode[0] = root;
+        frameNext[0] = 0;
+        let stackTop = 1;
+
+        while (stackTop > 0) {
+            const v = frameNode[stackTop - 1];
+            let next = frameNext[stackTop - 1];
+
+            if (next === 0) {
+                nodeIndex[v] = nextIndex;
+                lowLink[v] = nextIndex;
+                nextIndex += 1;
+                componentStack[componentTop++] = v;
+                onStack[v] = 1;
             }
-            return true;
-        }
 
-        if (lowLink.get(frame.id) === index.get(frame.id)) {
-            closeComponent(frame.id);
-        }
-        return false;
-    };
+            const end = offsets[v + 1];
+            let descended = false;
+            for (let edge = offsets[v] + next; edge < end; edge += 1) {
+                const w = targets[edge];
+                next += 1;
+                if (nodeIndex[w] === UNVISITED) {
+                    frameNext[stackTop - 1] = next;
+                    frameNode[stackTop] = w;
+                    frameNext[stackTop] = 0;
+                    stackTop += 1;
+                    descended = true;
+                    break;
+                } else if (onStack[w] === 1 && nodeIndex[w] < lowLink[v]) {
+                    lowLink[v] = nodeIndex[w];
+                }
+            }
+            if (descended) continue;
 
-    for (const root of adjacency.keys()) {
-        if (index.has(root)) continue;
+            if (lowLink[v] === nodeIndex[v]) closeComponent(v);
 
-        const workStack: SccFrame[] = [{ id: root, next: 0 }];
-        while (workStack.length > 0) {
-            const frame = workStack.at(-1)!;
-            if (visitFrame(workStack, frame)) continue;
-
-            workStack.pop();
-            const parent = workStack.at(-1);
-            if (parent != null) {
-                relaxLowLink(parent.id, lowLink.get(frame.id)!);
+            stackTop -= 1;
+            if (stackTop > 0) {
+                const parent = frameNode[stackTop - 1];
+                if (lowLink[v] < lowLink[parent]) lowLink[parent] = lowLink[v];
             }
         }
     }
 
-    return sccIds;
+    return (id: string) => sccIds[idToIndex.get(id)!];
 }
 
 function removeCircularLinks<N extends Node, L extends Link<N>>(links: L[], logger: Logger) {
-    const sccIds = computeStronglyConnectedComponents(links);
-    const isCircular = (link: L) => sccIds.get(link.fromNode.id) === sccIds.get(link.toNode.id);
+    const sccIdOf = computeStronglyConnectedComponents(links);
+    const isCircular = (link: L) => sccIdOf(link.fromNode.id) === sccIdOf(link.toNode.id);
 
     if (!links.some(isCircular)) {
         return links;
