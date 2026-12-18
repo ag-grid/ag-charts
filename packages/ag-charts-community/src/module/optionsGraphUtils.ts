@@ -113,6 +113,14 @@ export function isRatio(value: unknown): value is number {
     return isNumber(value) && value >= 0 && value <= 1;
 }
 
+// Opaque user pass-through payloads, never descended into — so a user-supplied cycle in one of
+// them (e.g. `context` holding a self-referential object) cannot overflow an options walk.
+export const SHALLOW_OPTION_KEYS = new Set<string>(['context', 'data', 'topology']);
+
+export function pathEntersShallowKey(path: string[]) {
+    return path.some((part) => SHALLOW_OPTION_KEYS.has(part));
+}
+
 export function hasPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type PlainObject, markThemeOperators } from 'ag-charts-core';
 import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-test';
@@ -23,20 +23,51 @@ function prepareOptions(options: PlainObject) {
 describe('OptionsGraph', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        delete (Object.prototype as any).testMarker;
-    });
+    describe('theme operators cannot read host pass-through branches', () => {
+        const secret = 's3cr3t';
+        const withHostData = () =>
+            prepareOptions({
+                data: [{ secret }],
+                series: [{ type: 'line', data: [{ secret }] }],
+                context: { secret },
+                topology: { secret },
+            });
 
-    it.each(['$merge', '$clone'])('should ignore prototype keys of a user row grafted by %s', (operator) => {
-        const row = JSON.parse('{ "__proto__": { "testMarker": 1 }, "value": 2 }');
-        const overrides = { line: { title: { [operator]: { $path: '/series/0/data/0' } } } };
-        const userOptions = prepareOptions({ series: [{ type: 'line', data: [row] }] });
-        const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
+        it.each([
+            ['root data', '/data/0/secret'],
+            ['series data', '/series/0/data/0/secret'],
+            ['context', '/context/secret'],
+            ['topology', '/topology/secret'],
+        ])('$path into %s does not resolve', (_name, path) => {
+            const overrides = { line: { title: { text: { $path: path } } } };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
 
-        expect(({} as any).testMarker).toBeUndefined();
-        expect(Object.prototype).not.toHaveProperty('testMarker');
-        expect(options.title).toEqual({ value: 2 });
-        expect(Object.keys(options.title)).not.toContain('__proto__');
+            expect(options.title?.text).toBeUndefined();
+        });
+
+        it.each(['$merge', '$clone'])('%s of a $path into host data does not graft the data row', (operator) => {
+            const overrides = { line: { title: { [operator]: { $path: '/series/0/data/0' } } } };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title).toBeUndefined();
+        });
+
+        it('$isUserOption cannot probe a host pass-through key', () => {
+            const overrides = {
+                line: { title: { text: { $if: [{ $isUserOption: '/series/0/data/0/secret' }, 'leaked', 'safe'] } } },
+            };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title?.text).toBe('safe');
+        });
+
+        it('a theme operator still resolves a legitimate option path', () => {
+            const userOptions = prepareOptions({ subtitle: { text: 'hello' } });
+            const overrides = { line: { title: { text: { $path: '/subtitle/text' } } } };
+            const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title?.text).toBe('hello');
+        });
     });
 
     describe('user option operators', () => {
@@ -76,25 +107,6 @@ describe('OptionsGraph', () => {
             const options = new OptionsGraph({}, userOptions, params).resolve(testLogger);
 
             expect(options.title).toStrictEqual({ text: 'secret', color: 'red' });
-        });
-
-        it('should not interpret operators in a user row grafted by $merge or $clone', () => {
-            const row = { value: 2, text: { $path: '/subtitle/text' } };
-            const overrides = {
-                line: {
-                    title: { $merge: { $path: '/series/0/data/0' } },
-                    footnote: { $clone: { $path: '/series/0/data/0' } },
-                },
-            };
-            const userOptions = prepareOptions({
-                subtitle: { text: 'secret' },
-                series: [{ type: 'line', data: [row] }],
-            });
-            const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
-
-            expect(options.title).toStrictEqual({ value: 2 });
-            expect(options.footnote).toStrictEqual({ value: 2 });
-            expectWarningsCalls().toStrictEqual([[ignoredWarning('title.text')], [ignoredWarning('footnote.text')]]);
         });
 
         it('should interpret operators in a literal theme operand of $merge or $clone', () => {
