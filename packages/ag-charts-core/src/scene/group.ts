@@ -350,7 +350,8 @@ export class Group<TDatum = unknown> extends Node<TDatum> {
         this.shadowCasterCount = -1;
         this.childGroups = undefined;
         this.sharedCasterCount = -1;
-        this.shadowVersion++;
+        // Setters in the Node constructor run this before `shadowVersion = 0` is assigned; `undefined + 1` would be NaN.
+        this.shadowVersion = (this.shadowVersion ?? 0) + 1;
         super.markDirty(property);
     }
 

@@ -153,7 +153,16 @@ export class RadialColumnShape<D = any> extends Path<D> {
         return [innerRadius, outerRadius];
     }
 
+    private silhouetteBBox: BBox | undefined = undefined;
+
+    protected override getSilhouetteBBox(): BBox {
+        this.updatePathIfDirty();
+        this.silhouetteBBox ??= this.path.computeBBox();
+        return this.silhouetteBBox;
+    }
+
     override updatePath() {
+        this.silhouetteBBox = undefined;
         const { isBeveled } = this;
 
         if (!this.updateRoundedPath()) {

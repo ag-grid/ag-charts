@@ -1,6 +1,6 @@
 import type { CssColor, FontFamily, FontSize, FontStyle, FontWeight, PixelSize } from 'ag-charts-types';
 
-import { type WithOwnerDocument, splitOwnerDocument } from './ownerDocument';
+import { createElement } from '../dom/domElements';
 import { Widget } from './widget';
 
 /** Inline text styling for a `TextSpanWidget`. Omitted properties are inherited from the parent. */
@@ -16,13 +16,11 @@ export interface TextSpanStyle {
 /** A `<span>` of visible text, such as the label beside an icon in a menu row or toolbar button. */
 export class TextSpanWidget extends Widget<HTMLSpanElement> {
     /**
-     * @param ownerDocument - Optional: the document to create the element in (see `WithOwnerDocument`).
      * @param text - The initial text content.
      * @param classNames - Class names to add.
      */
-    constructor(...args: WithOwnerDocument<[text?: string, ...classNames: string[]]>) {
-        const [ownerDocument, [text, ...classNames]] = splitOwnerDocument(args);
-        super(ownerDocument.createElement('span'));
+    constructor(text?: string, ...classNames: string[]) {
+        super(createElement('span'));
         if (classNames.length > 0) this.addClass(...classNames);
         if (text !== undefined) this.setTextContent(text);
     }

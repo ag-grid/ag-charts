@@ -1,8 +1,8 @@
 import type { SceneTextOwner } from '../sceneTextBoxes';
 
 /**
- * Known text overflow defects found by the size sweep, each with the ticket that tracks it, or the finding id (F-n)
- * under which it is collated for review with Product before any ticket is raised.
+ * Known text overflow defects found by the size sweep, each with the ticket that tracks it or a finding id. F-<n> ids
+ * are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
  */
 const DEFECTS = {
     bottomAxisTitle: 'AG-19807: the bottom axis title is drawn below the chart',

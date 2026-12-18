@@ -477,6 +477,7 @@ export abstract class RadialColumnSeriesBase<
         const fillBBox = this.getShapeFillBBox();
         const { shadow, glow } = this.options;
         const hasItemStylers = this.hasItemStylers();
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
 
         selection
             .update(selectionData, undefined, (datum) => this.getDatumId(datum))
@@ -510,6 +511,7 @@ export abstract class RadialColumnSeriesBase<
                 this.updateItemPath(node, nodeDatum, isHighlight);
 
                 node.setStyleProperties(style as NormalisedRadialSeriesStyle, fillBBox, fillParams);
+                node.drawingMode = drawingMode;
 
                 node.fillShadow = this.resolveItemShadow(
                     shadow,

@@ -4,6 +4,7 @@ import { InputButtonWidget } from './inputButtonWidget';
 import { LabelWidget } from './labelWidget';
 import { RadioGroupWidget } from './radioGroupWidget';
 import { TabListWidget } from './tabListWidget';
+import { listenForClicks } from './test/lifetimeFixtures';
 import { pressKey } from './test/openerFixtures';
 
 describe('RadioGroupWidget', () => {
@@ -59,6 +60,20 @@ describe('RadioGroupWidget', () => {
 
         expect(Array.from(group.getElement().children)).toEqual([label.getElement(), dotted.getElement()]);
         expect(dotted.getElement().tabIndex).toBe(0);
+    });
+
+    it('releases the listeners of its radios when cleared, but not those of its label', () => {
+        const label = new LabelWidget('Dash');
+        const group = new RadioGroupWidget(label);
+        const solid = new InputButtonWidget({ icon: 'line-style-solid', altText: 'Solid' });
+        group.addChild(solid);
+        const solidListens = listenForClicks(solid);
+        const labelListens = listenForClicks(label);
+
+        group.clear();
+
+        expect(solidListens()).toBe(false);
+        expect(labelListens()).toBe(true);
     });
 
     it('destroys its label', () => {

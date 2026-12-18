@@ -8,6 +8,17 @@ import { createEnterpriseChart } from '../test/utils';
 // `allowNullKeys` is an internal series option that the public series option types do not declare.
 const withAllowNullKeys = <T extends object>(series: T, allowNullKeys: boolean): T => ({ ...series, allowNullKeys });
 
+const nullKeyWarning = (nullValue: null | undefined, seriesKey: string) => {
+    const valueType = nullValue === null ? 'object' : 'undefined';
+    return expect.arrayContaining([
+        expect.arrayContaining([
+            expect.stringMatching(
+                new RegExp(`invalid value of type \\[${valueType}\\] for \\[${seriesKey}\\] ignored:`)
+            ),
+        ]),
+    ]);
+};
+
 describe('Format Manager (Enterprise)', () => {
     setupMockConsole();
 
@@ -39,8 +50,6 @@ describe('Format Manager (Enterprise)', () => {
 
         // Enterprise cartesian series configurations
         describe('waterfall series', () => {
-            const seriesIdPrefix = 'WaterfallSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -52,28 +61,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'WaterfallSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('range-bar series', () => {
-            const seriesIdPrefix = 'RangeBarSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -90,28 +84,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'RangeBarSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('range-area series', () => {
-            const seriesIdPrefix = 'RangeAreaSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -133,28 +112,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'RangeAreaSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('box-plot series', () => {
-            const seriesIdPrefix = 'BoxPlotSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -179,29 +143,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'BoxPlotSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('candlestick series', () => {
-            // Note: candlestick series ID is 'CandleStickSeries-1' (with capital S in Stick)
-            const seriesIdPattern = 'CandleStickSeries-1';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -230,28 +178,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPattern} / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'CandleStickSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('ohlc series', () => {
-            const seriesIdPattern = 'OhlcSeries-1';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -280,28 +213,11 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPattern} / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(expectWarning ? nullKeyWarning(nullValue, 'OhlcSeries-1 / xValue') : []);
             });
         });
 
         describe('hlc series', () => {
-            const seriesIdPattern = 'HlcSeries-1';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -329,29 +245,12 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPattern} / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(expectWarning ? nullKeyWarning(nullValue, 'HlcSeries-1 / xValue') : []);
             });
         });
 
         // Enterprise polar/radial series configurations
         describe('radial-bar series', () => {
-            const seriesIdPrefix = 'RadialBarSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgChartOptions = {
                     data: [
@@ -368,28 +267,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / radiusValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'RadialBarSeries-1 / radiusValue') : []
+                );
             });
         });
 
         describe('radial-column series', () => {
-            const seriesIdPrefix = 'RadialColumnSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgChartOptions = {
                     data: [
@@ -407,28 +291,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / angleValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'RadialColumnSeries-1 / angleValue') : []
+                );
             });
         });
 
         describe('nightingale series', () => {
-            const seriesIdPrefix = 'NightingaleSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgChartOptions = {
                     data: [
@@ -445,28 +314,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / angleValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'NightingaleSeries-1 / angleValue') : []
+                );
             });
         });
 
         describe('heatmap series', () => {
-            const seriesIdPrefix = 'HeatmapSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgCartesianChartOptions = {
                     data: [
@@ -480,28 +334,13 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'HeatmapSeries-1 / xValue') : []
+                );
             });
         });
 
         describe('pyramid series', () => {
-            const seriesIdPrefix = 'PyramidSeries';
-
             it.each(NULL_KEY_CASES)('$name', async ({ nullValue, allowNullKeys, expectWarning }) => {
                 const options: AgChartOptions = {
                     data: [
@@ -515,22 +354,9 @@ describe('Format Manager (Enterprise)', () => {
 
                 chart = await createEnterpriseChart(options);
 
-                if (expectWarning) {
-                    const valueType = nullValue === null ? 'object' : 'undefined';
-                    expectWarningsCalls().toEqual(
-                        expect.arrayContaining([
-                            expect.arrayContaining([
-                                expect.stringMatching(
-                                    new RegExp(
-                                        `invalid value of type \\[${valueType}\\] for \\[${seriesIdPrefix}-1 / xValue\\] ignored:`
-                                    )
-                                ),
-                            ]),
-                        ])
-                    );
-                } else {
-                    expectWarningsCalls().toEqual([]);
-                }
+                expectWarningsCalls().toEqual(
+                    expectWarning ? nullKeyWarning(nullValue, 'PyramidSeries-1 / xValue') : []
+                );
             });
         });
     });

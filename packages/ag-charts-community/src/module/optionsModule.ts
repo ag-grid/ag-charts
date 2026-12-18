@@ -87,12 +87,12 @@ import { CssColorResolver } from './cssColorResolver';
 import { resolveInstanceModuleScope } from './instanceModuleScope';
 import {
     type OptionsGraphAccessor,
-    SHALLOW_OPTION_KEYS,
     createOptionsGraph,
     createOptionsGraphMemoised,
     resolveSeriesThemeDefaultsMemoised,
     resolveSeriesThemeOption,
 } from './optionsGraph';
+import { SHALLOW_OPTION_KEYS } from './optionsGraphUtils';
 import {
     type StructuralCacheEntry,
     VOLATILE_KEYS,
@@ -771,6 +771,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
             skipDisabledNodeValidation: true,
             silentAdvisories: true,
             logger: this.logger,
+            moduleRegistry: this.moduleRegistry,
         };
 
         this.validateSeriesOptions(processedOptions, secondPassParams);
@@ -929,7 +930,7 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
     }
 
     private get validateParams(): ValidateParams {
-        return { logger: this.logger };
+        return { logger: this.logger, moduleRegistry: this.moduleRegistry };
     }
 
     private logValidationErrors(invalid: ValidationError[]) {
