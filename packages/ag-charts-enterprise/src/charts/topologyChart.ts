@@ -109,10 +109,17 @@ export class TopologyChartType implements ChartTypeInstance<TopologyChartEnv> {
             const ySpan = (y1 - y0) / (1 - yZoom.min - (1 - yZoom.max));
             const yStart = y0 - ySpan * (1 - yZoom.max);
 
-            scale = new MercatorScale(domain, [
-                [xStart, yStart],
-                [xStart + xSpan, yStart + ySpan],
-            ]);
+            scale = new MercatorScale(
+                domain,
+                [
+                    [xStart, yStart],
+                    [xStart + xSpan, yStart + ySpan],
+                ],
+                [
+                    [x0, y0],
+                    [x1, y1],
+                ]
+            );
 
             // The zoom ratios span the letterboxed view box, not the whole series rect.
             zoomRect = { x: seriesRect.x + x0, y: seriesRect.y + y0, width: x1 - x0, height: y1 - y0 };

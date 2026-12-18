@@ -4,6 +4,7 @@ import {
     type AgBoxPlotSeriesStyle,
     type AgBoxPlotSeriesStylerParams,
     type AgBoxPlotWhiskerOptions,
+    type AgDrawingMode,
     type AgItemShadowStyle,
     _ModuleSupport,
 } from 'ag-charts-community';
@@ -25,7 +26,6 @@ import {
     ChartAxisDirection,
     deepClone,
     isNumericValue,
-    mergeDefaults,
     readDatumKey,
     toNumber,
     upsertNodeDatum,
@@ -60,6 +60,21 @@ const {
     toSelectionString,
     processedDataIsAnimatable,
 } = _ModuleSupport;
+
+const BOX_PLOT_STYLE_KEYS = [
+    'cap',
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+    'whisker',
+] as const;
+
+const WHISKER_INHERITED_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
 /** Whisker style after theme-merge: colour refs are resolved before reaching this point. */
 type NormalisedBoxPlotWhiskerOptions = Normalised<AgBoxPlotWhiskerOptions, never, FillStrokeMorph & NormalisedLineDash>;
@@ -795,49 +810,13 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         highlightState: _ModuleSupport.HighlightState | undefined,
         selectionState: _ModuleSupport.SelectionState | undefined,
         candidateState: _ModuleSupport.SelectionState | undefined
-    ): Required<NormalisedBoxPlotSeriesStyle> & { opacity: number } {
-        const {
-            cap,
-            cornerRadius,
-            fill,
-            fillOpacity,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            styler,
-            whisker,
-        } = this.options;
-        let stylerResult: NormalisedBoxPlotSeriesStyle = {};
-        if (!ignoreStylerCallback && styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) ?? {};
-        }
-        return {
-            cornerRadius: stylerResult.cornerRadius ?? cornerRadius,
-            fill: stylerResult.fill ?? fill,
-            fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
-            lineDash: stylerResult.lineDash ?? lineDash,
-            lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
-            opacity: 1,
-            stroke: stylerResult.stroke ?? stroke,
-            strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
-            strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-            cap: { lengthRatio: stylerResult.cap?.lengthRatio ?? cap.lengthRatio },
-            whisker: {
-                lineDash: stylerResult.whisker?.lineDash ?? whisker?.lineDash,
-                lineDashOffset: stylerResult.whisker?.lineDashOffset ?? whisker?.lineDashOffset,
-                stroke: stylerResult.whisker?.stroke ?? whisker?.stroke,
-                strokeOpacity: stylerResult.whisker?.strokeOpacity ?? whisker?.strokeOpacity,
-                strokeWidth: stylerResult.whisker?.strokeWidth ?? whisker?.strokeWidth,
-            },
-        };
+    ) {
+        return this.styleView.seriesStyle(
+            highlightState ?? HighlightState.None,
+            selectionState,
+            candidateState,
+            !ignoreStylerCallback
+        );
     }
 
     private getItemStyle(
@@ -847,44 +826,33 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         selectionState: _ModuleSupport.SelectionState | undefined,
         candidateState: _ModuleSupport.SelectionState | undefined
     ): Required<NormalisedBoxPlotSeriesStyle> & AgItemShadowStyle {
+        const { styleView } = this;
         const { itemStyler } = this.options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex, selectionState, candidateState);
-        let style: Required<NormalisedBoxPlotSeriesStyle> & AgItemShadowStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
-        );
-
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || datumIndex == null) {
+            return styleView.itemStyle(states);
         }
 
-        const { stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = style;
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
+            states
+        );
+    }
 
-        style.whisker = mergeDefaults(style.whisker, {
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
+            styleKeys: BOX_PLOT_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            inherits: { whisker: WHISKER_INHERITED_KEYS },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
         });
-
-        return style;
     }
 
     private makeItemStylerParams(
@@ -929,40 +897,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         datumSelection: Selection<BoxPlotNodeDatum, BoxPlotNode>;
         isHighlight: boolean;
     }) {
-        const { itemStyler } = this.options;
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
-
-        if (itemStyler == null) {
-            // No itemStyler: style is a pure function of (highlightState, selectionState).
-            const styleByState = new Map<string, Required<NormalisedBoxPlotSeriesStyle>>();
-            const thisSeries = this;
-
-            datumSelection.each(function updateDatumSelectionStyles(_, nodeDatum) {
-                const highlightState = thisSeries.getHighlightState(
-                    highlightedDatum,
-                    isHighlight,
-                    nodeDatum.datumIndex
-                );
-                const selectionState = thisSeries.getDataSelectionState(nodeDatum.datumIndex);
-                const candidateState = thisSeries.getDataCandidacyState(nodeDatum.datumIndex);
-                const stateKey = `${highlightState}:${selectionState ?? '-'}:${candidateState ?? '-'}`;
-                let style = styleByState.get(stateKey);
-                if (style === undefined) {
-                    // Concrete datumIndex required: getStyle treats `undefined` as "ignore styler".
-                    style = thisSeries.getItemStyle(
-                        nodeDatum.datumIndex,
-                        isHighlight,
-                        highlightState,
-                        selectionState,
-                        candidateState
-                    );
-                    styleByState.set(stateKey, style);
-                }
-                nodeDatum.style = style;
-            });
-            return;
-        }
-
         datumSelection.each((_, nodeDatum) => {
             const highlightState = this.getHighlightState(highlightedDatum, isHighlight, nodeDatum.datumIndex);
             const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
@@ -980,9 +915,11 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<BoxPlotNodeDatum, BoxPlotNode>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData, options } = this;
         if (!contextNodeData) {
@@ -1023,6 +960,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             boxPlotNode.cornerRadius = style.cornerRadius;
 
             boxPlotNode.crisp = true;
+            boxPlotNode.drawingMode = drawingMode;
             boxPlotNode.fillShadow = this.resolveItemShadow(
                 shadow,
                 isHighlight,

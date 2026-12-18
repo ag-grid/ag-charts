@@ -1,5 +1,5 @@
 import { setAttribute } from '../dom/attributeUtil';
-import { type WithOwnerDocument, splitOwnerDocument } from './ownerDocument';
+import { createElement } from '../dom/domElements';
 import { Widget } from './widget';
 
 /**
@@ -7,13 +7,9 @@ import { Widget } from './widget';
  * The owner handles its keys and pointer input, and describes both values with `setAriaValueText()`.
  */
 export class Slider2DWidget extends Widget<HTMLDivElement> {
-    /**
-     * @param ownerDocument - Optional: the document to create the element in (see `WithOwnerDocument`).
-     * @param classNames - Class names to add.
-     */
-    constructor(...args: WithOwnerDocument<string[]>) {
-        const [ownerDocument, classNames] = splitOwnerDocument(args);
-        super(ownerDocument.createElement('div'));
+    /** @param classNames - Class names to add. */
+    constructor(...classNames: string[]) {
+        super(createElement('div'));
         if (classNames.length > 0) this.addClass(...classNames);
         this.setAriaRole('slider');
         this.setTabIndex(0);

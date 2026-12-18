@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { PlainObject } from 'ag-charts-core';
+
 import {
     getPathLastIndex,
     getPathLastIndexIndex,
     getPathSafe,
+    hasPathSafe,
     hasTemplatePathSafe,
     isColorOptionKey,
     isColorOptionPath,
@@ -115,5 +118,26 @@ describe('OptionsGraph Utils', () => {
         expect(isColorOptionPath(['series', '0', 'yName'])).toBe(false);
         expect(isColorOptionPath(['title', 'text'])).toBe(false);
         expect(isColorOptionPath([])).toBe(true);
+    });
+
+    describe('path traversal stays inside the options tree', () => {
+        class NonPlain {
+            secret = 'leaked';
+        }
+
+        const resolvers: Array<[string, (object: PlainObject, path: string[]) => boolean]> = [
+            ['getPathSafe', (object, path) => getPathSafe(object, path) !== undefined],
+            ['hasPathSafe', (object, path) => hasPathSafe(object, path)],
+            ['hasTemplatePathSafe', (object, path) => hasTemplatePathSafe(object, path)],
+        ];
+
+        it.each(resolvers)('%s does not resolve a prototype-inherited property', (_name, resolves) => {
+            (Object.prototype as any).testMarker = 'leaked';
+            expect(resolves({}, ['testMarker'])).toBe(false);
+        });
+
+        it.each(resolvers)('%s does not descend into a non-plain object value', (_name, resolves) => {
+            expect(resolves({ host: new NonPlain() }, ['host', 'secret'])).toBe(false);
+        });
     });
 });

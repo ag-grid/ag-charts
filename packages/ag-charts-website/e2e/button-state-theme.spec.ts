@@ -1,10 +1,19 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
+import { evalPageFunction } from './agE2E';
 import { expect, test } from './fixture';
-import { SELECTORS, gotoExample, gotoUrl, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import {
+    SELECTORS,
+    gotoExample,
+    gotoUrl,
+    setupIntrinsicAssertions,
+    toExamplePageUrl,
+    waitForAllChartUpdates,
+} from './util';
 
 const BLACK = 'rgb(0, 0, 0)';
 const ORANGE = 'rgb(255, 109, 0)';
+const GREEN = 'rgb(0, 200, 83)';
 const RED = 'rgb(255, 0, 0)';
 const RED_FOCUS_SHADOW = 'rgb(255, 0, 0) 0px 0px 0px 3px';
 
@@ -52,7 +61,41 @@ const finishTransitions = (page: Page) =>
         }
     });
 
+/** Draws a horizontal line from the Trend Lines menu and selects it, which shows the annotation toolbar. */
+const drawHorizontalLine = async (page: Page) => {
+    await page.getByTitle('Trend Lines').click();
+    await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
+    await page.locator(SELECTORS.seriesArea).click();
+};
+
 const zoomButtons = (page: Page) => page.locator('.ag-charts-zoom-buttons');
+
+const gotoZoomButtonsOverBars = async (page: Page) => {
+    const { url } = toExamplePageUrl('zoom-e2e', 'zoom-buttons-over-bars', 'vanilla');
+    await gotoExample(page, url);
+};
+
+const expectFocusedResetRing = async (page: Page, snapshot: string) => {
+    // Zooming in enables "Reset the zoom". Then a key press, so that moving focus programmatically matches
+    // `:focus-visible` as it does for Tab, and the pointer leaves the button so it is not also hovered.
+    await page.getByTitle('Zoom in').click();
+    const reset = page.getByTitle('Reset the zoom');
+    await expect(reset).toHaveAttribute('aria-disabled', 'false');
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+    await reset.focus();
+
+    // The inner tone is the chrome background, as for a focused series node, not the accent.
+    const chromeBackground = await reset.evaluate((el) => {
+        const probe = el.appendChild(document.createElement('div'));
+        probe.style.backgroundColor = 'var(--ag-charts-chrome-background-color)';
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+    });
+    await expect(reset).toHaveCSS('outline-color', chromeBackground);
+    await expect(zoomButtons(page)).toHaveScreenshot(snapshot, { animations: 'disabled' });
+};
 
 test.describe('button state theme params', () => {
     setupIntrinsicAssertions(test);
@@ -201,6 +244,74 @@ test.describe('button state theme params', () => {
         await expect(menuRow).toHaveCSS('box-shadow', RED_FOCUS_SHADOW);
         await expect(menu).toHaveScreenshot('focus-shadow-menu-row.png', { animations: 'disabled' });
     });
+
+    test('a focused zoom button shows a two-tone ring that stands out over bars of the accent colour (light theme)', async ({
+        page,
+    }) => {
+        await gotoZoomButtonsOverBars(page);
+        await expectFocusedResetRing(page, 'focus-ring-zoom-button-over-bars-light.png');
+    });
+
+    test('a focused zoom button shows a two-tone ring that stands out over bars of the accent colour (dark theme)', async ({
+        page,
+    }) => {
+        await gotoZoomButtonsOverBars(page);
+        await evalPageFunction(page, 'darkTheme');
+        await waitForAllChartUpdates(page);
+        await expectFocusedResetRing(page, 'focus-ring-zoom-button-over-bars-dark.png');
+    });
+
+    test('selected radio buttons of the annotation settings dialog look like the active toolbar button', async ({
+        page,
+    }) => {
+        const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
+        await gotoExample(page, url);
+        await drawHorizontalLine(page);
+
+        // The Settings button is active while the dialog is open, so it is the reference for the active state.
+        const settings = page.getByTitle('Settings');
+        await settings.click();
+        await expect(settings).toHaveClass(ACTIVE_CLASS);
+        await finishTransitions(page);
+
+        const dialog = page.getByRole('dialog', { name: 'Annotation Settings' });
+        const group = (name: string) => dialog.getByRole('radiogroup', { name });
+        const selected = (name: string) => group(name).locator('[aria-checked=true]');
+        const look = (button: Locator) =>
+            button.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return {
+                    background: style.backgroundColor,
+                    color: style.color,
+                    borderColor: style.borderInlineStartColor,
+                    borderWidth: style.borderInlineStartWidth,
+                };
+            });
+
+        const active = await look(settings);
+        expect(active.borderColor).toBe(GREEN);
+
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+        await expect(group('Dash')).toHaveScreenshot('button-state-settings-dialog-dash.png', {
+            animations: 'disabled',
+        });
+
+        // Hovering the selected option must not swap in the hover state.
+        await selected('Dash').hover();
+        await expect.poll(() => look(selected('Dash'))).toEqual(active);
+
+        await page.mouse.move(0, 0);
+        await page.getByRole('tab', { name: 'Text' }).click();
+        await expect.poll(() => look(selected('Position'))).toEqual(active);
+        await expect.poll(() => look(selected('Align'))).toEqual(active);
+        await finishTransitions(page);
+        await expect(group('Position')).toHaveScreenshot('button-state-settings-dialog-position.png', {
+            animations: 'disabled',
+        });
+        await expect(group('Align')).toHaveScreenshot('button-state-settings-dialog-align.png', {
+            animations: 'disabled',
+        });
+    });
 });
 
 test.describe('shared toolbar button state', () => {
@@ -239,9 +350,7 @@ test.describe('shared toolbar button state', () => {
             { animations: 'disabled' }
         );
 
-        await page.getByTitle('Trend Lines').click();
-        await page.locator('.ag-charts-menu__row', { hasText: 'Horizontal Line' }).click();
-        await page.locator(SELECTORS.seriesArea).click();
+        await drawHorizontalLine(page);
 
         const lineColor = page.getByTitle('Line Color');
         const settings = page.getByTitle('Settings');

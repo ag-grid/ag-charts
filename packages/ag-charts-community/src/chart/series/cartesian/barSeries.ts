@@ -362,6 +362,17 @@ interface BarSeriesTypes {
 
 type BarAnimationData = AbstractBarSeriesAnimationData<BarSeriesTypes>;
 
+const BAR_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
+
 export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
     static override readonly className = 'BarSeries';
     static readonly type = 'bar' as const;
@@ -1882,39 +1893,13 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         highlightState: HighlightState | undefined,
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
-    ): Required<NormalisedBarSeriesStyle> & { opacity: number } {
-        const {
-            cornerRadius,
-            fill,
-            fillOpacity,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            styler,
-        } = this.options;
-        let stylerResult: NormalisedBarSeriesStyle = {};
-        if (!ignoreStylerCallback && styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) ?? {};
-        }
-        return {
-            cornerRadius: stylerResult.cornerRadius ?? cornerRadius,
-            fill: stylerResult.fill ?? fill,
-            fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
-            lineDash: stylerResult.lineDash ?? lineDash,
-            lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
-            opacity: 1,
-            stroke: stylerResult.stroke ?? stroke,
-            strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
-            strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-        };
+    ) {
+        return this.styleView.seriesStyle(
+            highlightState ?? HighlightState.None,
+            selectionState,
+            candidateState,
+            !ignoreStylerCallback
+        );
     }
 
     private getItemStyle(
@@ -1927,55 +1912,44 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         const { options, dataModel, processedData } = this;
         const { itemStyler, simpleItemStyler } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex, selectionState, candidateState);
-
         // Fast path: simpleItemStyler bypasses options graph resolution
         if (simpleItemStyler && processedData != null && datumIndex != null) {
             const datum = processedData.dataSources.get(this.id)?.data?.[datumIndex];
             const overrides = simpleItemStyler(datum);
             // It sees only the datum, so it cannot react to selection; the selected and unselected styles outrank it.
             return mergeDefaults(
-                selectionStyle,
+                this.getSelectionStyle(datumIndex, selectionState, candidateState),
                 overrides,
-                highlightStyle,
+                this.getHighlightStyle(isHighlight, datumIndex, highlightState),
                 this.getStyle(false, highlightState, selectionState, candidateState)
             );
         }
 
-        let style = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
-        );
-
-        if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
-            const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
-
-            const overrides = this.cachedDatumCallback(
-                createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        dataModel,
-                        processedData,
-                        datumIndex,
-                        xValue,
-                        isHighlight,
-                        style
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        const { styleView } = this;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered),
+            states
+        );
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<Required<NormalisedBarSeriesStyle> & { opacity: number }>({
+            styleKeys: BAR_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+        });
     }
 
     declare protected readonly restingStyles: RestingItemStyles<

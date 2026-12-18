@@ -11,10 +11,13 @@ interface PartialCacheKeyOptions {
     permissivePath?: boolean;
     pick?: boolean;
     proxyPaths?: Record<string, Array<string>>;
+    derivation?: { readonly keys: ReadonlyArray<string> };
 }
 
 interface PartialCacheEntry {
     value: PlainObject | undefined;
+    /** The answer to the request's `derivation`. */
+    derives: boolean;
 }
 
 /**
@@ -54,21 +57,24 @@ export class OptionsPartialCache {
             resolveOptions?.permissivePath === true ? 'P' : '-',
             resolveOptions?.pick === false ? 'K' : '-',
         ];
+        const derivation = resolveOptions?.derivation;
+        if (derivation != null) key.push('D', String(derivation.keys.length), ...derivation.keys);
         if (!appendCacheKey(key, partialOptions, 0)) return;
 
         // NUL cannot occur in an option string, so no value can impersonate the boundary between two.
         return key.join('\u0000');
     }
 
-    read(key: string): PartialCacheEntry | undefined {
+    /** The cached entry for `key`; a `shared` read returns the cached result itself, which the caller must not modify. */
+    read(key: string, shared: boolean): PartialCacheEntry | undefined {
         const entry = this.entries.get(key);
-        if (!entry) return;
+        if (!entry || shared) return entry;
 
-        return { value: entry.value && copyResult(entry.value) };
+        return { value: entry.value && copyResult(entry.value), derives: entry.derives };
     }
 
-    write(key: string, value: PlainObject | undefined) {
-        this.entries.set(key, { value: value && copyResult(value) });
+    write(key: string, value: PlainObject | undefined, derives: boolean) {
+        this.entries.set(key, { value: value && copyResult(value), derives });
     }
 }
 

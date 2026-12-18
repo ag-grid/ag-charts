@@ -4,7 +4,6 @@ import type {
     ChartAnimationPhase,
     DynamicContext,
     Node,
-    NormalisedBaseAxisLabelOptions,
     NormalisedBaseCartesianAxisOptions,
     ResolvedTextAlign,
     Scale,
@@ -34,6 +33,7 @@ import {
     lineHeightAtSize,
     resolveEdgeLabelOverflow,
     resolveTextAlign,
+    textNodeLineRects,
     tickLabelSpacing,
     toPlainText,
 } from 'ag-charts-core';
@@ -55,7 +55,7 @@ import { Caption } from '../caption';
 import type { ChartLayout } from '../chartAxis';
 import type { AnimationManager } from '../interaction/animationManager';
 import { expandLabelBoxExtent, labelHasBox } from '../label';
-import { AxisLabelSource } from '../layout/axisLabelSource';
+import { type AxisLabelShape, AxisLabelSource } from '../layout/axisLabelSource';
 import type { ScrollbarLayout } from '../layout/layoutManager';
 import { Axis, AxisGroupZIndexMap, type AxisPickDatum, type LabelNodeDatum } from './axis';
 import {
@@ -84,7 +84,7 @@ import {
     resetAxisLineSelectionFn,
 } from './axisUtil';
 import { generateTicks, labelAlongExtent } from './generateTicks';
-import { isLabelFitEnabled } from './generateTicksUtils';
+import { pinnedTickLabelSpacing } from './generateTicksUtils';
 
 type AxisAnimationState = 'empty' | 'ready';
 type AxisAnimationEvent = { reset: undefined; resize: undefined; update: FromToDiff };
@@ -243,7 +243,7 @@ export abstract class CartesianAxis<
     protected readonly labelFitCache = new LabelFitCache();
     private readonly tempText = new TransformableText({ debugDirty: false });
     readonly labelSource = new AxisLabelSource(`axisLabels:${this.id}`, (seriesRect) =>
-        this.getTickLabelBoxes(seriesRect)
+        this.getTickLabelShapes(seriesRect)
     );
     private readonly tempCaption = new Caption();
 
@@ -444,23 +444,12 @@ export abstract class CartesianAxis<
             labelRoom: this.getLabelRoom(scrollbar, scrollbarThickness),
             labelFitCache: this.labelFitCache,
             labelStyle:
-                isLabelFitEnabled(label) && label.itemStyler != null
-                    ? (value, formattedValue) => ({
-                          ...label,
-                          ...this.getLabelStyles({ value, formattedValue }, undefined, label),
-                      })
-                    : undefined,
-            labelBoxed:
                 label.itemStyler == null
                     ? undefined
-                    : ({ tick, tickLabel, fitSource }) =>
-                          labelHasBox(
-                              this.getLabelStyles(
-                                  { value: tick, formattedValue: fitSource ?? tickLabel },
-                                  undefined,
-                                  label
-                              )
-                          ),
+                    : (value, formattedValue) => {
+                          const styles = this.getItemStyledLabelStyles({ value, formattedValue }, label);
+                          return styles == null ? undefined : { ...label, ...styles };
+                      },
             inRange: (translation: number) => this.inRange(translation, 0.001),
             labelBaseline: this.resolveLabelBaseline(label.verticalAlign),
             labelTextAlign,
@@ -508,7 +497,11 @@ export abstract class CartesianAxis<
             const labelled = ticks.filter((tick) => tick.tickLabel != null && tick.tickLabel !== '');
             // An overflowing end label slides back inside while it stays clear of its neighbour, rather than being hidden.
             const slides = Math.abs(Math.cos(rotation)) > 1 - 1e-6;
-            const spacing = tickLabelSpacing(label.collision.threshold, rotation);
+            const spacing = tickLabelSpacing(
+                label.collision.threshold,
+                rotation,
+                pinnedTickLabelSpacing(this.options.interval, this.direction === ChartAxisDirection.Y)
+            );
             const slideInside = (tick: TickDatum | undefined, neighbour: TickDatum | undefined) => {
                 if (!slides || tick?.tickLabel == null) return;
                 const [min, max] = extentOf(tick);
@@ -934,7 +927,7 @@ export abstract class CartesianAxis<
         return labelsEnabled ? this.tickLayout?.labels : undefined;
     }
 
-    private getTickLabelBoxes(seriesRect: BBox): BBox[] {
+    private getTickLabelShapes(seriesRect: BBox): AxisLabelShape[] {
         const { tickLabelGroup } = this;
         const translation = tickLabelGroup.datum;
         const labels = this.getDrawnTickLabels();
@@ -942,17 +935,23 @@ export abstract class CartesianAxis<
             return [];
         }
 
-        const boxes: BBox[] = [];
+        const shapes: AxisLabelShape[] = [];
         this.measureTickLabels(
             labels,
-            boxes,
             translation.translationX - seriesRect.x,
-            translation.translationY - seriesRect.y
+            translation.translationY - seriesRect.y,
+            (box, text, datum) =>
+                shapes.push({ box, lines: labelHasBox(datum) ? undefined : textNodeLineRects(text, box) })
         );
-        return boxes;
+        return shapes;
     }
 
-    private measureTickLabels(labels: readonly LabelNodeDatum[], boxes: BBox[], offsetX = 0, offsetY = 0) {
+    private measureTickLabels(
+        labels: readonly LabelNodeDatum[],
+        offsetX: number,
+        offsetY: number,
+        visit: (box: BBox, text: TransformableText, datum: LabelNodeDatum) => void
+    ) {
         const { tempText } = this;
         for (const datum of labels) {
             if (!datum.visible) continue;
@@ -961,7 +960,7 @@ export abstract class CartesianAxis<
 
             const box = tempText.getBBox();
             if (box != null) {
-                boxes.push(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY));
+                visit(offsetX === 0 && offsetY === 0 ? box : box.clone().translate(offsetX, offsetY), tempText, datum);
             }
         }
     }
@@ -988,7 +987,7 @@ export abstract class CartesianAxis<
         }
 
         if (label.enabled) {
-            this.measureTickLabels(labels, boxes);
+            this.measureTickLabels(labels, 0, 0, (box) => boxes.push(box));
         }
 
         if (primaryLabel?.enabled && position === 'bottom') {
@@ -1152,8 +1151,8 @@ export abstract class CartesianAxis<
         };
     }
 
-    /** See {@link AxisLayout.label.boxOffset}, which this is reported through. */
-    private labelBoxOffset(label: NormalisedBaseAxisLabelOptions): number {
+    /** How far a label's box moves it off the axis line; the axis's own is reported as {@link AxisLayout.label.boxOffset}. */
+    private labelBoxOffset(label: Parameters<typeof expandLabelBoxExtent>[0]): number {
         return -getAxisLabelSideFlag(this.mirrored) * expandLabelBoxExtent(label)[this.position];
     }
 
@@ -1179,13 +1178,15 @@ export abstract class CartesianAxis<
         const textBaseline = this.resolveLabelBaseline(label.verticalAlign) ?? tickGenerationResult.textBaseline;
         const { range } = scale;
         const sideFlag = getAxisLabelSideFlag(this.mirrored);
+        // A fitted label was styled from its formatter output, so the styler sees that here too.
+        const style = this.getLabelStyles({ value: datum.tick, formattedValue: fitSource ?? text }, undefined, label);
         let labelOffset =
             sideFlag *
             (this.getTickSize(tick) +
                 this.getTickSpacing(tick) +
                 label.spacing +
                 seriesAreaPadding +
-                this.labelBoxOffset(label));
+                this.labelBoxOffset(style));
 
         if (scrollbarThickness !== 0) {
             labelOffset += sideFlag * scrollbarThickness;
@@ -1202,8 +1203,6 @@ export abstract class CartesianAxis<
         const x = horizontal ? translation + bandEdgeOffset : labelOffset;
         const y = horizontal ? -labelOffset : translation + bandEdgeOffsetY;
 
-        // A fitted label was styled from its formatter output, so the styler sees that here too.
-        const style = this.getLabelStyles({ value: datum.tick, formattedValue: fitSource ?? text }, undefined, label);
         return {
             ...(datum.fontSize == null
                 ? style
@@ -1256,7 +1255,14 @@ export abstract class CartesianAxis<
         const labels = ticks.map((d) => this.getTickLabelProps(d, tickGenerationResult, scrollbarThickness));
         // `getTickLabelProps` places the label offset at `-y` on a horizontal axis and at `x` on a vertical one.
         const crossOffset = this.horizontal ? (l: LabelNodeDatum) => -l.y : (l: LabelNodeDatum) => l.x;
-        const before = labels.map(crossOffset);
+        // Collision avoidance anchors labels at the axis's box offset, so a differently styled box adds the difference.
+        const sideFlag = getAxisLabelSideFlag(this.mirrored);
+        const axisBoxOffset = this.labelBoxOffset(this.options.label);
+        const before = labels.map((l, i) =>
+            ticks[i].labelStyle == null
+                ? crossOffset(l)
+                : crossOffset(l) - sideFlag * (this.labelBoxOffset(l) - axisBoxOffset)
+        );
         this.alignLabelBands(ticks, labels, tickGenerationResult);
         return labels.map((l, i) => crossOffset(l) - before[i]);
     }

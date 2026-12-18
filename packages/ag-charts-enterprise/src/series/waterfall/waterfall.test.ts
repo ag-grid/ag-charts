@@ -24,6 +24,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectBarCentresOnCategoryGridlines,
     expectPixelIdenticalAcrossMagnitude,
@@ -47,6 +48,7 @@ import {
 } from 'ag-charts-community-test';
 import type { Rect } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -409,6 +411,37 @@ describe('WaterfallSeries', () => {
         for (const node of nodes) {
             expect(node.fillShadow).toEqual({ ...DEFAULT_DISABLED_SHADOW, enabled: true, fill: expect.any(String) });
         }
+    });
+
+    it.each`
+        name                       | itemOptions           | styled | plain
+        ${'the theme strokeWidth'} | ${{}}                 | ${2}   | ${0}
+        ${'the item strokeWidth'}  | ${{ strokeWidth: 5 }} | ${5}   | ${5}
+    `('an item styler that sets only a stroke draws the bar with $name', async ({ itemOptions, styled, plain }) => {
+        chart = await createEnterpriseChart({
+            data: [
+                { x: 'a', y: 10 },
+                { x: 'b', y: 5 },
+            ],
+            series: [
+                {
+                    type: 'waterfall',
+                    xKey: 'x',
+                    yKey: 'y',
+                    item: {
+                        positive: {
+                            ...itemOptions,
+                            itemStyler: ({ datum }: { datum: { x: string } }) =>
+                                datum.x === 'b' ? { stroke: 'red' } : {},
+                        },
+                    },
+                },
+            ],
+        });
+
+        const [plainNode, styledNode] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+        expect(styledNode.stroke).toBe('red');
+        expect([plainNode.strokeWidth, styledNode.strokeWidth]).toEqual([plain, styled]);
     });
 
     it(`should render a horizontal waterfall chart as expected`, async () => {
@@ -1811,3 +1844,5 @@ describe('WaterfallSeries redraw with identical data', () => {
         await expectRedrawWithSameDataIsStable(c, ctx, makeData(20), { crisp: true });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.waterfall, AgCharts);

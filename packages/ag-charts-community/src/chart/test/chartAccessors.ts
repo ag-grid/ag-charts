@@ -2,6 +2,7 @@ import type { BBox, ChartAxisDirection, Mutex } from 'ag-charts-core';
 
 import type { PreSeriesUpdateEvent } from '../../core/eventsHub';
 import type { ChartCaption } from '../chartCaption';
+import type { LayoutContext } from '../layout/layoutManager';
 import { type ChartOrProxy, deproxy } from './utils';
 
 // The required range is private to the cartesian chart type, and `Chart.preSeriesUpdate` is private.
@@ -78,4 +79,29 @@ interface CaptionProxyElementHost {
 /** The DOM element a caption exposes as its accessibility proxy (its click target), or `undefined` if it has none. */
 export function getCaptionProxyElement(caption: ChartCaption): HTMLElement | undefined {
     return (caption as unknown as CaptionProxyElementHost).proxyText?.getElement();
+}
+
+/**
+ * Clears a highlight and removes a tooltip as soon as the pointer leaves, as sparklines and synced charts do, so that a
+ * test need not wait out the delays. Options processing can restore them, so call it before each pointer action.
+ */
+export function removeHoverExitDelays(chartOrProxy: ChartOrProxy<any>): void {
+    const { highlightManager, tooltipManager } = deproxy(chartOrProxy).ctx;
+    highlightManager.unhighlightDelay = 0;
+    tooltipManager.removeDelay = 0;
+}
+
+/** Resolves on the chart's next animation frame, after the frame callbacks already scheduled, such as a hover. */
+export function nextAnimationFrame(chartOrProxy: ChartOrProxy<any>): Promise<void> {
+    const document = deproxy(chartOrProxy).ctx.domManager.getDocument();
+    return new Promise((resolve) => document.requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * Runs the chart's layout listeners again, as the start of a layout pass does, and returns the context they leave:
+ * the layout box, gutters and series overhang the axes are then fitted to.
+ */
+export function runLayoutListeners(chartOrProxy: ChartOrProxy<any>): LayoutContext {
+    const { layoutManager, scene } = deproxy(chartOrProxy).ctx;
+    return layoutManager.createContext(scene.width, scene.height);
 }

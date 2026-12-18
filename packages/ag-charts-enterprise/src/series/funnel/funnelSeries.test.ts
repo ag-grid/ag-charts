@@ -18,14 +18,17 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectSceneTrajectory,
     expectWarningsCalls,
     findAxis,
     getLegendItemNodes,
+    getResolvedAxisLabelOptions,
     getSeriesAt,
     getSeriesContextNodeData,
     getSeriesDataNodeGroup,
+    getSeriesSelectionNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -36,6 +39,7 @@ import {
 import { Group, Rect, Transformable } from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { type StageNodeDatum, destroyChart, getStageHighlightNode } from '../../test/enterpriseSeriesAccessors';
 import {
     createEnterpriseChart,
@@ -93,6 +97,79 @@ describe('FunnelSeries', () => {
             chart = deproxy(await createEnterpriseChart({ ...FUNNEL_EXAMPLE, animation: { enabled: false } }));
 
             expect(getSeriesDataNodeGroup(chart).batchShadows).toBe('shared');
+        });
+    });
+
+    it.each(['funnel', 'pyramid'] as const)(
+        '%s: a strokeWidth from an item styler scales the named lineDash over the stage colours',
+        async (type) => {
+            const stylerFills: unknown[] = [];
+            chart = await createEnterpriseChart({
+                data: FUNNEL_EXAMPLE.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        stageKey: 'group',
+                        valueKey: 'value',
+                        fills: ['red', 'green'],
+                        strokes: ['blue', 'orange'],
+                        strokeWidth: 1,
+                        lineDash: 'dash',
+                        itemStyler: ({ datum, fill }: { datum: { group: string }; fill: unknown }) => {
+                            if (datum.group !== 'Develop') return {};
+                            stylerFills.push(fill);
+                            return { strokeWidth: 4 };
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const [plain, styled] = getSeriesSelectionNodes<Rect | FunnelConnector>(chart, 'datumSelection');
+            expect(plain.lineDash).toEqual([3, 2]);
+            const { strokeWidth, lineDash, fill, stroke } = styled;
+            expect({ strokeWidth, lineDash, fill, stroke }).toEqual({
+                strokeWidth: 4,
+                lineDash: [12, 8],
+                fill: 'green',
+                stroke: 'orange',
+            });
+            expect(stylerFills).toContain('green');
+        }
+    );
+
+    describe('state precedence', () => {
+        async function hoverFirstStage(type: 'funnel' | 'pyramid', itemStyler?: () => object) {
+            chart = await createEnterpriseChart({
+                data: FUNNEL_EXAMPLE.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        stageKey: 'group',
+                        valueKey: 'value',
+                        fills: ['red', 'green'],
+                        highlight: { highlightedItem: { fill: 'lime' } },
+                        itemStyler,
+                    },
+                ],
+            } as AgChartOptions);
+            const [first] = getSeriesContextNodeData<StageNodeDatum>(chart, 0).nodeData;
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                getSeriesAt(chart, 0).contentGroup,
+                first.midPoint.x,
+                first.midPoint.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
+            return getStageHighlightNode(chart)?.fill;
+        }
+        it.each(['funnel', 'pyramid'] as const)('%s: the highlight fill beats the stage colour', async (type) => {
+            expect(await hoverFirstStage(type)).toBe('lime');
+        });
+
+        it.each(['funnel', 'pyramid'] as const)('%s: an item styler fill beats the highlight fill', async (type) => {
+            expect(await hoverFirstStage(type, () => ({ fill: 'purple' }))).toBe('purple');
         });
     });
 
@@ -791,6 +868,48 @@ describe('FunnelSeries', () => {
         });
     });
 
+    describe('stageLabel on the category axis', () => {
+        const stageLabelColor = async ({
+            stageLabel,
+            axes,
+            theme,
+        }: {
+            stageLabel?: AgFunnelSeriesOptions['stageLabel'];
+            axes?: AgCartesianChartOptions['axes'];
+            theme?: AgChartOptions['theme'];
+        }) => {
+            chart = await createEnterpriseChart({
+                theme,
+                data: [
+                    { group: 'Qualify', value: 7910 },
+                    { group: 'Close', value: 4460 },
+                ],
+                axes,
+                series: [{ type: 'funnel', stageKey: 'group', valueKey: 'value', stageLabel }],
+            });
+            return getResolvedAxisLabelOptions(chart, 'category').color;
+        };
+        const axisOverride = { axes: { category: { label: { color: 'blue' } } } };
+
+        it('should give a theme override of the axis label precedence over a themed stage label', async () => {
+            const theme = { overrides: { funnel: { ...axisOverride, series: { stageLabel: { color: 'red' } } } } };
+            expect(await stageLabelColor({ theme })).toBe('blue');
+        });
+
+        it('should give a user stage label precedence over a theme override of the axis label', async () => {
+            const theme = { overrides: { funnel: axisOverride } };
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, theme })).toBe('red');
+        });
+
+        it('should give a user axis label precedence over a user stage label', async () => {
+            const axes = {
+                x: { type: 'number' as const },
+                y: { type: 'category' as const, label: { color: 'green' } },
+            };
+            expect(await stageLabelColor({ stageLabel: { color: 'red' }, axes })).toBe('green');
+        });
+    });
+
     describe('stageLabel placement under RTL', () => {
         // Stage labels are the category axis' labels, so their side is the axis position the funnel
         // theme derives from `stageLabel.placement`.
@@ -967,3 +1086,5 @@ describe('FunnelSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.funnel, AgCharts);

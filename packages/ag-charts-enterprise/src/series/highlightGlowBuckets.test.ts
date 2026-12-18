@@ -1,14 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { AgChartInstance, AgChartOptions, AgGlowOptions } from 'ag-charts-community';
+import type { AgChartOptions, AgGlowOptions } from 'ag-charts-community';
 import {
     HIGHLIGHT_GLOW,
     deproxy,
     getSeriesNodeData,
     getSeriesSelectionNodes,
     glowShadow,
-    setupMockCanvas,
-    setupMockConsole,
+    useGlowCharts,
     waitForChartStability,
 } from 'ag-charts-community-test';
 import { type Group, PointerEvents, type Rect, type Shape } from 'ag-charts-core';
@@ -55,18 +54,11 @@ const castsGlow = (shape: Shape, layer: 'inPlace' | 'highlighted') =>
     layer === 'inPlace' ? shape.getCastShadow('glow') != null : shape.fillGlow?.enabled === true;
 
 describe('highlight glow on every hierarchy bucket', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const leaves = () => {
         const out: HierarchyNode[] = [];
-        for (const node of getHierarchyRootNode(chart)!) if (node.children.length === 0) out.push(node);
+        for (const node of getHierarchyRootNode(chart())!) if (node.children.length === 0) out.push(node);
         return out;
     };
 
@@ -110,20 +102,20 @@ describe('highlight glow on every hierarchy bucket', () => {
 
     /** Hovers A1 and returns the in-place and highlight-layer leaf shapes with the role of each shape's node. */
     const hover = async (series: object) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: TWO_BRANCH_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
             series: [series],
-        } as AgChartOptions);
+        });
 
         const target = leaves().find((leaf) => leaf.datum?.name === 'A1')!;
-        const { ctx, id } = deproxy(chart);
+        const { ctx, id } = deproxy(chart());
         ctx.highlightManager.updateHighlight(id, target as any);
-        await waitForChartStability(chart);
+        await waitForChartStability(chart());
 
         const withRoles = (name: 'datumSelection' | 'highlightSelection' | 'highlightGlowSelection') =>
-            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart, name)
+            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart(), name)
                 .filter((shape) => shape.visible && shape.datum?.children.length === 0)
                 .map((shape) => ({ shape, role: roleOf(shape.datum!, target) }));
         return {
@@ -240,7 +232,7 @@ describe('highlight glow on every hierarchy bucket', () => {
 
             const styles = () =>
                 [HierarchyHighlightState.Item, HierarchyHighlightState.Branch, HierarchyHighlightState.OtherBranch].map(
-                    (state) => getHierarchyHighlightStyle(chart, state)
+                    (state) => getHierarchyHighlightStyle(chart(), state)
                 );
 
             const [item, branch, otherBranch] = styles();
@@ -255,8 +247,8 @@ describe('highlight glow on every hierarchy bucket', () => {
             const next = series('highlightedBranch', HIGHLIGHT_GLOW, undefined) as any;
             const nextHighlight = next.type === 'sunburst' ? next.highlight : next.tile.highlight;
             nextHighlight.unhighlightedBranch = { fillOpacity: 0.5 };
-            await chart.update({ data: TWO_BRANCH_DATA, series: [next] } as AgChartOptions);
-            await waitForChartStability(chart);
+            await chart().update({ data: TWO_BRANCH_DATA, series: [next] } as AgChartOptions);
+            await waitForChartStability(chart());
             expect(styles()[2]).toMatchObject({ fillOpacity: 0.5 });
             expect(styles()[2]).not.toBe(otherBranch);
         });
@@ -280,14 +272,7 @@ describe('highlight glow on every hierarchy bucket', () => {
 });
 
 describe('highlight glow on treemap groups', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const SIBLING_DATA = [
         { name: 'A', children: [{ name: 'A1', size: 10 }] },
@@ -297,7 +282,7 @@ describe('highlight glow on treemap groups', () => {
 
     /** Hovers group A and returns, by group name, the group rects of each layer that cast a shadow. */
     const hoverGroupA = async (highlight: object, shadow?: object) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: SIBLING_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
@@ -309,15 +294,15 @@ describe('highlight glow on treemap groups', () => {
                     group: { shadow, gap: 12, padding: 10, interactive: true, highlight },
                 },
             ],
-        } as AgChartOptions);
+        });
 
-        const groupA = getHierarchyRootNode(chart)!.children.find((node) => node.datum?.name === 'A')!;
-        const { ctx, id } = deproxy(chart);
+        const groupA = getHierarchyRootNode(chart())!.children.find((node) => node.datum?.name === 'A')!;
+        const { ctx, id } = deproxy(chart());
         ctx.highlightManager.updateHighlight(id, groupA);
-        await waitForChartStability(chart);
+        await waitForChartStability(chart());
 
         const groups = (name: 'datumSelection' | 'highlightGlowSelection') =>
-            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart, name).filter(
+            getSeriesSelectionNodes<Shape<HierarchyNode>>(chart(), name).filter(
                 (shape) => shape.visible && shape.datum?.hasChildren && shape.datum.depth === groupA.depth
             );
         const castBy = (shapes: Array<Shape<HierarchyNode>>, layer: 'inPlace' | 'highlighted') =>
@@ -353,9 +338,9 @@ describe('highlight glow on treemap groups', () => {
         });
 
         for (const state of [HierarchyHighlightState.Item, HierarchyHighlightState.OtherItem]) {
-            const style = getTreemapGroupHighlightStyle(chart, state);
+            const style = getTreemapGroupHighlightStyle(chart(), state);
             expect(style).not.toHaveProperty('glow');
-            expect(getTreemapGroupHighlightStyle(chart, state)).toBe(style);
+            expect(getTreemapGroupHighlightStyle(chart(), state)).toBe(style);
         }
     });
 
@@ -370,14 +355,7 @@ describe('highlight glow on treemap groups', () => {
 });
 
 describe('highlight glow on heatmap cells', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const GRID_DATA = [
         { x: 'a', y: 'p', value: 1 },
@@ -387,18 +365,18 @@ describe('highlight glow on heatmap cells', () => {
     ];
 
     const hoverFirstCell = async (highlight: object) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: GRID_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
             series: [{ type: 'heatmap', xKey: 'x', yKey: 'y', colorKey: 'value', highlight }],
-        } as AgChartOptions);
-        const { ctx, id } = deproxy(chart);
-        ctx.highlightManager.updateHighlight(id, getSeriesNodeData<any>(chart)[0]);
-        await waitForChartStability(chart);
+        });
+        const { ctx, id } = deproxy(chart());
+        ctx.highlightManager.updateHighlight(id, getSeriesNodeData<any>(chart())[0]);
+        await waitForChartStability(chart());
     };
 
-    const cells = () => getSeriesSelectionNodes<Rect>(chart, 'datumSelection').filter((cell) => cell.visible);
+    const cells = () => getSeriesSelectionNodes<Rect>(chart(), 'datumSelection').filter((cell) => cell.visible);
 
     it('paints the cells as one batch, with no cell nodes, while no glow is enabled', async () => {
         await hoverFirstCell({});
@@ -425,7 +403,7 @@ describe('highlight glow on heatmap cells', () => {
     it('casts the hovered cell glow from its highlight copy when only highlightedItem.glow is set', async () => {
         await hoverFirstCell({ highlightedItem: { glow: HIGHLIGHT_GLOW } });
 
-        const highlighted = getSeriesSelectionNodes<Rect>(chart, 'highlightSelection').filter((cell) => cell.visible);
+        const highlighted = getSeriesSelectionNodes<Rect>(chart(), 'highlightSelection').filter((cell) => cell.visible);
         expect(highlighted).toHaveLength(1);
         expect(highlighted[0].fillGlow).toMatchObject(glowShadow(HIGHLIGHT_GLOW));
     });
@@ -433,14 +411,7 @@ describe('highlight glow on heatmap cells', () => {
 
 // The connected items of a hovered flow node or link are drawn a second time, undimmed, over the dimmed content.
 describe.each(['sankey', 'chord'] as const)('highlight glow on %s focus copies', (type) => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: AgChartInstance;
-
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom, chart } = useGlowCharts(createEnterpriseChart);
 
     const FLOW_DATA = [
         { from: 'A', to: 'C', size: 8 },
@@ -456,27 +427,27 @@ describe.each(['sankey', 'chord'] as const)('highlight glow on %s focus copies',
 
     /** Hovers the first node or link, and counts the shapes that cast in the content layer and in the focus layers. */
     const hover = async (target: 'node' | 'link', highlight: object) => {
-        chart = await createEnterpriseChart({
+        await createFrom({
             data: FLOW_DATA,
             animation: { enabled: false },
             legend: { enabled: false },
             series: [{ type, fromKey: 'from', toKey: 'to', sizeKey: 'size', highlight }],
-        } as AgChartOptions);
+        });
 
-        const datum = target === 'node' ? getFlowNodeData(chart)[0] : getFlowLinkData(chart)[0];
-        const { ctx, id } = deproxy(chart);
+        const datum = target === 'node' ? getFlowNodeData(chart())[0] : getFlowLinkData(chart())[0];
+        const { ctx, id } = deproxy(chart());
         ctx.highlightManager.updateHighlight(id, datum as any);
-        await waitForChartStability(chart);
+        await waitForChartStability(chart());
 
         // The hovered node's and link's own copies, and the focus layers redrawing their connected items undimmed.
         return {
-            content: castCounts(getSeriesGroup(chart, 'contentGroup')),
+            content: castCounts(getSeriesGroup(chart(), 'contentGroup')),
             hovered:
-                castCounts(getSeriesGroup(chart, 'highlightNodeGroup')).glowing +
-                castCounts(getSeriesGroup(chart, 'highlightLinkGroup')).glowing,
+                castCounts(getSeriesGroup(chart(), 'highlightNodeGroup')).glowing +
+                castCounts(getSeriesGroup(chart(), 'highlightLinkGroup')).glowing,
             focus:
-                castCounts(getSeriesGroup(chart, 'focusLinkGroup')).glowing +
-                castCounts(getSeriesGroup(chart, 'focusNodeGroup')).glowing,
+                castCounts(getSeriesGroup(chart(), 'focusLinkGroup')).glowing +
+                castCounts(getSeriesGroup(chart(), 'focusNodeGroup')).glowing,
         };
     };
 

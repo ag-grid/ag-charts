@@ -1,6 +1,12 @@
 import { type Logger, type PlainObject, type Resolved, isPlainObject } from 'ag-charts-core';
 
 import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } from '../module/optionsGraph';
+import { MARKER_STYLE_KEYS, type MarkerLayerStyle, mergeMarkerLayers } from './series/seriesMarker';
+import type { HighlightState } from './series/seriesTypes';
+import { StyleView, type StyleViewSource } from './series/styleView';
+
+/** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge' | 'inherits'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -8,9 +14,63 @@ import type { OptionsGraphAccessor, OptionsGraphAccessorResolvePartialOptions } 
  */
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
+    private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
+    private generation = 0;
 
-    updateCallback(resolvePartialCallback: OptionsGraphAccessor['resolvePartial']) {
+    /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
+    get viewGeneration(): number {
+        return this.generation;
+    }
+
+    /** Marks every style view stale, as when the callback results it holds may have changed. */
+    invalidateViews() {
+        this.generation++;
+    }
+
+    /** A view of the styles `source` resolves through the options graph. */
+    styleView<TStyle extends PlainObject, TState extends number = HighlightState>(
+        source: StyleViewSource<TStyle, TState>
+    ): StyleView<TStyle, TState> {
+        return new StyleView(this, source);
+    }
+
+    /** A {@link styleView} of the marker style `source` resolves. */
+    markerStyleView(source: MarkerStyleViewSource): StyleView<MarkerLayerStyle> {
+        return new StyleView<MarkerLayerStyle>(this, {
+            get options() {
+                return source.options;
+            },
+            get optionsPath() {
+                return source.optionsPath;
+            },
+            get styleOptions() {
+                return source.styleOptions;
+            },
+            get styleDefaults() {
+                return source.styleDefaults;
+            },
+            stylerPath: source.stylerPath,
+            styleKeys: MARKER_STYLE_KEYS,
+            baseStyle: source.baseStyle,
+            merge: mergeMarkerLayers,
+            flatMerge: true,
+            stylerParams: source.stylerParams,
+            series: source.series,
+        });
+    }
+
+    updateCallback(
+        resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
+    ) {
         this.resolvePartialCallback = resolvePartialCallback;
+        this.optionSourceCallback = optionSourceCallback;
+        this.invalidateViews();
+    }
+
+    /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
+    isExplicitOption(path: Array<string>): boolean {
+        return this.optionSourceCallback?.(path) != null;
     }
 
     constructor(private readonly logger: Logger) {}
@@ -42,11 +102,13 @@ export class OptionsGraphService {
             const noProxies = { ...resolveOptions, proxyPaths: undefined };
             const resolvedCasts = resolve(this.logger, path, casts, noProxies);
             const merged = { ...resolvedRest, ...resolvedCasts } as Resolved<Partial<T>>;
-            return restoreItemCasts(partialOptions, merged);
+            return restoreItemCasts(partialOptions, merged, false);
         }
 
         const resolved = resolve(this.logger, path, partialOptions, resolveOptions);
-        return resolved == null ? resolved : restoreItemCasts(partialOptions, resolved);
+        return resolved == null
+            ? resolved
+            : restoreItemCasts(partialOptions, resolved, resolveOptions?.shared === true);
     }
 }
 
@@ -68,13 +130,22 @@ export function getItemCastBase(restored: object): PlainObject | undefined {
  * Keeps only the fields that an item styler set in its `shadow` and `glow`, so that the highlight state's get to supply
  * the rest; the resolved cast stays on as {@link getItemCastBase}, the bottom layer.
  */
-function restoreItemCasts<T extends PlainObject>(partial: T, resolved: Resolved<Partial<T>>): Resolved<Partial<T>> {
-    // `resolved` is the caller's own top level object (the graph builds it afresh, and its partial cache copies on
-    // both read and write), so the restored casts are assigned onto it without another copy.
-    const target = resolved as PlainObject;
+function restoreItemCasts<T extends PlainObject>(
+    partial: T,
+    resolved: Resolved<Partial<T>>,
+    shared: boolean
+): Resolved<Partial<T>> {
+    // Unless `shared`, `resolved` is the caller's own top level object (the graph builds it afresh, and its partial
+    // cache copies on both read and write), so the restored casts are assigned onto it without another copy.
+    let target = resolved as PlainObject;
+    let owned = !shared;
     for (const key of ITEM_CAST_KEYS) {
         const given = (partial as PlainObject)[key];
         const filled = target[key];
+        if (given === null || (isPlainObject(given) && isPlainObject(filled))) {
+            if (!owned) target = { ...target };
+            owned = true;
+        }
         if (given === null) {
             // Validation sets a cast it dropped as invalid to `null`. The resolved value under it is the series' and
             // the theme's, which the item must not take as its own, so that it casts what its state's cascade does.
@@ -94,5 +165,5 @@ function restoreItemCasts<T extends PlainObject>(partial: T, resolved: Resolved<
         }
         target[key] = own;
     }
-    return resolved;
+    return target as Resolved<Partial<T>>;
 }

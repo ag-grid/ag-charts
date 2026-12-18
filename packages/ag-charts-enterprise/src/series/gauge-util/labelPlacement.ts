@@ -1,15 +1,20 @@
 import { _ModuleSupport } from 'ag-charts-community';
 import {
     type BoxBounds,
+    type CandidateLines,
+    type FontOptions,
     type LabelAvoidance,
+    type LabelLineLayout,
     type LabelObstacle,
     type Node,
     type NormalisedTextOrSegments,
+    type NormalisedTickLabelCollisionOptions,
     type PlacedLabel,
     type PointLabelDatum,
     type Selection,
     Text,
     type TextBoxingProperties,
+    labelLineAlign,
     lineHeightAtSize,
     resolveLabelAvoidance,
 } from 'ag-charts-core';
@@ -17,7 +22,7 @@ import type { AgChartLabelCollisionOptions, FontStyle, FontWeight, PaddingOption
 
 import { formatSingleLabel } from '../util/labelFormatter';
 
-const { expandLabelBoxExtent } = _ModuleSupport;
+const { expandLabelBoxExtent, labelHasBox } = _ModuleSupport;
 
 const AVOID_NOTHING: LabelAvoidance = { marker: false, label: false, shape: false, seriesArea: false };
 
@@ -27,6 +32,7 @@ export interface GaugeLabelCandidate {
     readonly box: BoxBounds;
     /** Room the candidate must stay within; the box itself when unset. */
     readonly region?: BoxBounds;
+    readonly lines?: CandidateLines;
 }
 
 export interface GaugePointLabelDatum extends PointLabelDatum {
@@ -44,7 +50,8 @@ export function gaugeLabelDatum(
     collision: AgChartLabelCollisionOptions | undefined,
     keepWithoutCollision: boolean,
     seriesArea: BoxBounds,
-    labelGroup?: string
+    labelGroup?: string,
+    lineLayout?: LabelLineLayout
 ): GaugePointLabelDatum | undefined {
     const [first] = candidates;
     if (first == null) return;
@@ -69,7 +76,9 @@ export function gaugeLabelDatum(
         threshold: collision?.threshold,
         labelGroup,
         outranks: collision != null,
-        positionedCandidates: candidates.map(({ box, region = box }) => ({
+        lineLayout,
+        positionedCandidates: candidates.map(({ box, region = box, lines }) => ({
+            lines,
             box,
             region: area == null ? region : intersectBounds(region, area),
             flushToRegion: false,
@@ -77,6 +86,14 @@ export function gaugeLabelDatum(
             size: { width: box.width, height: box.height },
         })),
     };
+}
+
+export function gaugeLabelLineLayout(
+    box: TextBoxingProperties,
+    font: FontOptions,
+    textAlign: CanvasTextAlign
+): LabelLineLayout | undefined {
+    return labelHasBox(box) ? undefined : { font, align: labelLineAlign(textAlign) };
 }
 
 function intersectBounds(a: BoxBounds, b: BoxBounds): BoxBounds {
@@ -131,14 +148,17 @@ function scaleLabelKey(index: number) {
 }
 
 /** Scale labels, placed last and dropped where they overlap a label or marker that outranks them. */
-export function gaugeScaleLabelData<T>(selection: Selection<T, Text<T>>, enabled: boolean): GaugePointLabelDatum[] {
+export function gaugeScaleLabelData<T>(
+    selection: Selection<T, Text<T>>,
+    { enabled, collision }: { enabled: boolean; collision: NormalisedTickLabelCollisionOptions }
+): GaugePointLabelDatum[] {
     const data: GaugePointLabelDatum[] = [];
     if (!enabled) return data;
     let index = 0;
     for (const { node } of selection) {
         const key = scaleLabelKey(index++);
         const box = node.getBBox();
-        if (!box.isFinite()) continue;
+        if (!node.visible || !box.isFinite()) continue;
         data.push({
             key,
             candidateIds: [0],
@@ -146,7 +166,8 @@ export function gaugeScaleLabelData<T>(selection: Selection<T, Text<T>>, enabled
             label: { text: node.text ?? '', width: box.width, height: box.height },
             anchor: undefined,
             placement: undefined,
-            alwaysShow: false,
+            alwaysShow: collision.alwaysShow,
+            threshold: collision.threshold,
             avoid: SCALE_LABEL_AVOID,
             obstacle: false,
             yields: true,
@@ -278,7 +299,8 @@ export function gaugeTargetLabelDatum(
 ): GaugePointLabelDatum | undefined {
     const box = gaugeTargetLabelBox(label, x, y);
     if (label.text == null || box == null) return;
-    return gaugeLabelDatum(key, label.text, [{ id: 0, box }], label.collision, true, seriesArea, key);
+    const lineLayout = gaugeLabelLineLayout(label.box, label, label.textAlign);
+    return gaugeLabelDatum(key, label.text, [{ id: 0, box }], label.collision, true, seriesArea, key, lineLayout);
 }
 
 /** Box a target label takes, its boxing included, with the target's label anchor at `x`, `y`. */

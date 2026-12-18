@@ -7,6 +7,7 @@ import type {
     Feature,
     FeatureCollection,
     Geometry,
+    LabelLineLayout,
     Node,
     PlacedLabel,
     ZIndex,
@@ -22,6 +23,7 @@ import {
     type PointLabelDatum,
     PointerEvents,
     Selection,
+    type SeriesLabelDefaults,
     Text,
     Transformable,
     configureColorScale,
@@ -30,7 +32,6 @@ import {
     fitLabelText,
     formatValue,
     measureLabelText,
-    mergeDefaults,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
 } from 'ag-charts-core';
@@ -54,6 +55,7 @@ const {
     getMissCount,
     getLabelStyles,
     expandLabelBoxExtent,
+    labelHasBox,
     buildColorCategoryLegendData,
     buildGradientLegendDatum,
     colorScaleLegendFormatterContext,
@@ -61,6 +63,10 @@ const {
     SeriesNodePickMode,
     valueProperty,
 } = _ModuleSupport;
+
+type MapLineStyle = Required<NormalisedMapLineSeriesStyle> & { opacity: number };
+
+const MAP_LINE_STYLE_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
 
 interface MapLineNodeLabelDatum extends PointLabelDatum {
     readonly datumIndex: number;
@@ -118,6 +124,9 @@ export class MapLineSeries
     override get hasData() {
         return super.hasData && this.topology != null;
     }
+
+    // The lines of an unboxed label in its resolved style; a boxed one collides by its box.
+    private labelLineLayout: LabelLineLayout | undefined;
 
     private readonly colorScale = new ColorScale();
     private readonly sizeScale = new LinearScale();
@@ -413,6 +422,7 @@ export class MapLineSeries
             false,
             undefined
         );
+        this.labelLineLayout = labelHasBox(labelStyle) ? undefined : { font: labelStyle, align: 'center' };
         const labelFit = resolveLabelFit(label, !label.collision.alwaysShow);
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
 
@@ -522,58 +532,45 @@ export class MapLineSeries
         { datumIndex = 0, datum, colorValue, sizeValue }: Partial<MapLineNodeDatum>,
         isHighlight: boolean
     ): Required<NormalisedMapLineSeriesStyle> {
-        const { options, colorScale, sizeScale } = this;
+        const { styleView, options, colorScale, sizeScale } = this;
         const { colorKey, colorScale: colorScaleProps, itemStyler } = options;
-        const { missingDataFill } = colorScaleProps;
 
-        const { stroke, strokeOpacity, strokeWidth, lineDash, lineDashOffset } = options;
-        const baseStyle: Required<NormalisedMapLineSeriesStyle> & { opacity: number } = {
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            lineDash,
-            lineDashOffset,
-            opacity: 1,
-        };
-
+        let stroke: string | undefined;
         if (colorValue != null) {
-            baseStyle.stroke = this.isColorScaleValid()
-                ? colorScale.convert(colorValue)
-                : (colorScaleProps.fills[0]?.color ?? stroke);
-        } else if (colorKey != null && missingDataFill != null) {
-            baseStyle.stroke = missingDataFill;
+            stroke = this.isColorScaleValid() ? colorScale.convert(colorValue) : colorScaleProps.fills[0]?.color;
+        } else if (colorKey != null) {
+            stroke = colorScaleProps.missingDataFill;
         }
+        const strokeWidth = sizeValue == null ? undefined : sizeScale.convertClamped(sizeValue);
+        const datumStyle = stroke == null && strokeWidth == null ? undefined : { stroke, strokeWidth };
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        // Colour refs in `baseStyle` are resolved before this point, so the merged style is concrete.
-        const style = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            baseStyle
-        ) as Required<NormalisedMapLineSeriesStyle>;
-
-        if (sizeValue != null) {
-            style.strokeWidth = sizeScale.convertClamped(sizeValue);
-        }
-
-        let overrides;
-        if (itemStyler != null) {
-            overrides = this.cachedDatumCallback(createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'), () => {
-                const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
-                return this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.callWithContext(itemStyler, params)
-                );
-            });
-        }
-
-        return overrides ? mergeDefaults(overrides, style) : style;
+        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
+        const highlightState = this.getHighlightState(activeHighlight, isHighlight, datumIndex);
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null) return styleView.itemStyle(states, datumStyle);
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(datum, datumIndex, isHighlight, layered),
+            states,
+            datumStyle
+        );
     }
 
     private makeLabelFormatterParams() {
         const { idKey, idName, sizeKey, sizeName, colorKey, colorName, labelKey, labelName } = this.options;
         return { idKey, idName, sizeKey, sizeName, colorKey, colorName, labelKey, labelName };
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        return this.createSeriesStyleView<MapLineStyle>({
+            styleKeys: MAP_LINE_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+        });
     }
 
     private makeItemStylerParams(
@@ -716,8 +713,11 @@ export class MapLineSeries
     }
 
     // Labels centre on the line with no directional placement, so defaults carry avoidance only.
-    override getLabelDefaults() {
-        return resolveSeriesLabelDefaults(this.options.label.collision);
+    override getLabelDefaults(): SeriesLabelDefaults {
+        const { label } = this.options;
+        const defaults = resolveSeriesLabelDefaults(label.collision);
+        const lineLayout = this.labelLineLayout;
+        return lineLayout == null ? defaults : { ...defaults, lineLayout };
     }
 
     override pickNodeClosestDatum({ x, y }: Point): _ModuleSupport.SeriesNodePickMatch | undefined {

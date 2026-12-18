@@ -4,6 +4,7 @@ import type { AgChartInstance, AgChartOptions, AgContextMenuItem, AgContextMenuI
 import { AgCharts, _ModuleSupport } from 'ag-charts-community';
 import {
     clickAction,
+    clickElementAction,
     computeLegendBBox,
     contextMenuAction,
     contextMenuElementAction,
@@ -243,6 +244,34 @@ describe('Context Menu', () => {
         expect(findContextMenuItem('Download').textContent).toBe('Download');
     });
 
+    it('shows custom image, font and built-in item icons', async () => {
+        const customItem: AgContextMenuItem = { label: 'Custom', icon: { type: 'image', svg: '<svg/>' } };
+        const namedItem: AgContextMenuItem = { label: 'Named', icon: 'delete' };
+        const fontItem: AgContextMenuItem = {
+            label: 'Font',
+            icon: { type: 'font', content: '\u2605', family: [{ googleFont: 'Roboto' }, 'serif'] },
+        };
+        chart = await createEnterpriseChart(chartOptions({ items: [customItem, namedItem, fontItem] }));
+        await contextMenuAction(cx, cy)(chart);
+        await waitForChartStability(chart);
+
+        const customIcon = findContextMenuItem('Custom').querySelector<HTMLElement>('.ag-charts-icon');
+        expect(customIcon?.style.getPropertyValue('--icon')).toContain('data:image/svg+xml');
+        expect(findContextMenuItem('Named').querySelector('.ag-charts-icon-delete')).not.toBeNull();
+        const fontIcon = findContextMenuItem('Font').querySelector<HTMLElement>('.ag-charts-icon-font');
+        expect(fontIcon?.textContent).toBe('\u2605');
+        expect(fontIcon?.style.fontFamily).toBe('Roboto, serif');
+    });
+
+    it.each([
+        ['neither', { type: 'image' }],
+        ['both', { type: 'image', svg: '<svg/>', url: 'icon.svg' }],
+    ] as const)('warns about an image icon with %s of `svg` and `url`', async (_, icon) => {
+        chart = await createEnterpriseChart(chartOptions({ items: [{ label: 'Custom', icon }] }));
+
+        expectWarningsCalls().toHaveLength(1);
+    });
+
     describe('legend highlight state', () => {
         it('clears highlight when opening menu', async () => {
             chart = await createEnterpriseChart(chartOptions());
@@ -336,6 +365,31 @@ describe('Context Menu', () => {
             const event = await contextMenuElementAction(item)(chart);
 
             expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('shows one copy of its items and submenus however often it is opened', async () => {
+            const action = vi.fn();
+            chart = await createEnterpriseChart(
+                chartOptions({
+                    items: [
+                        { label: 'More', items: [{ label: 'Nested', action }] },
+                        'separator',
+                        { label: 'Other', action() {} },
+                    ],
+                })
+            );
+            await contextMenuAction(cx, cy)(chart);
+            await contextMenuAction(cx, cy)(chart);
+            await contextMenuAction(cx, cy)(chart);
+
+            await clickElementAction(findContextMenuItem('More'))(chart);
+
+            const byRole = (role: string) => Array.from(document.body.querySelectorAll(`[role="${role}"]`));
+            expect(byRole('menu')).toHaveLength(2);
+            expect(byRole('menuitem').map(({ textContent }) => textContent)).toEqual(['More', 'Nested', 'Other']);
+            expect(byRole('separator')).toHaveLength(1);
+            await clickElementAction(findContextMenuItem('Nested'))(chart);
+            expect(action).toHaveBeenCalledTimes(1);
         });
 
         it('does not open over the validation overlay panel', async () => {

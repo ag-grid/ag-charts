@@ -51,7 +51,6 @@ import {
     itemLabelInset,
     maxValue,
     measureLabelText,
-    mergeDefaults,
     resolveLabelFit,
     tickStep,
     toArray,
@@ -60,6 +59,7 @@ import {
     withoutCasts,
 } from 'ag-charts-core';
 import type {
+    AgDrawingMode,
     AgHistogramSeriesBinParams,
     AgHistogramSeriesItemStylerParams,
     AgHistogramSeriesLabelFormatterParams,
@@ -138,6 +138,17 @@ import type {
 import { addHitTestersToQuadtree, findQuadtreeMatch } from './quadtreeUtil';
 
 const defaultBinCount = 10;
+
+const HISTOGRAM_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 /** True when a value can be converted to a BigInt without throwing — a bigint, or an integral number. */
 function isBigIntConvertible(value: AgNumericValue): boolean {
@@ -972,54 +983,36 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         } satisfies CallbackParamRules<AgHistogramSeriesItemStylerParams<unknown, unknown>>;
     }
 
-    private getStyle(
-        ignoreStylerCallback: boolean,
-        isHighlight: boolean,
-        datumIndex: number | undefined,
-        highlightState: HighlightState | undefined
-    ): RequireOptional<NormalisedHistogramSeriesStyle> {
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-
-        let base: RequireOptional<NormalisedHistogramSeriesStyle> = this.baseStyle();
-        const { styler } = this.options;
-        if (!ignoreStylerCallback && styler != null) {
-            const stylerResult = (this.ctx.optionsGraphService.resolvePartial(
-                ['series', `${this.declarationOrder}`],
-                this.cachedCallWithContext(styler, this.makeStylerParams(highlightState)) ?? {},
-                { pick: false }
-            ) ?? {}) as RequireOptional<NormalisedHistogramSeriesStyle>;
-            base = mergeDefaults(stylerResult, base);
-        }
-
-        return mergeDefaults(highlightStyle, base);
-    }
-
     private getItemStyle(
         datumIndex: number | undefined,
         isHighlight: boolean,
         highlightState?: HighlightState
     ): RequireOptional<NormalisedHistogramSeriesStyle> & AgItemShadowStyle {
-        let style = this.getStyle(datumIndex === undefined, isHighlight, datumIndex, highlightState);
-
+        const { styleView } = this;
         const { itemStyler } = this.options;
-        if (itemStyler != null && datumIndex != null) {
-            const bin = this.calculatedBins[datumIndex];
-            if (bin != null) {
-                const overrides = this.cachedDatumCallback(
-                    createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
-                    () =>
-                        this.ctx.optionsGraphService.resolvePartial(
-                            ['series', `${this.declarationOrder}`],
-                            this.callWithContext(itemStyler, this.makeItemStylerParams(bin, isHighlight, style))
-                        )
-                );
-                if (overrides) {
-                    style = mergeDefaults(overrides as RequireOptional<NormalisedHistogramSeriesStyle>, style);
-                }
-            }
+        const bin = datumIndex == null ? undefined : this.calculatedBins[datumIndex];
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState);
+        if (itemStyler == null || bin == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(bin, isHighlight, layered),
+            states
+        );
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }>({
+            styleKeys: HISTOGRAM_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState) => series.makeStylerParams(highlightState),
+        });
     }
 
     protected override itemStyleResolver() {
@@ -1050,6 +1043,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
     protected override updateDatumNodes(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1068,6 +1062,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
                 datum;
 
             rect.setStyleProperties(style, fillBBox);
+            rect.drawingMode = opts.drawingMode;
             rect.topLeftCornerRadius = topLeftCornerRadius ? cornerRadius : 0;
             rect.topRightCornerRadius = topRightCornerRadius ? cornerRadius : 0;
             rect.bottomRightCornerRadius = bottomRightCornerRadius ? cornerRadius : 0;

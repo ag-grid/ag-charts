@@ -101,3 +101,44 @@ describe('renderChartsThemeCode', () => {
         expect(render({ 'ag-thing': '#fff' })).toContain("'ag-thing': '#fff'");
     });
 });
+
+describe('pattern fills', () => {
+    it('leaves fills as plain colours while the switch is off', () => {
+        expect(toChartTheme({ ...selection, patternFills: false }).palette?.fills).toEqual(['#5090dc', '#ffa03a']);
+        expect(renderChartsThemeCode(selection)).not.toContain('pattern');
+    });
+
+    it('draws each series as a pattern in its stroke over its fill while the switch is on', () => {
+        const palette = toChartTheme({ ...selection, patternFills: true }).palette;
+        expect(palette?.fills).toEqual([
+            expect.objectContaining({ type: 'pattern', fill: deriveStroke('#5090dc'), backgroundFill: '#5090dc' }),
+            expect.objectContaining({ type: 'pattern', fill: '#cc6f10', backgroundFill: '#ffa03a' }),
+        ]);
+        // Still outlined, as without patterns.
+        expect(palette?.strokes).toEqual([deriveStroke('#5090dc'), '#cc6f10']);
+    });
+
+    it('fills markers solid, as the accessible themes do, over a base theme without patterns', () => {
+        const solid = { fill: { type: 'solid' } };
+        expect(toChartTheme({ ...selection, patternFills: true }).overrides).toEqual({
+            line: { series: { marker: solid } },
+            area: { series: { marker: solid } },
+            scatter: { series: solid },
+            'radar-line': { series: { marker: solid } },
+        });
+    });
+
+    it.each(['ag-opal', 'ag-opal-dark', 'ag-opal-financial', 'ag-opal-financial-dark'] as const)(
+        'leaves markers to %s, which already fills them solid',
+        (baseTheme) => {
+            expect(toChartTheme({ ...selection, baseTheme, patternFills: true }).overrides).toBeUndefined();
+        }
+    );
+
+    it.each([
+        ['the switch is off', { patternFills: false }],
+        ['no palette is set, so there are no patterns', { patternFills: true, palette: { fills: [], strokes: [] } }],
+    ])('leaves markers alone when %s', (_, change) => {
+        expect(toChartTheme({ ...selection, ...change }).overrides).toBeUndefined();
+    });
+});

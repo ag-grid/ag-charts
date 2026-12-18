@@ -53,7 +53,7 @@ function severities(value: unknown, fallback: readonly AgChartValidationSeverity
 }
 
 /** A `validations.throwOn` throw. Built inside the reporting call so its stack points at the origin. */
-export class FailFastError extends Error {}
+class FailFastError extends Error {}
 
 // Module-level: a listener that re-applies failing options re-enters through a new options pass and a new
 // provisional instance, so only listener identity can see the recursion. A per-pass closure hits the depth cap.

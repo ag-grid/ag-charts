@@ -39,7 +39,6 @@ import {
     isArray,
     measureLabelText,
     measureTextSegments,
-    mergeDefaults,
     resolveLabelFit,
     toNumber,
     toPlainText,
@@ -65,13 +64,13 @@ import {
     resolveFunnelPlacements,
     toResolvedFunnelPlacement,
 } from '../funnel/funnelLabelPlacement';
+import { type StageStyle, StageStyleView } from '../funnel/funnelUtil';
 import { applyPyramidDatum, preparePyramidAnimationFunctions } from './pyramidUtil';
 
 const {
     barLabelDataContext,
     valueProperty,
     SeriesNodePickMode,
-    createDatumId,
     fromToMotion,
     seriesLabelFadeInAnimation,
     getLabelStyles,
@@ -237,21 +236,6 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
 
     private nodeFactory(): FunnelConnector<PyramidNodeDatum> {
         return new FunnelConnector<PyramidNodeDatum>();
-    }
-
-    /** The themed style of one stage, as the base every highlight, selection and styler layer merges onto. */
-    private itemStyle(index: number = 0): Required<NormalisedPyramidSeriesStyle> & { opacity: number } {
-        const { fills, strokes, fillOpacity, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = this.options;
-        return {
-            fill: cycledValue(fills, index),
-            fillOpacity,
-            stroke: cycledValue(strokes, index),
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            opacity: 1,
-        };
     }
 
     public override getNodeData(): PyramidNodeDatum[] | undefined {
@@ -899,36 +883,13 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         );
     }
 
-    protected getItemStyle(
-        { datumIndex, datum }: Partial<PyramidNodeDatum>,
-        isHighlight: boolean
-    ): Required<NormalisedPyramidSeriesStyle> & AgItemShadowStyle {
-        const { itemStyler } = this.options;
-
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(datumIndex));
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
-
-        if (itemStyler != null && datumIndex != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
-        }
-
-        return style;
+    protected getItemStyle({ datumIndex, datum }: Partial<PyramidNodeDatum>, isHighlight: boolean): StageStyle {
+        return this.stageStyles.itemStyle(datumIndex, isHighlight, (_highlightState, style, index) =>
+            this.makeItemStylerParams(datum, index, isHighlight, style)
+        );
     }
+
+    private readonly stageStyles = new StageStyleView(this);
 
     private makeItemStylerParams(
         datum: unknown,
@@ -989,8 +950,10 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             ? { series: bounds, axis: bounds }
             : undefined;
 
+        const drawingMode = isHighlight ? this.getChartHighlightDrawingMode() : 'overlay';
         datumSelection.each((connector, nodeDatum) => {
             connector.setStyleProperties(nodeDatum.style, fillBBox);
+            connector.drawingMode = drawingMode;
 
             applyPyramidDatum(connector, nodeDatum);
 
@@ -1078,6 +1041,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         const { labelSelection, labelProperties, isHighlight = false, checkActiveHighlight = false } = opts;
         const params = this.labelStylerParams();
+        const labelPath = ['series', `${this.declarationOrder}`, 'stageLabel'];
 
         labelSelection.each((label, nodeDatum, datumIndex) => {
             const { visible, x, y, text, textAlign, textBaseline } = nodeDatum;
@@ -1085,7 +1049,15 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
                 isHighlight || (checkActiveHighlight && activeHighlight?.datumIndex === datumIndex);
             const highlightStyle = this.getHighlightStyle(datumIsHighlighted, datumIndex);
 
-            const style = getLabelStyles(this, undefined, params, labelProperties, datumIsHighlighted, activeHighlight);
+            const style = getLabelStyles(
+                this,
+                undefined,
+                params,
+                labelProperties,
+                datumIsHighlighted,
+                activeHighlight,
+                labelPath
+            );
 
             const { color: fill, fontSize, fontStyle, fontWeight, fontFamily, lineHeight } = style;
             label.visible = visible && style.enabled === true;
