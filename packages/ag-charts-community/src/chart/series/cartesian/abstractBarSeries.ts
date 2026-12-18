@@ -15,7 +15,6 @@ import {
 import type { AgItemShadowStyle, AgNumericValue, Direction } from 'ag-charts-types';
 
 import { CategoryAxis } from '../../axis/categoryAxis';
-import { GroupedCategoryAxis } from '../../axis/groupedCategoryAxis';
 import type { ChartAxis } from '../../chartAxis';
 import { fixNumericExtent } from '../../data/dataModel';
 import type { SeriesNodePickMatch } from '../pickTypes';
@@ -164,7 +163,7 @@ export abstract class AbstractBarSeries<TTypes extends AbstractBarSeriesTypes> e
         if (ranges.length === 0) return 0;
 
         const axis = this.getCategoryAxis();
-        if (!(axis instanceof GroupedCategoryAxis || axis instanceof CategoryAxis)) return 0;
+        if (!(axis instanceof CategoryAxis)) return 0;
 
         const dataSize = this.data?.netSize() ?? 0;
         if (dataSize === 0) return 0;
