@@ -21,6 +21,8 @@ import {
     getSeriesLabelObstacles,
     getVisibleLabelTextNodes,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import { type ChartTestCase, COMMUNITY_AND_ENTERPRISE_EXAMPLES as GALLERY_EXAMPLES } from '../../test/examples-gallery';
 import {
     getSeriesAt,
@@ -1413,3 +1415,5 @@ describe('HistogramSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.histogram, AgCharts);

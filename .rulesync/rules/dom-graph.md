@@ -7,7 +7,6 @@ globs:
     - 'packages/ag-charts-core/src/dom/**'
     - 'packages/ag-charts-community/src/dom/**'
     - 'packages/ag-charts-community/src/components/**'
-    - 'packages/ag-charts-community/src/chart/interaction/widgetSet.ts'
     - 'packages/ag-charts-enterprise/src/components/**'
     - 'packages/ag-charts-enterprise/src/features/**/*Widget*.ts'
     - 'packages/ag-charts-enterprise/src/features/**/*Toolbar*.ts'
@@ -31,17 +30,18 @@ This is a living document. It describes a transition, so whoever changes what it
 ## Direction
 
 -   Code outside `widget/` talks to Widgets, never to their elements.
--   `DOMManager` owns a single root Widget, so the whole chart DOM is one graph (Phase 3). Today it owns the root containers as raw elements (`getParent()`, `addChild()`), hence the `DOMManagerWidget`/`NativeWidget` fallbacks.
--   Widget DOM writes get scene-graph-style batching. Today setters write immediately, but write on change: `setBounds()`, the attribute setters (`setAria*()`, `setAriaRole()`, `setTabIndex()`, `setTitle()`, the `id` setter) and `setTextContent()` skip a write whose value is already in place. Style, class and `setData()` setters still write unconditionally; give them the same check in `widget/` when a caller needs it. `DOMElementProxy` (`.rulesync/rules/dom-performance.md`) is the caching and deferred-write layer for elements outside the widget tree.
+-   `DOMManager` owns a single root Widget, `ChartRootWidget`, so the whole chart DOM is one graph. Modules reach it as `ctx.widgets`, whose typed fields are the containers to attach to (`containerWidget`, `chartWidget`, `seriesBoundsWidget`, `seriesWidget`, `overlayWidget`). The root holds the canvas origin and its `destroy()` (run by `DOMManager.destroy()`) destroys every widget still attached. Some modules still attach raw elements with `domManager.addChild()` until they move to `addChild()` on a container widget (Phase 3).
+-   Widget DOM writes get scene-graph-style batching. Today setters write immediately, but write on change: `setBounds()`, `setRotation()`, the style setters (`setHidden()`, `setOpacity()`, `setTranslate()`, `setCssOffset()`, `setCSSVariable()`, …), the attribute setters (`setAria*()`, `setAriaRole()`, `setTabIndex()`, `setTitle()`, the `id` setter), `setData()`, `addClass()`, `removeClass()` and `setTextContent()` skip a write whose value is already in place, as does `toggleClass()` with `force`. The style setters and `setRotation()` compare with the element's current inline value (`setStyleIfChanged()`), which needs no layout and stays right whoever wrote last. A value the browser reads back differently (a number with reduced precision) is matched through its remembered serialisation, kept per value rather than per last write. `setBounds()` runs on every render, so it compares numbers with its last write instead; every other writer of `left`, `top`, `width` or `height` on a widget's element must call `invalidateBounds()`, as `setCssOffset()`, `setWidth()`, `clearWidth()` and `ContextMenuContainerWidget` do. Still unconditional: `setWidth()` (it shares `width` with `setBounds()`), `setInnerText()` (reading `innerText` forces a layout) and `setInnerHTML()` (`innerHTML` does not round-trip the string). `DOMElementProxy` (`.rulesync/rules/dom-performance.md`) is the caching and deferred-write layer for elements outside the widget tree.
 
 **Please help steer.** When your change touches code next to a known gap or an escape, and one step toward the direction is small and safe (adding a missing widget event, swapping a raw write for an existing setter, deleting an exemption that is no longer needed), please take it in the same change. If it is not small, do not skip it silently: say in your PR description or hand-off what you saw and why you left it, so the next agent can pick it up. Reviewers, ask the same question of every change: did it leave a nearby escape that was cheap to fix?
 
 ## Ownership (Rust-like)
 
--   **Widgets own their children and their listeners, unless documented otherwise.** `destroy()` runs `destructor()`, detaches the element, destroys the children and releases `addListener()` listeners.
--   **Adding a child links it in the widget tree and the DOM**, except under a `DOMManagerWidget`, whose `addChild()` leaves the DOM to `DOMManager` (see Known gaps).
--   **One owner.** `addChild()` does not unlink a child from a previous parent, which would still destroy it. To move a child, `remove()` it (detaches without destroying), then `addChild()` it elsewhere.
--   **Borrowing is the exception, and it is explicit:** the borrowing site says so in its JSDoc, and lets go with `remove()`, not `destroy()`.
+-   **Widgets own their children and their listeners, unless documented otherwise.** `destroy()` (non-overrideable) runs `destructor()` (overrideable), detaches the element, destroys the children and releases `addListener()` listeners. It runs once: later calls do nothing, and `isDestroyed()` reports it. Never reuse a destroyed widget.
+-   **Adding a child links it in the widget tree and the DOM.** `adoptChild()` (protected) links a child in the widget tree only, for wrapping elements that are already in place.
+-   **One owner.** `addChild()`, `prependChild()` and `addChildAfter()` (protected) move a child that has another parent: they remove it from that parent first. Re-adding a current child moves it (to the end, the start or after the reference), as DOM `appendChild()`/`prepend()` do. `remove()` detaches without destroying and clears `parent`, so a removed widget can be added again.
+-   **Lists and menus own everything they create.** `RovingTabContainerWidget.clear()` and `resize()` destroy the rows they remove. `MenuWidget` also owns the submenus and separators it creates, which are not child widgets (the caller places a submenu in the DOM when it expands), and destroys them in `clear()` and `destroy()`.
+-   **Borrowing is permitted but discouraged.** `PopoverWidget.showChildren()` is the one exception: it borrows its children, says so in its JSDoc, and lets go with `remove()`, not `destroy()`. Use borrowing as a last resort or for edge cases only.
 -   **`destroy()` releases only what the widget knows about.** Window or document listeners, observers and timers are released in the subclass `destructor()`. An expanded widget left undestroyed (e.g. in a test) keeps its global listeners.
 -   **Modules own their roots.** Register the root widget's `destroy()`, and `domManager.removeChild()` for any container requested from DOMManager, with the module's `cleanup`.
 
@@ -59,16 +59,16 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 
 1.  **Do not reach through `getElement()`** outside `widget/`. Use or add a Widget method.
 2.  **Lint:** `aglint/widget-boundary` reports every `getElement` reference outside `src/widget/**` and tests in core, community and enterprise. An unavoidable escape takes `// eslint-disable-next-line aglint/widget-boundary -- <reason>`, one site each; a missing reason, a block or file-wide disable, or a directive that no longer suppresses anything fails lint.
-3.  **`NativeWidget` and `DOMManagerWidget` are last-resort fallbacks.** Prefer an existing subclass (`ContainerWidget`, `IconWidget`, `ButtonWidget`, …). Each `new` or `extends` of a fallback needs `// TODO: Phase 3 "Common Widget Ancestor" - <why>` directly before the statement or class: no ticket key, and do not copy the older `AG−18361` form.
+3.  **`NativeWidget` is a last-resort fallback.** Prefer an existing subclass (`ContainerWidget`, `IconWidget`, `ButtonWidget`, …). Each `new` or `extends` of it needs `// TODO: Phase 3 "Common Widget Ancestor" - <why>` directly before the statement or class: no ticket key, and do not copy the older `AG−18361` form.
 4.  **Keep this file's `globs` current.** They attach this rule by path, so widget or DOM code outside them (say, a widget under `src/series/`) never sees it. If you add such code, extend the `globs` in the same change; reviewers, check for it.
-5.  **Write on change lives in the widget.** Features call setters unconditionally; any compare-before-write belongs in the setter, in `widget/`.
+5.  **Write on change lives in the widget.** Features call setters unconditionally; any compare-before-write belongs in the setter, in `widget/`. Subclasses write styles through `setStyleIfChanged()`.
 
 ## Review red flags
 
 -   A new `aglint/widget-boundary` exemption, especially one whose reason is a missing Widget method.
 -   `addEventListener()`/`attachListener()` on a widget's element, or a global listener not released in `destructor()`.
 -   Focus moved by hand (`.focus()` on stored elements, `document.activeElement` checks) instead of through the expandable that owns it.
--   A widget with no owner, a child added to a second parent without `remove()`, or `destroy()` on a borrowed widget.
+-   A widget with no owner, a new borrower, a destroyed widget kept for reuse, or `destroy()` on a borrowed widget.
 -   `role`, `aria-*` or `style` written on a raw element, or a new fallback without the Phase 3 TODO.
 -   A feature that compares before calling a widget setter or keeps its own copy of widget state (`last*` fields, read-then-set checks, per-item change tracking, label caches). A review that asks a caller to add one is the same red flag: point it at the setter instead.
 -   A nearby escape left in place that was cheap to fix, with no note saying why.
@@ -77,7 +77,4 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 
 Not patterns to copy. Each is a candidate for the small step asked for above; remove an entry when it is fixed.
 
--   `annotationOptionsToolbar.ts` attaches a raw `pointerdown` listener because widget events have no `pointerdown`. Fix: add the event.
--   `zoomToolbar.ts` writes `style.transform`, `transitionDuration` and an inline `height` "fast path" cache directly. Fix: setters.
--   DOMManager hands out raw containers, so `DOMManagerWidget.addChild()` does not attach to the DOM (`axisButton.ts`). Phase 3.
--   `MenuWidget.addSubMenu()` returns a submenu that no widget owns.
+-   `Widget.insertSiblingAfter()` places an element in the DOM without linking it in the widget tree; its last caller is the context menu's submenu placement (`contextMenu.ts`). Do not add callers; use `addChildAfter()`. Phase 3.

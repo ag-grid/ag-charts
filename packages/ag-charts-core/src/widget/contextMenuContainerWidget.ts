@@ -18,7 +18,7 @@ export class ContextMenuContainerWidget extends Widget<HTMLElement, MenuWidget> 
 
     /** Hides the container with `display: none`, or shows it with `display: block`. */
     override setHidden(hidden: boolean): void {
-        this.elem.style.display = hidden ? 'none' : 'block';
+        this.setStyleIfChanged('display', hidden ? 'none' : 'block');
     }
 
     /**
@@ -55,12 +55,14 @@ export class ContextMenuContainerWidget extends Widget<HTMLElement, MenuWidget> 
 
     /** Sets `top` and `bottom` to `unset`, so that the container can be measured without its previous position. */
     unsetVerticalPosition(): void {
+        this.invalidateBounds();
         this.elem.style.top = 'unset';
         this.elem.style.bottom = 'unset';
     }
 
     /** Places the container's left edge at `x` and its top edge 0.5em above `y`, both in CSS pixels. */
     setPosition(x: number, y: number): void {
+        this.invalidateBounds();
         this.elem.style.left = `${x}px`;
         this.elem.style.top = `calc(${y}px - 0.5em)`;
     }

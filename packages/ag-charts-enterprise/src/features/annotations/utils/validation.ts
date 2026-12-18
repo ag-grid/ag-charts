@@ -1,7 +1,7 @@
 import { ContinuousScale } from 'ag-charts-core';
 
 import type { AnnotationAxisContext, AnnotationContext, DataPoint } from '../annotationTypes';
-import { getGroupingValue } from './scale';
+import { type CoordinateType, getGroupingValue, isSeriesAreaPosition } from './scale';
 
 const DEFAULT_VALIDATE_OPTIONS: { overflowContinuous: boolean } = { overflowContinuous: false };
 
@@ -32,15 +32,20 @@ export function validateDatumPoint(
         let text = 'x & y domains';
         if (validX) text = 'y domain';
         if (validY) text = 'x domain';
-        const xValue = getGroupingValue(point.x);
-        const yValue = getGroupingValue(point.y);
+        const xValue = formatCoordinate(point.x);
+        const yValue = formatCoordinate(point.y);
         context.logger.warnOnce(`${warningPrefix}is outside the ${text}, ignoring. - x: [${xValue}], y: ${yValue}]`);
     }
 
     return false;
 }
 
-function validateDatumPointDirection(d: any, context: AnnotationAxisContext) {
+function formatCoordinate(d: CoordinateType) {
+    return isSeriesAreaPosition(d) ? JSON.stringify(d) : getGroupingValue(d);
+}
+
+function validateDatumPointDirection(d: CoordinateType, context: AnnotationAxisContext) {
+    if (isSeriesAreaPosition(d)) return true;
     const { domain } = context.scale;
     const value = getGroupingValue(d);
     if (domain != null && value != null && context.continuous) {

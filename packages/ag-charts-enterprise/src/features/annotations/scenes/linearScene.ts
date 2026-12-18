@@ -115,9 +115,13 @@ export abstract class LinearScene<
 
     protected translatePoints(datum: Datum, start: Point, end: Point, translation: Point, context: AnnotationContext) {
         const vectors = this.getTranslatePointsVectors(start, end);
-        const points = translate(vectors, translation, context, {
-            overflowContinuous: this.overflowContinuous,
-        });
+        const points = translate(
+            vectors,
+            translation,
+            context,
+            { overflowContinuous: this.overflowContinuous },
+            { start: datum.start, end: datum.end }
+        );
 
         datum.start.x = points.start.x;
         datum.end.x = points.end.x;

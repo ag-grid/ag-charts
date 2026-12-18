@@ -2,6 +2,7 @@ import type { Bounds4, Node, Point, Scale } from 'ag-charts-core';
 import { ContinuousScale, Transformable, Vec2, Vec4, entries, toRadians } from 'ag-charts-core';
 
 import type { AnnotationContext, DataPoint } from '../annotationTypes';
+import { type PointType, isSeriesAreaPosition } from './scale';
 import { convertPoint, invertCoords } from './values';
 
 export const SNAP_TO_ANGLE = 45;
@@ -23,9 +24,28 @@ export function snapPoint(
  * Adjusts `translation` so that a point starting at `from` ends on the nearest magnet value, when the magnet is on.
  * Moving the other points of an annotation by the same translation keeps their position relative to the dragged one.
  */
-export function magnetTranslation(from: Point, translation: Point, context: AnnotationContext): Point {
+export function magnetTranslation(
+    from: Point,
+    translation: Point,
+    context: AnnotationContext,
+    like?: DataPoint
+): Point {
     const to = Vec2.add(from, translation);
-    return Vec2.add(translation, Vec2.sub(context.magnet(to), to));
+    return Vec2.add(translation, Vec2.sub(magnetPoint(to, context, like), to));
+}
+
+/** The point that the magnet snaps `offset` to, keeping the kind of each coordinate of `like`. */
+export function invertMagnetPoint(offset: Point, context: AnnotationContext, like: DataPoint) {
+    return invertCoords(magnetPoint(offset, context, like), context, like);
+}
+
+/** The magnet's snap of `offset`, leaving any axis that `like` anchors to the series area unsnapped. */
+function magnetPoint(offset: Point, context: AnnotationContext, like?: DataPoint): Point {
+    const snapped = context.magnet(offset);
+    return {
+        x: isSeriesAreaPosition(like?.x) ? offset.x : snapped.x,
+        y: isSeriesAreaPosition(like?.y) ? offset.y : snapped.y,
+    };
 }
 
 export function snapToAngle(vector: Point, center: Point, step: number) {
@@ -49,7 +69,17 @@ export function getDragStartState<PointName extends string>(
     return dragState;
 }
 
-const DEFAULT_TRANSLATE_OPTIONS: { overflowContinuous: number } = { overflowContinuous: 0 };
+interface TranslateOptions<VectorName extends string> {
+    overflowContinuous: number;
+    translateVectors?: VectorName[];
+    invertYVectors?: VectorName[];
+    snap?: {
+        vectors: Record<VectorName, Point>;
+        angle: number;
+    };
+}
+
+const DEFAULT_TRANSLATE_OPTIONS = { overflowContinuous: 0 };
 
 /**
  * Translate an collection of vectors by the given translation. Clamp the vectors as a group within the series area.
@@ -61,21 +91,28 @@ const DEFAULT_TRANSLATE_OPTIONS: { overflowContinuous: number } = { overflowCont
  * @param options.snap Snap by which vector and at what angle.
  * @param options.translateVectors Which vectors should be considered as currently translating.
  * @param options.invertYVectors Invert the y-axis translation for these vectors.
+ * @param like The current points, whose anchored axes keep their kind of coordinate.
  * @returns A collection of translated points in domain space.
  */
 export function translate<VectorName extends string>(
     vectors: Record<VectorName, Point>,
     translation: Point,
     context: AnnotationContext,
-    options: {
-        overflowContinuous: number;
-        translateVectors?: VectorName[];
-        invertYVectors?: VectorName[];
-        snap?: {
-            vectors: Record<VectorName, Point>;
-            angle: number;
-        };
-    } = DEFAULT_TRANSLATE_OPTIONS
+    options?: TranslateOptions<VectorName>
+): Record<VectorName, { x: PointType; y: PointType }>;
+export function translate<VectorName extends string>(
+    vectors: Record<VectorName, Point>,
+    translation: Point,
+    context: AnnotationContext,
+    options: TranslateOptions<VectorName> | undefined,
+    like: Partial<Record<VectorName, DataPoint>>
+): Record<VectorName, Required<DataPoint>>;
+export function translate<VectorName extends string>(
+    vectors: Record<VectorName, Point>,
+    translation: Point,
+    context: AnnotationContext,
+    options: TranslateOptions<VectorName> = DEFAULT_TRANSLATE_OPTIONS,
+    like?: Partial<Record<VectorName, DataPoint>>
 ) {
     const { xAxis, yAxis } = context;
     const vectorNames = Object.keys(vectors) as VectorName[];
@@ -144,9 +181,9 @@ export function translate<VectorName extends string>(
         }
     }
 
-    const result = {} as Record<VectorName, Point>;
+    const result = {} as Record<VectorName, Required<DataPoint>>;
     for (const name of vectorNames) {
-        result[name] = invertCoords(vectors[name], context);
+        result[name] = invertCoords(vectors[name], context, like?.[name]);
     }
 
     return result;

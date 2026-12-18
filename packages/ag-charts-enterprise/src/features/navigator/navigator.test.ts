@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type {
     AgBarSeriesOptions,
@@ -7,7 +7,7 @@ import type {
     AgLineSeriesOptions,
     AgNavigatorHandleOptions,
 } from 'ag-charts-community';
-import { AgCharts } from 'ag-charts-community';
+import { AgCharts, BarSeriesModule, CategoryAxisModule, LineSeriesModule, NumberAxisModule } from 'ag-charts-community';
 import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
@@ -26,7 +26,7 @@ import {
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { ChartAxisDirection, type Group } from 'ag-charts-core';
+import { ChartAxisDirection, type Group, type ModuleDefinition, ModuleRegistry } from 'ag-charts-core';
 import { CANVAS_WIDTH } from 'ag-charts-test';
 
 import { getStockData } from '../../preset/test/stockData';
@@ -40,6 +40,7 @@ import {
     getSeriesPlacedLabels,
 } from '../../test/featureAccessors';
 import { SHADOW, collectShapes, createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
+import { NavigatorModule } from './navigatorModule';
 
 const xyData = (ys: number[], key = 'y') => ys.map((y, x) => ({ x, [key]: y }));
 
@@ -667,6 +668,56 @@ describe('Navigator', () => {
 
             expectWarningsCalls().toEqual([]);
             expect(getMiniChartSeriesOptions<AgLineSeriesOptions>(chart).strokeWidth).toBe(1);
+        });
+
+        describe('with only some series modules registered', () => {
+            let registeredModules: ModuleDefinition[];
+
+            beforeEach(() => {
+                registeredModules = [...ModuleRegistry.listModules()];
+                ModuleRegistry.reset();
+                ModuleRegistry.registerModules([
+                    LineSeriesModule,
+                    NumberAxisModule,
+                    CategoryAxisModule,
+                    NavigatorModule,
+                ]);
+            });
+
+            afterEach(() => {
+                chart?.destroy();
+                (chart as unknown) = undefined;
+                ModuleRegistry.reset();
+                ModuleRegistry.registerModules(registeredModules);
+            });
+
+            it('validates a series type registered on the chart instance', async () => {
+                const options: AgCartesianChartOptions = {
+                    data: xyData([5, 7, 8, 3]),
+                    series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                    // The invalid value is the point of the test, so the options type has to be bypassed.
+                    navigator: { miniChart: { series: [{ type: 'bar', strokeWidth: 'thick' as unknown as number }] } },
+                };
+                // Bespoke: instance modules are passed as `AgCharts.create` params.
+                chart = AgCharts.create(prepareEnterpriseTestOptions(options), { modules: [BarSeriesModule] });
+                await waitForChartStability(chart);
+
+                expectWarningsCalls().toEqual([
+                    [expect.stringContaining('[type=bar].strokeWidth` cannot be set to `"thick"`')],
+                ]);
+            });
+
+            it('ignores mini chart series of an unregistered type', async () => {
+                const options: AgCartesianChartOptions = {
+                    ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                    navigator: { miniChart: { series: [{ type: 'area', xKey: 'x', yKey: 'y' }] } },
+                };
+                chart = await createEnterpriseChart(options);
+
+                expectWarningsCalls().toEqual([
+                    [expect.stringContaining('Option `navigator.miniChart.series` cannot be set to')],
+                ]);
+            });
         });
     });
 

@@ -94,7 +94,7 @@ export class Crosshair
 
         this.hideCrosshairs();
 
-        const { seriesDragInterpreter } = ctx.widgets;
+        const seriesDragInterpreter = ctx.widgets.seriesWidget.dragInterpreter;
         this.cleanup.register(
             ctx.scene.attachNode(this.crosshairGroup),
             ctx.widgets.seriesBoundsWidget.addListener('mousemove', (event) => this.onMouseHoverLike(event)),

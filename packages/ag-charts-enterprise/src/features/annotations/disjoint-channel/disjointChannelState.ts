@@ -1,6 +1,6 @@
 import { Debug, type Point, StateMachine, isNumber } from 'ag-charts-core';
 
-import { type AnnotationContext, AnnotationType, type DataPoint } from '../annotationTypes';
+import { type AnnotationContext, AnnotationType, type ValueDataPoint } from '../annotationTypes';
 import type { AnnotationsCreateStateMachineContext } from '../annotationsSuperTypes';
 import type { AnnotationStateEvents } from '../states/stateTypes';
 import { SNAP_TO_ANGLE, snapPoint } from '../utils/coords';
@@ -35,13 +35,13 @@ export class DisjointChannelStateMachine extends StateMachine<
     }
 
     constructor(ctx: DisjointChannelStateMachineContext) {
-        const actionCreate = ({ point }: { point: DataPoint }) => {
+        const actionCreate = ({ point }: { point: ValueDataPoint }) => {
             const datum = disjointChannelDatum.create();
             applyAnnotationOptions(datum, { start: point, end: point });
             ctx.create(datum);
         };
 
-        const actionCreateAll = ({ points: [start, end, heightPoint] }: { points: DataPoint[] }) => {
+        const actionCreateAll = ({ points: [start, end, heightPoint] }: { points: ValueDataPoint[] }) => {
             const datum = disjointChannelDatum.create();
             applyAnnotationOptions(datum, { start, end });
 
@@ -74,7 +74,7 @@ export class DisjointChannelStateMachine extends StateMachine<
             ctx.update();
         };
 
-        const actionHeightUpdate = ({ point }: { point: DataPoint }) => {
+        const actionHeightUpdate = ({ point }: { point: ValueDataPoint }) => {
             const { datum, node } = this;
 
             const endY = getGroupingValue(datum?.end.y);
@@ -104,7 +104,7 @@ export class DisjointChannelStateMachine extends StateMachine<
             ctx.update();
         };
 
-        const actionHeightFinish = ({ point }: { point: DataPoint }) => {
+        const actionHeightFinish = ({ point }: { point: ValueDataPoint }) => {
             const { datum, node } = this;
 
             const endY = getGroupingValue(datum?.end.y);

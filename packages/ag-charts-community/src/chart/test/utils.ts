@@ -29,6 +29,7 @@ import {
     type PointerOpts,
     type SceneGeometrySample,
     type SceneNodeAccessor,
+    type SceneWalkOptions,
     WheelDeltaMode,
     clickEvent,
     contextMenuEvent,
@@ -64,6 +65,7 @@ import type {
 } from 'ag-charts-types';
 
 import { AgCharts } from '../../api/agCharts';
+import { getRootElement } from '../../dom/test/domAccessors';
 import { type AnimationPhase, type IAnimation, PHASE_METADATA, PHASE_ORDER } from '../../motion/animation';
 import { extractImageData, type setupMockCanvas } from '../../util/test/mockCanvas';
 import type { Chart } from '../chart';
@@ -352,6 +354,28 @@ export function prepareTestOptions<T extends AgChartOptions<any, any> | AgGaugeO
     }
 
     options.theme = baseTestTheme;
+
+    return options;
+}
+
+/**
+ * Like {@link prepareTestOptions}, but the theme keeps its own palette and params, so that a test sees the colours a
+ * user would. Only `fontFamily` is pinned, to the bundled test font. Without a theme, the chart gets `ag-default`.
+ */
+export function prepareRealThemeTestOptions<T extends AgChartOptions<any, any> | AgGaugeOptions>(
+    options: T,
+    container: HTMLElement = getDocument('body')
+): T {
+    options.width = CANVAS_WIDTH;
+    options.height = CANVAS_HEIGHT;
+    options.container = container;
+
+    const fontFamily = 'Verdana, sans-serif';
+    const theme = options.theme ?? 'ag-default';
+    options.theme =
+        typeof theme === 'string'
+            ? { baseTheme: theme, params: { fontFamily } }
+            : { ...theme, params: { ...theme.params, fontFamily } };
 
     return options;
 }
@@ -698,12 +722,11 @@ export function topLabelAnchorGap(series: PlacedLabelGeometry): number {
 }
 
 /**
- * Get the tooltip DOM element rendered for `chart`, or `null` if the tooltip has not been
- * attached. Scoped to the chart's container so concurrent charts in the same test environment
- * don't interfere.
+ * Get the tooltip DOM element rendered for `chart`, or `null` if the tooltip has not been attached. Scoped to the
+ * chart's own tooltip root: test charts share `document.body` as their container.
  */
 export function getTooltipElement(chart: Chart): Element | null {
-    return chart.container?.querySelector('.ag-charts-tooltip') ?? null;
+    return getRootElement(chart.ctx.domManager, 'tooltip-container').querySelector('.ag-charts-tooltip');
 }
 
 /**
@@ -1010,40 +1033,67 @@ const checkTargetValid = ({ target }: MockEvent) => {
     if (!target.isConnected) throw new Error('Chart must be configured with a container for event testing to work');
 };
 
+/** Dispatches the pointer events of a move to the canvas point, entering and leaving elements as a pointer would. */
+export function dispatchHoverEvents(
+    chartOrProxy: ChartOrProxy,
+    canvasX: number,
+    canvasY: number,
+    modifiers?: EventModifierInit
+) {
+    const chart = deproxy(chartOrProxy);
+    const testTarget = findChartTarget(chart, canvasX, canvasY);
+    checkTargetValid(testTarget);
+
+    // Implement 'mouseenter' and 'mouseleave' events on this chart.
+    // TODO: the testLastMouseMoveBubbleChain property should be correctly set up & torn down by test fixtures.
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain: MockEvent['bubbleChain'] };
+    const enterChain: MockEvent['bubbleChain'] = [];
+    const leaveChain: MockEvent['bubbleChain'] = [];
+    testChart.testLastMouseMoveBubbleChain ??= [];
+    for (const element of testTarget.bubbleChain) {
+        if (!testChart.testLastMouseMoveBubbleChain.includes(element)) {
+            enterChain.push(element);
+        }
+    }
+    for (const element of testChart.testLastMouseMoveBubbleChain) {
+        if (!testTarget.bubbleChain.includes(element)) {
+            leaveChain.push(element);
+        }
+    }
+    const leaveTarget: MockEvent = { ...testTarget, bubbleChain: leaveChain };
+    const enterTarget: MockEvent = { ...testTarget, bubbleChain: enterChain };
+    testChart.testLastMouseMoveBubbleChain = testTarget.bubbleChain;
+
+    dispatchEventToChain(leaveTarget, mouseLeaveEvent(leaveTarget, canvasX, canvasY, modifiers));
+    dispatchEventToChain(enterTarget, mouseEnterEvent(enterTarget, canvasX, canvasY, modifiers));
+    dispatchPointerEvent(testTarget, pointerMoveEvent(testTarget, canvasX, canvasY, modifiers));
+    dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
+}
+
+/** Leaves every element the last pointer move entered, as a pointer moving off the chart does. */
+export function dispatchPointerLeaveEvents(chartOrProxy: ChartOrProxy) {
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain?: MockEvent['bubbleChain'] };
+    const bubbleChain = testChart.testLastMouseMoveBubbleChain ?? [];
+    testChart.testLastMouseMoveBubbleChain = [];
+    if (bubbleChain.length === 0) return;
+    const leave: MockEvent = {
+        bubbleChain,
+        target: bubbleChain[0],
+        offsetX: -1,
+        offsetY: -1,
+        clientX: -1,
+        clientY: -1,
+    };
+    dispatchEventToChain(leave, mouseLeaveEvent(leave, -1, -1));
+}
+
 export function hoverAction(
     canvasX: number,
     canvasY: number,
     modifiers?: EventModifierInit
 ): (chart: ChartOrProxy) => Promise<void> {
     return async (chartOrProxy) => {
-        const chart = deproxy(chartOrProxy);
-        const testTarget = findChartTarget(chart, canvasX, canvasY);
-        checkTargetValid(testTarget);
-
-        // Implement 'mouseenter' and 'mouseleave' events on this chart.
-        // TODO: the testLastMouseMoveBubbleChain property should be correctly set up & torn down by test fixtures.
-        const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain: MockEvent['bubbleChain'] };
-        const enterChain: MockEvent['bubbleChain'] = [];
-        const leaveChain: MockEvent['bubbleChain'] = [];
-        testChart.testLastMouseMoveBubbleChain ??= [];
-        for (const element of testTarget.bubbleChain) {
-            if (!testChart.testLastMouseMoveBubbleChain.includes(element)) {
-                enterChain.push(element);
-            }
-        }
-        for (const element of testChart.testLastMouseMoveBubbleChain) {
-            if (!testTarget.bubbleChain.includes(element)) {
-                leaveChain.push(element);
-            }
-        }
-        const leaveTarget: MockEvent = { ...testTarget, bubbleChain: leaveChain };
-        const enterTarget: MockEvent = { ...testTarget, bubbleChain: enterChain };
-        testChart.testLastMouseMoveBubbleChain = testTarget.bubbleChain;
-
-        dispatchEventToChain(leaveTarget, mouseLeaveEvent(leaveTarget, canvasX, canvasY, modifiers));
-        dispatchEventToChain(enterTarget, mouseEnterEvent(enterTarget, canvasX, canvasY, modifiers));
-        dispatchPointerEvent(testTarget, pointerMoveEvent(testTarget, canvasX, canvasY, modifiers));
-        dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
+        dispatchHoverEvents(chartOrProxy, canvasX, canvasY, modifiers);
         return delay(50);
     };
 }
@@ -1088,22 +1138,28 @@ export function clickAction(
     opts?: { mousedown?: OffsetPoint } & EventModifierInit
 ): (chart: ChartOrProxy) => Promise<void> {
     return async (chartOrProxy) => {
-        const chart = deproxy(chartOrProxy);
-        const testTarget = findChartTarget(
-            chart,
-            opts?.mousedown?.offsetX ?? canvasX,
-            opts?.mousedown?.offsetY ?? canvasY
-        );
-        checkTargetValid(testTarget);
-
-        const mousedownOffset = opts?.mousedown ? { ...testTarget, ...opts.mousedown } : testTarget;
-        dispatchPointerEvent(testTarget, pointerDownEvent(mousedownOffset, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, mouseDownEvent(mousedownOffset, canvasX, canvasY, opts));
-        dispatchPointerEvent(testTarget, pointerUpEvent(testTarget, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, mouseUpEvent(testTarget, canvasX, canvasY, opts));
-        dispatchEvent(testTarget, clickEvent(testTarget, canvasX, canvasY, opts));
+        dispatchClickEvents(chartOrProxy, canvasX, canvasY, opts);
         return delay(50);
     };
+}
+
+/** Dispatches the pointer events of a click at the canvas point, pressed at `opts.mousedown` where given. */
+export function dispatchClickEvents(
+    chartOrProxy: ChartOrProxy,
+    canvasX: number,
+    canvasY: number,
+    opts?: { mousedown?: OffsetPoint } & EventModifierInit
+) {
+    const chart = deproxy(chartOrProxy);
+    const testTarget = findChartTarget(chart, opts?.mousedown?.offsetX ?? canvasX, opts?.mousedown?.offsetY ?? canvasY);
+    checkTargetValid(testTarget);
+
+    const mousedownOffset = opts?.mousedown ? { ...testTarget, ...opts.mousedown } : testTarget;
+    dispatchPointerEvent(testTarget, pointerDownEvent(mousedownOffset, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, mouseDownEvent(mousedownOffset, canvasX, canvasY, opts));
+    dispatchPointerEvent(testTarget, pointerUpEvent(testTarget, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, mouseUpEvent(testTarget, canvasX, canvasY, opts));
+    dispatchEvent(testTarget, clickEvent(testTarget, canvasX, canvasY, opts));
 }
 
 /**
@@ -1420,9 +1476,14 @@ export function contextMenuElementAction(element: Element): (chart: ChartOrProxy
     };
 }
 
+/** Whether the chart pans and zooms a viewport of its own (organization), where Home pans rather than focuses. */
+export function chartHasViewportSupport(chart: ChartOrProxy): boolean {
+    return deproxy(chart).hasViewportSupport();
+}
+
 // Tab lands on the swap-chain's active announcer, which initialises the series focus.
 export async function tabIntoChart(chart: ChartOrProxy) {
-    const announcer = document.querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
+    const announcer = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
     expect(announcer).not.toBeNull();
     announcer!.focus();
     await waitForChartStability(chart);
@@ -1446,9 +1507,15 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
+/** The chart's own proxy elements (keyboard, legend buttons): a chart left undestroyed by an earlier test is also in
+ * the document, so queries start here rather than at `document`. */
+export function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
+    return deproxy(chart).getModuleContext().widgets.chartWidget.getElement();
+}
+
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
-    return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
+    return getCanvasProxyElement(chart).getAttribute('aria-label');
 }
 
 /**
@@ -1457,7 +1524,7 @@ export function getChartAriaLabel(chart: ChartOrProxy) {
  * earlier test can hold the same id.
  */
 export function getChartAriaDescription(chart: ChartOrProxy) {
-    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const canvasProxy = getCanvasProxyElement(chart);
     const describedBy = canvasProxy.getAttribute('aria-describedby');
     if (describedBy == null) return undefined;
     return describedBy
@@ -1472,14 +1539,14 @@ export function getChartAriaDescription(chart: ChartOrProxy) {
 
 // The series-area widget handles keyboard navigation.
 export async function pressKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = document.querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
 }
 
 export async function releaseKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = document.querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
@@ -1513,14 +1580,29 @@ export async function createChart(options: AgChartOptions<any, any>): Promise<Ag
     return chart;
 }
 
-// The indicator is positioned relative to the series rect.
-function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
-    const indicator = document.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
-    expect(indicator).not.toBeNull();
+// The indicator is positioned relative to the series rect: a box for most datums, a path (`M`, `L`, `C` and `Z` with
+// x,y pairs) for shapes such as sectors, which is bounded by its points.
+export function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
     const seriesRect = new Caster(deproxy(chart))
         .accessProperty('seriesAreaManager')
         .accessProperty('seriesRect')
         .cast(BBox).value;
+    // Scoped to the chart, as a chart another test leaves behind keeps its own focus indicator in the page.
+    const root = getCanvasProxyElement(chart).closest('.ag-charts-wrapper');
+    expect(root, 'chart wrapper').not.toBeNull();
+    const pathData = root!.querySelector('.ag-charts-focus-indicator > svg > path')?.getAttribute('d');
+    if (pathData != null) {
+        // Coordinates are read as x,y pairs, which holds only for these commands.
+        expect(pathData.replaceAll(/[^A-Za-z]/g, ''), 'focus indicator path commands').toMatch(/^[MLCZ]*$/);
+        const values = pathData.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
+        const xs = values.filter((_, i) => i % 2 === 0);
+        const ys = values.filter((_, i) => i % 2 === 1);
+        expect(xs.length).toBeGreaterThan(0);
+        const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+        return new BBox(seriesRect.x + x0, seriesRect.y + y0, Math.max(...xs) - x0, Math.max(...ys) - y0);
+    }
+    const indicator = root!.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
+    expect(indicator).not.toBeNull();
     const { left, top, width, height } = indicator!.style;
     return new BBox(
         seriesRect.x + Number.parseFloat(left),
@@ -1818,7 +1900,7 @@ export function spyOnAnimationFrames() {
 
 // Guards against a vacuously-identical comparison: a chart that failed to render leaves the
 // snapshot canvas uniform, and two uniform snapshots always match.
-export function expectNonBlank(image: ImageData): void {
+export function expectNonBlank(image: { data: Uint8ClampedArray<ArrayBufferLike> }): void {
     const [r, g, b, a] = image.data;
     let uniform = true;
     for (let i = 4; uniform && i < image.data.length; i += 4) {
@@ -1938,10 +2020,15 @@ const liveSceneAccessor: SceneNodeAccessor<Node<any>> = {
  */
 export function createSceneGeometrySampler(
     chartOrProxy: ChartOrProxy<any>,
-    { includeChrome = false }: { includeChrome?: boolean } = {}
+    {
+        includeChrome = false,
+        drawnOnly = false,
+        pathOutline = false,
+        onPathOutline,
+    }: { includeChrome?: boolean } & SceneWalkOptions = {}
 ): () => SceneGeometrySample {
     // One walk per sampler so its key WeakMap pins node keys across the frames a trajectory capture samples.
-    const sampleInto = createSceneWalk(liveSceneAccessor);
+    const sampleInto = createSceneWalk(liveSceneAccessor, { drawnOnly, pathOutline, onPathOutline });
 
     return function sampleSceneGeometry(): SceneGeometrySample {
         const chart = deproxy(chartOrProxy);
@@ -2692,7 +2779,8 @@ export async function hoverLegendItem(chartOrProxy: ChartOrProxy<any>, index: nu
     await hoverAction(centreX, centreY)(chartOrProxy);
 }
 
-function getLegendItemCentre(chartOrProxy: ChartOrProxy<any>, index: number): [number, number] {
+/** The canvas point at the centre of the legend item at `index` (legend order). */
+export function getLegendItemCentre(chartOrProxy: ChartOrProxy<any>, index: number): [number, number] {
     const items = getLegendModule(deproxy(chartOrProxy)).itemSelection.nodes();
     expect(items.length).toBeGreaterThan(index);
 

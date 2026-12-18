@@ -23,6 +23,7 @@ import {
     createSceneGeometrySampler,
     deproxy,
     describeOnV8,
+    describeSeriesConformance,
     expectNoAnimation,
     expectNonBlank,
     expectPixelIdenticalAcrossUpdate,
@@ -47,6 +48,7 @@ import {
 import { CallbackResultMemo, Group, Rect, Transformable } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getHeatmapCellMethods,
@@ -2580,10 +2582,10 @@ describe('HeatmapSeries', () => {
             chart = deproxy(await createEnterpriseChart(rawOptions({ ...NO_TOOLTIP, highlight })));
             const fills = cellFills(chart);
 
-            // Only the plain highlight node is filled directly.
+            // The highlight node is a cutout, which is filled through its path as well.
             const hovered = await countFills(() => hoverDatumByIndex(chart, 0, 1));
             expect(cellStrokes(chart)).toEqual(Array(DATA.length).fill({ stroke: 'black', width: 3 }));
-            expect(hovered.rects).toBe(others + 1);
+            expect(hovered.rects).toBe(others);
 
             const away = await countFills(hoverAway);
             expect(cellStrokes(chart).map((style) => style.width)).toEqual([0, 0, 0, 0]);
@@ -4074,3 +4076,5 @@ describe('HeatmapSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.heatmap, AgCharts);
