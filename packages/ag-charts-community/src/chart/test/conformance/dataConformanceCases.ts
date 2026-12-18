@@ -1,3 +1,7 @@
+/**
+ * Conformance cases C14 to C16: invalid datums, animation end states and bigint data. F-<n> ids in the known defects
+ * are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
+ */
 import { expect } from 'vitest';
 
 import { isFiniteNumericValue } from 'ag-charts-core';
