@@ -18,6 +18,7 @@ import {
     DOMAIN_RANGES,
     type InternalDatumPropertyDefinition,
     KEY_SORT_ORDERS,
+    type ProcessedValue,
     REDUCER_BANDS,
     type ScopeId,
     type SortOrderEntry,
@@ -77,6 +78,22 @@ function updateKeyTracker(tracker: KeyExtractionTracker, value: unknown): void {
         }
     }
     tracker.lastValue = current;
+}
+
+/** Reads a value from its shared key's column, whose valid values the key pass put in the domain; a row with a
+ * rejected key runs the value's own processor. */
+function sharedKeyReader(
+    keys: unknown[] | undefined,
+    rejectedKeys: boolean[] | undefined,
+    processValue: SpecializedProcessValueFn
+): SpecializedProcessValueFn | undefined {
+    if (keys == null) return undefined;
+    const result: ProcessedValue = { value: undefined, missing: false, valid: true };
+    return function readSharedKeyValue(datum: unknown, idx: number, valueScopes: string | string[]): ProcessedValue {
+        if (rejectedKeys?.[idx] === true) return processValue(datum, idx, valueScopes);
+        result.value = keys[idx];
+        return result;
+    };
 }
 
 function trackerToSortOrderEntry(tracker: KeyExtractionTracker): SortOrderEntry {
@@ -226,7 +243,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
     ) {}
 
     extractData(sources: Map<string, DataSet<unknown>>): UngroupedData<D> {
-        const { dataDomain, getProcessValue, allScopesHaveSameDefs } =
+        const { dataDomain, getProcessValue, allScopesHaveSameDefs, keyEquivalentValueDefs } =
             this.domainManager.initDataDomainProcessor('extend');
 
         const { keys: keyDefs, values: valueDefs } = this.ctx;
@@ -257,7 +274,12 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             valueDefs,
             sources,
             invalidKeys,
-            getProcessValue
+            getProcessValue,
+            (def, scope, processValue) => {
+                const keyDef = keyEquivalentValueDefs.get(def);
+                const keys = keyDef == null ? undefined : allKeyMappings.get(keyDef)?.get(scope);
+                return sharedKeyReader(keys, invalidKeys.get(scope), processValue);
+            }
         );
 
         // Continuous domains skip ISO 8601 strings during streaming extension; extend them now from
@@ -504,7 +526,12 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
         valueDefs: InternalDatumPropertyDefinition<K>[],
         sources: Map<string, DataSet<unknown>>,
         scopeInvalidKeys: Map<ScopeId, boolean[]>,
-        getProcessValue: (def: InternalDatumPropertyDefinition<K>) => SpecializedProcessValueFn
+        getProcessValue: (def: InternalDatumPropertyDefinition<K>) => SpecializedProcessValueFn,
+        getSharedKeyReader: (
+            def: InternalDatumPropertyDefinition<K>,
+            scope: ScopeId,
+            processValue: SpecializedProcessValueFn
+        ) => SpecializedProcessValueFn | undefined
     ) {
         let partialValidDataCount = 0;
 
@@ -518,7 +545,6 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
 
         for (const [valueDefIndex, def] of valueDefs.entries()) {
             const { invalidValue } = def;
-            const processValueForDef = valueProcessors[valueDefIndex];
 
             const valueSources = new Set(def.scopes.map((s) => sources.get(s)));
             if (valueSources.size > 1) {
@@ -529,6 +555,8 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             const columnSource = sources.get(columnScope)?.data ?? [];
             const column = new Array<unknown>();
             const invalidKeys = scopeInvalidKeys.get(columnScope);
+            const processValueForDef =
+                getSharedKeyReader(def, columnScope, valueProcessors[valueDefIndex]) ?? valueProcessors[valueDefIndex];
             let needsValueOf = false;
             const typeTracker: ColumnTypeTracker = {
                 type: undefined,

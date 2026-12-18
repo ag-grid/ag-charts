@@ -19,6 +19,11 @@ export class DiscreteDomain implements IDataDomain {
     private sortedValues: unknown[] | null = null;
     private sortOrder: SortOrder | undefined = undefined;
     private isSortedUnique: boolean = false;
+    // Provisional mode keeps the array only while each extend proves it matches the Set path; see beginProvisionalSortedUnique().
+    private isProvisional: boolean = false;
+    private lastProvisionalValue: number | undefined = undefined;
+    // Values that are neither Dates nor finite numbers, which the Set path returns after the numbers in insertion order.
+    private provisionalTail: Set<unknown> | undefined = undefined;
 
     constructor(
         // When true (time keys), ISO 8601 strings coerce to Date instants rather than opaque category labels.
@@ -42,11 +47,52 @@ export class DiscreteDomain implements IDataDomain {
         }
     }
 
+    /**
+     * Stores values in an array while they are monotonic, finite numbers followed only by other non-Date values,
+     * so `getDomain()` matches the Set path exactly; the first value that breaks this reverts the domain to Set mode.
+     */
+    beginProvisionalSortedUnique(): void {
+        if (this.isSortedUnique || this.domain.size > 0 || this.dateTimestamps.size > 0) return;
+        this.isSortedUnique = true;
+        this.isProvisional = true;
+        this.sortedValues = [];
+    }
+
+    private continuesProvisionalOrder(val: unknown): boolean {
+        // -0 is excluded because the Set path stores it as +0.
+        if (typeof val !== 'number' || !Number.isFinite(val) || (val === 0 && 1 / val < 0)) return false;
+        const last = this.lastProvisionalValue;
+        if (last !== undefined) {
+            const direction = val > last ? 1 : -1;
+            if (this.sortOrder !== undefined && this.sortOrder !== direction) return false;
+            this.sortOrder = direction;
+        }
+        this.lastProvisionalValue = val;
+        return true;
+    }
+
+    /** Returns true when the provisional domain has absorbed the value; otherwise the caller stores it. */
+    private extendProvisional(val: unknown): boolean {
+        if (this.provisionalTail === undefined) {
+            // In a monotonic run an equal value can only repeat the last one, which the domain holds.
+            if (typeof val === 'number' && val === this.lastProvisionalValue) return true;
+            if (this.continuesProvisionalOrder(val)) return false;
+        }
+        if (!(val instanceof Date) && !(typeof val === 'number' && Number.isFinite(val))) {
+            this.provisionalTail ??= new Set();
+            this.provisionalTail.add(val);
+            return true;
+        }
+        this.convertToSetMode();
+        return false;
+    }
+
     extend(val: any) {
         // Coerce ISO 8601 strings to Date so they bucket as instants (the column keeps the raw string for display).
         if (this.coerceDates && typeof val === 'string') {
             val = coerceIso8601Date(val);
         }
+        if (this.isProvisional && this.extendProvisional(val)) return;
         if (this.isSortedUnique && this.sortedValues) {
             // Sorted unique mode: store values directly without conversion
             // Null deduplication is handled in getDomain()
@@ -64,6 +110,9 @@ export class DiscreteDomain implements IDataDomain {
     }
 
     getDomain() {
+        if (this.isProvisional && this.sortedValues) {
+            return this.provisionalTail ? [...this.sortedValues, ...this.provisionalTail] : this.sortedValues.slice();
+        }
         if (this.isSortedUnique && this.sortedValues) {
             // Sorted mode: return array directly - values stored as-is
             // Deduplicate nulls and Invalid Dates (they represent invalid data and may appear from multiple bands)
@@ -115,6 +164,8 @@ export class DiscreteDomain implements IDataDomain {
         // Fast path: both domains are in sorted unique mode with same sort order
         if (
             this.isSortedUnique &&
+            !this.isProvisional &&
+            other.provisionalTail === undefined &&
             other.isSortedUnique &&
             this.sortOrder === other.sortOrder &&
             this.sortOrder !== undefined &&
@@ -138,13 +189,8 @@ export class DiscreteDomain implements IDataDomain {
 
         if (other.isSortedUnique && other.sortedValues) {
             // Other is in sorted mode - add values to appropriate Sets
-            for (const val of other.sortedValues) {
-                if (val instanceof Date) {
-                    this.dateTimestamps.add(val.valueOf());
-                } else {
-                    this.domain.add(val);
-                }
-            }
+            this.addToSets(other.sortedValues);
+            this.addToSets(other.provisionalTail ?? []);
         } else {
             // Other is in Set mode
             for (const ts of other.dateTimestamps) {
@@ -156,23 +202,29 @@ export class DiscreteDomain implements IDataDomain {
         }
     }
 
+    private addToSets(values: Iterable<unknown>): void {
+        for (const val of values) {
+            if (val instanceof Date) {
+                this.dateTimestamps.add(val.valueOf());
+            } else {
+                this.domain.add(val);
+            }
+        }
+    }
+
     /** Converts from sorted array mode to Set mode (one-way transition) */
     private convertToSetMode(): void {
         if (!this.isSortedUnique) return;
 
         // Move sorted values to appropriate Sets
-        if (this.sortedValues) {
-            for (const val of this.sortedValues) {
-                if (val instanceof Date) {
-                    this.dateTimestamps.add(val.valueOf());
-                } else {
-                    this.domain.add(val);
-                }
-            }
-            this.sortedValues = null;
-        }
+        this.addToSets(this.sortedValues ?? []);
+        this.addToSets(this.provisionalTail ?? []);
+        this.sortedValues = null;
+        this.provisionalTail = undefined;
 
         this.isSortedUnique = false;
+        this.isProvisional = false;
+        this.lastProvisionalValue = undefined;
         this.sortOrder = undefined;
     }
 }
