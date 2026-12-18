@@ -2282,17 +2282,19 @@ describe('bounds the wrapping cost of a very long label', () => {
         expect(segmentedChars.total).toBeLessThan(label.length * 4);
     });
 
-    it('wraps a long rotated label in linear time', () => {
-        const label = 'ab '.repeat(2000);
-        segmentedChars.total = 0;
-        fitLabelText(
-            label,
-            { wrapping: 'on-space', overflowStrategy: 'ellipsis', rotated: { rotation: 45, width: 120, height: 120 } },
-            font
-        );
-        // The turned fit issues a geometry-bounded number of whole-label wraps, each linear after one segmentation.
-        expect(segmentedChars.total).toBeGreaterThan(label.length / 2);
-        expect(segmentedChars.total).toBeLessThan(label.length * 40);
+    it('wraps a long rotated label in time linear in its length', () => {
+        const rotated = { rotation: 45, width: 120, height: 120 };
+        const segmentsFor = (repeats: number) => {
+            segmentedChars.total = 0;
+            fitLabelText('ab '.repeat(repeats), { wrapping: 'on-space', overflowStrategy: 'ellipsis', rotated }, font);
+            return segmentedChars.total;
+        };
+        const single = segmentsFor(2000);
+        const double = segmentsFor(4000);
+        // Whole-label wraps are bounded by box geometry, not length, so doubling the label doubles the segmentation;
+        // per-row re-segmentation would quadruple it. A ratio is box-independent, unlike a fixed char multiplier.
+        expect(single).toBeGreaterThan(6000);
+        expect(double / single).toBeLessThan(3);
     });
 
     it.each(['ellipsis', 'hide'] as const)(
