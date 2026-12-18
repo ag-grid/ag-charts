@@ -45,9 +45,12 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
         optionsDefs<{ value: unknown; groupPercentage: number }>({ value: required(scalar), groupPercentage: number })
     );
     const position = attachDescription(
-        and(
-            optionsDefs<{ ratio: number; offset: number }>({ ratio, offset: number }),
-            (v) => isObject(v) && (v.ratio != null || v.offset != null)
+        // `or` reports a failure by this description, where `and` alone would report "an object" for a value.
+        or(
+            and(
+                optionsDefs<{ ratio: number; offset: number }>({ ratio, offset: number }),
+                (v) => isObject(v) && (v.ratio != null || v.offset != null)
+            )
         ),
         'a `{ ratio, offset }` position'
     );
@@ -62,6 +65,7 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     // `getState()` also emits the label's `textAlign`, which is not an option.
     const axes = { axisLabel: { ...annotationSelectionAxisLabelDef, textAlign } };
     const textual = { ...point, ...axes, text: string, padding: positiveNumber };
+    const anchoredTextual = { ...textual, x: position, y: position };
 
     const line = { ...annotationLineStyleDefs, ...startEnd, ...axes, text: lineText };
     const crossLine = {
@@ -101,6 +105,8 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             text: { ...annotationTextStylesDef, ...textual },
             comment: { ...annotationCommentStylesDefs, ...textual },
             note: { ...annotationNoteStylesDefs, ...textual },
+            'anchored-text': { ...annotationTextStylesDef, ...anchoredTextual },
+            'anchored-note': { ...annotationNoteStylesDefs, ...anchoredTextual },
             callout,
             'arrow-up': { ...annotationShapeStylesDefs, ...point, ...axes },
             'arrow-down': { ...annotationShapeStylesDefs, ...point, ...axes },

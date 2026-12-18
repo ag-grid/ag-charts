@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_AR_EG: Record<string, string> = {
     toolbarAnnotationsSettings: 'الإعدادات',
     toolbarAnnotationsShapeAnnotations: 'الأسهم',
     toolbarAnnotationsText: 'نص',
+    toolbarAnnotationsAnchoredText: 'نص مثبت',
+    toolbarAnnotationsAnchoredNote: 'ملاحظة مثبتة',
     toolbarAnnotationsTextAnnotations: 'الكتابات التوضيحية',
     toolbarAnnotationsTextColor: 'لون النص',
     toolbarAnnotationsTextSize: 'حجم النص',

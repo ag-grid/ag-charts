@@ -244,6 +244,8 @@ export const AG_CHARTS_LOCALE_ZH_HK: Record<string, string> = {
     toolbarAnnotationsSettings: '設置',
     toolbarAnnotationsShapeAnnotations: '箭咀',
     toolbarAnnotationsText: '文字',
+    toolbarAnnotationsAnchoredText: '固定文字',
+    toolbarAnnotationsAnchoredNote: '固定註釋',
     toolbarAnnotationsTextAnnotations: '文字標註',
     toolbarAnnotationsTextColor: '文字顏色',
     toolbarAnnotationsTextSize: '文字大小',

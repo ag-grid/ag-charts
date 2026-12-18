@@ -153,6 +153,8 @@ export const AG_CHARTS_LOCALE_RU_RU: Record<string, string> = {
     toolbarAnnotationsComment: 'Комментарий',
     toolbarAnnotationsNote: 'Заметка',
     toolbarAnnotationsText: 'Текст',
+    toolbarAnnotationsAnchoredText: 'Закреплённый текст',
+    toolbarAnnotationsAnchoredNote: 'Закреплённая заметка',
     toolbarAnnotationsArrow: 'Стрелка',
     toolbarAnnotationsArrowUp: 'Стрелка вверх',
     toolbarAnnotationsArrowDown: 'Стрелка вниз',

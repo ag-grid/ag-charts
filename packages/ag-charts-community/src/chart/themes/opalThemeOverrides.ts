@@ -286,6 +286,8 @@ function opalThemeOverrides(
                 comment: { axisLabel: CORNER_RADIUS },
                 note: { axisLabel: CORNER_RADIUS },
                 text: { axisLabel: CORNER_RADIUS },
+                'anchored-text': { axisLabel: CORNER_RADIUS },
+                'anchored-note': { axisLabel: CORNER_RADIUS },
                 arrow: { axisLabel: CORNER_RADIUS },
                 'arrow-up': { axisLabel: CORNER_RADIUS },
                 'arrow-down': { axisLabel: CORNER_RADIUS },
