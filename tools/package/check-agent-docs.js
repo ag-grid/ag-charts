@@ -4,14 +4,15 @@
 // - every package path a guide mentions exists, and every name it imports or quotes is exported by an AG Charts
 //   package;
 // - every series type in the module table has its module note directly above its options interface in
-//   `ag-charts-types`, and every module and package a note names exists and exports it.
+//   `ag-charts-types`, the community and enterprise entry points carry theirs, and every module and package a note
+//   names exists and exports it.
 //
 // Usage: node tools/package/check-agent-docs.js <extracted contents dir, e.g. dist/packages/contents>
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-const { NOTE_MARKER, TYPES_SRC, loadSeriesModules, planNotes } = require('./agent-notes');
+const { ENTRY_NOTES, NOTE_MARKER, TYPES_SRC, loadSeriesModules, planEntryNotes, planNotes } = require('./agent-notes');
 
 const GUIDES_DIR = path.join(__dirname, 'agent-docs');
 const TYPES_PACKAGE = 'ag-charts-types';
@@ -117,7 +118,7 @@ function checkGuide(pkg, text, contentsDir, exports) {
 }
 
 const NOTE = new RegExp(
-    String.raw`^/\*\* (\w+)${NOTE_MARKER} ModuleRegistry\.registerModules\(\[(\w+)\]\) from (ag-charts-[\w-]+) \(or (?:(\w+Module) )?`,
+    String.raw`^/\*\* ([\w-]+)${NOTE_MARKER} ModuleRegistry\.registerModules\(\[(\w+)\]\) from (ag-charts-[\w-]+) \(or (?:(\w+Module) )?`,
     'gm'
 );
 
@@ -125,15 +126,32 @@ const NOTE = new RegExp(
 function checkNotes(contentsDir, seriesModules, exports) {
     const typesSrc = path.join(packageDir(contentsDir, TYPES_PACKAGE), TYPES_SRC);
     const { notes, errors } = planNotes(typesSrc, seriesModules);
+    errors.push(...checkPlannedNotes(typesSrc, notes, exports));
+    for (const pkg of Object.keys(ENTRY_NOTES)) {
+        const src = path.join(packageDir(contentsDir, pkg), TYPES_SRC);
+        if (!fs.existsSync(src)) {
+            errors.push(`${pkg}: not extracted under ${contentsDir}`);
+            continue;
+        }
+        errors.push(...checkPlannedNotes(src, planEntryNotes(pkg), exports).map((e) => `${pkg}/${e}`));
+    }
+    return errors;
+}
+
+function checkPlannedNotes(srcDir, notes, exports) {
+    const errors = [];
     for (const note of notes) {
-        const source = fs.readFileSync(path.join(typesSrc, note.file), 'utf8');
-        const match = note.declaration.exec(source);
+        const source = fs.readFileSync(path.join(srcDir, note.file), 'utf8');
+        const match = note.top ? { index: 0 } : note.declaration.exec(source);
         if (match == null) {
             errors.push(`${note.file}: no declaration of ${note.name}`);
             continue;
         }
+        if (note.top) {
+            if (!source.startsWith(note.lines.join('\n') + '\n')) errors.push(`${note.file}: no module note on line 1`);
+        }
         const expected = note.lines.join('\n') + '\n';
-        if (source.slice(match.index - expected.length, match.index) !== expected) {
+        if (!note.top && source.slice(match.index - expected.length, match.index) !== expected) {
             errors.push(`${note.file}: ${note.name} has no module note directly above it`);
         }
         for (const [, iface, all, from, moduleId] of note.lines.join('\n').matchAll(NOTE)) {

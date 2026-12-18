@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 
-const { applyNotes, loadSeriesModules, planNotes } = require('./agent-notes');
+const { applyNotes, loadSeriesModules, planEntryNotes, planNotes } = require('./agent-notes');
 const { check } = require('./check-agent-docs');
 const { tempDir, writePackage } = require('./packageFixture');
 
@@ -53,14 +53,17 @@ const COMMUNITY_EXPORTS = [
     'export declare const ModuleRegistry: { registerModules(modules: unknown[]): void };',
     'export declare const AllCommunityModule: unknown;',
     'export declare const BarSeriesModule: unknown;',
-    'export declare class AgCharts {}',
+    "export { AgCharts } from './api/agCharts';",
 ].join('\n');
+const COMMUNITY_FILES = { 'dist/types/src/api/agCharts.d.ts': 'export declare class AgCharts {}\n' };
 
 const ENTERPRISE_EXPORTS = [
     "export * from 'ag-charts-community';",
     'export declare const AllEnterpriseModule: unknown;',
     'export declare const HeatmapSeriesModule: unknown;',
+    "export { LicenseManager } from './license/licenseManager';",
 ].join('\n');
+const ENTERPRISE_FILES = { 'dist/types/src/license/licenseManager.d.ts': 'export declare class LicenseManager {}\n' };
 
 const GUIDE = [
     '# ag-charts-community',
@@ -84,8 +87,16 @@ function packedFixture({ guide = GUIDE, claude = '@AGENTS.md\n', notes = true } 
             path.join(typesDir, 'dist/types/src'),
             planNotes(path.join(typesDir, 'dist/types/src'), SERIES).notes
         );
-    const community = codePackage(contents, 'ag-charts-community', COMMUNITY_EXPORTS);
-    codePackage(contents, 'ag-charts-enterprise', ENTERPRISE_EXPORTS);
+    const community = codePackage(contents, 'ag-charts-community', COMMUNITY_EXPORTS, COMMUNITY_FILES);
+    const enterprise = codePackage(contents, 'ag-charts-enterprise', ENTERPRISE_EXPORTS, ENTERPRISE_FILES);
+    if (notes) {
+        for (const [pkg, dir] of [
+            ['ag-charts-community', community],
+            ['ag-charts-enterprise', enterprise],
+        ]) {
+            applyNotes(path.join(dir, 'dist/types/src'), planEntryNotes(pkg));
+        }
+    }
 
     const guidesDir = tempDir();
     fs.writeFileSync(path.join(guidesDir, 'ag-charts-community.md'), guide);
@@ -120,6 +131,24 @@ describe('agent-notes', () => {
         const axes = fs.readFileSync(path.join(src, 'chart/cartesianOptions.d.ts'), 'utf8').split('\n');
         assert.match(axes[0], /^\/\*\* AgCartesianAxesOptions: keyed by axis id/);
         assert.match(axes[1], /^\/\*\* AgCartesianAxesOptions: AG Charts module note:/);
+    });
+
+    it('puts the module rule on line 1 of the entry points and above the AgCharts and LicenseManager exports', () => {
+        const contents = tempDir();
+        const src = path.join(
+            codePackage(contents, 'ag-charts-enterprise', ENTERPRISE_EXPORTS, ENTERPRISE_FILES),
+            'dist/types/src'
+        );
+        applyNotes(src, planEntryNotes('ag-charts-enterprise'));
+        assert.equal(applyNotes(src, planEntryNotes('ag-charts-enterprise')), 0);
+        const lines = fs.readFileSync(path.join(src, 'main.d.ts'), 'utf8').split('\n');
+        assert.equal(
+            lines[0],
+            '/** ag-charts-enterprise: AG Charts module note: ModuleRegistry.registerModules([AllEnterpriseModule]) from ag-charts-enterprise (or each series, axis and feature module you use) before AgCharts.create(), or it throws "AG Charts - No modules have been registered.". Then LicenseManager.setLicenseKey(key) once, before the first chart. See AGENTS.md in this package. */'
+        );
+        const index = lines.findIndex((line) => line.startsWith('export { LicenseManager }'));
+        assert.match(lines[index - 1], /^\/\*\* LicenseManager: AG Charts module note: ModuleRegistry/);
+        assert.deepEqual(planEntryNotes('ag-charts-types'), []);
     });
 
     it('adds nothing when run a second time', () => {
@@ -186,16 +215,22 @@ describe('check-agent-docs', () => {
             'series/cartesian/barOptions.d.ts: AgBarSeriesOptions has no module note directly above it',
             'series/cartesian/heatmapOptions.d.ts: AgHeatmapSeriesOptions has no module note directly above it',
             'chart/cartesianOptions.d.ts: AgCartesianAxesOptions has no module note directly above it',
+            'ag-charts-community/main.d.ts: no module note on line 1',
+            'ag-charts-community/main.d.ts: AgCharts has no module note directly above it',
+            'ag-charts-enterprise/main.d.ts: no module note on line 1',
+            'ag-charts-enterprise/main.d.ts: LicenseManager has no module note directly above it',
         ]);
     });
 
     it('reports a note naming a module its package does not export', async () => {
         const fixture = packedFixture();
-        codePackage(
+        const enterprise = codePackage(
             fixture.contents,
             'ag-charts-enterprise',
-            "export * from 'ag-charts-community';\nexport declare const AllEnterpriseModule: unknown;"
+            ENTERPRISE_EXPORTS.replace('export declare const HeatmapSeriesModule: unknown;\n', ''),
+            ENTERPRISE_FILES
         );
+        applyNotes(path.join(enterprise, 'dist/types/src'), planEntryNotes('ag-charts-enterprise'));
         assert.deepEqual(await run(fixture), [
             'series/cartesian/heatmapOptions.d.ts: AgHeatmapSeriesOptions note names HeatmapSeriesModule, not exported by ag-charts-enterprise',
         ]);

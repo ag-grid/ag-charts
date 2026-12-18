@@ -84,7 +84,8 @@
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
         "{workspaceRoot}/tools/package/agent-docs/ag-charts-enterprise.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+        "{workspaceRoot}/tools/package/with-agent-docs.sh",
+        "{workspaceRoot}/tools/package/agent-notes.js"
       ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
@@ -92,6 +93,7 @@
         "parallel": false,
         "commands": [
           "mkdir -p ../../dist/packages",
+          "node ../../tools/package/agent-notes.js .",
           "../../tools/package/with-agent-docs.sh ag-charts-enterprise yarn pack -o ../../dist/packages/ag-charts-enterprise.tgz"
         ]
       }

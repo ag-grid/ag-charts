@@ -7,7 +7,11 @@
 // `AgCartesianAxesOptions` gets the axes shape as well. The series list, module ids and community/enterprise split
 // come from the generated module table, so a new or moved series is covered without editing this file.
 //
-// Usage: node tools/package/agent-notes.js <ag-charts-types package root>
+// The community and enterprise type entry points (`dist/types/src/main.d.ts`) get the module rule as their first line
+// and again directly above the `AgCharts` / `LicenseManager` export, the lines agents print with `head` and
+// `grep -n 'AgCharts\b\|LicenseManager'` when they look up the import.
+//
+// Usage: node tools/package/agent-notes.js <package root of ag-charts-types, ag-charts-community or ag-charts-enterprise>
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -84,6 +88,37 @@ function cartesianAxesNotes() {
     ];
 }
 
+const ENTRY_FILE = 'main.d.ts';
+const ENTRY_NOTES = {
+    'ag-charts-community': { all: 'AllCommunityModule', anchor: 'AgCharts', declaration: /^export \{ AgCharts \}/m },
+    'ag-charts-enterprise': {
+        all: 'AllEnterpriseModule',
+        anchor: 'LicenseManager',
+        declaration: /^export \{ LicenseManager\b/m,
+        licence: ' Then LicenseManager.setLicenseKey(key) once, before the first chart.',
+    },
+};
+
+function entryRule(pkg, { all, licence = '' }) {
+    return `ModuleRegistry.registerModules([${all}]) from ${pkg} (or each series, axis and feature module you use) before AgCharts.create(), or it throws ${NO_MODULES}.${licence} See AGENTS.md in this package.`;
+}
+
+/** The notes for a community or enterprise type entry point, relative to its `dist/types/src`. */
+function planEntryNotes(pkg) {
+    const entry = ENTRY_NOTES[pkg];
+    if (entry == null) return [];
+    const rule = entryRule(pkg, entry);
+    return [
+        { file: ENTRY_FILE, name: pkg, top: true, lines: [`/** ${pkg}${NOTE_MARKER} ${rule} */`] },
+        {
+            file: ENTRY_FILE,
+            name: entry.anchor,
+            declaration: entry.declaration,
+            lines: [`/** ${entry.anchor}${NOTE_MARKER} ${rule} */`],
+        },
+    ];
+}
+
 /** Every note this step writes: `{ file, name, declaration, lines }`, relative to `dist/types/src`. */
 function planNotes(typesSrcDir, seriesModules) {
     const found = findSeriesInterfaces(typesSrcDir);
@@ -116,7 +151,7 @@ function applyNotes(typesSrcDir, notes) {
         const file = path.join(typesSrcDir, note.file);
         const before = fs.readFileSync(file, 'utf8');
         if (before.includes(note.lines[note.lines.length - 1])) continue;
-        const match = note.declaration.exec(before);
+        const match = note.top ? { index: 0 } : note.declaration.exec(before);
         if (match == null) throw new Error(`${note.file}: no declaration of ${note.name}`);
         const after = before.slice(0, match.index) + note.lines.join('\n') + '\n' + before.slice(match.index);
         fs.writeFileSync(file, after);
@@ -127,7 +162,11 @@ function applyNotes(typesSrcDir, notes) {
 
 async function main(packageRoot) {
     const typesSrcDir = path.join(packageRoot, TYPES_SRC);
-    const { notes, errors } = planNotes(typesSrcDir, await loadSeriesModules());
+    const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8')).name;
+    const { notes, errors } =
+        pkg === 'ag-charts-types'
+            ? planNotes(typesSrcDir, await loadSeriesModules())
+            : { notes: planEntryNotes(pkg), errors: ENTRY_NOTES[pkg] ? [] : [`no notes defined for ${pkg}`] };
     if (errors.length > 0) {
         for (const error of errors) console.error(`agent-notes: ${error}`);
         process.exitCode = 1;
@@ -142,7 +181,9 @@ module.exports = {
     SERIES_DIRS,
     TYPES_SRC,
     CARTESIAN_AXES,
+    ENTRY_NOTES,
     loadSeriesModules,
+    planEntryNotes,
     findSeriesInterfaces,
     planNotes,
     applyNotes,
@@ -150,7 +191,7 @@ module.exports = {
 
 if (require.main === module) {
     if (process.argv.length !== 3) {
-        console.error('Usage: node tools/package/agent-notes.js <ag-charts-types package root>');
+        console.error('Usage: node tools/package/agent-notes.js <package root>');
         process.exit(2);
     }
     main(process.argv[2]).catch((error) => {
