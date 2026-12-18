@@ -248,36 +248,36 @@ const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * ITEM_VARIANTS;
 
 /** What derives from a series styler result and the values of the derivation sources; see {@link StyleView.derivation}. */
 interface DerivationNode {
-    readonly next: Map<unknown, DerivationNode>;
-    // Object values, such as a nested style, by content, as each generation of state styles builds them afresh.
-    objectValues?: unknown[];
-    objectNodes?: DerivationNode[];
+    next?: Map<unknown, DerivationNode>;
     derived?: PlainObject | null;
-}
-
-function nextDerivation(node: DerivationNode, value: unknown): DerivationNode {
-    if (typeof value !== 'object' || value === null) {
-        let next = node.next.get(value);
-        if (next == null) {
-            next = { next: new Map() };
-            node.next.set(value, next);
-        }
-        return next;
-    }
-    const values = (node.objectValues ??= []);
-    const nodes = (node.objectNodes ??= []);
-    for (let index = 0; index < values.length; index++) {
-        if (objectsEqual(values[index], value)) return nodes[index];
-    }
-    const next: DerivationNode = { next: new Map() };
-    values.push(value);
-    nodes.push(next);
-    return next;
 }
 
 // The value of a derivation source that no explicit layer sets.
 const UNSET = Symbol('unset');
 const NO_STYLER = Symbol('noStyler');
+// Bracket the fields of an object value, so that no sequence of values takes the path of another.
+const OBJECT_START = Symbol('objectStart');
+const OBJECT_END = Symbol('objectEnd');
+
+function childDerivation(node: DerivationNode, key: unknown): DerivationNode {
+    node.next ??= new Map();
+    let child = node.next.get(key);
+    if (child == null) {
+        child = {};
+        node.next.set(key, child);
+    }
+    return child;
+}
+
+/** The node under `node` for `value`; an object value by its fields, as each generation builds equal ones afresh. */
+function nextDerivation(node: DerivationNode, value: unknown): DerivationNode {
+    if (typeof value !== 'object' || value === null) return childDerivation(node, value);
+    node = childDerivation(node, OBJECT_START);
+    for (const field in value) {
+        node = nextDerivation(childDerivation(node, field), (value as PlainObject)[field]);
+    }
+    return childDerivation(node, OBJECT_END);
+}
 
 /** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
 function mergesNested(datumStyle: PlainObject, stateStyle: PlainObject, layered: PlainObject): boolean {
@@ -336,7 +336,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     private derivedItems = new WeakMap<PlainObject, Map<number, TStyle>>();
     // The styles that derive from the explicit layers, by series styler result then by the values they set for each
     // source; kept until the options change, as the options graph they resolve through may since have cleared.
-    private derivations = new Map<unknown, DerivationNode>();
+    private derivations: DerivationNode = {};
     private derivedLayers: Array<TStyle | undefined> = new Array(ITEM_SLOT_COUNT);
     private sources: { readonly keys: ReadonlySet<string> | undefined; readonly ordered: string[] } | undefined;
     private readonly sourceValues: unknown[] = [];
@@ -377,13 +377,13 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         const { graph, source } = this;
         const optionsChanged = this.options !== source.options;
         if (optionsChanged || this.optionsGeneration !== graph.optionsGeneration) {
-            this.derivations = new Map();
+            this.derivations = {};
             this.sources = undefined;
             this.optionsGeneration = graph.optionsGeneration;
         }
         if (this.generation === graph.viewGeneration && !optionsChanged) return;
         // A graph with a series styler is never cleared, and its results are new, so what derives resolves again.
-        if (source.options.styler != null) this.derivations = new Map();
+        if (source.options.styler != null) this.derivations = {};
         this.layers = new Array(ITEM_SLOT_COUNT);
         this.styles = new Array(ITEM_SLOT_COUNT);
         this.stateStyles = new Array(STYLE_STATE_COUNT);
@@ -521,16 +521,11 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
             returned != null && stylerReturned != null && (returnedSet || readsAny(keys, stylerReturned));
         if (!statesSet && !resultsSet) return;
 
-        const styler = stylerReturned ?? NO_STYLER;
-        let node: DerivationNode | undefined = this.derivations.get(styler);
-        if (node == null) {
-            node = { next: new Map() };
-            this.derivations.set(styler, node);
-        }
+        let node = childDerivation(this.derivations, stylerReturned ?? NO_STYLER);
         for (let index = 0; index < ordered.length; index++) {
             node = nextDerivation(node, values[index]);
         }
-        node.derived ??= this.resolveDerivation(ordered, stylerReturned) ?? null;
+        if (node.derived === undefined) node.derived = this.resolveDerivation(ordered, stylerReturned) ?? null;
         return node.derived ?? undefined;
     }
 

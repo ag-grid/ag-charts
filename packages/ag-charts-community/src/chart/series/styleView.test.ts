@@ -151,6 +151,25 @@ describe('StyleView', () => {
             expect(afterSame).toBe(1);
             expect(resolves).toBe(2);
         });
+
+        it.each([
+            ['that derives nothing', () => ({ stroke: 'ownStroke' }), 1],
+            ['with an equal nested value in a new object', () => ({ stroke: { width: 2 } }), 1],
+        ])('resolves a datum style %s once', (_name, datumStyle, expected) => {
+            let resolves = 0;
+            const view = makeView({}, false, {
+                resolvePartial: (_path, partial) => {
+                    resolves++;
+                    return { ...partial };
+                },
+                derivationSources: () => new Set(['stroke']),
+            });
+
+            view.layer(HighlightState.None, undefined, undefined, undefined, datumStyle());
+            view.layer(HighlightState.None, undefined, undefined, undefined, datumStyle());
+
+            expect(resolves).toBe(expected);
+        });
     });
 
     describe('stateSets', () => {
