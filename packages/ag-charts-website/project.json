@@ -157,9 +157,22 @@
       ],
       "outputs": []
     },
+    "lint:links": {
+      "command": "tsx ../../external/ag-website-shared/scripts/checkLinkShapes.ts src ../../external/ag-website-shared/src",
+      "cache": true,
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{workspaceRoot}/external/ag-website-shared/src/**/*",
+        "{workspaceRoot}/external/ag-website-shared/scripts/checkLinkShapes.ts"
+      ],
+      "outputs": []
+    },
     "lint": {
       "executor": "nx:noop",
-      "dependsOn": ["lint:eslint", "lint:spell", "lint:styles", "format:mdoc:check"],
+      "dependsOn": ["lint:eslint", "lint:links", "lint:spell", "lint:styles", "format:mdoc:check"],
       "inputs": [
         "default",
         "buildOutputExcludes",
