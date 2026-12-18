@@ -78,4 +78,3 @@ Put behaviour in a core widget (a method or subclass), not in the feature using 
 Not patterns to copy. Each is a candidate for the small step asked for above; remove an entry when it is fixed.
 
 -   `Widget.insertSiblingAfter()` places an element in the DOM without linking it in the widget tree; its last caller is the context menu's submenu placement (`contextMenu.ts`). Do not add callers; use `addChildAfter()`. Phase 3.
--   `axisButton.ts` appends its button to `seriesBoundsWidget`'s element by hand; `seriesBoundsWidget.addChild()` now attaches it. Phase 3.
