@@ -4,6 +4,7 @@ import {
     type AgAnnotationAxisVisibility,
     type AgAnnotationHandleStyles,
     type AgAnnotationMagnet,
+    type AgAnnotationMarker,
     type AgAnnotationOptionsToolbar,
     type AgAnnotationsThemeableOptions,
     type AgAnnotationsToolbar,
@@ -160,14 +161,25 @@ const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
     handle: { ...handle },
 };
 
-const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
-    ...axes,
-    ...text,
-    color: { $ref: 'annotationTextboxTextColor' },
+export const NOTE_MARKER_THEME: WithThemeParams<AgAnnotationMarker> = {
+    shape: 'note',
+    size: 22,
     fill: { $ref: 'annotationColor' },
     stroke: { $ref: 'chartBackgroundColor' },
     strokeWidth: 1,
     strokeOpacity: 1,
+    label: {
+        fontSize: { $rem: FONT_SIZE_RATIO.SMALL },
+        fontWeight: 'bold',
+        fontFamily: { $ref: 'fontFamily' },
+    },
+};
+
+const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
+    ...axes,
+    ...text,
+    color: { $ref: 'annotationTextboxTextColor' },
+    marker: NOTE_MARKER_THEME,
     handle: { ...handle },
     background: {
         fill: { $ref: 'annotationTextboxBackgroundColor' },

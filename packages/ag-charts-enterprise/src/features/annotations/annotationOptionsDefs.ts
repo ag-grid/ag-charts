@@ -1,4 +1,5 @@
 import {
+    MARKER_SHAPES,
     type OptionsDefs,
     array,
     arrayOf,
@@ -6,6 +7,8 @@ import {
     buttonNameAdvisory,
     callback,
     colorOrRef,
+    colorUnion,
+    deprecated,
     fillOptionsDef,
     fontOptionsDef,
     lineDashOptionsDef,
@@ -30,6 +33,7 @@ import type {
     AgAnnotationAxisLabelStyles,
     AgAnnotationAxisLabelVisibility,
     AgAnnotationHandleStyles,
+    AgAnnotationMarker,
     AgAnnotationOptionsToolbarButton,
     AgAnnotationOptionsToolbarSwitch,
     AgAnnotationSelectionAxisLabel,
@@ -226,14 +230,32 @@ export const annotationCommentStylesDefs: OptionsDefs<AgCommentAnnotationStyles>
     ...annotationTextStylesDef,
 };
 
-export const annotationNoteStylesDefs: OptionsDefs<AgNoteAnnotationStyles> = {
+const annotationMarkerDefs: OptionsDefs<AgAnnotationMarker> = {
+    shape: union('note', ...Object.keys(MARKER_SHAPES)),
+    size: positiveNumber,
     ...fillOptionsDef,
     ...strokeOptionsDef,
+    ...lineDashOptionsDef,
+    label: {
+        ...fontOptionsDef,
+        text: string,
+    },
+};
+
+const markerMoved = (key: string) => `Use \`marker.${key}\` instead.`;
+
+export const annotationNoteStylesDefs: OptionsDefs<AgNoteAnnotationStyles> = {
+    fill: deprecated(colorUnion, markerMoved('fill')),
+    fillOpacity: deprecated(ratio, markerMoved('fillOpacity')),
+    stroke: deprecated(colorOrRef, markerMoved('stroke')),
+    strokeOpacity: deprecated(ratio, markerMoved('strokeOpacity')),
+    strokeWidth: deprecated(positiveNumber, markerMoved('strokeWidth')),
     ...annotationTextStylesDef,
     background: {
         ...fillOptionsDef,
         ...strokeOptionsDef,
     },
+    marker: annotationMarkerDefs,
 };
 
 export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {

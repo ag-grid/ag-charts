@@ -1,5 +1,6 @@
 import type { AgStateSerializableGroupingValueType, AgStateSerializableValueType } from '../api/stateTypes';
 import type {
+    AgColorType,
     FillOptions,
     LineDashOptions,
     Padding,
@@ -10,7 +11,8 @@ import type {
 } from '../series/cartesian/commonOptions';
 import type { AgToolbarButtonActionEvent, ToolbarButton, ToolbarSwitch } from './buttonOptions';
 import type { AgNumericValue } from './dataValues';
-import type { ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
+import type { AgCssColorOrRef } from './themeParamsOptions';
+import type { AgMarkerShape, AgMarkerShapeFn, ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
 
 // *********
 // * Theme *
@@ -118,9 +120,21 @@ export interface AgCalloutAnnotationStyles extends AgTextAnnotationStyles, Strok
 /** Configuration for comment annotation styling. */
 export interface AgCommentAnnotationStyles extends AgTextAnnotationStyles, StrokeOptions, FillOptions {}
 
-export interface AgNoteAnnotationStyles extends AgTextAnnotationStyles, StrokeOptions, FillOptions {
+export interface AgNoteAnnotationStyles extends AgTextAnnotationStyles {
     /** The fill and stroke for note icon. */
     background?: AgNoteAnnotationBackground;
+    /** The marker drawn at the note's point. */
+    marker?: AgAnnotationMarker;
+    /** @deprecated v15.1.0 Use `marker.fill` instead. */
+    fill?: AgColorType;
+    /** @deprecated v15.1.0 Use `marker.fillOpacity` instead. */
+    fillOpacity?: Opacity;
+    /** @deprecated v15.1.0 Use `marker.stroke` instead. */
+    stroke?: AgCssColorOrRef;
+    /** @deprecated v15.1.0 Use `marker.strokeOpacity` instead. */
+    strokeOpacity?: Opacity;
+    /** @deprecated v15.1.0 Use `marker.strokeWidth` instead. */
+    strokeWidth?: PixelSize;
 }
 
 // Shapes
@@ -489,6 +503,25 @@ export interface AgChannelAnnotationBackground extends FillOptions {}
 
 /** Configuration for note annotation background. */
 export interface AgNoteAnnotationBackground extends StrokeOptions, FillOptions {}
+
+/** The shape of an annotation marker: `'note'` for the note symbol, or a named marker shape. */
+export type AgAnnotationMarkerShape = 'note' | Exclude<AgMarkerShape, AgMarkerShapeFn>;
+
+/** Configuration for an annotation marker. */
+export interface AgAnnotationMarker extends FillOptions, StrokeOptions, LineDashOptions {
+    /** The shape of the marker. */
+    shape?: AgAnnotationMarkerShape;
+    /** The size of the marker in pixels. */
+    size?: PixelSize;
+    /** A short text drawn in the middle of the marker, such as a single letter. */
+    label?: AgAnnotationMarkerLabel;
+}
+
+/** Configuration for the text drawn in an annotation marker. */
+export interface AgAnnotationMarkerLabel extends TextOptions {
+    /** The text content. */
+    text?: string;
+}
 
 /** The styles of an axis label, which the axis labels of lines and of selected annotations share. */
 export interface AgAnnotationAxisLabelStyles extends FillOptions, StrokeOptions, LineDashOptions, TextOptions {
