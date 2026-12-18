@@ -63,7 +63,7 @@ export class TextInput {
     }) {
         // A fresh text area per edit, so no inline style or listener carries over from the previous one.
         this.textArea?.destroy();
-        const textArea = new ContentEditableWidget(this.ctx.agDocument.document, 'ag-charts-text-input__textarea');
+        const textArea = new ContentEditableWidget('ag-charts-text-input__textarea');
         this.textArea = textArea;
         this.container.addChild(textArea);
 

@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe('MenuWidget.addSeparator', () => {
-    it('appends a separator widget in the menu document', () => {
+    it('appends a separator widget', () => {
         const menu = new MenuWidget();
         const sep = menu.addSeparator();
         sep.addClass('divider');
@@ -23,7 +23,6 @@ describe('MenuWidget.addSeparator', () => {
         expect(elem.getAttribute('role')).toBe('separator');
         expect(elem.className).toBe('divider');
         expect(menu.getElement().lastElementChild).toBe(elem);
-        expect(elem.ownerDocument).toBe(menu.getElement().ownerDocument);
         expect(sep.parent).toBeUndefined();
     });
 

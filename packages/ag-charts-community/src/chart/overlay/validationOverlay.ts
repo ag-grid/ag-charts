@@ -48,15 +48,15 @@ function summaryText(localeManager: LocaleManager, grouped: GroupedValidationIss
 }
 
 // Renders backtick-wrapped terms as inline <code> through text-only widgets, avoiding raw HTML injection.
-function appendMessage(doc: Document, target: ContainerWidget, message: string) {
+function appendMessage(target: ContainerWidget, message: string) {
     const parts = message.split('`');
     for (let index = 0; index < parts.length; index++) {
         const part = parts[index];
         if (part === '') continue;
         if (index % 2 === 1) {
-            target.addChild(CodeWidget.inline(doc, part, `${BASE}__term`));
+            target.addChild(CodeWidget.inline(part, `${BASE}__term`));
         } else {
-            target.addChild(new TextSpanWidget(doc, part));
+            target.addChild(new TextSpanWidget(part));
         }
     }
 }
@@ -72,22 +72,22 @@ function diagnosticText(grouped: GroupedValidationIssues): string {
     return lines.join('\n');
 }
 
-function createEntry(doc: Document, issue: ValidationIssue, severity: ValidationSeverity): ContainerWidget {
-    const entry = new ContainerWidget(doc, `${BASE}__entry`, `${BASE}__entry--${severity}`);
+function createEntry(issue: ValidationIssue, severity: ValidationSeverity): ContainerWidget {
+    const entry = new ContainerWidget(`${BASE}__entry`, `${BASE}__entry--${severity}`);
 
-    const message = new ContainerWidget(doc, `${BASE}__message`);
-    appendMessage(doc, message, issue.message);
+    const message = new ContainerWidget(`${BASE}__message`);
+    appendMessage(message, issue.message);
     entry.addChild(message);
 
     if (issue.detail != null && issue.detail !== '') {
-        entry.addChild(CodeWidget.block(doc, issue.detail, `${BASE}__code`));
+        entry.addChild(CodeWidget.block(issue.detail, `${BASE}__code`));
     }
 
     return entry;
 }
 
-function createButton(doc: Document, text: string, ...classNames: string[]): ButtonWidget {
-    const button = new ButtonWidget(doc);
+function createButton(text: string, ...classNames: string[]): ButtonWidget {
+    const button = new ButtonWidget();
     button.setType('button');
     button.addClass(`${BASE}__button`, ...classNames);
     button.setTextContent(text);
@@ -95,27 +95,25 @@ function createButton(doc: Document, text: string, ...classNames: string[]): But
 }
 
 export function getValidationOverlay({ agDocument, localeManager, grouped, onDismiss }: ValidationOverlayParams) {
-    // Created in the chart's own document, which differs from the global one for a chart in a popup window.
-    const doc = agDocument.document;
-    const container = new ContainerWidget(doc, BASE);
-    const panel = new ContainerWidget(doc, `${BASE}__panel`);
+    const container = new ContainerWidget(BASE);
+    const panel = new ContainerWidget(`${BASE}__panel`);
 
     // The panel is a modal dialog over the chart, so a right-click on it must not open the chart's
     // context menu; preventDefault marks the bubbling event so the context-menu registry skips it.
     panel.addListener('contextmenu', ({ sourceEvent }) => sourceEvent.preventDefault());
 
-    const header = new ContainerWidget(doc, `${BASE}__header`);
-    const summary = new ContainerWidget(doc, `${BASE}__summary`);
+    const header = new ContainerWidget(`${BASE}__header`);
+    const summary = new ContainerWidget(`${BASE}__summary`);
     summary.setTextContent(summaryText(localeManager, grouped));
     header.addChild(summary);
 
-    const actions = new ContainerWidget(doc, `${BASE}__actions`);
+    const actions = new ContainerWidget(`${BASE}__actions`);
 
     // Offer Copy only when the clipboard is writable. An insecure context or a sandboxed iframe
     // leaves no writeText, so a rendered button would be guaranteed to fail on click.
     const clipboard = agDocument.navigator?.clipboard;
     if (clipboard != null && typeof clipboard.writeText === 'function') {
-        const copyButton = createButton(doc, localeManager.t('overlayValidationCopy'), `${BASE}__copy`);
+        const copyButton = createButton(localeManager.t('overlayValidationCopy'), `${BASE}__copy`);
         copyButton.addListener('click', () => {
             // writeText can still reject when permission is denied at click time; swallow it.
             clipboard
@@ -129,7 +127,7 @@ export function getValidationOverlay({ agDocument, localeManager, grouped, onDis
     }
 
     const dismissLabel = localeManager.t('overlayValidationDismiss');
-    const dismissButton = createButton(doc, '×', `${BASE}__dismiss`);
+    const dismissButton = createButton('×', `${BASE}__dismiss`);
     dismissButton.setAriaLabel(dismissLabel);
     dismissButton.setTitle(dismissLabel);
     dismissButton.addListener('click', () => onDismiss());
@@ -138,27 +136,27 @@ export function getValidationOverlay({ agDocument, localeManager, grouped, onDis
     header.addChild(actions);
     panel.addChild(header);
 
-    const body = new ContainerWidget(doc, `${BASE}__body`);
+    const body = new ContainerWidget(`${BASE}__body`);
     let sectionRendered = false;
     for (const severity of SEVERITY_ORDER) {
         const issues = grouped[severity];
         if (issues.length === 0) continue;
 
         if (sectionRendered) {
-            const divider = new SeparatorWidget(doc);
+            const divider = new SeparatorWidget();
             divider.addClass(`${BASE}__divider`);
             body.addChild(divider);
         }
         sectionRendered = true;
 
-        const section = new ContainerWidget(doc, `${BASE}__section`, `${BASE}__section--${severity}`);
+        const section = new ContainerWidget(`${BASE}__section`, `${BASE}__section--${severity}`);
 
-        const heading = new ContainerWidget(doc, `${BASE}__section-heading`);
+        const heading = new ContainerWidget(`${BASE}__section-heading`);
         heading.setTextContent(localeManager.t(HEADING_KEY[severity], { count: issues.length }));
         section.addChild(heading);
 
         for (const issue of issues) {
-            section.addChild(createEntry(doc, issue, severity));
+            section.addChild(createEntry(issue, severity));
         }
         body.addChild(section);
     }

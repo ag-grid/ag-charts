@@ -33,7 +33,7 @@ export class MenuWidget extends RovingTabContainerWidget<MenuItemWidget> impleme
      * it, and `clear()` removes it from the DOM along with the rows.
      */
     public addSeparator(): SeparatorWidget {
-        const sep = new SeparatorWidget(this.elem.ownerDocument);
+        const sep = new SeparatorWidget();
         this.elem.appendChild(sep.getElement());
         return sep;
     }
