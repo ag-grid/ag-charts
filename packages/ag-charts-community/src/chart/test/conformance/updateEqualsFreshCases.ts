@@ -1,3 +1,8 @@
+/**
+ * Conformance cases C8 to C11: an updated chart matches a chart created fresh with the options it was updated to.
+ *
+ * F-<n> ids are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
+ */
 import { expect } from 'vitest';
 
 import { ModuleRegistry, dateToNumber, resetIds } from 'ag-charts-core';
@@ -139,8 +144,8 @@ const ZOOMED_IN: ZoomState = { ratioX: { start: 0.6, end: 1 } };
 type ZoomRatio = NonNullable<ZoomState['ratioX']>;
 
 /**
- * Series types on a band x axis. F-5: whether their window should reset when the data leaves it awaits a Product ruling,
- * so they skip the row that moves the data out of the window.
+ * Series types on a band x axis. F-5: whether their window should reset when the data leaves it is undecided, so they
+ * skip the row that moves the data out of the window.
  */
 const BAND_X_AXIS_TYPES = new Set([
     'bar',
