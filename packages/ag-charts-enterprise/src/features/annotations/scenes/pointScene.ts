@@ -5,7 +5,7 @@ import type { AnnotationContext } from '../annotationTypes';
 import type { PointDatum } from '../datum/pointDatum';
 import { getDragStartState, magnetTranslation, translate } from '../utils/coords';
 import { isWriteable } from '../utils/datum';
-import { convertPoint, convertPoints, invertCoords } from '../utils/values';
+import { convertPoint, convertSelectionPoints, invertCoords } from '../utils/values';
 import { AnnotationScene } from './annotationScene';
 import { DivariantHandle } from './handle';
 
@@ -26,7 +26,7 @@ export abstract class PointScene<Datum extends PointDatum> extends AnnotationSce
     };
 
     protected override getSelectionPoints(datum: Datum, context: AnnotationContext) {
-        return convertPoints([datum], context);
+        return convertSelectionPoints([datum], context);
     }
 
     public update(datum: Datum, context: AnnotationContext) {
@@ -47,8 +47,8 @@ export abstract class PointScene<Datum extends PointDatum> extends AnnotationSce
         const { dragState } = this;
         if (!isWriteable(datum) || !dragState) return;
 
-        const translation = magnetTranslation(dragState.handle, Vec2.sub(target, dragState.offset), context);
-        const { point } = translate({ point: dragState.handle }, translation, context);
+        const translation = magnetTranslation(dragState.handle, Vec2.sub(target, dragState.offset), context, datum);
+        const { point } = translate({ point: dragState.handle }, translation, context, undefined, { point: datum });
         datum.x = point.x;
         datum.y = point.y;
     }
@@ -56,7 +56,9 @@ export abstract class PointScene<Datum extends PointDatum> extends AnnotationSce
     public translate(datum: Datum, translation: Point, context: AnnotationContext) {
         if (!isWriteable(datum)) return;
 
-        const { point } = translate({ point: convertPoint(datum, context) }, translation, context);
+        const { point } = translate({ point: convertPoint(datum, context) }, translation, context, undefined, {
+            point: datum,
+        });
         datum.x = point.x;
         datum.y = point.y;
     }
@@ -78,7 +80,7 @@ export abstract class PointScene<Datum extends PointDatum> extends AnnotationSce
     public copy<D extends Datum>(datum: D, copiedDatum: D, context: AnnotationContext): D | undefined {
         const coords = convertPoint(datum, context);
 
-        const point = invertCoords({ x: coords.x - 30, y: coords.y - 30 }, context);
+        const point = invertCoords({ x: coords.x - 30, y: coords.y - 30 }, context, datum);
 
         copiedDatum.x = point.x;
         copiedDatum.y = point.y;

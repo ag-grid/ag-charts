@@ -10,7 +10,7 @@ import type { FibonacciRangeDatum } from '../utils/fibonacci';
 import { FibonacciNodeTag, createFibonacciRangesData } from '../utils/fibonacci';
 import { getLineCap, getLineDash } from '../utils/line';
 import { updateLineText } from '../utils/lineWithText';
-import { convertLine, convertPoints } from '../utils/values';
+import { convertLine, convertSelectionPoints } from '../utils/values';
 import { AnnotationScene } from './annotationScene';
 import { CollidableLine } from './collidableLineScene';
 import { CollidableText } from './collidableTextScene';
@@ -55,7 +55,7 @@ export abstract class FibonacciScene<Datum extends FibonacciDatum> extends Annot
     }
 
     protected override getSelectionPoints(datum: Datum, context: AnnotationContext) {
-        return convertPoints([datum.start, datum.end], context);
+        return convertSelectionPoints([datum.start, datum.end], context);
     }
 
     public update(datum: Datum, context: AnnotationContext) {

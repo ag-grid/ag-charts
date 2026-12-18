@@ -38,6 +38,7 @@ import type {
     DataPoint,
     HasFontSizeAnnotationType,
     HasLineStyleAnnotationType,
+    ValueDataPoint,
 } from './annotationTypes';
 import { AnnotationType, stringToAnnotationType } from './annotationTypes';
 import { annotationConfigs } from './annotationsConfig';
@@ -788,7 +789,7 @@ export class Annotations extends AbstractModuleInstance {
         this.update();
     }
 
-    private readonly getDatumRangeVolume = (fromPoint: DataPoint['x'], toPoint: DataPoint['x']) => {
+    private readonly getDatumRangeVolume = (fromPoint: ValueDataPoint['x'], toPoint: ValueDataPoint['x']) => {
         const { dataModel, processedData } = this;
 
         let from = getGroupingValue(fromPoint);
@@ -1219,6 +1220,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(xAxis.layout),
                 thickness: xAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.width,
             },
             yAxis: {
                 ...yAxis.context,
@@ -1226,6 +1228,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(yAxis.layout),
                 thickness: yAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.height,
             },
         };
     }

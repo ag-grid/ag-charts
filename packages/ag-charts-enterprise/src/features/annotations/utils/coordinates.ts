@@ -17,14 +17,20 @@ import {
 } from 'ag-charts-core';
 import type { AgNumericValue, AgTimeIntervalUnit } from 'ag-charts-types';
 
-import { type AnnotationAxisContext, type AnnotationContext, AnnotationType, type DataPoint } from '../annotationTypes';
+import {
+    type AnnotationAxisContext,
+    type AnnotationContext,
+    AnnotationType,
+    type DataPoint,
+    type ValueDataPoint,
+} from '../annotationTypes';
 import type { SettingsDialogDatumType } from '../annotationsSuperTypes';
 import { calloutDatum } from '../callout/calloutDatum';
 import type { CrossLineDatum } from '../cross-line/crossLineDatum';
 import { disjointChannelDatum } from '../disjoint-channel/disjointChannelDatum';
 import { fibonacciRetracementTrendBasedDatum } from '../fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import { parallelChannelDatum } from '../parallel-channel/parallelChannelDatum';
-import { getGrouping, getGroupingValue } from './scale';
+import { getGrouping, getGroupingValue, isSeriesAreaPosition } from './scale';
 import type { PointType } from './scale';
 import { isCrossLineType, isShapeType, isTextType } from './types';
 
@@ -60,9 +66,9 @@ export function isHeightRow(row: CoordinateRow): row is HeightRow {
 export interface CoordinateChangeProps {
     x?: PointType;
     y?: PointType;
-    start?: DataPoint;
-    end?: DataPoint;
-    endRetracement?: DataPoint;
+    start?: ValueDataPoint;
+    end?: ValueDataPoint;
+    endRetracement?: ValueDataPoint;
     value?: PointType;
     height?: AgNumericValue;
     startHeight?: AgNumericValue;
@@ -252,7 +258,7 @@ export function getCoordinateFields(datum: SettingsDialogDatumType, context: Ann
     if (isCrossLineType(datum)) {
         const axis = datum.type === AnnotationType.HorizontalLine ? y : x;
         const toProps = (value: PointType) => ({ value });
-        return axis
+        return axis && !isSeriesAreaPosition(datum.value)
             ? [
                   createPointField('value', axis, datum.value, toProps),
                   ...createOffsetPointFields('value', axis, datum.value, toProps),
@@ -268,19 +274,12 @@ export function getCoordinateFields(datum: SettingsDialogDatumType, context: Ann
             (axis: 'x' | 'y') =>
             (value: PointType): CoordinateChangeProps =>
                 row === 'point' ? { [axis]: value } : { [row]: { [axis]: value } };
-        const toXProps = toProps('x');
-        const toYProps = toProps('y');
-        if (x) {
-            fields.push(createPointField(row, x, point.x, toXProps));
+        const valueAxes = getValueAxes(point, x, y);
+        for (const { axis, value } of valueAxes) {
+            fields.push(createPointField(row, axis, value, toProps(axis.axis)));
         }
-        if (y) {
-            fields.push(createPointField(row, y, point.y, toYProps));
-        }
-        if (x) {
-            fields.push(...createOffsetPointFields(row, x, point.x, toXProps));
-        }
-        if (y) {
-            fields.push(...createOffsetPointFields(row, y, point.y, toYProps));
+        for (const { axis, value } of valueAxes) {
+            fields.push(...createOffsetPointFields(row, axis, value, toProps(axis.axis)));
         }
         fields.push(...heights.filter((field) => field.row === `${row}Height`));
     }
@@ -328,6 +327,16 @@ interface CoordinateAxis {
     axis: 'x' | 'y';
     context: AnnotationAxisContext;
     kind: CoordinateKind;
+}
+
+/** The axes a point is positioned on by an axis value, which are the ones the dialog can edit. */
+function getValueAxes(point: DataPoint, ...axes: Array<CoordinateAxis | undefined>) {
+    const valueAxes: Array<{ axis: CoordinateAxis; value: PointType | undefined }> = [];
+    for (const axis of axes) {
+        const value = axis && point[axis.axis];
+        if (axis && !isSeriesAreaPosition(value)) valueAxes.push({ axis, value });
+    }
+    return valueAxes;
 }
 
 function getCoordinateAxis(axis: 'x' | 'y', context: AnnotationAxisContext): CoordinateAxis | undefined {

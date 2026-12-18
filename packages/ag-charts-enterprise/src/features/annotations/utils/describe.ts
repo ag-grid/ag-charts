@@ -3,14 +3,14 @@ import { toPlainText } from 'ag-charts-core';
 import { type AnnotationAxisContext, type AnnotationContext, AnnotationType } from '../annotationTypes';
 import { getAnnotationLabel } from '../annotationsMenuOptions';
 import type { AnnotationDatum } from '../annotationsSuperTypes';
-import { getGroupingValue } from './scale';
-import type { PointType } from './scale';
+import type { CoordinateType } from './scale';
 import { isChannelType, isCrossLineType, isFibonacciType, isLineType, isMeasurerType, isTextType } from './types';
+import { resolveValue } from './values';
 
 type Axis = 'x' | 'y';
 
-function formatValue(point: PointType | undefined, axis: AnnotationAxisContext) {
-    const value = getGroupingValue(point);
+function formatValue(point: CoordinateType | undefined, axis: AnnotationAxisContext) {
+    const value = resolveValue(point, axis);
     return value == null ? '' : toPlainText(axis.formatScaleValue(value, 'annotation-label'));
 }
 
