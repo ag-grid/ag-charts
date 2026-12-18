@@ -247,6 +247,16 @@ describe('importing an AG Charts theme', () => {
         expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
     });
 
+    it('reads back pattern fills over a base theme without them, solid markers and all', () => {
+        const exported = { ...CUSTOMISED, patternFills: true };
+        const store = createStore();
+        const result = importInto(store, renderChartsThemeCode(exported));
+
+        expect(warningsOf(result)).toEqual([]);
+        expect(getStoredPatternFills(store)).toBe(true);
+        expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
+    });
+
     it('turns the pattern switch off for a theme without patterns', () => {
         const store = createStore();
         setStoredPatternFills(store, true);

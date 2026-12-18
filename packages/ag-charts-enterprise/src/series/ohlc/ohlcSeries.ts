@@ -53,6 +53,10 @@ export class OhlcSeries extends OhlcSeriesBase<OhlcSeriesTypes> {
         });
     }
 
+    protected override hidesHoveredInPlaceCopy(): boolean {
+        return this.isHighlightEnabled() && this.getChartHighlightDrawingMode() === 'cutout';
+    }
+
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
@@ -67,6 +71,7 @@ export class OhlcSeries extends OhlcSeriesBase<OhlcSeriesTypes> {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
         const { up, down } = options.item;
         const { shadow, glow } = options;
+        const hidesHoveredInPlace = !isHighlight && this.hidesHoveredInPlaceCopy();
 
         const series = this;
         datumSelection.each(function updateOhlcNode(node, datum) {
@@ -106,6 +111,8 @@ export class OhlcSeries extends OhlcSeriesBase<OhlcSeriesTypes> {
                 contextNodeData.styles[datum.itemType][highlightState]) as NormalisedOhlcStyle;
 
             node.setStyleProperties(style);
+            // The highlight copy paints the hovered item; its in-place copy still casts the item's shadow.
+            node.glowOnly = hidesHoveredInPlace && series.isHoveredInPlace(datum.datumIndex, highlightState);
 
             node.strokeAlignment = baseStyle.strokeWidth;
         });

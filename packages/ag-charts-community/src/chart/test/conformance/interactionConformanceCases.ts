@@ -1,3 +1,4 @@
+// F-<n> ids are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
 import { expect } from 'vitest';
 
 import {
@@ -18,19 +19,25 @@ import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
 import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import {
     getActiveHighlight,
+    getAllSeries,
     getFocusedDatumCanvasPoint,
     getLegendItemNodes,
     getSeriesAt,
+    getSeriesMidPointCanvas,
     getSeriesNodeData,
     getSeriesOptions,
+    getSeriesRenderGroups,
+    hasSeriesNodeData,
 } from '../seriesAccessors';
 import {
     type ChartOrProxy,
+    chartHasViewportSupport,
     clickElementAction,
     compareImageSnapshot,
     deproxy,
     dispatchPointerLeaveEvents,
     focusIndicatorContainsCanvasPoint,
+    getCanvasProxyRoot,
     getCursor,
     getFocusIndicatorCanvasBBox,
     getLegendItemCursors,
@@ -75,8 +82,9 @@ function chartTooltip(chart: ChartOrProxy<any>) {
 function focusedDatumPoint(chart: ChartOrProxy<any>): CanvasPoint {
     const [canvasX, canvasY] = getFocusedDatumCanvasPoint(chart);
     const active = getActiveHighlight(chart)!;
-    const series = getSeriesAt(chart, seriesIndexOf(chart, active.series.id));
-    const drawn = series.getRenderGroups().flatMap((group) => datumShapes(group, undefined, [], true));
+    const drawn = getSeriesRenderGroups(chart, seriesIndexOf(chart, active.series.id)).flatMap((group) =>
+        datumShapes(group, undefined, [], true)
+    );
     const shapes = drawn.filter((shape) => sameIndex(datumIndexOf(shape), active.datumIndex));
     const above = drawn.slice(drawn.indexOf(shapes[0]) + 1).filter((shape) => !shapes.includes(shape));
     const box = getFocusIndicatorCanvasBBox(chart);
@@ -99,8 +107,9 @@ const sameItem = (a: ItemRef, b: ItemRef) => a.seriesId === b.seriesId && sameIn
 
 /** The shapes a datum draws, labels aside, across every group its series paints into. */
 function datumShapesOf(chart: ChartOrProxy<any>, { seriesId, datumIndex }: ItemRef) {
-    const series = getSeriesAt(chart, seriesIndexOf(chart, seriesId));
-    return series.getRenderGroups().flatMap((group) => datumShapes(group, datumIndex));
+    return getSeriesRenderGroups(chart, seriesIndexOf(chart, seriesId)).flatMap((group) =>
+        datumShapes(group, datumIndex)
+    );
 }
 
 /** The visible shapes, labels aside, of the datum at `datumIndex`, or every one where `allShapes` is set. */
@@ -150,16 +159,15 @@ function pointWhere(
 
 /** The middle datum of the first visible series, away from the edges and slivers, where the series exposes node data. */
 function middleDatum(chart: ChartOrProxy<any>) {
-    const seriesIndex = deproxy(chart).series.findIndex((series) => series.visible);
-    const series = getSeriesAt(chart, Math.max(seriesIndex, 0)) as { getNodeData?: () => unknown };
-    if (seriesIndex < 0 || typeof series.getNodeData !== 'function') return;
+    const seriesIndex = getAllSeries(chart).findIndex((series) => series.visible);
+    if (seriesIndex < 0 || !hasSeriesNodeData(chart, seriesIndex)) return;
     const nodeData = getSeriesNodeData<HighlightNodeDatum>(chart, seriesIndex);
     const datum = nodeData[Math.floor(nodeData.length / 2)];
     if (datum?.midPoint == null) return;
     const { id: seriesId } = getSeriesAt(chart, seriesIndex);
     const shapes = datumShapesOf(chart, { seriesId, datumIndex: datum.datumIndex });
     const box = BBox.merge(shapes.map((shape) => Transformable.toCanvas(shape)));
-    const point = pointOnShapes(shapes, getSeriesAt(chart, seriesIndex).toCanvasFromMidPoint(datum), box);
+    const point = pointOnShapes(shapes, getSeriesMidPointCanvas(chart, seriesIndex, datum), box);
     return { seriesId, datumIndex: datum.datumIndex, point };
 }
 
@@ -170,7 +178,7 @@ async function datumTarget(chart: AgChartInstance<any>, driver: ConformanceDrive
     await driver.tabIn();
     // Tabbing in resumes where an earlier case left keyboard focus, so start from the first datum. Home pans a
     // chart with a viewport (organization) instead.
-    if (!deproxy(chart).hasViewportSupport()) await driver.pressKey('Home');
+    if (!chartHasViewportSupport(chart)) await driver.pressKey('Home');
     await driver.pressKey('ArrowRight');
     const target = { ...highlighted(chart), point: focusedDatumPoint(chart) };
     await leaveKeyboardFocus(driver);
@@ -224,8 +232,8 @@ const compositedOpacity = (node: Node) => {
 /** The opacity each drawn shape is composited at, with its fill and stroke opacity, keyed by shape. */
 function datumAlphas(chart: ChartOrProxy<any>) {
     const alphas = new Map<Node, ShapeAlpha & ItemRef & DatumPath>();
-    for (const series of deproxy(chart).series) {
-        for (const group of series.getRenderGroups()) {
+    for (const [index, series] of getAllSeries(chart).entries()) {
+        for (const group of getSeriesRenderGroups(chart, index)) {
             for (const shape of datumShapes(group, undefined, [], true)) {
                 const datumIndex = (shape.datum as { datumIndex?: unknown } | undefined)?.datumIndex ?? WHOLE_SERIES;
                 const { fillOpacity, strokeOpacity } = shape;
@@ -396,7 +404,7 @@ const C5_CLICK_ACTION: FreshConformanceCase = {
 };
 
 function seriesIndexOf(chart: ChartOrProxy<any>, seriesId: string | undefined) {
-    const index = deproxy(chart).series.findIndex(({ id }) => id === seriesId);
+    const index = getAllSeries(chart).findIndex(({ id }) => id === seriesId);
     expect(index, `series ${seriesId}`).toBeGreaterThanOrEqual(0);
     return index;
 }
@@ -460,8 +468,8 @@ function valueKey(value: unknown) {
 /** The legend labels of the visible series with a datum at the x value of `datum`. */
 function seriesLabelsAt(chart: ChartOrProxy<any>, datum: HighlightNodeDatum & { xValue?: unknown }) {
     const xValue = valueKey(datum.xValue);
-    const ids = deproxy(chart)
-        .series.map((series, index) => ({ series, index }))
+    const ids = getAllSeries(chart)
+        .map((series, index) => ({ series, index }))
         .filter(({ series }) => series.visible)
         .filter(({ index }) =>
             getSeriesNodeData<{ xValue?: unknown }>(chart, index).some((d) => valueKey(d.xValue) === xValue)
@@ -533,7 +541,7 @@ function swatchPaints(item: Node & { label: unknown }) {
 
 function seriesPaints(chart: ChartOrProxy<any>, seriesId: string) {
     const paints = new Set<string>();
-    for (const group of getSeriesAt(chart, seriesIndexOf(chart, seriesId)).getRenderGroups()) {
+    for (const group of getSeriesRenderGroups(chart, seriesIndexOf(chart, seriesId))) {
         shapePaints(group, paints);
     }
     return paints;
@@ -547,8 +555,9 @@ function legendItemPaints(chart: ChartOrProxy<any>, { seriesId, itemId }: { seri
 
 // Scoped to the chart, as a chart another test leaves behind keeps its own legend buttons in the page.
 function legendButtons(chart: ChartOrProxy<any>) {
-    const proxies = deproxy(chart).ctx.domManager.getParent('canvas-proxy');
-    return Array.from(proxies.querySelectorAll<HTMLButtonElement>('.ag-charts-proxy-legend-toolbar button'));
+    return Array.from(
+        getCanvasProxyRoot(chart).querySelectorAll<HTMLButtonElement>('.ag-charts-proxy-legend-toolbar button')
+    );
 }
 
 /** Toggles a legend item from the keyboard, so that focus leaves the series area as it does for a keyboard user. */
@@ -653,7 +662,7 @@ async function hideAndRestore(
     // Shift+Tab from the legend back to the series area, which refreshes the focus in place rather than stepping.
     await driver.tabIn();
     // With the only series hidden there is nothing left to focus.
-    const anyVisible = deproxy(chart).series.some((series) => series.visible);
+    const anyVisible = getAllSeries(chart).some((series) => series.visible);
     const active = keyboardActive(chart);
     expect(active != null, 'keyboard focus reaches a visible item').toBe(anyVisible);
     expect(isOnHidden(active ?? {}, hidden), 'keyboard focus on the hidden item').toBe(false);
@@ -686,8 +695,29 @@ const OWN_NAME = 'Own';
 const supportsLegendItemName = ({ seriesType }: SeriesConformanceFixture) =>
     'legendItemName' in (ModuleRegistry.getSeriesModule(seriesType)?.options ?? {});
 
-const legendFill = (item: ReturnType<typeof legendItems>[number]) =>
-    (item.node.datum as { symbol?: { marker?: { fill?: unknown } } } | undefined)?.symbol?.marker?.fill;
+/**
+ * Whether the first two series of each fixture give their legend markers the same fill. Items sharing a name are
+ * expected to share it, so a chart whose two differ warns once. Pinned per fixture: palette colours differ by series,
+ * the scatter fixture sets one colour on every series, and map-line draws no marker fill.
+ */
+const SHARED_LEGEND_FILL: Record<string, 'same' | 'different'> = {
+    area: 'different',
+    bar: 'different',
+    'box-plot': 'different',
+    bubble: 'different',
+    hlc: 'different',
+    line: 'different',
+    'map-line': 'same',
+    'map-marker': 'different',
+    nightingale: 'different',
+    'radar-area': 'different',
+    'radar-line': 'different',
+    'radial-bar': 'different',
+    'radial-column': 'different',
+    'range-area': 'different',
+    'range-bar': 'different',
+    scatter: 'same',
+};
 
 const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
     name: 'C7 series sharing a legendItemName show it on their legend items and toggle together',
@@ -700,15 +730,14 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
         const series = [first, second, third, ...rest].map((s, index) =>
             index < names.length ? { ...s, legendItemName: names[index] } : s
         );
+        expect(SHARED_LEGEND_FILL[fixture.seriesType], `${fixture.seriesType} in SHARED_LEGEND_FILL`).toBeDefined();
         const chart = await create(withLegend({ ...options, series } as AgChartOptions));
         await resetInput(chart, driver(chart));
 
         const items = legendItems(chart);
         expect(items.slice(0, 3).map(({ label }) => label)).toEqual(names);
-        // Items sharing a name are expected to share a fill colour, and the chart warns when both have one that differs.
-        const [fillA, fillB] = items.slice(0, 2).map(legendFill);
         expectWarningMessages(
-            fillA == null || fillB == null || fillA === fillB
+            SHARED_LEGEND_FILL[fixture.seriesType] === 'same'
                 ? []
                 : [
                       `AG Charts - legend item '${SHARED_NAME}' has multiple fill colours, this may cause unexpected behaviour.`,
@@ -722,7 +751,7 @@ const C7_LEGEND_ITEM_NAME: FreshConformanceCase = {
         );
 
         const checked = () => buttons.map((button) => button.getAttribute('aria-checked'));
-        const visible = () => deproxy(chart).series.map((s) => s.visible);
+        const visible = () => getAllSeries(chart).map((s) => s.visible);
         const before = { checked: checked(), visible: visible() };
         expect(before.checked.slice(0, 3)).toEqual(['true', 'true', 'true']);
 
