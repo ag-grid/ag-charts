@@ -43,7 +43,7 @@ export class AxisButton extends AbstractModuleInstance {
             ctx.widgets.seriesWidget.addListener('drag-move', (e) => this.onMouseDrag(e)),
             ctx.widgets.seriesBoundsWidget.addListener('mousemove', (e) => this.onMouseMove(e)),
             ctx.widgets.seriesBoundsWidget.addListener('mouseleave', () => this.onMouseLeave()),
-            ctx.widgets.seriesDragInterpreter?.events.on('click', (e) => this.onClick(e)),
+            ctx.widgets.seriesWidget.dragInterpreter?.events.on('click', (e) => this.onClick(e)),
             ctx.eventsHub.on('dom:series-blurred', () => this.hide()),
             ctx.eventsHub.on('series:focus-change', () => this.onKeyPress()),
             ctx.eventsHub.on('zoom:pan-start', () => this.hide()),
@@ -64,10 +64,7 @@ export class AxisButton extends AbstractModuleInstance {
         button.addClass(DEFAULT_ANNOTATION_AXIS_BUTTON_CLASS);
         button.setTabIndex(-1);
         button.setAriaLabel(this.ctx.localeManager.t('ariaLabelAddHorizontalLine'));
-        // TODO: Phase 3 "Common Widget Ancestor" - seriesBoundsWidget.addChild() cannot be used yet: it is a
-        // DOMManagerWidget, whose addChild() leaves the DOM to DOMManager, so the button would never be attached.
-        // eslint-disable-next-line aglint/widget-boundary -- seriesBoundsWidget.addChild() does not attach (Phase 3).
-        this.ctx.widgets.seriesBoundsWidget.getElement().appendChild(button.getElement());
+        this.ctx.widgets.seriesBoundsWidget.addChild(button);
         return button;
     }
 

@@ -87,12 +87,12 @@ import { CssColorResolver } from './cssColorResolver';
 import { resolveInstanceModuleScope } from './instanceModuleScope';
 import {
     type OptionsGraphAccessor,
-    SHALLOW_OPTION_KEYS,
     createOptionsGraph,
     createOptionsGraphMemoised,
     resolveSeriesThemeDefaultsMemoised,
     resolveSeriesThemeOption,
 } from './optionsGraph';
+import { SHALLOW_OPTION_KEYS } from './optionsGraphUtils';
 import {
     type StructuralCacheEntry,
     VOLATILE_KEYS,

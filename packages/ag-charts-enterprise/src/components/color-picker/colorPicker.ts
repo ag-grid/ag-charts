@@ -85,7 +85,6 @@ export class ColorPicker extends _ModuleSupport.AnchoredPopover<ColorPickerOptio
         const colorRow = new ContainerWidget('ag-charts-color-picker__color-row');
         colorRow.setAriaRole('presentation');
         const multiColorButton = new SwitchWidget();
-        multiColorButton.setType('button');
         multiColorButton.addClass('ag-charts-color-picker__multi-color-button');
         multiColorButton.setTabIndex(0);
         const hueInput = new RangeInputWidget('ag-charts-color-picker__hue-input');

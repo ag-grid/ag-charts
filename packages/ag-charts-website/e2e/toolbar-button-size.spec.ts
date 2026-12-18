@@ -1,7 +1,18 @@
 import type { Locator, Page } from '@playwright/test';
 
+import type { AgCharts } from 'ag-charts-enterprise';
+
 import { expect, test } from './fixture';
-import { type Bounds, gotoExample, readBounds, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import {
+    type Bounds,
+    gotoExample,
+    readBounds,
+    setupIntrinsicAssertions,
+    toExamplePageUrl,
+    waitForAllChartUpdates,
+} from './util';
+
+declare const agCharts: { AgCharts: typeof AgCharts };
 
 const TOLERANCE = 1;
 
@@ -65,6 +76,28 @@ test.describe('toolbar button size', () => {
             expectSize(bbox, undefined, 48);
             expect(bbox.width).toBeGreaterThanOrEqual(48 - TOLERANCE);
             expect(await button.evaluate((el) => getComputedStyle(el).paddingTop)).toBe('0px');
+        }
+    });
+
+    test('zoom buttons take a new size and keep their bottom edge when the size changes', async ({ page }) => {
+        await gotoExample(page, url);
+        const zoomContainer = page.locator('.ag-charts-zoom-buttons');
+        const zoomButtons = page.locator('.ag-charts-zoom-buttons .ag-charts-toolbar__button');
+        const before = await readBounds(zoomContainer);
+
+        await page.evaluate(() =>
+            agCharts.AgCharts.getInstance(document.getElementById('myChart')!)?.updateDelta({
+                theme: { overrides: { common: { zoom: { buttons: { buttonSize: 48 } } } } },
+            })
+        );
+        await waitForAllChartUpdates(page);
+
+        const after = await readBounds(zoomContainer);
+        expect(Math.abs(after.y + after.height - (before.y + before.height))).toBeLessThanOrEqual(TOLERANCE);
+        for (const button of await zoomButtons.all()) {
+            const bbox = await readBounds(button);
+            expectSize(bbox, 48, 48);
+            expect(contains(after, bbox)).toBe(true);
         }
     });
 
