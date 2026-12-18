@@ -355,6 +355,142 @@ describe('DiscreteDomain', () => {
             });
         });
     });
+
+    describe('provisional sorted unique mode', () => {
+        const d = (iso: string) => new Date(iso);
+        const invalidDate = new Date(Number.NaN);
+
+        function extendBoth(values: unknown[], coerceDates = false) {
+            const setDomain = new DiscreteDomain(coerceDates);
+            const provisional = new DiscreteDomain(coerceDates);
+            provisional.beginProvisionalSortedUnique();
+            for (const value of values) {
+                setDomain.extend(value);
+                provisional.extend(value);
+            }
+            return { expected: setDomain.getDomain(), actual: provisional.getDomain(), provisional };
+        }
+
+        function expectSameValues(actual: unknown[], expected: unknown[]) {
+            expect(actual).toEqual(expected);
+            for (const [index, value] of expected.entries()) {
+                const other = actual[index];
+                if (value instanceof Date) {
+                    expect(other).toBeInstanceOf(Date);
+                    expect(other).not.toBe(value);
+                } else {
+                    expect(Object.is(other, value)).toBe(true);
+                }
+            }
+        }
+
+        it.each([
+            ['ascending numbers', [1, 2, 3, 4], [1, 2, 3, 4], true],
+            ['descending numbers', [4, 3, 2, 1], [4, 3, 2, 1], true],
+            ['a single number', [7], [7], true],
+            ['no values', [], [], true],
+            ['unsorted numbers', [3, 1, 2], [3, 1, 2], false],
+            ['adjacent duplicates', [1, 2, 2, 3], [1, 2, 3], true],
+            ['descending adjacent duplicates', [3, 3, 2, 1, 1], [3, 2, 1], true],
+            ['zero then negative zero', [0, -0, 1], [0, 1], true],
+            ['a repeated first value', [1, 2, 3, 1], [1, 2, 3], false],
+            ['a repeated last value', [1, 2, 3, 3], [1, 2, 3], true],
+            ['a repeated earlier value', [1, 2, 3, 2], [1, 2, 3], false],
+            ['undefined first', [undefined, 1, 2], [undefined, 1, 2], false],
+            ['negative zero', [-1, -0, 1], [-1, 0, 1], false],
+            ['NaN', [1, Number.NaN, 2], [1, Number.NaN, 2], false],
+            ['trailing Infinity', [1, 2, Infinity], [1, 2, Infinity], true],
+            ['Infinity before a number', [1, Infinity, 2], [1, Infinity, 2], false],
+            ['null', [1, null, 2], [1, null, 2], false],
+            ['undefined', [1, undefined, 2], [1, undefined, 2], false],
+            ['bigint', [1n, 2n, 3n], [1n, 2n, 3n], true],
+            ['number and bigint', [1, 2n, 3], [1, 2n, 3], false],
+            ['strings', ['a', 'b', 'a'], ['a', 'b'], true],
+            [
+                'numbers followed by other values',
+                [1, 2, undefined, null, Number.NaN, 'a', undefined, Number.NaN],
+                [1, 2, undefined, null, Number.NaN, 'a'],
+                true,
+            ],
+            ['a number after a trailing value', [1, 2, undefined, 3], [1, 2, undefined, 3], false],
+            ['a repeated number after a trailing value', [1, 2, null, 2], [1, 2, null], false],
+            ['negative zero after a trailing value', [1, null, -0], [1, null, 0], false],
+        ])('matches the Set path for %s', (_name, values, expected, staysSorted) => {
+            const { expected: setPathDomain, actual, provisional } = extendBoth(values);
+
+            expect(setPathDomain).toEqual(expected);
+            expectSameValues(actual, setPathDomain);
+            expect(provisional.isSortedUniqueMode()).toBe(staysSorted);
+        });
+
+        it.each([
+            ['ascending Dates', [d('2024-01-01'), d('2024-01-02')]],
+            ['duplicate Dates', [d('2024-01-01'), d('2024-01-01'), d('2024-01-02')]],
+            ['Dates and numbers', [1, d('2024-01-01'), 2]],
+            ['an invalid Date', [d('2024-01-01'), invalidDate, d('2024-01-02')]],
+            ['a Date after a trailing value', [1, undefined, d('2024-01-01')]],
+        ])('matches the Set path, with new Date objects first, for %s', (_name, values) => {
+            const { expected, actual, provisional } = extendBoth(values);
+
+            expectSameValues(actual, expected);
+            expect(provisional.isSortedUniqueMode()).toBe(false);
+        });
+
+        it.each([
+            ['a Set domain', () => new DiscreteDomain()],
+            [
+                'a sorted domain',
+                () => {
+                    const domain = new DiscreteDomain();
+                    domain.setSortedUniqueMode(1, true);
+                    return domain;
+                },
+            ],
+        ])('merges its trailing values into %s', (_name, createTarget) => {
+            const { provisional } = extendBoth([1, 2, undefined, null]);
+            const setPathOther = new DiscreteDomain();
+            for (const value of [1, 2, undefined, null]) setPathOther.extend(value);
+            const target = createTarget();
+            const expectedTarget = createTarget();
+            target.extend(0);
+            expectedTarget.extend(0);
+
+            target.mergeFrom(provisional);
+            expectedTarget.mergeFrom(setPathOther);
+
+            expectSameValues(target.getDomain(), expectedTarget.getDomain());
+            expect(target.getDomain()).toEqual([0, 1, 2, undefined, null]);
+        });
+
+        it('matches the Set path for ISO 8601 strings coerced to Dates', () => {
+            const { expected, actual } = extendBoth(['2024-01-01', '2024-01-02', '2024-01-01'], true);
+
+            expect((expected as Date[]).map((v) => v.toISOString())).toEqual([
+                '2024-01-01T00:00:00.000Z',
+                '2024-01-02T00:00:00.000Z',
+            ]);
+            expectSameValues(actual, expected);
+        });
+
+        it('keeps the Set path after reverting, even if later values are sorted again', () => {
+            const { expected, actual, provisional } = extendBoth([1, 2, 1, 3, 4]);
+
+            expect(actual).toEqual([1, 2, 3, 4]);
+            expectSameValues(actual, expected);
+            expect(provisional.isSortedUniqueMode()).toBe(false);
+        });
+
+        it('is ignored once the domain holds values', () => {
+            const domain = new DiscreteDomain();
+            domain.extend(2);
+            domain.beginProvisionalSortedUnique();
+            domain.extend(1);
+            domain.extend(2);
+
+            expect(domain.isSortedUniqueMode()).toBe(false);
+            expect(domain.getDomain()).toEqual([2, 1]);
+        });
+    });
 });
 
 describe('BandedDomain', () => {
