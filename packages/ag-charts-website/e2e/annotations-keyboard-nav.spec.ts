@@ -845,6 +845,28 @@ test.describe('annotations keyboard focus visuals', () => {
         expect(cursor).toBe('pointer');
     });
 
+    test('a Note shows its text below a large pin marker where it would fit above a default one', async ({ page }) => {
+        const note = { ...NOTE, y: 77 };
+        const point = await toPagePoint(page, note);
+        const above = { x: point.x - 50, y: point.y - 60, width: 100, height: 20 };
+        const below = { x: point.x - 50, y: point.y + 25, width: 100, height: 25 };
+
+        await setAnnotations(page, [note]);
+        const beforeAbove = await canvasPixels(page, above);
+        await hoverAndReadCursor(page, { x: point.x, y: point.y - 8 });
+        await expect.poll(() => countChangedPixels(page, above, beforeAbove)).toBeGreaterThan(100);
+
+        await hoverAndReadCursor(page, await toPagePoint(page, { x: 50, y: 95 }));
+        await setAnnotations(page, [{ ...note, marker: { shape: 'pin', size: 48, label: { text: 'A' } } }]);
+        const beforeBelow = await canvasPixels(page, below);
+        // The middle of the pin's head.
+        const cursor = await hoverAndReadCursor(page, { x: point.x, y: point.y - 29 });
+
+        expect(cursor).toBe('pointer');
+        await expect.poll(() => countChangedPixels(page, below, beforeBelow)).toBeGreaterThan(100);
+        await expectChartScreenshot(page, chartArea(page), 'annotations-keyboard-nav-hovered-pin-note.png');
+    });
+
     test('a focused annotation shows its axis shading', async ({ page }) => {
         await setAnnotations(page, [COMMENT, LINE]);
         const seriesArea = (await page.locator('.ag-charts-series-area').boundingBox())!;

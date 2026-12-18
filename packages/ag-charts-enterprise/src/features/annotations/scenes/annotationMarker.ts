@@ -1,5 +1,5 @@
 import type { AgMarkerShapeFnParams } from 'ag-charts-community';
-import { Group, type Point, Text, isString } from 'ag-charts-core';
+import { FONT_SIZE, Group, type Point, Text, isString } from 'ag-charts-core';
 import type { AgAnnotationMarkerShape, AgMarkerShape } from 'ag-charts-types';
 
 import type { MarkerDatum } from '../annotationDatum';
@@ -12,6 +12,14 @@ type Segment = [x: number, y: number] | [cx1: number, cy1: number, cx2: number, 
 const NOTE_FRAME = 22;
 const NOTE_TOP = 2;
 const NOTE_BODY_CENTRE = NOTE_TOP + 7.9101;
+
+// How far down its box a marker's label sits: the middle of the note's body, a pin's head or a triangle's incircle.
+const LABEL_CENTRES: Partial<Record<AgAnnotationMarkerShape, number>> = {
+    note: NOTE_BODY_CENTRE / NOTE_FRAME,
+    pin: 0.391,
+    triangle: 0.581,
+    'triangle-down': 0.419,
+};
 
 const NOTE_BUBBLE: Segment[][] = [
     [
@@ -140,9 +148,9 @@ export class AnnotationMarker extends Group {
         label.visible = hasText;
         label.text = text;
         label.x = point.x;
-        label.y = isNote ? point.y - size + NOTE_BODY_CENTRE * (size / NOTE_FRAME) : symbol.y - (anchor.y - 0.5) * size;
+        label.y = point.y - size * (1 - (LABEL_CENTRES[datum.shape ?? 'note'] ?? 0.5));
         label.fill = datum.label.color ?? datum.stroke;
-        label.fontSize = datum.label.fontSize ?? label.fontSize;
+        label.fontSize = datum.label.fontSize ?? FONT_SIZE.SMALL;
         label.fontFamily = datum.label.fontFamily;
         label.fontWeight = datum.label.fontWeight;
         label.fontStyle = datum.label.fontStyle;

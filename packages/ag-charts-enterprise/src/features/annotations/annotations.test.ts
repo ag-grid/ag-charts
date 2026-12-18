@@ -398,18 +398,22 @@ describe('Annotations', () => {
             await compare();
         });
 
+        const SAVED_NOTE = { type: 'note', text: 'Saved', x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
+
         it('should draw a note saved with its colours at the top level as before, with them moved to its marker', async () => {
             const colors = { fill: RED, fillOpacity: 0.5, stroke: GREEN, strokeOpacity: 0.8, strokeWidth: 3 };
-            await prepareChart({
-                annotations: [
-                    { type: 'note', text: 'Saved', x: { __type: 'date', value: '2024-07-01' }, y: 75, ...colors },
-                ],
-            });
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, ...colors }] });
             await compare();
 
             const [saved] = chart.getState().annotations ?? [];
             expect(saved).toMatchObject({ marker: colors });
             expect(saved).not.toHaveProperty('fill');
+        });
+
+        it('keeps the marker fill of a note saved with a top-level fill as well', async () => {
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, fill: RED, marker: { fill: GREEN } }] });
+
+            expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill: GREEN } });
         });
 
         it('should render a callout annotation', async () => {
