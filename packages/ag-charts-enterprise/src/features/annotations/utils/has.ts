@@ -36,7 +36,7 @@ export function hasLineColor(datum?: AnnotationDatum) {
     );
 }
 
-export function hasIconColor(datum?: AnnotationDatum) {
+export function hasIconColor(datum?: AnnotationDatum): datum is NoteTypeDatum {
     return isNoteType(datum);
 }
 
@@ -50,10 +50,8 @@ export function hasFillColor(datum?: AnnotationDatum) {
     );
 }
 
-export function hasFillField(
-    datum: AnnotationDatum
-): datum is ShapeDatumType | CommentDatum | CalloutDatum | NoteTypeDatum {
-    return isShapeType(datum) || commentDatum.is(datum) || calloutDatum.is(datum) || isNoteType(datum);
+export function hasFillField(datum: AnnotationDatum): datum is ShapeDatumType | CommentDatum | CalloutDatum {
+    return isShapeType(datum) || commentDatum.is(datum) || calloutDatum.is(datum);
 }
 
 export function hasBackground(datum: AnnotationDatum): datum is ChannelDatumType | MeasurerDatumType {

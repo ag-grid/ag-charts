@@ -105,7 +105,11 @@ const RICH_ANNOTATIONS = [
         isMultiColor: false,
         label: { color: 'purple' },
     },
-    { ...MINIMAL_ANNOTATIONS.note, fill: 'yellow', background: { fill: 'black', stroke: 'white' } },
+    {
+        ...MINIMAL_ANNOTATIONS.note,
+        marker: { fill: 'yellow', label: { text: 'N' } },
+        background: { fill: 'black', stroke: 'white' },
+    },
     { ...MINIMAL_ANNOTATIONS.callout, fontSize: 20, fill: 'cyan', visible: false },
     {
         ...MINIMAL_ANNOTATIONS['date-range'],
