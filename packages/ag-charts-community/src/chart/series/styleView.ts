@@ -282,6 +282,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     // Equal `dependents` share one object, with their layered styles by state.
     private sharedDependents: PlainObject[] = [];
     private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
+    // The item result of each shared graph resolve, so equal results are one item.
+    private resolvedItems = new WeakMap<PlainObject, ItemOverrides>();
     // The layered style of each item result that resolves with the state styles, by state.
     private returnedLayers = new WeakMap<ItemOverrides, Array<TStyle | null | undefined>>();
     // The options that each state's styles derive by themselves, by state; kept until the options change, as the
@@ -342,6 +344,7 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         this.plainKeySets = { next: new Map() };
         this.sharedDependents = [];
         this.dependentLayers = new WeakMap();
+        this.resolvedItems = new WeakMap();
         this.returnedLayers = new WeakMap();
         this.generation = graph.viewGeneration;
         this.options = source.options;
@@ -785,6 +788,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
                 ? graph.resolvePartial(source.optionsPath, result, { pick: false, shared: true, derivation })
                 : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
+        let item = proxyPaths == null ? this.resolvedItems.get(resolved) : undefined;
+        if (item != null) return item;
         const { overrides, dependents } = splitItemResult(
             result,
             resolved,
@@ -792,7 +797,9 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
             source.styleOptions ?? source.options
         );
         const returned = proxyPaths == null ? result : undefined;
-        return { overrides, dependents: dependents && this.shareDependents(dependents), returned };
+        item = { overrides, dependents: dependents && this.shareDependents(dependents), returned };
+        if (proxyPaths == null) this.resolvedItems.set(resolved, item);
+        return item;
     }
 
     /** The shared object equal to `dependents`, so items deriving the same values share their layered styles. */

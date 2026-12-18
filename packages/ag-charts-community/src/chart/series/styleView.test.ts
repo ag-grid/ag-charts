@@ -104,6 +104,31 @@ describe('StyleView', () => {
             expect(second).toBe(first);
             expect(resolves).toBe(before);
         });
+
+        it('layers equal item results that the graph resolves to one shared object once per state', () => {
+            const shared = new Map<string, PlainObject>();
+            let resolves = 0;
+            const view = makeView({ stroke: 'blue' }, false, {
+                resolvePartial: (_path, partial) => {
+                    resolves++;
+                    const key = JSON.stringify(partial);
+                    if (!shared.has(key)) shared.set(key, { ...partial });
+                    return shared.get(key);
+                },
+                derivationSources: () => new Set(['stroke']),
+            });
+            const states = itemStates(HighlightState.Item, undefined, undefined);
+            const layered = view.itemLayered(states);
+            const layer = () => view.layerItem(view.itemResult({ fill: 'red' }), layered, states);
+
+            const first = layer();
+            const before = resolves;
+            const second = layer();
+
+            expect(second).toBe(first);
+            // The second item result still resolves once by itself, and not again with the state styles.
+            expect(resolves).toBe(before + 1);
+        });
     });
 
     describe('stateSets', () => {
