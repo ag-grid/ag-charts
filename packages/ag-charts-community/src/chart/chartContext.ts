@@ -1,6 +1,7 @@
 import {
     AgDocument,
     CallbackCache,
+    ChartRootWidget,
     type DynamicContext,
     EventEmitter,
     type Logger,
@@ -90,6 +91,8 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         vars.cssColorExpressions,
         vars.injectStyles === false ? { logger: vars.logger, version: VERSION } : undefined
     );
+    // Built here rather than in DOMManager, so bundles that reach DOMManager without a chart leave the widget tree out.
+    const widgets = domManager.createRootWidget((elements, origin) => new ChartRootWidget(elements, origin));
     const canvasElement = domManager.addChild(
         'canvas',
         'scene-canvas',
@@ -116,7 +119,7 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         // when transferable resources are preserved across chart-type switches.
         .ref('scene', scene)
         // DOMManager owns the widget tree and destroys it.
-        .ref('widgets', domManager.root);
+        .ref('widgets', widgets);
 
     ctx.service('validations', (c) => new ChartValidations(c))
         .service('callbackCache', (c) => new CallbackCache(c.logger))
@@ -145,7 +148,7 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .service('zoomManager', (c) => new ZoomManager(c));
 
     if (vars.withDragInterpretation) {
-        domManager.root.enableDragInterpretation();
+        widgets.enableDragInterpretation();
     }
 
     // Built eagerly: it attaches its scene nodes and listeners on construction.

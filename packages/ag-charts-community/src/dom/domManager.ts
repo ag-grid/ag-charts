@@ -4,7 +4,8 @@ import {
     BaseManager,
     type CanvasOrigin,
     type CanvasPoint,
-    ChartRootWidget,
+    type ChartDOMElements,
+    type ChartRootWidget,
     type ClientPoint,
     type ElementSize,
     type Logger,
@@ -187,7 +188,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     readonly anchorName = `--${createId(this)}`;
 
     private readonly rootElements: Record<DOMElementClass, LiveDOMElement>;
-    readonly root: ChartRootWidget;
+    private root?: ChartRootWidget;
     private readonly styles = new Map<string, string>();
     private readonly element: HTMLElement;
     private pendingContainer?: HTMLElement = undefined;
@@ -260,7 +261,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.element.style.cursor = 'default';
         this.elementProxy = new DOMElementProxy(this.element, { deferredMode: this.deferredMode });
         this.rootElements = this.initRootElements();
-        this.root = this.initRootWidget();
 
         this.rootElements['canvas'].element.style.setProperty('anchor-name', this.anchorName);
         this.element.addEventListener('focusin', this.onFocusIn);
@@ -340,9 +340,11 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         return rootElements;
     }
 
-    private initRootWidget() {
+    /** Wraps the template in the chart's root widget, which this manager then owns. */
+    createRootWidget(create: (elements: ChartDOMElements, origin: CanvasOrigin) => ChartRootWidget): ChartRootWidget {
+        if (this.root != null) throw new Error('AG Charts - the root widget already exists');
         const element = (domElementClass: DOMElementClass) => this.rootElements[domElementClass].element;
-        return new ChartRootWidget(
+        this.root = create(
             {
                 wrapper: this.element,
                 canvasContainer: element('canvas-container'),
@@ -353,6 +355,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
             },
             this
         );
+        return this.root;
     }
 
     // Must run before destroy(), which is queued behind any in-flight update: leftovers in the
@@ -379,7 +382,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.releaseStylesheetChecks();
         this.releaseShadowStyles();
 
-        this.root.destroy();
+        this.root?.destroy();
         for (const el of Object.values(this.rootElements)) {
             for (const c of el.children.values()) {
                 // A transferred canvas may already belong to the replacement chart, so only remove
