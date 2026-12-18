@@ -47,8 +47,8 @@
       "inputs": [
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
-        "{workspaceRoot}/tools/package/agent-docs/ag-charts-react.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh"
       ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
@@ -56,7 +56,7 @@
         "parallel": false,
         "commands": [
           "mkdir -p ../../dist/packages",
-          "../../tools/package/with-agent-docs.sh ag-charts-react yarn pack -o ../../dist/packages/ag-charts-react.tgz"
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/packages/ag-charts-react.tgz"
         ]
       }
     },

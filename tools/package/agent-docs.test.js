@@ -4,7 +4,7 @@ const path = require('node:path');
 const { describe, it } = require('node:test');
 
 const { applyNotes, loadSeriesModules, planEntryNotes, planNotes } = require('./agent-notes');
-const { check } = require('./check-agent-docs');
+const { check, findGuides } = require('./check-agent-docs');
 const { tempDir, writePackage } = require('./packageFixture');
 
 const SERIES = [
@@ -98,15 +98,15 @@ function packedFixture({ guide = GUIDE, claude = '@AGENTS.md\n', notes = true } 
         }
     }
 
-    const guidesDir = tempDir();
-    fs.writeFileSync(path.join(guidesDir, 'ag-charts-community.md'), guide);
+    const guideFile = path.join(tempDir(), 'AGENTS.md');
+    fs.writeFileSync(guideFile, guide);
     fs.writeFileSync(path.join(community, 'AGENTS.md'), guide);
     if (claude != null) fs.writeFileSync(path.join(community, 'CLAUDE.md'), claude);
-    return { contents, typesDir, community, guidesDir };
+    return { contents, typesDir, community, guides: { 'ag-charts-community': guideFile } };
 }
 
-function run({ contents, guidesDir }) {
-    return check(contents, { guidesDir, seriesModules: SERIES });
+function run({ contents, guides }) {
+    return check(contents, { guides, seriesModules: SERIES });
 }
 
 describe('agent-notes', () => {
@@ -241,5 +241,24 @@ describe('check-agent-docs', () => {
         assert.deepEqual(await run(fixture), [
             'series/cartesian/heatmapOptions.d.ts: AgHeatmapSeriesOptions note names HeatmapSeriesModule, not exported by ag-charts-enterprise',
         ]);
+    });
+});
+
+describe('findGuides', () => {
+    it('finds static/AGENTS.md beside each packed package.json, by package name', () => {
+        const files = {
+            'ag-charts-core/package.json': JSON.stringify({ name: 'ag-charts-core' }),
+            'ag-charts-core/static/AGENTS.md': 'core',
+            'ag-charts-angular/package.json': JSON.stringify({ name: 'ag-charts-angular-workspace' }),
+            'ag-charts-angular/projects/ag-charts-angular/package.json': JSON.stringify({ name: 'ag-charts-angular' }),
+            'ag-charts-angular/projects/ag-charts-angular/static/AGENTS.md': 'angular',
+            'ag-charts-website/package.json': JSON.stringify({ name: 'ag-charts-website' }),
+        };
+        const packages = writePackage(tempDir(), undefined, Object.keys(files), files);
+
+        assert.deepEqual(findGuides(packages), {
+            'ag-charts-angular': path.join(packages, 'ag-charts-angular/projects/ag-charts-angular/static/AGENTS.md'),
+            'ag-charts-core': path.join(packages, 'ag-charts-core/static/AGENTS.md'),
+        });
     });
 });

@@ -149,7 +149,8 @@ function checkAllowedExtension(filename) {
     }
 }
 
-// AGENTS.md and CLAUDE.md are the guide for coding agents that `with-agent-docs.sh` adds at pack time.
+// AGENTS.md and CLAUDE.md are the guide for coding agents that `with-static-overlay.sh` adds at pack time from the
+// package's static/ folder; add any other file placed there to this list.
 const rootFiles = new Set(['package.json', 'README.md', 'LICENSE.txt', 'LICENSE.html', 'AGENTS.md', 'CLAUDE.md']);
 // Angular's packager lays its output out at the package root instead.
 const publishesFromDist = packageJson.main?.startsWith('./dist/') ?? false;

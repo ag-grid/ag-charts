@@ -57,5 +57,6 @@ LICENSE.html
 # prettier would collapse short lists and the two would rewrite it in turn.
 packages/ag-charts-website/testing/link-checker-baseline.json
 
-# Shipped verbatim as AGENTS.md in each package; aligned tables would add bytes to every install without changing the text.
-tools/package/agent-docs/
+# Overlaid on each package at pack time and shipped verbatim (tools/package/with-static-overlay.sh); aligned tables in the
+# AGENTS.md guides would add bytes to every install without changing the text.
+packages/**/static/

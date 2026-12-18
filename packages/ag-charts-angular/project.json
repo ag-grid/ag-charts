@@ -46,8 +46,8 @@
       "inputs": [
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
-        "{workspaceRoot}/tools/package/agent-docs/ag-charts-angular.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+        "{projectRoot}/projects/ag-charts-angular/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh"
       ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
@@ -56,7 +56,7 @@
         "commands": [
           "mkdir -p ../../../../dist/packages",
           "touch yarn.lock",
-          "../../../../tools/package/with-agent-docs.sh ag-charts-angular yarn pack -o ../../../../dist/{projectRoot}.tgz"
+          "../../../../tools/package/with-static-overlay.sh ../../projects/ag-charts-angular/static yarn pack -o ../../../../dist/{projectRoot}.tgz"
         ]
       }
     },

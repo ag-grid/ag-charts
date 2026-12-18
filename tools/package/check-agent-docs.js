@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks the agent guidance in the packed packages against what the packages actually ship:
-// - each package with a guide in `tools/package/agent-docs/` has it as `AGENTS.md`, plus a `CLAUDE.md` importing it;
+// - each package with a guide in its `static/` folder (`static/AGENTS.md`, overlaid at pack time by
+//   `with-static-overlay.sh`) ships it unchanged as `AGENTS.md`, plus a `CLAUDE.md` importing it;
 // - every package path a guide mentions exists, and every name it imports or quotes is exported by an AG Charts
 //   package;
 // - every series type in the module table has its module note directly above its options interface in
@@ -14,14 +15,31 @@ const ts = require('typescript');
 
 const { ENTRY_NOTES, NOTE_MARKER, TYPES_SRC, loadSeriesModules, planEntryNotes, planNotes } = require('./agent-notes');
 
-const GUIDES_DIR = path.join(__dirname, 'agent-docs');
+const PACKAGES_DIR = path.join(__dirname, '../../packages');
 const TYPES_PACKAGE = 'ag-charts-types';
 
-function guidePackages(guidesDir = GUIDES_DIR) {
-    return fs
-        .readdirSync(guidesDir)
-        .filter((file) => file.endsWith('.md'))
-        .map((file) => file.slice(0, -'.md'.length));
+/**
+ * Each package's guide source, by package name: `static/AGENTS.md` beside the package.json that is packed. Angular
+ * packs its library project, so its static/ folder sits under `projects/<name>/`.
+ */
+function findGuides(packagesDir = PACKAGES_DIR) {
+    const guides = {};
+    for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const root = path.join(packagesDir, entry.name);
+        const projects = path.join(root, 'projects');
+        const candidates = [root];
+        if (fs.existsSync(projects)) {
+            candidates.push(...fs.readdirSync(projects).map((name) => path.join(projects, name)));
+        }
+        for (const dir of candidates) {
+            const guide = path.join(dir, 'static/AGENTS.md');
+            if (!fs.existsSync(guide)) continue;
+            const { name } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+            guides[name] = guide;
+        }
+    }
+    return guides;
 }
 
 function packageDir(contentsDir, pkg) {
@@ -176,10 +194,10 @@ function checkPlannedNotes(srcDir, notes, exports) {
     return errors;
 }
 
-async function check(contentsDir, { guidesDir = GUIDES_DIR, seriesModules } = {}) {
+async function check(contentsDir, { guides = findGuides(), seriesModules } = {}) {
     const errors = [];
     const exports = exportedNames(contentsDir);
-    for (const pkg of guidePackages(guidesDir)) {
+    for (const [pkg, guide] of Object.entries(guides)) {
         const dir = packageDir(contentsDir, pkg);
         if (!fs.existsSync(dir)) {
             errors.push(`${pkg}: not extracted under ${contentsDir}`);
@@ -192,8 +210,8 @@ async function check(contentsDir, { guidesDir = GUIDES_DIR, seriesModules } = {}
             continue;
         }
         const text = fs.readFileSync(agents, 'utf8');
-        if (text !== fs.readFileSync(path.join(guidesDir, `${pkg}.md`), 'utf8')) {
-            errors.push(`${pkg}: AGENTS.md differs from tools/package/agent-docs/${pkg}.md`);
+        if (text !== fs.readFileSync(guide, 'utf8')) {
+            errors.push(`${pkg}: AGENTS.md differs from ${path.relative(process.cwd(), guide)}`);
         }
         if (!fs.existsSync(claude) || !/^@AGENTS\.md$/m.test(fs.readFileSync(claude, 'utf8'))) {
             errors.push(`${pkg}: CLAUDE.md missing or does not import @AGENTS.md`);
@@ -204,7 +222,7 @@ async function check(contentsDir, { guidesDir = GUIDES_DIR, seriesModules } = {}
     return errors;
 }
 
-module.exports = { check, checkGuide, checkNotes, exportedNames };
+module.exports = { check, checkGuide, checkNotes, exportedNames, findGuides };
 
 if (require.main === module) {
     if (process.argv.length !== 3) {

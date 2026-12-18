@@ -38,6 +38,8 @@
       "inputs": [
         "default",
         "{workspaceRoot}/dist/packages/contents/**/*",
+        "{workspaceRoot}/packages/*/static/**/*",
+        "{workspaceRoot}/packages/*/projects/*/static/**/*",
         "{workspaceRoot}/libraries/ag-charts-eslint-rules/rules/module-mappings.generated.mjs"
       ],
       "options": {

@@ -78,8 +78,8 @@
       "inputs": [
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
-        "{workspaceRoot}/tools/package/agent-docs/ag-charts-community.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh",
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh",
         "{workspaceRoot}/tools/package/agent-notes.js"
       ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
@@ -89,7 +89,7 @@
         "commands": [
           "mkdir -p ../../dist/packages",
           "node ../../tools/package/agent-notes.js .",
-          "../../tools/package/with-agent-docs.sh ag-charts-community yarn pack -o ../../dist/packages/ag-charts-community.tgz"
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/packages/ag-charts-community.tgz"
         ]
       }
     },

@@ -31,8 +31,8 @@
       "inputs": [
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
-        "{workspaceRoot}/tools/package/agent-docs/ag-charts-vue3.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh"
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh"
       ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
@@ -40,7 +40,7 @@
         "parallel": false,
         "commands": [
           "mkdir -p ../../dist/packages",
-          "../../tools/package/with-agent-docs.sh ag-charts-vue3 yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/packages/ag-charts-vue3.tgz"
         ]
       }
     },

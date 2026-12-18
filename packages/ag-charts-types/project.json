@@ -67,8 +67,8 @@
       "inputs": [
         "allTransitiveOutputs",
         "{projectRoot}/.npmignore",
-        "{workspaceRoot}/tools/package/agent-docs/ag-charts-types.md",
-        "{workspaceRoot}/tools/package/with-agent-docs.sh",
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh",
         "{workspaceRoot}/tools/package/agent-notes.js",
         "{workspaceRoot}/libraries/ag-charts-eslint-rules/rules/module-mappings.generated.mjs"
       ],
@@ -79,7 +79,7 @@
         "commands": [
           "mkdir -p ../../dist/packages",
           "node ../../tools/package/agent-notes.js .",
-          "../../tools/package/with-agent-docs.sh ag-charts-types yarn pack -o ../../dist/{projectRoot}.tgz"
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/{projectRoot}.tgz"
         ]
       }
     },
