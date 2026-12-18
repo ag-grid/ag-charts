@@ -9,6 +9,7 @@ import {
     clearInjectedHeadStyles,
     getManagerElement,
     getManagerSizeMonitor,
+    getRootElement,
     hasDeferredProxy,
     stubScrollableOverflow,
     zeroPaddingComputedStyle,
@@ -57,8 +58,8 @@ describe('domAccessors', () => {
         const dm = createManager();
         dm.containerSize = { width: 10.9, height: 20.9, pixelRatio: 1 };
         applyContainerSize(dm);
-        expect(dm.getParent('canvas-center').style.width).toBe('10px');
-        expect(dm.getParent('canvas-center').style.height).toBe('20px');
+        expect(getRootElement(dm, 'canvas-center').style.width).toBe('10px');
+        expect(getRootElement(dm, 'canvas-center').style.height).toBe('20px');
     });
 
     it('clearInjectedHeadStyles lets the manager inject its head styles again', () => {

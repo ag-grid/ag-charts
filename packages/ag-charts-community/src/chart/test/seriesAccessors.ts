@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 
-import { Group, type Node } from 'ag-charts-core';
+import { BBox, type CanvasPoint, Group, type Node, Transformable } from 'ag-charts-core';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { SeriesNodeDataContext, UnknownSeries } from '../series/series';
@@ -12,6 +12,30 @@ export function getSeriesAt(chartOrProxy: ChartOrProxy<any>, index = 0): Unknown
     const series = deproxy(chartOrProxy).series[index];
     expect(series, `series ${index}`).toBeDefined();
     return series;
+}
+
+/** Every series the chart holds, in order, hidden ones included. */
+export function getAllSeries(chartOrProxy: ChartOrProxy<any>): UnknownSeries[] {
+    return deproxy(chartOrProxy).series;
+}
+
+/** The scene groups the series at `index` paints into, its background group (an area's fill) among them. */
+export function getSeriesRenderGroups(chartOrProxy: ChartOrProxy<any>, index = 0): Group[] {
+    return getSeriesAt(chartOrProxy, index).getRenderGroups();
+}
+
+/** Whether the series at `index` exposes node data: map and hierarchy series do not. */
+export function hasSeriesNodeData(chartOrProxy: ChartOrProxy<any>, index = 0): boolean {
+    return typeof (getSeriesAt(chartOrProxy, index) as { getNodeData?: unknown }).getNodeData === 'function';
+}
+
+/** Where a node datum's midpoint of the series at `index` lands on the canvas. */
+export function getSeriesMidPointCanvas(
+    chartOrProxy: ChartOrProxy<any>,
+    index: number,
+    datum: { midPoint?: { x: number; y: number } }
+): CanvasPoint {
+    return getSeriesAt(chartOrProxy, index).toCanvasFromMidPoint(datum);
 }
 
 /**
@@ -153,6 +177,33 @@ export async function countContentLayerRepaintsDuring(
 /** The datum the chart currently highlights, if any. */
 export function getActiveHighlight(chartOrProxy: ChartOrProxy<any>): HighlightNodeDatum | undefined {
     return deproxy(chartOrProxy).ctx.highlightManager.getActiveHighlight();
+}
+
+/**
+ * Where a pointer would hover or click the datum the keyboard focuses: its mid point, or, for a series whose datums
+ * have none, the centre of the box the series gives its focus indicator. In canvas coordinates.
+ */
+export function getFocusedDatumCanvasPoint(chartOrProxy: ChartOrProxy<any>): [number, number] {
+    const chart = deproxy(chartOrProxy);
+    const datum = chart.ctx.highlightManager.getActiveHighlight();
+    const series = chart.series.find(({ id }) => id === datum?.series.id);
+    expect(datum, 'focused datum').toBeDefined();
+    expect(series, 'focused series').toBeDefined();
+    const midPoint = datum!.midPoint ?? datum!.series.datumMidPoint?.(datum!);
+    if (midPoint != null) {
+        const { canvasX, canvasY } = Transformable.toCanvasPoint(series!.contentGroup, midPoint.x, midPoint.y);
+        return [canvasX, canvasY];
+    }
+    const { seriesIndex, datumIndex } = getSeriesAreaFocus(chart);
+    const bounds = series!.pickFocus({
+        datumIndex,
+        datumIndexDelta: 0,
+        otherIndex: seriesIndex,
+        otherIndexDelta: 0,
+    })?.bounds;
+    expect(bounds, 'focus indicator box').toBeInstanceOf(BBox);
+    const { x, y, width, height } = bounds as BBox;
+    return [x + width / 2, y + height / 2];
 }
 
 /** The scene selections of a series that tests read the drawn nodes through. */

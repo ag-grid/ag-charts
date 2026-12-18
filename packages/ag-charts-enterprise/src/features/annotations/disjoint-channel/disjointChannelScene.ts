@@ -1,6 +1,7 @@
 import { type Bounds4, type Point, Vec2, Vec4 } from 'ag-charts-core';
 
 import type { AnnotationContext } from '../annotationTypes';
+import { getChannelHeight } from '../datum/channelDatum';
 import { AnnotationScene } from '../scenes/annotationScene';
 import { ChannelScene } from '../scenes/channelScene';
 import { CollidableText } from '../scenes/collidableTextScene';
@@ -105,8 +106,8 @@ export class DisjointChannelScene extends ChannelScene<DisjointChannelDatum> {
         datum.start.y = points.topLeft.y;
         datum.end.x = points.topRight.x;
         datum.end.y = points.topRight.y;
-        datum.startHeight = points.topLeft.y - points.bottomLeft.y;
-        datum.endHeight = points.topRight.y - points.bottomRight.y;
+        datum.startHeight = getChannelHeight(points.topLeft.y, points.bottomLeft.y) ?? datum.startHeight;
+        datum.endHeight = getChannelHeight(points.topRight.y, points.bottomRight.y) ?? datum.endHeight;
     }
 
     protected override getTranslatePointsVectors(start: Point, end: Point) {

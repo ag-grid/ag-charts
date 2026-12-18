@@ -28,7 +28,7 @@ import {
     resolveCoordinate,
     snapToBar,
 } from './coordinates';
-import { getGrouping } from './scale';
+import { getGrouping, isSeriesAreaPosition } from './scale';
 
 const numberScale = (domain: number[]) => {
     const scale = new LinearScale();
@@ -126,6 +126,32 @@ describe('annotation coordinates', () => {
             expect(fields[3].toProps(9)).toEqual({ end: { y: 9 } });
         });
 
+        it('lists the percentage and pixels of an axis given as a position, adds a missing part on edit and bounds the percentage', () => {
+            const datum = {
+                ...lineDatum.create(),
+                start: { x: { ratio: 0.25, offset: 10 }, y: 2 },
+                end: { x: 3, y: { offset: 4 } },
+            };
+
+            const fields = getCoordinateFields(datum, context);
+
+            expect(fields.map((f) => [f.row, f.axis, f.kind, f.value])).toEqual([
+                ['start', 'x', 'ratio', '25'],
+                ['start', 'x', 'offset', '10'],
+                ['start', 'y', 'number', '2'],
+                ['end', 'x', 'number', '3'],
+                ['end', 'y', 'ratio', '0'],
+                ['end', 'y', 'offset', '4'],
+            ]);
+            expect(fields[4].toProps(50)).toEqual({ end: { y: { ratio: 0.5, offset: 4 } } });
+
+            expect(resolveCoordinate(fields[0], 0, context)).toBe(0);
+            expect(resolveCoordinate(fields[0], 100, context)).toBe(100);
+            expect(resolveCoordinate(fields[0], 100.01, context)).toBeUndefined();
+            expect(resolveCoordinate(fields[0], -1, context)).toBeUndefined();
+            expect(resolveCoordinate(fields[1], -500, context)).toBe(-500);
+        });
+
         it('adds the retracement end of a trend based fibonacci as a third point', () => {
             const datum = {
                 ...fibonacciRetracementTrendBasedDatum.create(),
@@ -143,18 +169,18 @@ describe('annotation coordinates', () => {
             expect(fields[5].toProps(9)).toEqual({ endRetracement: { y: 9 } });
         });
 
-        it('omits the fields of an axis that is not editable', () => {
-            const datum = { ...lineDatum.create(), start: { x: 'a', y: 2 }, end: { x: 'b', y: 4 } };
+        it('omits the values of an axis that is not editable, but keeps its positions', () => {
+            const datum = { ...lineDatum.create(), start: { x: 'a', y: 2 }, end: { x: { ratio: 0.5 }, y: 4 } };
+            const vertical = { ...verticalLineDatum.create(), value: { ratio: 0.5 } };
+            const bandContext = createAxesContext(Object.create(BandScale.prototype), numberScale([0, 50]));
 
-            const fields = getCoordinateFields(
-                datum,
-                createAxesContext(Object.create(BandScale.prototype), numberScale([0, 50]))
-            );
-
-            expect(fields.map((f) => [f.row, f.axis])).toEqual([
-                ['start', 'y'],
-                ['end', 'y'],
+            expect(getCoordinateFields(datum, bandContext).map((f) => [f.row, f.axis, f.kind])).toEqual([
+                ['start', 'y', 'number'],
+                ['end', 'x', 'ratio'],
+                ['end', 'x', 'offset'],
+                ['end', 'y', 'number'],
             ]);
+            expect(getCoordinateFields(vertical, bandContext).map((f) => f.kind)).toEqual(['ratio', 'offset']);
         });
 
         it('types a time axis as time, stepping by the second or by the millisecond when the value has them', () => {
@@ -323,16 +349,19 @@ describe('annotation coordinates', () => {
                 end: { x: { value: 'Plums', groupPercentage: row.groups[1] }, y: 4 },
             };
             const fields = getCoordinateFields(datum, context);
-            const offsets = fields.filter((f) => f.kind === 'offset');
-            const groupAt = (offset: number) => getGrouping(offsets[0].toProps(offset)?.start?.x).groupPercentage;
+            const offsets = fields.filter((f) => f.kind === 'band-offset');
+            const groupAt = (offset: number) => {
+                const x = offsets[0].toProps(offset)?.start?.x;
+                return isSeriesAreaPosition(x) ? undefined : getGrouping(x).groupPercentage;
+            };
 
             expect(fields.map((f) => [f.row, f.axis, f.kind])).toEqual([
                 ['start', 'x', 'category'],
                 ['start', 'y', 'number'],
-                ['start', 'x', 'offset'],
+                ['start', 'x', 'band-offset'],
                 ['end', 'x', 'category'],
                 ['end', 'y', 'number'],
-                ['end', 'x', 'offset'],
+                ['end', 'x', 'band-offset'],
             ]);
             expect(offsets.map((f) => f.value)).toEqual(row.shown);
             expect(groupAt(-50)).toBeCloseTo(row.reach[0], 10);
@@ -348,11 +377,11 @@ describe('annotation coordinates', () => {
         it('is left out on number axes and where points snap to the band centre', () => {
             const datum = { ...lineDatum.create(), start: { x: 'Pears', y: 2 }, end: { x: 'Apples', y: 4 } };
             const numbers = createAxesContext(numberScale([0, 100]), numberScale([0, 50]));
-            expect(getCoordinateFields(datum, numbers).some((f) => f.kind === 'offset')).toBe(false);
+            expect(getCoordinateFields(datum, numbers).some((f) => f.kind === 'band-offset')).toBe(false);
 
             const base = createAxesContext(categories(0), numberScale([0, 50]));
             const snapping = { ...base, xAxis: { ...base.xAxis, snapToGroup: true } };
-            expect(getCoordinateFields(datum, snapping).some((f) => f.kind === 'offset')).toBe(false);
+            expect(getCoordinateFields(datum, snapping).some((f) => f.kind === 'band-offset')).toBe(false);
         });
     });
 

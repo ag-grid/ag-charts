@@ -28,13 +28,15 @@ done
 cd "${tmp_dir}"
 npm init -y >/dev/null 2>&1
 echo ">>> installing tarballs and dependencies..."
+# webpack is pinned: 5.114.0 drops the hoisted `let` for block-level function declarations
+# (e.g. `invokeChangeCallback2` in changeDetectable), so bundles throw a ReferenceError at load.
 npm install --no-audit --no-fund \
     ./ag-charts-types.tgz \
     ./ag-charts-locale.tgz \
     ./ag-charts-core.tgz \
     ./ag-charts-community.tgz \
     ./ag-charts-enterprise.tgz \
-    esbuild 'vite@^7' webpack skia-canvas jsdom pixelmatch pngjs 2>&1
+    esbuild 'vite@^7' webpack@5.113.0 skia-canvas jsdom pixelmatch pngjs 2>&1
 
 echo ">>> running bundle render tests..."
 exitCode=0

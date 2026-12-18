@@ -21,6 +21,8 @@ import {
     magnitudePair,
 } from '../../test/bigintExamples';
 import { getAxisGridLineVisibility, withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockScatterStyler, newFreezableMock } from '../../test/freezableMock';
 import { testLegendItemName } from '../../test/legendItemName';
@@ -1356,3 +1358,5 @@ describe('ScatterSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.scatter, AgCharts);

@@ -4,6 +4,7 @@ import {
     type AgBoxPlotSeriesStyle,
     type AgBoxPlotSeriesStylerParams,
     type AgBoxPlotWhiskerOptions,
+    type AgDrawingMode,
     type AgItemShadowStyle,
     _ModuleSupport,
 } from 'ag-charts-community';
@@ -911,9 +912,11 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<BoxPlotNodeDatum, BoxPlotNode>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData, options } = this;
         if (!contextNodeData) {
@@ -953,6 +956,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             boxPlotNode.cornerRadius = style.cornerRadius;
 
             boxPlotNode.crisp = true;
+            boxPlotNode.drawingMode = drawingMode;
             boxPlotNode.fillShadow = this.resolveItemShadow(
                 shadow,
                 isHighlight,

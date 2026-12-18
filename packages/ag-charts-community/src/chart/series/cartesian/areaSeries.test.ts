@@ -31,6 +31,8 @@ import {
     scaleToBigIntFinite,
 } from '../../test/bigintExamples';
 import { withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import { CUSTOM_SVG_PATHS, INVALID_CUSTOM_SVG_PATHS } from '../../test/customSvgPaths';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
@@ -3988,3 +3990,5 @@ describe('AreaSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.area, AgCharts);

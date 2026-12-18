@@ -26,6 +26,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
@@ -52,6 +53,7 @@ import {
 } from 'ag-charts-community-test';
 import { type Shape, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart } from '../../test/enterpriseSeriesAccessors';
 import {
     createEnterpriseChart,
@@ -2031,3 +2033,5 @@ describe('RangeAreaSeries', () => {
         expect(marker.fill).toEqual(enabled ? expect.stringMatching(/^#[0-9a-f]{6}$/) : fill);
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['range-area'], AgCharts);

@@ -1,16 +1,19 @@
 import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 import { afterEach, describe, it } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type { AgChartInstance, AgChartOptions } from 'ag-charts-community';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
+    describeSeriesConformance,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { createEnterpriseChart } from '../../test/utils';
 import ukTopology from '../map-test/ukTopology.json';
 
@@ -104,3 +107,5 @@ describe('MapShapeBackgroundSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-shape-background'], AgCharts);

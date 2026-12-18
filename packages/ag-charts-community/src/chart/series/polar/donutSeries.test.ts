@@ -20,6 +20,8 @@ import {
     getVisibleLabelTextNodes,
     withUndocumentedOptions,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockDonutCalloutLineItemStyler, newFreezableMock } from '../../test/freezableMock';
 import { getLegendItemNodes, getSeriesSelectionNodes } from '../../test/seriesAccessors';
@@ -2954,3 +2956,5 @@ describe('DonutSeries', () => {
         vi.restoreAllMocks();
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.donut, AgCharts);

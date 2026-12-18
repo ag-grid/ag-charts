@@ -1,6 +1,6 @@
 import { setAttribute } from '../dom/attributeUtil';
+import { createElement } from '../dom/domElements';
 import { focusCursorAtEnd } from '../dom/domUtil';
-import { type WithOwnerDocument, splitOwnerDocument } from './ownerDocument';
 import { Widget } from './widget';
 
 export type ContentEditableTextStyle = Pick<
@@ -13,13 +13,9 @@ export type ContentEditableTextStyle = Pick<
  * It opts out of `data-preventdefault`, so the arrow keys still move the caret.
  */
 export class ContentEditableWidget extends Widget<HTMLDivElement> {
-    /**
-     * @param ownerDocument - Optional: the document to create the element in (see `WithOwnerDocument`).
-     * @param classNames - Class names to add.
-     */
-    constructor(...args: WithOwnerDocument<string[]>) {
-        const [ownerDocument, classNames] = splitOwnerDocument(args);
-        super(ownerDocument.createElement('div'));
+    /** @param classNames - Class names to add. */
+    constructor(...classNames: string[]) {
+        super(createElement('div'));
         if (classNames.length > 0) this.addClass(...classNames);
         setAttribute(this.elem, 'contenteditable', 'plaintext-only');
         this.setTabIndex(0);

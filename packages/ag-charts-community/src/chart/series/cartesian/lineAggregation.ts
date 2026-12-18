@@ -135,8 +135,10 @@ function filterIndicesFromPrevious(
     reuseArray?: Uint32Array
 ): Uint32Array {
     // First pass: count valid indices from previous level
+    // OPTIMIZATION: indexed loops, as `for...of` over a TypedArray allocates an iterator result per element until optimised.
     let count = 0;
-    for (const datumIndex of prevIndices) {
+    for (let i = 0; i < prevIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
+        const datumIndex = prevIndices[i];
         if (isIndexInAggregation(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf, xValuesLength)) {
             count++;
         }
@@ -147,7 +149,8 @@ function filterIndicesFromPrevious(
 
     // Second pass: populate indices
     let idx = 0;
-    for (const datumIndex of prevIndices) {
+    for (let i = 0; i < prevIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
+        const datumIndex = prevIndices[i];
         if (isIndexInAggregation(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf, xValuesLength)) {
             indices[idx++] = datumIndex;
         }
