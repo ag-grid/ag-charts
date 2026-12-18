@@ -1,5 +1,4 @@
 import {
-    AxisWidget,
     type BaseAttributeTypeMap,
     type BaseStyleTypeMap,
     BoundedTextWidget,
@@ -76,10 +75,6 @@ type ProxyMeta = {
         params: ParentProperties<GroupWidget> & ElemParams<'region'> & { readonly role?: BaseAttributeTypeMap['role'] };
         result: NativeWidget<HTMLDivElement>;
     };
-    axis: {
-        params: ParentProperties<GroupWidget> & ElemParams<'axis'>;
-        result: AxisWidget;
-    };
 
     // Containers
     toolbar: {
@@ -98,7 +93,7 @@ type ProxyMeta = {
 
 const SERIES_AREA_BOUNDS_QUERY = '.ag-charts-series-area-bounds';
 
-type ProxyElementType = 'button' | 'slider' | 'text' | 'listswitch' | 'region' | 'axis';
+type ProxyElementType = 'button' | 'slider' | 'text' | 'listswitch' | 'region';
 type ProxyContainerType = 'toolbar' | 'group' | 'list';
 
 function checkType<T extends keyof ProxyMeta>(type: T, meta: ProxyMeta[keyof ProxyMeta]): meta is ProxyMeta[T] {
@@ -119,8 +114,6 @@ function allocateResult<T extends keyof ProxyMeta>(type: T): ProxyMeta[T]['resul
     } else if ('region' === type) {
         // TODO: Phase 3 "Common Widget Ancestor" - a plain region has no Widget subclass of its own yet.
         return new NativeWidget<HTMLDivElement>(createElement('div'));
-    } else if ('axis' === type) {
-        return new AxisWidget();
     } else if ('text' === type) {
         return new BoundedTextWidget();
     } else if ('listswitch' === type) {
@@ -240,13 +233,6 @@ export class ProxyInteractionService {
             const { params, result } = meta;
             this.initInteract(params, result);
             result.setAriaRole(params.role ?? 'region');
-            this.setParent(meta.params, meta.result);
-        }
-
-        if (checkType('axis', meta)) {
-            const { params, result } = meta;
-            this.initInteract(params, result);
-            result.setAriaRole('presentation');
             this.setParent(meta.params, meta.result);
         }
 

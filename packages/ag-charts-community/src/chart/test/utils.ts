@@ -65,6 +65,7 @@ import type {
 } from 'ag-charts-types';
 
 import { AgCharts } from '../../api/agCharts';
+import { getRootElement } from '../../dom/test/domAccessors';
 import { type AnimationPhase, type IAnimation, PHASE_METADATA, PHASE_ORDER } from '../../motion/animation';
 import { extractImageData, type setupMockCanvas } from '../../util/test/mockCanvas';
 import type { Chart } from '../chart';
@@ -725,7 +726,7 @@ export function topLabelAnchorGap(series: PlacedLabelGeometry): number {
  * chart's own tooltip root: test charts share `document.body` as their container.
  */
 export function getTooltipElement(chart: Chart): Element | null {
-    return chart.ctx.domManager.getParent('tooltip-container').querySelector('.ag-charts-tooltip');
+    return getRootElement(chart.ctx.domManager, 'tooltip-container').querySelector('.ag-charts-tooltip');
 }
 
 /**
@@ -1460,7 +1461,7 @@ export function contextMenuElementAction(element: Element): (chart: ChartOrProxy
 
 // The chart's own keyboard elements: a chart left undestroyed by an earlier test is also in the document.
 function keyboardRoot(chart: ChartOrProxy): HTMLElement {
-    return deproxy(chart).ctx.domManager.getParent('canvas-proxy');
+    return getCanvasProxyElement(chart);
 }
 
 // Tab lands on the swap-chain's active announcer, which initialises the series focus.
@@ -1489,9 +1490,13 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
+function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
+    return deproxy(chart).getModuleContext().widgets.chartWidget.getElement();
+}
+
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
-    return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
+    return getCanvasProxyElement(chart).getAttribute('aria-label');
 }
 
 /**
@@ -1500,7 +1505,7 @@ export function getChartAriaLabel(chart: ChartOrProxy) {
  * earlier test can hold the same id.
  */
 export function getChartAriaDescription(chart: ChartOrProxy) {
-    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const canvasProxy = getCanvasProxyElement(chart);
     const describedBy = canvasProxy.getAttribute('aria-describedby');
     if (describedBy == null) return undefined;
     return describedBy
