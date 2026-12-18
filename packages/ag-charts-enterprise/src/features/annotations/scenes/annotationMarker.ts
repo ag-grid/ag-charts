@@ -154,6 +154,7 @@ export class AnnotationMarker extends Group {
         label.fontFamily = datum.label.fontFamily;
         label.fontWeight = datum.label.fontWeight;
         label.fontStyle = datum.label.fontStyle;
+        label.lineHeight = datum.label.lineHeight;
 
         this.fill = isString(datum.fill) ? datum.fill : undefined;
         this.updateShadow();
