@@ -25,6 +25,10 @@ interface IWidget<TElement extends HTMLElement> {
 
 export type BeforeWidget<T extends IWidget<HTMLElement>> = T & { domIndex: number };
 
+function removeInlineStyle(style: CSSStyleDeclaration, property: string) {
+    if (style.getPropertyValue(property) !== '') style.removeProperty(property);
+}
+
 enum WidgetLifetime {
     LIVE,
     DESTROYING,
@@ -33,10 +37,9 @@ enum WidgetLifetime {
 
 abstract class WidgetBounds<TElement extends HTMLElement> {
     protected elemContainer?: HTMLDivElement;
-    // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes.
+    // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes. Every
+    // other writer of these styles must call `invalidateBounds()`.
     private lastBounds?: Partial<BoxBounds>;
-    // OPTIMIZATION: likewise for the rotation, which `setRotation()` writes. `undefined` until it first writes.
-    protected lastRotation?: { angle: number | undefined; originX: number; originY: number };
 
     constructor(protected readonly elem: TElement) {}
 
@@ -75,7 +78,6 @@ abstract class WidgetBounds<TElement extends HTMLElement> {
         setElementBBox(elemContainer, currentBounds);
         setElementStyles(widget.elem, { width: '100%', height: '100%' });
         widget.invalidateBounds();
-        widget.lastRotation = undefined;
         widget.elem.remove();
         widget.elemContainer = elemContainer;
         widget.elemContainer.replaceChildren(widget.elem);
@@ -99,10 +101,42 @@ export abstract class Widget<
     protected htmlListener?: WidgetListenerHTML;
     protected internalListener?: WidgetListenerInternal;
     private canvasOrigin?: CanvasOrigin;
+    // How the browser serialised a written style value that does not read back as written (e.g. a number with reduced
+    // precision), keyed by property. It maps a value to its serialisation, so it stays right whoever writes the style.
+    private serialisedStyles?: Map<string, { value: string; serialised: string }>;
+    // Likewise for `setRotation()`, keyed by its numbers so that an unchanged rotation formats no strings.
+    private serialisedRotation?: {
+        angle: number;
+        originX: number;
+        originY: number;
+        transform: string;
+        transformOrigin: string;
+    };
     private lifetime = WidgetLifetime.LIVE;
     public destroyListener?: () => void; // Temporary fix for RTI-2977
 
     protected abstract destructor(): void;
+
+    /** Writes the inline style `property`, or removes it when `value` is `undefined`, unless it already has that value. */
+    protected setStyleIfChanged(property: string, value: string | undefined) {
+        const { style } = this.elem;
+        if (value == null) {
+            removeInlineStyle(style, property);
+            return;
+        }
+        // Comparing with the element, not a copy of the last write, keeps this right whoever wrote last; reading the
+        // inline style does not force a layout.
+        const current = style.getPropertyValue(property);
+        if (current === value) return;
+        const known = this.serialisedStyles?.get(property);
+        if (known?.value === value && known.serialised === current) return;
+        style.setProperty(property, value);
+        const serialised = style.getPropertyValue(property);
+        if (serialised !== value) {
+            this.serialisedStyles ??= new Map();
+            this.serialisedStyles.set(property, { value, serialised });
+        }
+    }
 
     protected setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
         name: A,
@@ -186,7 +220,7 @@ export abstract class Widget<
     }
 
     setHidden(hidden: boolean): void {
-        setElementStyle(this.elem, 'display', hidden ? 'none' : undefined);
+        this.setStyleIfChanged('display', hidden ? 'none' : undefined);
     }
 
     isHidden(): boolean {
@@ -195,7 +229,7 @@ export abstract class Widget<
     }
 
     setCursor(cursor: BaseStyleTypeMap['cursor'] | undefined) {
-        setElementStyle(this.elem, 'cursor', cursor);
+        this.setStyleIfChanged('cursor', cursor);
     }
 
     setTextContent(textContent = '') {
@@ -218,11 +252,7 @@ export abstract class Widget<
 
     /** Sets the inline `opacity`, from 0 (transparent) to 1 (opaque), or removes it when `undefined`. */
     setOpacity(opacity: number | undefined) {
-        if (opacity == null) {
-            this.elem.style.removeProperty('opacity');
-        } else {
-            this.elem.style.setProperty('opacity', String(opacity));
-        }
+        this.setStyleIfChanged('opacity', opacity == null ? undefined : String(opacity));
     }
 
     setAriaRole(role: BaseAttributeTypeMap['role'] | undefined) {
@@ -292,6 +322,7 @@ export abstract class Widget<
      * @param name - The camelCase `dataset` key, e.g. `popoverId` for `data-popover-id`.
      */
     setData(name: string, value: string | undefined) {
+        if (this.elem.dataset[name] === value) return;
         if (value === undefined) {
             delete this.elem.dataset[name];
         } else {
@@ -301,8 +332,12 @@ export abstract class Widget<
 
     /** Positions the element with a CSS `translate()` transform, in CSS pixels, replacing any existing transform. */
     setTranslate(x: number, y: number) {
-        this.elem.style.transform = `translate(${x}px, ${y}px)`;
-        this.lastRotation = undefined;
+        this.setStyleIfChanged('transform', `translate(${x}px, ${y}px)`);
+    }
+
+    /** Sets the inline `transition-duration` in milliseconds, or removes it when `undefined`. */
+    setTransitionDuration(ms: number | undefined) {
+        this.setStyleIfChanged('transition-duration', ms == null ? undefined : `${ms}ms`);
     }
 
     /**
@@ -310,29 +345,36 @@ export abstract class Widget<
      * corner, or removes the rotation when `angle` is `undefined`. Replaces any transform from `setTranslate()`.
      */
     setRotation(angle: number | undefined, originX = 0, originY = 0) {
-        const { lastRotation } = this;
+        const { style } = this.elemContainer ?? this.elem;
+        if (angle == null) {
+            removeInlineStyle(style, 'transform');
+            removeInlineStyle(style, 'transform-origin');
+            return;
+        }
+        const known = this.serialisedRotation;
         if (
-            lastRotation != null &&
-            lastRotation.angle === angle &&
-            (angle == null || (lastRotation.originX === originX && lastRotation.originY === originY))
+            known?.angle === angle &&
+            known.originX === originX &&
+            known.originY === originY &&
+            style.transform === known.transform &&
+            style.transformOrigin === known.transformOrigin
         ) {
             return;
         }
-        this.lastRotation = { angle, originX, originY };
-
-        const { style } = this.elemContainer ?? this.elem;
-        if (angle == null) {
-            style.removeProperty('transform');
-            style.removeProperty('transform-origin');
-        } else {
-            style.transform = `rotate(${angle}rad)`;
-            style.transformOrigin = `${originX}px ${originY}px`;
-        }
+        style.setProperty('transform', `rotate(${angle}rad)`);
+        style.setProperty('transform-origin', `${originX}px ${originY}px`);
+        this.serialisedRotation = {
+            angle,
+            originX,
+            originY,
+            transform: style.transform,
+            transformOrigin: style.transformOrigin,
+        };
     }
 
     /** Sets the CSS `border-radius` in CSS pixels, or removes it when `undefined`. */
     setBorderRadius(radius: number | undefined) {
-        this.elem.style.borderRadius = radius == null ? '' : `${radius}px`;
+        this.setStyleIfChanged('border-radius', radius == null ? undefined : `${radius}px`);
     }
 
     /**
@@ -340,21 +382,16 @@ export abstract class Widget<
      * Inline `right`/`bottom` are set to `unset` so they cannot pull against the new position.
      */
     setCssOffset(position: Partial<Point>) {
-        const { style } = this.elem;
         this.invalidateBounds();
-        style.setProperty('right', 'unset');
-        style.setProperty('bottom', 'unset');
-        if (position.x != null) style.setProperty('left', `${position.x}px`);
-        if (position.y != null) style.setProperty('top', `${position.y}px`);
+        this.setStyleIfChanged('right', 'unset');
+        this.setStyleIfChanged('bottom', 'unset');
+        if (position.x != null) this.setStyleIfChanged('left', `${position.x}px`);
+        if (position.y != null) this.setStyleIfChanged('top', `${position.y}px`);
     }
 
     /** Sets the inline `min-width` in CSS pixels, or removes it when `undefined`. */
     setMinWidth(minWidth: number | undefined) {
-        if (minWidth == null) {
-            this.elem.style.removeProperty('min-width');
-        } else {
-            this.elem.style.setProperty('min-width', `${minWidth}px`);
-        }
+        this.setStyleIfChanged('min-width', minWidth == null ? undefined : `${minWidth}px`);
     }
 
     /** Sets the inline `width` in CSS pixels, or removes it when `undefined`. */
@@ -369,20 +406,12 @@ export abstract class Widget<
 
     /** Sets the inline `max-width` in CSS pixels, or removes it when `undefined`. */
     setMaxWidth(maxWidth: number | undefined) {
-        if (maxWidth == null) {
-            this.elem.style.removeProperty('max-width');
-        } else {
-            this.elem.style.setProperty('max-width', `${maxWidth}px`);
-        }
+        this.setStyleIfChanged('max-width', maxWidth == null ? undefined : `${maxWidth}px`);
     }
 
     /** Sets the inline `text-align`, or removes it when `undefined`. */
     setTextAlign(textAlign: TextAlign | undefined) {
-        if (textAlign == null) {
-            this.elem.style.removeProperty('text-align');
-        } else {
-            this.elem.style.setProperty('text-align', textAlign);
-        }
+        this.setStyleIfChanged('text-align', textAlign);
     }
 
     setInnerHTML(html: string) {
@@ -391,24 +420,22 @@ export abstract class Widget<
 
     /** Sets the CSS `position` property, or removes it when `undefined`. */
     setCSSPosition(position: BaseStyleTypeMap['position'] | undefined) {
-        setElementStyle(this.elem, 'position', position);
+        this.setStyleIfChanged('position', position);
     }
 
     setPointerEvents(pointerEvents: BaseStyleTypeMap['pointer-events'] | undefined) {
-        setElementStyle(this.elem, 'pointer-events', pointerEvents);
+        this.setStyleIfChanged('pointer-events', pointerEvents);
     }
 
     setTouchAction(touchAction: BaseStyleTypeMap['touch-action'] | undefined) {
         // Assign via camelCase — jsdom silently drops `style.setProperty('touch-action', …)`.
-        if (touchAction == null) {
-            this.elem.style.touchAction = '';
-        } else {
-            this.elem.style.touchAction = touchAction;
-        }
+        const { style } = this.elem;
+        const value = touchAction ?? '';
+        if (style.touchAction !== value) style.touchAction = value;
     }
 
     setCSSVariable(key: `--${string}`, value: string | null) {
-        this.elem.style.setProperty(key, value);
+        this.setStyleIfChanged(key, value ?? undefined);
     }
 
     isDisabled() {
@@ -592,13 +619,26 @@ export abstract class Widget<
     }
 
     addClass(...tokens: string[]) {
-        this.elem.classList.add(...tokens);
+        const { classList } = this.elem;
+        for (const token of tokens) {
+            if (!classList.contains(token)) {
+                classList.add(...tokens);
+                return;
+            }
+        }
     }
 
     removeClass(...tokens: string[]) {
-        this.elem.classList.remove(...tokens);
+        const { classList } = this.elem;
+        for (const token of tokens) {
+            if (classList.contains(token)) {
+                classList.remove(...tokens);
+                return;
+            }
+        }
     }
 
+    /** With `force`, this does nothing when the class is already in that state; without it, the class always flips. */
     toggleClass(token: string, force?: boolean) {
         this.elem.classList.toggle(token, force);
     }

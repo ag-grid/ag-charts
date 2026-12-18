@@ -154,6 +154,40 @@ describe('Widget', () => {
             expect(widget.getElement().hasAttribute(attribute)).toBe(false);
         });
 
+        it('setRotation rewrites the same rotation after a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setRotation(0.5);
+            style.transform = 'none';
+            widget.setRotation(0.5);
+            expect(style.transform).toBe('rotate(0.5rad)');
+        });
+
+        it('setTranslate rewrites the same translation after a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setTranslate(0, 54);
+            style.transform = 'none';
+            widget.setTranslate(0, 54);
+            expect(style.transform).toBe('translate(0px, 54px)');
+        });
+
+        it('setCssOffset rewrites the same offset after setBounds or a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setCssOffset({ x: 10, y: 20 });
+            widget.setBounds({ x: 4, y: 5 });
+            widget.setCssOffset({ x: 10, y: 20 });
+            expect([style.left, style.top]).toEqual(['10px', '20px']);
+
+            style.top = '99px'; // A write from outside Widget.
+            widget.setCssOffset({ x: 10, y: 20 });
+            expect([style.left, style.top]).toEqual(['10px', '20px']);
+        });
+
         it('setTextContent skips the write when the text has not changed', () => {
             const widget = makeWidget();
             widget.setTextContent('Series 1');
@@ -231,12 +265,11 @@ describe('Widget', () => {
         it('skips the style writes when the rotation has not changed', () => {
             const widget = makeWidget();
             widget.setRotation(0.5, 10, 2);
-            const style = widget.getElement().style;
-            const transform = vi.spyOn(style, 'transform', 'set');
+            const setProperty = vi.spyOn(widget.getElement().style, 'setProperty');
 
             widget.setRotation(0.5, 10, 2);
 
-            expect(transform).not.toHaveBeenCalled();
+            expect(setProperty).not.toHaveBeenCalled();
         });
 
         it('writes a rotation that has changed', () => {
