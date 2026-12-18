@@ -1,4 +1,5 @@
 import { Markdoc, type Schema, nodes } from '@astrojs/markdoc/config';
+import { replaceHrefVariables } from '@utils/markdoc/replaceHrefVariables';
 import { urlWithPrefix } from '@utils/urlWithPrefix';
 
 export const link: Schema = {
@@ -23,7 +24,7 @@ export const link: Schema = {
         // the path keep their destination. Mark the former so `FrameworkLinks` can retarget them.
         const followsFramework = config.variables.markFrameworkLinks && nodeAttributes.href?.startsWith('./');
 
-        const href = urlWithPrefix({ url: nodeAttributes.href, framework });
+        const href = urlWithPrefix({ url: replaceHrefVariables(nodeAttributes.href, framework), framework });
 
         const attributes = {
             ...nodeAttributes,
