@@ -22,6 +22,7 @@ import {
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
 import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
+import { INTERACTION_FRESH_CASES, INTERACTION_SHARED_CASES } from './interactionConformanceCases';
 import type {
     ConformanceExample,
     ConformanceLegendKind,
@@ -355,6 +356,7 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     CAPABILITIES_MATCH,
     BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
     C12_SIZE_SWEEP,
+    ...INTERACTION_SHARED_CASES,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
@@ -363,4 +365,5 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     LABELS_DRAW,
     C1_C2_EXAMPLE,
     ...UPDATE_EQUALS_FRESH_CASES,
+    ...INTERACTION_FRESH_CASES,
 ];

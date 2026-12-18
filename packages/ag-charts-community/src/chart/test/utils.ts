@@ -1070,6 +1070,23 @@ export function dispatchHoverEvents(
     dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
 }
 
+/** Leaves every element the last pointer move entered, as a pointer moving off the chart does. */
+export function dispatchPointerLeaveEvents(chartOrProxy: ChartOrProxy) {
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain?: MockEvent['bubbleChain'] };
+    const bubbleChain = testChart.testLastMouseMoveBubbleChain ?? [];
+    testChart.testLastMouseMoveBubbleChain = [];
+    if (bubbleChain.length === 0) return;
+    const leave: MockEvent = {
+        bubbleChain,
+        target: bubbleChain[0],
+        offsetX: -1,
+        offsetY: -1,
+        clientX: -1,
+        clientY: -1,
+    };
+    dispatchEventToChain(leave, mouseLeaveEvent(leave, -1, -1));
+}
+
 export function hoverAction(
     canvasX: number,
     canvasY: number,
@@ -1459,14 +1476,14 @@ export function contextMenuElementAction(element: Element): (chart: ChartOrProxy
     };
 }
 
-// The chart's own keyboard elements: a chart left undestroyed by an earlier test is also in the document.
-function keyboardRoot(chart: ChartOrProxy): HTMLElement {
-    return getCanvasProxyElement(chart);
+/** Whether the chart pans and zooms a viewport of its own (organization), where Home pans rather than focuses. */
+export function chartHasViewportSupport(chart: ChartOrProxy): boolean {
+    return deproxy(chart).hasViewportSupport();
 }
 
 // Tab lands on the swap-chain's active announcer, which initialises the series focus.
 export async function tabIntoChart(chart: ChartOrProxy) {
-    const announcer = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
+    const announcer = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
     expect(announcer).not.toBeNull();
     announcer!.focus();
     await waitForChartStability(chart);
@@ -1490,7 +1507,9 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
-function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
+/** The chart's own proxy elements (keyboard, legend buttons): a chart left undestroyed by an earlier test is also in
+ * the document, so queries start here rather than at `document`. */
+export function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
     return deproxy(chart).getModuleContext().widgets.chartWidget.getElement();
 }
 
@@ -1520,14 +1539,14 @@ export function getChartAriaDescription(chart: ChartOrProxy) {
 
 // The series-area widget handles keyboard navigation.
 export async function pressKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
 }
 
 export async function releaseKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
@@ -1561,14 +1580,29 @@ export async function createChart(options: AgChartOptions<any, any>): Promise<Ag
     return chart;
 }
 
-// The indicator is positioned relative to the series rect.
-function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
-    const indicator = document.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
-    expect(indicator).not.toBeNull();
+// The indicator is positioned relative to the series rect: a box for most datums, a path (`M`, `L`, `C` and `Z` with
+// x,y pairs) for shapes such as sectors, which is bounded by its points.
+export function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
     const seriesRect = new Caster(deproxy(chart))
         .accessProperty('seriesAreaManager')
         .accessProperty('seriesRect')
         .cast(BBox).value;
+    // Scoped to the chart, as a chart another test leaves behind keeps its own focus indicator in the page.
+    const root = getCanvasProxyElement(chart).closest('.ag-charts-wrapper');
+    expect(root, 'chart wrapper').not.toBeNull();
+    const pathData = root!.querySelector('.ag-charts-focus-indicator > svg > path')?.getAttribute('d');
+    if (pathData != null) {
+        // Coordinates are read as x,y pairs, which holds only for these commands.
+        expect(pathData.replaceAll(/[^A-Za-z]/g, ''), 'focus indicator path commands').toMatch(/^[MLCZ]*$/);
+        const values = pathData.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
+        const xs = values.filter((_, i) => i % 2 === 0);
+        const ys = values.filter((_, i) => i % 2 === 1);
+        expect(xs.length).toBeGreaterThan(0);
+        const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+        return new BBox(seriesRect.x + x0, seriesRect.y + y0, Math.max(...xs) - x0, Math.max(...ys) - y0);
+    }
+    const indicator = root!.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
+    expect(indicator).not.toBeNull();
     const { left, top, width, height } = indicator!.style;
     return new BBox(
         seriesRect.x + Number.parseFloat(left),
