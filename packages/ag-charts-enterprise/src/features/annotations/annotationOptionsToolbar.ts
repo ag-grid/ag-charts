@@ -1,12 +1,5 @@
 import { type AgAnnotationOptionsToolbar, _ModuleSupport } from 'ag-charts-community';
-import {
-    type BoxBounds,
-    CleanupRegistry,
-    Color,
-    type DynamicContext,
-    EventEmitter,
-    attachListener,
-} from 'ag-charts-core';
+import { type BoxBounds, CleanupRegistry, Color, type DynamicContext, EventEmitter } from 'ag-charts-core';
 import type {
     AgAnnotationOptionsToolbarButtonValue,
     AgAnnotationOptionsToolbarSwitchValue,
@@ -174,9 +167,8 @@ export class AnnotationOptionsToolbar {
             this.toolbar.addToolbarListener('button-pressed', this.onButtonPress.bind(this)),
             this.toolbar.addToolbarListener('toolbar-moved', this.onToolbarMoved.bind(this)),
             // Menus close on a window mousedown before the click lands, so capture what was open first.
-            // eslint-disable-next-line aglint/widget-boundary -- Widget listeners offer no 'pointerdown' event.
-            attachListener(this.toolbar.getElement(), 'pointerdown', (event: PointerEvent) => {
-                this.openOverlayAtPointerDown = event.button === 0 ? this.getOpenOverlay() : undefined;
+            this.toolbar.addListener('pointerdown', ({ sourceEvent }) => {
+                this.openOverlayAtPointerDown = sourceEvent.button === 0 ? this.getOpenOverlay() : undefined;
                 this.events.emit('pointer-down', null);
             }),
             this.toolbar.addListener('keydown', ({ sourceEvent }) => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createElement } from '../dom/domElements';
 import type { ElementID } from '../identity/idBranding';
+import { ButtonWidget } from './buttonWidget';
 import { CollapseMode } from './collapseMode';
 import { MenuItemWidget } from './menuItemWidget';
 import { MenuWidget } from './menuWidget';
@@ -456,6 +457,41 @@ describe('Widget', () => {
             host.destroy();
             expect(childListens()).toBe(false);
             expect(elsewhere.childElementCount).toBe(0);
+        });
+    });
+
+    describe('capture click listener', () => {
+        let owner: Widget | undefined;
+        afterEach(() => {
+            owner?.destroy();
+            owner = undefined;
+        });
+
+        it('runs on a click that a child stops from propagating, while a bubble listener does not', () => {
+            const parent = makeWidget();
+            const child = makeWidget();
+            owner = parent;
+            parent.addChild(child);
+            const heard: string[] = [];
+            parent.addListener('click', () => heard.push('capture'), { capture: true });
+            parent.addListener('click', () => heard.push('bubble'));
+            child.addListener('click', (event) => event.sourceEvent.stopPropagation());
+
+            child.getElement().click();
+
+            expect(heard).toEqual(['capture']);
+        });
+
+        it('hears a keyboard activation of a button once, as a keyboard click', () => {
+            const button = new ButtonWidget();
+            owner = button;
+            const devices: string[] = [];
+            button.addListener('click', (event) => devices.push(event.device), { capture: true });
+
+            // Core tests cannot import the community input actions, so the key is dispatched directly.
+            button.getElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+            expect(devices).toEqual(['keyboard']);
         });
     });
 

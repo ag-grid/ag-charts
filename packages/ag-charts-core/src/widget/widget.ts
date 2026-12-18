@@ -7,13 +7,23 @@ import { isNode } from '../dom/globalsProxy';
 import type { BoxBounds } from '../geometry/boxBounds';
 import type { ElementID } from '../identity/idBranding';
 import type { Point } from '../types/scene';
-import type { CanvasOrigin, WidgetEvent, WidgetEventMap, WidgetEventMap_Internal } from './widgetEvents';
+import type {
+    CanvasOrigin,
+    WidgetAddListenerOptions,
+    WidgetEvent,
+    WidgetEventMap,
+    WidgetEventMap_Internal,
+} from './widgetEvents';
 import { WidgetEventUtil } from './widgetEvents';
 import { WidgetListenerHTML } from './widgetListenerHTML';
 import { WidgetListenerInternal } from './widgetListenerInternal';
 
-type EventMap = WidgetEventMap;
-type EventType = keyof WidgetEventMap;
+type EvType = keyof WidgetEventMap;
+type EvListener<T extends EvType, C> = (ev: WidgetEventMap[T], current: C) => unknown;
+type EvListenerUnknown<C> = (ev: unknown, current: C) => unknown;
+type EvOpts<K extends EvType> = WidgetAddListenerOptions<K>;
+
+type SourceTarget = { readonly sourceEvent: { readonly target: EventTarget | null } };
 
 interface IWidget<TElement extends HTMLElement> {
     index: number;
@@ -442,7 +452,7 @@ export abstract class Widget<
         return getAttribute(this.elem, 'aria-disabled', false);
     }
 
-    containsTarget(event: Pick<WidgetEvent, 'sourceEvent'>) {
+    containsTarget(event: SourceTarget) {
         return isNode(event.sourceEvent.target) && this.elem.contains(event.sourceEvent.target);
     }
 
@@ -680,22 +690,22 @@ export abstract class Widget<
             .reduce<R | undefined>((prev, curr) => (!prev || curr.domIndex < prev.domIndex ? curr : prev), undefined);
     }
 
-    addListener<K extends EventType>(type: K, listener: (ev: EventMap[K], current: typeof this) => unknown): () => void;
-    addListener<K extends EventType>(type: K, listener: (ev: unknown, current: typeof this) => unknown): () => void {
+    addListener<K extends EvType>(type: K, listener: EvListener<K, typeof this>, options?: EvOpts<K>): () => void;
+    addListener<K extends EvType>(type: K, listener: EvListenerUnknown<typeof this>, options?: EvOpts<K>): () => void {
         if (WidgetEventUtil.isHTMLEvent(type)) {
             this.htmlListener ??= new WidgetListenerHTML();
-            this.htmlListener.add(type, this, listener);
+            this.htmlListener.add(type, this, listener, options);
         } else {
             this.internalListener ??= new WidgetListenerInternal(this.onDispatch.bind(this));
             this.internalListener.add(type, this, listener);
         }
-        return () => this.removeListener(type, listener);
+        return () => this.removeListener(type, listener, options);
     }
 
-    removeListener<K extends EventType>(type: K, listener: (ev: EventMap[K], current: typeof this) => unknown): void;
-    removeListener<K extends EventType>(type: K, listener: (ev: unknown, current: typeof this) => unknown): void {
+    removeListener<K extends EvType>(type: K, listener: EvListener<K, typeof this>, options?: EvOpts<K>): void;
+    removeListener<K extends EvType>(type: K, listener: EvListenerUnknown<typeof this>, options?: EvOpts<K>): void {
         if (WidgetEventUtil.isHTMLEvent(type)) {
-            this.htmlListener?.remove(type, this, listener);
+            this.htmlListener?.remove(type, this, listener, options);
         } else {
             this.internalListener?.remove(type, this, listener);
         }
