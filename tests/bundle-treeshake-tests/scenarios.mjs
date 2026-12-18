@@ -81,7 +81,7 @@ export const scenarios = [
         name: 'enterprise/MixedA',
         package: 'ag-charts-enterprise',
         import: '{ BoxPlotSeriesModule, NavigatorModule }',
-        limit: 363_000,
+        limit: 356_000,
     },
     {
         name: 'enterprise/MixedB',
