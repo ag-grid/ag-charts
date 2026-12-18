@@ -7,7 +7,7 @@ import { AnnotationScene } from '../scenes/annotationScene';
 import { TextualStartEndScene } from '../scenes/textualStartEndScene';
 import { uniformPadding } from '../text/util';
 import { isWriteable } from '../utils/datum';
-import { convertPoints } from '../utils/values';
+import { convertSelectionPoints } from '../utils/values';
 import type { CalloutDatum } from './calloutDatum';
 
 const DEFAULT_CALLOUT_PADDING = {
@@ -56,7 +56,7 @@ export class CalloutScene extends TextualStartEndScene<CalloutDatum> {
 
     // The pointer's tip, which is where the callout points on the chart, not the text box.
     protected override getSelectionPoints(datum: CalloutDatum, context: AnnotationContext) {
-        return convertPoints([datum.start], context);
+        return convertSelectionPoints([datum.start], context);
     }
 
     protected override getTextInputCoords(datum: TextualStartEndDatum, context: AnnotationContext, height: number) {

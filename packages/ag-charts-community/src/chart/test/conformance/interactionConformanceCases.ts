@@ -37,7 +37,7 @@ import {
     deproxy,
     dispatchPointerLeaveEvents,
     focusIndicatorContainsCanvasPoint,
-    getCanvasProxyRoot,
+    getCanvasProxyElement,
     getCursor,
     getFocusIndicatorCanvasBBox,
     getLegendItemCursors,
@@ -556,7 +556,7 @@ function legendItemPaints(chart: ChartOrProxy<any>, { seriesId, itemId }: { seri
 // Scoped to the chart, as a chart another test leaves behind keeps its own legend buttons in the page.
 function legendButtons(chart: ChartOrProxy<any>) {
     return Array.from(
-        getCanvasProxyRoot(chart).querySelectorAll<HTMLButtonElement>('.ag-charts-proxy-legend-toolbar button')
+        getCanvasProxyElement(chart).querySelectorAll<HTMLButtonElement>('.ag-charts-proxy-legend-toolbar button')
     );
 }
 

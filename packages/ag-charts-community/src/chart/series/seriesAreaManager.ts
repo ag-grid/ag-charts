@@ -278,7 +278,8 @@ export class SeriesAreaManager extends BaseManager {
 
         this.pickManager = new PickManager(chart.ctx.activeManager, chart.tooltip);
 
-        const { seriesDragInterpreter, seriesWidget, seriesBoundsWidget, containerWidget } = chart.ctx.widgets;
+        const { seriesWidget, seriesBoundsWidget, containerWidget } = chart.ctx.widgets;
+        const seriesDragInterpreter = seriesWidget.dragInterpreter;
         seriesWidget.setTabIndex(-1);
         seriesWidget.swapChain.addListener('blur', (event) => this.onBlur(event));
         seriesWidget.swapChain.addListener('focus', () => this.onFocus());

@@ -14,3 +14,30 @@
     overflow-y: auto;
     resize: vertical;
 }
+
+.ag-charts-dialog__position-coordinate {
+    display: flex;
+    flex: 1 1 90px;
+    flex-direction: column;
+    font-size: var(--ag-charts-chrome-font-size);
+    gap: 2px;
+    line-height: var(--ag-charts-chrome-line-height);
+    min-width: 0;
+}
+
+/* Shares the axis column between the percentage and pixel inputs, rather than sizing each to its number. */
+.ag-charts-dialog__position-coordinate
+    .ag-charts-dialog__labelled-input:has(> .ag-charts-dialog__input[type='number']) {
+    flex: 1 1 0;
+}
+
+.ag-charts-dialog__position-coordinate .ag-charts-dialog__input[type='number'] {
+    flex: 1 1 auto;
+    width: 0;
+}
+
+.ag-charts-dialog__position-coordinate
+    .ag-charts-dialog__labelled-input--inline
+    > .ag-charts-dialog__input-group-label {
+    min-width: 2ch;
+}

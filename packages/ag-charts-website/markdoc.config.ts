@@ -35,11 +35,16 @@ import {
 } from '@utils/markdoc/functions/libraryVersions';
 
 import agShiki from './plugins/shiki';
+import { PRODUCTION_GRID_SITE_URL, PRODUCTION_STUDIO_SITE_URL } from './src/constants';
 import versionsData from './src/content/versions/ag-charts-versions.json';
 import { link } from './src/utils/markdoc/tags/link';
 
 export default defineMarkdocConfig({
     extends: [agShiki()],
+    variables: {
+        PRODUCTION_GRID_SITE_URL,
+        PRODUCTION_STUDIO_SITE_URL,
+    },
     nodes: {
         heading,
         link,

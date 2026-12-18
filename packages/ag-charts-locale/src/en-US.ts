@@ -413,6 +413,50 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     dialogInputCoordinatesStartHeightY: 'Start height: Y',
     // Alt text for the annotation dialog's disjoint channel end height input, e.g. 'End height: Y'
     dialogInputCoordinatesEndHeightY: 'End height: Y',
+    // Label for the annotation dialog's input for the percentage part of a series area position
+    dialogInputCoordinatesUnitPercent: '%',
+    // Label for the annotation dialog's input for the pixels part of a series area position, as an abbreviation of pixels
+    dialogInputCoordinatesUnitPixels: 'px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's width at which the x coordinate of an annotation anchored at a single point is positioned, e.g. 'Position: X (%)'
+    dialogInputCoordinatesPointRatioX: 'Position: X (%)',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the x coordinate of an annotation anchored at a single point, e.g. 'Position: X (px)'
+    dialogInputCoordinatesPointPixelsX: 'Position: X (px)',
+    // Alt text for the annotation dialog's input for the percentage of the series area's height at which the y coordinate of an annotation anchored at a single point is positioned, e.g. 'Position: Y (%)'
+    dialogInputCoordinatesPointRatioY: 'Position: Y (%)',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the y coordinate of an annotation anchored at a single point, e.g. 'Position: Y (px)'
+    dialogInputCoordinatesPointPixelsY: 'Position: Y (px)',
+    // Alt text for the annotation dialog's input for the percentage of the series area's width at which the x coordinate of the start point is positioned, e.g. 'Start: X position %'
+    dialogInputCoordinatesStartRatioX: 'Start: X position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the x coordinate of the start point, e.g. 'Start: X position px'
+    dialogInputCoordinatesStartPixelsX: 'Start: X position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's height at which the y coordinate of the start point is positioned, e.g. 'Start: Y position %'
+    dialogInputCoordinatesStartRatioY: 'Start: Y position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the y coordinate of the start point, e.g. 'Start: Y position px'
+    dialogInputCoordinatesStartPixelsY: 'Start: Y position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's width at which the x coordinate of the end point is positioned, e.g. 'End: X position %'
+    dialogInputCoordinatesEndRatioX: 'End: X position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the x coordinate of the end point, e.g. 'End: X position px'
+    dialogInputCoordinatesEndPixelsX: 'End: X position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's height at which the y coordinate of the end point is positioned, e.g. 'End: Y position %'
+    dialogInputCoordinatesEndRatioY: 'End: Y position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the y coordinate of the end point, e.g. 'End: Y position px'
+    dialogInputCoordinatesEndPixelsY: 'End: Y position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's width at which the x coordinate of the retracement end point is positioned, e.g. 'Retracement: X position %'
+    dialogInputCoordinatesEndRetracementRatioX: 'Retracement: X position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the x coordinate of the retracement end point, e.g. 'Retracement: X position px'
+    dialogInputCoordinatesEndRetracementPixelsX: 'Retracement: X position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's height at which the y coordinate of the retracement end point is positioned, e.g. 'Retracement: Y position %'
+    dialogInputCoordinatesEndRetracementRatioY: 'Retracement: Y position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the y coordinate of the retracement end point, e.g. 'Retracement: Y position px'
+    dialogInputCoordinatesEndRetracementPixelsY: 'Retracement: Y position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's width at which the x coordinate of the single value coordinate is positioned, e.g. 'Value: X position %'
+    dialogInputCoordinatesValueRatioX: 'Value: X position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the x coordinate of the single value coordinate, e.g. 'Value: X position px'
+    dialogInputCoordinatesValuePixelsX: 'Value: X position px',
+    // Alt text for the annotation dialog's input for the percentage of the series area's height at which the y coordinate of the single value coordinate is positioned, e.g. 'Value: Y position %'
+    dialogInputCoordinatesValueRatioY: 'Value: Y position %',
+    // Alt text for the annotation dialog's input for the pixel offset from the series area position of the y coordinate of the single value coordinate, e.g. 'Value: Y position px'
+    dialogInputCoordinatesValuePixelsY: 'Value: Y position px',
     // Text for the annotation dialog's text alignment radio label
     dialogInputAlign: 'Align',
     // Text for the annotation dialog's color picker label

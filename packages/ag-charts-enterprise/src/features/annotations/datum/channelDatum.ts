@@ -10,10 +10,17 @@ import {
     createBackgroundDatum,
     createChannelTextDatum,
 } from '../annotationDatum';
-import type { AnnotationContext, AnnotationOptionsColorPickerType, DataPoint } from '../annotationTypes';
+import type {
+    AnnotationContext,
+    AnnotationOptionsColorPickerType,
+    DataPoint,
+    ValueDataPoint,
+} from '../annotationTypes';
+import type { PointType } from '../utils/scale';
 import { type StartEndDatum, createStartEndDatum } from './startEndDatum';
 
-export interface ChannelTypeDatum extends StartEndDatum, StrokeFields, LineStyleFields, ExtendableFields {
+export interface ChannelTypeDatum
+    extends StartEndDatum<ValueDataPoint>, StrokeFields, LineStyleFields, ExtendableFields {
     background: BackgroundDatum;
     text: ChannelTextDatum;
 }
@@ -44,6 +51,11 @@ export function getChannelDefaultOpacity(datum: ChannelTypeDatum, colorPickerTyp
         case 'line-color':
             return datum.strokeOpacity;
     }
+}
+
+/** The height from `bottom` to `top`, or `undefined` when either is not numeric. */
+export function getChannelHeight(top: PointType, bottom: PointType): AgNumericValue | undefined {
+    return isNumericValue(top) && isNumericValue(bottom) ? subtractValues(top, bottom) : undefined;
 }
 
 /** The bottom edge, or `undefined` when the y-axis is a category axis or the values are not numeric. */
