@@ -547,26 +547,6 @@ describe('PieSeries', () => {
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // (skipAnimations) render of the same options produces, in both directions.
         // Bespoke: the prepared options are reused for the static render.
-        it('sanity: update-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: doubleIos(DATA_MARKET_SHARE),
-            });
-        });
-
-        it('sanity: remove-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: dropLastTwo(DATA_MARKET_SHARE),
-            });
-        });
-
         it('sanity: add-data endpoints match static renders', async () => {
             const before = preparedPieOptions(dropLastTwo(DATA_MARKET_SHARE));
             const proxy = AgCharts.create(before);

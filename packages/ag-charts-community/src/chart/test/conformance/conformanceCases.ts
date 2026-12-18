@@ -22,6 +22,7 @@ import {
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
 import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
+import { DATA_CONFORMANCE_CASES } from './dataConformanceCases';
 import { INTERACTION_FRESH_CASES, INTERACTION_SHARED_CASES } from './interactionConformanceCases';
 import type {
     ConformanceExample,
@@ -366,4 +367,5 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     C1_C2_EXAMPLE,
     ...UPDATE_EQUALS_FRESH_CASES,
     ...INTERACTION_FRESH_CASES,
+    ...DATA_CONFORMANCE_CASES,
 ];
