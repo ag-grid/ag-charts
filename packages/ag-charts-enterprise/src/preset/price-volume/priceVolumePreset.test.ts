@@ -389,6 +389,16 @@ describe('priceVolumePreset', () => {
                 expect(glowCount()).toBeGreaterThan(0);
             }
         );
+
+        it('draws a hovered volume bar in the highlight fill over its up or down colour', async () => {
+            await createChart('candlestick', {
+                palette: { up: { fill: 'seagreen', stroke: 'gold' }, down: { fill: 'tomato', stroke: 'navy' } },
+                overrides: { bar: { series: { highlight: { highlightedItem: { fill: 'orchid' } } } } },
+            });
+
+            await hoverDatum(chart, seriesIndexOf('volume'), 10);
+            expect(highlightedShapes().map((shape) => (shape as Rect).fill)).toEqual(['orchid']);
+        });
     });
 
     describe('volumeProfile', () => {

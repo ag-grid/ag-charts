@@ -204,8 +204,8 @@ export type NormalisedBarSeriesOwnOptions = Normalised<
 > & {
     /** Undocumented: `yKey` column the bars are filtered against (cross-filtering). */
     yFilterKey?: string;
-    /** Undocumented: datum-only styler that bypasses options-graph resolution. */
-    simpleItemStyler?: (datum: unknown) => AgBarSeriesStyle | undefined;
+    /** Undocumented: a datum's own style, under the selection and highlight styles and over the series' style. */
+    datumStyler?: (datum: unknown) => AgBarSeriesStyle | undefined;
     /** Undocumented: bars sharing a group select and deselect together, matched by category. */
     selectionGroup?: string;
     /** Undocumented: `false` keeps the pointer from highlighting the bars or showing their tooltip, though they can still be clicked. */

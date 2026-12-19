@@ -56,7 +56,6 @@ import {
     itemLabelInset,
     maxValue,
     measureLabelText,
-    mergeDefaults,
     minValue,
     resolveLabelFit,
     toArray,
@@ -1909,26 +1908,15 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): Required<NormalisedBarSeriesStyle> & AgItemShadowStyle {
-        const { options, dataModel, processedData } = this;
-        const { itemStyler, simpleItemStyler } = options;
-
-        // Fast path: simpleItemStyler bypasses options graph resolution
-        if (simpleItemStyler && processedData != null && datumIndex != null) {
-            const datum = processedData.dataSources.get(this.id)?.data?.[datumIndex];
-            const overrides = simpleItemStyler(datum);
-            // It sees only the datum, so it cannot react to selection; the selected and unselected styles outrank it.
-            return mergeDefaults(
-                this.getSelectionStyle(datumIndex, selectionState, candidateState),
-                overrides,
-                this.getHighlightStyle(isHighlight, datumIndex, highlightState),
-                this.getStyle(false, highlightState, selectionState, candidateState)
-            );
-        }
-
-        const { styleView } = this;
+        const { options, dataModel, processedData, styleView } = this;
+        const { itemStyler, datumStyler } = options;
         const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        const datumStyle =
+            datumStyler == null || processedData == null || datumIndex == null
+                ? undefined
+                : datumStyler(processedData.dataSources.get(this.id)?.data?.[datumIndex]);
         if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
-            return styleView.itemStyle(states);
+            return styleView.itemStyle(states, datumStyle);
         }
 
         const xValue = dataModel.resolveKeysById(this, 'xValue', processedData)[datumIndex];
@@ -1936,7 +1924,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             itemStyler,
             createDatumId(this.getDatumId({ xValue, phantom: false }), isHighlight ? 'highlight' : 'node'),
             (layered) => this.makeItemStylerParams(dataModel, processedData, datumIndex, xValue, isHighlight, layered),
-            states
+            states,
+            datumStyle
         );
     }
 
@@ -2507,7 +2496,7 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
             this.isSelectionEnabled() ||
             this.options.styler != null ||
             this.options.itemStyler != null ||
-            this.options.simpleItemStyler != null ||
+            this.options.datumStyler != null ||
             this.options.label.itemStyler != null
         );
     }
