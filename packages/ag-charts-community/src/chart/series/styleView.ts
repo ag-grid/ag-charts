@@ -94,7 +94,7 @@ export interface ItemResolveOptions {
 export interface ItemOverrides {
     readonly overrides: PlainObject;
     readonly dependents?: PlainObject;
-    /** The result as returned, which resolves again under the state styles; none where its keys resolve elsewhere. */
+    /** The values the result set, as resolved, which the layers under it derive with; none where they resolve elsewhere. */
     readonly returned?: PlainObject;
 }
 
@@ -140,6 +140,23 @@ function nestedObject(value: PlainObject, path: ReadonlyArray<string>): PlainObj
         nested = isPlainObject(nested) ? nested[key] : undefined;
     }
     return isPlainObject(nested) ? nested : {};
+}
+
+/** The `overrides` of a `result`, each nested object holding only the fields the result set in it. */
+function ownValues(result: PlainObject, overrides: PlainObject): PlainObject {
+    let own: PlainObject | undefined;
+    for (const key in result) {
+        const value = result[key];
+        const resolved = overrides[key];
+        if (!isPlainObject(value) || !isPlainObject(resolved)) continue;
+        const nested: PlainObject = {};
+        for (const field in value) {
+            if (value[field] !== undefined && field in resolved) nested[field] = resolved[field];
+        }
+        own ??= { ...overrides };
+        own[key] = nested;
+    }
+    return own ?? overrides;
 }
 
 /**
@@ -229,11 +246,37 @@ export function itemStates<TState extends number>(
 
 const ITEM_SLOT_COUNT = STYLE_STATE_COUNT * ITEM_VARIANTS;
 
-/** Whether an item styler result resolves with the layers of a state; see {@link StyleView.resolveLayers}. */
-enum ReturnedResolve {
-    Never,
-    Always,
-    WhereReturnedReads,
+/** What derives from a series styler result and the values of the derivation sources; see {@link StyleView.derivation}. */
+interface DerivationNode {
+    next?: Map<unknown, DerivationNode>;
+    derived?: PlainObject | null;
+}
+
+// The value of a derivation source that no explicit layer sets.
+const UNSET = Symbol('unset');
+const NO_STYLER = Symbol('noStyler');
+// Bracket the fields of an object value, so that no sequence of values takes the path of another.
+const OBJECT_START = Symbol('objectStart');
+const OBJECT_END = Symbol('objectEnd');
+
+function childDerivation(node: DerivationNode, key: unknown): DerivationNode {
+    node.next ??= new Map();
+    let child = node.next.get(key);
+    if (child == null) {
+        child = {};
+        node.next.set(key, child);
+    }
+    return child;
+}
+
+/** The node under `node` for `value`; an object value by its fields, as each generation builds equal ones afresh. */
+function nextDerivation(node: DerivationNode, value: unknown): DerivationNode {
+    if (typeof value !== 'object' || value === null) return childDerivation(node, value);
+    node = childDerivation(node, OBJECT_START);
+    for (const field in value) {
+        node = nextDerivation(childDerivation(node, field), (value as PlainObject)[field]);
+    }
+    return childDerivation(node, OBJECT_END);
 }
 
 /** Whether a `datumStyle` value would merge with a nested object in the state or layered style. */
@@ -289,15 +332,14 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     // Equal `dependents` share one object, with their layered styles by state.
     private sharedDependents: PlainObject[] = [];
     private dependentLayers = new WeakMap<PlainObject, Array<TStyle | undefined>>();
-    // The item result of each shared graph resolve, so equal results are one item.
-    private resolvedItems = new WeakMap<PlainObject, ItemOverrides>();
-    // The layered style of each item result that resolves with the state styles, in the states it was styled in.
-    private returnedLayers = new WeakMap<ItemOverrides, Map<number, TStyle>>();
-    private returnedResolves: Array<ReturnedResolve | undefined> = new Array(ITEM_SLOT_COUNT);
-    // The options that each state's styles derive by themselves, by state; kept until the options change, as the
-    // options graph they resolve through may since have cleared. One that holds a series styler result goes with it.
-    private stateDerived: Array<PlainObject | null | undefined> = new Array(ITEM_SLOT_COUNT);
-    private sources: { readonly keys: ReadonlySet<string> | undefined } | undefined;
+    // The style of each item whose result layers over what derives, in the states it was styled in.
+    private derivedItems = new WeakMap<PlainObject, Map<number, TStyle>>();
+    // The styles that derive from the explicit layers, by series styler result then by the values they set for each
+    // source; kept until the options change, as the options graph they resolve through may since have cleared.
+    private derivations: DerivationNode = {};
+    private derivedLayers: Array<TStyle | undefined> = new Array(ITEM_SLOT_COUNT);
+    private sources: { readonly keys: ReadonlySet<string> | undefined; readonly ordered: string[] } | undefined;
+    private readonly sourceValues: unknown[] = [];
     private options: StyleViewOptions | undefined;
     private generation = -1;
     private optionsGeneration = -1;
@@ -335,13 +377,13 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         const { graph, source } = this;
         const optionsChanged = this.options !== source.options;
         if (optionsChanged || this.optionsGeneration !== graph.optionsGeneration) {
-            this.stateDerived = new Array(ITEM_SLOT_COUNT);
+            this.derivations = {};
             this.sources = undefined;
             this.optionsGeneration = graph.optionsGeneration;
         }
         if (this.generation === graph.viewGeneration && !optionsChanged) return;
-        // A graph with a series styler is never cleared, so what derives from its result resolves again.
-        if (source.options.styler != null) this.stateDerived = new Array(ITEM_SLOT_COUNT);
+        // A graph with a series styler is never cleared, and its results are new, so what derives resolves again.
+        if (source.options.styler != null) this.derivations = {};
         this.layers = new Array(ITEM_SLOT_COUNT);
         this.styles = new Array(ITEM_SLOT_COUNT);
         this.stateStyles = new Array(STYLE_STATE_COUNT);
@@ -352,9 +394,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         this.plainKeySets = { next: new Map() };
         this.sharedDependents = [];
         this.dependentLayers = new WeakMap();
-        this.resolvedItems = new WeakMap();
-        this.returnedLayers = new WeakMap();
-        this.returnedResolves = new Array(ITEM_SLOT_COUNT);
+        this.derivedItems = new WeakMap();
+        this.derivedLayers = new Array(ITEM_SLOT_COUNT);
         this.generation = graph.viewGeneration;
         this.options = source.options;
     }
@@ -393,7 +434,8 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
             const spliced = this.spliceDatumStyle(states, datumStyle, true);
             if (spliced !== undefined) return spliced;
         }
-        const derived = dependents == null ? this.statesDerived(states, datumStyle) : undefined;
+        const derived = dependents == null ? this.derivation(states, undefined, datumStyle) : undefined;
+        if (derived != null && datumStyle == null) return this.derivedLayer(states, derived);
         return this.merge(this.stateStyle(states), datumStyle, derived, this.ownStyle(states, dependents));
     }
 
@@ -408,43 +450,24 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
         return ownStyle;
     }
 
-    /** The options that the state styles and `datumStyle` derive, by state where no option reads `datumStyle`. */
-    private statesDerived(states: ItemStates<TState>, datumStyle?: PlainObject): PlainObject | undefined {
-        if (readsAny(this.derivationSources(), datumStyle)) {
-            const resolved = this.resolveLayers(states, undefined, datumStyle);
-            return resolved == null ? undefined : this.derivedStyle(resolved, states);
+    /** The state styles over `derived`, what the layers of a state derive, over the series' own style. */
+    private derivedLayer(states: ItemStates<TState>, derived: PlainObject): TStyle {
+        let style = this.derivedLayers[states.slot];
+        if (style === undefined) {
+            style = this.merge(this.stateStyle(states), derived, this.ownStyle(states));
+            this.derivedLayers[states.slot] = style;
         }
-        // Without a series styler, the state styles alone decide what derives in a state.
-        const index = this.source.options.styler == null ? states.key : states.slot;
-        let derived = this.stateDerived[index];
-        if (derived === undefined) {
-            const resolved = this.resolveLayers(states);
-            derived = (resolved == null ? undefined : this.derivedStyle(resolved, states)) ?? null;
-            this.stateDerived[index] = derived;
-        }
-        return derived ?? undefined;
+        return style;
     }
 
     /** Resolves what the state styles derive in every state, while the options graph still holds it. */
     resolveStates() {
         this.sync();
         if (this.derivationSources()?.size === 0) return;
-        // Without a series styler, states with the same staged selection share their state styles and what they derive.
-        const shareStaged = this.source.options.styler == null;
-        const byStaged: Array<PlainObject | null | undefined> = [];
         for (let highlightState = 0; highlightState < HIGHLIGHT_STATES; highlightState++) {
             for (const selectionState of SELECTION_STATES) {
                 for (const candidateState of SELECTION_STATES) {
-                    const states = itemStates(highlightState as TState, selectionState, candidateState);
-                    if (!shareStaged) {
-                        this.statesDerived(states);
-                        continue;
-                    }
-                    const staged =
-                        highlightState * SELECTION_SLOTS +
-                        selectionSlot(stagedSelectionState(selectionState, candidateState));
-                    byStaged[staged] ??= this.statesDerived(states) ?? null;
-                    this.stateDerived[states.key] = byStaged[staged];
+                    this.derivation(itemStates(highlightState as TState, selectionState, candidateState));
                 }
             }
         }
@@ -452,60 +475,77 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
 
     /** The keys under the series options that its style keys derive from, found once per options generation. */
     private derivationSources(): ReadonlySet<string> | undefined {
+        return this.derivationKeys().keys;
+    }
+
+    private derivationKeys() {
         const { graph, source } = this;
-        this.sources ??= { keys: graph.derivationSources(source.optionsPath, source.styleKeys) };
-        return this.sources.keys;
+        if (this.sources == null) {
+            const keys = graph.derivationSources(source.optionsPath, source.styleKeys);
+            this.sources = { keys, ordered: keys == null ? [...source.styleKeys] : [...keys] };
+        }
+        return this.sources;
     }
 
     /**
-     * The series options under the explicit layers of an item in `states`, each over the ones after it: the item
-     * styler result as `returned`, the state styles, `datumStyle` and the series styler result. They resolve together
-     * where an option derives from one of them, so that it follows them all; none where each resolves alone unchanged.
+     * The style keys that derive from the explicit layers of an item in `states`, each over the ones after it: its
+     * item styler result as `returned`, the state styles, `datumStyle` and the series styler result. A derived value
+     * follows only the values of its sources, so it resolves once per series styler result and the values the other
+     * layers set for them; none where each layer already resolves alone.
      */
-    private resolveLayers(
+    private derivation(
         states: ItemStates<TState>,
         returned?: PlainObject,
         datumStyle?: PlainObject
     ): PlainObject | undefined {
-        const sources = this.derivationSources();
+        const { keys, ordered } = this.derivationKeys();
+        if (keys?.size === 0) return;
         const stateStyle = this.stateStyle(states);
         const stylerReturned = this.stylerReturned(states);
-        const datum = readsAny(sources, datumStyle) ? datumStyle : undefined;
-        const statesDerive = datum != null || readsAny(sources, stateStyle);
+        const values = this.sourceValues;
+        let statesSet = false;
+        let returnedSet = false;
+        for (let index = 0; index < ordered.length; index++) {
+            const key = ordered[index];
+            let value = returned?.[key];
+            if (value == null) {
+                value = stateStyle[key] ?? datumStyle?.[key];
+                if (value != null) statesSet = true;
+            } else {
+                returnedSet = true;
+            }
+            values[index] = value ?? UNSET;
+        }
         // A lone item or series styler result already resolves over the options.
-        const resultsDerive =
-            returned != null &&
-            stylerReturned != null &&
-            (readsAny(sources, returned) || readsAny(sources, stylerReturned));
-        if (!statesDerive && !resultsDerive) return;
-        const { graph, source } = this;
-        const explicit = mergeDefaults(
-            returned,
-            this.optionKeys(stateStyle, sources),
-            this.optionKeys(datum, sources),
-            stylerReturned
-        );
-        return graph.resolvePartial(source.optionsPath, explicit, { pick: false, shared: true });
+        const resultsSet =
+            returned != null && stylerReturned != null && (returnedSet || readsAny(keys, stylerReturned));
+        if (!statesSet && !resultsSet) return;
+
+        let node = childDerivation(this.derivations, stylerReturned ?? NO_STYLER);
+        for (let index = 0; index < ordered.length; index++) {
+            node = nextDerivation(node, values[index]);
+        }
+        if (node.derived === undefined) node.derived = this.resolveDerivation(ordered, stylerReturned) ?? null;
+        return node.derived ?? undefined;
     }
 
-    /** The keys of a state or datum `style` that are series options: style keys, and those an option derives from. */
-    private optionKeys(style: PlainObject | undefined, sources: ReadonlySet<string> | undefined) {
-        if (style == null) return;
-        const { styleKeys } = this.source;
-        let keys: PlainObject | undefined;
-        for (const key in style) {
-            if (style[key] === undefined || (!styleKeys.includes(key) && sources?.has(key) !== true)) continue;
-            keys ??= {};
-            keys[key] = style[key];
+    /** Resolves the {@link sourceValues} the explicit layers set over the series styler result. */
+    private resolveDerivation(ordered: string[], stylerReturned: PlainObject | undefined): PlainObject | undefined {
+        const partial: PlainObject = {};
+        for (let index = 0; index < ordered.length; index++) {
+            const value = this.sourceValues[index];
+            if (value !== UNSET) partial[ordered[index]] = value;
         }
-        return keys;
+        const { graph, source } = this;
+        const explicit = stylerReturned == null ? partial : mergeDefaults(partial, stylerReturned);
+        const resolved = graph.resolvePartial(source.optionsPath, explicit, { pick: false, shared: true });
+        return resolved == null ? undefined : this.derivedStyle(resolved, stylerReturned);
     }
 
     /** The style keys whose value in `resolved` differs from the series options, and each the series styler returned. */
-    private derivedStyle(resolved: PlainObject, states: ItemStates<TState>): PlainObject | undefined {
+    private derivedStyle(resolved: PlainObject, stylerReturned: PlainObject | undefined): PlainObject | undefined {
         const { styleKeys, styleOptions, options } = this.source;
         const own = (styleOptions ?? options) as PlainObject;
-        const stylerReturned = this.stylerReturned(states);
         let derived: PlainObject | undefined;
         for (const key of styleKeys) {
             if (!(key in resolved)) continue;
@@ -679,64 +719,42 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     ): TStyle {
         if (item == null) return layered;
         this.sync();
-        const style =
-            datumStyle == null ? this.returnedLayer(item, states) : this.layerReturned(item, states, datumStyle);
-        if (style != null) return style;
+        const derived = item.returned == null ? undefined : this.derivation(states, item.returned, datumStyle);
+        if (derived != null) {
+            if (datumStyle == null) return this.derivedItem(item, states, derived);
+            const overrides = this.derivedOverrides(item, derived);
+            return this.merge(overrides, this.stateStyle(states), datumStyle, derived, this.ownStyle(states));
+        }
         if (item.dependents == null) return this.withItem(item, layered);
         return this.withItem(item, this.layerShared(states, item.dependents, datumStyle));
     }
 
-    /** {@link layerReturned} without a datum style, once per item result and state. */
-    private returnedLayer(item: ItemOverrides, states: ItemStates<TState>): TStyle | undefined {
-        const { returned } = item;
-        if (returned == null) return;
-        const resolve = this.returnedResolve(states);
-        if (resolve === ReturnedResolve.Never) return;
-        if (resolve === ReturnedResolve.WhereReturnedReads && !readsAny(this.derivationSources(), returned)) return;
-        let bySlot = this.returnedLayers.get(item);
+    /** An item result over what derives with it in `states`, once per result and state. */
+    private derivedItem(item: ItemOverrides, states: ItemStates<TState>, derived: PlainObject): TStyle {
+        let bySlot = this.derivedItems.get(item.overrides);
         if (bySlot == null) {
             bySlot = new Map();
-            this.returnedLayers.set(item, bySlot);
+            this.derivedItems.set(item.overrides, bySlot);
         }
         let style = bySlot.get(states.slot);
         if (style === undefined) {
-            style = this.layerReturned(item, states);
-            if (style !== undefined) bySlot.set(states.slot, style);
+            const overrides = this.derivedOverrides(item, derived);
+            style = this.merge(overrides, this.stateStyle(states), derived, this.ownStyle(states));
+            bySlot.set(states.slot, style);
         }
         return style;
     }
 
-    /** What {@link resolveLayers} decides for an item styler result in `states` without a datum style. */
-    private returnedResolve(states: ItemStates<TState>): ReturnedResolve {
-        let resolve = this.returnedResolves[states.slot];
-        if (resolve === undefined) {
-            const sources = this.derivationSources();
-            const stylerReturned = this.stylerReturned(states);
-            if (readsAny(sources, this.stateStyle(states)) || readsAny(sources, stylerReturned)) {
-                resolve = ReturnedResolve.Always;
-            } else {
-                resolve = stylerReturned == null ? ReturnedResolve.Never : ReturnedResolve.WhereReturnedReads;
-            }
-            this.returnedResolves[states.slot] = resolve;
+    /** An item's `overrides`, with each nested derivation source as `derived` resolved it with the other layers. */
+    private derivedOverrides({ overrides }: ItemOverrides, derived: PlainObject): PlainObject {
+        const { keys } = this.derivationKeys();
+        let derivedOverrides: PlainObject | undefined;
+        for (const key in overrides) {
+            if (derived[key] === undefined || !isPlainObject(overrides[key]) || keys?.has(key) === false) continue;
+            derivedOverrides ??= { ...overrides };
+            derivedOverrides[key] = derived[key];
         }
-        return resolve;
-    }
-
-    /** An item's result as returned, resolved with the state styles; none where it needs no resolve with them. */
-    private layerReturned(
-        item: ItemOverrides,
-        states: ItemStates<TState>,
-        datumStyle?: PlainObject
-    ): TStyle | undefined {
-        const { returned } = item;
-        const resolved = returned == null ? undefined : this.resolveLayers(states, returned, datumStyle);
-        if (returned == null || resolved == null) return;
-        const overrides: PlainObject = {};
-        for (const key of Object.keys(returned)) {
-            overrides[key] = resolved[key];
-        }
-        const derived = this.derivedStyle(resolved, states);
-        return this.merge(overrides, this.stateStyle(states), datumStyle, derived, this.ownStyle(states));
+        return derivedOverrides ?? overrides;
     }
 
     /** The result of `itemStyler` for one item, resolved once per item; see {@link layerItem}. */
@@ -817,18 +835,14 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
                 ? graph.resolvePartial(source.optionsPath, result, { pick: false, shared: true, derivation })
                 : graph.resolvePartial(source.optionsPath, { ...result }, { pick: false, proxyPaths });
         if (resolved == null) return;
-        let item = proxyPaths == null ? this.resolvedItems.get(resolved) : undefined;
-        if (item != null) return item;
         const { overrides, dependents } = splitItemResult(
             result,
             resolved,
             source.styleKeys,
             source.styleOptions ?? source.options
         );
-        const returned = proxyPaths == null ? result : undefined;
-        item = { overrides, dependents: dependents && this.shareDependents(dependents), returned };
-        if (proxyPaths == null) this.resolvedItems.set(resolved, item);
-        return item;
+        const returned = proxyPaths == null ? ownValues(result, overrides) : undefined;
+        return { overrides, dependents: dependents && this.shareDependents(dependents), returned };
     }
 
     /** The shared object equal to `dependents`, so items deriving the same values share their layered styles. */
