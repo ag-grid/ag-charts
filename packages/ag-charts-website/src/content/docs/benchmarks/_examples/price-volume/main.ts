@@ -108,7 +108,6 @@ async function prepareProfile(mode: ProfileMode): Promise<void> {
     await chartRef.current.waitForUpdate();
 }
 
-// The variants of a test case: without a volume profile, then with one.
 /** inScope */
 function withProfileModes(variants: Variants): Variants {
     const withMode = (mode: ProfileMode, label: string) =>
