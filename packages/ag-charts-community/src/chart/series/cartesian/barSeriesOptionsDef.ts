@@ -120,7 +120,7 @@ export const barSeriesOptionsDef: OptionsDefs<AgBarSeriesOptions> = {
     ...undocumentedDefs({
         yFilterKey: string,
         pickOutsideVisibleMinorAxis: boolean,
-        simpleItemStyler: callback,
+        datumStyler: callback,
         selectionGroup: string,
         hoverable: boolean,
     }),

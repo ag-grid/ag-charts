@@ -47,7 +47,7 @@ const validMiniChartSeriesTypes: AgMiniChartSeriesOptions['type'][] = [
 // The priceVolume preset renders its area series as a line series, so the area-only options are omitted by name.
 const priceVolumePresetIgnoredMiniChartProperties = [
     'itemStyler',
-    'simpleItemStyler',
+    'datumStyler',
     'direction',
     'fill',
     'fillGradientDefaults',
