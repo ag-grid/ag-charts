@@ -397,8 +397,7 @@ describe('priceVolumePreset', () => {
             });
 
             await hoverDatum(chart, seriesIndexOf('volume'), 10);
-            const shapes = collectShapes(getSeriesAt(chart, seriesIndexOf('volume')).highlightGroup);
-            expect(shapes.filter((shape) => shape.visible).map((shape) => (shape as Rect).fill)).toEqual(['orchid']);
+            expect(highlightedShapes().map((shape) => (shape as Rect).fill)).toEqual(['orchid']);
         });
     });
 
