@@ -138,21 +138,20 @@ describe('lineInterpolation', () => {
         });
 
         it.each([
-            { name: 'within inner segments', range: [3, 7], y0: 3, y1: 5, midPoints: [{ x: 5, y: 1 }] },
+            { name: 'within inner segments', start: { x: 3, y: 3 }, end: { x: 7, y: 5 }, midPoints: [{ x: 5, y: 1 }] },
             {
                 name: 'within the end segments',
-                range: [1, 9],
-                y0: 2,
-                y1: 5,
+                start: { x: 1, y: 2 },
+                end: { x: 9, y: 5 },
                 midPoints: [
                     { x: 2, y: 4 },
                     { x: 5, y: 1 },
                     { x: 8, y: 7 },
                 ],
             },
-            { name: 'on midpoints', range: [2, 8], y0: 4, y1: 7, midPoints: [{ x: 5, y: 1 }] },
-            { name: 'within one segment', range: [6, 7], y0: 3, y1: 5, midPoints: [] },
-        ])('Should clip a multi-line span $name in both directions', ({ range: [x0, x1], y0, y1, midPoints }) => {
+            { name: 'on midpoints', start: { x: 2, y: 4 }, end: { x: 8, y: 7 }, midPoints: [{ x: 5, y: 1 }] },
+            { name: 'within one segment', start: { x: 6, y: 3 }, end: { x: 7, y: 5 }, midPoints: [] },
+        ])('Should clip a multi-line span $name in both directions', ({ start, end, midPoints }) => {
             const points = [
                 { x: 0, y: 0 },
                 { x: 2, y: 4 },
@@ -170,11 +169,9 @@ describe('lineInterpolation', () => {
                 midPoints: p.slice(1, -1),
             });
 
-            expect(clipSpanX(multiLine(points), x0, x1)).toEqual(
-                multiLine([{ x: x0, y: y0 }, ...midPoints, { x: x1, y: y1 }])
-            );
-            expect(clipSpanX(multiLine(points.toReversed()), x1, x0)).toEqual(
-                multiLine([{ x: x1, y: y1 }, ...midPoints.toReversed(), { x: x0, y: y0 }])
+            expect(clipSpanX(multiLine(points), start.x, end.x)).toEqual(multiLine([start, ...midPoints, end]));
+            expect(clipSpanX(multiLine(points.toReversed()), end.x, start.x)).toEqual(
+                multiLine([end, ...midPoints.toReversed(), start])
             );
         });
 
