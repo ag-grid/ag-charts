@@ -5,7 +5,8 @@ export type DatumArrayTransform = (data: Datum[]) => Datum[];
 
 const INVALID_VALUES = [null, undefined, Number.NaN, 'invalid'];
 
-const isDatum = (value: unknown): value is Datum => typeof value === 'object' && value != null && !Array.isArray(value);
+export const isDatum = (value: unknown): value is Datum =>
+    typeof value === 'object' && value != null && !Array.isArray(value);
 const numericKeys = (datum: Datum) => Object.keys(datum).filter((key) => typeof datum[key] === 'number');
 
 /** Applies `transform` to every array of datums, the nested `children` of a hierarchy included. */
