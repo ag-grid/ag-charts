@@ -143,7 +143,7 @@
       "outputs": []
     },
     "lint:styles": {
-      "command": "stylelint --config stylelint.config.mjs 'src/**/*.module.scss'",
+      "command": "stylelint --config stylelint.config.mjs 'src/**/*.module.scss' '../../external/ag-website-shared/src/**/*.module.scss'",
       "cache": true,
       "options": {
         "cwd": "{projectRoot}"
