@@ -44,6 +44,8 @@ const directions: AgCartesianAxisPosition[] = ['top', 'right', 'bottom', 'left']
 /** Share of the space left over by the axes that cross-line labels may claim on one dimension. */
 const CROSS_LINE_PADDING_SLACK_RATIO = 0.5;
 
+const MINI_CHART_SERIES_PATH = ['navigator', 'miniChart', 'series'];
+
 function crossLinePaddingBudget(slack: number) {
     return Math.max(slack, 0) * CROSS_LINE_PADDING_SLACK_RATIO;
 }
@@ -208,6 +210,15 @@ export class CartesianChartType implements ChartTypeInstance {
             filterMiniChartSeries(miniChartSeries),
             filterMiniChartSeries(oldSeries)
         );
+        // Shown series keep their place in the options they came from, which the filter dropped hidden ones from.
+        const optionsPrefix =
+            completeOptions.navigator?.miniChart?.series == null ? ['series'] : MINI_CHART_SERIES_PATH;
+        const optionIndices = miniChartSeries.flatMap((opts, index) =>
+            (opts as { showInMiniChart?: boolean }).showInMiniChart === false ? [] : [index]
+        );
+        for (const [index, series] of miniChart.series.entries()) {
+            series.setOptionsPath([...optionsPrefix, `${optionIndices[index]}`]);
+        }
         const derivedOptions = deriveMiniChartOptions(completeOptions);
         this.axesComponent.applyAxes(miniChart, derivedOptions, this.host.chartOptions, miniChartSeriesStatus);
 

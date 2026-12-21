@@ -6,7 +6,7 @@ import type { HighlightState } from './series/seriesTypes';
 import { StyleView, type StyleViewSource } from './series/styleView';
 
 /** A {@link StyleViewSource} of a marker style, whose keys and merge every marker shares. */
-export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge' | 'inherits'>;
+export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'styleKeys' | 'merge'>;
 
 /**
  * Note: Do not use this service to expose direct access to the OptionsGraph. Instead, use operations to resolve
@@ -15,11 +15,20 @@ export type MarkerStyleViewSource = Omit<StyleViewSource<MarkerLayerStyle>, 'sty
 export class OptionsGraphService {
     private resolvePartialCallback?: OptionsGraphAccessor['resolvePartial'];
     private optionSourceCallback?: OptionsGraphAccessor['getOptionSource'];
+    private derivationSourcesCallback?: OptionsGraphAccessor['derivationSources'];
+    private releaseStatesCallback?: OptionsGraphAccessor['releaseStates'];
     private generation = 0;
+    private optionsGen = 0;
+    private readonly views = new Set<WeakRef<StyleView<PlainObject, number>>>();
 
     /** Changes whenever the options resolve again or callback results go stale, so a style view resolves afresh. */
     get viewGeneration(): number {
         return this.generation;
+    }
+
+    /** Changes whenever the options resolve again, so a style view resolves its state styles afresh. */
+    get optionsGeneration(): number {
+        return this.optionsGen;
     }
 
     /** Marks every style view stale, as when the callback results it holds may have changed. */
@@ -31,12 +40,12 @@ export class OptionsGraphService {
     styleView<TStyle extends PlainObject, TState extends number = HighlightState>(
         source: StyleViewSource<TStyle, TState>
     ): StyleView<TStyle, TState> {
-        return new StyleView(this, source);
+        return this.track(new StyleView(this, source));
     }
 
     /** A {@link styleView} of the marker style `source` resolves. */
     markerStyleView(source: MarkerStyleViewSource): StyleView<MarkerLayerStyle> {
-        return new StyleView<MarkerLayerStyle>(this, {
+        const view = new StyleView<MarkerLayerStyle>(this, {
             get options() {
                 return source.options;
             },
@@ -57,20 +66,53 @@ export class OptionsGraphService {
             stylerParams: source.stylerParams,
             series: source.series,
         });
+        return this.track(view);
+    }
+
+    private track<T extends StyleView<any, any>>(view: T): T {
+        this.views.add(new WeakRef(view));
+        return view;
+    }
+
+    /** Has each style view resolve its state styles where the options graph was kept for them, then lets it clear. */
+    releaseStates() {
+        const release = this.releaseStatesCallback;
+        if (release == null) return;
+        this.releaseStatesCallback = undefined;
+        release(() => {
+            for (const ref of this.views) {
+                const view = ref.deref();
+                if (view == null) this.views.delete(ref);
+                else view.resolveStates();
+            }
+        });
     }
 
     updateCallback(
         resolvePartialCallback: OptionsGraphAccessor['resolvePartial'],
-        optionSourceCallback?: OptionsGraphAccessor['getOptionSource']
+        optionSourceCallback?: OptionsGraphAccessor['getOptionSource'],
+        derivationSourcesCallback?: OptionsGraphAccessor['derivationSources'],
+        releaseStatesCallback?: OptionsGraphAccessor['releaseStates']
     ) {
         this.resolvePartialCallback = resolvePartialCallback;
         this.optionSourceCallback = optionSourceCallback;
+        this.derivationSourcesCallback = derivationSourcesCallback;
+        this.releaseStatesCallback = releaseStatesCallback;
+        this.optionsGen++;
         this.invalidateViews();
+        for (const ref of this.views) {
+            if (ref.deref() == null) this.views.delete(ref);
+        }
     }
 
     /** Whether the user or a theme override set the option at `path`, rather than a theme default. */
     isExplicitOption(path: Array<string>): boolean {
         return this.optionSourceCallback?.(path) != null;
+    }
+
+    /** The keys under `path` that the options at `path` and `keys` derive from; `undefined` for every key. */
+    derivationSources(path: Array<string>, keys: ReadonlyArray<string>): Set<string> | undefined {
+        return this.derivationSourcesCallback == null ? new Set() : this.derivationSourcesCallback(path, keys);
     }
 
     constructor(private readonly logger: Logger) {}

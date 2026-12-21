@@ -951,6 +951,7 @@ function pathOperation(graph: OptionsGraphInterface, vertex: VertexInterface, va
     }
     let resolved: unknown;
     if (!pathEntersShallowKey(path)) {
+        if (!customBranch) graph.resolvePartialTarget(path);
         resolved = customBranch ? getPathSafe(customBranch, path) : graph.getResolvedPath(path);
     }
 
