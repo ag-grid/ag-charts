@@ -5,8 +5,8 @@
 ;
 [subrepo]
 	remote = https://github.com/ag-grid/ag-shared.git
-	branch = latest
-	commit = b11aef84f38e5439bf91b3df92b86cf103c2e734
-	parent = 2a03dba1f67f28a158f8c9bc53461697ea865ef6
+	branch = claude-security-review-coverage-extent
+	commit = 845de043fe6a63da4f6f782afb95a8999325e895
+	parent = 45591c19555637b75b0f8241c165b6dc440bf4b2
 	method = rebase
 	cmdver = 0.4.9
