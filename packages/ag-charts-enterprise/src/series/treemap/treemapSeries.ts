@@ -1001,9 +1001,9 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
 
     private labelPath(isLeaf: boolean, tag: TextNodeTag) {
         if (tag === TextNodeTag.Primary) {
-            return ['series', `${this.declarationOrder}`, isLeaf ? 'tile' : 'group', 'label'];
+            return [...this.optionsPath, isLeaf ? 'tile' : 'group', 'label'];
         }
-        return ['series', `${this.declarationOrder}`, 'tile', 'secondaryLabel'];
+        return [...this.optionsPath, 'tile', 'secondaryLabel'];
     }
 
     /** A label at rest in its `itemStyler`'s font and box, so the fit reserves room for restyled text. */

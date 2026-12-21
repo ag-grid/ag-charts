@@ -2,7 +2,7 @@ import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { type Image as SkiaImage, loadImage as skiaLoadImage } from 'skia-canvas';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
 
 import {
     BBox,
@@ -65,6 +65,7 @@ import type {
 } from 'ag-charts-types';
 
 import { AgCharts } from '../../api/agCharts';
+import { getRootElement } from '../../dom/test/domAccessors';
 import { type AnimationPhase, type IAnimation, PHASE_METADATA, PHASE_ORDER } from '../../motion/animation';
 import { extractImageData, type setupMockCanvas } from '../../util/test/mockCanvas';
 import type { Chart } from '../chart';
@@ -725,7 +726,7 @@ export function topLabelAnchorGap(series: PlacedLabelGeometry): number {
  * chart's own tooltip root: test charts share `document.body` as their container.
  */
 export function getTooltipElement(chart: Chart): Element | null {
-    return chart.ctx.domManager.getParent('tooltip-container').querySelector('.ag-charts-tooltip');
+    return getRootElement(chart.ctx.domManager, 'tooltip-container').querySelector('.ag-charts-tooltip');
 }
 
 /**
@@ -1067,6 +1068,23 @@ export function dispatchHoverEvents(
     dispatchEventToChain(enterTarget, mouseEnterEvent(enterTarget, canvasX, canvasY, modifiers));
     dispatchPointerEvent(testTarget, pointerMoveEvent(testTarget, canvasX, canvasY, modifiers));
     dispatchEvent(testTarget, mouseMoveEvent(testTarget, canvasX, canvasY, modifiers));
+}
+
+/** Leaves every element the last pointer move entered, as a pointer moving off the chart does. */
+export function dispatchPointerLeaveEvents(chartOrProxy: ChartOrProxy) {
+    const testChart = chartOrProxy as unknown as { testLastMouseMoveBubbleChain?: MockEvent['bubbleChain'] };
+    const bubbleChain = testChart.testLastMouseMoveBubbleChain ?? [];
+    testChart.testLastMouseMoveBubbleChain = [];
+    if (bubbleChain.length === 0) return;
+    const leave: MockEvent = {
+        bubbleChain,
+        target: bubbleChain[0],
+        offsetX: -1,
+        offsetY: -1,
+        clientX: -1,
+        clientY: -1,
+    };
+    dispatchEventToChain(leave, mouseLeaveEvent(leave, -1, -1));
 }
 
 export function hoverAction(
@@ -1458,14 +1476,14 @@ export function contextMenuElementAction(element: Element): (chart: ChartOrProxy
     };
 }
 
-// The chart's own keyboard elements: a chart left undestroyed by an earlier test is also in the document.
-function keyboardRoot(chart: ChartOrProxy): HTMLElement {
-    return deproxy(chart).ctx.domManager.getParent('canvas-proxy');
+/** Whether the chart pans and zooms a viewport of its own (organization), where Home pans rather than focuses. */
+export function chartHasViewportSupport(chart: ChartOrProxy): boolean {
+    return deproxy(chart).hasViewportSupport();
 }
 
 // Tab lands on the swap-chain's active announcer, which initialises the series focus.
 export async function tabIntoChart(chart: ChartOrProxy) {
-    const announcer = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
+    const announcer = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-swapchain[tabindex="0"]');
     expect(announcer).not.toBeNull();
     announcer!.focus();
     await waitForChartStability(chart);
@@ -1489,9 +1507,15 @@ export function getSwapChainText() {
     return label!.textContent;
 }
 
+/** The chart's own proxy elements (keyboard, legend buttons): a chart left undestroyed by an earlier test is also in
+ * the document, so queries start here rather than at `document`. */
+export function getCanvasProxyElement(chart: ChartOrProxy): HTMLElement {
+    return deproxy(chart).getModuleContext().widgets.chartWidget.getElement();
+}
+
 /** The chart's accessible name, which labels the proxy element standing in for the canvas. */
 export function getChartAriaLabel(chart: ChartOrProxy) {
-    return deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy').getAttribute('aria-label');
+    return getCanvasProxyElement(chart).getAttribute('aria-label');
 }
 
 /**
@@ -1500,7 +1524,7 @@ export function getChartAriaLabel(chart: ChartOrProxy) {
  * earlier test can hold the same id.
  */
 export function getChartAriaDescription(chart: ChartOrProxy) {
-    const canvasProxy = deproxy(chart).getModuleContext().domManager.getParent('canvas-proxy');
+    const canvasProxy = getCanvasProxyElement(chart);
     const describedBy = canvasProxy.getAttribute('aria-describedby');
     if (describedBy == null) return undefined;
     return describedBy
@@ -1515,14 +1539,14 @@ export function getChartAriaDescription(chart: ChartOrProxy) {
 
 // The series-area widget handles keyboard navigation.
 export async function pressKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
 }
 
 export async function releaseKey(chart: ChartOrProxy, key: string, modifiers: KeyboardEventInit = {}) {
-    const seriesArea = keyboardRoot(chart).querySelector<HTMLElement>('.ag-charts-series-area');
+    const seriesArea = getCanvasProxyElement(chart).querySelector<HTMLElement>('.ag-charts-series-area');
     expect(seriesArea).not.toBeNull();
     seriesArea!.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true, ...modifiers }));
     await waitForChartStability(chart);
@@ -1556,14 +1580,29 @@ export async function createChart(options: AgChartOptions<any, any>): Promise<Ag
     return chart;
 }
 
-// The indicator is positioned relative to the series rect.
-function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
-    const indicator = document.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
-    expect(indicator).not.toBeNull();
+// The indicator is positioned relative to the series rect: a box for most datums, a path (`M`, `L`, `C` and `Z` with
+// x,y pairs) for shapes such as sectors, which is bounded by its points.
+export function getFocusIndicatorCanvasBBox(chart: ChartOrProxy) {
     const seriesRect = new Caster(deproxy(chart))
         .accessProperty('seriesAreaManager')
         .accessProperty('seriesRect')
         .cast(BBox).value;
+    // Scoped to the chart, as a chart another test leaves behind keeps its own focus indicator in the page.
+    const root = getCanvasProxyElement(chart).closest('.ag-charts-wrapper');
+    expect(root, 'chart wrapper').not.toBeNull();
+    const pathData = root!.querySelector('.ag-charts-focus-indicator > svg > path')?.getAttribute('d');
+    if (pathData != null) {
+        // Coordinates are read as x,y pairs, which holds only for these commands.
+        expect(pathData.replaceAll(/[^A-Za-z]/g, ''), 'focus indicator path commands').toMatch(/^[MLCZ]*$/);
+        const values = pathData.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
+        const xs = values.filter((_, i) => i % 2 === 0);
+        const ys = values.filter((_, i) => i % 2 === 1);
+        expect(xs.length).toBeGreaterThan(0);
+        const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+        return new BBox(seriesRect.x + x0, seriesRect.y + y0, Math.max(...xs) - x0, Math.max(...ys) - y0);
+    }
+    const indicator = root!.querySelector<HTMLElement>('.ag-charts-focus-indicator > div');
+    expect(indicator).not.toBeNull();
     const { left, top, width, height } = indicator!.style;
     return new BBox(
         seriesRect.x + Number.parseFloat(left),
@@ -1663,7 +1702,8 @@ export function spyOnAnimationManager() {
  * nodes by each series' `applyFn`, so {@link createSceneGeometrySampler} reads the live per-frame
  * values directly.
  */
-export function spyOnAnimationFrames() {
+/** `runToEndFrameMs` is the frame interval `runToEnd` steps by; a test that reads only the settled frame can step coarsely. */
+function createAnimationFrames({ runToEndFrameMs = 16 }: { runToEndFrameMs?: number } = {}) {
     const mocks: { mockRestore: () => void }[] = [];
     const rafCbs: Map<number, (time: number) => Promise<void> | void> = new Map();
     let nextRafId = 1;
@@ -1683,7 +1723,7 @@ export function spyOnAnimationFrames() {
         await deproxy(chartOrProxy).waitForUpdate(5000, true);
     };
 
-    beforeEach(() => {
+    const install = () => {
         // Drop the environment terms (`!rafAvailable`, `skipAnimations`) but preserve batch-level
         // skips: product snap paths (resize, skipCurrentBatch) must still skip.
         const isSkippedMock = vi.spyOn(AnimationManager.prototype, 'isSkipped').mockImplementation(function (
@@ -1718,22 +1758,22 @@ export function spyOnAnimationFrames() {
         // NOTE: `forceTimeJump` is deliberately NOT mocked — its default `false` keeps animations in the
         // batch so they progress frame-by-frame as `fireFrame` is called.
         mocks.push(isSkippedMock, skippingFramesMock, safMock, cancelMock);
-    });
+    };
 
-    afterEach(() => {
+    const restore = () => {
         for (const mock of mocks) {
             mock.mockRestore();
         }
         mocks.length = 0;
         rafCbs.clear();
-    });
+    };
 
     /** Fire frames until the animation batch is idle (safety-capped), establishing a stable rendered state. */
     const runToEnd = async (chartOrProxy: ChartOrProxy<any>, maxFrames = 1000) => {
         await settle(chartOrProxy);
         let i = 0;
         while (rafCbs.size > 0 && i < maxFrames) {
-            await fireFrame(16);
+            await fireFrame(runToEndFrameMs);
             i++;
         }
     };
@@ -1856,12 +1896,37 @@ export function spyOnAnimationFrames() {
         return capture;
     };
 
-    return { runToEnd, captureAnimationFrames, captureUpdate, captureSnap };
+    /**
+     * Whether an animation batch is running, so that a test of the animated path can fail when nothing animates. Read from
+     * the animation phase: no public API reports it, and pixels cannot tell a snap from an animation between equal frames.
+     */
+    const isAnimating = (chartOrProxy: ChartOrProxy<any>) => currentPhaseIndex(chartOrProxy) < PHASE_ORDER.length;
+
+    return {
+        install,
+        restore,
+        frames: { runToEnd, captureAnimationFrames, captureUpdate, captureSnap, isAnimating },
+    };
+}
+
+export function spyOnAnimationFrames() {
+    const { install, restore, frames } = createAnimationFrames();
+    beforeEach(install);
+    afterEach(restore);
+    return frames;
+}
+
+/** {@link spyOnAnimationFrames} for the current test only, for a test that cannot declare it at `describe` scope. */
+export function spyOnAnimationFramesInTest(options?: Parameters<typeof createAnimationFrames>[0]) {
+    const { install, restore, frames } = createAnimationFrames(options);
+    install();
+    onTestFinished(restore);
+    return frames;
 }
 
 // Guards against a vacuously-identical comparison: a chart that failed to render leaves the
 // snapshot canvas uniform, and two uniform snapshots always match.
-export function expectNonBlank(image: ImageData): void {
+export function expectNonBlank(image: { data: Uint8ClampedArray<ArrayBufferLike> }): void {
     const [r, g, b, a] = image.data;
     let uniform = true;
     for (let i = 4; uniform && i < image.data.length; i += 4) {

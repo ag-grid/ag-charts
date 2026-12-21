@@ -1,13 +1,4 @@
-import type {
-    Node,
-    NormalisedSeriesMarkerOptions,
-    NormalisedSeriesMarkerStyle,
-    Point,
-    Scale,
-    Selection,
-    SizedPoint,
-    Writeable,
-} from 'ag-charts-core';
+import type { Node, NormalisedSeriesMarkerStyle, Point, Scale, Selection, SizedPoint, Writeable } from 'ag-charts-core';
 import { BBox, ChartAxisDirection, Transformable, clamp, findRangeExtent, inverseEaseOut } from 'ag-charts-core';
 import type { AgDrawingMode, AgMarkerShape } from 'ag-charts-types';
 
@@ -18,8 +9,17 @@ import type { AnimationManager } from '../../interaction/animationManager';
 import type { MarkerStrokePickStyle } from '../../marker/marker';
 import { Marker, markerStrokePickInflation } from '../../marker/marker';
 import type { PickFocusInputs } from '../pickTypes';
+import type { MarkerLayerStyle } from '../seriesMarker';
 import { highlightStates } from '../seriesProperties';
-import type { HighlightState, ISeries, ISeriesOptions, NodeDataDependant, SeriesNodeDatum } from '../seriesTypes';
+import type {
+    HighlightState,
+    ISeries,
+    ISeriesOptions,
+    NodeDataDependant,
+    SelectionState,
+    SeriesNodeDatum,
+} from '../seriesTypes';
+import { type StyleView, itemStates } from '../styleView';
 import type { CartesianSeriesNodeDatum } from './cartesianSeriesTypes';
 
 type NodeWithDrawingMode<D> = Node<D> & { drawingMode?: AgDrawingMode };
@@ -313,51 +313,26 @@ export function cartesianMarkerDrawMode(
     }
 }
 
-type DefaultOverrideStyle = NormalisedSeriesMarkerStyle & { size: number };
-
 interface MarkerStyleSeries {
-    getMarkerStyle<TParams>(
-        marker: NormalisedSeriesMarkerOptions<TParams>,
-        nodeDatum: object,
-        params?: TParams,
-        opts?: { highlightState?: HighlightState },
-        defaultOverrideStyle?: DefaultOverrideStyle,
-        inheritedStyle?: NormalisedSeriesMarkerStyle
-    ): NormalisedSeriesMarkerStyle & { size: number };
+    getDataSelectionState(datumIndex: undefined): SelectionState | undefined;
+    getDataCandidacyState(datumIndex: undefined): SelectionState | undefined;
 }
 
-type LineProperties = {
-    stroke?: string;
-    strokeWidth: number;
-    strokeOpacity: number;
-};
-
-export function getMarkerStyles<TItemStylerParams>(
+/**
+ * The style `view` draws a marker in for each highlight state, in the selection states of the series. The series'
+ * own style stays in no highlight state, so its `styler` runs only for states the chart draws.
+ */
+export function getMarkerStyles(
     series: MarkerStyleSeries,
-    line: LineProperties,
-    marker: NormalisedSeriesMarkerOptions<TItemStylerParams>,
-    inheritedStyle?: NormalisedSeriesMarkerStyle
-) {
-    inheritedStyle ??= {
-        stroke: line.stroke,
-        strokeOpacity: line.strokeOpacity,
-        strokeWidth: line.strokeWidth,
-    };
-
-    return highlightStates.reduce(
-        (styles, state) => {
-            styles[state] = series.getMarkerStyle(
-                marker,
-                {},
-                undefined,
-                { highlightState: state },
-                undefined,
-                inheritedStyle
-            );
-            return styles;
-        },
-        {} as Record<HighlightState, NormalisedSeriesMarkerStyle>
-    );
+    view: StyleView<MarkerLayerStyle>
+): Record<HighlightState, MarkerLayerStyle> {
+    const selectionState = series.getDataSelectionState(undefined);
+    const candidateState = series.getDataCandidacyState(undefined);
+    const styles = {} as Record<HighlightState, MarkerLayerStyle>;
+    for (const state of highlightStates) {
+        styles[state] = view.itemStyle(itemStates(state, selectionState, candidateState, true, true));
+    }
+    return styles;
 }
 
 /**

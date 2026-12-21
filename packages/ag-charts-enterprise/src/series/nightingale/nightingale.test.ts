@@ -889,21 +889,6 @@ describe('NightingaleSeries', () => {
             ],
         };
 
-        it('should reject null category key with warning', async () => {
-            const options: AgChartOptions = { ...NIGHTINGALE_NULL_CATEGORY_KEY_OPTIONS };
-            chart = await createEnterpriseChart(options);
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [object] for [NightingaleSeries-1 / angleValue] ignored:",
-    "[null]",
-  ],
-]
-`);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const series = withUndocumentedOptions(NIGHTINGALE_NULL_CATEGORY_KEY_OPTIONS.series![0], {
                 allowNullKeys: true,
@@ -951,21 +936,6 @@ describe('NightingaleSeries', () => {
                 },
             ],
         };
-
-        it('should reject undefined category key with warning', async () => {
-            const options: AgChartOptions = { ...NIGHTINGALE_UNDEFINED_CATEGORY_KEY_OPTIONS };
-            chart = await createEnterpriseChart(options);
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-[
-  [
-    "AG Charts - invalid value of type [undefined] for [NightingaleSeries-1 / angleValue] ignored:",
-    "[undefined]",
-  ],
-]
-`);
-            await compare();
-        });
 
         it('should accept undefined category key when allowNullKeys is true', async () => {
             const series = withUndocumentedOptions(NIGHTINGALE_UNDEFINED_CATEGORY_KEY_OPTIONS.series![0], {

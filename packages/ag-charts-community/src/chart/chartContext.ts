@@ -1,6 +1,7 @@
 import {
     AgDocument,
     CallbackCache,
+    ChartRootWidget,
     type DynamicContext,
     EventEmitter,
     type Logger,
@@ -36,7 +37,6 @@ import { CollapsedManager } from './interaction/collapsedManager';
 import { HighlightManager } from './interaction/highlightManager';
 import { InteractionManager } from './interaction/interactionManager';
 import { TooltipManager } from './interaction/tooltipManager';
-import { WidgetSet } from './interaction/widgetSet';
 import { ZoomManager } from './interaction/zoomManager';
 import { LabelManager } from './layout/labelManager';
 import { LayoutManager } from './layout/layoutManager';
@@ -91,6 +91,8 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         vars.cssColorExpressions,
         vars.injectStyles === false ? { logger: vars.logger, version: VERSION } : undefined
     );
+    // Built here rather than in DOMManager, so bundles that reach DOMManager without a chart leave the widget tree out.
+    const widgets = domManager.createRootWidget((elements, origin) => new ChartRootWidget(elements, origin));
     const canvasElement = domManager.addChild(
         'canvas',
         'scene-canvas',
@@ -115,7 +117,9 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .constant('domManager', domManager)
         // Scene lifecycle is managed by `Chart.destroy()` — it may strip-without-destroy
         // when transferable resources are preserved across chart-type switches.
-        .ref('scene', scene);
+        .ref('scene', scene)
+        // DOMManager owns the widget tree and destroys it.
+        .ref('widgets', widgets);
 
     ctx.service('validations', (c) => new ChartValidations(c))
         .service('callbackCache', (c) => new CallbackCache(c.logger))
@@ -126,7 +130,6 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .service('interactionManager', () => new InteractionManager())
         .service('optionsGraphService', (c) => new OptionsGraphService(c.logger))
         .service('chartTypeOriginator', (c) => new ChartTypeOriginator(chart, c.logger))
-        .service('widgets', (c) => new WidgetSet(c, { withDragInterpretation: vars.withDragInterpretation }))
         .service('axisManager', (c) => new AxisManager(c.eventsHub, vars.root))
         .service('highlightManager', (c) => new HighlightManager(c))
         .service('layoutManager', (c) => new LayoutManager(c.eventsHub))
@@ -143,6 +146,10 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
         .service('tooltipManager', (c) => new TooltipManager(c.eventsHub, c.localeManager, c.domManager, chart.tooltip))
         .service('dataService', (c) => new DataService<any>(c.eventsHub, chart, c.animationManager, c.logger))
         .service('zoomManager', (c) => new ZoomManager(c));
+
+    if (vars.withDragInterpretation) {
+        widgets.enableDragInterpretation();
+    }
 
     // Built eagerly: it attaches its scene nodes and listeners on construction.
     ctx.constant('seriesArea', new SeriesArea(ctx));

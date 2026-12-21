@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgChartOptions, AgStandaloneChartOptions } from 'ag-charts-community';
+import type { AgChartOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
 import {
+    COMMUNITY_SERIES_FIXTURES,
     type Chart,
     IMAGE_SNAPSHOT_DEFAULTS,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
     deproxy,
     getSeriesNodeData,
+    prepareProcessedOptions,
+    prepareTestOptions,
     setupMockCanvas,
     setupMockConsole,
 } from 'ag-charts-community-test';
@@ -17,6 +20,7 @@ import { ukData } from './series/map-test/ukData';
 import { ukRoadData } from './series/map-test/ukRoadData';
 import ukRoadTopology from './series/map-test/ukRoadTopology.json';
 import ukTopology from './series/map-test/ukTopology.json';
+import { ENTERPRISE_SERIES_FIXTURES } from './test/conformance/enterpriseSeriesFixtures';
 import { getSeriesNodeDataContext } from './test/featureAccessors';
 import { getHierarchyRootNode } from './test/seriesAccessors';
 import { createEnterpriseChart } from './test/utils';
@@ -63,15 +67,6 @@ describe('Enterprise highlight defaults', () => {
 
         const fallback = getSeriesNodeData<HighlightNodeDatum>(chartInstance, seriesIndex);
         return fallback[datumIndex] ?? fallback[0];
-    };
-
-    // The first node datum of the series' context that `isPreferred` accepts, else the first datum it holds.
-    const firstNodeDatum = (
-        chartInstance: Chart,
-        isPreferred: (datum: HighlightNodeDatum & { type?: unknown; datum?: unknown }) => boolean
-    ): HighlightNodeDatum | undefined => {
-        const nodeData = getSeriesNodeDataContext<HighlightNodeDatum>(chartInstance)?.nodeData;
-        return nodeData?.find(isPreferred) ?? nodeData?.[0];
     };
 
     const runHighlightSnapshot = async (testCase: HighlightTestCase) => {
@@ -191,52 +186,6 @@ describe('Enterprise highlight defaults', () => {
         { direction: 'E', metricA: 24, metricB: 19 },
         { direction: 'S', metricA: 32, metricB: 27 },
         { direction: 'W', metricA: 26, metricB: 21 },
-    ];
-
-    const heatmapData = [
-        { weekday: 'Mon', period: 'Morning', intensity: 2 },
-        { weekday: 'Mon', period: 'Afternoon', intensity: 4 },
-        { weekday: 'Tue', period: 'Morning', intensity: 5 },
-        { weekday: 'Tue', period: 'Afternoon', intensity: 3 },
-        { weekday: 'Wed', period: 'Morning', intensity: 6 },
-        { weekday: 'Wed', period: 'Afternoon', intensity: 2 },
-    ];
-
-    const waterfallData = [
-        { stage: 'Revenue', value: 250 },
-        { stage: 'COGS', value: -120 },
-        { stage: 'Operating', value: -60 },
-        { stage: 'Other', value: 25 },
-        { stage: 'Net', value: 95 },
-    ];
-
-    const sankeyData = [
-        { from: 'Marketing', to: 'Leads', value: 120 },
-        { from: 'Leads', to: 'Opportunities', value: 80 },
-        { from: 'Opportunities', to: 'Closed', value: 45 },
-        { from: 'Marketing', to: 'Awareness', value: 60 },
-    ];
-
-    const chordData = [
-        { from: 'North', to: 'East', value: 12 },
-        { from: 'East', to: 'South', value: 10 },
-        { from: 'South', to: 'West', value: 14 },
-        { from: 'West', to: 'North', value: 9 },
-        { from: 'North', to: 'South', value: 7 },
-    ];
-
-    const funnelStages = [
-        { stage: 'Visitors', value: 1000 },
-        { stage: 'Signups', value: 600 },
-        { stage: 'Trials', value: 260 },
-        { stage: 'Customers', value: 120 },
-    ];
-
-    const pyramidStages = [
-        { stage: 'Prospects', value: 900 },
-        { stage: 'Qualified', value: 520 },
-        { stage: 'Proposal', value: 270 },
-        { stage: 'Closed', value: 140 },
     ];
 
     const multiSeriesCases: HighlightTestCase[] = [
@@ -604,137 +553,6 @@ describe('Enterprise highlight defaults', () => {
         },
     ];
 
-    const sankeyOptions: AgStandaloneChartOptions = {
-        data: sankeyData,
-        series: [
-            {
-                type: 'sankey',
-                fromKey: 'from',
-                toKey: 'to',
-                sizeKey: 'value',
-                label: { enabled: true },
-                link: { strokeWidth: 1 },
-            },
-        ],
-    };
-
-    const chordOptions: AgStandaloneChartOptions = {
-        data: chordData,
-        series: [
-            {
-                type: 'chord',
-                fromKey: 'from',
-                toKey: 'to',
-                sizeKey: 'value',
-                label: { enabled: true },
-            },
-        ],
-    };
-
-    const pyramidOptions: AgStandaloneChartOptions = {
-        data: pyramidStages,
-        series: [
-            {
-                type: 'pyramid',
-                stageKey: 'stage',
-                valueKey: 'value',
-                label: { enabled: true },
-                stageLabel: { enabled: true },
-            },
-        ],
-    };
-
-    const singleSeriesCases: HighlightTestCase[] = [
-        {
-            name: 'heatmap',
-            options: {
-                data: heatmapData,
-                series: [
-                    {
-                        type: 'heatmap',
-                        xKey: 'weekday',
-                        yKey: 'period',
-                        colorKey: 'intensity',
-                        label: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'waterfall',
-            options: {
-                data: waterfallData,
-                series: [
-                    {
-                        type: 'waterfall',
-                        xKey: 'stage',
-                        yKey: 'value',
-                        item: {
-                            positive: { label: { enabled: true } },
-                            negative: { label: { enabled: true } },
-                            total: { label: { enabled: true } },
-                        },
-                        totals: [{ index: waterfallData.length, axisLabel: 'Net', totalType: 'total' }],
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 3,
-        },
-        {
-            name: 'sankey',
-            options: sankeyOptions,
-            getDatum: (chartInstance) => firstNodeDatum(chartInstance, (datum) => datum.type != null),
-        },
-        {
-            name: 'chord',
-            options: chordOptions,
-            getDatum: (chartInstance) => firstNodeDatum(chartInstance, (datum) => datum.datum != null),
-        },
-        {
-            name: 'funnel',
-            options: {
-                data: funnelStages,
-                series: [
-                    {
-                        type: 'funnel',
-                        stageKey: 'stage',
-                        valueKey: 'value',
-                        label: { enabled: true },
-                        stageLabel: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'cone-funnel',
-            options: {
-                data: funnelStages,
-                series: [
-                    {
-                        type: 'cone-funnel',
-                        stageKey: 'stage',
-                        valueKey: 'value',
-                        label: { enabled: true },
-                        stageLabel: { enabled: true },
-                    },
-                ],
-            },
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-        {
-            name: 'pyramid',
-            options: pyramidOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
     it.each([2, 4])('defaults both modes to single on a polar chart with %i series', async (count) => {
         chart = deproxy(
             await createEnterpriseChart({
@@ -759,14 +577,6 @@ describe('Enterprise highlight defaults', () => {
 
     describe('multi series', () => {
         for (const testCase of multiSeriesCases) {
-            it(`${testCase.name} series dims unhighlighted items`, async () => {
-                await runHighlightSnapshot(testCase);
-            });
-        }
-    });
-
-    describe('single series', () => {
-        for (const testCase of singleSeriesCases) {
             it(`${testCase.name} series dims unhighlighted items`, async () => {
                 await runHighlightSnapshot(testCase);
             });
@@ -1237,5 +1047,85 @@ describe('Enterprise highlight defaults', () => {
                 await compare();
             });
         });
+    });
+});
+
+type Bucket = 'unhighlightedItem' | 'unhighlightedBranch' | 'unhighlightedSeries';
+type BucketStyle = { opacity?: number; fillOpacity?: number; strokeOpacity?: number };
+type HighlightOptions = { highlight?: Partial<Record<Bucket, BucketStyle>> };
+
+/**
+ * The highlight buckets each series type dims by default (an opacity, fill or stroke opacity below 1), under the test theme the shared conformance
+ * chart uses. The C4 dimming check derives its expectation from these options, so this guards a theme default that
+ * stops dimming, or starts, from passing it unnoticed.
+ */
+const EXPECTED: Record<string, Bucket[]> = {
+    area: ['unhighlightedSeries'],
+    bar: ['unhighlightedSeries'],
+    bubble: ['unhighlightedSeries'],
+    histogram: ['unhighlightedSeries'],
+    line: ['unhighlightedSeries'],
+    scatter: ['unhighlightedSeries'],
+    donut: ['unhighlightedItem', 'unhighlightedSeries'],
+    pie: ['unhighlightedItem', 'unhighlightedSeries'],
+    'box-plot': ['unhighlightedSeries'],
+    candlestick: ['unhighlightedSeries'],
+    chord: ['unhighlightedItem'],
+    'cone-funnel': [],
+    funnel: [],
+    heatmap: [],
+    hlc: ['unhighlightedSeries'],
+    'map-line': ['unhighlightedItem', 'unhighlightedSeries'],
+    'map-line-background': [],
+    'map-marker': ['unhighlightedSeries'],
+    'map-shape': ['unhighlightedSeries'],
+    'map-shape-background': [],
+    nightingale: ['unhighlightedSeries'],
+    ohlc: ['unhighlightedSeries'],
+    organization: [],
+    pyramid: [],
+    'radar-area': ['unhighlightedSeries'],
+    'radar-line': ['unhighlightedSeries'],
+    'radial-bar': ['unhighlightedSeries'],
+    'radial-column': ['unhighlightedSeries'],
+    'range-area': ['unhighlightedSeries'],
+    'range-bar': ['unhighlightedSeries'],
+    sankey: ['unhighlightedItem'],
+    sunburst: ['unhighlightedBranch'],
+    treemap: ['unhighlightedBranch'],
+    'treemap group': [],
+    waterfall: [],
+};
+
+const FIXTURES = { ...COMMUNITY_SERIES_FIXTURES, ...ENTERPRISE_SERIES_FIXTURES };
+
+const dimmed = (highlight: HighlightOptions['highlight']): Bucket[] =>
+    (['unhighlightedItem', 'unhighlightedBranch', 'unhighlightedSeries'] as const).filter((bucket) => {
+        const { opacity = 1, fillOpacity = 1, strokeOpacity = 1 } = highlight?.[bucket] ?? {};
+        return Math.min(opacity, fillOpacity, strokeOpacity) < 1;
+    });
+
+type SeriesHighlight = HighlightOptions & { tile?: HighlightOptions; group?: HighlightOptions };
+
+/** A treemap keeps its highlight under `tile`, and the one it applies while a group is hovered under `group`. */
+function seriesDimming(type: string, series: SeriesHighlight): Record<string, Bucket[]> {
+    const result = { [type]: dimmed(series.tile?.highlight ?? series.highlight) };
+    if (series.group != null) result[`${type} group`] = dimmed(series.group.highlight);
+    return result;
+}
+
+describe('Series highlight default opacities', () => {
+    it('pins which buckets the C4 dimming check reads as dimming', () => {
+        const actual: Record<string, Bucket[]> = {};
+        for (const [type, fixture] of Object.entries(FIXTURES)) {
+            // Gauges take no series options.
+            const options = prepareTestOptions({ ...fixture.options } as Parameters<typeof prepareTestOptions>[0]);
+            const series = (prepareProcessedOptions(options).processedOptions as { series?: SeriesHighlight[] }).series;
+            if (series == null || series.length === 0) continue;
+            const [first, ...rest] = series.map((s) => seriesDimming(type, s));
+            for (const other of rest) expect(other, `${type}: every series resolves the same`).toEqual(first);
+            Object.assign(actual, first);
+        }
+        expect(actual).toEqual(EXPECTED);
     });
 });

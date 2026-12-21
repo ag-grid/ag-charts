@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 
-import { BBox, Group, type Node, Transformable } from 'ag-charts-core';
+import { BBox, type CanvasPoint, Group, type Node, Transformable } from 'ag-charts-core';
 
 import type { HighlightNodeDatum } from '../../core/eventsHub';
 import type { SeriesNodeDataContext, UnknownSeries } from '../series/series';
@@ -12,6 +12,30 @@ export function getSeriesAt(chartOrProxy: ChartOrProxy<any>, index = 0): Unknown
     const series = deproxy(chartOrProxy).series[index];
     expect(series, `series ${index}`).toBeDefined();
     return series;
+}
+
+/** Every series the chart holds, in order, hidden ones included. */
+export function getAllSeries(chartOrProxy: ChartOrProxy<any>): UnknownSeries[] {
+    return deproxy(chartOrProxy).series;
+}
+
+/** The scene groups the series at `index` paints into, its background group (an area's fill) among them. */
+export function getSeriesRenderGroups(chartOrProxy: ChartOrProxy<any>, index = 0): Group[] {
+    return getSeriesAt(chartOrProxy, index).getRenderGroups();
+}
+
+/** Whether the series at `index` exposes node data: map and hierarchy series do not. */
+export function hasSeriesNodeData(chartOrProxy: ChartOrProxy<any>, index = 0): boolean {
+    return typeof (getSeriesAt(chartOrProxy, index) as { getNodeData?: unknown }).getNodeData === 'function';
+}
+
+/** Where a node datum's midpoint of the series at `index` lands on the canvas. */
+export function getSeriesMidPointCanvas(
+    chartOrProxy: ChartOrProxy<any>,
+    index: number,
+    datum: { midPoint?: { x: number; y: number } }
+): CanvasPoint {
+    return getSeriesAt(chartOrProxy, index).toCanvasFromMidPoint(datum);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
+    AgAnchoredTextAnnotation,
     AgAnnotation,
     AgAnnotationsEvent,
     AgAnnotationsToolbarItem,
@@ -19,6 +20,7 @@ import {
     getAxisLayoutState,
     getSeriesRect,
     hoverAction,
+    keyDownAction,
     mouseDownAction,
     mouseUpAction,
     pressKey,
@@ -46,6 +48,7 @@ import {
     getAnnotationYAxisDomain,
     giveChartLayout,
     hasAnnotationAxisButton,
+    pressAnnotationToolbarCreate,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { AxisLabelScene } from './scenes/axisLabelScene';
@@ -1114,6 +1117,326 @@ describe('Annotations', () => {
             ]);
             expect(numberImage).not.toMatchImage(baseline, { writeDiff: false });
             expect(bigintImage).toMatchImage(numberImage);
+        });
+    });
+
+    describe('series area positions', () => {
+        const [X_MIN, X_MAX] = [new Date('2024-01-01').getTime(), new Date('2024-12-31').getTime()];
+        // Dates in annotation state take the memento's encoded form.
+        const atRatio = (ratio: number) => ({
+            __type: 'date' as const,
+            value: new Date(X_MIN + ratio * (X_MAX - X_MIN)).toISOString(),
+        });
+        const FIXED_AXES_OPTIONS: AgCartesianChartOptions = {
+            ...ANNOTATIONS_EXAMPLE_OPTIONS,
+            axes: {
+                x: { type: 'time', min: new Date(X_MIN), max: new Date(X_MAX), nice: false },
+                y: { type: 'number', min: 0, max: 100, nice: false },
+            },
+        };
+        const prepareFixedAxesChart = (annotations: AgAnnotation[] = []) =>
+            prepareChart({ annotations }, FIXED_AXES_OPTIONS);
+
+        type SeriesAreaPosition = number | { ratio?: number; offset?: number };
+
+        /** The canvas position of a position in the series area on each axis, where a number is a ratio. */
+        function canvasPoint(x: SeriesAreaPosition, y: SeriesAreaPosition) {
+            const { x: left, y: top, width, height } = getSeriesRect(chart);
+            const distance = (position: SeriesAreaPosition, size: number) =>
+                typeof position === 'number' ? position * size : (position.ratio ?? 0) * size + (position.offset ?? 0);
+            return { x: left + distance(x, width), y: top + height - distance(y, height) };
+        }
+
+        async function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+            await hoverAction(from.x, from.y)(chart);
+            await dragAction(from, to)(chart);
+            await waitForChartStability(chart);
+        }
+
+        const dialogTabs = () =>
+            Array.from(chartBody().querySelectorAll('.ag-charts-dialog__tab-button'), (button) => button.textContent);
+        const dialogInputs = () =>
+            Array.from(
+                chartBody().querySelectorAll<HTMLInputElement>('.ag-charts-dialog input[aria-label]'),
+                (input) => [input.getAttribute('aria-label'), input.value]
+            );
+
+        const VALUE = 'a number or bigint, a string or a date or an object';
+        const POSITION = 'a `{ ratio, offset }` position';
+        const COORDINATE = `${VALUE} or ${POSITION}`;
+        const warning = (option: string, input: string, expecting: string) =>
+            `AG Charts - Option \`${option}\` cannot be set to \`${input}\`; expecting ${expecting}, ignoring.`;
+
+        it('draws a ratio, an offset or both at the axis value of that position', async () => {
+            await prepareFixedAxesChart();
+            const baseline = ctx.snapshot();
+            const { width, height } = getSeriesRect(chart);
+            const noLabel = { axisLabel: { enabled: false } };
+
+            const byValue = await applyAnnotations([
+                { type: 'line', start: { x: atRatio(0.25), y: 20 }, end: { x: atRatio(0.75), y: 80 } },
+                { type: 'vertical-line', value: atRatio(0.5), ...noLabel },
+                { type: 'horizontal-line', value: 40, ...noLabel },
+                { type: 'arrow-up', x: atRatio(0.6), y: 30 },
+            ]);
+            const byPosition = await applyAnnotations([
+                {
+                    type: 'line',
+                    start: { x: { ratio: 0.25 }, y: 20 },
+                    end: { x: { offset: width * 0.75 }, y: { ratio: 0.5, offset: height * 0.3 } },
+                },
+                { type: 'vertical-line', value: { ratio: 0.5 }, ...noLabel },
+                { type: 'horizontal-line', value: { offset: height * 0.4 }, ...noLabel },
+                { type: 'arrow-up', x: { ratio: 0.6 }, y: { ratio: 0.3 } },
+            ]);
+
+            expect(byValue).not.toMatchImage(baseline, { writeDiff: false });
+            expect(byPosition).toMatchImage(byValue);
+        });
+
+        it('keeps a position in its place in the series area when the chart resizes and its axis rescales', async () => {
+            const noLabel = { axisLabel: { enabled: false } };
+            await prepareFixedAxesChart([
+                { type: 'horizontal-line', value: { ratio: 0.5 }, ...noLabel },
+                { type: 'horizontal-line', value: { offset: 40 }, ...noLabel },
+                { type: 'vertical-line', value: { ratio: 0.25, offset: 20 }, ...noLabel },
+            ]);
+            await chart.updateDelta({ width: 500, height: 350, axes: { y: { max: 200 } } });
+            await waitForChartStability(chart);
+            const byPosition = ctx.snapshot();
+            const baseline = await applyAnnotations([]);
+
+            const { width, height } = getSeriesRect(chart);
+            const byValue = await applyAnnotations([
+                { type: 'horizontal-line', value: 100, ...noLabel },
+                { type: 'horizontal-line', value: (200 * 40) / height, ...noLabel },
+                { type: 'vertical-line', value: atRatio(0.25 + 20 / width), ...noLabel },
+            ]);
+
+            expect(byPosition).not.toMatchImage(baseline, { writeDiff: false });
+            expect(byPosition).toMatchImage(byValue);
+        });
+
+        it('draws every type that takes a position, labelling only the axes that a value positions', async () => {
+            await prepareFixedAxesChart([
+                { type: 'line', start: { x: { ratio: 0.05 }, y: 90 }, end: { x: atRatio(0.3), y: { ratio: 0.7 } } },
+                { type: 'arrow', start: { x: atRatio(0.05), y: { offset: 20 } }, end: { x: { ratio: 0.3 }, y: 40 } },
+                { type: 'horizontal-line', value: { ratio: 0.5 } },
+                { type: 'vertical-line', value: { ratio: 0.35, offset: 10 } },
+                { type: 'text', x: { ratio: 0.1 }, y: { ratio: 0.3 }, text: 'Text' },
+                { type: 'comment', x: { ratio: 0.25 }, y: 30, text: 'Comment' },
+                { type: 'note', x: atRatio(0.4), y: { ratio: 0.3 }, text: 'Note' },
+                {
+                    type: 'callout',
+                    start: { x: { ratio: 0.55 }, y: { ratio: 0.15 } },
+                    end: { x: { ratio: 0.65 }, y: { ratio: 0.3 } },
+                    text: 'Callout',
+                },
+                { type: 'arrow-up', x: { ratio: 0.8 }, y: { offset: 30 } },
+                { type: 'arrow-down', x: atRatio(0.9), y: { ratio: 0.8 } },
+            ]);
+
+            // The selected line's start is a position on x and a value on y, its end the other way round.
+            await clickAt(canvasPoint(0.175, 0.8));
+            await compare();
+        });
+
+        it('keeps the kind of each coordinate through the state, drags, the magnet and a paste', async () => {
+            const annotations: AgAnnotation[] = [
+                { type: 'line', start: { x: { ratio: 0.2 }, y: { offset: 100 } }, end: { x: atRatio(0.8), y: 70 } },
+                { type: 'horizontal-line', value: { ratio: 0.3, offset: 10 } },
+                { type: 'arrow', start: { x: { ratio: 0.1 }, y: 20 }, end: { x: atRatio(0.8), y: { ratio: 0.8 } } },
+                { type: 'anchored-text', x: { ratio: 0.8 }, y: { ratio: 0.85 }, text: 'Anchored' },
+            ];
+            await prepareChart(
+                { annotations },
+                { ...FIXED_AXES_OPTIONS, annotations: { enabled: true, magnet: { enabled: true, range: 'nearest' } } }
+            );
+
+            const state = chart.getState().annotations;
+            expect(state).toMatchObject(annotations);
+            await chart.setState({ ...chart.getState(), annotations: state });
+            await waitForChartStability(chart);
+            expect(chart.getState().annotations).toEqual(state);
+
+            await drag(
+                canvasPoint({ ratio: 0.2 }, { offset: 100 }),
+                canvasPoint({ ratio: 0.2, offset: 40 }, { offset: 120 })
+            );
+            await drag(canvasPoint(0.5, { ratio: 0.3, offset: 10 }), canvasPoint(0.5, { ratio: 0.3, offset: 40 }));
+            // The nearest datum is at 15 June, a ratio of about 0.455, and 50.
+            await drag(canvasPoint(0.1, 0.2), canvasPoint(0.43, 0.47));
+
+            const line = canvasPoint(0.7, { ratio: 0.3, offset: 40 });
+            await clickAt(line);
+            await keyDownAction(line.x, line.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(line.x, line.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await waitForChartStability(chart);
+
+            const anchored = canvasPoint({ ratio: 0.8, offset: 38 }, { ratio: 0.85, offset: 25 });
+            // The drag leaves the text selected, where a click would start editing it.
+            await drag(canvasPoint({ ratio: 0.8, offset: 8 }, { ratio: 0.85, offset: 5 }), anchored);
+            await keyDownAction(anchored.x, anchored.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(anchored.x, anchored.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await waitForChartStability(chart);
+
+            const { width, height } = getSeriesRect(chart);
+            const dragged = { x: 0.8 + 30 / width, y: 0.85 + 20 / height };
+            const saved = chart.getState().annotations ?? [];
+            expect(saved).toEqual([
+                expect.objectContaining({
+                    start: { x: { ratio: expect.closeTo(0.2 + 40 / width) }, y: { offset: expect.closeTo(120) } },
+                    end: { x: atRatio(0.8), y: 70 },
+                }),
+                expect.objectContaining({ value: { ratio: 0.3, offset: expect.closeTo(40) } }),
+                expect.objectContaining({ start: { x: { ratio: expect.closeTo(0.43) }, y: 50 } }),
+                expect.objectContaining({
+                    x: { ratio: expect.closeTo(dragged.x) },
+                    y: { ratio: expect.closeTo(dragged.y) },
+                }),
+                expect.objectContaining({ type: 'horizontal-line', value: { ratio: 0.3, offset: expect.closeTo(70) } }),
+                expect.objectContaining({
+                    type: 'anchored-text',
+                    x: { ratio: expect.any(Number) },
+                    y: { ratio: expect.any(Number) },
+                }),
+            ]);
+            // A pasted text moves left by half its box and up by its height, which depend on the font.
+            const [, pasted] = saved.filter(
+                (annotation): annotation is AgAnchoredTextAnnotation => annotation.type === 'anchored-text'
+            );
+            expect(pasted.x.ratio).toBeLessThan(dragged.x);
+            expect(pasted.y.ratio).toBeGreaterThan(dragged.y);
+        });
+
+        it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part and adding a missing one', async () => {
+            await prepareFixedAxesChart([
+                {
+                    type: 'line',
+                    start: { x: { ratio: 0.2 }, y: 50 },
+                    end: { x: atRatio(0.8), y: { ratio: 0.5, offset: 4 } },
+                },
+                { type: 'horizontal-line', value: { ratio: 0.2 } },
+            ]);
+            const body = chartBody();
+
+            await openAnnotationSettings(chart, canvasPoint(0.5, { ratio: 0.5, offset: 2 }));
+            expect(dialogTabs()).toEqual(['Line', 'Text', 'Coordinates']);
+            expect(dialogInputs()).toEqual([
+                ['Start: X position %', '20'],
+                ['Start: X position px', '0'],
+                ['Start: Y', '50'],
+                ['End: X', expect.stringMatching(/^2024-10-/)],
+                ['End: Y position %', '50'],
+                ['End: Y position px', '4'],
+            ]);
+
+            await commitInput(body, 'Start: X position px', '10');
+            await commitInput(body, 'End: Y position %', '25');
+            expect(chart.getState().annotations?.[0]).toMatchObject({
+                start: { x: { ratio: 0.2, offset: 10 }, y: 50 },
+                end: { y: { ratio: 0.25, offset: 4 } },
+            });
+            await press('.ag-charts-dialog__close-button');
+
+            await openAnnotationSettings(chart, canvasPoint(0.5, 0.2));
+            expect(dialogInputs()).toEqual([
+                ['Value: Y position %', '20'],
+                ['Value: Y position px', '0'],
+            ]);
+            await commitInput(body, 'Value: Y position px', '-6');
+            expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
+        });
+
+        it('creates anchored text and note from the toolbar at the ratios of the series area clicked', async () => {
+            await prepareFixedAxesChart();
+            const created = [
+                { type: 'anchored-text', x: 0.25, y: 0.6, text: 'Text' },
+                { type: 'anchored-note', x: 0.7, y: 0.3, text: 'Note' },
+            ] as const;
+            for (const { type, x, y, text } of created) {
+                pressAnnotationToolbarCreate(chart, type);
+                await clickAt(canvasPoint(x, y));
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                textArea.innerText = text;
+                textArea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                await waitForChartStability(chart);
+            }
+
+            expect(chart.getState().annotations).toEqual(
+                created.map(({ type, x, y, text }) =>
+                    expect.objectContaining({
+                        type,
+                        text,
+                        x: { ratio: expect.closeTo(x, 2) },
+                        y: { ratio: expect.closeTo(y, 2) },
+                    })
+                )
+            );
+        });
+
+        it('draws anchored text and note as text and note at the same position', async () => {
+            await prepareFixedAxesChart();
+            const baseline = ctx.snapshot();
+
+            const anchored = await applyAnnotations([
+                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
+            const unanchored = await applyAnnotations([
+                { type: 'text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
+            expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
+            expect(anchored).toMatchImage(unanchored);
+        });
+
+        it('warns about and drops a coordinate that is neither a value nor a position, or of the wrong kind for its annotation', async () => {
+            await prepareFixedAxesChart([
+                { type: 'text', x: {} as never, y: 50, text: 'Empty' },
+                { type: 'text', x: { ratio: 'half' } as never, y: 50, text: 'Half' },
+                { type: 'text', x: { groupPercentage: 0.5 } as never, y: 50, text: 'Grouping' },
+                {
+                    type: 'parallel-channel',
+                    start: { x: { ratio: 0.2 } as never, y: 20 },
+                    end: { x: atRatio(0.8), y: 40 },
+                    height: 10,
+                },
+                {
+                    type: 'date-range',
+                    start: { x: atRatio(0.2), y: 20 },
+                    end: { x: atRatio(0.8), y: { offset: 40 } as never },
+                },
+                { type: 'text', x: { ratio: 1.5 }, y: 50, text: 'Beyond' },
+                {
+                    type: 'fibonacci-retracement',
+                    start: { x: atRatio(0.2), y: { ratio: 0.2 } as never },
+                    end: { x: atRatio(0.8), y: 40 },
+                },
+                { type: 'anchored-text', x: 50 as never, y: { ratio: 0.5 }, text: 'Value' },
+            ]);
+
+            expectWarningsCalls().toEqual([
+                [warning('annotations[0][type=text].x', '{}', COORDINATE)],
+                [warning('annotations[1][type=text].x', '{"ratio":"half"}', COORDINATE)],
+                [warning('annotations[2][type=text].x', '{"groupPercentage":0.5}', COORDINATE)],
+                [warning('annotations[3][type=parallel-channel].start.x', '{"ratio":0.2}', VALUE)],
+                [warning('annotations[4][type=date-range].end.y', '{"offset":40}', VALUE)],
+                [warning('annotations[5][type=text].x', '{"ratio":1.5}', COORDINATE)],
+                [warning('annotations[6][type=fibonacci-retracement].start.y', '{"ratio":0.2}', VALUE)],
+                [warning('annotations[7][type=anchored-text].x', '50', POSITION)],
+            ]);
+            const [empty, half, grouping, channel, measurer, beyond, fibonacci, anchored] =
+                chart.getState().annotations ?? [];
+            expect(chart.getState().annotations).toHaveLength(8);
+            expect(empty).not.toHaveProperty('x');
+            expect(half).not.toHaveProperty('x');
+            expect(grouping).not.toHaveProperty('x');
+            expect(channel).not.toHaveProperty('start.x');
+            expect(measurer).not.toHaveProperty('end.y');
+            expect(beyond).not.toHaveProperty('x');
+            expect(fibonacci).not.toHaveProperty('start.y');
+            expect(anchored).not.toHaveProperty('x');
         });
     });
 

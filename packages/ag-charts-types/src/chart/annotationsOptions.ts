@@ -10,7 +10,7 @@ import type {
 } from '../series/cartesian/commonOptions';
 import type { AgToolbarButtonActionEvent, ToolbarButton, ToolbarSwitch } from './buttonOptions';
 import type { AgNumericValue } from './dataValues';
-import type { ContextDefault, CssColor, Opacity, PixelSize } from './types';
+import type { ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
 
 // *********
 // * Theme *
@@ -35,6 +35,8 @@ export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extend
     comment?: AgCommentAnnotationStyles;
     note?: AgNoteAnnotationStyles;
     text?: AgTextAnnotationStyles;
+    'anchored-text'?: AgTextAnnotationStyles;
+    'anchored-note'?: AgNoteAnnotationStyles;
 
     // Shapes
     arrow?: AgLineAnnotationStyles;
@@ -203,6 +205,8 @@ export type AgAnnotation =
     | AgCommentAnnotation
     | AgNoteAnnotation
     | AgTextAnnotation
+    | AgAnchoredTextAnnotation
+    | AgAnchoredNoteAnnotation
     // Shapes
     | AgArrowAnnotation
     | AgArrowUpAnnotation
@@ -243,7 +247,7 @@ export interface AgVerticalLineAnnotation extends AgCrossLineAnnotation {
 
 export interface AgCrossLineAnnotation extends Writeable, Visible, StrokeOptions, LineOptions {
     /** Position of the annotation specified in terms of the axis values. */
-    value: AgAnnotationValue;
+    value: AgAnnotationCoordinate;
     /** Configuration for the annotation axis label. */
     axisLabel?: AgCrossLineAxisLabel;
     /** Configuration for the drag handle. */
@@ -256,7 +260,7 @@ export interface AgCrossLineAnnotation extends Writeable, Visible, StrokeOptions
 
 export interface AgFibonacciAnnotation
     extends
-        AnnotationLinePoints,
+        AnnotationValueLinePoints,
         Extendable,
         Writeable,
         Visible,
@@ -278,7 +282,7 @@ export interface AgFibonacciRetracementAnnotation extends AgFibonacciAnnotation 
 export interface AgFibonacciRetracementTrendBasedAnnotation extends AgFibonacciAnnotation {
     type: 'fibonacci-retracement-trend-based';
     /** The retracement end point of the fibonacci annotation. */
-    endRetracement: AgAnnotationPoint;
+    endRetracement: AgAnnotationValuePoint;
 }
 
 // ***********************
@@ -295,7 +299,7 @@ export interface AgChannelAnnotationStyles
     background?: AgChannelAnnotationBackground;
 }
 
-export interface AgParallelChannelAnnotation extends AgChannelAnnotationStyles, AnnotationLinePoints {
+export interface AgParallelChannelAnnotation extends AgChannelAnnotationStyles, AnnotationValueLinePoints {
     /** Configuration for the parallel-channel annotation.*/
     type: 'parallel-channel';
     /** The height of the annotation along the y-axis. */
@@ -306,7 +310,7 @@ export interface AgParallelChannelAnnotation extends AgChannelAnnotationStyles, 
     middle?: AgChannelAnnotationMiddle;
 }
 
-export interface AgDisjointChannelAnnotation extends AgChannelAnnotationStyles, AnnotationLinePoints {
+export interface AgDisjointChannelAnnotation extends AgChannelAnnotationStyles, AnnotationValueLinePoints {
     /** Configuration for the disjoint-channel annotation.*/
     type: 'disjoint-channel';
     /** The height of the annotation along the y-axis at the start. */
@@ -349,6 +353,20 @@ export interface AgNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationPo
 export interface AgTextAnnotation extends AgTextAnnotationStyles, AgAnnotationPoint {
     /** Configuration for the text annotation. */
     type: 'text';
+    /** The text content. */
+    text: string;
+}
+
+export interface AgAnchoredTextAnnotation extends AgTextAnnotationStyles, AgAnnotationSeriesAreaPoint {
+    /** Configuration for the anchored text annotation. */
+    type: 'anchored-text';
+    /** The text content. */
+    text: string;
+}
+
+export interface AgAnchoredNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationSeriesAreaPoint {
+    /** Configuration for the anchored note annotation. */
+    type: 'anchored-note';
     /** The text content. */
     text: string;
 }
@@ -433,7 +451,7 @@ export interface AgQuickDatePriceRangeAnnotation extends AgMeasurerAnnotation {
 }
 
 export interface AgMeasurerAnnotation
-    extends AnnotationLinePoints, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
+    extends AnnotationValueLinePoints, Writeable, Visible, StrokeOptions, LineOptions, AgAnnotationAxes {
     /** Configuration for the drag handles. */
     handle?: AgAnnotationHandle;
     /** Configuration for the line text. */
@@ -550,7 +568,21 @@ interface AnnotationLinePoints {
     end: AgAnnotationPoint;
 }
 
+interface AnnotationValueLinePoints {
+    /** The starting point of a linear annotation. */
+    start: AgAnnotationValuePoint;
+    /** The end point of a linear annotation. */
+    end: AgAnnotationValuePoint;
+}
+
 export interface AgAnnotationPoint {
+    /** The x-value of the point. */
+    x: AgAnnotationCoordinate;
+    /** The y-value of the point. */
+    y: AgAnnotationCoordinate;
+}
+
+export interface AgAnnotationValuePoint {
     /** The x-value of the point. */
     x: AgAnnotationValue;
     /** The y-value of the point. */
@@ -588,6 +620,23 @@ interface Extendable {
 }
 
 export type AgAnnotationValue = AgStateSerializableValueType | AgStateSerializableGroupingValueType;
+
+/** A position in the series area, from the left edge for x and the bottom edge for y. */
+export interface AgAnnotationSeriesAreaPosition {
+    /** The distance as a ratio of the series area's width or height. */
+    ratio?: Ratio;
+    /** The distance in pixels, on top of the `ratio` distance. */
+    offset?: PixelSize;
+}
+
+export type AgAnnotationCoordinate = AgAnnotationValue | AgAnnotationSeriesAreaPosition;
+
+export interface AgAnnotationSeriesAreaPoint {
+    /** The x-position of the point. */
+    x: AgAnnotationSeriesAreaPosition;
+    /** The y-position of the point. */
+    y: AgAnnotationSeriesAreaPosition;
+}
 
 // ***********
 // * Toolbar *
@@ -663,6 +712,8 @@ export type AgAnnotationsToolbarButtonValue =
     | 'comment'
     | 'callout'
     | 'note'
+    | 'anchored-text'
+    | 'anchored-note'
     | 'clear';
 
 export type AgAnnotationsToolbarSwitchValue = 'magnet';

@@ -10,8 +10,8 @@ import { AxisLabelScene } from './axisLabelScene';
 type AxisPosition = NonNullable<AnnotationAxisContext['position']>;
 
 interface UpdateOpts {
-    /** Where the annotation's handles are, relative to the series area. */
-    points: Point[];
+    /** The handle positions in series area pixels, without anchored axes. */
+    points: Array<Partial<Point>>;
     axisLabel: SelectionAxisLabelDatum;
     axisShading: FillFields;
     selected: boolean;
@@ -75,6 +75,7 @@ class AxisSelectionOverlay {
         const byPixel = new Map<number, number>();
         for (const point of points) {
             const p = isX ? point.x : point.y;
+            if (p == null) continue;
             const pixel = Math.round(p);
             if (!byPixel.has(pixel)) byPixel.set(pixel, p);
         }
@@ -251,7 +252,7 @@ export class SelectionAxesScene {
     private readonly x = new AxisSelectionOverlay();
     private readonly y = new AxisSelectionOverlay();
     private last?: {
-        coords: number[];
+        coords: Array<number | undefined>;
         axisLabel: SelectionAxisLabelDatum;
         axisShading: FillFields;
         selected: boolean;
@@ -298,7 +299,7 @@ export class SelectionAxesScene {
             return true;
         }
 
-        const coords: number[] = [];
+        const coords: Array<number | undefined> = [];
         for (const { x, y } of points) coords.push(x, y);
         this.last = {
             coords,

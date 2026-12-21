@@ -2,11 +2,14 @@
  * Shared utilities for benchmark examples.
  * Symlinked into each benchmark example folder for direct import.
  */
-import type { AgChartInstance, AgChartOptions } from 'ag-charts-types';
+import type { AgChartInstance, AgChartInstanceOptions, AgChartOptions } from 'ag-charts-types';
+
+// Any chart, a preset's included, as the helpers use only methods that every chart has.
+type BenchmarkChart = AgChartInstance<AgChartInstanceOptions>;
 
 // Type for chart reference that allows reassignment (for performInitialLoad)
 export interface ChartRef {
-    current: AgChartInstance | null;
+    current: BenchmarkChart | null;
 }
 
 // Type for mutable data reference (for high-frequency operations)
@@ -29,7 +32,7 @@ export interface SeriesVisibilityState {
  * Yields to the event loop before waiting for the chart update,
  * ensuring dispatched events are processed.
  */
-export async function waitForAsyncEventTriggeredUpdate(chart: AgChartInstance): Promise<void> {
+export async function waitForAsyncEventTriggeredUpdate(chart: BenchmarkChart): Promise<void> {
     await new Promise((r) => setTimeout(r, 0));
     await chart.waitForUpdate();
 }
@@ -243,10 +246,10 @@ export function isVersionInRange(currentVersion: string, minVersion?: string, ma
  * @param createFn - Function to create chart (default: AgCharts.create)
  * @returns Elapsed time in milliseconds (excludes destroy time)
  */
-export async function performInitialLoad<T extends AgChartOptions>(
+export async function performInitialLoad<T extends AgChartInstanceOptions>(
     options: T,
     chartRef: ChartRef,
-    createFn: (opts: T) => AgChartInstance
+    createFn: (opts: T) => BenchmarkChart
 ): Promise<number> {
     // Destroy existing chart BEFORE timing starts (not measured)
     if (chartRef.current) {
@@ -313,7 +316,7 @@ export async function performZoom<T extends AgChartOptions>(
  * @returns Elapsed time in milliseconds
  */
 export async function performLegendToggle(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     options: AgChartOptions,
     visibilityState: SeriesVisibilityState,
     count: number
@@ -351,7 +354,7 @@ export async function performLegendToggle(
  * @returns Elapsed time in milliseconds
  */
 export async function performDatumHighlight(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     container: HTMLElement,
     count: number
 ): Promise<number> {
@@ -390,7 +393,7 @@ export async function performDatumHighlight(
  * @returns Elapsed time in milliseconds
  */
 export async function performAppend<T>(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     dataRef: DataRef<T>,
     generator: DataGenerator<T>,
     batchSize: number
@@ -412,11 +415,7 @@ export async function performAppend<T>(
  * @param batchSize - Number of items to remove from the beginning
  * @returns Elapsed time in milliseconds
  */
-export async function performRemove<T>(
-    chart: AgChartInstance,
-    dataRef: DataRef<T>,
-    batchSize: number
-): Promise<number> {
+export async function performRemove<T>(chart: BenchmarkChart, dataRef: DataRef<T>, batchSize: number): Promise<number> {
     const itemsToRemove = dataRef.data.slice(0, batchSize);
     dataRef.data = dataRef.data.slice(batchSize);
 
@@ -437,7 +436,7 @@ export async function performRemove<T>(
  * @returns Elapsed time in milliseconds
  */
 export async function performRollingWindow<T>(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     dataRef: DataRef<T>,
     generator: DataGenerator<T>,
     batchSize: number,
@@ -467,7 +466,7 @@ export async function performRollingWindow<T>(
  * @returns Elapsed time in milliseconds
  */
 export async function performUpdate<T>(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     dataRef: DataRef<T>,
     batchSize: number,
     mutator: (item: T) => void
@@ -494,7 +493,7 @@ export async function performUpdate<T>(
  * @returns Elapsed time in milliseconds
  */
 export async function performRemoveById<T>(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     dataRef: DataRef<T>,
     batchSize: number,
     idKey: string
@@ -519,7 +518,7 @@ export async function performRemoveById<T>(
  * @returns Elapsed time in milliseconds
  */
 export async function performUpdateById<T>(
-    chart: AgChartInstance,
+    chart: BenchmarkChart,
     dataRef: DataRef<T>,
     batchSize: number,
     replacementFactory: (item: T) => T

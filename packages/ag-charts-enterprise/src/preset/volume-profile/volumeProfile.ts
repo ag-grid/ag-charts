@@ -18,6 +18,7 @@ import {
 import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
+    AgPaletteColors,
     AgSelectionClickMode,
     AgVolumeProfileOptions,
     AgVolumeProfileSelectedBandOptions,
@@ -102,15 +103,22 @@ function createBarStyleOptions(
     const useThemeStroke = style?.stroke == null;
     if (!useThemeFill && !useThemeStroke) return options;
 
-    // Runs per datum: it returns only the colours the user left unset, and allocates nothing else.
-    const simpleItemStyler = () => {
-        const colours = getTheme().palette[paletteKey];
-        if (!useThemeStroke) return { fill: colours?.fill };
-        if (!useThemeFill) return { stroke: colours?.stroke };
-        return { fill: colours?.fill, stroke: colours?.stroke };
+    // Runs per datum: the palette colours the user left unset, built again only when the palette changes.
+    let palette: AgPaletteColors | undefined;
+    let colours: AgBarSeriesStyle = {};
+    const datumStyler = () => {
+        const next = getTheme().palette[paletteKey];
+        if (next !== palette) {
+            palette = next;
+            colours = {
+                fill: useThemeFill ? next?.fill : undefined,
+                stroke: useThemeStroke ? next?.stroke : undefined,
+            };
+        }
+        return colours;
     };
 
-    return { ...options, simpleItemStyler };
+    return { ...options, datumStyler };
 }
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.

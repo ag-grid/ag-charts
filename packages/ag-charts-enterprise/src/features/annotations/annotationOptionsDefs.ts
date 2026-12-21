@@ -307,6 +307,8 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                                 'comment',
                                 'callout',
                                 'note',
+                                'anchored-text',
+                                'anchored-note',
                                 'clear'
                             )
                         ),
@@ -403,6 +405,8 @@ export const annotationThemeOptionsDef: OptionsDefs<AgAnnotationsThemeableOption
     comment: withThemeTextAlign(annotationCommentStylesDefs),
     note: withThemeTextAlign(annotationNoteStylesDefs),
     text: withThemeTextAlign(annotationTextStylesDef),
+    'anchored-text': withThemeTextAlign(annotationTextStylesDef),
+    'anchored-note': withThemeTextAlign(annotationNoteStylesDefs),
     arrow: annotationLineStyleDefs,
     'arrow-up': annotationShapeStylesDefs,
     'arrow-down': annotationShapeStylesDefs,

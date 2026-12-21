@@ -234,7 +234,7 @@ export class SankeySeries extends FlowProportionSeries<
         };
         const states = this.itemStates(highlightState, selectionState, candidateState);
         const layered = view.itemLayered(states, palette);
-        let style = getShapeStyle(view.finish(layered), gradientDefaults, patternDefaults, fillImageDefaults);
+        let style = getShapeStyle(layered, gradientDefaults, patternDefaults, fillImageDefaults);
 
         const { itemStyler } = partOptions;
         if (itemStyler != null && stylerParams != null && datumIndex != null) {

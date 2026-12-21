@@ -73,11 +73,13 @@ export abstract class StartEndScene<Datum extends StartEndDatum> extends LinearS
             : undefined;
 
         const translation = Vec2.sub(target, dragState.offset);
+        const like = datum[activeHandle];
         const { [activeHandle]: point } = translate(
             { [activeHandle]: dragState[activeHandle] },
-            snapping ? translation : magnetTranslation(dragState[activeHandle], translation, context),
+            snapping ? translation : magnetTranslation(dragState[activeHandle], translation, context, like),
             context,
-            { overflowContinuous: 0, snap }
+            { overflowContinuous: 0, snap },
+            { [activeHandle]: like }
         );
 
         datum[activeHandle].x = point.x;

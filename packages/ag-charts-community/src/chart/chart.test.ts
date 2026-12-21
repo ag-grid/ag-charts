@@ -1345,22 +1345,36 @@ describe('Chart', () => {
             return { cx: seriesRect.x + node.point.x, cy: seriesRect.y + node.point.y };
         };
 
-        it('fires seriesNodeClick when clicking within the highlighted stroke of a marker', async () => {
-            const seriesNodeClick = vi.fn();
-            const { cx, cy } = await createMarkerChart(createOptions(seriesNodeClick));
+        it.each([
+            ['the highlight sets', highlightedStroke],
+            [
+                // The highlight only reveals the stroke, so the drawn width is the styler's.
+                'the series styler widened',
+                {
+                    marker: { size: 20, stroke: 'blue' },
+                    styler: () => ({ marker: { strokeWidth: 10, strokeOpacity: 0 } }),
+                    highlight: { highlightedItem: { strokeOpacity: 1 } },
+                },
+            ],
+        ] as Array<[string, Partial<AgLineSeriesOptions>]>)(
+            'fires seriesNodeClick when clicking within a highlighted marker stroke %s',
+            async (_name, overrides) => {
+                const seriesNodeClick = vi.fn();
+                const { cx, cy } = await createMarkerChart(createOptions(seriesNodeClick, overrides));
 
-            // Hover the marker centre so it highlights and draws the 10px blue stroke.
-            await hoverAction(cx, cy)(chart);
-            await waitForChartStability(chart);
+                // Hover the marker centre so it highlights and draws the 10px blue stroke.
+                await hoverAction(cx, cy)(chart);
+                await waitForChartStability(chart);
 
-            // 12px from the centre is outside the size / 2 = 10 pick radius, inside the drawn 15.
-            await hoverAction(cx + 12, cy)(chart);
-            await waitForChartStability(chart);
-            await clickAction(cx + 12, cy)(chart);
-            await waitForChartStability(chart);
+                // 12px from the centre is outside the size / 2 = 10 pick radius, inside the drawn 15.
+                await hoverAction(cx + 12, cy)(chart);
+                await waitForChartStability(chart);
+                await clickAction(cx + 12, cy)(chart);
+                await waitForChartStability(chart);
 
-            expect(seriesNodeClick).toHaveBeenCalledTimes(1);
-        });
+                expect(seriesNodeClick).toHaveBeenCalledTimes(1);
+            }
+        );
 
         // Control: proves the harness reaches the real click path in jsdom, so a failure above is the
         // missing stroke hit region and not a broken fixture.

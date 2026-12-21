@@ -30,6 +30,7 @@ import { ChartAxisDirection, type Group, type ModuleDefinition, ModuleRegistry }
 import { CANVAS_WIDTH } from 'ag-charts-test';
 
 import { getStockData } from '../../preset/test/stockData';
+import { BoxPlotNode } from '../../series/box-plot/boxPlotNode';
 import {
     findSceneNodes,
     getMiniChart,
@@ -1082,6 +1083,74 @@ describe('Navigator', () => {
 
                     expectWarningsCalls().toEqual([]);
                 }
+            );
+        });
+    });
+
+    describe('mini chart box plot whiskers', () => {
+        const boxPlot = {
+            type: 'box-plot',
+            xKey: 'x',
+            minKey: 'y',
+            q1Key: 'y',
+            medianKey: 'y',
+            q3Key: 'y',
+            maxKey: 'y',
+        };
+        const data = Array.from({ length: 4 }, (_, i) => ({ x: `c${i}`, y: i + 1 }));
+
+        it.each([
+            ['follow the box of the mini chart series', {}, { stroke: 'green', strokeWidth: 1, strokeOpacity: 0.5 }],
+            [
+                'keep a whisker set on the main series',
+                { whisker: { stroke: 'black' } },
+                { stroke: 'black', strokeWidth: 1, strokeOpacity: 0.5 },
+            ],
+        ])('%s', async (_name, main, expected) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red', strokeWidth: 5, strokeOpacity: 0.5, ...main }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, stroke: 'green', strokeWidth: 1 }] },
+                },
+            } as AgCartesianChartOptions);
+            expect(getMiniChartSeriesOptions<{ whisker: object }>(chart).whisker).toMatchObject(expected);
+        });
+
+        it('draws a whisker set on the mini chart series', async () => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red' }],
+                navigator: {
+                    enabled: true,
+                    miniChart: {
+                        enabled: true,
+                        series: [{ ...boxPlot, stroke: 'green', whisker: { stroke: 'black' } }],
+                    },
+                },
+            } as AgCartesianChartOptions);
+            const wicks = collectShapes(getMiniChart(chart).root).map(
+                (shape) => (shape as { wickStroke?: string }).wickStroke
+            );
+            expect(wicks.filter((stroke) => stroke != null)).toEqual(['black', 'black', 'black', 'black']);
+        });
+
+        it.each([
+            ['whisker', { whisker: { stroke: 'black' } }, '#aa4520'],
+            ['box plot', { stroke: 'black' }, 'black'],
+        ])('resolves a styler of the %s against the mini chart series options', async (_name, style, stroke) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, strokeWidth: 9 }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, strokeWidth: 1, styler: () => style }] },
+                },
+            } as AgCartesianChartOptions);
+            const boxes = collectShapes(getMiniChart(chart).root).filter((shape) => shape instanceof BoxPlotNode);
+            expect(boxes.map((box) => [box.stroke, box.strokeWidth, box.wickStroke, box.wickStrokeWidth])).toEqual(
+                Array(4).fill([stroke, 1, 'black', 1])
             );
         });
     });

@@ -175,7 +175,7 @@ export class ChordSeries extends FlowProportionSeries<
         };
         const states = this.itemStates(highlightState, selectionState, candidateState);
         const layered = view.itemLayered(states, palette);
-        let style = getShapeStyle(view.finish(layered), fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
+        let style = getShapeStyle(layered, fillGradientDefaults, fillPatternDefaults, fillImageDefaults);
 
         const { itemStyler } = partOptions;
         if (itemStyler != null && stylerParams != null && datumIndex != null) {

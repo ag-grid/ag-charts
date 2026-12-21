@@ -1,13 +1,18 @@
 import type { AgAnnotation } from 'ag-charts-community';
 import {
     type OptionsDefs,
+    and,
+    attachDescription,
     boolean,
     date,
+    isObject,
     number,
     numericValue,
     optionsDefs,
     or,
     positiveNumber,
+    ratio,
+    required,
     string,
     textAlign,
     typeUnion,
@@ -37,26 +42,40 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     const scalar = or(numericValue, string, date);
     const value = or(
         scalar,
-        optionsDefs<{ value: unknown; groupPercentage: number }>({ value: scalar, groupPercentage: number })
+        optionsDefs<{ value: unknown; groupPercentage: number }>({ value: required(scalar), groupPercentage: number })
     );
-    const point = { x: value, y: value };
+    const position = attachDescription(
+        // `or` reports a failure by this description, where `and` alone would report "an object" for a value.
+        or(
+            and(
+                optionsDefs<{ ratio: number; offset: number }>({ ratio, offset: number }),
+                (v) => isObject(v) && (v.ratio != null || v.offset != null)
+            )
+        ),
+        'a `{ ratio, offset }` position'
+    );
+    const coordinate = or(value, position);
+    const point = { x: coordinate, y: coordinate };
     const startEnd = { start: point, end: point };
+    const valuePoint = { x: value, y: value };
+    const valueStartEnd = { start: valuePoint, end: valuePoint };
 
     const lineText = { ...annotationLineTextDefs, label: string };
     const channelText = { ...annotationChannelTextDefs, label: string };
     // `getState()` also emits the label's `textAlign`, which is not an option.
     const axes = { axisLabel: { ...annotationSelectionAxisLabelDef, textAlign } };
     const textual = { ...point, ...axes, text: string, padding: positiveNumber };
+    const anchoredTextual = { ...textual, x: position, y: position };
 
     const line = { ...annotationLineStyleDefs, ...startEnd, ...axes, text: lineText };
     const crossLine = {
         ...annotationCrossLineStyleDefs,
-        value,
+        value: coordinate,
         axisLabel: { ...annotationCrossLineAxisLabelDef, textAlign },
         text: lineText,
     };
-    const fibonacci = { ...annotationFibonacciStylesDefs, ...startEnd, ...axes, text: lineText, reverse: boolean };
-    const measurer = { ...annotationMeasurerStylesDefs, ...startEnd, ...axes, text: lineText };
+    const fibonacci = { ...annotationFibonacciStylesDefs, ...valueStartEnd, ...axes, text: lineText, reverse: boolean };
+    const measurer = { ...annotationMeasurerStylesDefs, ...valueStartEnd, ...axes, text: lineText };
     const quickMeasurerDirection = annotationQuickMeasurerStylesDefs.up;
     const callout = { ...annotationCalloutStylesDefs, ...startEnd, ...axes, text: string, padding: positiveNumber };
 
@@ -68,24 +87,26 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             'vertical-line': crossLine,
             'parallel-channel': {
                 ...annotationParallelChannelStyleDefs,
-                ...startEnd,
+                ...valueStartEnd,
                 ...axes,
                 height: numericValue,
                 text: channelText,
             },
             'disjoint-channel': {
                 ...annotationDisjointChannelStyleDefs,
-                ...startEnd,
+                ...valueStartEnd,
                 ...axes,
                 startHeight: numericValue,
                 endHeight: numericValue,
                 text: channelText,
             },
             'fibonacci-retracement': fibonacci,
-            'fibonacci-retracement-trend-based': { ...fibonacci, endRetracement: point },
+            'fibonacci-retracement-trend-based': { ...fibonacci, endRetracement: valuePoint },
             text: { ...annotationTextStylesDef, ...textual },
             comment: { ...annotationCommentStylesDefs, ...textual },
             note: { ...annotationNoteStylesDefs, ...textual },
+            'anchored-text': { ...annotationTextStylesDef, ...anchoredTextual },
+            'anchored-note': { ...annotationNoteStylesDefs, ...anchoredTextual },
             callout,
             'arrow-up': { ...annotationShapeStylesDefs, ...point, ...axes },
             'arrow-down': { ...annotationShapeStylesDefs, ...point, ...axes },
