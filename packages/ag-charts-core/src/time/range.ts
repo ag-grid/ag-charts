@@ -1,5 +1,6 @@
 import type { AgTimeInterval, AgTimeIntervalUnit } from 'ag-charts-types';
 
+import { checkRenderDeadline } from '../async/renderDeadline';
 import { unitEncoding } from './encoding';
 
 interface TimeIntervalParams {
@@ -184,7 +185,10 @@ export function intervalRange(
     } = rangeData(interval, start, stop, params);
 
     const values: Date[] = [];
+    let i = 0;
     for (let e = e0; e <= e1; e += 1) {
+        if (i > 0 && (i & 1023) === 0) checkRenderDeadline();
+        i += 1;
         const d = decode(e, unit, step, utc, offset);
         values.push(d);
     }
@@ -227,6 +231,7 @@ export function intervalRangeNumeric(
     const count = Math.max(0, e1 - e0 + 1);
     const encodedValues = new Array<number>(count);
     for (let i = 0; i < count; i++) {
+        if (i > 0 && (i & 1023) === 0) checkRenderDeadline();
         encodedValues[i] = e0 + i;
     }
 

@@ -1,4 +1,5 @@
 import {
+    checkRenderDeadline,
     ensureEpochColumn,
     first,
     isISO8601,
@@ -384,6 +385,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
                 let invalidScopeKeysCount = 0;
                 let missingScopeData;
                 for (let datumIndex = 0; datumIndex < data.length; datumIndex++) {
+                    if (datumIndex > 0 && (datumIndex & 1023) === 0) checkRenderDeadline();
                     if (data[datumIndex] == null || typeof data[datumIndex] !== 'object') {
                         // Count non-object items as invalid data
                         invalidScopeKeys ??= createArray(data.length, false);
@@ -538,6 +540,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             };
             const tzTracker: TimezoneTracker = { explicit: undefined, implicit: undefined };
             for (let datumIndex = 0; datumIndex < columnSource.length; datumIndex++) {
+                if (datumIndex > 0 && (datumIndex & 1023) === 0) checkRenderDeadline();
                 if (columnSource[datumIndex] == null || typeof columnSource[datumIndex] !== 'object') {
                     // Count non-object items as invalid data
                     this.markScopeDatumInvalid(def.scopes, columnSource, datumIndex, invalidData, invalidDataCount);

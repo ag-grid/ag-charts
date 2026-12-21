@@ -1,3 +1,4 @@
+import { RenderDeadlineExceededError, setRenderDeadline } from '../async/renderDeadline';
 import {
     createBigIntBins,
     createBigIntTickBins,
@@ -5,6 +6,7 @@ import {
     createTicks,
     estimateTickCount,
     niceBigIntDomain,
+    range,
     tickFormat,
 } from './ticks';
 
@@ -51,6 +53,20 @@ describe('ticks', () => {
         expect(createTicks(1.1e-11, 1.4e-11, 7).ticks).toEqual([
             1.1e-11, 1.15e-11, 1.2e-11, 1.25e-11, 1.3e-11, 1.35e-11, 1.4e-11,
         ]);
+    });
+});
+
+describe('render deadline', () => {
+    afterEach(() => setRenderDeadline(undefined));
+
+    it('aborts a long tick-generation loop once the deadline has passed', () => {
+        setRenderDeadline(performance.now() - 1);
+        expect(() => range(0, 5000, 1)).toThrow(RenderDeadlineExceededError);
+    });
+
+    it('generates ticks normally when no deadline is set', () => {
+        setRenderDeadline(undefined);
+        expect(range(0, 5000, 1).ticks).toHaveLength(5001);
     });
 });
 

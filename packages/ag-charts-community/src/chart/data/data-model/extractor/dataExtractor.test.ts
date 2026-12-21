@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { isFiniteNumber } from 'ag-charts-core';
+import { RenderDeadlineExceededError, isFiniteNumber, setRenderDeadline } from 'ag-charts-core';
 
 import { DATA_BROWSER_MARKET_SHARE } from '../../../test/data';
 import { expectWarningsCalls, setupMockConsole } from '../../../test/utils';
@@ -261,6 +261,19 @@ describe('DataExtractor', () => {
                 expect(result.domain.keys).toEqual([[]]);
                 expect(result.domain.values).toEqual([[], [], [], []]);
             });
+        });
+    });
+
+    describe('render deadline', () => {
+        afterEach(() => setRenderDeadline(undefined));
+
+        it('aborts per-datum extraction once the deadline has passed', () => {
+            const DEFAULTS = { invalidValue: Number.NaN, missingValue: null, validation: isFiniteNumber };
+            const data = basicDataSet(Array.from({ length: 4096 }, (_, i) => ({ year: String(i), share: i })));
+            const dataModel = createDataModel({ props: [categoryKey('year'), { ...DEFAULTS, ...value('share') }] });
+
+            setRenderDeadline(performance.now() - 1);
+            expect(() => dataModel.processData(data)).toThrow(RenderDeadlineExceededError);
         });
     });
 });

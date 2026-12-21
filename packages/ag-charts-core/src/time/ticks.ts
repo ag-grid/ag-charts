@@ -1,5 +1,6 @@
 import type { AgTimeInterval } from 'ag-charts-types';
 
+import { checkRenderDeadline } from '../async/renderDeadline';
 import { clamp, countFractionDigits } from '../data/numbers';
 import { rescaleVisibleRange } from '../data/visibleRange';
 import { createNumberFormatter, parseNumberFormat } from '../format/numberFormat';
@@ -395,6 +396,7 @@ export function range(
 
     const ticks: number[] = [];
     for (let i = 0; ; i += 1) {
+        if (i > 0 && (i & 1023) === 0) checkRenderDeadline();
         const p = Math.round((d0 + step * i) * f) / f;
         if (p > d1) break;
         if (p >= vd0 && p <= vd1) {

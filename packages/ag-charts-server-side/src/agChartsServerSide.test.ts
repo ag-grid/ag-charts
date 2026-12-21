@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { vi } from 'vitest';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
+import { checkRenderDeadline } from 'ag-charts-core';
 import { setupMockConsole } from 'ag-charts-test';
 
 import { AgChartsServerSide } from './agChartsServerSide';
@@ -742,6 +743,10 @@ describe('AgChartsServerSide render deadline', () => {
 
     it('clears the deadline so a later render with headroom still succeeds', async () => {
         await expect(AgChartsServerSide.render(cpuBoundSankey(500))).rejects.toThrow('Render timeout after 500ms');
+
+        // The aborted render's own past deadline must not linger in the shared core slot: a follow-up
+        // render that arms no deadline (a browser render) would otherwise abort at its first checkpoint.
+        expect(() => checkRenderDeadline()).not.toThrow();
 
         const buffer = await AgChartsServerSide.render(simpleLine());
         expect(buffer[0]).toBe(0x89);
