@@ -59,7 +59,7 @@ import {
     updateGaugeTargetLabelNodes,
 } from '../gauge-util/target';
 import { formatSingleLabel } from '../util/labelFormatter';
-import { type LinearGaugeLabelDatum, type LinearGaugeNodeDatum, type LinearGaugeTargetDatum } from './linearGaugeTypes';
+import type { LinearGaugeLabelDatum, LinearGaugeNodeDatum, LinearGaugeTargetDatum } from './linearGaugeTypes';
 import {
     formatLinearGaugeLabels,
     getLinearGaugeBarStyle,
