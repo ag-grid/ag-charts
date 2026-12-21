@@ -68,7 +68,7 @@ export const COMMUNITY_SERIES_FIXTURES = {
             'grouped category axis': fromGallery('GROUPED_CATEGORY_AXIS_EXAMPLE'),
             'cross lines': fromGallery('CROSS_LINES_EXAMPLE'),
         },
-        capabilities: { ...CARTESIAN, seriesTypeSwitches: ['line', 'area'] },
+        capabilities: CARTESIAN,
     }),
     bubble: defineSeriesFixture({
         kind: 'chart',

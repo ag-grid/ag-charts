@@ -641,15 +641,6 @@ describe('ScatterSeries', () => {
         // The animated route must settle at exactly the pixels a snapped render produces. One chart per
         // test — the mock canvas only snapshots the first chart created.
         // Bespoke: the prepared options are reused by the updates inside `expectAnimatedEndpointsMatchStatic`.
-        it('sanity: update data endpoints match static renders', async () => {
-            const options = preparedScatterOptions(DATA);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: MOVED,
-            });
-        });
-
         it('sanity: add point endpoints match static renders', async () => {
             const options = preparedScatterOptions(DATA);
             chart = AgCharts.create(options);

@@ -29,6 +29,7 @@ export interface OptionsGraphInterface {
     findNeighbourWithValue(vertex: VertexInterface, value: unknown, edge?: string): VertexInterface | undefined;
     findVertexAtPath(path: Array<string>): VertexInterface | undefined;
     getResolvedPath(path: Array<string>): unknown;
+    resolvePartialTarget(path: Array<string>): void;
     getParamValue(path: string): unknown;
     getPathArray(vertex: VertexInterface): Array<string>;
     getPresetValue(path: Array<string>): unknown;
@@ -84,6 +85,8 @@ export const DEFAULTS_EDGE = 'default';
 export const OVERRIDES_EDGE = 'override';
 export const USER_OPTIONS_EDGE = 'user';
 export const USER_PARTIAL_OPTIONS_EDGE = 'userPartial';
+// What operations graft while a partial resolves, ranked as defaults but ahead of those of the full resolve.
+export const PARTIAL_DEFAULTS_EDGE = 'partialDefault';
 
 // The edges a `$clone` grafts the parts of its value that came from a theme override or default onto.
 export const CLONE_OVERRIDES_EDGE = 'cloneOverride';
@@ -111,6 +114,14 @@ export const CHILDREN_SOURCE_EDGE = 'childrenSource';
 
 export function isRatio(value: unknown): value is number {
     return isNumber(value) && value >= 0 && value <= 1;
+}
+
+// Opaque user pass-through payloads, never descended into — so a user-supplied cycle in one of
+// them (e.g. `context` holding a self-referential object) cannot overflow an options walk.
+export const SHALLOW_OPTION_KEYS = new Set<string>(['context', 'data', 'topology']);
+
+export function pathEntersShallowKey(path: string[]) {
+    return path.some((part) => SHALLOW_OPTION_KEYS.has(part));
 }
 
 export function hasPathSafe(object: PlainObject, path: string[]) {

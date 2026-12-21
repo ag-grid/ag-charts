@@ -1267,22 +1267,24 @@ function fittingGraphemeCount(
     graphemes: readonly string[],
     measurer: ITextMeasurer,
     maxWidth: number,
-    draw?: (prefix: string) => string
+    draw?: (prefix: string) => string,
+    // OPTIMIZATION: the row is fitted from `start` without slicing the remainder, so the walk stays O(row).
+    start = 0
 ): number {
     // OPTIMIZATION: cached grapheme widths land the guess within a step or two of the measured answer.
     let count = 0;
     let estimate = draw ? measurer.textWidth(draw('')) : 0;
-    for (const grapheme of graphemes) {
-        estimate += measurer.textWidth(grapheme);
+    for (let i = start; i < graphemes.length; i++) {
+        estimate += measurer.textWidth(graphemes[i]);
         if (estimate > maxWidth) break;
         count += 1;
     }
     const fits = (n: number) => {
         if (n === 0) return true;
-        const prefix = graphemes.slice(0, n).join('');
+        const prefix = graphemes.slice(start, start + n).join('');
         return measurer.textWidth(draw ? draw(prefix) : prefix) <= maxWidth;
     };
-    return largestFitting(count, graphemes.length, fits);
+    return largestFitting(count, graphemes.length - start, fits);
 }
 
 /**
@@ -1398,18 +1400,42 @@ function textWrap(text: string, options: WrapOptions, widthOffset = 0, blockTop 
 
         // Only the whole line is measured: what remains after a break is fitted by prefix, never measured whole.
         const fitsWhole = measurer.textWidth(line) <= maxWidth() - (result.length === 0 ? widthOffset : 0);
+        // OPTIMIZATION: segment this source line once and walk a cursor, not re-segment the remainder per row.
+        // `line` stays a suffix of `segBase`, so the consumed count is a subtraction; a mid-grapheme cut rebases.
+        let segs: string[] | undefined;
+        let segBase = line;
+        let segStart = 0;
+        let segStartCode = 0;
         while (line !== '' && !fitsWhole) {
             const offset = result.length === 0 ? widthOffset : 0;
-            const graphemes = graphemeSegments(line);
-            const fitted = fittingGraphemeCount(graphemes, measurer, maxWidth() - offset);
-            if (fitted === graphemes.length) break;
+            const consumed = segBase.length - line.length;
+            while (segs != null && segStartCode < consumed && segStart < segs.length)
+                segStartCode += segs[segStart++].length;
+            if (segs != null && segStartCode > consumed) {
+                // A code-unit trim landed mid-cluster (a combining mark orphaned when its base space was trimmed):
+                // re-slice just the split cell so a run of such cuts can't re-segment the whole remainder per row.
+                const head = line.slice(0, segStartCode - consumed);
+                if (graphemeSegments(head).length === 1) {
+                    segs[--segStart] = head;
+                    segStartCode = consumed;
+                }
+            }
+            if (segs == null || segStartCode !== consumed) {
+                segs = graphemeSegments(line);
+                segBase = line;
+                segStart = 0;
+                segStartCode = 0;
+            }
+            const graphemes = segs;
+            const fitted = fittingGraphemeCount(graphemes, measurer, maxWidth() - offset, undefined, segStart);
+            if (segStart + fitted === graphemes.length) break;
 
             // The first grapheme that does not fit, and the last space at or before it.
             let charOffset = 0;
             let lastSpaceIndex = 0;
             for (let g = 0; g <= fitted; g++) {
-                if (isBreakSpace(graphemes[g])) lastSpaceIndex = charOffset;
-                if (g < fitted) charOffset += graphemes[g].length;
+                if (isBreakSpace(graphemes[segStart + g])) lastSpaceIndex = charOffset;
+                if (g < fitted) charOffset += graphemes[segStart + g].length;
             }
 
             if (fitted === 0) {

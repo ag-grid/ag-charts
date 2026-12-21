@@ -29,9 +29,12 @@ import {
     expectProgresses,
     expectSceneTrajectory,
     expectWarningsCalls,
+    getSeriesAggregationInternals,
     getSeriesContextNodeData,
     getSeriesOptions,
+    getSeriesSelectionNodes,
     hoverAction,
+    hoverDatum,
     magnitudePair,
     newFreezableMock,
     setupMockCanvas,
@@ -517,6 +520,99 @@ describe('BoxPlotSeries', () => {
             expect(second.wickStroke).toBe(expected.styled);
             expect(first.wickStroke).toBe(expected.plain);
         });
+    });
+
+    describe('whisker stroke from the box stroke', () => {
+        type WickNode = WhiskerItemNode & { readonly wickStroke?: string; readonly wickStrokeWidth?: number };
+        let chart: AgChartInstance | undefined;
+        afterEach(() => {
+            chart?.destroy();
+            chart = undefined;
+        });
+
+        const create = async (seriesOptions: Partial<AgBoxPlotSeriesOptions>) => {
+            const series = { ...BOX_PLOT_SERIES, stroke: 'blue', strokeWidth: 3, ...seriesOptions };
+            chart = await createEnterpriseChart({ ...BOX_PLOT_BAR_OPTIONS, series: [series] });
+            return chart;
+        };
+        const wick = ({ wickStroke, wickStrokeWidth }: WickNode) => ({
+            stroke: wickStroke,
+            strokeWidth: wickStrokeWidth,
+        });
+
+        it.each([
+            ['the box stroke', {}, { stroke: 'blue', strokeWidth: 3 }],
+            ['the series whisker stroke', { whisker: { stroke: 'black' } }, { stroke: 'black', strokeWidth: 3 }],
+        ])('reports %s as the resolved whisker stroke', async (_name, seriesOptions, expected) => {
+            await create(seriesOptions);
+            expect(getSeriesOptions<AgBoxPlotSeriesOptions>(chart!).whisker).toMatchObject(expected);
+        });
+
+        it.each([
+            ['follows the highlighted box stroke', {}, { stroke: 'red', strokeWidth: 6 }],
+            ['keeps the series whisker stroke', { whisker: { stroke: 'black' } }, { stroke: 'black', strokeWidth: 6 }],
+        ])('a highlighted whisker %s', async (_name, seriesOptions, expected) => {
+            await create({ ...seriesOptions, highlight: { highlightedItem: { stroke: 'red', strokeWidth: 6 } } });
+            await hoverDatum(chart!, 0, 0);
+
+            const [highlighted] = getSeriesSelectionNodes<WickNode>(chart!, 'highlightSelection');
+            expect(wick(highlighted)).toEqual(expected);
+        });
+
+        const stylers = [
+            ['series styler', { styler: () => ({ whisker: { stroke: 'black' } }) }],
+            ['item styler', { itemStyler: () => ({ whisker: { stroke: 'black' } }) }],
+        ] as const;
+
+        it.each(stylers)(
+            'a highlighted whisker stroked by a %s follows the highlighted width',
+            async (_name, styler) => {
+                await create({ ...styler, highlight: { highlightedItem: { stroke: 'red', strokeWidth: 6 } } });
+                await hoverDatum(chart!, 0, 0);
+
+                const [highlighted] = getSeriesSelectionNodes<WickNode>(chart!, 'highlightSelection');
+                expect(wick(highlighted)).toEqual({ stroke: 'black', strokeWidth: 6 });
+            }
+        );
+
+        it('a highlighted whisker follows a series styler result that changed since the last highlight', async () => {
+            let stroke = 'black';
+            await create({ styler: () => ({ stroke }), highlight: { highlightedItem: { strokeWidth: 6 } } });
+            await hoverDatum(chart!, 0, 0);
+            stroke = 'green';
+            await hoverDatum(chart!, 0, 1);
+
+            const [highlighted] = getSeriesSelectionNodes<WickNode>(chart!, 'highlightSelection');
+            expect(wick(highlighted)).toEqual({ stroke: 'green', strokeWidth: 6 });
+        });
+
+        it.each([
+            ['follows the selected box stroke width', undefined, 7],
+            ['keeps the series whisker stroke width', 1, 1],
+        ])('a selected whisker %s', async (_name, whiskerWidth, expected) => {
+            const seriesOptions = whiskerWidth == null ? {} : { whisker: { strokeWidth: whiskerWidth } };
+            await create({ ...seriesOptions, selection: { enabled: true, selectedItem: { strokeWidth: 7 } } });
+            await selectFirstItem();
+
+            const [selected, unselected] = itemNodes<WickNode>(chart!);
+            expect(selected.wickStrokeWidth).toBe(expected);
+            expect(unselected.wickStrokeWidth).toBe(whiskerWidth ?? 3);
+        });
+
+        it.each(stylers)('a selected whisker stroked by a %s follows the selected width', async (_name, styler) => {
+            await create({ ...styler, selection: { enabled: true, selectedItem: { strokeWidth: 7 } } });
+            await selectFirstItem();
+
+            const [selected, unselected] = itemNodes<WickNode>(chart!);
+            expect(wick(selected)).toEqual({ stroke: 'black', strokeWidth: 7 });
+            expect(wick(unselected)).toEqual({ stroke: 'black', strokeWidth: 3 });
+        });
+
+        async function selectFirstItem() {
+            const { id, data } = getSeriesAggregationInternals(chart!);
+            chart!.setSelection([{ seriesId: id, itemId: data!.getItemIdFromIndex(0) }]);
+            await waitForChartStability(chart!);
+        }
     });
 
     describe('AG-15782 styler', () => {

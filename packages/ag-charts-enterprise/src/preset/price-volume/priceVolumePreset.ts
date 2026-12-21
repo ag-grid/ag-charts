@@ -290,10 +290,9 @@ function createVolumeSeries(
             tooltip: { enabled: false },
             grouped: false,
             // @ts-expect-error undocumented option
-            simpleItemStyler(datum: DatumDefault) {
+            datumStyler(datum: DatumDefault) {
                 const { up, down } = getTheme().palette;
-                const colours = readOpen(datum) < readClose(datum) ? up : down;
-                return { fill: colours?.fill, stroke: colours?.stroke };
+                return readOpen(datum) < readClose(datum) ? up : down;
             },
             focusIndex: 1,
             highlight: { unhighlightedSeries: { opacity: 1 } },

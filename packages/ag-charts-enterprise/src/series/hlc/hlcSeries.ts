@@ -782,9 +782,9 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                high: this.getItemMarkerStyles('high'),
-                low: this.getItemMarkerStyles('low'),
-                close: this.getItemMarkerStyles('close'),
+                high: getMarkerStyles(this, this.markerViews.high),
+                low: getMarkerStyles(this, this.markerViews.low),
+                close: getMarkerStyles(this, this.markerViews.close),
             },
         };
     }
@@ -809,11 +809,6 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         result.strokeData = { high, low, close };
 
         return result;
-    }
-
-    private getItemMarkerStyles(itemType: AgHlcSeriesItemType) {
-        const line = this.options.item[itemType];
-        return getMarkerStyles(this, line, line.marker);
     }
 
     protected override isPathOrSelectionDirty(): boolean {
@@ -1197,24 +1192,8 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         highlightState: _ModuleSupport.HighlightState | undefined,
         dependents: PlainObject | undefined
     ): Required<NormalisedSeriesMarkerStyle> {
-        const marker = this.options.item[itemType].marker;
         const sources = this.stylerSources(itemType, highlightState);
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
-        const line = this.getStyle(highlightState).item[itemType];
-        const own = <K extends keyof NormalisedSeriesMarkerStyle>(key: K) =>
-            styled[key] ?? dependents?.[key] ?? derived?.[key] ?? marker[key];
-        return {
-            fill: own('fill') ?? line.stroke,
-            fillOpacity: own('fillOpacity'),
-            shape: own('shape'),
-            size: own('size'),
-            lineDash: own('lineDash'),
-            lineDashOffset: own('lineDashOffset'),
-            stroke: own('stroke') ?? line.stroke,
-            strokeOpacity: own('strokeOpacity') ?? line.strokeOpacity,
-            strokeWidth: own('strokeWidth') ?? line.strokeWidth,
-        };
+        return this.ownMarkerStyle(sources, dependents, this.options.item[itemType].marker);
     }
 
     private readonly markerViews = {

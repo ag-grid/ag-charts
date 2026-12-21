@@ -216,6 +216,31 @@ test.describe('settings dialog', () => {
         await expect(price).not.toHaveAttribute('title');
     });
 
+    test('coordinates: an axis given as a position shows its percentage and pixels under its label', async ({
+        page,
+    }) => {
+        await gotoExample(page, toExamplePageUrl('annotations-e2e', 'position-coordinates', 'vanilla').url);
+        await page.getByRole('list', { name: 'Annotations' }).getByRole('button').focus();
+        await page.keyboard.press('Enter');
+        await page
+            .getByRole('dialog', { name: 'Annotation Options' })
+            .getByRole('button', { name: 'Settings' })
+            .click();
+        await page.getByRole('tab', { name: 'Coordinates' }).click();
+        const panel = page.getByRole('tabpanel', { name: 'Coordinates' });
+        const startY = panel.getByRole('group', { name: 'Start: Y' });
+        const endX = panel.getByRole('group', { name: 'End: X' });
+
+        await expect(startY.getByLabel('Start: Y position %')).toHaveValue('25');
+        await expect(startY.getByLabel('Start: Y position px')).toHaveValue('10');
+        await expect(endX.getByLabel('End: X position %')).toHaveValue('75');
+        await expect(endX.getByLabel('End: X position px')).toHaveValue('-10');
+        await expect(panel.getByLabel('Start: X', { exact: true })).toHaveValue('25');
+        await expect(panel.getByLabel('End: Y', { exact: true })).toHaveValue('75');
+
+        await expect(panel).toHaveScreenshot('coordinates-position.png');
+    });
+
     test.describe('right-to-left', () => {
         const { url: rtlUrl } = toExamplePageUrl('rtl-e2e', 'rtl-financial-chart', 'vanilla');
 

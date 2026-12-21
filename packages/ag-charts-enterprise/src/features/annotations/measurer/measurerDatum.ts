@@ -12,7 +12,7 @@ import {
     createLineTextDatum,
     defineAnnotationDatum,
 } from '../annotationDatum';
-import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annotationTypes';
+import { type AnnotationOptionsColorPickerType, AnnotationType, type ValueDataPoint } from '../annotationTypes';
 import { type StartEndDatum, createStartEndDatum } from '../datum/startEndDatum';
 
 interface MeasurerStatisticsDatum extends FontFields, FillFields, StrokeFields {
@@ -25,7 +25,7 @@ interface MeasurerDirectionDatum extends FillFields, StrokeFields {
     statistics: MeasurerStatisticsDatum;
 }
 
-interface MeasurerTypeDatum extends StartEndDatum, StrokeFields, LineStyleFields {
+interface MeasurerTypeDatum extends StartEndDatum<ValueDataPoint>, StrokeFields, LineStyleFields {
     background: BackgroundDatum;
     statistics: MeasurerStatisticsDatum;
     text: LineTextDatum;

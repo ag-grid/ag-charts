@@ -17,9 +17,9 @@ import {
     priceRangeDatum,
     quickDatePriceRangeDatum,
 } from './measurer/measurerDatum';
-import { noteDatum } from './note/noteDatum';
+import { anchoredNoteDatum, noteDatum } from './note/noteDatum';
 import { parallelChannelDatum } from './parallel-channel/parallelChannelDatum';
-import { textDatum } from './text/textDatum';
+import { anchoredTextDatum, textDatum } from './text/textDatum';
 
 export const annotationDatums: Record<AnnotationType, AnnotationDatumType<AnnotationDatum>> = {
     [AnnotationType.Line]: lineDatum,
@@ -33,6 +33,8 @@ export const annotationDatums: Record<AnnotationType, AnnotationDatumType<Annota
     [AnnotationType.Comment]: commentDatum,
     [AnnotationType.Note]: noteDatum,
     [AnnotationType.Text]: textDatum,
+    [AnnotationType.AnchoredText]: anchoredTextDatum,
+    [AnnotationType.AnchoredNote]: anchoredNoteDatum,
     [AnnotationType.Arrow]: arrowDatum,
     [AnnotationType.ArrowUp]: arrowUpDatum,
     [AnnotationType.ArrowDown]: arrowDownDatum,

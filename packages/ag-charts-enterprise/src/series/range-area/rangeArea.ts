@@ -934,8 +934,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                low: this.getLowOrHighMarkerStyles('low'),
-                high: this.getLowOrHighMarkerStyles('high'),
+                low: getMarkerStyles(this, this.markerViews.low),
+                high: getMarkerStyles(this, this.markerViews.high),
             },
             segments: undefined,
             intersectionSegments: undefined,
@@ -998,14 +998,6 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         result.intersectionSegments = intersectionSegments;
 
         return result;
-    }
-
-    private getLowOrHighMarkerStyles(lowOrHigh: 'low' | 'high') {
-        const { fill, fillOpacity, item } = this.options;
-        const line = item[lowOrHigh];
-        const { stroke, strokeWidth, strokeOpacity } = line;
-        const inheritedStyles = { fill, fillOpacity, stroke, strokeWidth, strokeOpacity };
-        return getMarkerStyles(this, line, line.marker, inheritedStyles);
     }
 
     private createLabelData(
@@ -1689,35 +1681,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         );
     }
 
-    /**
-     * The style of the `itemType` markers in a state, before state styles: the keys the series styler returned, then
-     * any an item derived, then those the series styler derived, then the marker options, then the line they mark.
-     */
+    /** The style of the `itemType` markers in a state, before state styles. */
     private itemMarkerStyle(
         itemType: AgRangeAreaSeriesItemType,
         highlightState: _ModuleSupport.HighlightState | undefined,
         dependents: PlainObject | undefined
     ): Required<NormalisedSeriesMarkerStyle> {
-        const { options } = this;
-        const marker = options.item[itemType].marker;
         const sources = this.stylerSources(itemType, highlightState);
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
-        const style = this.getStyle(highlightState);
-        const line = style.item[itemType];
-        const own = <K extends keyof NormalisedSeriesMarkerStyle>(key: K) =>
-            styled[key] ?? dependents?.[key] ?? derived?.[key] ?? marker[key];
-        return {
-            fill: own('fill') ?? options.fill ?? style.fill,
-            fillOpacity: own('fillOpacity') ?? style.fillOpacity,
-            shape: own('shape'),
-            size: own('size') ?? marker.size,
-            lineDash: own('lineDash'),
-            lineDashOffset: own('lineDashOffset'),
-            stroke: own('stroke') ?? options.item[itemType].stroke ?? line.stroke,
-            strokeOpacity: own('strokeOpacity') ?? line.strokeOpacity,
-            strokeWidth: own('strokeWidth') ?? line.strokeWidth,
-        };
+        return this.ownMarkerStyle(sources, dependents, this.options.item[itemType].marker);
     }
 
     private readonly markerViews = {

@@ -47,6 +47,7 @@ import {
     getPathLastIndex,
     getPathSafe,
     isRatio,
+    pathEntersShallowKey,
     resolvePath,
     setPathSafe,
 } from './optionsGraphUtils';
@@ -799,7 +800,7 @@ function isUserOptionCheck(graph: OptionsGraphInterface, vertex: VertexInterface
 
     const pathArray = graph.getPathArray(vertex);
     const path = resolvePath(pathArray, relativePath);
-    if (path === UNRESOLVABLE_PATH) return false;
+    if (path === UNRESOLVABLE_PATH || pathEntersShallowKey(path)) return false;
     if (graph.hasUserOption(path)) return true;
 
     // Theme overrides are user-authored, so they satisfy the check - except for enablement inferred from
@@ -948,7 +949,11 @@ function pathOperation(graph: OptionsGraphInterface, vertex: VertexInterface, va
     if (path === UNRESOLVABLE_PATH) {
         return;
     }
-    const resolved = customBranch ? getPathSafe(customBranch, path) : graph.getResolvedPath(path);
+    let resolved: unknown;
+    if (!pathEntersShallowKey(path)) {
+        if (!customBranch) graph.resolvePartialTarget(path);
+        resolved = customBranch ? getPathSafe(customBranch, path) : graph.getResolvedPath(path);
+    }
 
     if (resolved != null) {
         return resolved;

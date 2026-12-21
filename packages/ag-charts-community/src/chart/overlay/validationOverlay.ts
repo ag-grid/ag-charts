@@ -88,7 +88,6 @@ function createEntry(issue: ValidationIssue, severity: ValidationSeverity): Cont
 
 function createButton(text: string, ...classNames: string[]): ButtonWidget {
     const button = new ButtonWidget();
-    button.setType('button');
     button.addClass(`${BASE}__button`, ...classNames);
     button.setTextContent(text);
     return button;

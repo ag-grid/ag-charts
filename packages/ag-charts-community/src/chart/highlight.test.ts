@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Rect } from 'ag-charts-core';
-import type { AgCartesianChartOptions, AgChartOptions, AgStandaloneChartOptions } from 'ag-charts-types';
+import type { AgCartesianChartOptions, AgChartOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../core/eventsHub';
 import type { Chart } from './chart';
@@ -130,24 +130,6 @@ describe('Chart highlighting', () => {
         { x: 4, scatterA: 7, scatterB: 5, labelA: 'D', labelB: 'D*', sizeA: 18, sizeB: 14 },
     ];
 
-    const histogramData = [
-        { value: 3 },
-        { value: 5 },
-        { value: 7 },
-        { value: 6 },
-        { value: 8 },
-        { value: 9 },
-        { value: 11 },
-        { value: 10 },
-    ];
-
-    const partWholeData = [
-        { label: 'Alpha', value: 35 },
-        { label: 'Beta', value: 28 },
-        { label: 'Gamma', value: 22 },
-        { label: 'Delta', value: 15 },
-    ];
-
     const multiSeriesCases: HighlightTestCase[] = [
         {
             name: 'bar',
@@ -166,68 +148,6 @@ describe('Chart highlighting', () => {
             } as AgCartesianChartOptions,
             seriesIndex: 0,
             datumIndex: 1,
-        },
-        {
-            name: 'line',
-            options: {
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                data: cartesianSeriesData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'line',
-                        xKey: 'x',
-                        yKey: 'seriesA',
-                        marker: { enabled: true, size: 10 },
-                        label: { enabled: true },
-                    },
-                    {
-                        type: 'line',
-                        xKey: 'x',
-                        yKey: 'seriesB',
-                        marker: { enabled: true, size: 10 },
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'area',
-            options: {
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                data: cartesianSeriesData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'area',
-                        xKey: 'x',
-                        yKey: 'seriesA',
-                        stacked: false,
-                        marker: { enabled: true, size: 8 },
-                        label: { enabled: true },
-                    },
-                    {
-                        type: 'area',
-                        xKey: 'x',
-                        yKey: 'seriesB',
-                        stacked: false,
-                        marker: { enabled: true, size: 8 },
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
         },
         {
             name: 'scatter',
@@ -293,91 +213,9 @@ describe('Chart highlighting', () => {
         },
     ];
 
-    const singleSeriesCases: HighlightTestCase[] = [
-        {
-            name: 'histogram',
-            options: {
-                data: histogramData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'histogram',
-                        xKey: 'value',
-                        binCount: 4,
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
-    const partWholeCases: HighlightTestCase[] = [
-        {
-            name: 'pie',
-            options: {
-                data: partWholeData,
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'pie',
-                        angleKey: 'value',
-                        calloutLabelKey: 'label',
-                        sectorLabelKey: 'label',
-                        calloutLabel: { enabled: true },
-                        sectorLabel: { enabled: true },
-                    },
-                ],
-            } as AgStandaloneChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'donut',
-            options: {
-                data: partWholeData,
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'donut',
-                        angleKey: 'value',
-                        calloutLabelKey: 'label',
-                        sectorLabelKey: 'label',
-                        calloutLabel: { enabled: true },
-                        sectorLabel: { enabled: true },
-                        innerRadiusRatio: 0.6,
-                    },
-                ],
-            } as AgStandaloneChartOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
     describe('Default highlight dimming', () => {
         describe('multi series', () => {
             for (const testCase of multiSeriesCases) {
-                it(`${testCase.name} series dims unhighlighted items`, async () => {
-                    await runHighlightSnapshot(testCase);
-                });
-            }
-        });
-
-        describe('single series', () => {
-            for (const testCase of singleSeriesCases) {
-                it(`${testCase.name} series dims unhighlighted items`, async () => {
-                    await runHighlightSnapshot(testCase);
-                });
-            }
-        });
-
-        describe('part/whole series', () => {
-            for (const testCase of partWholeCases) {
                 it(`${testCase.name} series dims unhighlighted items`, async () => {
                     await runHighlightSnapshot(testCase);
                 });

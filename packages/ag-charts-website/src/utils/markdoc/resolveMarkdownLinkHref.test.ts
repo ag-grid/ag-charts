@@ -30,6 +30,13 @@ describe('resolveMarkdownLinkHref', () => {
         expect(resolve('./line-series/#markers')).toBe('https://www.ag-grid.com/react/line-series/#markers');
     });
 
+    test("substitutes a site URL and the twin's own framework a docs source writes into an href", () => {
+        const href = '{% $PRODUCTION_STUDIO_SITE_URL %}/{% $framework %}/server-side-data/';
+
+        expect(resolve(href)).toBe('https://www.ag-grid.com/studio/react/server-side-data/');
+        expect(resolve(href, 'angular')).toBe('https://www.ag-grid.com/studio/angular/server-side-data/');
+    });
+
     test('leaves external and mailto links untouched', () => {
         expect(resolve('https://github.com/ag-grid/ag-charts')).toBe('https://github.com/ag-grid/ag-charts');
         expect(resolve('mailto:info@ag-grid.com')).toBe('mailto:info@ag-grid.com');

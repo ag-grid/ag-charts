@@ -87,11 +87,11 @@ export abstract class Popover<Options extends PopoverOptions = PopoverOptions> e
 
     protected showWidget(controller: ExpansionControllerWidget, owns: OwnedWidget, options: Options) {
         this.widget.showPanel(owns, options);
+        controller.setControlled(owns);
         owns.addListener('collapse-widget', () => {
             this.hide();
             controller.setControlled(undefined);
         });
-        controller.setControlled(owns);
         controller.expandControlled();
 
         this.hideCallback = options.onHide;

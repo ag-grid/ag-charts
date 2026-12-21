@@ -434,6 +434,32 @@ describe('Legend', () => {
         });
     });
 
+    describe('series styler', () => {
+        it('should draw an area marker in the marker style the series styler returned', async () => {
+            chart = deproxy(
+                await createChart({
+                    data: [
+                        { x: 'x1', a: 1 },
+                        { x: 'x2', a: 3 },
+                    ],
+                    series: [
+                        {
+                            type: 'area',
+                            xKey: 'x',
+                            yKey: 'a',
+                            marker: { enabled: true },
+                            styler: () => ({ marker: { strokeOpacity: 0.3 } }),
+                        },
+                    ],
+                    legend: { enabled: true },
+                })
+            );
+
+            const [item] = getLegendModule(chart).itemSelection.nodes();
+            expect(item.marker?.strokeOpacity).toBe(0.3);
+        });
+    });
+
     describe('Large faded symbols', () => {
         test('strokeWidth: 10', async () => {
             await compareSnapshot({

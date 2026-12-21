@@ -18,4 +18,12 @@ describe('transformMarkdoc', () => {
         // Full documents are rendered for a page that already has its framework in the URL
         expect(Markdoc.renderers.html(renderTree)).not.toContain('data-framework-link');
     });
+
+    it("substitutes a site URL and the page's framework in a link href", () => {
+        const markdocContent =
+            'See {% link href="{% $PRODUCTION_GRID_SITE_URL %}/{% $framework %}-data-grid/" %}AG Grid{% /link %}';
+        const { partialRenderTree } = transformMarkdoc({ framework: 'vue', markdocContent });
+
+        expect(Markdoc.renderers.html(partialRenderTree)).toContain('href="https://www.ag-grid.com/vue-data-grid/"');
+    });
 });

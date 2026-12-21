@@ -1,5 +1,13 @@
 import { _ModuleSupport } from 'ag-charts-community';
-import { DatalistWidget, type DynamicContext, EventEmitter, type Widget } from 'ag-charts-core';
+import {
+    ContainerWidget,
+    DatalistWidget,
+    type DynamicContext,
+    EventEmitter,
+    LabelWidget,
+    type Widget,
+    createElementId,
+} from 'ag-charts-core';
 
 import type { ColorPickerOptions } from '../../../components/color-picker/colorPicker';
 import { Dialog, type DialogCloseOutcome, type DialogOptions } from '../../../components/dialog/dialog';
@@ -32,8 +40,10 @@ import {
     displayCoordinate,
     formatCoordinate,
     getCoordinateFields,
+    isBandOffsetKind,
     isHeightRow,
     isPointRow,
+    isPositionKind,
     parseCoordinate,
     resolveCoordinate,
 } from '../utils/coordinates';
@@ -99,32 +109,60 @@ const COORDINATE_LABELS = {
         y: 'dialogInputCoordinatesPointY',
         xOffset: 'dialogInputCoordinatesPointOffsetX',
         yOffset: 'dialogInputCoordinatesPointOffsetY',
+        xRatio: 'dialogInputCoordinatesPointRatioX',
+        yRatio: 'dialogInputCoordinatesPointRatioY',
+        xPixels: 'dialogInputCoordinatesPointPixelsX',
+        yPixels: 'dialogInputCoordinatesPointPixelsY',
     },
     start: {
         x: 'dialogInputCoordinatesStartX',
         y: 'dialogInputCoordinatesStartY',
         xOffset: 'dialogInputCoordinatesStartOffsetX',
         yOffset: 'dialogInputCoordinatesStartOffsetY',
+        xRatio: 'dialogInputCoordinatesStartRatioX',
+        yRatio: 'dialogInputCoordinatesStartRatioY',
+        xPixels: 'dialogInputCoordinatesStartPixelsX',
+        yPixels: 'dialogInputCoordinatesStartPixelsY',
     },
     end: {
         x: 'dialogInputCoordinatesEndX',
         y: 'dialogInputCoordinatesEndY',
         xOffset: 'dialogInputCoordinatesEndOffsetX',
         yOffset: 'dialogInputCoordinatesEndOffsetY',
+        xRatio: 'dialogInputCoordinatesEndRatioX',
+        yRatio: 'dialogInputCoordinatesEndRatioY',
+        xPixels: 'dialogInputCoordinatesEndPixelsX',
+        yPixels: 'dialogInputCoordinatesEndPixelsY',
     },
     endRetracement: {
         x: 'dialogInputCoordinatesEndRetracementX',
         y: 'dialogInputCoordinatesEndRetracementY',
         xOffset: 'dialogInputCoordinatesEndRetracementOffsetX',
         yOffset: 'dialogInputCoordinatesEndRetracementOffsetY',
+        xRatio: 'dialogInputCoordinatesEndRetracementRatioX',
+        yRatio: 'dialogInputCoordinatesEndRetracementRatioY',
+        xPixels: 'dialogInputCoordinatesEndRetracementPixelsX',
+        yPixels: 'dialogInputCoordinatesEndRetracementPixelsY',
     },
     value: {
         x: 'dialogInputCoordinatesValueX',
         y: 'dialogInputCoordinatesValueY',
         xOffset: 'dialogInputCoordinatesValueOffsetX',
         yOffset: 'dialogInputCoordinatesValueOffsetY',
+        xRatio: 'dialogInputCoordinatesValueRatioX',
+        yRatio: 'dialogInputCoordinatesValueRatioY',
+        xPixels: 'dialogInputCoordinatesValuePixelsX',
+        yPixels: 'dialogInputCoordinatesValuePixelsY',
     },
-} as const satisfies Record<Exclude<CoordinateRow, HeightRow>, Record<'x' | 'y' | 'xOffset' | 'yOffset', string>>;
+} as const satisfies Record<Exclude<CoordinateRow, HeightRow>, Record<`${'x' | 'y'}${CoordinateLabelPart}`, string>>;
+
+type CoordinateLabelPart = '' | 'Offset' | 'Ratio' | 'Pixels';
+
+const COORDINATE_KIND_LABEL_PARTS: Partial<Record<CoordinateKind, CoordinateLabelPart>> = {
+    'band-offset': 'Offset',
+    ratio: 'Ratio',
+    offset: 'Pixels',
+};
 
 const COORDINATE_HEIGHT_LABELS: Record<HeightRow, string> = {
     height: 'dialogInputCoordinatesHeightY',
@@ -140,13 +178,10 @@ const COORDINATE_ROW_LABELS: Record<Exclude<CoordinateRow, PointRow>, string> = 
     endHeight: 'dialogInputCoordinatesEndHeight',
 };
 
-function getCoordinateLabelKey({ row, axis, kind }: CoordinateField) {
-    if (isHeightRow(row)) {
-        return COORDINATE_HEIGHT_LABELS[row];
-    }
-    const labels = COORDINATE_LABELS[row];
-    return kind === 'offset' ? labels[`${axis}Offset` as const] : labels[axis];
-}
+const COORDINATE_UNIT_LABELS: Partial<Record<CoordinateKind, string>> = {
+    ratio: 'dialogInputCoordinatesUnitPercent',
+    offset: 'dialogInputCoordinatesUnitPixels',
+};
 
 const COORDINATE_INPUT_TYPES = {
     number: 'number',
@@ -154,8 +189,17 @@ const COORDINATE_INPUT_TYPES = {
     'ordinal-time': 'datetime-local',
     'unit-time': 'datetime-local',
     category: 'text',
+    'band-offset': 'number',
+    ratio: 'number',
     offset: 'number',
 } as const satisfies Record<CoordinateKind, string>;
+
+function getCoordinateLabelKey({ row, axis, kind }: CoordinateField) {
+    if (isHeightRow(row)) {
+        return COORDINATE_HEIGHT_LABELS[row];
+    }
+    return COORDINATE_LABELS[row][`${axis}${COORDINATE_KIND_LABEL_PARTS[kind] ?? ''}`];
+}
 
 function getCoordinateInputType({ kind, timePrecision }: CoordinateField) {
     return timePrecision === 'day' ? 'date' : COORDINATE_INPUT_TYPES[kind];
@@ -522,20 +566,38 @@ export class AnnotationSettingsDialog extends Dialog {
 
         const refreshes = new Map<string, (next: CoordinateField) => void>();
         const panel = this.createTabPanel();
-        // A single value, offset or height has its label alongside; an offset is on a row of its own.
+        const createInput = (field: CoordinateField, inline: boolean) => {
+            const { widget, refresh } = this.createCoordinateInput(field, inline, options);
+            refreshes.set(getCoordinateLabelKey(field), refresh);
+            return widget;
+        };
+        // A single value, band offset or height has its label alongside; a band offset is on a row of its own.
         const addRow = (rowFields: CoordinateField[], follows = false) => {
             const inline = rowFields.length === 1;
-            const widgets = rowFields.map((field) => {
-                const { widget, refresh } = this.createCoordinateInput(field, inline, options);
-                refreshes.set(getCoordinateLabelKey(field), refresh);
-                return widget;
-            });
-            panel.addChild(this.createInputRow(widgets, follows));
+            panel.addChild(
+                this.createInputRow(
+                    rowFields.map((field) => createInput(field, inline)),
+                    follows
+                )
+            );
         };
+        const isPositionField = (field: CoordinateField) => isPositionKind(field.kind);
+        const isBandOffsetField = (field: CoordinateField) => isBandOffsetKind(field.kind);
         for (const rowFields of rows.values()) {
-            addRow(rowFields.filter((field) => field.kind !== 'offset'));
-            for (const offset of rowFields.filter((field) => field.kind === 'offset')) {
-                addRow([offset], true);
+            const values = rowFields.filter((field) => !isBandOffsetField(field));
+            if (values.some(isPositionField)) {
+                const columns = (['x', 'y'] as const).flatMap((axis) => {
+                    const axisFields = values.filter((field) => field.axis === axis);
+                    return axisFields.some(isPositionField)
+                        ? [this.createPositionCoordinate(axisFields, (field) => createInput(field, true))]
+                        : axisFields.map((field) => createInput(field, false));
+                });
+                panel.addChild(this.createInputRow(columns));
+            } else {
+                addRow(values);
+            }
+            for (const bandOffset of rowFields.filter(isBandOffsetField)) {
+                addRow([bandOffset], true);
             }
         }
 
@@ -547,6 +609,20 @@ export class AnnotationSettingsDialog extends Dialog {
         };
 
         return panel;
+    }
+
+    /** An axis given as a series area position: its label above its percentage and pixel inputs. */
+    private createPositionCoordinate(fields: CoordinateField[], createInput: (field: CoordinateField) => Widget) {
+        const [{ row, axis }] = fields;
+        const label = isPointRow(row) ? COORDINATE_LABELS[row][axis] : COORDINATE_ROW_LABELS[row];
+        const labelWidget = new LabelWidget(this.ctx.localeManager.t(label), 'ag-charts-dialog__input-group-label');
+        labelWidget.id = createElementId();
+        const column = new ContainerWidget('ag-charts-dialog__position-coordinate');
+        column.setAriaRole('group');
+        column.setAriaLabelledBy(labelWidget.id);
+        column.addChild(labelWidget);
+        column.addChild(this.createInputRow(fields.map(createInput)));
+        return column;
     }
 
     private createCoordinateInput(initial: CoordinateField, inline: boolean, options: LinearSettingsDialogOptions) {
@@ -598,10 +674,13 @@ export class AnnotationSettingsDialog extends Dialog {
             }
         };
 
-        const label =
-            initial.kind === 'offset' || isPointRow(initial.row)
-                ? ariaLabel
-                : localeManager.t(COORDINATE_ROW_LABELS[initial.row]);
+        const unit = COORDINATE_UNIT_LABELS[initial.kind];
+        let label = ariaLabel;
+        if (unit != null) {
+            label = localeManager.t(unit);
+        } else if (!isBandOffsetKind(initial.kind) && !isPointRow(initial.row)) {
+            label = localeManager.t(COORDINATE_ROW_LABELS[initial.row]);
+        }
         const widget = this.createLabelledInput(label, input, inline, ...(suggestions ? [suggestions] : []));
         return { widget, refresh };
     }

@@ -38,6 +38,7 @@ import type {
     DataPoint,
     HasFontSizeAnnotationType,
     HasLineStyleAnnotationType,
+    ValueDataPoint,
 } from './annotationTypes';
 import { AnnotationType, stringToAnnotationType } from './annotationTypes';
 import { annotationConfigs } from './annotationsConfig';
@@ -67,10 +68,10 @@ import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet'
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
 import { captureColor } from './utils/styles';
-import { isEphemeralType, isTextType } from './utils/types';
+import { isAnchoredType, isEphemeralType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
-import { invertCoords } from './utils/values';
+import { invertCoords, toSeriesAreaRatios } from './utils/values';
 
 const { InteractionState, keyProperty, valueProperty, DataSet } = _ModuleSupport;
 
@@ -397,6 +398,11 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             create: (type: AnnotationType, datum: AnnotationDatum) => {
+                if (isAnchoredType(datum)) {
+                    const context = this.getAnnotationContext();
+                    if (!context) return;
+                    Object.assign(datum, toSeriesAreaRatios(datum, context));
+                }
                 this.createAnnotation(type, datum);
             },
 
@@ -610,7 +616,8 @@ export class Annotations extends AbstractModuleInstance {
 
     private setupListeners() {
         const { ctx, optionsToolbar, settingsDialog, toolbar } = this;
-        const { seriesWidget, seriesDragInterpreter, chartWidget } = ctx.widgets;
+        const { seriesWidget, chartWidget } = ctx.widgets;
+        const seriesDragInterpreter = seriesWidget.dragInterpreter;
 
         if (seriesDragInterpreter) {
             this.cleanup.register(
@@ -787,7 +794,7 @@ export class Annotations extends AbstractModuleInstance {
         this.update();
     }
 
-    private readonly getDatumRangeVolume = (fromPoint: DataPoint['x'], toPoint: DataPoint['x']) => {
+    private readonly getDatumRangeVolume = (fromPoint: ValueDataPoint['x'], toPoint: ValueDataPoint['x']) => {
         const { dataModel, processedData } = this;
 
         let from = getGroupingValue(fromPoint);
@@ -1218,6 +1225,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(xAxis.layout),
                 thickness: xAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.width,
             },
             yAxis: {
                 ...yAxis.context,
@@ -1225,6 +1233,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(yAxis.layout),
                 thickness: yAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.height,
             },
         };
     }

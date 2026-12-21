@@ -15,9 +15,9 @@ import {
     priceRangeConfig,
     quickDatePriceRangeConfig,
 } from './measurer/measurerConfig';
-import { noteConfig } from './note/noteConfig';
+import { anchoredNoteConfig, noteConfig } from './note/noteConfig';
 import { parallelChannelConfig } from './parallel-channel/parallelChannelConfig';
-import { textConfig } from './text/textConfig';
+import { anchoredTextConfig, textConfig } from './text/textConfig';
 
 export const annotationConfigs: Record<AnnotationType, AnnotationTypeConfig<AnnotationDatum, AnnotationScene>> = {
     // Lines
@@ -38,6 +38,8 @@ export const annotationConfigs: Record<AnnotationType, AnnotationTypeConfig<Anno
     [AnnotationType.Comment]: commentConfig,
     [AnnotationType.Note]: noteConfig,
     [AnnotationType.Text]: textConfig,
+    [AnnotationType.AnchoredText]: anchoredTextConfig,
+    [AnnotationType.AnchoredNote]: anchoredNoteConfig,
 
     // Shapes
     [AnnotationType.Arrow]: arrowConfig,

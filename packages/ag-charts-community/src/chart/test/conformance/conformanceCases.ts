@@ -1,3 +1,9 @@
+/**
+ * The shared and fresh cases of the series conformance suite.
+ *
+ * F-<n> ids in this file are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting
+ * Product review.
+ */
 import { expect } from 'vitest';
 
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
@@ -15,12 +21,16 @@ import {
     unorderedGeometry,
 } from './conformanceCase';
 import type { ConformanceDriver } from './conformanceDriver';
+import { C12_SIZE_SWEEP } from './conformanceSizeSweep';
+import { DATA_CONFORMANCE_CASES } from './dataConformanceCases';
+import { INTERACTION_FRESH_CASES, INTERACTION_SHARED_CASES } from './interactionConformanceCases';
 import type {
     ConformanceExample,
     ConformanceLegendKind,
     SeriesConformanceFixture,
     SeriesConformanceFixtureOptions,
 } from './seriesConformanceFixture';
+import { UPDATE_EQUALS_FRESH_CASES } from './updateEqualsFreshCases';
 
 const C1_DEFAULT_RENDER: SharedConformanceCase = {
     name: 'C1 default render',
@@ -346,6 +356,8 @@ export const SHARED_CONFORMANCE_CASES: SharedConformanceCase[] = [
     C3_SET_EMPTY_STATE,
     CAPABILITIES_MATCH,
     BOUNDS_CONTAIN_OUTLINES_AFTER_RESIZE,
+    C12_SIZE_SWEEP,
+    ...INTERACTION_SHARED_CASES,
 ];
 
 export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
@@ -353,4 +365,7 @@ export const FRESH_CONFORMANCE_CASES: FreshConformanceCase<any>[] = [
     ALTERNATIVE_DATASET_DIFFERS,
     LABELS_DRAW,
     C1_C2_EXAMPLE,
+    ...UPDATE_EQUALS_FRESH_CASES,
+    ...INTERACTION_FRESH_CASES,
+    ...DATA_CONFORMANCE_CASES,
 ];

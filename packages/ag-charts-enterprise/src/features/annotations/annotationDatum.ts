@@ -9,6 +9,7 @@ import type {
     DataPoint,
     LineTextAlignment,
     LineTextPosition,
+    ValueDataPoint,
 } from './annotationTypes';
 
 /****************
@@ -117,9 +118,9 @@ export interface AnnotationDatumBase {
     readOnly?: boolean;
 }
 
-export interface StartEndFields extends SelectionAxesFields {
-    start: DataPoint;
-    end: DataPoint;
+export interface StartEndFields<P extends DataPoint = DataPoint> extends SelectionAxesFields {
+    start: P;
+    end: P;
     handle: HandleDatum;
 }
 
@@ -202,7 +203,7 @@ export function createAnnotationDatumBase(): Omit<AnnotationDatumBase, 'type'> {
     return { id: generateUUID() };
 }
 
-export function createStartEndFields(): StartEndFields {
+export function createStartEndFields(): StartEndFields<ValueDataPoint> {
     return { start: {}, end: {}, handle: createHandleDatum(), ...createSelectionAxesFields() };
 }
 
