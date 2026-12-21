@@ -138,6 +138,47 @@ describe('lineInterpolation', () => {
         });
 
         it.each([
+            { name: 'within inner segments', range: [3, 7], y0: 3, y1: 5, midPoints: [{ x: 5, y: 1 }] },
+            {
+                name: 'within the end segments',
+                range: [1, 9],
+                y0: 2,
+                y1: 5,
+                midPoints: [
+                    { x: 2, y: 4 },
+                    { x: 5, y: 1 },
+                    { x: 8, y: 7 },
+                ],
+            },
+            { name: 'on midpoints', range: [2, 8], y0: 4, y1: 7, midPoints: [{ x: 5, y: 1 }] },
+            { name: 'within one segment', range: [6, 7], y0: 3, y1: 5, midPoints: [] },
+        ])('Should clip a multi-line span $name in both directions', ({ range: [x0, x1], y0, y1, midPoints }) => {
+            const points = [
+                { x: 0, y: 0 },
+                { x: 2, y: 4 },
+                { x: 5, y: 1 },
+                { x: 8, y: 7 },
+                { x: 10, y: 3 },
+            ];
+            const multiLine = (p: typeof points): Span => ({
+                type: 'multi-line',
+                moveTo: true,
+                x0: p[0].x,
+                y0: p[0].y,
+                x1: p.at(-1)!.x,
+                y1: p.at(-1)!.y,
+                midPoints: p.slice(1, -1),
+            });
+
+            expect(clipSpanX(multiLine(points), x0, x1)).toEqual(
+                multiLine([{ x: x0, y: y0 }, ...midPoints, { x: x1, y: y1 }])
+            );
+            expect(clipSpanX(multiLine(points.toReversed()), x1, x0)).toEqual(
+                multiLine([{ x: x1, y: y1 }, ...midPoints.toReversed(), { x: x0, y: y0 }])
+            );
+        });
+
+        it.each([
             {
                 name: 'linear',
                 span: { type: 'linear', moveTo: true, x0: 10, y0: 10, x1: 0, y1: 0 },
@@ -198,13 +239,10 @@ describe('lineInterpolation', () => {
                     type: 'multi-line',
                     moveTo: true,
                     x0: 6,
-                    y0: expect.any(Number),
+                    y0: 6,
                     x1: 4,
-                    y1: expect.any(Number),
-                    midPoints: [
-                        { x: 5, y: 5 },
-                        { x: 2, y: 2 },
-                    ],
+                    y1: 4,
+                    midPoints: [{ x: 5, y: 5 }],
                 },
             },
         ] satisfies { name: string; span: Span; range: [number, number]; expected: Span }[])(

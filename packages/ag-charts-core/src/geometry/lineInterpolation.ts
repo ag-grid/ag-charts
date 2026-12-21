@@ -300,21 +300,13 @@ function clipMultiLineSpanX(
         midPointEndIndex = midPoints.findIndex((midPoint) => midPoint.x >= x1);
         if (midPointEndIndex === -1) midPointEndIndex = count;
     }
-    const startArrayIndex = reversed ? count - 1 - midPointStartIndex : midPointStartIndex;
-    const startPoint = midPointStartIndex >= 0 ? midPoints[startArrayIndex] : undefined;
-    const startX = startPoint?.x ?? left.x;
-    const startY = startPoint?.y ?? left.y;
 
-    const endArrayIndex = reversed ? count - 1 - midPointEndIndex : midPointEndIndex;
-    const endPoint = midPointEndIndex < count ? midPoints[endArrayIndex] : undefined;
-    const endX = endPoint?.x ?? right.x;
-    const endY = endPoint?.y ?? right.y;
+    // Each clipped endpoint lies on the segment of the polyline that contains it.
+    const y0 = interpolateMultiLineY(midPoints, left, right, reversed, midPointStartIndex, midPointStartIndex + 1, x0);
+    const y1 = interpolateMultiLineY(midPoints, left, right, reversed, midPointEndIndex - 1, midPointEndIndex, x1);
 
-    const m = startY === endY ? undefined : (endY - startY) / (endX - startX);
-    const y0 = m == null ? startY : m * (startX - left.x) + startY;
-    const y1 = m == null ? startY : m * (endX - left.x) + startY;
-
-    const sliceStart = Math.max(midPointStartIndex, 0);
+    // Midpoints strictly inside the clip range; those at or beyond either end are replaced by the clipped endpoints.
+    const sliceStart = midPointStartIndex + 1;
     return reversed
         ? {
               type: 'multi-line',
@@ -326,6 +318,28 @@ function clipMultiLineSpanX(
               midPoints: midPoints.slice(count - midPointEndIndex, count - sliceStart),
           }
         : { type: 'multi-line', moveTo, x0, y0, x1, y1, midPoints: midPoints.slice(sliceStart, midPointEndIndex) };
+}
+
+/** The y at `x` on the segment between left-to-right indices `i0` and `i1`, where -1 is `left` and `count` is `right`. */
+function interpolateMultiLineY(
+    midPoints: Point[],
+    left: Point,
+    right: Point,
+    reversed: boolean,
+    i0: number,
+    i1: number,
+    x: number
+): number {
+    const p0 = multiLinePointAt(midPoints, left, right, reversed, i0);
+    const p1 = multiLinePointAt(midPoints, left, right, reversed, i1);
+    return p0.x === p1.x ? p0.y : p0.y + ((p1.y - p0.y) * (x - p0.x)) / (p1.x - p0.x);
+}
+
+function multiLinePointAt(midPoints: Point[], left: Point, right: Point, reversed: boolean, index: number): Point {
+    const count = midPoints.length;
+    if (index < 0) return left;
+    if (index >= count) return right;
+    return midPoints[reversed ? count - 1 - index : index];
 }
 
 export enum SpanJoin {
