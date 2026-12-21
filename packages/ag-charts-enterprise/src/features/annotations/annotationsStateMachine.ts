@@ -359,6 +359,11 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                     this.hoverCoords = offset;
                 },
 
+                leave: () => {
+                    this.hovered = ctx.hoverAtCoords(undefined, this.active, this.hovered);
+                    this.hoverCoords = undefined;
+                },
+
                 translate: {
                     guard: guardActive,
                     target: States.Translating,

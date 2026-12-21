@@ -163,8 +163,8 @@ export class Annotations extends AbstractModuleInstance {
     /** The annotation whose list item, keyboard-opened toolbar or mover the keyboard is on, if any. */
     private keyboardFocusId?: string;
 
-    /** The index of the event marker whose tooltip is shown, if any. */
-    private markerTooltipIndex?: number;
+    /** The id of the event marker whose tooltip is shown, if any. */
+    private markerTooltipId?: string;
     /** Whether the pointer is over an annotation, which hides the series tooltip. */
     private hoveringAnnotation = false;
     /** The annotation that the keyboard created, which starts moving once drawn, or once its text is entered. */
@@ -267,12 +267,12 @@ export class Annotations extends AbstractModuleInstance {
                 this.update();
             },
 
-            hoverAtCoords: (coords: Point, active?: number, previousHovered?: number) => {
+            hoverAtCoords: (coords: Point | undefined, active?: number, previousHovered?: number) => {
                 let hovered: number | undefined;
 
                 this.annotations.each((annotation, datum, index) => {
                     if (!isHoverable(datum)) return;
-                    const contains = annotation.containsPoint(coords.x, coords.y);
+                    const contains = coords != null && annotation.containsPoint(coords.x, coords.y);
                     if (contains) hovered ??= index;
                     annotation.toggleHovered(contains, active === index, datum.readOnly);
                 });
@@ -283,7 +283,11 @@ export class Annotations extends AbstractModuleInstance {
                 } else if (!this.isAnnotationState()) {
                     ctx.tooltipManager.unsuppressTooltip('annotations');
                 }
-                this.updateMarkerTooltip(hovered);
+                // As for series, leaving the series area keeps the tooltip of the marker with the keyboard focus.
+                const leaving = coords == null;
+                if (!leaving || this.markerTooltipId !== this.keyboardFocusId) {
+                    this.updateMarkerTooltip(hovered, leaving);
+                }
 
                 if (hovered == null || !this.annotationData.at(hovered)?.readOnly) {
                     this.ctx.domManager.updateCursor(
@@ -625,7 +629,7 @@ export class Annotations extends AbstractModuleInstance {
 
     private setupListeners() {
         const { ctx, optionsToolbar, settingsDialog, toolbar } = this;
-        const { seriesWidget, chartWidget } = ctx.widgets;
+        const { seriesWidget, seriesBoundsWidget, chartWidget } = ctx.widgets;
         const seriesDragInterpreter = seriesWidget.dragInterpreter;
 
         if (seriesDragInterpreter) {
@@ -634,6 +638,7 @@ export class Annotations extends AbstractModuleInstance {
                 seriesDragInterpreter.events.on('click', this.hoverTouchPreHandler.bind(this)),
                 seriesDragInterpreter.events.on('drag-start', this.hoverTouchPreHandler.bind(this)),
                 seriesDragInterpreter.events.on('mousemove', this.onHover.bind(this)),
+                seriesBoundsWidget.addListener('mouseleave', () => this.state.transition('leave')),
                 seriesDragInterpreter.events.on('click', this.onClick.bind(this)),
                 seriesDragInterpreter.events.on('dblclick', this.onDoubleClick.bind(this)),
                 seriesDragInterpreter.events.on('drag-start', this.onDragStart.bind(this)),
@@ -1162,6 +1167,7 @@ export class Annotations extends AbstractModuleInstance {
         }
         this.postUpdateFns = [];
         this.reconcileKeyboardFocus();
+        if (this.markerTooltipId != null) this.updateMarkerTooltip(this.findIndexById(this.markerTooltipId));
     }
 
     private updateLastPriceLine(context: AnnotationContext, showAnnotations: boolean) {
@@ -1597,21 +1603,23 @@ export class Annotations extends AbstractModuleInstance {
         });
     }
 
-    /** Show the tooltip of the event marker at `index`, or hide the one shown if it has none. */
-    private updateMarkerTooltip(index?: number) {
-        const { tooltipManager } = this.ctx;
-        const datum = index == null ? undefined : this.annotationData.at(index);
-        const node = index == null ? undefined : this.annotations.at(index);
-        if (datum == null || !isEventMarkerType(datum) || datum.tooltip == null || !EventMarkerScene.is(node)) {
-            if (this.markerTooltipIndex == null) return;
-            this.markerTooltipIndex = undefined;
-            tooltipManager.removeTooltip('annotations');
+    /** Show the tooltip of the event marker at `index` while it is in view, or hide the one shown if there is none. */
+    private updateMarkerTooltip(index = -1, delayed = false) {
+        const { seriesRect, ctx } = this;
+        const datum = index < 0 ? undefined : this.annotationData.at(index);
+        const node = index < 0 ? undefined : this.annotations.at(index);
+        const point = EventMarkerScene.is(node) && node.visible ? node.getTooltipPoint() : undefined;
+        const inView = point != null && seriesRect?.containsPoint(point.canvasX, point.canvasY);
+        if (datum == null || !isEventMarkerType(datum) || datum.tooltip == null || point == null || !inView) {
+            if (this.markerTooltipId == null) return;
+            this.markerTooltipId = undefined;
+            ctx.tooltipManager.removeTooltip('annotations', undefined, delayed);
             return;
         }
 
-        this.markerTooltipIndex = index;
-        const { canvasX, canvasY } = node.getTooltipPoint();
-        tooltipManager.updateTooltipResult(
+        this.markerTooltipId = datum.id;
+        const { canvasX, canvasY } = point;
+        ctx.tooltipManager.updateTooltipResult(
             'annotations',
             {
                 canvasX,

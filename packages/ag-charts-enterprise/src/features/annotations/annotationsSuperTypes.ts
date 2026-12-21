@@ -96,7 +96,7 @@ export type AnnotationScene =
 
 export interface AnnotationsStateMachineContext {
     resetToIdle: () => void;
-    hoverAtCoords: (coords: Point, active?: number, hovered?: number) => number | undefined;
+    hoverAtCoords: (coords: Point | undefined, active?: number, hovered?: number) => number | undefined;
     getNodeAtCoords: (coords: Point, active: number) => string | undefined;
     select: (index?: number, previous?: number) => void;
     selectLast: () => number;

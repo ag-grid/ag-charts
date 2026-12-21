@@ -12,6 +12,7 @@ import {
     clickAction,
     deproxy,
     differingBytes,
+    dispatchPointerLeaveEvents,
     doubleClickAction,
     dragAction,
     expectErrorsCalls,
@@ -32,6 +33,7 @@ import {
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
+    waitForChartStabilityUntil,
 } from 'ag-charts-community-test';
 import { BandScale, Group, type Node, Rect, Text } from 'ag-charts-core';
 import type {
@@ -1606,7 +1608,7 @@ describe('Annotations', () => {
                 expect(shownTooltip()).toBeNull();
             });
 
-            it('shows its tooltip in place of the series tooltip, which returns when the pointer does', async () => {
+            it('shows its tooltip in place of the series tooltip, which returns when the pointer does, and hides it after a delay once the pointer leaves', async () => {
                 const juneRatio = (new Date('2024-06-15').getTime() - X_MIN) / (X_MAX - X_MIN);
                 await prepareFixedAxesChart([marker(juneRatio, { tooltip: 'Launch' })]);
                 const datum = canvasPoint(juneRatio, 0.5);
@@ -1620,6 +1622,34 @@ describe('Annotations', () => {
 
                 await hoverAt(datum);
                 expect(shownTooltip()?.textContent).toBe(seriesTooltip);
+
+                await hoverAt(markerCentre(juneRatio));
+                dispatchPointerLeaveEvents(chart);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                await waitForChartStabilityUntil(chart, () => shownTooltip() == null, 'the marker tooltip to hide');
+            });
+
+            it('updates its tooltip with the chart, and hides it once the marker is removed or out of view', async () => {
+                await prepareFixedAxesChart([marker(0.2, { tooltip: 'Dividend' }), marker(0.8, { tooltip: 'Launch' })]);
+
+                await hoverAt(markerCentre(0.8));
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                await chart.setState({ ...chart.getState(), annotations: [marker(0.2, { tooltip: 'Dividend' })] });
+                await waitForChartStability(chart);
+                expect(shownTooltip()).toBeNull();
+
+                await hoverAt(markerCentre(0.2));
+                await chart.setState({ ...chart.getState(), annotations: [marker(0.2, { tooltip: 'Paid' })] });
+                await waitForChartStability(chart);
+                expect(shownTooltip()?.textContent).toBe('Paid');
+
+                await chart.updateDelta({ axes: { x: { min: new Date(atRatio(0.1).value) } } });
+                await waitForChartStability(chart);
+                expect(shownTooltip()?.textContent).toBe('Paid');
+
+                await chart.updateDelta({ axes: { x: { min: new Date(atRatio(0.5).value) } } });
+                await waitForChartStability(chart);
+                expect(shownTooltip()).toBeNull();
             });
 
             it('neither selects nor drags a marker', async () => {

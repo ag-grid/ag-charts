@@ -5,6 +5,7 @@ import {
     clickAction,
     deproxy,
     differingBytes,
+    dispatchPointerLeaveEvents,
     expectSamePixels,
     getChartAriaLabel,
     getSeriesRect,
@@ -12,6 +13,7 @@ import {
     hoverAction,
     isTooltipVisible,
     pressKey,
+    removeHoverExitDelays,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -310,10 +312,17 @@ describe('Annotations keyboard navigation', () => {
             expect(items()[0].textContent).toMatch(/^E, [^,]+, Event Marker annotation$/);
         });
 
-        it('shows the tooltip of the focused marker until Escape is pressed or the focus leaves', async () => {
+        it('shows the tooltip of the focused marker, even once the pointer leaves, until Escape is pressed or the focus leaves', async () => {
             await prepareChart([marker('03-01', 'A'), marker('09-01', 'B')]);
+            const { x, y } = getSeriesRect(chart);
 
+            await hoverAction(x + 5, y + 5)(chart);
             await focusItem(0);
+            expect(shownTooltip()).toBe('A tooltip');
+
+            removeHoverExitDelays(chart);
+            dispatchPointerLeaveEvents(chart);
+            await waitForChartStability(chart);
             expect(shownTooltip()).toBe('A tooltip');
 
             await keyDown(items()[0], 'ArrowDown');
