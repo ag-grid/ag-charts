@@ -58,7 +58,7 @@ const workDir = resolve('.entries');
 const concurrency = Math.max(1, Number(process.env.BUNDLE_TREESHAKE_CONCURRENCY ?? 4));
 
 async function runScenario(scenario) {
-    const scenarioResults = { scenario: scenario.name, limit: scenario.limit, sizes: {} };
+    const scenarioResults = { scenario: scenario.name, limit: scenario.limit, sizes: {}, contentErrors: [] };
 
     for (const bundler of bundlers) {
         const entryDir = join(workDir, scenario.name.replace(/\//g, '_'), bundler.name);
@@ -74,6 +74,9 @@ async function runScenario(scenario) {
             const raw = readFileSync(outFile);
             const gzipped = gzipSync(raw, { level: 9 });
             scenarioResults.sizes[bundler.name] = gzipped.length;
+            for (const error of findContentErrors(scenario, raw.toString())) {
+                scenarioResults.contentErrors.push(`${bundler.name}: ${error}`);
+            }
         } catch (err) {
             console.error(`ERROR: ${scenario.name} / ${bundler.name}: ${err.message}`);
             scenarioResults.sizes[bundler.name] = -1;
@@ -81,6 +84,16 @@ async function runScenario(scenario) {
     }
 
     return scenarioResults;
+}
+
+// Minifiers rename classes but keep the string literal of their static `className`.
+function findContentErrors({ includes = [], excludes = [] }, code) {
+    const hasClass = (className) =>
+        [`"${className}"`, `'${className}'`, `\`${className}\``].some((s) => code.includes(s));
+    return [
+        ...includes.filter((c) => !hasClass(c)).map((c) => `${c} is missing from the bundle`),
+        ...excludes.filter(hasClass).map((c) => `${c} must not be in the bundle`),
+    ];
 }
 
 // Exporting only `AgCharts` measures what a chart with just the registered modules actually ships.
@@ -132,7 +145,8 @@ let hasError = false;
 
 for (const r of results) {
     const maxSize = Math.max(...Object.values(r.sizes));
-    const pass = maxSize >= 0 && maxSize <= r.limit;
+    const withinLimit = maxSize >= 0 && maxSize <= r.limit;
+    const pass = withinLimit && r.contentErrors.length === 0;
     const error = Object.values(r.sizes).some((s) => s < 0);
 
     if (!pass) hasFailure = true;
@@ -148,7 +162,7 @@ for (const r of results) {
     } else if (pass) {
         status = 'PASS';
     } else {
-        status = `FAIL (${failedBundlers.join(', ')})`;
+        status = `FAIL (${[...failedBundlers, ...r.contentErrors].join(', ')})`;
     }
 
     console.log(
@@ -184,7 +198,9 @@ if (args.update && args['scenarios-path']) {
 
 // Summary
 const total = results.length * bundlers.length;
-const passed = results.reduce((acc, r) => acc + Object.values(r.sizes).filter((s) => s >= 0 && s <= r.limit).length, 0);
+const isPass = (r, bundler, size) =>
+    size >= 0 && size <= r.limit && !r.contentErrors.some((e) => e.startsWith(`${bundler}: `));
+const passed = results.reduce((acc, r) => acc + Object.entries(r.sizes).filter(([b, s]) => isPass(r, b, s)).length, 0);
 const failed = total - passed;
 console.log(`\n${passed}/${total} passed, ${failed} failed`);
 

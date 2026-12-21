@@ -1,6 +1,8 @@
 // Bundle tree-shake test scenarios.
 // Each scenario defines either an import pattern (re-exported symbols) or a `register` list (a chart
 // entry point registering those modules), and a gzip size limit (bytes).
+// `excludes` names classes whose static `className` must not appear in the bundle, for imports too small for
+// the limit to catch. Name each one in the full bundle's `includes` too, so a rename can't disable the check.
 // Limits are established via `run.sh -u` and should not be edited manually.
 
 export const scenarios = [
@@ -24,6 +26,13 @@ export const scenarios = [
         limit: 388_000,
     },
     {
+        name: 'community/chart/bar',
+        package: 'ag-charts-community',
+        register: ['BarSeriesModule', 'CategoryAxisModule', 'NumberAxisModule'],
+        excludes: ['GroupedCategoryAxis'],
+        limit: 407_000,
+    },
+    {
         name: 'community/chart/pie',
         package: 'ag-charts-community',
         register: ['PieSeriesModule'],
@@ -35,6 +44,7 @@ export const scenarios = [
         name: 'community/full',
         package: 'ag-charts-community',
         import: '*',
+        includes: ['GroupedCategoryAxis'],
         limit: 515_000,
     },
     {
@@ -81,6 +91,7 @@ export const scenarios = [
         name: 'enterprise/MixedA',
         package: 'ag-charts-enterprise',
         import: '{ BoxPlotSeriesModule, NavigatorModule }',
+        excludes: ['GroupedCategoryAxis'],
         limit: 356_000,
     },
     {
