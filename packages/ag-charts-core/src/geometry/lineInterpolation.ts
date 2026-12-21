@@ -300,13 +300,13 @@ function clipMultiLineSpanX(
         midPointEndIndex = midPoints.findIndex((midPoint) => midPoint.x >= x1);
         if (midPointEndIndex === -1) midPointEndIndex = count;
     }
-    const startPoint =
-        midPointStartIndex >= 0 ? midPoints[reversed ? count - 1 - midPointStartIndex : midPointStartIndex] : undefined;
+    const startArrayIndex = reversed ? count - 1 - midPointStartIndex : midPointStartIndex;
+    const startPoint = midPointStartIndex >= 0 ? midPoints[startArrayIndex] : undefined;
     const startX = startPoint?.x ?? left.x;
     const startY = startPoint?.y ?? left.y;
 
-    const endPoint =
-        midPointEndIndex < count ? midPoints[reversed ? count - 1 - midPointEndIndex : midPointEndIndex] : undefined;
+    const endArrayIndex = reversed ? count - 1 - midPointEndIndex : midPointEndIndex;
+    const endPoint = midPointEndIndex < count ? midPoints[endArrayIndex] : undefined;
     const endX = endPoint?.x ?? right.x;
     const endY = endPoint?.y ?? right.y;
 
