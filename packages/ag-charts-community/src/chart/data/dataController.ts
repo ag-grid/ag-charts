@@ -2,7 +2,7 @@ import { Debug, Logger, getWindow, jsonDiff } from 'ag-charts-core';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { ChartMode } from '../chartMode';
-import { type CachedData, canReuseCachedData, requestsSameProcessing } from './caching';
+import { type CachedData, canReuseCachedData } from './caching';
 import type { DataChangeDescription, DataChangeDescriptionListener } from './dataChangeDescription';
 import {
     DataModel,
@@ -145,13 +145,7 @@ export class DataController {
                         this.eventsHub
                     );
                     const sources = new Map(valid.map((v) => [v.id, v.dataSet]));
-                    const previous = cachedData?.find(
-                        (item) => item.dataSet !== dataSet && requestsSameProcessing(item, ids, opts)
-                    );
-                    const processedData =
-                        (previous?.processedData &&
-                            dataModel.processShiftedData(previous.processedData, previous.dataSet.data, sources)) ??
-                        dataModel.processData(sources);
+                    const processedData = dataModel.processData(sources);
                     resolveResult(dataModel, processedData);
                     return dataModel;
                 } catch (error) {
