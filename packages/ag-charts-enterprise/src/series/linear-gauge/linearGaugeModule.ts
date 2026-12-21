@@ -2,34 +2,31 @@ import { type AgLinearGaugePreset, VERSION } from 'ag-charts-community';
 import {
     FONT_SIZE,
     FONT_THEME_DEFAULTS,
-    ITEM_GLOW_BUCKETS,
     LABEL_BOXING_DEFAULTS,
     LABEL_PLACEMENT_STYLE_DEFAULTS,
-    SAFE_RANGE2_OPERATION,
-    SAFE_STROKE_FILL_OPERATION,
     SERIES_INTERACTION_THEME_DEFAULTS,
     SERIES_LABEL_FIT_DEFAULTS,
-    SERIES_TOOLTIP_THEME,
-    STROKE_STYLE_THEME_DEFAULTS,
     type SeriesModuleDefinition,
     lineDashThemeDefault,
-    seriesSelectionTheme,
     themeLineHeight,
     undocumentedThemeOptions,
-    withLineDashThemeDefaults,
 } from 'ag-charts-core';
 import type { ExtensibleSeriesTheme } from 'ag-charts-types';
 
 import { GaugePresetModule } from '../../preset/gauge/gaugePresetModule';
+import {
+    GAUGE_BAR_THEME_DEFAULTS,
+    GAUGE_CHART_THEME_DEFAULTS,
+    GAUGE_DEFAULT_TARGET_THEME,
+    GAUGE_SCALE_LABEL_COLLISION_THEME,
+    GAUGE_SCALE_THEME_DEFAULTS,
+    GAUGE_SERIES_THEME_DEFAULTS,
+} from '../gauge-util/gaugeTheme';
 import { LinearGaugeSeries } from './linearGaugeSeries';
 import { linearGaugeSeriesOptionsDef, linearGaugeThemeOptionsDef } from './linearGaugeSeriesOptionsDef';
 
 const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
-    minWidth: 200,
-    minHeight: 200,
-    tooltip: {
-        enabled: false,
-    },
+    ...GAUGE_CHART_THEME_DEFAULTS,
     series: {
         ...SERIES_INTERACTION_THEME_DEFAULTS,
         direction: 'vertical',
@@ -37,33 +34,16 @@ const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
         cornerRadius: 0,
         cornerMode: 'container',
         scale: {
-            min: 0,
-            max: 1,
-            fillMode: 'continuous',
-            fillOpacity: 1,
-            stroke: { $path: ['/2', SAFE_STROKE_FILL_OPERATION, { $palette: 'hierarchyColors' }] },
-            strokeWidth: { $isUserOption: ['./stroke', 2, 0] },
-            ...STROKE_STYLE_THEME_DEFAULTS,
+            ...GAUGE_SCALE_THEME_DEFAULTS,
             label: {
                 enabled: true,
                 spacing: 11,
-                collision: {
-                    alwaysShow: { $not: { $path: ['../avoidCollisions', true] } },
-                    threshold: { $path: '../minSpacing' },
-                },
+                collision: GAUGE_SCALE_LABEL_COLLISION_THEME,
             },
-            ...undocumentedThemeOptions({
-                defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] },
-            }),
         },
         bar: {
-            enabled: true,
+            ...GAUGE_BAR_THEME_DEFAULTS,
             thicknessRatio: 1,
-            fillMode: 'continuous',
-            fillOpacity: 1,
-            stroke: 'black',
-            strokeWidth: { $isUserOption: ['./stroke', 2, 0] },
-            ...STROKE_STYLE_THEME_DEFAULTS,
         },
         segmentation: {
             enabled: false,
@@ -84,50 +64,11 @@ const themeTemplate: ExtensibleSeriesTheme<'linear-gauge'> = {
             insideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('inside', 'chartBackgroundColor'),
             outsideStyle: LABEL_PLACEMENT_STYLE_DEFAULTS('outside', 'foregroundColor'),
         },
-        tooltip: {
-            ...SERIES_TOOLTIP_THEME,
-            range: { $path: ['/tooltip/range', 10] },
-        },
+        ...GAUGE_SERIES_THEME_DEFAULTS,
         ...undocumentedThemeOptions({
-            targets: {
-                $apply: [
-                    {
-                        lineDash: lineDashThemeDefault(undefined, {
-                            $path: ['./strokeWidth', { $path: '/series/$index/defaultTarget/strokeWidth' }],
-                        }),
-                    },
-                ],
-            },
-        }),
-        highlight: withLineDashThemeDefaults({ enabled: true }, ITEM_GLOW_BUCKETS),
-        selection: seriesSelectionTheme(0.6, 0.2, null),
-        ...undocumentedThemeOptions({
-            defaultColorRange: {
-                $if: [
-                    { $eq: [{ $palette: 'type' }, 'inbuilt'] },
-                    { $interpolate: [{ $palette: 'secondDivergingColors' }, 5] },
-                    SAFE_RANGE2_OPERATION,
-                ],
-            },
             defaultTarget: {
-                fill: { $ref: 'foregroundColor' },
-                fillOpacity: 1,
-                stroke: { $ref: 'foregroundColor' },
-                strokeWidth: 0,
-                ...STROKE_STYLE_THEME_DEFAULTS,
-                size: 10,
-                shape: 'triangle',
+                ...GAUGE_DEFAULT_TARGET_THEME,
                 placement: 'after',
-                spacing: 5,
-                rotation: 0,
-                label: {
-                    ...LABEL_BOXING_DEFAULTS,
-                    enabled: true,
-                    fontStyle: 'normal',
-                    ...FONT_THEME_DEFAULTS,
-                    color: { $ref: 'textColor' },
-                    spacing: 5,
-                },
             },
             defaultScale: {
                 lineDash: lineDashThemeDefault(undefined),

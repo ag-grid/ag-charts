@@ -6,33 +6,24 @@ import type {
 } from 'ag-charts-community';
 import {
     type OptionsDefs,
-    and,
     arrayOf,
     arrayOfDefs,
     autoSizedLabelOptionsDefs,
     boolean,
-    callback,
     color,
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
-    deprecated,
     fillOptionsDef,
-    fontOptionsDef,
-    greaterThan,
     labelPlacementStyleDefs,
-    lessThan,
     lineDashOptionsDef,
     number,
-    numberFormatValidator,
     numericValue,
-    or,
     positiveNumber,
     ratio,
     required,
     string,
     strokeOptionsDef,
-    tickLabelCollisionOptionsDefs,
     tooltipOptionsDefs,
     undocumentedDefs,
     union,
@@ -40,64 +31,18 @@ import {
     without,
 } from 'ag-charts-core';
 
-import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
+import {
+    fillsOptionsDef,
+    gaugeScaleOptionsDef,
+    gaugeSegmentationOptionsDef,
+    gaugeTargetLabelOptionsDef,
+    gaugeTargetOptionsDef,
+    gaugeTooltipOptionsDef,
+} from '../gauge-util/gaugeOptionsDefs';
 
-const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = {
-    value: required(numericValue),
-    text: string,
-    shape: or(
-        union(
-            'circle',
-            'cross',
-            'diamond',
-            'heart',
-            'plus',
-            'pin',
-            'square',
-            'star',
-            'triangle',
-            'triangle-down',
-            'hourglass',
-            'wye',
-            'line'
-        ),
-        callback
-    ),
-    placement: union('before', 'after', 'middle'),
-    spacing: positiveNumber,
-    size: positiveNumber,
-    rotation: number,
-    label: gaugeTargetLabelOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
-};
-
-const linearGaugeScaleOptionsDef: OptionsDefs<NonNullable<AgLinearGaugeThemeableOptions['scale']>> = {
-    min: and(numericValue, lessThan('max')),
-    max: and(numericValue, greaterThan('min')),
-    label: {
-        enabled: boolean,
-        formatter: callback,
-        rotation: number,
-        spacing: positiveNumber,
-        minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
-        placement: union('before', 'after'),
-        avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
-        collision: tickLabelCollisionOptionsDefs,
-        format: numberFormatValidator,
-        ...fontOptionsDef,
-    },
-    interval: {
-        values: arrayOf(numericValue),
-        step: numericValue,
-    },
-    ...fillsOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
-    ...undocumentedDefs({ defaultFill: color }),
-};
+const linearGaugeTargetOptionsDef: OptionsDefs<AgLinearGaugeTarget> = gaugeTargetOptionsDef(
+    union('before', 'after', 'middle')
+);
 
 const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
@@ -105,16 +50,8 @@ const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOp
     cornerMode: union('container', 'item'),
     cornerRadius: positiveNumber,
     thickness: positiveNumber,
-    scale: linearGaugeScaleOptionsDef,
-    segmentation: {
-        enabled: boolean,
-        spacing: positiveNumber,
-        interval: {
-            values: arrayOf(numericValue),
-            step: numericValue,
-            count: number,
-        },
-    },
+    scale: gaugeScaleOptionsDef,
+    segmentation: gaugeSegmentationOptionsDef,
     bar: {
         enabled: boolean,
         thickness: positiveNumber,
@@ -145,7 +82,7 @@ const linearGaugeSeriesThemeableOptionsDef: OptionsDefs<AgLinearGaugeThemeableOp
     },
     tooltip: tooltipOptionsDefs,
     ...undocumentedDefs({
-        defaultScale: linearGaugeScaleOptionsDef,
+        defaultScale: gaugeScaleOptionsDef,
         margin: number,
         defaultColorRange: arrayOf(color),
         defaultTarget: {
