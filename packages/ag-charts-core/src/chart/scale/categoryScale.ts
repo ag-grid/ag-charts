@@ -23,6 +23,8 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
     private _snapshot: DomainIndex<D> | undefined;
     /** The temporary domain `restoreDomain` swapped out; only the next `domain` set may reuse its index, then it is dropped. */
     private _kept: DomainIndex<D> | undefined;
+    /** The last duplicate-free domain normalised, so that appending categories only checks and indexes those. */
+    private _unique: UniqueDomain<D> | undefined;
 
     /**
      * Contains unique data only.
@@ -39,6 +41,9 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
         if (kept?.domain === values) {
             this.index = kept.index;
             this.indexInitialized = kept.indexInitialized;
+        } else if (this._unique?.domain === values) {
+            this.index = this._unique.index;
+            this.indexInitialized = true;
         } else {
             this.index = new Map();
             this.indexInitialized = false;
@@ -85,7 +90,7 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
             seenDomains.add(domain);
 
             if (normalizedDomain == null) {
-                normalizedDomain = deduplicateCategories(domain);
+                normalizedDomain = this.indexUniqueDomain(domain) ? domain : deduplicateCategories(domain);
             } else {
                 animatable &&= domainOrderedToNormalizedDomain(domain, normalizedDomain);
                 normalizedDomain = deduplicateCategories([...normalizedDomain, ...domain]);
@@ -95,6 +100,26 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
         normalizedDomain ??= [];
 
         return { domain: normalizedDomain, animatable };
+    }
+
+    /** Indexes a domain of distinct primitives, continuing from the last one if it starts with the same categories. */
+    private indexUniqueDomain(domain: D[]): boolean {
+        const previous = this._unique;
+        this._unique = undefined;
+
+        const continues = previous != null && startsWith(domain, previous.categories);
+        const categories = continues ? previous.categories : [];
+        const index = continues ? previous.index : new Map<D, number>();
+        for (let i = categories.length; i < domain.length; i++) {
+            const category = domain[i];
+            // Objects can change in place, and dates are indexed by value.
+            if ((category != null && typeof category === 'object') || index.has(category)) return false;
+            index.set(category, i);
+            categories.push(category);
+        }
+
+        this._unique = { domain, categories, index };
+        return true;
     }
 
     override toDomain(_value: number): D | undefined {
@@ -184,7 +209,9 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
             this.indexInitialized = true;
         }
 
-        return index.get(dateToNumber(value));
+        // An index shared with a longer domain also holds the categories appended there.
+        const categoryIndex = index.get(dateToNumber(value));
+        return categoryIndex != null && categoryIndex < this._domain.length ? categoryIndex : undefined;
     }
 }
 
@@ -192,6 +219,22 @@ interface DomainIndex<D> {
     domain: D[];
     index: Map<D, number>;
     indexInitialized: boolean;
+}
+
+interface UniqueDomain<D> {
+    domain: D[];
+    /** A copy, as the owner of `domain` may change it. */
+    categories: D[];
+    /** Shared with every shorter domain it was extended from, so entries are only ever appended. */
+    index: Map<D, number>;
+}
+
+function startsWith<D>(domain: D[], prefix: D[]): boolean {
+    if (domain.length < prefix.length) return false;
+    for (let i = 0; i < prefix.length; i++) {
+        if (domain[i] !== prefix[i]) return false;
+    }
+    return true;
 }
 
 function deduplicateCategories<D>(d: D[]): D[] {
