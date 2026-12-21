@@ -36,6 +36,8 @@ jobs:
     benchmark:
         name: ${{ inputs.stage }} ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
         runs-on: ubuntu-24.04
+        # The confirm job reports a job that fails or times out; a timeout must not turn the run's result into cancelled.
+        continue-on-error: true
         # A rerun's own limit comes from confirm.mjs plan.
         timeout-minutes: ${{ matrix.timeout || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
         strategy:

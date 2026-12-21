@@ -41,8 +41,8 @@ jobs:
                   EVENT: ${{ github.event_name }}
                   MESSAGE: ${{ github.event.head_commit.message }}
                   SCOPE: ${{ inputs.scope }}
-              # Runner-minutes: nightly about 105 plus reruns; smoke about 25; round4 about 125 plus reruns. Reruns are
-              # capped at rerun_budget. smoke's rerunTimeout is a limit no rerun can meet, to force an unknown.
+              # Runner-minutes: nightly about 105 plus reruns; smoke about 25; round4 about 130 plus reruns. Reruns are
+              # capped at rerun_budget. rerunTimeout 1 is a limit no rerun can meet, to force an unknown.
               run: |
                   if [[ "${EVENT}" == schedule ]]; then SCOPE=nightly
                   elif [[ "${EVENT}" == push ]]; then
@@ -63,7 +63,11 @@ jobs:
                       )
                       budget=30 ;;
                     round4)
-                      jobs=("${nightly[@]}" "$(job procurement inject-4ms 1 procurement/concentration-view,procurement/trend-metric 3)")
+                      jobs=(
+                        "${nightly[@]}"
+                        "$(job procurement inject-4ms 1 procurement/concentration-view,procurement/trend-metric 3)"
+                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1 ',"rerunTimeout":1')"
+                      )
                       budget=70 ;;
                     *) jobs=(); budget=0; head=false ;;
                   esac
