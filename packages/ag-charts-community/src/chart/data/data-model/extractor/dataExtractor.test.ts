@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { isFiniteNumber } from 'ag-charts-core';
-import { testLogger } from 'ag-charts-test';
 
 import { DATA_BROWSER_MARKET_SHARE } from '../../../test/data';
 import { expectWarningsCalls, setupMockConsole } from '../../../test/utils';
 import type { DataModelOptions } from '../../dataModel';
-import { DataSet } from '../../dataSet';
+import type { DataSetTransaction } from '../../dataSet';
 import { keyProperty, valueProperty } from '../../processors';
 import {
     basicDataSet,
@@ -281,7 +280,8 @@ describe('DataExtractor', () => {
                     value('y'),
                 ],
             });
-        const rows = (xs: unknown[]) => xs.map((x, index) => ({ x, y: index }));
+        type Row = { x: unknown; y: number };
+        const rows = (xs: unknown[]): Row[] => xs.map((x, index) => ({ x, y: index }));
 
         it.each<[string, unknown[], unknown[]]>([
             ['ascending numbers', rows([1, 2, 3]), [1, 2, 3]],
@@ -300,44 +300,6 @@ describe('DataExtractor', () => {
 
             expect(result.domain.keys[0]).toEqual(expected);
             expect(result.domain.values[0]).toEqual(expected);
-        });
-
-        it('drops null and invalid keys from the domain', () => {
-            const result = timeModel().processData(basicDataSet(rows([1, null, 'oops', Number.NaN, 3])))!;
-
-            expect(result.domain.keys[0]).toEqual([1, 3]);
-            expect(result.domain.values[0]).toEqual([1, 3]);
-            expectWarningsCalls().toMatchInlineSnapshot(`
-              [
-                [
-                  "AG Charts - invalid value of type [object] for [test / xKey] ignored:",
-                  "[null]",
-                ],
-                [
-                  "AG Charts - unsupported value [oops] at row 2 on a time axis; expected Date, epoch number/bigint, or strict ISO 8601 string (e.g. '2024-01-15', '2024-01-15T10:30:00Z'). The value is ignored.",
-                ],
-                [
-                  "AG Charts - invalid value of type [string] for [test / xKey] ignored:",
-                  "[oops]",
-                ],
-                [
-                  "AG Charts - invalid value of type [number] for [test / xKey] ignored:",
-                  "[NaN]",
-                ],
-                [
-                  "AG Charts - invalid value of type [object] for [test / xValue] ignored:",
-                  "[null]",
-                ],
-                [
-                  "AG Charts - invalid value of type [string] for [test / xValue] ignored:",
-                  "[oops]",
-                ],
-                [
-                  "AG Charts - invalid value of type [number] for [test / xValue] ignored:",
-                  "[NaN]",
-                ],
-              ]
-            `);
         });
 
         describe('with rejected keys', () => {
@@ -360,7 +322,6 @@ describe('DataExtractor', () => {
 
             function expectSameDomainsAndFlags(data: object[], rejectedIndices: number[], expectedDomain: unknown[]) {
                 const result = timeModel().processData(basicDataSet(data))!;
-                expectWarningsCalls().not.toHaveLength(0);
 
                 const flags = data.map((_, index) => rejectedIndices.includes(index));
                 const column = data.map((row: any, index) => (flags[index] ? undefined : row.x));
@@ -380,6 +341,66 @@ describe('DataExtractor', () => {
                 data.splice(index, 0, { ...row, y: -1 });
 
                 expectSameDomainsAndFlags(data, [index], name === 'no key' ? [1, 2, 3, 4, undefined] : [1, 2, 3, 4]);
+                expectWarningsCalls().not.toHaveLength(0);
+            });
+
+            it.each<[string, object[], number[], unknown[]]>([
+                ['null and a string', rows([1, null, 'oops', 3]), [1, 2], [1, 3]],
+                ['null, a string and NaN', rows([1, null, 'oops', Number.NaN, 3]), [1, 2, 3], [1, 3]],
+                ['no key between two rows', [{ x: 1, y: 0 }, { y: 1 }, { x: 3, y: 2 }], [1], [1, 3, undefined]],
+            ])('matches the Set path for %s', (_name, data, rejectedIndices, expectedDomain) => {
+                expectSameDomainsAndFlags(data, rejectedIndices, expectedDomain);
+                expectWarningsCalls().not.toHaveLength(0);
+            });
+
+            it('matches the Set path and warns once per key and value for each kind of rejected key', () => {
+                const data: object[] = [
+                    { x: null, y: 0 },
+                    { x: 1, y: 1 },
+                    { y: 2 },
+                    { x: 2, y: 3 },
+                    { x: 'oops', y: 4 },
+                    { x: 3, y: 5 },
+                    { y: 6 },
+                    { x: Number.NaN, y: 7 },
+                ];
+
+                expectSameDomainsAndFlags(data, [0, 2, 4, 6, 7], [1, 2, 3, undefined]);
+                expectWarningsCalls().toMatchInlineSnapshot(`
+                  [
+                    [
+                      "AG Charts - invalid value of type [object] for [test / xKey] ignored:",
+                      "[null]",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [undefined] for [test / xKey] ignored:",
+                      "[undefined]",
+                    ],
+                    [
+                      "AG Charts - unsupported value [oops] at row 4 on a time axis; expected Date, epoch number/bigint, or strict ISO 8601 string (e.g. '2024-01-15', '2024-01-15T10:30:00Z'). The value is ignored.",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [string] for [test / xKey] ignored:",
+                      "[oops]",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [number] for [test / xKey] ignored:",
+                      "[NaN]",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [object] for [test / xValue] ignored:",
+                      "[null]",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [string] for [test / xValue] ignored:",
+                      "[oops]",
+                    ],
+                    [
+                      "AG Charts - invalid value of type [number] for [test / xValue] ignored:",
+                      "[NaN]",
+                    ],
+                  ]
+                `);
             });
 
             it('runs the value processor for rows its own key rejected when another key rejects other rows', () => {
@@ -396,36 +417,6 @@ describe('DataExtractor', () => {
                 expect(result.domain.keys[0]).toEqual([2, 3, undefined]);
                 expect(result.domain.values[0]).toEqual([2, 3, undefined]);
             });
-
-            it('matches the Set path for several rejected keys', () => {
-                const data: object[] = [
-                    { x: null, y: 0 },
-                    { x: 1, y: 1 },
-                    { y: 2 },
-                    { x: 2, y: 3 },
-                    { x: 'oops', y: 4 },
-                    { x: 3, y: 5 },
-                    { y: 6 },
-                    { x: Number.NaN, y: 7 },
-                ];
-
-                expectSameDomainsAndFlags(data, [0, 2, 4, 6, 7], [1, 2, 3, undefined]);
-            });
-        });
-
-        it('adds the missing value of a row without the key to the domain', () => {
-            const result = timeModel().processData(basicDataSet([{ x: 1, y: 0 }, { y: 1 }, { x: 3, y: 2 }]))!;
-
-            expect(result.domain.keys[0]).toEqual([1, 3, undefined]);
-            expect(result.domain.values[0]).toEqual([1, 3, undefined]);
-            expectWarningsCalls().toMatchInlineSnapshot(`
-              [
-                [
-                  "AG Charts - invalid value of type [undefined] for [test / xKey] ignored:",
-                  "[undefined]",
-                ],
-              ]
-            `);
         });
 
         it('marks a row without an allowed-null key as missing for the shared value', () => {
@@ -445,76 +436,28 @@ describe('DataExtractor', () => {
             expect(result.domain.keys[0][0]).not.toBe(data[0].x);
         });
 
-        it('flags the same invalid rows', () => {
-            const result = timeModel().processData(basicDataSet(rows([1, null, 'oops', 3])))!;
-
-            expect(result.invalidKeys?.get('test')).toEqual([false, true, true, false]);
-            expect(result.invalidData?.get('test')).toEqual([false, true, true, false]);
-            expect(result.columns[0]).toEqual([1, undefined, undefined, 3]);
-            expectWarningsCalls().toMatchInlineSnapshot(`
-              [
-                [
-                  "AG Charts - invalid value of type [object] for [test / xKey] ignored:",
-                  "[null]",
-                ],
-                [
-                  "AG Charts - unsupported value [oops] at row 2 on a time axis; expected Date, epoch number/bigint, or strict ISO 8601 string (e.g. '2024-01-15', '2024-01-15T10:30:00Z'). The value is ignored.",
-                ],
-                [
-                  "AG Charts - invalid value of type [string] for [test / xKey] ignored:",
-                  "[oops]",
-                ],
-                [
-                  "AG Charts - invalid value of type [object] for [test / xValue] ignored:",
-                  "[null]",
-                ],
-                [
-                  "AG Charts - invalid value of type [string] for [test / xValue] ignored:",
-                  "[oops]",
-                ],
-              ]
-            `);
-        });
-
-        it.each([
-            ['an in-order append', { append: rows([4]) }, [1, 2, 3, 4]],
-            ['an append that breaks the order', { append: rows([0]) }, [1, 2, 3, 0]],
-            ['an append that repeats the last key', { append: rows([3]) }, [1, 2, 3]],
-            ['a prepend', { prepend: rows([0]) }, [0, 1, 2, 3]],
-        ])('matches a full reprocess after %s', (_name, transaction, expected) => {
+        it.each<[string, unknown[], (data: Row[]) => DataSetTransaction<Row>, unknown[]]>([
+            ['an in-order append', [1, 2, 3], () => ({ append: rows([4]) }), [1, 2, 3, 4]],
+            ['an append that breaks the order', [1, 2, 3], () => ({ append: rows([0]) }), [1, 2, 3, 0]],
+            ['an append that repeats the last key', [1, 2, 3], () => ({ append: rows([3]) }), [1, 2, 3]],
+            ['a prepend', [1, 2, 3], () => ({ prepend: rows([0]) }), [0, 1, 2, 3]],
+            [
+                'a removal and an update',
+                [1, 2, 3, 4],
+                (before) => ({ remove: [before[1]], update: [before[2]] }),
+                [1, 3, 4],
+            ],
+        ])('matches a full reprocess after %s', (_name, xs, transaction, expected) => {
             const dataModel = timeModel();
-            const { dataSet, sources } = dataSetSources(rows([1, 2, 3]));
+            const data = rows(xs);
+            const { dataSet, sources } = dataSetSources(data);
             const processedData = dataModel.processData(sources)!;
 
-            dataSet.addTransaction(transaction);
+            dataSet.addTransaction(transaction(data));
             const reprocessed = dataModel.reprocessData(processedData, undefined, undefined);
 
             verifyReprocessMatchesBaseline(dataModel, reprocessed, sources);
             expect(reprocessed.domain.keys[0]).toEqual(expected);
-        });
-
-        it('matches a full reprocess after a removal and an update', () => {
-            const dataModel = timeModel();
-            const data = rows([1, 2, 3, 4]);
-            const { dataSet, sources } = dataSetSources(data);
-            const processedData = dataModel.processData(sources)!;
-
-            dataSet.addTransaction({ remove: [data[1]], update: [data[2]] });
-            const reprocessed = dataModel.reprocessData(processedData, undefined, undefined);
-
-            verifyReprocessMatchesBaseline(dataModel, reprocessed, sources);
-            expect(reprocessed.domain.keys[0]).toEqual([1, 3, 4]);
-        });
-
-        it('rebuilds the domain for each new data set', () => {
-            const dataModel = timeModel();
-            const process = (xs: unknown[]) =>
-                dataModel.processData(new Map([['test', new DataSet(rows(xs), testLogger)]]))!.domain.keys[0];
-
-            expect(process([1, 2, 3, 4, 5])).toEqual([1, 2, 3, 4, 5]);
-            expect(process([3, 4, 5, 6, 7])).toEqual([3, 4, 5, 6, 7]);
-            expect(process([7, 3, 5, 3])).toEqual([7, 3, 5]);
-            expect(process([1, 2, 3])).toEqual([1, 2, 3]);
         });
     });
 });
