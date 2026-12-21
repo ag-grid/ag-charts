@@ -1,14 +1,12 @@
-import { afterEach, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 
-import type { AgChartOptions } from 'ag-charts-community';
 import {
     BAND_GLOW,
     type Chart,
     deproxy,
     expectGlowBand,
     pixelsRightOf,
-    setupMockCanvas,
-    setupMockConsole,
+    useGlowCharts,
     visibleItems,
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
@@ -102,13 +100,7 @@ const CONE_FUNNEL = (strokeWidth: number) => ({
 });
 
 describe('the glow around a stroked item', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    let chart: Chart;
-    afterEach(() => {
-        chart?.destroy();
-    });
+    const { createFrom } = useGlowCharts(createEnterpriseChart);
 
     type Item = (chart: Chart) => { x: number; y: number; width: number; height: number };
     const firstOf =
@@ -117,7 +109,7 @@ describe('the glow around a stroked item', () => {
             visibleItems(c, selection)[0];
 
     const expectGlowFromOuterEdge = async (options: object, item: Item, strokeWidth: number) => {
-        chart = deproxy(await createEnterpriseChart({ ...BASE_CHART, ...options } as AgChartOptions));
+        const chart = deproxy(await createFrom({ ...BASE_CHART, ...options }));
         expectGlowBand(pixelsRightOf(chart, item(chart)), strokeWidth / 2);
     };
 

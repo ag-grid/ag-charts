@@ -20,6 +20,8 @@ import {
     getVisibleLabelTextNodes,
     withUndocumentedOptions,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockDonutCalloutLineItemStyler, newFreezableMock } from '../../test/freezableMock';
 import { getLegendItemNodes, getSeriesSelectionNodes } from '../../test/seriesAccessors';
@@ -955,6 +957,60 @@ describe('DonutSeries', () => {
         });
     });
 
+    describe('item styler', () => {
+        const createDonut = async (series: object) =>
+            deproxy(
+                await createChart({
+                    ...options,
+                    data: [
+                        { cat: 'a', value: 1 },
+                        { cat: 'b', value: 2 },
+                    ],
+                    series: [{ type: 'donut', angleKey: 'value', calloutLabelKey: 'cat', ...series }],
+                } as AgStandaloneChartOptions)
+            );
+        const sectors = () => getSeriesSelectionNodes<Sector>(chart, 'itemSelection');
+
+        test('a strokeWidth scales the named lineDash over the palette colours', async () => {
+            chart = await createDonut({
+                fills: ['red', 'green'],
+                strokes: ['blue', 'orange'],
+                strokeWidth: 1,
+                lineDash: 'dash',
+                itemStyler: ({ datum }: { datum: { cat: string } }) => (datum.cat === 'b' ? { strokeWidth: 4 } : {}),
+            });
+
+            const [plain, styled] = sectors();
+            expect(plain.lineDash).toEqual([3, 2]);
+            const { strokeWidth, lineDash, fill, stroke } = styled;
+            expect({ strokeWidth, lineDash, fill, stroke }).toEqual({
+                strokeWidth: 4,
+                lineDash: [12, 8],
+                fill: 'green',
+                stroke: 'orange',
+            });
+        });
+
+        test('a returned stroke keeps the series strokeWidth on every sector', async () => {
+            chart = await createDonut({ itemStyler: () => ({ stroke: 'red' }) });
+
+            expect(sectors().map(({ stroke, strokeWidth }) => ({ stroke, strokeWidth }))).toEqual([
+                { stroke: 'red', strokeWidth: 0 },
+                { stroke: 'red', strokeWidth: 0 },
+            ]);
+        });
+
+        test('a returned gradient takes the palette defaults of its own sector', async () => {
+            chart = await createDonut({ itemStyler: () => ({ fill: { type: 'gradient' } }) });
+            const styled = sectors().map((node) => node.fill);
+            chart.destroy();
+            chart = await createDonut({ fills: [{ type: 'gradient' }, { type: 'gradient' }] });
+
+            expect(styled[0]).not.toEqual(styled[1]);
+            expect(styled).toEqual(sectors().map((node) => node.fill));
+        });
+    });
+
     describe('CRT-1205 legend-linked label highlight', () => {
         // The outer series is the one linked through `legendItemKey` because an inner series' callout labels
         // are hidden when they overlap the surrounding series, which would leave the callout paths unasserted.
@@ -1541,7 +1597,7 @@ describe('DonutSeries', () => {
             const placed = nodes.filter((node) => node.text != null).map((node) => node.datum?.datumIndex);
             const shown = nodes.filter((node) => node.visible).map((node) => node.datum?.datumIndex);
             expect(placed).toEqual([0, 1, 2, 3, 4]);
-            expect(shown).toEqual([1, 2, 3]);
+            expect(shown).toEqual([0, 1, 2]);
         });
 
         // A 3° sliver holds no 12px line, but the label drawn 4px tall on highlight fits where the full fit put it.
@@ -1609,7 +1665,7 @@ describe('DonutSeries', () => {
                 ratio: 0.75,
                 count: 20,
                 fontSize: 12,
-                drawn: 8,
+                drawn: 6,
                 text: 'North\nAmerica',
             },
             { case: 'nothing where it fits no way', ratio: 0.9, count: 6, fontSize: 18, drawn: 0, text: '' },
@@ -1720,7 +1776,7 @@ describe('DonutSeries', () => {
             await compare();
         });
 
-        test('hangs a boxed label too tall for its wedge from the top, where it is drawn whole', async () => {
+        test('hides a boxed label too tall for its wedge rather than hanging it off its anchor', async () => {
             chart = deproxy(
                 await createChart({
                     ...options,
@@ -1751,19 +1807,12 @@ describe('DonutSeries', () => {
                     legend: { enabled: false },
                 })
             );
-            // Centred on its anchor the boxed block would be hidden; hung, it is drawn whole above the anchor.
-            const labels = getVisibleLabelTextNodes(chart);
-            expect(labels.map((node) => String(node.text))).toEqual(['Other']);
-            const other = getSeriesSelectionNodes<Sector<{ datumIndex: number }>>(chart, 'itemSelection').find(
-                (node) => node.datum?.datumIndex === 4
-            )!;
-            const midAngle = (other.startAngle + other.endAngle) / 2;
-            const anchorY = Math.sin(midAngle) * ((other.innerRadius + other.outerRadius) / 2);
-            expect(labels[0].y).toBeLessThan(anchorY - 1);
+            // Centred on its anchor the boxed block overruns the ring, so it is hidden rather than hung above the anchor.
+            expect(getVisibleLabelTextNodes(chart)).toEqual([]);
             await compare();
         });
 
-        test('centres a label too tall for its wedge where hanging it would hide it', async () => {
+        test('keeps a label too tall for its wedge on its anchor, hidden, rather than moving it to the widest band', async () => {
             chart = deproxy(
                 await createChart({
                     ...options,
@@ -1784,10 +1833,16 @@ describe('DonutSeries', () => {
                     legend: { enabled: false },
                 })
             );
-            const label = getVisibleLabelTextNodes(chart).find((node) => String(node.text).startsWith('One two'));
-            expect(String(label?.text).replaceAll('\n', ' ')).toBe('One two three four five six seven eight nine ten');
-            // Centred on the wedge's widest band, through the series centre; hung, it would drop to its room's top.
-            expect(label!.y).toBeCloseTo(0, 3);
+            const label = getSeriesSelectionNodes<Text<{ datumIndex: number }>>(chart, 'labelSelection').find(
+                (node) => node.datum?.datumIndex === 0
+            )!;
+            const sector = getSeriesSelectionNodes<Sector<{ datumIndex: number }>>(chart, 'itemSelection').find(
+                (node) => node.datum?.datumIndex === 0
+            )!;
+            const midAngle = (sector.startAngle + sector.endAngle) / 2;
+            const anchorRadius = sector.innerRadius * 0.15 + sector.outerRadius * 0.85;
+            expect(label.x).toBeCloseTo(Math.cos(midAngle) * anchorRadius, 3);
+            expect(label.visible).toBe(false);
             await compare();
         });
     });
@@ -2901,3 +2956,5 @@ describe('DonutSeries', () => {
         vi.restoreAllMocks();
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.donut, AgCharts);

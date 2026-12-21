@@ -1,13 +1,8 @@
 import {
-    AreaSeriesModule,
-    BarSeriesModule,
-    BubbleSeriesModule,
-    HistogramSeriesModule,
-    LineSeriesModule,
-    ScatterSeriesModule,
-} from 'ag-charts-community';
-import {
+    ModuleRegistry,
     type OptionsDefs,
+    type SeriesModuleLookup,
+    type Validator,
     array,
     arrayOf,
     attachDescription,
@@ -16,6 +11,7 @@ import {
     color,
     colorOrRef,
     defined,
+    deprecated,
     fontOptionsDef,
     isObject,
     number,
@@ -27,6 +23,7 @@ import {
     positiveNumber,
     ratio,
     textOrSegments,
+    tickLabelCollisionOptionsDefs,
     typeUnion,
     without,
 } from 'ag-charts-core';
@@ -52,16 +49,7 @@ import type {
     WaterfallIgnoredProperties,
 } from 'ag-charts-types';
 
-import { BoxPlotSeriesModule } from '../../series/box-plot/boxPlotModule';
-import { CandlestickSeriesModule } from '../../series/candlestick/candlestickModule';
-import { HeatmapSeriesModule } from '../../series/heatmap/heatmapModule';
-import { HlcSeriesModule } from '../../series/hlc/hlcModule';
-import { OhlcSeriesModule } from '../../series/ohlc/ohlcModule';
-import { RangeAreaSeriesModule } from '../../series/range-area/rangeAreaModule';
-import { RangeBarSeriesModule } from '../../series/range-bar/rangeBarModule';
-import { WaterfallSeriesModule } from '../../series/waterfall/waterfallModule';
-
-export const navigatorHandleOptionsDef: OptionsDefs<AgNavigatorHandleOptions> = {
+const navigatorHandleOptionsDef: OptionsDefs<AgNavigatorHandleOptions> = {
     width: positiveNumber,
     height: positiveNumber,
     grip: boolean,
@@ -166,38 +154,61 @@ export const waterfallIgnoredMiniChartProperties: WaterfallIgnoredProperties[] =
     'direction',
 ];
 
-// A function body keeps the series module references out of the top-level scope, so they tree-shake.
-function miniChartSeriesDefs() {
-    return typeUnion<Required<AgMiniChartSeriesOptions>>(
-        {
-            area: partial(without(AreaSeriesModule.options, [...commonIgnoredMiniChartProperties, 'type'])),
-            bar: partial(without(BarSeriesModule.options, [...barIgnoredMiniChartProperties, 'type'])),
-            'box-plot': partial(without(BoxPlotSeriesModule.options, [...boxPlotIngnoredMiniChartProperties, 'type'])),
-            bubble: partial(without(BubbleSeriesModule.options, [...bubbleIgnoredMiniChartProperties, 'type'])),
-            candlestick: partial(
-                without(CandlestickSeriesModule.options, [...commonIgnoredMiniChartProperties, 'type'])
-            ),
-            heatmap: partial(without(HeatmapSeriesModule.options, [...heatmapIgnoredMiniChartProperties, 'type'])),
-            histogram: partial(
-                without(HistogramSeriesModule.options, [...histogramIgnoredMiniChartProperties, 'type'])
-            ),
-            hlc: partial(without(HlcSeriesModule.options, [...hlcIgnoredMiniChartProperties, 'type'])),
-            line: partial(without(LineSeriesModule.options, [...lineIgnoredMiniChartProperties, 'type'])),
-            ohlc: partial(without(OhlcSeriesModule.options, [...commonIgnoredMiniChartProperties, 'type'])),
-            'range-area': partial(
-                without(RangeAreaSeriesModule.options, [...rangeAreaIgnoredMiniChartProperties, 'type'])
-            ),
-            'range-bar': partial(
-                without(RangeBarSeriesModule.options, [...rangeBarIgnoredMiniChartProperties, 'type'])
-            ),
-            scatter: partial(without(ScatterSeriesModule.options, [...scatterIgnoredMiniChartProperties, 'type'])),
-            waterfall: partial(
-                without(WaterfallSeriesModule.options, [...waterfallIgnoredMiniChartProperties, 'type'])
-            ),
-        },
-        'miniChart series options'
-    );
+const miniChartIgnoredProperties: Record<NonNullable<AgMiniChartSeriesOptions['type']>, readonly string[]> = {
+    area: commonIgnoredMiniChartProperties,
+    bar: barIgnoredMiniChartProperties,
+    'box-plot': boxPlotIngnoredMiniChartProperties,
+    bubble: bubbleIgnoredMiniChartProperties,
+    candlestick: commonIgnoredMiniChartProperties,
+    heatmap: heatmapIgnoredMiniChartProperties,
+    histogram: histogramIgnoredMiniChartProperties,
+    hlc: hlcIgnoredMiniChartProperties,
+    line: lineIgnoredMiniChartProperties,
+    ohlc: commonIgnoredMiniChartProperties,
+    'range-area': rangeAreaIgnoredMiniChartProperties,
+    'range-bar': rangeBarIgnoredMiniChartProperties,
+    scatter: scatterIgnoredMiniChartProperties,
+    waterfall: waterfallIgnoredMiniChartProperties,
+};
+
+const miniChartSeriesTypes = Object.keys(miniChartIgnoredProperties) as Array<keyof typeof miniChartIgnoredProperties>;
+
+// Series defs come from the chart's registry, so the navigator does not bundle series the chart never registers.
+function miniChartSeriesDefs(seriesOptions: Array<OptionsDefs<any> | undefined>) {
+    const defs: Record<string, OptionsDefs<unknown>> = {};
+    for (let i = 0; i < miniChartSeriesTypes.length; i++) {
+        const type = miniChartSeriesTypes[i];
+        const options = seriesOptions[i];
+        if (options == null) continue;
+        defs[type] = partial(without(options, [...miniChartIgnoredProperties[type], 'type']));
+    }
+    return typeUnion<{ type: string }>(defs, 'miniChart series options');
 }
+
+const miniChartSeriesValidators = new WeakMap<
+    SeriesModuleLookup,
+    { seriesOptions: Array<OptionsDefs<any> | undefined>; validator: Validator }
+>();
+
+function miniChartSeriesValidator(registry: SeriesModuleLookup): Validator {
+    const cached = miniChartSeriesValidators.get(registry);
+    if (
+        cached?.seriesOptions.every(
+            (options, i) => options === registry.getSeriesModule(miniChartSeriesTypes[i])?.options
+        )
+    ) {
+        return cached.validator;
+    }
+    const seriesOptions = miniChartSeriesTypes.map((type) => registry.getSeriesModule(type)?.options);
+    const validator = optionsDefs(miniChartSeriesDefs(seriesOptions));
+    miniChartSeriesValidators.set(registry, { seriesOptions, validator });
+    return validator;
+}
+
+const typedMiniChartSeries = attachDescription(
+    (value, context) => miniChartSeriesValidator(context.params.moduleRegistry ?? ModuleRegistry)(value, context),
+    'an object'
+);
 
 // Validation runs before and after theming. An item without `type` can only be matched to a series def
 // once the theme has filled it in, so the pre-theme pass accepts it as a bare object.
@@ -217,7 +228,8 @@ const navigatorThumbOptionsDef: OptionsDefs<AgNavigatorThumbOptions> = {
 
 const navigatorMiniChartLabelOptionsDef: OptionsDefs<AgNavigatorMiniChartLabelOptions> = {
     enabled: boolean,
-    avoidCollisions: boolean,
+    avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
+    collision: tickLabelCollisionOptionsDefs,
     spacing: positiveNumber,
     format: numberFormatValidator,
     formatter: callbackOf(textOrSegments),
@@ -243,7 +255,7 @@ export const navigatorOptionsDef: OptionsDefs<AgNavigatorOptions> = {
         enabled: boolean,
         padding: padding,
         label: navigatorMiniChartLabelOptionsDef,
-        series: arrayOf(or(untypedMiniChartSeries, optionsDefs(miniChartSeriesDefs())), 'miniChart series options'),
+        series: arrayOf(or(untypedMiniChartSeries, typedMiniChartSeries), 'miniChart series options'),
     },
 };
 

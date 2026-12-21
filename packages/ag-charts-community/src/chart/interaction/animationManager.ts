@@ -14,7 +14,7 @@ import { InteractionManager, InteractionState } from './interactionManager';
 
 type AnimationEventType = 'animation-frame' | 'animation-start' | 'animation-stop';
 
-export interface AnimationEvent {
+interface AnimationEvent {
     readonly type: AnimationEventType;
     readonly deltaMs: number;
 }

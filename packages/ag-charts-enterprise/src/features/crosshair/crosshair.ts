@@ -1,8 +1,8 @@
 import {
     type AgCrosshairLabelFormatterParams,
     type AgCrosshairLabelRendererResult,
+    type AgFormatterParams,
     type ContextDefault,
-    type FormatterParams,
     type TextValue,
     _ModuleSupport,
 } from 'ag-charts-community';
@@ -44,7 +44,7 @@ interface FormatterCache {
 
 export class Crosshair
     extends AbstractModuleInstance
-    implements _ModuleSupport.AxisFormattableLabel<AgCrosshairLabelFormatterParams<ContextDefault>, FormatterParams>
+    implements _ModuleSupport.AxisFormattableLabel<AgCrosshairLabelFormatterParams<ContextDefault>, AgFormatterParams>
 {
     static readonly className = 'Crosshair';
     readonly id = createId(this);
@@ -94,7 +94,7 @@ export class Crosshair
 
         this.hideCrosshairs();
 
-        const { seriesDragInterpreter } = ctx.widgets;
+        const seriesDragInterpreter = ctx.widgets.seriesWidget.dragInterpreter;
         this.cleanup.register(
             ctx.scene.attachNode(this.crosshairGroup),
             ctx.widgets.seriesBoundsWidget.addListener('mousemove', (event) => this.onMouseHoverLike(event)),
@@ -137,7 +137,7 @@ export class Crosshair
         ) => TextValue | undefined,
         type: 'number' | 'date' | 'category',
         value: any,
-        params: FormatterParams<any>
+        params: AgFormatterParams<any>
     ) {
         const label = this.options?.label;
         if (!label) return undefined;

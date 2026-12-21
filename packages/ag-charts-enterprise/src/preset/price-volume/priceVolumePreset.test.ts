@@ -389,6 +389,16 @@ describe('priceVolumePreset', () => {
                 expect(glowCount()).toBeGreaterThan(0);
             }
         );
+
+        it('draws a hovered volume bar in the highlight fill over its up or down colour', async () => {
+            await createChart('candlestick', {
+                palette: { up: { fill: 'seagreen', stroke: 'gold' }, down: { fill: 'tomato', stroke: 'navy' } },
+                overrides: { bar: { series: { highlight: { highlightedItem: { fill: 'orchid' } } } } },
+            });
+
+            await hoverDatum(chart, seriesIndexOf('volume'), 10);
+            expect(highlightedShapes().map((shape) => (shape as Rect).fill)).toEqual(['orchid']);
+        });
     });
 
     describe('volumeProfile', () => {
@@ -433,6 +443,33 @@ describe('priceVolumePreset', () => {
                 await compare();
             }
         );
+
+        // The volume bars follow the palette throughout; the profile bars keep whichever of the fill and stroke they set.
+        it.each<[string, Partial<AgFinancialChartOptions['volumeProfile']>]>([
+            ['the palette fills and strokes', {}],
+            [
+                'a palette stroke under an own fill, and a palette fill under an own stroke',
+                {
+                    up: { fill: '#1565c0' },
+                    down: { stroke: '#e65100' },
+                },
+            ],
+        ])('should draw the volume and profile bars with %s', async (_name, bars) => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData(),
+                    volumeProfile: { ...volumeProfile, ...bars },
+                    theme: {
+                        palette: {
+                            up: { fill: 'seagreen', stroke: 'gold' },
+                            down: { fill: 'tomato', stroke: 'navy' },
+                        },
+                        overrides: { bar: { series: { strokeWidth: 3 } } },
+                    },
+                })
+            );
+            await compare();
+        });
 
         it('should keep a single level centred on the price axis when it is zoomed', async () => {
             const extents = async (initialState?: AgFinancialChartOptions['initialState']) => {
@@ -1035,11 +1072,12 @@ describe('priceVolumePreset', () => {
 
     describe('annotation axes', () => {
         const data = getStockData().slice(0, 40);
+        const at = (index: number, y: number) => ({
+            x: { __type: 'date' as const, value: data[index].date.toISOString() },
+            y,
+        });
         // Both dates are before the clocks change in London, so their labels carry no hour.
-        const [start, end] = [
-            { x: { __type: 'date' as const, value: data[5].date.toISOString() }, y: 130 },
-            { x: { __type: 'date' as const, value: data[14].date.toISOString() }, y: 138 },
-        ];
+        const [start, end] = [at(5, 130), at(14, 138)];
 
         // The labels and shading take the annotation colour, which is blue in the financial themes.
         it('shows the axis labels and shading of annotations that are not selected', async () => {
@@ -1060,6 +1098,62 @@ describe('priceVolumePreset', () => {
 
             await compare();
         });
+
+        // In a dark Opal theme the annotation colour resolves to white, so the axis label and
+        // comment box text must take a contrasting colour rather than matching it.
+        it('keeps the axis label and comment box text readable in a dark theme', async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data,
+                    theme: {
+                        baseTheme: 'ag-opal-dark',
+                        overrides: {
+                            common: {
+                                annotations: { axisLabel: { visible: 'always' } },
+                            },
+                        },
+                    },
+                    initialState: {
+                        annotations: [
+                            { type: 'line', start, end },
+                            { type: 'comment', x: start.x, y: 134, text: 'Comment' },
+                        ],
+                    },
+                })
+            );
+            await waitForChartStability(chart);
+
+            await compare();
+        });
+
+        // Every text the preset draws on an annotation-coloured or measurer fill, in one chart per theme.
+        // The other non-Opal dark themes resolve the same annotation colours as ag-default-dark.
+        it.each(['ag-default-dark', 'ag-financial-dark', 'ag-opal-dark', 'ag-opal'] as const)(
+            'draws the text of the annotations against their fills in %s',
+            async (baseTheme) => {
+                chart = AgCharts.createFinancialChart(
+                    prepareFinancialTestOptions({
+                        data,
+                        theme: {
+                            baseTheme,
+                            params: {},
+                        },
+                        initialState: {
+                            annotations: [
+                                { type: 'line', start, end, axisLabel: { visible: 'always' } },
+                                { type: 'comment', ...at(1, 128), text: 'Comment' },
+                                { type: 'quick-date-price-range', start: at(16, 134), end: at(22, 142) },
+                                { type: 'quick-date-price-range', start: at(23, 138), end: at(28, 128) },
+                                { type: 'fibonacci-retracement', start: at(34, 143.5), end: at(39, 135.5) },
+                            ],
+                        },
+                    })
+                );
+                await waitForChartStability(chart);
+
+                await compare();
+            }
+        );
     });
 
     describe('lastPriceLine', () => {
@@ -1185,7 +1279,7 @@ describe('priceVolumePreset', () => {
 
         it('includes the magnet switch by default, before the clear button', () => {
             const buttons = presetButtons();
-            expect(buttons?.map((button) => button.value).slice(-2)).toEqual(['magnet', 'clear']);
+            expect(buttons?.slice(-2)).toMatchObject([{ value: 'magnet' }, { value: 'clear' }]);
             expect(buttons?.at(-2)).toMatchObject({
                 type: 'switch',
                 icon: 'no-magnet',

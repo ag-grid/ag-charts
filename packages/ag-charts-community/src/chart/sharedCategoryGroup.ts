@@ -6,7 +6,7 @@ export interface CategoryGroupSeries {
     datumIndexForCategoryValue(categoryValue: unknown): DatumIndex | undefined;
 }
 
-export type CategoryGroup = ReadonlyMap<CategoryGroupSeries, DatumIndex>;
+type CategoryGroup = ReadonlyMap<CategoryGroupSeries, DatumIndex>;
 
 // `Series.onChangeHighlight` resolves both the current and the previous highlight, so one entry thrashes.
 const CACHE_SIZE = 2;

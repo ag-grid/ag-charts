@@ -74,9 +74,14 @@ export const parentLevelAxisThemeTemplate = {
     },
 };
 
-/** Label fit defaults for cartesian axes other than `category` and `grouped-category`. */
+/** Label fit defaults for cartesian axes other than `category`, `grouped-category` and the time axes. */
 export const cartesianAxisLabelFitThemeTemplate = {
     label: { rotation: 0, wrapping: 'never', truncate: false },
+};
+
+/** Label fit defaults for `time`, `unit-time` and `ordinal-time` axes. */
+export const timeAxisLabelFitThemeTemplate = {
+    label: { rotation: 0, wrapping: 'never', truncate: true },
 };
 
 /** Labels stacked down a left or right category or time axis read as a list, so pack them edge to edge. */
@@ -167,13 +172,17 @@ export const commonAxisThemeTemplate = {
 
 export const CROSS_LINE_TYPES = ['line', 'range'] as const satisfies ReadonlyArray<AgBaseCrossLineOptions['type']>;
 
-export type CrossLineLabelDefaults = Pick<AgCartesianCrossLineLabelOptions, 'wrapping' | 'truncate' | 'placement'>;
+export type CrossLineLabelDefaults = Pick<
+    AgCartesianCrossLineLabelOptions,
+    'wrapping' | 'truncate' | 'placement' | 'collision'
+>;
 
 /** Label fit and placement defaults for cartesian cross-lines; polar labels have no such options. */
 export const CARTESIAN_CROSS_LINE_LABEL_DEFAULTS: CrossLineLabelDefaults = {
     wrapping: 'on-space',
     truncate: true,
     placement: ['top', 'bottom'],
+    collision: { collideWith: { axisLabels: false } },
 };
 
 export type RangeCrossLineDefaults = AgCartesianRangeCrossLinePaddingOptions;

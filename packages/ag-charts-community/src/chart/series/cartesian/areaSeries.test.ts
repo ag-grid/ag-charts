@@ -31,6 +31,8 @@ import {
     scaleToBigIntFinite,
 } from '../../test/bigintExamples';
 import { withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import { CUSTOM_SVG_PATHS, INVALID_CUSTOM_SVG_PATHS } from '../../test/customSvgPaths';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
@@ -2121,27 +2123,6 @@ describe('AreaSeries', () => {
         });
 
         // The animated route must settle at exactly the pixels a snapped render of the same options gives.
-        it('sanity: single update points endpoints match static renders', async () => {
-            const options = singleOptions([
-                { x: 0, y: 40 },
-                { x: 2, y: 120 },
-                { x: 4, y: 80 },
-                { x: 6, y: 160 },
-                { x: 8, y: 60 },
-            ]);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: [
-                    { x: 0, y: 90 },
-                    { x: 2, y: 50 },
-                    { x: 4, y: 140 },
-                    { x: 6, y: 70 },
-                    { x: 8, y: 110 },
-                ],
-            });
-        });
-
         it('sanity: add series endpoints match static renders', async () => {
             const full = stackedOptions();
             const before = { ...full, series: full.series!.slice(0, 2) };
@@ -3988,3 +3969,5 @@ describe('AreaSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.area, AgCharts);

@@ -5,7 +5,15 @@ import {
     toThemePalette,
 } from '@ag-website-shared/components/theme-builder/palette';
 
-import type { AgChartTheme, AgChartThemeName, AgChartThemePalette, AgChartThemeParams } from 'ag-charts-community';
+import type {
+    AgChartTheme,
+    AgChartThemeName,
+    AgChartThemeOverrides,
+    AgChartThemePalette,
+    AgChartThemeParams,
+} from 'ag-charts-community';
+
+import { hasPatternFills, toPatternFills } from './chartsTheme';
 
 /**
  * The outbound half of the shadow-theme adapter (see `chartsTheme.ts`): the
@@ -71,17 +79,47 @@ export type ChartsThemeSelection = {
     palette: Palette;
     /** Which way linked strokes move from their fill; see `useStrokeDirection`. */
     strokeDirection?: StrokeDirection;
+    /** Draw each series as the accessible themes do; see `toPatternFills`. */
+    patternFills?: boolean;
 };
 
-export const toChartTheme = ({ baseTheme, params, palette, strokeDirection }: ChartsThemeSelection): AgChartTheme => {
+const toChartThemePalette = (
+    palette: Palette,
+    strokeDirection: StrokeDirection | undefined,
+    patternFills: boolean | undefined
+): AgChartThemePalette => {
+    // Through `toThemePalette`, which drops the editor's own bookkeeping.
+    const themePalette = toThemePalette(palette, strokeDirection);
+    // The strokes stay: they still outline each series, as well as drawing its pattern.
+    return patternFills
+        ? { ...themePalette, fills: toPatternFills(themePalette.fills, themePalette.strokes) }
+        : themePalette;
+};
+
+// A pattern is unreadable at marker size. The accessible themes fill markers solid
+// in its stroke colour; any other base theme has to be told to.
+const SOLID_MARKER_FILL = { fill: { type: 'solid' } } as const;
+const SOLID_MARKER_OVERRIDES: AgChartThemeOverrides = {
+    line: { series: { marker: SOLID_MARKER_FILL } },
+    area: { series: { marker: SOLID_MARKER_FILL } },
+    scatter: { series: SOLID_MARKER_FILL },
+    'radar-line': { series: { marker: SOLID_MARKER_FILL } },
+};
+
+export const toChartTheme = ({
+    baseTheme,
+    params,
+    palette,
+    strokeDirection,
+    patternFills,
+}: ChartsThemeSelection): AgChartTheme => {
     const themeParams = toChartThemeParams(params);
+    const hasPalette = !paletteIsEmpty(palette);
     return {
         baseTheme,
         ...(Object.keys(themeParams).length > 0 ? { params: themeParams } : {}),
-        // Through `toThemePalette`, which drops the editor's own bookkeeping.
-        ...(paletteIsEmpty(palette)
-            ? {}
-            : { palette: toThemePalette(palette, strokeDirection) satisfies AgChartThemePalette }),
+        ...(hasPalette ? { palette: toChartThemePalette(palette, strokeDirection, patternFills) } : {}),
+        ...(hasPalette && patternFills && !hasPatternFills(baseTheme) ? { overrides: SOLID_MARKER_OVERRIDES } : {}),
     };
 };
 

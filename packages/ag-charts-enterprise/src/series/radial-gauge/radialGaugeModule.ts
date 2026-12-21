@@ -52,7 +52,7 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                 max: 1,
                 fillMode: 'continuous',
                 fillOpacity: 1,
-                stroke: { $path: ['/2', SAFE_STROKE_FILL_OPERATION, { $palette: 'hierarchyColors' }] }, // TODO: mix backgroundColor and foregroundColor?
+                stroke: { $path: ['/2', SAFE_STROKE_FILL_OPERATION, { $palette: 'hierarchyColors' }] },
                 strokeWidth: { $isUserOption: ['./stroke', 2, 0] },
                 ...STROKE_STYLE_THEME_DEFAULTS,
                 interval: {
@@ -66,10 +66,13 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                     ...FONT_THEME_DEFAULTS,
                     color: { $ref: 'textColor' },
                     spacing: 12,
-                    avoidCollisions: true,
+                    collision: {
+                        alwaysShow: { $not: { $path: ['../avoidCollisions', true] } },
+                        threshold: { $path: '../minSpacing' },
+                    },
                 },
                 ...undocumentedThemeOptions({
-                    defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] }, // TODO: mix backgroundColor and foregroundColor?
+                    defaultFill: { $path: ['/1', { $palette: 'fill' }, { $palette: 'hierarchyColors' }] },
                 }),
             },
             bar: {
@@ -146,8 +149,12 @@ export const RadialGaugeModule: SeriesModuleDefinition<AgRadialGaugePreset> = {
                 },
                 defaultTarget: {
                     fill: { $ref: 'foregroundColor' },
+                    fillOpacity: 1,
                     stroke: { $ref: 'foregroundColor' },
+                    strokeWidth: 0,
+                    strokeOpacity: 1,
                     lineDash: lineDashThemeDefault(undefined),
+                    lineDashOffset: 0,
                     size: 10,
                     shape: 'triangle',
                     placement: 'outside',

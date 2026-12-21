@@ -92,7 +92,7 @@ export interface AgChartThemePalette {
      */
     markerShapes?: AgMarkerShape[];
     /**
-     * The array of line dash patterns to be used by Line, Area, Range Area, Radar Line and Radar Area Series.
+     * The array of line dash patterns to be used by Line, Area, Range Area, Radar Line, Radar Area and Map Line Series.
      *
      * Default: `['solid']`
      */
@@ -455,7 +455,7 @@ export interface AgCommonThemeableChartOptions<
     /** Themeable options for axes. */
     axes?: AgCommonThemeableAxisOptions<TContext>;
     /** Themeable options for annotations. */
-    annotations?: AgAnnotationsThemeableOptions;
+    annotations?: AgAnnotationsThemeableOptions<TContext>;
     /** Themeable options for the chart toolbar. */
     chartToolbar?: AgChartToolbarThemeableOptions;
     /** Themeable options for the initial state. */

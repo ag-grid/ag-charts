@@ -7,13 +7,23 @@ import { isNode } from '../dom/globalsProxy';
 import type { BoxBounds } from '../geometry/boxBounds';
 import type { ElementID } from '../identity/idBranding';
 import type { Point } from '../types/scene';
-import type { CanvasOrigin, WidgetEvent, WidgetEventMap, WidgetEventMap_Internal } from './widgetEvents';
+import type {
+    CanvasOrigin,
+    WidgetAddListenerOptions,
+    WidgetEvent,
+    WidgetEventMap,
+    WidgetEventMap_Internal,
+} from './widgetEvents';
 import { WidgetEventUtil } from './widgetEvents';
 import { WidgetListenerHTML } from './widgetListenerHTML';
 import { WidgetListenerInternal } from './widgetListenerInternal';
 
-type EventMap = WidgetEventMap;
-type EventType = keyof WidgetEventMap;
+type EvType = keyof WidgetEventMap;
+type EvListener<T extends EvType, C> = (ev: WidgetEventMap[T], current: C) => unknown;
+type EvListenerUnknown<C> = (ev: unknown, current: C) => unknown;
+type EvOpts<K extends EvType> = WidgetAddListenerOptions<K>;
+
+type SourceTarget = { readonly sourceEvent: { readonly target: EventTarget | null } };
 
 interface IWidget<TElement extends HTMLElement> {
     index: number;
@@ -25,12 +35,21 @@ interface IWidget<TElement extends HTMLElement> {
 
 export type BeforeWidget<T extends IWidget<HTMLElement>> = T & { domIndex: number };
 
+function removeInlineStyle(style: CSSStyleDeclaration, property: string) {
+    if (style.getPropertyValue(property) !== '') style.removeProperty(property);
+}
+
+enum WidgetLifetime {
+    LIVE,
+    DESTROYING,
+    DESTROYED,
+}
+
 abstract class WidgetBounds<TElement extends HTMLElement> {
     protected elemContainer?: HTMLDivElement;
-    // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes.
+    // OPTIMIZATION: callers set bounds on every render, so bounds equal to the last ones skip the style writes. Every
+    // other writer of these styles must call `invalidateBounds()`.
     private lastBounds?: Partial<BoxBounds>;
-    // OPTIMIZATION: likewise for the rotation, which `setRotation()` writes. `undefined` until it first writes.
-    protected lastRotation?: { angle: number | undefined; originX: number; originY: number };
 
     constructor(protected readonly elem: TElement) {}
 
@@ -69,7 +88,6 @@ abstract class WidgetBounds<TElement extends HTMLElement> {
         setElementBBox(elemContainer, currentBounds);
         setElementStyles(widget.elem, { width: '100%', height: '100%' });
         widget.invalidateBounds();
-        widget.lastRotation = undefined;
         widget.elem.remove();
         widget.elemContainer = elemContainer;
         widget.elemContainer.replaceChildren(widget.elem);
@@ -93,9 +111,42 @@ export abstract class Widget<
     protected htmlListener?: WidgetListenerHTML;
     protected internalListener?: WidgetListenerInternal;
     private canvasOrigin?: CanvasOrigin;
+    // How the browser serialised a written style value that does not read back as written (e.g. a number with reduced
+    // precision), keyed by property. It maps a value to its serialisation, so it stays right whoever writes the style.
+    private serialisedStyles?: Map<string, { value: string; serialised: string }>;
+    // Likewise for `setRotation()`, keyed by its numbers so that an unchanged rotation formats no strings.
+    private serialisedRotation?: {
+        angle: number;
+        originX: number;
+        originY: number;
+        transform: string;
+        transformOrigin: string;
+    };
+    private lifetime = WidgetLifetime.LIVE;
     public destroyListener?: () => void; // Temporary fix for RTI-2977
 
     protected abstract destructor(): void;
+
+    /** Writes the inline style `property`, or removes it when `value` is `undefined`, unless it already has that value. */
+    protected setStyleIfChanged(property: string, value: string | undefined) {
+        const { style } = this.elem;
+        if (value == null) {
+            removeInlineStyle(style, property);
+            return;
+        }
+        // Comparing with the element, not a copy of the last write, keeps this right whoever wrote last; reading the
+        // inline style does not force a layout.
+        const current = style.getPropertyValue(property);
+        if (current === value) return;
+        const known = this.serialisedStyles?.get(property);
+        if (known?.value === value && known.serialised === current) return;
+        style.setProperty(property, value);
+        const serialised = style.getPropertyValue(property);
+        if (serialised !== value) {
+            this.serialisedStyles ??= new Map();
+            this.serialisedStyles.set(property, { value, serialised });
+        }
+    }
 
     protected setAttributeIfChanged<A extends keyof BaseAttributeTypeMap>(
         name: A,
@@ -122,12 +173,7 @@ export abstract class Widget<
     }
 
     getCanvasOrigin(): CanvasOrigin | undefined {
-        let widget: Widget | undefined = this;
-        while (widget != null) {
-            if (widget.canvasOrigin != null) return widget.canvasOrigin;
-            widget = widget.parent;
-        }
-        return undefined;
+        return this.canvasOrigin ?? this.parent?.getCanvasOrigin();
     }
 
     getBoundingClientRect(): DOMRect {
@@ -150,17 +196,18 @@ export abstract class Widget<
         return this.elem.offsetHeight;
     }
 
-    public readonly destroy = (() => {
-        let isDestroying = false;
-        return () => {
-            if (isDestroying) {
-                return; // block reentrance.
-            }
-            isDestroying = true;
-            this.nonReentrantDestruction();
-            isDestroying = false;
-        };
-    })();
+    /** Destroys this widget and every child widget. Calls after the first do nothing. */
+    public readonly destroy = (): void => {
+        if (this.lifetime !== WidgetLifetime.LIVE) return;
+        this.lifetime = WidgetLifetime.DESTROYING;
+        this.nonReentrantDestruction();
+        this.lifetime = WidgetLifetime.DESTROYED;
+    };
+
+    /** Whether `destroy()` has started, including while it is still running. A destroyed widget must not be reused. */
+    isDestroyed(): boolean {
+        return this.lifetime !== WidgetLifetime.LIVE;
+    }
 
     private nonReentrantDestruction() {
         this.destroyListener?.();
@@ -183,7 +230,7 @@ export abstract class Widget<
     }
 
     setHidden(hidden: boolean): void {
-        setElementStyle(this.elem, 'display', hidden ? 'none' : undefined);
+        this.setStyleIfChanged('display', hidden ? 'none' : undefined);
     }
 
     isHidden(): boolean {
@@ -192,14 +239,13 @@ export abstract class Widget<
     }
 
     setCursor(cursor: BaseStyleTypeMap['cursor'] | undefined) {
-        setElementStyle(this.elem, 'cursor', cursor);
+        this.setStyleIfChanged('cursor', cursor);
     }
 
-    setTextContent(textContent: string | undefined) {
-        const text = textContent ?? '';
+    setTextContent(textContent = '') {
         // Writing `textContent` also replaces child elements, so only text-only content can skip the write.
-        if (this.elem.childElementCount === 0 && this.elem.textContent === text) return;
-        this.elem.textContent = text;
+        if (this.elem.childElementCount === 0 && this.elem.textContent === textContent) return;
+        this.elem.textContent = textContent;
     }
 
     getTextContent(): string {
@@ -216,11 +262,7 @@ export abstract class Widget<
 
     /** Sets the inline `opacity`, from 0 (transparent) to 1 (opaque), or removes it when `undefined`. */
     setOpacity(opacity: number | undefined) {
-        if (opacity == null) {
-            this.elem.style.removeProperty('opacity');
-        } else {
-            this.elem.style.setProperty('opacity', String(opacity));
-        }
+        this.setStyleIfChanged('opacity', opacity == null ? undefined : String(opacity));
     }
 
     setAriaRole(role: BaseAttributeTypeMap['role'] | undefined) {
@@ -290,6 +332,7 @@ export abstract class Widget<
      * @param name - The camelCase `dataset` key, e.g. `popoverId` for `data-popover-id`.
      */
     setData(name: string, value: string | undefined) {
+        if (this.elem.dataset[name] === value) return;
         if (value === undefined) {
             delete this.elem.dataset[name];
         } else {
@@ -299,8 +342,12 @@ export abstract class Widget<
 
     /** Positions the element with a CSS `translate()` transform, in CSS pixels, replacing any existing transform. */
     setTranslate(x: number, y: number) {
-        this.elem.style.transform = `translate(${x}px, ${y}px)`;
-        this.lastRotation = undefined;
+        this.setStyleIfChanged('transform', `translate(${x}px, ${y}px)`);
+    }
+
+    /** Sets the inline `transition-duration` in milliseconds, or removes it when `undefined`. */
+    setTransitionDuration(ms: number | undefined) {
+        this.setStyleIfChanged('transition-duration', ms == null ? undefined : `${ms}ms`);
     }
 
     /**
@@ -308,29 +355,36 @@ export abstract class Widget<
      * corner, or removes the rotation when `angle` is `undefined`. Replaces any transform from `setTranslate()`.
      */
     setRotation(angle: number | undefined, originX = 0, originY = 0) {
-        const { lastRotation } = this;
+        const { style } = this.elemContainer ?? this.elem;
+        if (angle == null) {
+            removeInlineStyle(style, 'transform');
+            removeInlineStyle(style, 'transform-origin');
+            return;
+        }
+        const known = this.serialisedRotation;
         if (
-            lastRotation != null &&
-            lastRotation.angle === angle &&
-            (angle == null || (lastRotation.originX === originX && lastRotation.originY === originY))
+            known?.angle === angle &&
+            known.originX === originX &&
+            known.originY === originY &&
+            style.transform === known.transform &&
+            style.transformOrigin === known.transformOrigin
         ) {
             return;
         }
-        this.lastRotation = { angle, originX, originY };
-
-        const { style } = this.elemContainer ?? this.elem;
-        if (angle == null) {
-            style.removeProperty('transform');
-            style.removeProperty('transform-origin');
-        } else {
-            style.transform = `rotate(${angle}rad)`;
-            style.transformOrigin = `${originX}px ${originY}px`;
-        }
+        style.setProperty('transform', `rotate(${angle}rad)`);
+        style.setProperty('transform-origin', `${originX}px ${originY}px`);
+        this.serialisedRotation = {
+            angle,
+            originX,
+            originY,
+            transform: style.transform,
+            transformOrigin: style.transformOrigin,
+        };
     }
 
     /** Sets the CSS `border-radius` in CSS pixels, or removes it when `undefined`. */
     setBorderRadius(radius: number | undefined) {
-        this.elem.style.borderRadius = radius == null ? '' : `${radius}px`;
+        this.setStyleIfChanged('border-radius', radius == null ? undefined : `${radius}px`);
     }
 
     /**
@@ -338,21 +392,16 @@ export abstract class Widget<
      * Inline `right`/`bottom` are set to `unset` so they cannot pull against the new position.
      */
     setCssOffset(position: Partial<Point>) {
-        const { style } = this.elem;
         this.invalidateBounds();
-        style.setProperty('right', 'unset');
-        style.setProperty('bottom', 'unset');
-        if (position.x != null) style.setProperty('left', `${position.x}px`);
-        if (position.y != null) style.setProperty('top', `${position.y}px`);
+        this.setStyleIfChanged('right', 'unset');
+        this.setStyleIfChanged('bottom', 'unset');
+        if (position.x != null) this.setStyleIfChanged('left', `${position.x}px`);
+        if (position.y != null) this.setStyleIfChanged('top', `${position.y}px`);
     }
 
     /** Sets the inline `min-width` in CSS pixels, or removes it when `undefined`. */
     setMinWidth(minWidth: number | undefined) {
-        if (minWidth == null) {
-            this.elem.style.removeProperty('min-width');
-        } else {
-            this.elem.style.setProperty('min-width', `${minWidth}px`);
-        }
+        this.setStyleIfChanged('min-width', minWidth == null ? undefined : `${minWidth}px`);
     }
 
     /** Sets the inline `width` in CSS pixels, or removes it when `undefined`. */
@@ -367,20 +416,12 @@ export abstract class Widget<
 
     /** Sets the inline `max-width` in CSS pixels, or removes it when `undefined`. */
     setMaxWidth(maxWidth: number | undefined) {
-        if (maxWidth == null) {
-            this.elem.style.removeProperty('max-width');
-        } else {
-            this.elem.style.setProperty('max-width', `${maxWidth}px`);
-        }
+        this.setStyleIfChanged('max-width', maxWidth == null ? undefined : `${maxWidth}px`);
     }
 
     /** Sets the inline `text-align`, or removes it when `undefined`. */
     setTextAlign(textAlign: TextAlign | undefined) {
-        if (textAlign == null) {
-            this.elem.style.removeProperty('text-align');
-        } else {
-            this.elem.style.setProperty('text-align', textAlign);
-        }
+        this.setStyleIfChanged('text-align', textAlign);
     }
 
     setInnerHTML(html: string) {
@@ -389,31 +430,29 @@ export abstract class Widget<
 
     /** Sets the CSS `position` property, or removes it when `undefined`. */
     setCSSPosition(position: BaseStyleTypeMap['position'] | undefined) {
-        setElementStyle(this.elem, 'position', position);
+        this.setStyleIfChanged('position', position);
     }
 
     setPointerEvents(pointerEvents: BaseStyleTypeMap['pointer-events'] | undefined) {
-        setElementStyle(this.elem, 'pointer-events', pointerEvents);
+        this.setStyleIfChanged('pointer-events', pointerEvents);
     }
 
     setTouchAction(touchAction: BaseStyleTypeMap['touch-action'] | undefined) {
         // Assign via camelCase — jsdom silently drops `style.setProperty('touch-action', …)`.
-        if (touchAction == null) {
-            this.elem.style.touchAction = '';
-        } else {
-            this.elem.style.touchAction = touchAction;
-        }
+        const { style } = this.elem;
+        const value = touchAction ?? '';
+        if (style.touchAction !== value) style.touchAction = value;
     }
 
     setCSSVariable(key: `--${string}`, value: string | null) {
-        this.elem.style.setProperty(key, value);
+        this.setStyleIfChanged(key, value ?? undefined);
     }
 
     isDisabled() {
         return getAttribute(this.elem, 'aria-disabled', false);
     }
 
-    containsTarget(event: Pick<WidgetEvent, 'sourceEvent'>) {
+    containsTarget(event: SourceTarget) {
         return isNode(event.sourceEvent.target) && this.elem.contains(event.sourceEvent.target);
     }
 
@@ -492,8 +531,31 @@ export abstract class Widget<
         this.setAttributeIfChanged('tabindex', tabIndex);
     }
 
+    /**
+     * Appends `child`. A widget has one parent: a child of another widget is removed from that widget first, and a
+     * child of this widget is moved to the end, as DOM `appendChild()` does.
+     */
     addChild(child: TChildWidget) {
+        if (child.parent === this) {
+            this.repositionChild(child, 'end');
+            return;
+        }
+        this.detachFromOtherParent(child);
         this.addChildToDOM(child, this.getBefore(child));
+        this.children.push(child);
+        child.index = this.children.length - 1;
+        child.parent = this;
+        this.onChildAdded(child);
+    }
+
+    /**
+     * Makes `child` the last child of this widget in the widget tree only: its element stays where it is in the DOM.
+     * Only for wrapping elements that are already in place; use `addChild()` otherwise.
+     */
+    protected adoptChild(child: TChildWidget) {
+        if (child.parent != null) {
+            throw new Error('AG Charts - cannot adopt a widget that already has a parent');
+        }
         this.children.push(child);
         child.index = this.children.length - 1;
         child.parent = this;
@@ -502,11 +564,16 @@ export abstract class Widget<
 
     removeChildWidget(child: TChildWidget) {
         const i = this.children.indexOf(child);
-        // `remove()` reaches here again for a child that was already removed, since `parent` is left set.
         if (i < 0) return;
         this.children.splice(i, 1);
+        for (let j = i; j < this.children.length; j++) {
+            this.children[j].index = j;
+        }
+        child.parent = undefined;
         this.removeChildFromDOM(child);
+        // `child.index` still holds its old position here, for subclasses that track one.
         this.onChildRemoved(child);
+        child.index = Number.NaN;
     }
 
     moveChild(child: TChildWidget, domIndex: number) {
@@ -517,7 +584,13 @@ export abstract class Widget<
         this.addChildToDOM(child, this.getBefore(child));
     }
 
+    /** Inserts `child` first. Like `addChild()`, this removes it from any other parent, or moves a current child. */
     prependChild(child: TChildWidget) {
+        if (child.parent === this) {
+            this.repositionChild(child, 'start');
+            return;
+        }
+        this.detachFromOtherParent(child);
         this.addChildToDOM(child, this.children.at(0));
         for (const c of this.children) {
             c.index++;
@@ -528,18 +601,93 @@ export abstract class Widget<
         this.onChildAdded(child);
     }
 
+    /**
+     * Inserts `child` directly after `reference`, a current child, in the widget tree and the DOM. Like `addChild()`,
+     * this removes it from any other parent, or moves a current child. `domIndex` is not consulted.
+     */
+    protected addChildAfter(child: TChildWidget, reference: TChildWidget) {
+        if (reference.parent !== this || child === reference) {
+            throw new Error('AG Charts - the reference must be another child of this widget');
+        }
+        const { children } = this;
+        const fromIndex = child.parent === this ? children.indexOf(child) : -1;
+        if (fromIndex < 0) {
+            this.detachFromOtherParent(child);
+        } else {
+            children.splice(fromIndex, 1);
+            this.removeChildFromDOM(child);
+        }
+        const toIndex = children.indexOf(reference) + 1;
+        children.splice(toIndex, 0, child);
+        const [low, high] =
+            fromIndex < 0
+                ? [toIndex, children.length - 1]
+                : [Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex)];
+        for (let i = low; i <= high; i++) {
+            children[i].index = i;
+        }
+        const next = children.at(toIndex + 1);
+        if (next == null) {
+            reference.getElement().insertAdjacentElement('afterend', child.getElement());
+        } else {
+            this.addChildToDOM(child, next);
+        }
+        if (fromIndex < 0) {
+            child.parent = this;
+            this.onChildAdded(child);
+        } else {
+            this.onChildMoved(child, fromIndex);
+        }
+    }
+
+    private detachFromOtherParent(child: TChildWidget) {
+        child.parent?.removeChildWidget(child);
+    }
+
+    /** Moves a current child to the start or end of `children` and repositions its element to match. */
+    private repositionChild(child: TChildWidget, to: 'start' | 'end') {
+        const { children } = this;
+        const fromIndex = children.indexOf(child);
+        children.splice(fromIndex, 1);
+        if (to === 'start') {
+            children.unshift(child);
+        } else {
+            children.push(child);
+        }
+        const [low, high] = to === 'start' ? [0, fromIndex] : [fromIndex, children.length - 1];
+        for (let i = low; i <= high; i++) {
+            children[i].index = i;
+        }
+        this.removeChildFromDOM(child);
+        this.addChildToDOM(child, to === 'start' ? children[1] : this.getBefore(child));
+        this.onChildMoved(child, fromIndex);
+    }
+
     iterateChildren(): Iterable<TChildWidget> {
         return this.children;
     }
 
     addClass(...tokens: string[]) {
-        this.elem.classList.add(...tokens);
+        const { classList } = this.elem;
+        for (const token of tokens) {
+            if (!classList.contains(token)) {
+                classList.add(...tokens);
+                return;
+            }
+        }
     }
 
     removeClass(...tokens: string[]) {
-        this.elem.classList.remove(...tokens);
+        const { classList } = this.elem;
+        for (const token of tokens) {
+            if (classList.contains(token)) {
+                classList.remove(...tokens);
+                return;
+            }
+        }
     }
 
+    /** With `force`, this does nothing when the class is already in that state; without it, the class always flips. */
     toggleClass(token: string, force?: boolean) {
         this.elem.classList.toggle(token, force);
     }
@@ -570,6 +718,7 @@ export abstract class Widget<
 
     protected onChildAdded(_child: TChildWidget): void {}
     protected onChildRemoved(_child: TChildWidget): void {}
+    protected onChildMoved(_child: TChildWidget, _fromIndex: number): void {}
 
     private getBefore({ domIndex }: TChildWidget) {
         type R = BeforeWidget<TChildWidget>;
@@ -580,23 +729,23 @@ export abstract class Widget<
             .reduce<R | undefined>((prev, curr) => (!prev || curr.domIndex < prev.domIndex ? curr : prev), undefined);
     }
 
-    addListener<K extends EventType>(type: K, listener: (ev: EventMap[K], current: typeof this) => unknown): () => void;
-    addListener<K extends EventType>(type: K, listener: (ev: unknown, current: typeof this) => unknown): () => void {
+    addListener<K extends EvType>(type: K, listener: EvListener<K, typeof this>, options?: EvOpts<K>): () => void;
+    addListener<K extends EvType>(type: K, listener: EvListenerUnknown<typeof this>, options?: EvOpts<K>): () => void {
         if (WidgetEventUtil.isHTMLEvent(type)) {
             this.htmlListener ??= new WidgetListenerHTML();
-            this.htmlListener.add(type, this, listener);
+            this.htmlListener.add(type, this, listener, options);
         } else {
             this.internalListener ??= new WidgetListenerInternal(this.onDispatch.bind(this));
             this.internalListener.add(type, this, listener);
         }
-        return () => this.removeListener(type, listener);
+        return () => this.removeListener(type, listener, options);
     }
 
-    removeListener<K extends EventType>(type: K, listener: (ev: EventMap[K], current: typeof this) => unknown): void;
-    removeListener<K extends EventType>(type: K, listener: (ev: unknown, current: typeof this) => unknown): void {
+    removeListener<K extends EvType>(type: K, listener: EvListener<K, typeof this>, options?: EvOpts<K>): void;
+    removeListener<K extends EvType>(type: K, listener: EvListenerUnknown<typeof this>, options?: EvOpts<K>): void {
         if (WidgetEventUtil.isHTMLEvent(type)) {
-            this.htmlListener?.remove(type, this, listener);
-        } else if (this.htmlListener != null) {
+            this.htmlListener?.remove(type, this, listener, options);
+        } else {
             this.internalListener?.remove(type, this, listener);
         }
     }

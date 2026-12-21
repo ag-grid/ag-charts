@@ -55,6 +55,8 @@ const MINIMAL_ANNOTATIONS = {
     comment: { type: 'comment', x: X_MID, y: 50, text: 'Comment' },
     callout: { type: 'callout', start: { x: X_START, y: 30 }, end: { x: X_END, y: 70 }, text: 'Callout' },
     note: { type: 'note', x: X_MID, y: 50, text: 'Note' },
+    'anchored-text': { type: 'anchored-text', x: { ratio: 0.3 }, y: { ratio: 0.6 }, text: 'Anchored Text' },
+    'anchored-note': { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Anchored Note' },
     'arrow-up': { type: 'arrow-up', x: X_MID, y: 50 },
     'arrow-down': { type: 'arrow-down', x: X_MID, y: 50 },
     'date-range': { type: 'date-range', start: { x: X_START, y: 30 }, end: { x: X_END, y: 70 } },
@@ -106,6 +108,12 @@ const RICH_ANNOTATIONS = [
         label: { color: 'purple' },
     },
     { ...MINIMAL_ANNOTATIONS.note, fill: 'yellow', background: { fill: 'black', stroke: 'white' } },
+    {
+        ...MINIMAL_ANNOTATIONS['anchored-note'],
+        color: 'green',
+        fontSize: 18,
+        background: { fill: 'black', stroke: 'white' },
+    },
     { ...MINIMAL_ANNOTATIONS.callout, fontSize: 20, fill: 'cyan', visible: false },
     {
         ...MINIMAL_ANNOTATIONS['date-range'],
@@ -771,6 +779,50 @@ describe('Annotation datum lifecycle', () => {
             await prepareChart([{ ...MINIMAL_ANNOTATIONS.callout, text: '' }]);
             await compare();
         });
+
+        // Four measurers side by side, so one snapshot shows the corner radius of every statistics box.
+        const firstOfMonth = (month: number) => ({
+            __type: 'date' as const,
+            value: `2024-${String(month).padStart(2, '0')}-01`,
+        });
+        const measurersAt = (statistics?: { cornerRadius: number }) =>
+            (['date-range', 'price-range', 'date-price-range', 'quick-date-price-range'] as const).map((type, i) => {
+                const start = { x: firstOfMonth(1 + i * 3), y: 30 };
+                const range = { start, end: { x: firstOfMonth(3 + i * 3), y: 70 } };
+                if (!statistics) return { type, ...range };
+                return type === 'quick-date-price-range'
+                    ? { type, ...range, up: { statistics } }
+                    : { type, ...range, statistics };
+            });
+
+        it('renders the statistics boxes with the corner radius of the annotation', async () => {
+            await prepareChart(measurersAt({ cornerRadius: 12 }));
+            await compare();
+        });
+
+        it('renders the statistics boxes square in the Opal theme', async () => {
+            await prepareChart(measurersAt(), { ...ANNOTATIONS_EXAMPLE_OPTIONS, theme: 'ag-opal' });
+            await compare();
+        });
+
+        // Empty params keep the theme's own colours instead of the test colours.
+        it.each(['ag-default-dark', 'ag-opal', 'ag-opal-dark'] as const)(
+            'draws the text of the annotations against their fills in %s',
+            async (baseTheme) => {
+                const at = (month: number, y: number) => ({ x: firstOfMonth(month), y });
+                await prepareChart(
+                    [
+                        { type: 'line', start: at(1, 20), end: at(3, 60), axisLabel: { visible: 'always' } },
+                        { type: 'comment', ...at(1, 85), text: 'Comment' },
+                        { type: 'quick-date-price-range', start: at(4, 30), end: at(5, 70) },
+                        { type: 'quick-date-price-range', start: at(6, 70), end: at(7, 30) },
+                        { type: 'fibonacci-retracement', start: at(10, 20), end: at(12, 80) },
+                    ],
+                    { ...ANNOTATIONS_EXAMPLE_OPTIONS, theme: { baseTheme, params: {} } }
+                );
+                await compare();
+            }
+        );
 
         it('shows the summed volume of the dates inside a date range', async () => {
             const data = [

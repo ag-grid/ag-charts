@@ -20,6 +20,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectDrawnAtFullRange,
     expectNoAnimation,
@@ -41,6 +42,7 @@ import {
 } from 'ag-charts-community-test';
 import { Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { getSeriesInstance } from '../../test/enterpriseSeriesAccessors';
 import {
     DEFAULT_DISABLED_SHADOW,
@@ -184,6 +186,43 @@ describe('OhlcSeries', () => {
             enableRtl: true,
         };
         await compareSnapshot(await createEnterpriseChart(options));
+    });
+
+    it('an item styler strokeWidth scales the named lineDash as the item option does', async () => {
+        const dashed = { lineDash: 'dash' };
+        const optionedChart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [
+                { ...OHLC_SERIES, item: { up: { ...dashed, strokeWidth: 4 }, down: { ...dashed, strokeWidth: 4 } } },
+            ],
+        } as AgChartOptions);
+        const [optioned] = itemNodes(optionedChart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        optionedChart.destroy();
+
+        const styledChart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [{ ...OHLC_SERIES, item: { up: dashed, down: dashed }, itemStyler: () => ({ strokeWidth: 4 }) }],
+        } as AgChartOptions);
+        const [styled] = itemNodes(styledChart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+        styledChart.destroy();
+    });
+
+    it('styles rising and falling items through their own item type', async () => {
+        const chart = await createEnterpriseChart({
+            ...OHLC_OPTIONS,
+            series: [
+                {
+                    ...OHLC_SERIES,
+                    item: { up: { strokeWidth: 1 }, down: { strokeWidth: 2 } },
+                    itemStyler: ({ strokeWidth }: { strokeWidth: number }) => ({ strokeWidth: strokeWidth * 2 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [falling, rising] = itemNodes(chart);
+        expect([falling.strokeWidth, rising.strokeWidth]).toEqual([4, 2]);
+        chart.destroy();
     });
 
     // `OhlcSeriesBase` implements no animation hooks, so every action must land completely on the
@@ -383,6 +422,43 @@ describe('OhlcSeries', () => {
 
         it('should render an ohlc chart with a shadow spread', async () => {
             await compareSnapshot(await createEnterpriseChart(buildOptions(SPREAD_SHADOW)));
+        });
+    });
+
+    describe('item style', () => {
+        const UP = '#00aa00';
+        const DOWN = '#aa0000';
+        const SELECTED = '#0000ff';
+
+        const styledOptions = (up: string, down: string, extra?: Partial<AgOhlcSeriesOptions>): AgChartOptions => ({
+            ...OHLC_OPTIONS,
+            series: [{ ...OHLC_SERIES, item: { up: { stroke: up }, down: { stroke: down } }, ...extra }],
+        });
+        const strokes = (chart: AgChartInstance) => itemNodes(chart).map((node) => node.stroke);
+
+        it('restyles every item when the item options change', async () => {
+            const chart = await createEnterpriseChart(styledOptions(UP, DOWN));
+            expect(strokes(chart)).toEqual([DOWN, UP, DOWN, UP]);
+
+            await chart.update(styledOptions('#0000aa', '#aaaa00'));
+            await waitForChartStability(chart);
+
+            expect(strokes(chart)).toEqual(['#aaaa00', '#0000aa', '#aaaa00', '#0000aa']);
+            chart.destroy();
+        });
+
+        it('styles a selected item apart from the unselected items of its direction', async () => {
+            const chart = await createEnterpriseChart({
+                ...styledOptions(UP, DOWN, { selection: { enabled: true, selectedItem: { stroke: SELECTED } } }),
+                selection: { enabled: true },
+            });
+            const series = deproxy(chart).series[0];
+
+            chart.setSelection([{ seriesId: series.id, itemId: series.data!.getItemIdFromIndex(0) }]);
+            await waitForChartStability(chart);
+
+            expect(strokes(chart)).toEqual([SELECTED, UP, DOWN, UP]);
+            chart.destroy();
         });
     });
 
@@ -776,3 +852,5 @@ describe('OhlcSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.ohlc, AgCharts);

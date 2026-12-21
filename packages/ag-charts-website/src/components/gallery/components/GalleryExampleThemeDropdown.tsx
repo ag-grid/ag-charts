@@ -10,7 +10,7 @@ export const GalleryExampleThemeDropdown: FunctionComponent = () => {
     };
 
     return (
-        <select id="theme-select" value={theme} onChange={applyTheme}>
+        <select id="theme-select" aria-label="Chart theme" value={theme} onChange={applyTheme}>
             {BASE_THEME_NAMES.map((themeName) => (
                 <option key={themeName} value={themeName}>
                     {themeName}

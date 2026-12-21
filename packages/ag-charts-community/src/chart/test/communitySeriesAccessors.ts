@@ -106,7 +106,7 @@ export function getHistogramBins(chartOrProxy: ChartOrProxy<any>, index = 0): Hi
 
 /**
  * Series options the series read but the public option types leave out: cross-filtering, null-key handling, the
- * gradient fill's `gradient` and `bounds`, and the `focusIndex` the series reject.
+ * gradient fill's `gradient` and `bounds`, the stacked bar `gap`, and the `focusIndex` the series reject.
  */
 export interface UndocumentedSeriesOptions {
     selectedKey?: string;
@@ -114,6 +114,7 @@ export interface UndocumentedSeriesOptions {
     allowNullKeys?: boolean;
     gradient?: 'linear' | 'radial' | 'conic';
     bounds?: 'axis' | 'item' | 'series';
+    gap?: number;
     focusIndex?: number;
 }
 

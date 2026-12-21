@@ -44,7 +44,10 @@ const options: AgChartOptions = {
             radiusKey: 'quality',
             radiusName: 'Quality',
             fillOpacity: 0.2,
-            strokeWidth: 0,
+            strokeWidth: 1.5,
+            marker: {
+                enabled: true,
+            },
         },
     ],
     axes: {

@@ -87,10 +87,10 @@ test.describe('toolbar', () => {
         await page.getByTitle('Text Annotations').click();
         await expectChartScreenshot(page, page, 'text-1-popover.png', { animations: 'disabled' });
 
-        await page.getByText('Text').hover();
+        await page.getByText('Text', { exact: true }).hover();
         await expectChartScreenshot(page, page, 'text-2-button-hover.png', { animations: 'disabled' });
 
-        await page.getByText('Text').click();
+        await page.getByText('Text', { exact: true }).click();
         await expectChartScreenshot(page, page, 'text-3-button-active.png', { animations: 'disabled' });
 
         await page.hover(SELECTORS.canvasProxy, { position: { x: 200, y: 200 } });

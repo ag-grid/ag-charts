@@ -534,6 +534,35 @@ describe('Grouped Category Axis Examples', () => {
         });
     });
 
+    it('CRT-1324 shrinks always-shown labels towards minimumFontSize', async () => {
+        chart = await createChart({
+            data: ['North', 'South', 'East', 'West', 'Central'].flatMap((group, g) =>
+                Array.from({ length: 12 }, (_, i) => ({
+                    category: [group, `M${i + 1}`],
+                    a: 10 + ((g * 7 + i * 3) % 11),
+                    b: 8 + ((g * 5 + i * 4) % 9),
+                }))
+            ),
+            axes: {
+                x: { type: 'number', position: 'bottom' },
+                y: {
+                    type: 'grouped-category',
+                    position: 'left',
+                    label: { collision: { alwaysShow: true }, minimumFontSize: 3 },
+                    depthOptions: [{}, { label: { rotation: 0 } }],
+                },
+            },
+            series: ['a', 'b'].map((yKey) => ({
+                type: 'bar' as const,
+                direction: 'horizontal' as const,
+                stacked: true,
+                xKey: 'category',
+                yKey,
+            })),
+        });
+        await compare();
+    });
+
     describe('AG-18182 boxed tick labels', () => {
         // `CartesianAxis` reports a `label.boxOffset` so that anything placed in the label column
         // from the axis layout - an annotation's axis label - lands on the same offset the axis gave

@@ -26,6 +26,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     dragAction,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
@@ -52,6 +53,7 @@ import { PointerEvents, Selection, Transformable, TransformableText } from 'ag-c
 import type { Group, Sector } from 'ag-charts-core';
 import { classCast } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { getEnterpriseSelectionNodes, getSeriesGroup } from '../../test/enterpriseSeriesAccessors';
 import { getHierarchyRootNode } from '../../test/seriesAccessors';
 import {
@@ -285,7 +287,7 @@ describe('SunburstSeries', () => {
             chart = await createEnterpriseChart({
                 ...GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options,
                 theme: {
-                    overrides: { sunburst: { series: { padding: 3, label: wrapping, secondaryLabel } } },
+                    overrides: { sunburst: { series: { itemPadding: 3, label: wrapping, secondaryLabel } } },
                 },
             });
             const texts = getSeriesSelectionNodes<Group>(chart, 'labelSelection').flatMap((group) =>
@@ -327,6 +329,33 @@ describe('SunburstSeries', () => {
             };
             chart = await createEnterpriseChart(options);
             await compare();
+        });
+
+        it('resolves a secondaryLabel itemStyler at the secondaryLabel options', async () => {
+            chart = await createEnterpriseChart({
+                data: [
+                    { name: 'Earth', size: 60 },
+                    { name: 'Mars', size: 20 },
+                ],
+                series: [
+                    {
+                        type: 'sunburst',
+                        labelKey: 'name',
+                        secondaryLabelKey: 'size',
+                        sizeKey: 'size',
+                        label: { color: 'red' },
+                        secondaryLabel: { color: 'blue', itemStyler: () => ({ fontWeight: 'bold' }) },
+                    },
+                ],
+            });
+            const fills = Object.fromEntries(
+                getSeriesSelectionNodes<Group>(chart, 'labelSelection').flatMap((group) =>
+                    Selection.selectByClass(group, TransformableText)
+                        .filter((text) => text.visible)
+                        .map((text) => [text.text, text.fill])
+                )
+            );
+            expect(fills).toEqual({ Earth: 'red', Mars: 'red', '60': 'blue', '20': 'blue' });
         });
     });
 
@@ -1290,13 +1319,13 @@ describe('SunburstSeries', () => {
                         labelKey: 'name',
                         secondaryLabelKey: 'capacity',
                         fills: [{ type: 'gradient' }],
-                        padding,
+                        itemPadding: padding,
                     },
                 ],
             } as AgChartOptions);
             const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
             const groups = getSeriesSelectionNodes<Group<{ datum?: { name: string } }>>(chart, 'labelSelection');
-            const gaps: Array<{ name?: string; gap: number }> = [];
+            const gaps: Array<{ name?: string; gap: number; texts: unknown[] }> = [];
             for (const group of groups) {
                 const sector = sectors.find((node) => node.datum === group.datum)!;
                 const texts = Selection.selectByClass(group, TransformableText).filter((text) => text.visible);
@@ -1312,10 +1341,40 @@ describe('SunburstSeries', () => {
                 gaps.push({
                     name: group.datum?.datum?.name,
                     gap: sector.outerRadius - sector.outerEdgeInset - farthest,
+                    texts: texts.map((text) => text.text),
                 });
             }
             expect(gaps.length).toBeGreaterThan(0);
-            expect(gaps).toEqual(gaps.map(({ name }) => ({ name, gap: expect.closeTo(padding) })));
+            // Each keeps more text towards the outer arc than centred; GOOGL fits whole nowhere.
+            const fullText = (name?: string) => (name === 'GOOGL' ? 'GOO…' : name);
+            expect(gaps).toEqual(
+                gaps.map(({ name }) => ({ name, gap: expect.closeTo(padding), texts: [fullText(name)] }))
+            );
+        });
+
+        it('centres a perpendicular label stack on its ring unless moving outwards keeps more text', async () => {
+            // CSCO and ORCL fit whole centred; ACN, ADBE and CRM drop their secondary label wherever they go.
+            const centred = ['ACN', 'ADBE', 'CRM', 'CSCO', 'ORCL'];
+            chart = await createEnterpriseChart(GALLERY_EXAMPLES.SIMPLE_SUNBURST_EXAMPLE.options);
+            const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
+            const groups = getSeriesSelectionNodes<Group>(chart, 'labelSelection');
+            const offsets: Array<{ text: string; offset: number }> = [];
+            for (const group of groups) {
+                const texts = Selection.selectByClass(group, TransformableText).filter((text) => text.visible);
+                const text = String(texts[0]?.text);
+                if (!centred.includes(text)) continue;
+                const sector = sectors.find((node) => node.datum === group.datum)!;
+                expect(labelPlacementOf(sector, texts[0].rotation)).toMatch(/^perpendicular/);
+                const centre = Transformable.toCanvasPoint(sector, sector.centerX, sector.centerY);
+                const radii = texts
+                    .flatMap(canvasCorners)
+                    .map(({ canvasX, canvasY }) => Math.hypot(canvasX - centre.canvasX, canvasY - centre.canvasY));
+                const stackMiddle = (Math.min(...radii) + Math.max(...radii)) / 2;
+                const ringMiddle = (sector.innerRadius + sector.outerRadius) / 2;
+                offsets.push({ text, offset: stackMiddle - ringMiddle });
+            }
+            expect(offsets.map(({ text }) => text).sort((a, b) => a.localeCompare(b))).toEqual(centred);
+            expect(offsets).toEqual(offsets.map(({ text }) => ({ text, offset: expect.closeTo(0, 0) })));
         });
 
         it('centres an unclamped parallel label on the full ring, whatever the padding', async () => {
@@ -1326,7 +1385,7 @@ describe('SunburstSeries', () => {
                         { name: 'A', children: [{ name: 'A1' }, { name: 'A2' }] },
                         { name: 'B', children: [{ name: 'B1' }, { name: 'B2' }] },
                     ],
-                    series: [{ type: 'sunburst', labelKey: 'name', padding }],
+                    series: [{ type: 'sunburst', labelKey: 'name', itemPadding: padding }],
                 });
                 const sectors = getSeriesSelectionNodes<Sector>(chart, 'datumSelection');
                 const groups = getSeriesSelectionNodes<Group<{ datum?: { name: string } }>>(chart, 'labelSelection');
@@ -2694,7 +2753,7 @@ describe('SunburstSeries', () => {
                                 labelKey: 'name',
                                 sizeKey: 'size',
                                 gap: wedgeGap,
-                                padding: 0,
+                                itemPadding: 0,
                                 strokeWidth: 0,
                                 label: { fontSize },
                             },
@@ -2761,3 +2820,5 @@ describe('SunburstSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.sunburst, AgCharts);

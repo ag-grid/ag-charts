@@ -28,6 +28,8 @@ import {
     scaleToBigIntFinite,
 } from '../../test/bigintExamples';
 import { getSeriesPaths, withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
     DATA_INVALID_DOMAIN_LOG_AXIS,
@@ -1566,27 +1568,6 @@ describe('LineSeries', () => {
 
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // render of the same options produces (see expectAnimatedEndpointsMatchStatic).
-        it('sanity: update points endpoints match static renders', async () => {
-            const options = lineOptions([
-                { x: 0, y: 40 },
-                { x: 1, y: 120 },
-                { x: 2, y: 80 },
-                { x: 3, y: 160 },
-                { x: 4, y: 60 },
-            ]);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: [
-                    { x: 0, y: 90 },
-                    { x: 1, y: 50 },
-                    { x: 2, y: 140 },
-                    { x: 3, y: 70 },
-                    { x: 4, y: 110 },
-                ],
-            });
-        });
-
         it('sanity: category add end week endpoints match static renders', async () => {
             const options = categoryOptions(WEEKS);
             chart = AgCharts.create(options);
@@ -3463,3 +3444,5 @@ describe('LineSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.line, AgCharts);

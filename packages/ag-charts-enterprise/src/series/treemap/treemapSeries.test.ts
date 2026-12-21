@@ -22,6 +22,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectNoAnimation,
     expectSceneSamplesMatch,
@@ -47,6 +48,7 @@ import {
 import { Transformable, deepClone, toPlainText } from 'ag-charts-core';
 import type { BBox, Rect } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     type TreemapNodeLayout,
     getSeriesLabelTexts,
@@ -215,6 +217,23 @@ describe('TreemapSeries', () => {
         it('highlights only groups when tile.highlight.enabled is false and group.highlight.enabled is true', async () => {
             chart = deproxy(await createEnterpriseChart(buildOptions({ enabled: false }, { enabled: true })));
             expect(await highlightNodeAndReadFill([0])).toEqual('cyan');
+        });
+
+        it('tiles under a highlighted group take only its fillOpacity, until the tile itself is highlighted', async () => {
+            chart = deproxy(
+                await createEnterpriseChart(buildOptions({}, { highlightedItem: { fill: 'cyan', fillOpacity: 0.3 } }))
+            );
+            const tile = () =>
+                getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').find(
+                    (rect) => rect.datum === nodeAtPath([0, 0])
+                )!;
+            const restingFill = tile().fill;
+
+            await highlightNodeAndReadFill([0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 0.3]);
+
+            await highlightNodeAndReadFill([0, 0]);
+            expect([tile().fill, tile().fillOpacity]).toEqual([restingFill, 1]);
         });
 
         it('suppresses all highlighting when both tile and group highlight.enabled are false', async () => {
@@ -777,7 +796,7 @@ describe('TreemapSeries', () => {
                     alignmentOptions(
                         {
                             tile: {
-                                padding: 250,
+                                itemPadding: 250,
                                 label: { fontSize: 14, minimumFontSize: 14, verticalAlign: 'middle' },
                                 secondaryLabel: { fontSize: 24, minimumFontSize: 24, verticalAlign: 'top' },
                             },
@@ -797,7 +816,7 @@ describe('TreemapSeries', () => {
                     alignmentOptions(
                         {
                             tile: {
-                                padding: 285,
+                                itemPadding: 285,
                                 label: { ...fixed, verticalAlign: 'top', collision: { alwaysShow: true } },
                                 secondaryLabel: { ...fixed, verticalAlign: 'bottom', collision: { alwaysShow: true } },
                             },
@@ -2000,6 +2019,40 @@ describe('TreemapSeries', () => {
         });
     });
 
+    describe('item styler', () => {
+        const styledRects = async (itemStyler: () => object) => {
+            chart = deproxy(
+                await createEnterpriseChart({
+                    data: [
+                        {
+                            name: 'A',
+                            children: [
+                                { name: 'a1', size: 1 },
+                                { name: 'a2', size: 2 },
+                            ],
+                        },
+                        { name: 'B', children: [{ name: 'b1', size: 3 }] },
+                    ],
+                    series: [{ type: 'treemap', labelKey: 'name', sizeKey: 'size', itemStyler }],
+                    animation: { enabled: false },
+                })
+            );
+            return getSeriesSelectionNodes<Rect<HierarchyNode>>(chart, 'datumSelection').filter((rect) => rect.visible);
+        };
+
+        it('a returned stroke takes the strokeWidth its part derives for a stroke', async () => {
+            const rects = await styledRects(() => ({ stroke: 'red' }));
+
+            expect(rects.map((rect) => [rect.datum?.datum?.name, rect.stroke, rect.strokeWidth])).toEqual([
+                ['A', 'red', 1],
+                ['a1', 'red', 2],
+                ['a2', 'red', 2],
+                ['B', 'red', 1],
+                ['b1', 'red', 2],
+            ]);
+        });
+    });
+
     describe('AG-15448', () => {
         const DATA1 = [
             { type: 'Electronics', category: 'Phones', product: 'iPhone', value: 100, status: 1 },
@@ -2456,3 +2509,5 @@ describe('TreemapSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.treemap, AgCharts);

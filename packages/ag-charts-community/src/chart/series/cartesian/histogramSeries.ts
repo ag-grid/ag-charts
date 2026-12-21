@@ -16,6 +16,7 @@ import type {
     PositionedCandidateResolver,
     QuadtreeNearest,
     RequireOptional,
+    RestingItemStyles,
     Selection,
     Text,
 } from 'ag-charts-core';
@@ -47,11 +48,9 @@ import {
     isDate,
     isNumber,
     isNumericValue,
-    itemContentInset,
-    itemStrokeDepth,
+    itemLabelInset,
     maxValue,
     measureLabelText,
-    mergeDefaults,
     resolveLabelFit,
     tickStep,
     toArray,
@@ -60,6 +59,7 @@ import {
     withoutCasts,
 } from 'ag-charts-core';
 import type {
+    AgDrawingMode,
     AgHistogramSeriesBinParams,
     AgHistogramSeriesItemStylerParams,
     AgHistogramSeriesLabelFormatterParams,
@@ -68,7 +68,6 @@ import type {
     AgNumericValue,
 } from 'ag-charts-types';
 
-import type { HighlightNodeDatum } from '../../../core/eventsHub';
 import type { ChartRegistry } from '../../../module/moduleContext';
 import { fromToMotion } from '../../../motion/fromToMotion';
 import type { ChartAxis } from '../../chartAxis';
@@ -139,6 +138,17 @@ import type {
 import { addHitTestersToQuadtree, findQuadtreeMatch } from './quadtreeUtil';
 
 const defaultBinCount = 10;
+
+const HISTOGRAM_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 /** True when a value can be converted to a BigInt without throwing — a bigint, or an integral number. */
 function isBigIntConvertible(value: AgNumericValue): boolean {
@@ -234,7 +244,10 @@ interface HistogramSeriesNodeDatumContext extends CartesianCreateNodeDataContext
     // Histogram-specific property lookups
     readonly label: NormalisedHistogramSeriesOptions['label'];
     readonly labelFit: LabelFit | undefined;
+    /** The inset labels keep inside a bin drawn with the series stroke. */
     readonly itemPadding: number;
+    /** Whether an item styler can draw a bin with its own stroke, so its label keeps that bin's inset instead. */
+    readonly restingLabelStyles: boolean;
 }
 
 export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
@@ -565,10 +578,8 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
             yName,
             label,
             labelFit: resolveLabelFit(label, !label.collision.alwaysShow),
-            itemPadding: itemContentInset(
-                this.options.itemPadding,
-                itemStrokeDepth(this.options.stroke, this.options.strokeWidth, false)
-            ),
+            itemPadding: itemLabelInset(this.options.itemPadding, this.options.stroke, this.options.strokeWidth),
+            restingLabelStyles: this.restingStyles.enabled,
 
             // Animation flag
             animationEnabled: !this.ctx.animationManager.isSkipped(),
@@ -591,6 +602,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
      */
     private createLabelData(
         ctx: HistogramSeriesNodeDatumContext,
+        node: HistogramNodeDatum,
         bin: CalculatedBin,
         x: number,
         y: number,
@@ -598,13 +610,17 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         h: number,
         isUpward: boolean
     ): HistogramNodeDatum['label'] {
-        const { label, labelFit, yKey, xKey, xName, yName, itemPadding } = ctx;
+        const { label, labelFit, yKey, xKey, xName, yName } = ctx;
         const { total, datum } = bin;
 
         // Number() coercion: a bigint `0n` total is an empty bin too, but `0n === 0` is false.
         if (!label.enabled || Number(total) === 0) {
             return undefined;
         }
+        const { itemPadding: padding, stroke, strokeWidth } = this.options;
+        const itemPadding = ctx.restingLabelStyles
+            ? this.restingStyles.labelInset(node, padding, stroke, strokeWidth)
+            : ctx.itemPadding;
 
         // Array placement is accepted, but only its first candidate is honoured.
         const placement = toArray(label.placement)[0] ?? 'inside-center';
@@ -828,7 +844,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         mutableNode.bottomLeftCornerRadius = yAxisReversed;
 
         // Update label
-        mutableNode.label = this.createLabelData(ctx, bin, x, y, w, h, isUpward);
+        mutableNode.label = this.createLabelData(ctx, node, bin, x, y, w, h, isUpward);
     }
 
     /**
@@ -967,72 +983,59 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         } satisfies CallbackParamRules<AgHistogramSeriesItemStylerParams<unknown, unknown>>;
     }
 
-    private getStyle(
-        ignoreStylerCallback: boolean,
-        isHighlight: boolean,
-        datumIndex: number | undefined,
-        highlightState: HighlightState | undefined
-    ): RequireOptional<NormalisedHistogramSeriesStyle> {
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-
-        let base: RequireOptional<NormalisedHistogramSeriesStyle> = this.baseStyle();
-        const { styler } = this.options;
-        if (!ignoreStylerCallback && styler != null) {
-            const stylerResult = (this.ctx.optionsGraphService.resolvePartial(
-                ['series', `${this.declarationOrder}`],
-                this.cachedCallWithContext(styler, this.makeStylerParams(highlightState)) ?? {},
-                { pick: false }
-            ) ?? {}) as RequireOptional<NormalisedHistogramSeriesStyle>;
-            base = mergeDefaults(stylerResult, base);
-        }
-
-        return mergeDefaults(highlightStyle, base);
-    }
-
     private getItemStyle(
         datumIndex: number | undefined,
         isHighlight: boolean,
         highlightState?: HighlightState
     ): RequireOptional<NormalisedHistogramSeriesStyle> & AgItemShadowStyle {
-        let style = this.getStyle(datumIndex === undefined, isHighlight, datumIndex, highlightState);
-
+        const { styleView } = this;
         const { itemStyler } = this.options;
-        if (itemStyler != null && datumIndex != null) {
-            const bin = this.calculatedBins[datumIndex];
-            if (bin != null) {
-                const overrides = this.cachedDatumCallback(
-                    createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
-                    () =>
-                        this.ctx.optionsGraphService.resolvePartial(
-                            ['series', `${this.declarationOrder}`],
-                            this.callWithContext(itemStyler, this.makeItemStylerParams(bin, isHighlight, style))
-                        )
-                );
-                if (overrides) {
-                    style = mergeDefaults(overrides as RequireOptional<NormalisedHistogramSeriesStyle>, style);
-                }
-            }
+        const bin = datumIndex == null ? undefined : this.calculatedBins[datumIndex];
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState);
+        if (itemStyler == null || bin == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(...bin.domain, isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(bin, isHighlight, layered),
+            states
+        );
     }
 
-    drawnItemStroke(
-        datum: HistogramNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): NormalisedHistogramSeriesStyle | undefined {
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, this.contextNodeData?.styles);
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<RequireOptional<NormalisedHistogramSeriesStyle> & { opacity: number }>({
+            styleKeys: HISTOGRAM_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState) => series.makeStylerParams(highlightState),
+        });
     }
+
+    protected override itemStyleResolver() {
+        const series = this;
+        return function histogramStyleAtRest({ datumIndex }: HistogramNodeDatum) {
+            return series.getItemStyle(datumIndex, false);
+        };
+    }
+
+    declare protected readonly restingStyles: RestingItemStyles<
+        HistogramNodeDatum,
+        RequireOptional<NormalisedHistogramSeriesStyle>
+    >;
 
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
     }) {
         const { datumSelection, isHighlight } = opts;
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         datumSelection.each((node, datum) => {
             if (!datumSelection.isGarbage(node)) {
-                datum.style = this.getItemStyle(datum.datumIndex, isHighlight);
+                datum.style = atRest?.of(datum) ?? this.getItemStyle(datum.datumIndex, isHighlight);
             }
         });
     }
@@ -1040,6 +1043,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
     protected override updateDatumNodes(opts: {
         datumSelection: Selection<HistogramNodeDatum, Rect<HistogramNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1058,6 +1062,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
                 datum;
 
             rect.setStyleProperties(style, fillBBox);
+            rect.drawingMode = opts.drawingMode;
             rect.topLeftCornerRadius = topLeftCornerRadius ? cornerRadius : 0;
             rect.topRightCornerRadius = topRightCornerRadius ? cornerRadius : 0;
             rect.bottomRightCornerRadius = bottomRightCornerRadius ? cornerRadius : 0;
@@ -1241,8 +1246,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<HistogramNodeDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }

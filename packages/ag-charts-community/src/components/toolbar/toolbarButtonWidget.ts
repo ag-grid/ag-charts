@@ -2,7 +2,8 @@ import {
     type BaseAttributeTypeMap,
     ButtonWidget,
     createElement,
-    getIconClassNames,
+    createIconElement,
+    getIconKey,
     hasNoModifiers,
 } from 'ag-charts-core';
 import type { KeyboardClickBindingPredicate, KeyboardWidgetEvent } from 'ag-charts-core';
@@ -11,7 +12,7 @@ import type {
     AgAnnotationOptionsToolbarSwitchValue,
     AgAnnotationsToolbarButtonValue,
     AgAnnotationsToolbarSwitchValue,
-    AgIconName,
+    AgIcon,
     AgIconPosition,
     AgRangesButtonValue,
     AgTimeIntervalUnit,
@@ -21,6 +22,7 @@ import type {
 import type { LocaleManager } from '../../locale/localeManager';
 
 type ButtonValue =
+    | 'custom'
     | 'menu'
     | 'move'
     | AgAnnotationsToolbarButtonValue
@@ -32,7 +34,7 @@ type ButtonValue =
     | AgTimeIntervalUnit;
 
 export interface ToolbarButtonWidgetOptions {
-    icon?: AgIconName;
+    icon?: AgIcon;
     iconPosition?: AgIconPosition;
     label?: string;
     ariaLabel?: string;
@@ -45,7 +47,7 @@ export interface ToolbarButtonWidgetOptions {
     pressed?: boolean;
 }
 
-export interface ToolbarButtonInteractionOptions {
+interface ToolbarButtonInteractionOptions {
     isRtl: boolean;
     buttonSize?: number;
     /** The toolbar's unsized button size, at which icons are drawn at their natural size. */
@@ -66,6 +68,8 @@ export function getToolbarIconSize(buttonSize: number, defaultButtonSize: number
 
 type ButtonValueHasPopupRule = { readonly [K in Extract<ButtonValue, string>]: BaseAttributeTypeMap['aria-haspopup'] };
 const ARIA_HASPOPUP = {
+    'anchored-note': 'false',
+    'anchored-text': 'false',
     'disjoint-channel': 'false',
     'fibonacci-menu': 'menu',
     'fibonacci-retracement': 'false',
@@ -92,6 +96,7 @@ const ARIA_HASPOPUP = {
     callout: 'false',
     clear: 'false',
     comment: 'false',
+    custom: 'false',
     delete: 'false',
     line: 'false',
     lock: 'false',
@@ -125,7 +130,7 @@ function isArrowRightPredicate(widgetEvent: KeyboardWidgetEvent): boolean {
 }
 
 interface ToolbarButtonContent {
-    icon?: AgIconName;
+    icon?: AgIcon;
     iconAfter: boolean;
     label?: string;
 }
@@ -138,7 +143,8 @@ function createButtonChildren({ icon, iconAfter, label }: ToolbarButtonContent):
         children.push(labelElem);
     }
     if (icon != null) {
-        const iconElem = createElement('span', `${getIconClassNames(icon)} ag-charts-toolbar__icon`);
+        const iconElem = createIconElement(icon);
+        iconElem.classList.add('ag-charts-toolbar__icon');
         if (iconAfter) {
             children.push(iconElem);
         } else {
@@ -217,7 +223,7 @@ export class ToolbarButtonWidget extends ButtonWidget {
         const last = this.lastContent;
         if (
             last == null ||
-            last.icon !== content.icon ||
+            getIconKey(last.icon) !== getIconKey(content.icon) ||
             last.iconAfter !== content.iconAfter ||
             last.label !== content.label
         ) {

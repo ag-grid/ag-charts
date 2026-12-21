@@ -24,7 +24,9 @@ import {
     getAxisLabelDatums,
     getAxisPickTickData,
     getCrossLinesPlugin,
+    getSeriesNodeData,
     getSeriesRect,
+    getSeriesSelectionNodes,
     getSwapChainText,
     hoverAction,
     hoverLegendItem,
@@ -42,11 +44,17 @@ import {
     twoFingerStart,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { ChartAxisDirection, type DeepReadonly, Transformable, type TransformableText } from 'ag-charts-core';
+import {
+    ChartAxisDirection,
+    type DeepReadonly,
+    type Shape,
+    Transformable,
+    type TransformableText,
+} from 'ag-charts-core';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, Caster, WheelDeltaMode, dispatchEvent, wheelEvent } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { createEnterpriseChart } from '../../test/utils';
+import { createEnterpriseChart, insetNumberAxis } from '../../test/utils';
 
 describe('Zoom', () => {
     setupMockConsole();
@@ -340,7 +348,7 @@ describe('Zoom', () => {
             axes: {
                 x: { type: 'number', position: 'bottom' },
                 y: { type: 'number', position: 'left' },
-                yInset: { type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset },
+                yInset: insetNumberAxis({ type: 'inset-number', position: 'right', lengthRatio: 0.5, ...yInset }),
             },
         });
 
@@ -890,6 +898,42 @@ describe('Zoom', () => {
             expect(Math.min(...xValues)).toBeGreaterThan(150);
             expect(Math.max(...xValues)).toBeLessThan(270);
         });
+
+        it('should draw styled bubbles at their re-aggregated size when zooming into individual markers', async () => {
+            chart = await createEnterpriseChart({
+                data: Array.from({ length: 600 }, (_, i) => ({ x: (i * 37) % 211, y: (i * 53) % 97, s: 1 + (i % 7) })),
+                series: [
+                    {
+                        type: 'bubble',
+                        xKey: 'x',
+                        yKey: 'y',
+                        sizeKey: 's',
+                        sizeDomain: [0, 8],
+                        maxRenderedItems: 80,
+                        labelKey: 's',
+                        itemStyler: () => ({ stroke: 'red' }),
+                        label: { enabled: true },
+                    },
+                ],
+                zoom: { enabled: true },
+                legend: { enabled: false },
+            });
+            const sizesAtFullView = getSeriesNodeData<{ point: { size: number } }>(chart).map((d) => d.point.size);
+
+            await clickAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)(chart);
+            for (let i = 0; i < 12; i++) {
+                await scrollAction(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, -1)(chart);
+            }
+            await hoverAction(1, 1)(chart);
+            await waitForChartStability(chart);
+
+            type BubbleMarker = Shape<{ point: { size: number } }> & { readonly size: number };
+            const markers = getSeriesSelectionNodes<BubbleMarker>(chart, 'datumSelection');
+            expect(markers.map((m) => m.size)).not.toEqual(sizesAtFullView);
+            for (const marker of markers) {
+                expect(marker.size).toBe(marker.datum?.point.size);
+            }
+        });
     });
 
     describe('twoFingers', () => {
@@ -1218,6 +1262,32 @@ describe('Zoom', () => {
             expect(start).toBeCloseTo(0.23, 3);
             expect(end).toBeCloseTo(0.77, 3);
         });
+
+        it('keeps the overlap of the window with the new data, and resets when there is none', async () => {
+            const hour = 60 * 60 * 1000;
+            const data = Array.from({ length: 3000 }, (_, i) => ({
+                date: new Date(Date.UTC(2024, 0, 1) + i * hour),
+                value: Math.sin(i / 50),
+            }));
+            const options: AgChartOptions = {
+                data,
+                series: [{ type: 'line', xKey: 'date', yKey: 'value' }],
+                axes: { x: { type: 'ordinal-time' }, y: { type: 'number' } },
+                zoom: { enabled: true, axes: 'x', autoScaling: { enabled: true } },
+            };
+            await prepareChart(undefined, { ratioX: { start: 0.4, end: 0.6 } }, options, false);
+
+            await chart.update({ ...options, data: data.slice(1500) });
+            await waitForChartStability(chart);
+            const overlap = chart.getState().zoom?.ratioX;
+            expect(overlap?.start).toBe(0);
+            expect(overlap?.end).toBeCloseTo(0.2, 2);
+
+            // At least 1,000 bands, so the ordinal-time axis estimates its ticks from the zoom window.
+            await chart.update({ ...options, data: data.slice(2000) });
+            await waitForChartStability(chart);
+            expect(chart.getState().zoom?.ratioX).toEqual({ start: 0, end: 1 });
+        });
     });
 
     describe('autoScaling', () => {
@@ -1434,145 +1504,47 @@ describe('Zoom', () => {
         });
 
         describe('AG-8627 TC10', () => {
-            it('should clamp navigator handles when removing from start', async () => {
-                chart = await createEnterpriseChart(
-                    minichartOptions(
-                        { ratioX: { start: 0, end: 0.25 } },
-                        {
-                            zoom: {
-                                enabled: true,
-                                minVisibleItems: 0,
-                                autoScaling: {
-                                    enabled: false,
-                                },
-                                onDataChange: {
-                                    strategy: 'preserveDomain',
-                                },
-                            },
-                            navigator: {
-                                enabled: true,
-                                miniChart: {
+            it.each([
+                ['start', { start: 0, end: 0.25 }, getData().slice(10)],
+                ['end', { start: 0.75, end: 1 }, getData().slice(0, -10)],
+            ])(
+                'should reset the zoom and navigator when removing from the %s leaves no data in the window',
+                async (_edge, ratioX, data) => {
+                    chart = await createEnterpriseChart(
+                        minichartOptions(
+                            { ratioX },
+                            {
+                                zoom: {
                                     enabled: true,
+                                    minVisibleItems: 0,
+                                    autoScaling: {
+                                        enabled: false,
+                                    },
+                                    onDataChange: {
+                                        strategy: 'preserveDomain',
+                                    },
                                 },
-                                minHandle: {
-                                    fill: 'yellow',
-                                },
-                                maxHandle: {
-                                    fill: 'cyan',
-                                },
-                            },
-                        }
-                    )
-                );
-                await compare();
-
-                await chart.updateDelta({ data: getData().slice(10) });
-                await compare();
-            });
-
-            it('should clamp navigator handles when removing from end', async () => {
-                chart = await createEnterpriseChart(
-                    minichartOptions(
-                        { ratioX: { start: 0.75, end: 1 } },
-                        {
-                            zoom: {
-                                enabled: true,
-                                minVisibleItems: 0,
-                                autoScaling: {
-                                    enabled: false,
-                                },
-                                onDataChange: {
-                                    strategy: 'preserveDomain',
-                                },
-                            },
-                            navigator: {
-                                enabled: true,
-                                miniChart: {
+                                navigator: {
                                     enabled: true,
+                                    miniChart: {
+                                        enabled: true,
+                                    },
+                                    minHandle: {
+                                        fill: 'yellow',
+                                    },
+                                    maxHandle: {
+                                        fill: 'cyan',
+                                    },
                                 },
-                                minHandle: {
-                                    fill: 'yellow',
-                                },
-                                maxHandle: {
-                                    fill: 'cyan',
-                                },
-                            },
-                        }
-                    )
-                );
-                await compare();
+                            }
+                        )
+                    );
+                    await compare();
 
-                await chart.updateDelta({ data: getData().slice(0, -10) });
-                await compare();
-            });
-
-            it('should keep minVisibleItems 2 when removing from start', async () => {
-                chart = await createEnterpriseChart(
-                    minichartOptions(
-                        { ratioX: { start: 0, end: 0.25 } },
-                        {
-                            zoom: {
-                                enabled: true,
-                                minVisibleItems: 2,
-                                autoScaling: {
-                                    enabled: false,
-                                },
-                                onDataChange: {
-                                    strategy: 'preserveDomain',
-                                },
-                            },
-                            navigator: {
-                                enabled: true,
-                                miniChart: {
-                                    enabled: true,
-                                },
-                                minHandle: {
-                                    fill: 'yellow',
-                                },
-                                maxHandle: {
-                                    fill: 'cyan',
-                                },
-                            },
-                        }
-                    )
-                );
-                await chart.updateDelta({ data: getData().slice(10) });
-                await compare();
-            });
-
-            it('should keep minVisibleItems 2 when removing from end', async () => {
-                chart = await createEnterpriseChart(
-                    minichartOptions(
-                        { ratioX: { start: 0.75, end: 1 } },
-                        {
-                            zoom: {
-                                enabled: true,
-                                minVisibleItems: 2,
-                                autoScaling: {
-                                    enabled: true,
-                                },
-                                onDataChange: {
-                                    strategy: 'preserveDomain',
-                                },
-                            },
-                            navigator: {
-                                enabled: true,
-                                miniChart: {
-                                    enabled: true,
-                                },
-                                minHandle: {
-                                    fill: 'yellow',
-                                },
-                                maxHandle: {
-                                    fill: 'cyan',
-                                },
-                            },
-                        }
-                    )
-                );
-                await chart.updateDelta({ data: getData().slice(0, -10) });
-                await compare();
-            });
+                    await chart.updateDelta({ data });
+                    await compare();
+                }
+            );
         });
     });
 

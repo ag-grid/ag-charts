@@ -29,10 +29,11 @@ Enable labels with `label.enabled`, then style them with the following options.
 In this example:
 
 - The label text is styled with properties such as `color` and `fontWeight`. Other available options include `fontSize`, `fontStyle` and `fontFamily`.
-- The label itself has a fill and border, configured with properties such as `fill` and `border`. Other available options include `fillOpacity`, `cornerRadius` and `padding`. See [Fills & Borders](./fills-borders/) for more details.
+- The label itself has a fill and border, configured with properties such as `fill` and `border`. Other available options include `fillOpacity`, `cornerRadius` and `padding`. See [Borders & Padding](./fills-borders/) for more details.
 - The `insideStyle` and `outsideStyle` properties override these text and box styles for when the resolved label placement sits inside or outside the series node — used here to swap between a dark-on-light and light-on-dark treatment.
 - Bar-family labels can additionally be rotated with `orientation`. See [Orientation](#orientation) for more details.
 - Providing `placement` as an ordered array lets a label fall back to an alternative position. See [Placement](#placement) for more details.
+- Labels that don't fit or that collide with other elements can also wrap, shrink, truncate or hide. See [Collision Avoidance](#collision-avoidance) for more details.
 
 ## Placement
 
@@ -92,203 +93,21 @@ In this example:
     - This is affected by [Placement](#placement) and other [Collision Avoidance](#collision-avoidance) options.
     - Resize the example to see the fallback orientations in action.
 
-## Item Padding
-
-A label placed inside its item, such as a bar, a heatmap cell, a sector or a marker, is held clear of the item's edges by `itemPadding`. Sunburst series use `padding`, treemap series use `tile.padding` and map-shape series use `padding` in the same way.
-
-```js format="snippet"
-{
-    series: [
-        {
-            type: 'bar',
-            // ...
-            stroke: 'black',
-            strokeWidth: 5,
-            itemPadding: 3,
-        },
-    ],
-}
-```
-
-The padding is measured from the item's edge, and the item's stroke is taken into account:
-
-- A positive padding is the least distance between the label and the edge. The label never sits on the stroke, so where the stroke is deeper than the padding, the label is held flush with the inside of the stroke.
-- A negative padding moves the label into the stroke by that distance, but never past the item's edge.
-
-| Stroke depth | Padding | Label inset from the edge | Result                        |
-| ------------ | ------- | ------------------------- | ----------------------------- |
-| 5px          | 3       | 5px                       | Flush with the stroke.        |
-| 3px          | 5       | 5px                       | 2px clear of the stroke.      |
-| 5px          | -2      | 3px                       | 2px into the stroke.          |
-| 5px          | -8      | 0px                       | Held at the edge of the item. |
-
-The stroke depth is how far the stroke reaches inside the item:
-
-- Bars, heatmap cells, treemap tiles, and sunburst, pie and donut sectors draw their whole stroke inside the item, so the depth is the full `strokeWidth`.
-- Markers, map shapes and pyramid stages draw their stroke centred on the outline, so the depth is half the `strokeWidth`.
-- An item drawn without a stroke has no depth.
-
-When highlighting or selecting an item draws it with a different `strokeWidth`, the labels placed inside the item are fitted again to the stroke being drawn. This applies to bars, histogram bins, waterfall and range-bar items, funnel and pyramid stages, heatmap cells, treemap tiles, sunburst, pie and donut sectors, map shapes, and markers with `'inside'` labels. The labels stay where they were placed, and no other label moves.
-
-Labels placed outside a marker, such as `'top'`, are placed clear of the marker's stroke as well as the marker itself.
-
 ## Collision Avoidance
 
-{% note %}
-Series label collision avoidance is separate from [axis label collision avoidance](./axes-labels/#collision-avoidance), which is configured independently on each axis.
-{% /note %}
+A label that doesn't fit within `maxWidth` and `maxHeight`, or that collides with another element, is:
 
-As well as using [fallback placement](#placement) and [fallback orientation](#orientation) options, labels can also wrap, truncate, shrink to a smaller font size or be hidden when they collide with other elements or don't fit within provided `maxWidth`/`maxHeight` values.
+1. Wrapped onto multiple lines. See [Wrapping](./text-fitting/#wrapping).
+2. Shrunk towards `minimumFontSize`. See [Font Size Reduction](./text-fitting/#font-size-reduction).
+3. Moved to its next fallback [placement](#placement) or [orientation](#orientation).
+4. Truncated with an ellipsis. See [Truncation](./text-fitting/#truncation).
+5. Hidden, if it still does not fit or collides. See [Always Show](./text-fitting/#always-show) to keep it visible.
 
-{% chartExampleRunner title="Label Fitting" name="label-fitting" type="generated" /%}
+See [Text Fitting & Collisions](./text-fitting/) for how these options work together, and [Collide With](./text-fitting/#collide-with) to change which elements labels avoid.
 
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                placement: 'inside-end',
-                maxWidth: 70,
-                maxHeight: 54,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-        },
-    ],
-}
-```
+### Item Padding
 
-In this example:
-
-- `maxWidth` and `maxHeight` specify the maximum label size.
-- Supplying a `minimumFontSize` lets the label shrink in conjunction with wrapping, attempting these methods before truncating or hiding.
-- `wrapping` (`'on-space'`, `'always'`, `'hyphenate'`, `'never'`) controls how overflowing text wraps within the provided size or bar boundary. See [Wrapping](./axes-labels/#wrapping) to control where a label can break.
-- `truncate` truncates whatever still doesn't fit, appending an ellipsis.
-
-**Pie and Donut**
-
-These series configure the same fitting options on `calloutLabel` and `sectorLabel` rather than on `label`.
-
-{% chartExampleRunner title="Pie Chart with Fitted Labels" name="pie-label-fitting" type="generated" /%}
-
-```js format="snippet"
-{
-    series: [
-        {
-            type: 'pie',
-            angleKey: 'terawattHours',
-            calloutLabelKey: 'source',
-            sectorLabelKey: 'share',
-            calloutLabel: {
-                maxWidth: 70,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-            sectorLabel: {
-                maxWidth: 70,
-                wrapping: 'on-space',
-                truncate: true,
-                minimumFontSize: 10,
-            },
-        },
-    ],
-}
-```
-
-In this example:
-
-- `maxWidth` and `maxHeight` cap the label size in pixels. A sector label is capped by its wedge as well.
-- Use the controls and resize the container to see how the labels wrap, truncate or are hidden when they don't fit.
-- `minimumFontSize` lets the label shrink to fit before it is truncated or hidden. Switch it on to see the labels render in full at a smaller size.
-- When a `calloutLabel` doesn't fit around the chart, the pie or donut shrinks to make room for it, rather than fitting the label around a fixed radius.
-
-### Hiding Labels
-
-When any of these strategies are used but fail to find a satisfactory resolution, the label is hidden by default.
-
-Use `collision.alwaysShow: true` to force the label to remain visible, or `collision.alwaysShow: false` to allow labels to be hidden even when no other strategies are enabled.
-
-{% chartExampleRunner title="Label Collision" name="label-threshold" type="generated" /%}
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    alwaysShow: true,
-                },
-            },
-        },
-    ],
-}
-```
-
-### Threshold
-
-Collisions are defined as the edge of one label hitting the edge of another element.
-
-Use a `collision.threshold` value to ensure labels are a minimum pixel distance from obstacles, or a negative value to allow labels to overlap somewhat.
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    threshold: 4,
-                },
-            },
-        },
-    ],
-}
-```
-
-### Collide With
-
-Use `collision.collideWith` to choose which chart elements a label may overlap. Set a key to `true` to let the label overlap that element, or `false` to make the label avoid it.
-
-```js format="snippet"
-{
-    series: [
-        {
-            // ...
-            label: {
-                enabled: true,
-                collision: {
-                    collideWith: {
-                        markers: false,
-                        shapes: true,
-                        labels: false,
-                        seriesArea: false,
-                        axisLabels: true,
-                    },
-                },
-            },
-        },
-    ],
-}
-```
-
-The defaults depend on the series type:
-
-| Key          | Element                                                     | Default                                                                                        |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `markers`    | Series markers.                                             | `false`                                                                                        |
-| `shapes`     | Series shapes such as bars, funnel stages and Sankey nodes. | `false` on bar, histogram, range-bar, waterfall, funnel, pyramid and Sankey; otherwise `true`. |
-| `labels`     | Other labels, including cross line labels.                  | `false`                                                                                        |
-| `seriesArea` | The edges of the series area, including its padding.        | `false`                                                                                        |
-| `axisLabels` | Axis labels.                                                | `false`                                                                                        |
-
-A label avoids an element by moving to its next [fallback placement](#placement). When no placement is clear, the label is hidden only if `collision.alwaysShow` is `false`. On line, area, range-area, bar-family and funnel-family series, a label with a single placement and orientation and no fitting options keeps `alwaysShow: true`, so colliding labels stay where they are. Give it a fallback placement, such as `placement: ['outside-end', 'inside-end']` on a bar series, to separate them.
+Labels placed inside an item, such as a bar or a sector, keep a gap from the item's edge. See [Item Padding](./text-fitting/#item-padding) to change it.
 
 ## API Reference
 
@@ -296,18 +115,6 @@ A label avoids an element by moving to its next [fallback placement](#placement)
 
 {% tabItem id="AgChartLabelOptions" label="Label Options" %}
 {% apiReference id="AgChartLabelOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgChartLabelCollisionFitOptions" label="Collision Avoidance" %}
-{% apiReference id="AgChartLabelCollisionFitOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgSeriesLabelCollideWithOptions" label="Collide With" %}
-{% apiReference id="AgSeriesLabelCollideWithOptions" /%}
-{% /tabItem %}
-
-{% tabItem id="AgChartLabelAutoFontSizeOptions" label="Font Reduction" %}
-{% apiReference id="AgChartLabelAutoFontSizeOptions" /%}
 {% /tabItem %}
 
 {% tabItem id="AgSeriesLabelPlacementStyleOptions" label="Placement Styles" %}

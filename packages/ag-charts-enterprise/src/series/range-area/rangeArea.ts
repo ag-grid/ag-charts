@@ -41,23 +41,36 @@ import {
     type SeriesLabelDefaults,
     type SizedPoint,
     type Writeable,
-    applyStyledMarker,
     cachedTextMeasurer,
     drawnStrokeWidth,
     extent,
     findMinMax,
     isContinuous,
+    labelMarkers,
     markerRebuildNeeded,
     measurePlacedLabel,
     mergeDefaults,
     placedLabelFit,
     resolveLabelFit,
     resolveSeriesLabelDefaults,
+    stampRestingMarker,
     toArray,
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
-import type { BoxBounds, NormalisedLineDash, Path, Segment, SegmentedPath, Selection, Text } from 'ag-charts-core';
+import type {
+    BoxBounds,
+    LabelMarkerStyle,
+    LabelMarkers,
+    NormalisedLineDash,
+    Path,
+    PlainObject,
+    RestingItemStyles,
+    Segment,
+    SegmentedPath,
+    Selection,
+    Text,
+} from 'ag-charts-core';
 import type { AgMarkerShape, AgNumericValue, CssColor } from 'ag-charts-types';
 
 import {
@@ -92,6 +105,7 @@ const {
     updateLabelNode,
     createCandidateStyleResolver,
     expandPlacementLabelBoxExtent,
+    placementLabelHasBox,
     placedLabelTextOffset,
     pickPlacementStyle,
     fixNumericExtent,
@@ -289,6 +303,16 @@ type RangeAreaStylerApply = _ModuleSupport.MarkerStyleApply<
 
 const RANGE_AREA_VALUE_KEYS = ['yLowKey', 'yHighKey'] as const;
 
+function labelMarkerStyle(marker: {
+    readonly enabled: boolean;
+    readonly shape: AgMarkerShape;
+    readonly stroke?: unknown;
+    readonly strokeWidth?: number;
+}): LabelMarkerStyle | undefined {
+    if (!marker.enabled) return;
+    return { shape: marker.shape, strokeWidth: drawnStrokeWidth(marker.stroke, marker.strokeWidth) };
+}
+
 function isRangeAreaMarkerDatum(nodeDatum: _ModuleSupport.SeriesNodeDatum): nodeDatum is RangeAreaMarkerDatum {
     return 'yLowValue' in nodeDatum && 'yHighValue' in nodeDatum;
 }
@@ -340,6 +364,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
     private readonly aggregationManager = new AggregationManager<RangeAreaSeriesDataAggregationFilter>();
     private nodeDatumContext?: RangeAreaSeriesNodeDatumContext;
+    private markerDrawMode: _ModuleSupport.MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
+    private markersEnabled = { low: false, high: false };
     private hideWithSize0 = false;
     private markerNodesPickable = true;
 
@@ -528,6 +554,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             labelFit: resolveLabelFit(label, !label.collision.alwaysShow),
             labelStyled: label.itemStyler != null,
             labelPadding: expandPlacementLabelBoxExtent(label),
+            labelBoxed: placementLabelHasBox(label),
             labelTextMeasurer: cachedTextMeasurer(label),
             labelPlacements: {
                 low: coarsePlacements.map((coarse) => enginePlacement(coarse, 'low')),
@@ -907,8 +934,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                low: this.getLowOrHighMarkerStyles('low'),
-                high: this.getLowOrHighMarkerStyles('high'),
+                low: getMarkerStyles(this, this.markerViews.low),
+                high: getMarkerStyles(this, this.markerViews.high),
             },
             segments: undefined,
             intersectionSegments: undefined,
@@ -971,14 +998,6 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         result.intersectionSegments = intersectionSegments;
 
         return result;
-    }
-
-    private getLowOrHighMarkerStyles(lowOrHigh: 'low' | 'high') {
-        const { fill, fillOpacity, item } = this.options;
-        const line = item[lowOrHigh];
-        const { stroke, strokeWidth, strokeOpacity } = line;
-        const inheritedStyles = { fill, fillOpacity, stroke, strokeWidth, strokeOpacity };
-        return getMarkerStyles(this, line, line.marker, inheritedStyles);
     }
 
     private createLabelData(
@@ -1200,11 +1219,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         resetMarkerSelectionsDirect([data.datumSelection]);
     }
 
-    protected override updateDatumSelection(opts: {
-        nodeData: RangeAreaMarkerDatum[];
-        datumSelection: Selection<RangeAreaMarkerDatum, _ModuleSupport.Marker<RangeAreaMarkerDatum>>;
-    }) {
-        const { nodeData, datumSelection } = opts;
+    protected override updateMarkerDrawMode() {
         const { processedData, axes, options } = this;
 
         type LowHighRules = { [K in 'low' | 'high']: { marker: { enabled: boolean } } };
@@ -1220,10 +1235,20 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             undefined,
             this.chart?.isMiniChart
         );
+        this.markerDrawMode = markerDrawMode;
+        this.markersEnabled = { low: low.marker.enabled, high: high.marker.enabled };
         this.hideWithSize0 = markerDrawMode.hideWithSize0;
         // A disabled side's datums are filtered out of `resolvedNodeData`, so both must be drawn.
         this.markerNodesPickable =
             markerDrawMode.needsNodeData && !markerDrawMode.hideWithSize0 && low.marker.enabled && high.marker.enabled;
+    }
+
+    protected override updateDatumSelection(opts: {
+        nodeData: RangeAreaMarkerDatum[];
+        datumSelection: Selection<RangeAreaMarkerDatum, _ModuleSupport.Marker<RangeAreaMarkerDatum>>;
+    }) {
+        const { nodeData, datumSelection } = opts;
+        const { markerDrawMode, markersEnabled } = this;
 
         if (this.markerDirty) {
             datumSelection.clear();
@@ -1232,14 +1257,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
 
         let resolvedNodeData: typeof nodeData;
         if (markerDrawMode.needsNodeData) {
-            if (markerDrawMode.hideWithSize0 || (low.marker.enabled && high.marker.enabled)) {
+            if (markerDrawMode.hideWithSize0 || (markersEnabled.low && markersEnabled.high)) {
                 // All marker enables
                 resolvedNodeData = nodeData;
             } else {
                 // Markers only on 1 line (filter out the nodeDatums that we need).
                 resolvedNodeData = [];
                 for (const datum of nodeData) {
-                    if (rules[datum.itemType].marker.enabled) {
+                    if (markersEnabled[datum.itemType]) {
                         resolvedNodeData.push(datum);
                     }
                 }
@@ -1268,24 +1293,11 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         selectionState,
         datum
     ) => {
-        const stylerStyle = series.getStyle(highlightState);
-        const { fill, fillOpacity, item } = stylerStyle;
-        const { stroke, strokeWidth, strokeOpacity } = item[datum.itemType];
-        const marker = series.itemMarkers[datum.itemType];
-        return series.getMarkerStyle(
-            marker,
-            datum,
-            undefined,
-            {
-                isHighlight: ctx.isHighlight,
-                highlightState,
-                selectionState,
-                resolveMarkerSubPath: ['item', datum.itemType, 'marker'],
-                hideWithSize0: ctx.hideWithSize0,
-            },
-            stylerStyle.item[datum.itemType].marker,
-            { fill, fillOpacity, stroke, strokeWidth, strokeOpacity }
-        );
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        return series.markerViews[datum.itemType].get(highlightState, selectionState, candidateState);
     };
 
     private static readonly computeStylerStyle: RangeAreaStylerCompute = (series, _ctx, highlightState) => {
@@ -1297,28 +1309,53 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         ctx,
         datum,
         highlightState,
-        selectionState,
-        stylerStyle
+        selectionState
     ) => {
-        const { fill, fillOpacity, item } = stylerStyle;
-        const { stroke, strokeWidth, strokeOpacity } = item[datum.itemType];
-        const marker = series.itemMarkers[datum.itemType];
-        const params = series.makeItemStylerParams(datum.itemType);
-        datum.style = series.getMarkerStyle(
-            marker,
-            datum,
-            params,
-            {
-                isHighlight: ctx.isHighlight,
-                highlightState,
-                selectionState,
-                resolveMarkerSubPath: ['item', datum.itemType, 'marker'],
-                hideWithSize0: ctx.hideWithSize0,
-            },
-            stylerStyle.item[datum.itemType].marker,
-            { fill, fillOpacity, stroke, strokeWidth, strokeOpacity }
-        );
+        const { itemType } = datum;
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        const markerView = series.markerViews[itemType];
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
+        const marker = series.itemMarkers[itemType];
+        const result = series.cachedCallWithContext(marker.itemStyler!, {
+            seriesId: series.id,
+            ...layered,
+            fill: series.filterItemStylerFillParams(layered.fill),
+            ...series.makeItemStylerParams(itemType),
+            shadow: series.getStylerShadow(marker.shadow, highlightState),
+            glow: series.getStylerGlow(marker.glow, highlightState),
+            highlightState: toHighlightString(highlightState),
+            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
+            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
+            datum: datum.datum,
+        });
+        const item = markerView.itemResult(result);
+        return markerView.layerItem(item, layered, states);
     };
+
+    // No itemStyler: style is a pure function of (highlightState, selectionState, itemType).
+    private static readonly noStylerPass = {
+        keyExtra: RangeAreaSeries.keyByItemType,
+        compute: RangeAreaSeries.computeNoStylerMarkerStyle,
+        apply: _ModuleSupport.Series.cachedStyle,
+    };
+
+    // No itemType in the cache key: getStyle() is item-type-agnostic; sub-styles are extracted per datum.
+    private static readonly stylerPass = {
+        hoveredItemShadow: true,
+        compute: RangeAreaSeries.computeStylerStyle,
+        apply: RangeAreaSeries.applyStylerDatum,
+    };
+
+    declare protected readonly restingStyles: RestingItemStyles<RangeAreaMarkerDatum, AgSeriesMarkerStyle>;
+
+    /** The high and low markers of a datum are styled apart. */
+    protected override restingStyleKey({ datumIndex, itemType }: RangeAreaMarkerDatum): number {
+        return datumIndex * 2 + (itemType === 'low' ? 1 : 0);
+    }
 
     protected override updateDatumStyles({
         datumSelection,
@@ -1327,35 +1364,20 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         datumSelection: Selection<RangeAreaMarkerDatum, _ModuleSupport.Marker<RangeAreaMarkerDatum>>;
         isHighlight: boolean;
     }) {
-        const { hideWithSize0 } = this;
-        const ctx: RangeAreaPassCtx = { hideWithSize0, isHighlight };
-
+        const ctx: RangeAreaPassCtx = { hideWithSize0: this.hideWithSize0, isHighlight };
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
         if (this.options.marker.itemStyler == null) {
-            // No itemStyler: style is a pure function of (highlightState, selectionState, itemType).
-            this.runMarkerStylePass<RangeAreaPassCtx, RangeAreaMarkerDatum, AgSeriesMarkerStyle, RangeAreaSeries>(
-                datumSelection,
-                isHighlight,
-                ctx,
-                {
-                    keyExtra: RangeAreaSeries.keyByItemType,
-                    compute: RangeAreaSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
-                }
-            );
-            return;
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.noStylerPass, atRest);
+        } else {
+            this.runMarkerStylePass(datumSelection, isHighlight, ctx, RangeAreaSeries.stylerPass, atRest);
         }
+    }
 
-        // No itemType in the cache key: getStyle() is item-type-agnostic; sub-styles are extracted per datum.
-        this.runMarkerStylePass<RangeAreaPassCtx, RangeAreaMarkerDatum, StylerResult, RangeAreaSeries>(
-            datumSelection,
-            isHighlight,
-            ctx,
-            {
-                hoveredItemShadow: true,
-                compute: RangeAreaSeries.computeStylerStyle,
-                apply: RangeAreaSeries.applyStylerDatum,
-            }
-        );
+    protected override itemStyleResolver() {
+        const ctx: RangeAreaPassCtx = { hideWithSize0: this.hideWithSize0, isHighlight: false };
+        return this.options.marker.itemStyler == null
+            ? this.markerPassResolver(ctx, RangeAreaSeries.noStylerPass)
+            : this.markerPassResolver(ctx, RangeAreaSeries.stylerPass);
     }
 
     protected override getSeriesGlows() {
@@ -1480,26 +1502,48 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         return this.contextNodeData?.labelData ?? [];
     }
 
-    protected override stampLabelMarkers(): boolean {
-        if (!this.isLabelEnabled()) return false;
+    protected override hasLabelMarkers(): boolean {
+        const { high, low } = this.options.item;
+        return high.marker.enabled || low.marker.enabled;
+    }
+
+    getLabelMarkers(): LabelMarkers<RangeAreaMarkerDatum> | undefined {
+        const datums = this.contextNodeData?.nodeData;
+        if (this.isLabelEnabled() || datums == null) return;
+        const { high, low } = this.options.item;
+        const highStyle = labelMarkerStyle(high.marker);
+        const lowStyle = labelMarkerStyle(low.marker);
+        const { restingStyles } = this;
+        return labelMarkers(
+            datums,
+            (datum) => (datum.itemType === 'high' ? highStyle : lowStyle),
+            restingStyles.enabled ? (datum) => restingStyles.of(datum) : undefined,
+            this.options.marker.itemStyler != null
+        );
+    }
+
+    protected override stampLabelMarkers(): void {
+        const { restingStyles } = this;
+        if (!this.isLabelEnabled() || !restingStyles.enabled) return;
         const { item } = this.options;
         const itemStyled = this.options.marker.itemStyler != null;
-        let changed = false;
         for (const datum of this.contextNodeData?.labelData ?? []) {
             const { marker } = item[datum.itemType];
             if (!marker.enabled) continue;
-            const { style } = datum.markerDatum;
+            const style = restingStyles.of(datum.markerDatum);
             // Labels keep the configured marker while it is hidden until selected.
-            const drawn = style === HIDDEN_MARKER_STYLE ? undefined : style;
-            changed = applyStyledMarker(datum, drawn, marker.shape, itemStyled) || changed;
+            stampRestingMarker(datum, style === HIDDEN_MARKER_STYLE ? undefined : style, marker.shape, itemStyled);
         }
-        return changed;
     }
 
     override getLabelDefaults(): SeriesLabelDefaults {
         const { label } = this.options;
         // Placements are supplied per datum, so a series-level list would never be consulted.
-        return resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
+        const defaults = resolveSeriesLabelDefaults(label.collision, undefined, label.spacing);
+        // A styler resolves the box per candidate, so it may draw unboxed lines the engine needs a layout for.
+        return label.itemStyler == null && placementLabelHasBox(label)
+            ? defaults
+            : { ...defaults, lineLayout: { font: label, align: 'center' } };
     }
 
     override updatePlacedLabelData(labelData: PlacedLabel<RangeAreaLabelDatum>[]) {
@@ -1574,20 +1618,10 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
     private getStylerCouple(
         highlightState: _ModuleSupport.HighlightState | undefined
     ): [StylerResult, StylerMarkerOptionsResult] {
-        const { fill, fillOpacity, item, styler } = this.options;
-
-        const selectionState: _ModuleSupport.SelectionState | undefined = this.getDataSelectionState(undefined);
-        const candidateState: _ModuleSupport.SelectionState | undefined = this.getDataCandidacyState(undefined);
-        let stylerResult: NormalisedRangeAreaSeriesStyle & ResolvedStyleMixin = {};
-        if (styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                (this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) as NormalisedRangeAreaSeriesStyle & ResolvedStyleMixin) ?? {};
-        }
+        const { fill, fillOpacity, item } = this.options;
+        // Each marker view resolves the series styler result once per state; either holds the whole result.
+        const stylerResult: NormalisedRangeAreaSeriesStyle & ResolvedStyleMixin =
+            this.stylerSources('low', highlightState)?.result ?? {};
 
         const markerOpts: StylerMarkerOptionsResult = {
             item: { low: { marker: { enabled: false } }, high: { marker: { enabled: false } } },
@@ -1634,6 +1668,44 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             },
         };
         return [style, markerOpts];
+    }
+
+    private stylerSources(
+        itemType: AgRangeAreaSeriesItemType,
+        highlightState: _ModuleSupport.HighlightState | undefined
+    ) {
+        return this.markerViews[itemType].styler(
+            highlightState ?? HighlightState.None,
+            this.getDataSelectionState(undefined),
+            this.getDataCandidacyState(undefined)
+        );
+    }
+
+    /** The style of the `itemType` markers in a state, before state styles. */
+    private itemMarkerStyle(
+        itemType: AgRangeAreaSeriesItemType,
+        highlightState: _ModuleSupport.HighlightState | undefined,
+        dependents: PlainObject | undefined
+    ): Required<NormalisedSeriesMarkerStyle> {
+        const sources = this.stylerSources(itemType, highlightState);
+        return this.ownMarkerStyle(sources, dependents, this.options.item[itemType].marker);
+    }
+
+    private readonly markerViews = {
+        low: this.createMarkerView('low'),
+        high: this.createMarkerView('high'),
+    };
+
+    private createMarkerView(itemType: AgRangeAreaSeriesItemType) {
+        const series = this;
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
+            stylerPath: ['item', itemType, 'marker'],
+            baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
+                series.itemMarkerStyle(itemType, highlightState, dependents),
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+        });
     }
 
     private makeStylerParams(
@@ -1717,15 +1789,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         const allowNullKeys = this.options.allowNullKeys ?? false;
         if (xValue === undefined && !allowNullKeys) return; // eslint-disable-line sonarjs/different-types-comparison
 
-        const stylerStyle = this.getStyle(undefined);
-        const params = this.makeItemStylerParams(itemType);
-        const format = this.getMarkerStyle(
+        const format = this.markerItemStyle(
+            this.markerViews[itemType],
             this.itemMarkers[itemType],
-            { datumIndex, datum },
-            params,
-            { isHighlight: false, resolveMarkerSubPath: ['item', itemType, 'marker'] },
-            stylerStyle.item[itemType].marker
-        ) as RequireOptional<AgSeriesMarkerStyle>;
+            datumIndex,
+            datum,
+            false,
+            this.makeItemStylerParams(itemType)
+        );
 
         const value = `${this.getAxisValueText(yAxis, 'tooltip', yLowValue, datum, yLowKey, legendItemName)} - ${this.getAxisValueText(yAxis, 'tooltip', yHighValue, datum, yHighKey, legendItemName)}`;
         return this.formatTooltipWithContext(
@@ -1946,16 +2017,15 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
     }
 
     public getFormattedMarkerStyle(datum: RangeAreaMarkerDatum) {
-        const stylerStyle = this.getStyle(undefined);
-        const params = this.makeItemStylerParams(datum.itemType);
-
-        return this.getMarkerStyle(
-            this.itemMarkers[datum.itemType],
-            datum,
-            params,
-            { isHighlight: true, resolveMarkerSubPath: ['item', datum.itemType, 'marker'] },
-            undefined,
-            stylerStyle
+        const { itemType } = datum;
+        return this.markerItemStyle(
+            this.markerViews[itemType],
+            this.itemMarkers[itemType],
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.makeItemStylerParams(itemType),
+            { size: datum.point.size }
         );
     }
 

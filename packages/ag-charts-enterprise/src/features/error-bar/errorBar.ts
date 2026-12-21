@@ -475,7 +475,6 @@ export class ErrorBars extends AbstractModuleInstance implements SeriesPluginMod
     }
 
     private getHighlightStyle(): AgErrorBarThemeableOptions {
-        // FIXME - at some point we should allow customising this
         return this.makeStyle(this.getWhiskerStyle());
     }
 

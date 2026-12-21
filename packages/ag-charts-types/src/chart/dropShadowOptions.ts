@@ -15,11 +15,23 @@ export interface AgDropShadowOptions {
      * Default: `1` if `fill` is set, otherwise the opacity of the theme's default shadow (`0.5` in the light theme, `1` in the dark theme)
      */
     fillOpacity?: Opacity;
-    /** The horizontal offset in pixels for the shadow. */
+    /**
+     * The horizontal offset in pixels for the shadow.
+     *
+     * Default: `3`. `0` for range-area
+     */
     xOffset?: PixelSize;
-    /** The vertical offset in pixels for the shadow. */
+    /**
+     * The vertical offset in pixels for the shadow.
+     *
+     * Default: `3`. `0` for range-area
+     */
     yOffset?: PixelSize;
-    /** The radius of the shadow's blur, given in pixels. */
+    /**
+     * The radius of the shadow's blur, given in pixels.
+     *
+     * Default: `5`
+     */
     blur?: PixelSize;
     /**
      * How far, in pixels, the shadow grows beyond the shape that casts it, before the blur is applied.

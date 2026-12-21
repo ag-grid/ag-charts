@@ -10,8 +10,9 @@ import {
     setupMockCanvas,
     spyOnAnimationFrames,
     waitForChartStability,
+    waitForChartStabilityUntil,
 } from 'ag-charts-community-test';
-import { type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import { BBox, type BoxBounds, type ButtonWidget, ChartAxisDirection, Transformable } from 'ag-charts-core';
 import { setupMockConsole } from 'ag-charts-test';
 import type { AgChartInstance } from 'ag-charts-types';
 
@@ -25,12 +26,12 @@ const DATA = [
     { x: 100, y: 2, y2: 6 },
 ];
 
-function getWidgets(chart: AgChartInstance) {
-    return deproxy(chart).ctx.widgets;
+function getCanvasProxyWidget(chart: AgChartInstance) {
+    return deproxy(chart).ctx.widgets.chartWidget;
 }
 
 function getTickButtons(chart: AgChartInstance, axisId: string) {
-    const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
+    const axisWidget = getCanvasProxyWidget(chart).acquireAxisWidget(axisId as any);
     return [...axisWidget.acquireInteractions().tickButtons.iterateChildren()];
 }
 
@@ -66,9 +67,25 @@ function monthsOptions(xAxis: object, months = MONTH_LABELS): AgCartesianChartOp
     };
 }
 
+// The list a screen reader announces when keyboard focus enters the tick labels.
+function getTickListOf(tickLabel: string) {
+    const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === tickLabel);
+    expect(button).toBeDefined();
+    const list = button!.closest('[role="list"]');
+    expect(list).not.toBeNull();
+    return list!;
+}
+
 // Proxy buttons are positioned, and so rotated, through the container that wraps them.
 function getPositionedStyle(button: ButtonWidget) {
     return button.getElement().parentElement!.style;
+}
+
+// Buttons are positioned inside their list, which is positioned inside the axis element.
+function getAxisRelativeBounds(button: ButtonWidget): BoxBounds {
+    const list = button.getElement().closest<HTMLElement>('[role="list"]')!;
+    const { x, y, width, height } = button.getBounds();
+    return { x: x + Number.parseFloat(list.style.left), y: y + Number.parseFloat(list.style.top), width, height };
 }
 
 type Corners = { x: number; y: number }[];
@@ -84,7 +101,7 @@ function boxCorners({ x, y, width, height }: BoxBounds): Corners {
 
 // Where the button's CSS `rotate()` about its `transform-origin` puts each corner of its box, in canvas space.
 function buttonCanvasCorners(axisBounds: BoxBounds, button: ButtonWidget): Corners {
-    const { x, y, width, height } = button.getBounds();
+    const { x, y, width, height } = getAxisRelativeBounds(button);
     const { transform, transformOrigin } = getPositionedStyle(button);
     const angle = Number(/^rotate\((.+)rad\)$/.exec(transform)?.[1] ?? 0);
     const [originX, originY] = transformOrigin === '' ? [0, 0] : transformOrigin.split(' ').map(Number.parseFloat);
@@ -112,6 +129,14 @@ function isSlanted(node: AxisLabelNode) {
 
 function expectCornersCloseTo(actual: Corners, expected: Corners) {
     expect(actual).toEqual(expected.map(({ x, y }) => ({ x: expect.closeTo(x, 3), y: expect.closeTo(y, 3) })));
+}
+
+// The names of the buttons in lists (the tick buttons and the legend items), sorted because re-adding an axis may
+// reorder them.
+function getListedButtonTexts() {
+    return Array.from(document.querySelectorAll('[role="list"] button'))
+        .map((button) => button.textContent ?? '')
+        .sort((a, b) => a.localeCompare(b));
 }
 
 function countText(text: string) {
@@ -188,22 +213,50 @@ describe('AxisInteraction keyboard navigation', () => {
             },
         });
 
-        const xTitle = getWidgets(chart)
+        const xTitle = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .acquireTitle()
             .getBounds();
         for (const button of getTickButtons(chart, 'x')) {
-            const { y, height } = button.getBounds();
+            const { y, height } = getAxisRelativeBounds(button);
             expect(y + height).toBeLessThanOrEqual(xTitle.y + EPSILON);
         }
 
-        const yTitle = getWidgets(chart)
+        const yTitle = getCanvasProxyWidget(chart)
             .acquireAxisWidget('y' as any)
             .acquireTitle()
             .getBounds();
         for (const button of getTickButtons(chart, 'y')) {
-            expect(button.getBounds().x).toBeGreaterThanOrEqual(yTitle.x + yTitle.width - EPSILON);
+            expect(getAxisRelativeBounds(button).x).toBeGreaterThanOrEqual(yTitle.x + yTitle.width - EPSILON);
         }
+    });
+
+    test.each([
+        { name: 'horizontal', label: { rotation: 0, collision: { alwaysShow: true } } },
+        { name: 'rotation: 30', label: { rotation: 30 } },
+    ])('sizes each tick list to the union of its $name tick buttons', async ({ label }) => {
+        await createChart(monthsOptions({ label, listeners: undefined }));
+
+        const buttons = getTickButtons(chart, 'x');
+        expect(buttons.length).toBeGreaterThan(1);
+        const axisBounds = getCanvasProxyWidget(chart)
+            .acquireAxisWidget('x' as any)
+            .getBounds();
+        const list = buttons[0].getElement().closest<HTMLElement>('[role="list"]')!;
+        const listBounds = {
+            x: axisBounds.x + Number.parseFloat(list.style.left),
+            y: axisBounds.y + Number.parseFloat(list.style.top),
+            width: Number.parseFloat(list.style.width),
+            height: Number.parseFloat(list.style.height),
+        };
+        const corners = buttons.flatMap((button) => buttonCanvasCorners(axisBounds, button));
+        const { x, y, width, height } = BBox.merge(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
+        expect(listBounds).toEqual({
+            x: expect.closeTo(x, 6),
+            y: expect.closeTo(y, 6),
+            width: expect.closeTo(width, 6),
+            height: expect.closeTo(height, 6),
+        });
     });
 
     test.each([false, true])('ArrowRight/ArrowLeft follow the visual tick order (enableRtl: %s)', async (enableRtl) => {
@@ -250,7 +303,7 @@ describe('AxisInteraction keyboard navigation', () => {
         expect(buttons).toHaveLength(MONTH_LABELS.length);
         expect(nodes).toHaveLength(MONTH_LABELS.length);
 
-        const axisBounds = getWidgets(chart)
+        const axisBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .getBounds();
         for (const button of buttons) {
@@ -351,7 +404,126 @@ describe('AxisInteraction keyboard navigation', () => {
         await waitForChartStability(chart);
         expect(countText('Y2TITLE')).toBe(1);
     });
+
+    test('removing and re-adding an axis restores the tick buttons of every axis', async () => {
+        const withY2: AgCartesianChartOptions = {
+            data: DATA,
+            // Any click listener keeps the tick buttons.
+            listeners: { axisClick: () => {} },
+            series: [
+                { type: 'line', xKey: 'x', yKey: 'y' },
+                { type: 'line', xKey: 'x', yKey: 'y2', yKeyAxis: 'y2' },
+            ],
+            axes: {
+                x: { type: 'number', position: 'bottom' },
+                y: { type: 'number', position: 'left' },
+                y2: { type: 'number', position: 'right' },
+            },
+        };
+        const withoutY2: AgCartesianChartOptions = {
+            data: DATA,
+            listeners: { axisClick: () => {} },
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            axes: { x: { type: 'number', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+        };
+
+        await createChart(withY2);
+        await waitForChartStabilityUntil(
+            chart,
+            () => ['1.8', '5.8'].every((label) => getListedButtonTexts().includes(label)),
+            'the tick buttons of the y and y2 axes'
+        );
+        const before = getListedButtonTexts();
+        await chart.update(prepareEnterpriseTestOptions(withoutY2));
+        await waitForChartStability(chart);
+        await chart.update(prepareEnterpriseTestOptions(withY2));
+        // Tick buttons are rewritten once a burst of updates has settled, after the chart itself is stable.
+        await waitForChartStabilityUntil(
+            chart,
+            () => getListedButtonTexts().length >= before.length,
+            'the tick buttons of the re-added axis'
+        );
+
+        expect(getListedButtonTexts()).toEqual(before);
+    });
+
+    describe('tick-label list name', () => {
+        function getAriaLabel() {
+            return getTickListOf(MONTH_LABELS[0]).getAttribute('aria-label');
+        }
+        async function createChartWithXAxis(x: object) {
+            await createChart(monthsOptions(x));
+        }
+
+        test('prefers the ariaLabel over the title', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Months');
+        });
+        test('falls back to the title', async () => {
+            await createChartWithXAxis({ title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Title');
+        });
+        test('falls back to the title for an empty ariaLabel', async () => {
+            await createChartWithXAxis({ ariaLabel: '', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Title');
+        });
+        test('uses the formatted title', async () => {
+            await createChartWithXAxis({ title: { text: 'Title', formatter: () => 'Formatted' } });
+            expect(getAriaLabel()).toBe('Formatted');
+        });
+        test('is unset without an ariaLabel or title', async () => {
+            await createChartWithXAxis({});
+            expect(getAriaLabel()).toBe('x');
+        });
+        test('is unset when the title is disabled', async () => {
+            await createChartWithXAxis({ title: { enabled: false, text: 'Title' } });
+            expect(getAriaLabel()).toBe('x');
+        });
+        test('uses the ariaLabel when the axis has no click listener', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', listeners: { doubleClick: () => {} } });
+            expect(getAriaLabel()).toBe('Months');
+        });
+        test('uses the ariaLabel when only the chart has an axisClick listener', async () => {
+            await createChart({
+                ...monthsOptions({ ariaLabel: 'Months', listeners: undefined }),
+                listeners: { axisClick: () => {} },
+            });
+            expect(getAriaLabel()).toBe('Months');
+        });
+        test('follows a change of ariaLabel', async () => {
+            await createChartWithXAxis({ ariaLabel: 'Months', title: { text: 'Title' } });
+            expect(getAriaLabel()).toBe('Months');
+
+            await chart.update(prepareEnterpriseTestOptions(monthsOptions({ title: { text: 'Title' } })));
+            await waitForChartStability(chart);
+            // Updates in quick succession defer the tick-list refresh until the burst ends.
+            await vi.waitFor(() => expect(getAriaLabel()).toBe('Title'));
+        });
+    });
 });
+
+// The proxies are only correct if they match what a fresh read of the settled chart reports.
+function expectProxiesMatchSettledLayout(chart: AgChartInstance, axisId: string) {
+    const axisCtx = deproxy(chart).ctx.axisManager.getAxisIdContext(axisId as any)!;
+    const axisWidget = getCanvasProxyWidget(chart).acquireAxisWidget(axisId as any);
+    expectBoxCloseTo(axisWidget.getBounds(), axisCtx.getCanvasBounds()!);
+
+    const expectedTicks = axisCtx.getA11YTickData();
+    const buttons = getTickButtons(chart, axisId);
+    expect(buttons).toHaveLength(expectedTicks.length);
+    for (const [i, button] of buttons.entries()) {
+        expectBoxCloseTo(getAxisRelativeBounds(button), expectedTicks[i].focusBounds);
+        const { angle } = expectedTicks[i].focusRotation ?? {};
+        expect(getPositionedStyle(button).transform).toBe(angle == null ? '' : `rotate(${angle}rad)`);
+    }
+}
+
+function expectBoxCloseTo(actual: BoxBounds, expected: BoxBounds) {
+    const keys = ['x', 'y', 'width', 'height'] as const;
+    expect(Object.fromEntries(keys.map((k) => [k, actual[k]]))).toEqual(
+        Object.fromEntries(keys.map((k) => [k, expect.closeTo(expected[k], 6)]))
+    );
+}
 
 describe('AxisInteraction keyboard navigation after an animated layout change', () => {
     setupMockCanvas();
@@ -362,29 +534,6 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
     afterEach(() => {
         chart?.destroy();
     });
-
-    // The proxies are only correct if they match what a fresh read of the settled chart reports.
-    function expectProxiesMatchSettledLayout(axisId: string) {
-        const axisCtx = deproxy(chart).ctx.axisManager.getAxisIdContext(axisId as any)!;
-        const axisWidget = getWidgets(chart).acquireAxisWidget(axisId as any);
-        expectBoxCloseTo(axisWidget.getBounds(), axisCtx.getCanvasBounds()!);
-
-        const expectedTicks = axisCtx.getA11YTickData();
-        const buttons = getTickButtons(chart, axisId);
-        expect(buttons).toHaveLength(expectedTicks.length);
-        for (const [i, button] of buttons.entries()) {
-            expectBoxCloseTo(button.getBounds(), expectedTicks[i].focusBounds);
-            const { angle } = expectedTicks[i].focusRotation ?? {};
-            expect(getPositionedStyle(button).transform).toBe(angle == null ? '' : `rotate(${angle}rad)`);
-        }
-    }
-
-    function expectBoxCloseTo(actual: BoxBounds, expected: BoxBounds) {
-        const keys = ['x', 'y', 'width', 'height'] as const;
-        expect(Object.fromEntries(keys.map((k) => [k, actual[k]]))).toEqual(
-            Object.fromEntries(keys.map((k) => [k, expect.closeTo(expected[k], 6)]))
-        );
-    }
 
     async function createAndUpdate(before: AgCartesianChartOptions, after: AgCartesianChartOptions) {
         chart = await createEnterpriseChart(prepareEnterpriseTestOptions({ animation: { enabled: true }, ...before }));
@@ -405,16 +554,16 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         await createAndUpdate(options(false), options(true));
 
         const seriesRect = deproxy(chart).seriesRect!;
-        const xBounds = getWidgets(chart)
+        const xBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('x' as any)
             .getBounds();
-        const yBounds = getWidgets(chart)
+        const yBounds = getCanvasProxyWidget(chart)
             .acquireAxisWidget('y' as any)
             .getBounds();
         expect(xBounds.y + xBounds.height).toBeLessThanOrEqual(seriesRect.y + EPSILON);
         expect(yBounds.x).toBeGreaterThanOrEqual(seriesRect.x + seriesRect.width - EPSILON);
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
     });
 
     test('follows the tick labels when the axis narrows', async () => {
@@ -428,8 +577,8 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         });
         await createAndUpdate(options(100_000), options(90));
 
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
     });
 
     test('follows the tick labels when their rotation changes', async () => {
@@ -449,8 +598,49 @@ describe('AxisInteraction keyboard navigation after an animated layout change', 
         });
         await createAndUpdate(options(false), options(true));
 
-        expectProxiesMatchSettledLayout('x');
-        expectProxiesMatchSettledLayout('y');
+        expectProxiesMatchSettledLayout(chart, 'x');
+        expectProxiesMatchSettledLayout(chart, 'y');
+    });
+});
+
+describe('AxisInteraction keyboard navigation after a deferred refresh', () => {
+    setupMockCanvas();
+    setupMockConsole();
+    const frames = spyOnAnimationFrames();
+    let chart: AgChartInstance;
+
+    afterEach(() => {
+        chart?.destroy();
+    });
+
+    // Zoom requests a second refresh on each layout, so the tick buttons are rewritten later than the axis bounds.
+    it('follows the axes when the title is removed', async () => {
+        const options = (title: boolean): AgCartesianChartOptions =>
+            prepareEnterpriseTestOptions({
+                animation: { enabled: true },
+                title: { enabled: title, text: 'Title' },
+                subtitle: { enabled: title, text: 'Subtitle' },
+                data: DATA,
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', listeners: { click: () => {} } },
+                    y: { type: 'number', position: 'left', listeners: { click: () => {} } },
+                },
+                zoom: { enabled: true },
+            });
+        chart = await createEnterpriseChart(options(true));
+        await frames.runToEnd(chart);
+        const yAxisWidget = getCanvasProxyWidget(chart).acquireAxisWidget('y' as any);
+        const yBefore = yAxisWidget.getBounds().y;
+
+        await chart.update(options(false));
+        await waitForChartStability(chart);
+
+        await vi.waitFor(() => {
+            expectProxiesMatchSettledLayout(chart, 'x');
+            expectProxiesMatchSettledLayout(chart, 'y');
+        });
+        expect(yAxisWidget.getBounds().y).toBeLessThan(yBefore);
     });
 });
 

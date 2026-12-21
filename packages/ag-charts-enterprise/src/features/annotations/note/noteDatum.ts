@@ -2,14 +2,26 @@ import { type FillFields, type StrokeFields, defineAnnotationDatum } from '../an
 import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annotationTypes';
 import { type TextualPointDatum, createTextualPointDatum } from '../datum/textualDatum';
 
-export interface NoteBackgroundDatum extends FillFields, StrokeFields {}
+interface NoteBackgroundDatum extends FillFields, StrokeFields {}
 
-export interface NoteDatum extends TextualPointDatum, FillFields, StrokeFields {
-    type: AnnotationType.Note;
+export interface NoteTypeDatum extends TextualPointDatum, FillFields, StrokeFields {
+    type: AnnotationType.Note | AnnotationType.AnchoredNote;
     background: NoteBackgroundDatum;
 }
 
-function getNoteDefaultColor(datum: NoteDatum, colorPickerType: AnnotationOptionsColorPickerType) {
+export interface NoteDatum extends NoteTypeDatum {
+    type: AnnotationType.Note;
+}
+
+export interface AnchoredNoteDatum extends NoteTypeDatum {
+    type: AnnotationType.AnchoredNote;
+}
+
+function createNoteTypeDatum() {
+    return { ...createTextualPointDatum(), background: {} };
+}
+
+function getNoteDefaultColor(datum: NoteTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
     switch (colorPickerType) {
         case 'line-color':
             return datum.fill;
@@ -18,7 +30,7 @@ function getNoteDefaultColor(datum: NoteDatum, colorPickerType: AnnotationOption
     }
 }
 
-function getNoteDefaultOpacity(datum: NoteDatum, colorPickerType: AnnotationOptionsColorPickerType) {
+function getNoteDefaultOpacity(datum: NoteTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
     switch (colorPickerType) {
         case 'line-color':
             return datum.fillOpacity;
@@ -27,13 +39,21 @@ function getNoteDefaultOpacity(datum: NoteDatum, colorPickerType: AnnotationOpti
     }
 }
 
-export const noteDatum = defineAnnotationDatum<NoteDatum>(
-    AnnotationType.Note,
-    () => ({ ...createTextualPointDatum(), background: {} }),
-    {
-        getDefaultColor: getNoteDefaultColor,
-        getDefaultOpacity: getNoteDefaultOpacity,
-        // Always hoverable so the note text can be revealed.
-        isHoverable: () => true,
-    }
+const noteBehaviour = {
+    getDefaultColor: getNoteDefaultColor,
+    getDefaultOpacity: getNoteDefaultOpacity,
+    // Always hoverable so the note text can be revealed.
+    isHoverable: () => true,
+};
+
+export const noteDatum = defineAnnotationDatum<NoteDatum>(AnnotationType.Note, createNoteTypeDatum, noteBehaviour);
+
+export const anchoredNoteDatum = defineAnnotationDatum<AnchoredNoteDatum>(
+    AnnotationType.AnchoredNote,
+    createNoteTypeDatum,
+    noteBehaviour
 );
+
+export function isNoteType(datum: unknown): datum is NoteTypeDatum {
+    return noteDatum.is(datum) || anchoredNoteDatum.is(datum);
+}

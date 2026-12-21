@@ -20,11 +20,13 @@ import {
     type DeepRequired,
     type DomainWithMetadata,
     type DynamicContext,
+    HIDDEN_MARKER_STYLE,
     type NormalisedColorType,
     type NormalisedHlcSeriesMarkerOptions,
     type NormalisedHlcSeriesOptions,
     type NormalisedHlcSeriesOwnOptions,
     type NormalisedSeriesMarkerStyle,
+    type PlainObject,
     PointerEvents,
     type RequireOptional,
     clamp,
@@ -780,9 +782,9 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             scales: this.calculateScaling(),
             visible: this.visible,
             styles: {
-                high: this.getItemMarkerStyles('high'),
-                low: this.getItemMarkerStyles('low'),
-                close: this.getItemMarkerStyles('close'),
+                high: getMarkerStyles(this, this.markerViews.high),
+                low: getMarkerStyles(this, this.markerViews.low),
+                close: getMarkerStyles(this, this.markerViews.close),
             },
         };
     }
@@ -807,11 +809,6 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         result.strokeData = { high, low, close };
 
         return result;
-    }
-
-    private getItemMarkerStyles(itemType: AgHlcSeriesItemType) {
-        const line = this.options.item[itemType];
-        return getMarkerStyles(this, line, line.marker);
     }
 
     protected override isPathOrSelectionDirty(): boolean {
@@ -969,55 +966,42 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         selectionState,
         datum
     ) => {
-        const stylerStyle = series.getStyle(highlightState);
-        return series.getMarkerStyle(
-            series.itemMarkers[datum.itemType],
-            datum,
-            undefined,
-            {
-                isHighlight: ctx.isHighlight,
-                highlightState,
-                selectionState,
-                resolveMarkerSubPath: ['item', datum.itemType, 'marker'],
-                hideWithSize0: ctx.hideWithSize0,
-            },
-            stylerStyle.item[datum.itemType].marker,
-            series.inheritedMarkerStyle(stylerStyle, datum.itemType)
-        );
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        return series.markerViews[datum.itemType].get(highlightState, selectionState, candidateState);
     };
 
     private static readonly computeStylerStyle: HlcStylerCompute = (series, _ctx, highlightState) => {
         return series.getStyle(highlightState);
     };
 
-    private static readonly applyStylerDatum: HlcStylerApply = (
-        series,
-        ctx,
-        datum,
-        highlightState,
-        selectionState,
-        stylerStyle
-    ) => {
-        datum.style = series.getMarkerStyle(
-            series.itemMarkers[datum.itemType],
-            datum,
-            series.makeItemStylerParams(datum.itemType),
-            {
-                isHighlight: ctx.isHighlight,
-                highlightState,
-                selectionState,
-                resolveMarkerSubPath: ['item', datum.itemType, 'marker'],
-                hideWithSize0: ctx.hideWithSize0,
-            },
-            stylerStyle.item[datum.itemType].marker,
-            series.inheritedMarkerStyle(stylerStyle, datum.itemType)
-        );
+    private static readonly applyStylerDatum: HlcStylerApply = (series, ctx, datum, highlightState, selectionState) => {
+        const { itemType } = datum;
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        const markerView = series.markerViews[itemType];
+        const states = series.itemStates(highlightState, selectionState, candidateState);
+        const layered = markerView.itemLayered(states);
+        const marker = series.itemMarkers[itemType];
+        const result = series.cachedCallWithContext(marker.itemStyler!, {
+            seriesId: series.id,
+            ...layered,
+            fill: series.filterItemStylerFillParams(layered.fill),
+            ...series.makeItemStylerParams(itemType),
+            shadow: series.getStylerShadow(marker.shadow, highlightState),
+            glow: series.getStylerGlow(marker.glow, highlightState),
+            highlightState: toHighlightString(highlightState),
+            selectionState: selectionState === undefined ? undefined : toSelectionString(selectionState),
+            candidateState: candidateState === undefined ? undefined : toSelectionString(candidateState),
+            datum: datum.datum,
+        });
+        const item = markerView.itemResult(result);
+        return markerView.layerItem(item, layered, states);
     };
-
-    private inheritedMarkerStyle(stylerStyle: StylerResult, itemType: AgHlcSeriesItemType) {
-        const { stroke, strokeWidth, strokeOpacity } = stylerStyle.item[itemType];
-        return { fill: stroke, stroke, strokeWidth, strokeOpacity };
-    }
 
     protected override updateDatumStyles({
         datumSelection,
@@ -1038,7 +1022,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
                 {
                     keyExtra: HlcSeries.keyByItemType,
                     compute: HlcSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
+                    apply: _ModuleSupport.Series.cachedStyle,
                 }
             );
             return;
@@ -1135,20 +1119,9 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
     private getStylerCouple(
         highlightState: _ModuleSupport.HighlightState | undefined
     ): [StylerResult, StylerMarkerOptionsResult] {
-        const { item, styler } = this.options;
-
-        const selectionState: _ModuleSupport.SelectionState | undefined = this.getDataSelectionState(undefined);
-        const candidateState: _ModuleSupport.SelectionState | undefined = this.getDataCandidacyState(undefined);
-        let stylerResult: NormalisedHlcSeriesStyle = {};
-        if (styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                (this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) as NormalisedHlcSeriesStyle) ?? {};
-        }
+        const { item } = this.options;
+        // Each marker view resolves the series styler result once per state; any holds the whole result.
+        const stylerResult: NormalisedHlcSeriesStyle = this.stylerSources('close', highlightState)?.result ?? {};
 
         const markerOpts: StylerMarkerOptionsResult = {
             item: {
@@ -1200,6 +1173,45 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             },
         };
         return [style, markerOpts];
+    }
+
+    private stylerSources(itemType: AgHlcSeriesItemType, highlightState: _ModuleSupport.HighlightState | undefined) {
+        return this.markerViews[itemType].styler(
+            highlightState ?? HighlightState.None,
+            this.getDataSelectionState(undefined),
+            this.getDataCandidacyState(undefined)
+        );
+    }
+
+    /**
+     * The style of the `itemType` markers in a state, before state styles: the keys the series styler returned, then
+     * any an item derived, then those the series styler derived, then the marker options, then the line they mark.
+     */
+    private itemMarkerStyle(
+        itemType: AgHlcSeriesItemType,
+        highlightState: _ModuleSupport.HighlightState | undefined,
+        dependents: PlainObject | undefined
+    ): Required<NormalisedSeriesMarkerStyle> {
+        const sources = this.stylerSources(itemType, highlightState);
+        return this.ownMarkerStyle(sources, dependents, this.options.item[itemType].marker);
+    }
+
+    private readonly markerViews = {
+        high: this.createMarkerView('high'),
+        low: this.createMarkerView('low'),
+        close: this.createMarkerView('close'),
+    };
+
+    private createMarkerView(itemType: AgHlcSeriesItemType) {
+        const series = this;
+        return this.createSeriesMarkerView({
+            path: ['item', itemType, 'marker'],
+            stylerPath: ['item', itemType, 'marker'],
+            baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
+                series.itemMarkerStyle(itemType, highlightState, dependents),
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+        });
     }
 
     private makeStylerParams(
@@ -1294,13 +1306,14 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         if (xValue === undefined && !allowNullKeys) return; // eslint-disable-line sonarjs/different-types-comparison
 
         const stylerStyle = this.getStyle(undefined);
-        const format = this.getMarkerStyle(
+        const format = this.markerItemStyle(
+            this.markerViews[itemType],
             this.itemMarkers[itemType],
-            { datumIndex, datum },
-            this.makeItemStylerParams(itemType),
-            { isHighlight: false, resolveMarkerSubPath: ['item', itemType, 'marker'] },
-            stylerStyle.item[itemType].marker
-        ) as RequireOptional<AgSeriesMarkerStyle>;
+            datumIndex,
+            datum,
+            false,
+            this.makeItemStylerParams(itemType)
+        );
 
         const row = (
             type: AgHlcSeriesItemType,
@@ -1500,15 +1513,15 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
     }
 
     public getFormattedMarkerStyle(datum: HlcMarkerDatum) {
-        const stylerStyle = this.getStyle(undefined);
-
-        return this.getMarkerStyle(
-            this.itemMarkers[datum.itemType],
-            datum,
-            this.makeItemStylerParams(datum.itemType),
-            { isHighlight: true, resolveMarkerSubPath: ['item', datum.itemType, 'marker'] },
-            undefined,
-            this.inheritedMarkerStyle(stylerStyle, datum.itemType)
+        const { itemType } = datum;
+        return this.markerItemStyle(
+            this.markerViews[itemType],
+            this.itemMarkers[itemType],
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.makeItemStylerParams(itemType),
+            { size: datum.point.size }
         );
     }
 

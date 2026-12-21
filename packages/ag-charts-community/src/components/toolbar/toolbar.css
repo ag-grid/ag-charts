@@ -103,7 +103,7 @@
 
 .ag-charts-toolbar__button:focus-visible {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
     z-index: calc(var(--ag-charts-layer-ui-overlay) + 1);
 }
 
@@ -129,6 +129,26 @@
         --toolbar-button-overlap: 0px;
         border-end-end-radius: var(--toolbar-border-radius);
         border-start-end-radius: var(--toolbar-border-radius);
+    }
+}
+
+/* Both buttons colour an edge shared with an active one, so it keeps the active colour whichever is on top as the
+   active state moves; disabled buttons sit below and section ends do not overlap. */
+.ag-charts-toolbar--horizontal:not(.ag-charts-toolbar--gapped) {
+    .ag-charts-toolbar__button:is(.ag-charts-toolbar__button--active, [aria-pressed='true']):not(
+            .ag-charts-toolbar__button--last,
+            [aria-disabled='true']
+        )
+        + .ag-charts-toolbar__button {
+        border-inline-start-color: var(--toolbar-button-border-color--active);
+    }
+
+    .ag-charts-toolbar__button:not(.ag-charts-toolbar__button--last):has(
+            + .ag-charts-toolbar__button:is(.ag-charts-toolbar__button--active, [aria-pressed='true']):not(
+                    [aria-disabled='true']
+                )
+        ) {
+        border-inline-end-color: var(--toolbar-button-border-color--active);
     }
 }
 
@@ -222,6 +242,7 @@
 .ag-charts-floating-toolbar__drag-handle--sized .ag-charts-toolbar__icon {
     height: var(--toolbar-icon-size);
     width: var(--toolbar-icon-size);
+    font-size: var(--toolbar-icon-size);
 }
 
 .ag-charts-floating-toolbar__drag-handle--sized {

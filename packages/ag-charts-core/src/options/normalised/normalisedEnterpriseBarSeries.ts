@@ -117,11 +117,11 @@ export type NormalisedWaterfallSeriesOwnOptions = Normalised<
 export type NormalisedWaterfallSeriesOptions = NormalisedSeriesOptions<NormalisedWaterfallSeriesOwnOptions> &
     NormalisedCartesianSeriesOptionsCommon;
 
-/** Whisker overrides; each absent key falls back to the box stroke at render time. */
+/** The whisker stroke; the theme derives each key the user leaves unset from the box stroke. */
 export type NormalisedBoxPlotWhiskerOptions = Normalised<
     AgBoxPlotWhiskerOptions,
-    never,
-    { stroke?: CssColor } & NormalisedLineDash
+    StrokeStyleRequiredKeys,
+    { stroke: CssColor } & NormalisedLineDash
 >;
 
 /** Box plot options the series owns, before the common series keys are layered on. */
@@ -143,7 +143,7 @@ export type NormalisedBoxPlotSeriesOwnOptions = Normalised<
         stroke: CssColor;
         shadow: NormalisedDropShadowOptions;
         cap: Required<AgBoxPlotCapOptions>;
-        whisker?: NormalisedBoxPlotWhiskerOptions;
+        whisker: NormalisedBoxPlotWhiskerOptions;
         styler?: Styler<AgBoxPlotSeriesStylerParams<unknown, unknown>, AgBoxPlotSeriesStyle>;
         itemStyler?: Styler<AgBoxPlotSeriesItemStylerParams<unknown>, AgBoxPlotSeriesStyle>;
         segmentation: NormalisedSeriesSegmentation;

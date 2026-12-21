@@ -3,9 +3,6 @@ import {
     type AgItemShadowStyle,
     type AgOhlcSeriesItemOptions,
     type AgOhlcSeriesItemType,
-    type FillOptions,
-    type LineDashOptions,
-    type StrokeOptions,
     _ModuleSupport,
 } from 'ag-charts-community';
 import type { AgOhlcSeriesItemStylerParams } from 'ag-charts-community';
@@ -29,7 +26,6 @@ import {
     type Scale,
     type Selection,
     type Text,
-    mergeDefaults,
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
@@ -103,6 +99,8 @@ export interface OhlcNodeDatum extends Omit<_ModuleSupport.CartesianSeriesNodeDa
 
     style?: Required<NormalisedOhlcCandleStickSeriesStyle> & AgItemShadowStyle;
 }
+
+type OhlcBaseStyle = Required<NormalisedOhlcCandleStickSeriesStyle> & { opacity: number };
 
 function isOhlcNodeDatum(nodeDatum: _ModuleSupport.SeriesNodeDatum): nodeDatum is OhlcNodeDatum {
     return 'openValue' in nodeDatum && 'closeValue' in nodeDatum;
@@ -859,46 +857,46 @@ export abstract class OhlcSeriesBase<
         isHighlight: boolean,
         highlightState?: _ModuleSupport.HighlightState,
         itemType: 'up' | 'down' = 'up'
-    ) {
+    ): OhlcBaseStyle & AgItemShadowStyle {
         const { options, dataModel, processedData } = this;
         const { itemStyler } = options;
+        const styleView = this.styleViews[itemType];
 
-        const highlightStyle: FillOptions & StrokeOptions & LineDashOptions & { opacity?: number } =
-            this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle: (FillOptions & StrokeOptions & LineDashOptions & { opacity?: number }) | undefined =
-            this.getSelectionStyle(datumIndex);
-        // Colour refs are resolved during theme-merge before reaching getStyle().
-        const baseStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.itemStyle(itemType)
-        ) as Required<NormalisedOhlcCandleStickSeriesStyle> & { opacity: number };
-
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
-
-        if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
-            const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
-            const overrides = this.cachedDatumCallback(
-                createDatumId(createDatumId(xValue), isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(itemType, datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'item', itemType],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        highlightState ??= this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex
+        );
+        const selectionState = this.getDataSelectionState(datumIndex);
+        const candidateState = this.getDataCandidacyState(datumIndex);
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(createDatumId(xValue), isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(itemType, datumIndex, isHighlight, layered),
+            states
+        );
     }
 
-    protected itemStyle(itemType: 'up' | 'down') {
-        return { ...this.options.item[itemType], opacity: 1 };
+    /** The keys of an up or down item's style that its options give. */
+    protected abstract readonly itemStyleKeys: ReadonlyArray<keyof OhlcBaseStyle>;
+
+    private readonly styleViews = { up: this.createItemStyleView('up'), down: this.createItemStyleView('down') };
+
+    private createItemStyleView(itemType: 'up' | 'down') {
+        const series = this;
+        return this.createSeriesStyleView<OhlcBaseStyle>({
+            path: ['item', itemType],
+            get styleKeys() {
+                return series.itemStyleKeys;
+            },
+            styleDefaults: { opacity: 1 },
+        });
     }
 
     private makeItemStylerParams(

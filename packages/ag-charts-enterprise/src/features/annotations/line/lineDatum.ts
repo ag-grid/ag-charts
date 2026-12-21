@@ -25,7 +25,7 @@ export function createLineTypeDatum(): Omit<LineTypeDatum, 'type'> {
     return { ...createStartEndDatum(), text: createLineTextDatum() };
 }
 
-export function getLineDefaultColor(datum: LineTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
+function getLineDefaultColor(datum: LineTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
     switch (colorPickerType) {
         case 'line-color':
             return datum.stroke;

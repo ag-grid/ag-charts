@@ -57,9 +57,14 @@ Please see the [Series Markers](./markers/) page for more information or the [AP
 
 ## Labels
 
-To show labels for a Scatter Series set the `label.enabled` config of a series to `true` and specify which key should be used to fetch the label values.
+To show labels for a Scatter Series, set `labelKey` to specify which key should be used to fetch the label values. Labels are then shown by default.
 
 {% chartExampleRunner title="Scatter Chart with Labels" name="scatter-chart-labels" type="generated" /%}
+
+In this example:
+
+- `labelKey` is set to `'name'` on both series, so each marker is labelled with the person's name.
+- Set `label.enabled` to `false` to hide the labels.
 
 Scatter Series label placement is constrained so that:
 
@@ -72,7 +77,7 @@ Try opening the above example in a larger window to see that more labels are pla
 You can also try changing the size of the markers and the font size of the labels to see how that affects
 label placement.
 
-See [Series Labels: Collision Avoidance](./series-labels/#collision-avoidance) for more details.
+See [Collisions](./text-fitting/#collisions) for more details.
 
 ## Colour Scale
 

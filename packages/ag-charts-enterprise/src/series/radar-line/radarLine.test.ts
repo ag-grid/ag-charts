@@ -23,9 +23,11 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectSceneTrajectory,
     expectWarningsCalls,
+    getSeriesSelectionNodes,
     hoverAction,
     looserSnapshotDefaults,
     newFreezableMock,
@@ -36,8 +38,9 @@ import {
     waitForChartStability,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import type { NonNullablePath } from 'ag-charts-core';
+import type { NonNullablePath, Shape } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import { destroyChart, getSeriesLabelTexts } from '../../test/enterpriseSeriesAccessors';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
 
@@ -79,6 +82,33 @@ describe('RadarLineSeries', () => {
     const compare = async (options?: MatchImageSnapshotOptions) => {
         await compareImageSnapshot(chart, ctx, options);
     };
+
+    it.each(['radar-line', 'radar-area'] as const)(
+        '%s: a stroke from a marker item styler gives the marker the strokeWidth its theme gives a stroke',
+        async (type) => {
+            chart = await createEnterpriseChart({
+                data: EXAMPLE_OPTIONS.data,
+                animation: { enabled: false },
+                series: [
+                    {
+                        type,
+                        angleKey: 'subject',
+                        radiusKey: 'gradeA',
+                        marker: {
+                            enabled: true,
+                            itemStyler: ({ datum }: { datum: { subject: string } }) =>
+                                datum.subject === 'Physics' ? { stroke: 'red' } : {},
+                        },
+                    },
+                ],
+            } as AgPolarChartOptions);
+
+            const [plain, styled] = getSeriesSelectionNodes<Shape>(chart, 'itemSelection');
+            expect(styled.stroke).toBe('red');
+            expect(styled.strokeWidth).toBe(1);
+            expect(plain.strokeWidth).toBe(0);
+        }
+    );
 
     it(`should render polar chart as expected`, async () => {
         const options: AgChartOptions = { ...EXAMPLE_OPTIONS };
@@ -1046,3 +1076,5 @@ describe('RadarLineSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['radar-line'], AgCharts);

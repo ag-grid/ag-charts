@@ -3,6 +3,7 @@ import { describe } from 'vitest';
 import {
     type CartesianTestCase,
     cartesianChartAssertions,
+    clickLegendItem,
     compareImageSnapshot,
     deproxy,
     expectWarningsCalls,
@@ -20,11 +21,16 @@ import type {
     AgCartesianCrossLineLabelPlacement,
     AgChartInstance,
     AgChartOptions,
+    AgCrossLineLabelCollideWithOptions,
     AgSeriesAreaBackgroundRegion,
     AgSeriesLabelCollideWithOptions,
 } from 'ag-charts-types';
 
-import { getBackgroundRegionBox, getBackgroundRegionLabelBox } from '../../test/featureAccessors';
+import {
+    getBackgroundRegionBox,
+    getBackgroundRegionLabelBox,
+    isBackgroundRegionDrawn,
+} from '../../test/featureAccessors';
 import { createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
 
 const NUMERIC: AgCartesianChartOptions = {
@@ -891,6 +897,77 @@ describe('Background Regions removal', () => {
     });
 });
 
+describe('Background Regions on axes with hidden series', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance;
+
+    afterEach(async () => {
+        if (chart != null) {
+            await waitForChartStability(chart);
+            chart.destroy();
+            (chart as unknown) = undefined;
+        }
+    });
+
+    const MULTIPLE_AXES: AgCartesianChartOptions = {
+        data: [
+            { date: new Date(2025, 0, 1), rainfall: 40, capacity: 50 },
+            { date: new Date(2025, 1, 1), rainfall: 80, capacity: 55 },
+            { date: new Date(2025, 2, 1), rainfall: 120, capacity: 60 },
+            { date: new Date(2025, 3, 1), rainfall: 160, capacity: 65 },
+            { date: new Date(2025, 4, 1), rainfall: 100, capacity: 70 },
+        ],
+        legend: { enabled: true },
+        seriesArea: {
+            backgroundRegions: [
+                {
+                    fill: 'lightsalmon',
+                    xRange: { start: new Date(2025, 0, 1), end: new Date(2025, 3, 1) },
+                    yRange: { axis: 'rainfall', start: 100 },
+                },
+            ],
+        },
+        series: [
+            { type: 'bar', xKey: 'date', yKey: 'rainfall', yName: 'Rainfall', yKeyAxis: 'rainfall' },
+            { type: 'line', xKey: 'date', yKey: 'capacity', yName: 'Capacity', yKeyAxis: 'capacity' },
+        ],
+        axes: {
+            x: { type: 'unit-time' },
+            capacity: { type: 'number', position: 'left' },
+            rainfall: { type: 'number', position: 'right' },
+        },
+    };
+
+    const toggle = async (index: number) => {
+        await clickLegendItem(chart, index);
+        await waitForChartStability(chart);
+    };
+
+    it('hides the region without a warning while an axis its range binds to has no visible series', async () => {
+        chart = await createEnterpriseChart(MULTIPLE_AXES);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+
+        // The bar is the only series on the `rainfall` axis.
+        await toggle(0);
+        expect(isBackgroundRegionDrawn(chart)).toBe(false);
+
+        await toggle(0);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+
+        // The bar still populates the shared x axis, so the region stays.
+        await toggle(1);
+        expect(isBackgroundRegionDrawn(chart)).toBe(true);
+
+        // With the line already hidden, no series is left on either axis.
+        await toggle(0);
+        expect(isBackgroundRegionDrawn(chart)).toBe(false);
+
+        expectWarningsCalls().toEqual([]);
+    });
+});
+
 describe('Background Region label fitting', () => {
     setupMockConsole();
     setupMockCanvas();
@@ -1226,7 +1303,7 @@ describe('Background Region label fitting', () => {
 
 describe('Background Region label avoidance', () => {
     setupMockConsole();
-    setupMockCanvas();
+    const ctx = setupMockCanvas();
 
     let chart: AgChartInstance;
 
@@ -1239,19 +1316,39 @@ describe('Background Region label avoidance', () => {
     });
 
     // Every datum shares a y value, so the series labels form one row across the region label.
-    function avoidanceChart({
-        seriesCollideWith,
-        crossLinePlacement,
-        regionPlacement = 'inside',
-    }: {
+    type AvoidanceOptions = {
         seriesCollideWith?: AgSeriesLabelCollideWithOptions;
+        crossLineCollideWith?: AgCrossLineLabelCollideWithOptions;
+        regionCollideWith?: AgCrossLineLabelCollideWithOptions;
         crossLinePlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
         regionPlacement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
-    }): AgCartesianChartOptions {
+        seriesLabels?: boolean;
+        markers?: boolean;
+    };
+
+    function avoidanceChart({
+        seriesCollideWith,
+        crossLineCollideWith,
+        regionCollideWith,
+        crossLinePlacement,
+        regionPlacement = 'inside',
+        seriesLabels = crossLinePlacement == null,
+        markers = seriesLabels,
+    }: AvoidanceOptions): AgCartesianChartOptions {
         const crossLines =
             crossLinePlacement == null
                 ? undefined
-                : [{ type: 'line' as const, value: 50, label: { text: 'CROSS LINE', placement: crossLinePlacement } }];
+                : [
+                      {
+                          type: 'line' as const,
+                          value: 50,
+                          label: {
+                              text: 'CROSS LINE',
+                              placement: crossLinePlacement,
+                              collision: { collideWith: crossLineCollideWith },
+                          },
+                      },
+                  ];
         return {
             data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: 50 })),
             series: [
@@ -1259,8 +1356,9 @@ describe('Background Region label avoidance', () => {
                     type: 'line',
                     xKey: 'x',
                     yKey: 'y',
+                    marker: { enabled: markers },
                     label: {
-                        enabled: crossLinePlacement == null,
+                        enabled: seriesLabels,
                         placement: ['bottom', 'top'],
                         collision: { collideWith: seriesCollideWith },
                     },
@@ -1271,7 +1369,16 @@ describe('Background Region label avoidance', () => {
                 y: { type: 'number', position: 'left', min: 0, max: 100, crossLines },
             },
             seriesArea: {
-                backgroundRegions: [{ label: { text: 'REGION LABEL', fontSize: 40, placement: regionPlacement } }],
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION LABEL',
+                            fontSize: 40,
+                            placement: regionPlacement,
+                            collision: { collideWith: regionCollideWith },
+                        },
+                    },
+                ],
             },
         };
     }
@@ -1349,6 +1456,138 @@ describe('Background Region label avoidance', () => {
         expect(crossLineLabelBox().collidesBBox(region)).toBe(false);
     });
 
+    const crossLineOverRegion = () => crossLineLabelBox().collidesBBox(regionLabelBox());
+    it.each([
+        [
+            'a cross line label overlap a region label',
+            { crossLinePlacement: ['inside', 'inside-left'] },
+            { crossLineCollideWith: { regionLabels: true } },
+            crossLineOverRegion,
+        ],
+        [
+            'a region label overlap a cross line label',
+            { crossLinePlacement: 'inside', regionPlacement: ['inside', 'inside-top'] },
+            { regionCollideWith: { crossLineLabels: true } },
+            crossLineOverRegion,
+        ],
+        [
+            'a region label overlap series labels',
+            {
+                seriesCollideWith: { regionLabels: true },
+                regionPlacement: ['inside', 'inside-top'],
+                regionCollideWith: { markers: true },
+            },
+            { regionCollideWith: { markers: true, labels: true } },
+            () => seriesLabelsOverlapping() > 0,
+        ],
+    ] satisfies [string, AvoidanceOptions, AvoidanceOptions, () => boolean][])(
+        'lets %s only when it may',
+        async (_name, avoiding, allowing, overlaps) => {
+            chart = await createEnterpriseChart(avoidanceChart({ ...avoiding, ...allowing }));
+            const allowed = overlaps();
+            await chart.update(prepareEnterpriseTestOptions(avoidanceChart(avoiding)));
+            await waitForChartStability(chart);
+
+            expect(allowed).toBe(true);
+            expect(overlaps()).toBe(false);
+        }
+    );
+
+    it('moves the label off the markers of a series without labels unless it may overlap them', async () => {
+        const regionCentred = () => {
+            const region = regionLabelBox();
+            const seriesRect = getSeriesRect(chart);
+            return Math.abs(region.y + region.height / 2 - (seriesRect.y + seriesRect.height / 2)) < 1;
+        };
+        const options = (regionCollideWith?: AgCrossLineLabelCollideWithOptions) =>
+            avoidanceChart({
+                seriesLabels: false,
+                markers: true,
+                regionPlacement: ['inside', 'inside-top'],
+                regionCollideWith,
+            });
+
+        chart = await createEnterpriseChart(options({ markers: true }));
+        const allowed = regionCentred();
+        await chart.update(prepareEnterpriseTestOptions(options()));
+        await waitForChartStability(chart);
+
+        expect(allowed).toBe(true);
+        expect(regionCentred()).toBe(false);
+    });
+
+    it('keeps the label off the markers of a series without labels when a later label moves it', async () => {
+        const chartOptions: AgCartesianChartOptions = {
+            series: [
+                {
+                    type: 'line',
+                    data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: 50 })),
+                    xKey: 'x',
+                    yKey: 'y',
+                },
+                {
+                    type: 'scatter',
+                    data: [{ x: 5, y: 92, label: 'SERIES LABEL' }],
+                    xKey: 'x',
+                    yKey: 'y',
+                    labelKey: 'label',
+                    size: 0,
+                    label: { placement: 'bottom', collision: { alwaysShow: true } },
+                },
+            ],
+            legend: { enabled: false },
+            axes: {
+                x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                y: { type: 'number', position: 'left', min: 0, max: 100 },
+            },
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION LABEL',
+                            fontSize: 40,
+                            placement: ['inside', 'inside-top', 'inside-bottom'],
+                        },
+                    },
+                ],
+            },
+        };
+        chart = await createEnterpriseChart(chartOptions);
+
+        const region = regionLabelBox();
+        const seriesRect = getSeriesRect(chart);
+        // Clear of the series label at the top and the markers across the middle.
+        expect(region.y).toBeGreaterThan(seriesRect.y + seriesRect.height * 0.6);
+    });
+
+    it('keeps the label inside the series area only when it may not extend outside it', async () => {
+        const topRegion = (seriesArea: boolean): AgCartesianChartOptions => ({
+            padding: { top: 60 },
+            data: Array.from({ length: 11 }, (_, i) => ({ x: i, y: i })),
+            series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        label: {
+                            text: 'REGION',
+                            placement: ['top', 'inside'],
+                            collision: { collideWith: { seriesArea } },
+                        },
+                    },
+                ],
+            },
+        });
+        const aboveSeriesArea = () => regionLabelBox().y < getSeriesRect(chart).y;
+
+        chart = await createEnterpriseChart(topRegion(true));
+        const allowed = aboveSeriesArea();
+        await chart.update(prepareEnterpriseTestOptions(topRegion(false)));
+        await waitForChartStability(chart);
+
+        expect(allowed).toBe(true);
+        expect(aboveSeriesArea()).toBe(false);
+    });
+
     it('moves the region label off a cross line label with a single placement', async () => {
         chart = await createEnterpriseChart(
             avoidanceChart({ crossLinePlacement: 'inside', regionPlacement: ['inside', 'inside-top'] })
@@ -1360,6 +1599,42 @@ describe('Background Region label avoidance', () => {
         expect(crossLine.y + crossLine.height / 2).toBeCloseTo(seriesRect.y + seriesRect.height / 2, 0);
         expect(region.y).toBeCloseTo(seriesRect.y + UNBOXED_SPACING, 0);
         expect(crossLine.collidesBBox(region)).toBe(false);
+    });
+
+    it('falls back to a placement clear of the axis labels unless it may overlap them', async () => {
+        const droughtRegion = (collideWith?: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
+            data: [92, 95, 93, 88, 79, 67, 54, 42, 38, 49, 68, 86].map((capacity, month) => ({
+                date: new Date(2025, month, 1),
+                capacity,
+            })),
+            seriesArea: {
+                backgroundRegions: [
+                    {
+                        yRange: { start: 20, end: 60 },
+                        label: {
+                            placement: ['right', 'left', 'bottom'],
+                            text: 'Drought Risk',
+                            collision: { collideWith },
+                        },
+                    },
+                ],
+            },
+            series: [{ type: 'line', xKey: 'date', yKey: 'capacity', yName: 'Capacity' }],
+            axes: {
+                x: { type: 'unit-time' },
+                y: { type: 'number', title: { text: 'Capacity (%)' }, min: 0 },
+            },
+        });
+
+        chart = await createEnterpriseChart(droughtRegion());
+        const region = getBackgroundRegionBox(chart);
+        expect(regionLabelBox().y).toBeGreaterThanOrEqual(region.y + region.height);
+        await compareImageSnapshot(chart, ctx);
+
+        await chart.update(prepareEnterpriseTestOptions(droughtRegion({ axisLabels: true })));
+        await waitForChartStability(chart);
+        const left = regionLabelBox();
+        expect(left.x + left.width).toBeLessThanOrEqual(getSeriesRect(chart).x);
     });
 });
 

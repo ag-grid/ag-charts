@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createElement } from '../dom/domElements';
 import type { ElementID } from '../identity/idBranding';
+import { ButtonWidget } from './buttonWidget';
+import { CollapseMode } from './collapseMode';
+import { MenuItemWidget } from './menuItemWidget';
+import { MenuWidget } from './menuWidget';
 import { NativeWidget } from './nativeWidget';
+import { listenForClicks } from './test/lifetimeFixtures';
+import { Widget } from './widget';
 import type { WidgetEvent } from './widgetEvents';
 
 function makeWidget() {
@@ -105,7 +111,7 @@ describe('Widget', () => {
             expect(widget.getTextContent()).toBe('');
             widget.setTextContent('Series 1');
             expect(widget.getTextContent()).toBe('Series 1');
-            widget.setTextContent(undefined);
+            widget.setTextContent();
             expect(widget.getTextContent()).toBe('');
         });
     });
@@ -147,6 +153,40 @@ describe('Widget', () => {
             set(undefined);
             expect(mutations()).toEqual([attribute, attribute]);
             expect(widget.getElement().hasAttribute(attribute)).toBe(false);
+        });
+
+        it('setRotation rewrites the same rotation after a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setRotation(0.5);
+            style.transform = 'none';
+            widget.setRotation(0.5);
+            expect(style.transform).toBe('rotate(0.5rad)');
+        });
+
+        it('setTranslate rewrites the same translation after a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setTranslate(0, 54);
+            style.transform = 'none';
+            widget.setTranslate(0, 54);
+            expect(style.transform).toBe('translate(0px, 54px)');
+        });
+
+        it('setCssOffset rewrites the same offset after setBounds or a write from outside Widget replaced it', () => {
+            const widget = makeWidget();
+            const { style } = widget.getElement();
+
+            widget.setCssOffset({ x: 10, y: 20 });
+            widget.setBounds({ x: 4, y: 5 });
+            widget.setCssOffset({ x: 10, y: 20 });
+            expect([style.left, style.top]).toEqual(['10px', '20px']);
+
+            style.top = '99px'; // A write from outside Widget.
+            widget.setCssOffset({ x: 10, y: 20 });
+            expect([style.left, style.top]).toEqual(['10px', '20px']);
         });
 
         it('setTextContent skips the write when the text has not changed', () => {
@@ -226,12 +266,11 @@ describe('Widget', () => {
         it('skips the style writes when the rotation has not changed', () => {
             const widget = makeWidget();
             widget.setRotation(0.5, 10, 2);
-            const style = widget.getElement().style;
-            const transform = vi.spyOn(style, 'transform', 'set');
+            const setProperty = vi.spyOn(widget.getElement().style, 'setProperty');
 
             widget.setRotation(0.5, 10, 2);
 
-            expect(transform).not.toHaveBeenCalled();
+            expect(setProperty).not.toHaveBeenCalled();
         });
 
         it('writes a rotation that has changed', () => {
@@ -336,6 +375,148 @@ describe('Widget', () => {
         });
     });
 
+    describe('ownership', () => {
+        function makeParentOf(count: number) {
+            const parent = makeWidget();
+            const children = Array.from({ length: count }, () => makeWidget());
+            for (const child of children) parent.addChild(child);
+            return { parent, children };
+        }
+
+        function elementsOf(parent: NativeWidget) {
+            return Array.from(parent.getElement().children);
+        }
+
+        it('addChild moves a child of another widget, in the widget tree and the DOM', () => {
+            const { parent: oldParent, children } = makeParentOf(3);
+            const [moved, second, third] = children;
+            const newParent = makeWidget();
+
+            newParent.addChild(moved);
+
+            expect(moved.parent).toBe(newParent);
+            expect(elementsOf(newParent)).toEqual([moved.getElement()]);
+            expect([...oldParent.iterateChildren()]).toEqual([second, third]);
+            expect([second.index, third.index]).toEqual([0, 1]);
+            expect(elementsOf(oldParent)).toEqual([second.getElement(), third.getElement()]);
+        });
+
+        it('re-adding a current child moves it, keeping one entry', () => {
+            const { parent, children } = makeParentOf(3);
+            const [first, second, third] = children;
+
+            parent.addChild(first);
+            expect([...parent.iterateChildren()]).toEqual([second, third, first]);
+            expect([second.index, third.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([second.getElement(), third.getElement(), first.getElement()]);
+
+            parent.prependChild(third);
+            expect([...parent.iterateChildren()]).toEqual([third, second, first]);
+            expect([third.index, second.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([third.getElement(), second.getElement(), first.getElement()]);
+        });
+
+        it('addChildAfter inserts after the reference in the widget tree and the DOM, and moves a current child', () => {
+            class HostWidget extends NativeWidget {
+                addAfter(child: Widget, reference: Widget) {
+                    this.addChildAfter(child, reference);
+                }
+            }
+            const parent = new HostWidget(createElement('div'));
+            const [first, second, third] = [makeWidget(), makeWidget(), makeWidget()];
+            parent.addChild(first);
+            parent.addChild(second);
+
+            parent.addAfter(third, first);
+            expect([...parent.iterateChildren()]).toEqual([first, third, second]);
+            expect([first.index, third.index, second.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([first.getElement(), third.getElement(), second.getElement()]);
+
+            parent.addAfter(first, second);
+            expect([...parent.iterateChildren()]).toEqual([third, second, first]);
+            expect([third.index, second.index, first.index]).toEqual([0, 1, 2]);
+            expect(elementsOf(parent)).toEqual([third.getElement(), second.getElement(), first.getElement()]);
+        });
+
+        it('destroy() runs the destructor once, however often it is called', () => {
+            class CountingWidget extends Widget<HTMLDivElement> {
+                destructorCalls = 0;
+                constructor() {
+                    super(createElement('div'));
+                }
+                protected override destructor() {
+                    this.destructorCalls++;
+                }
+            }
+            const parent = makeWidget();
+            const child = new CountingWidget();
+            parent.addChild(child);
+
+            child.destroy();
+            child.destroy();
+            parent.destroy();
+
+            expect(child.destructorCalls).toBe(1);
+        });
+
+        it('adoptChild links a child without moving its element, and releases its listeners with the parent', () => {
+            class HostWidget extends NativeWidget {
+                adopt(child: Widget) {
+                    this.adoptChild(child);
+                }
+            }
+            const host = new HostWidget(createElement('div'));
+            const elsewhere = createElement('div');
+            document.body.append(host.getElement(), elsewhere);
+            const child = makeWidget();
+            elsewhere.append(child.getElement());
+            const childListens = listenForClicks(child);
+
+            host.adopt(child);
+            expect(child.parent).toBe(host);
+            expect(child.getElement().parentElement).toBe(elsewhere);
+
+            host.destroy();
+            expect(childListens()).toBe(false);
+            expect(elsewhere.childElementCount).toBe(0);
+        });
+    });
+
+    describe('capture click listener', () => {
+        let owner: Widget | undefined;
+        afterEach(() => {
+            owner?.destroy();
+            owner = undefined;
+        });
+
+        it('runs on a click that a child stops from propagating, while a bubble listener does not', () => {
+            const parent = makeWidget();
+            const child = makeWidget();
+            owner = parent;
+            parent.addChild(child);
+            const heard: string[] = [];
+            parent.addListener('click', () => heard.push('capture'), { capture: true });
+            parent.addListener('click', () => heard.push('bubble'));
+            child.addListener('click', (event) => event.sourceEvent.stopPropagation());
+
+            child.getElement().click();
+
+            expect(heard).toEqual(['capture']);
+        });
+
+        it('hears a keyboard activation of a button once, as a keyboard click', () => {
+            const button = new ButtonWidget();
+            owner = button;
+            const devices: string[] = [];
+            button.addListener('click', (event) => devices.push(event.device), { capture: true });
+
+            // Core tests cannot import the community input actions, so the key is dispatched directly.
+            button.getElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+            expect(devices).toEqual(['keyboard']);
+        });
+    });
+
     describe('removeChildWidget', () => {
         it('leaves the other children alone when the widget is no longer a child', () => {
             const parent = makeWidget();
@@ -350,6 +531,43 @@ describe('Widget', () => {
             expect(Array.from(parent.getElement().children)).toEqual([second.getElement()]);
             second.remove();
             expect(parent.getElement().children.length).toBe(0);
+        });
+    });
+
+    describe('removeListener', () => {
+        let menu: MenuWidget | undefined;
+
+        afterEach(() => {
+            menu?.destroy();
+            menu = undefined;
+        });
+
+        // MenuWidget dispatches the internal 'collapse-widget' event from its public collapse(); it has no listener of
+        // its own for any native DOM event.
+        function openMenu() {
+            const opened = new MenuWidget();
+            opened.addChild(new MenuItemWidget());
+            document.body.append(opened.getElement());
+            opened.expand({ sourceEvent: new Event('click') });
+            return opened;
+        }
+
+        it('stops internal event listeners, directly or through the function returned by addListener', () => {
+            menu = openMenu();
+            const removedDirectly = vi.fn();
+            const removedByUnsubscribe = vi.fn();
+            const kept = vi.fn();
+            menu.addListener('collapse-widget', removedDirectly);
+            const unsubscribe = menu.addListener('collapse-widget', removedByUnsubscribe);
+            menu.addListener('collapse-widget', kept);
+
+            menu.removeListener('collapse-widget', removedDirectly);
+            unsubscribe();
+            menu.collapse({ mode: CollapseMode.CLOSE });
+
+            expect(removedDirectly).not.toHaveBeenCalled();
+            expect(removedByUnsubscribe).not.toHaveBeenCalled();
+            expect(kept).toHaveBeenCalledTimes(1);
         });
     });
 });

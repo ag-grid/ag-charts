@@ -18,6 +18,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     doubleClickAction,
     dragAction,
     expectSceneSamplesMatch,
@@ -38,6 +39,7 @@ import { BBox, Group, Rect, Text, Transformable } from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     getNetworkContentBBox,
     getNetworkLayout,
@@ -1539,6 +1541,72 @@ describe('OrganizationSeries', () => {
         });
     });
 
+    describe('item styler derived keys', () => {
+        const cardDash = (c: any, itemId: string) => {
+            const card = getOrganizationCards(c).find(({ datum }) => datum.itemId === itemId)!;
+            return (findAllDescendantsByTag(card.node, OrganizationNodeTag.Card)[0] as Rect).lineDash;
+        };
+        // A link from the root has no parent node for a link styler to style.
+        const linkDashes = (c: any) =>
+            getOrganizationLinks(c)
+                .filter(({ node }) => node.fromNode != null)
+                .map(({ node }) => node.getPath()?.lineDash);
+
+        async function dashes({ node, link }: { node?: object; link?: object }) {
+            const created = await createEnterpriseChart({
+                data: SIMPLE_ORG_CHART.data,
+                series: [
+                    {
+                        type: 'organization',
+                        idKey: 'id',
+                        parentIdKey: 'parentId',
+                        node: { title: { key: 'name' }, ...node },
+                        link,
+                    },
+                ],
+            });
+            const result = { ceo: cardDash(created, 'ceo'), cto: cardDash(created, 'cto'), links: linkDashes(created) };
+            created.destroy();
+            return result;
+        }
+
+        it('scales a named node dash by the strokeWidth a node item styler returns', async () => {
+            const styled = await dashes({
+                node: {
+                    lineDash: 'dash',
+                    itemStyler: ({ datum }: any) => (datum.id === 'ceo' ? { strokeWidth: 4 } : {}),
+                },
+            });
+            const wide = await dashes({ node: { lineDash: 'dash', strokeWidth: 4 } });
+            const plain = await dashes({ node: { lineDash: 'dash' } });
+
+            expect(styled.ceo).toEqual(wide.ceo);
+            expect(styled.ceo).not.toEqual(plain.ceo);
+            expect(styled.cto).toEqual(plain.cto);
+        });
+
+        it('scales each node dash by the strokeWidth its own item styler result returns', async () => {
+            const widths: Record<string, number> = { ceo: 4, cto: 2 };
+            const styled = await dashes({
+                node: { lineDash: 'dash', itemStyler: ({ datum }: any) => ({ strokeWidth: widths[datum.id] ?? 1 }) },
+            });
+            const four = await dashes({ node: { lineDash: 'dash', strokeWidth: 4 } });
+            const two = await dashes({ node: { lineDash: 'dash', strokeWidth: 2 } });
+
+            expect(styled.ceo).toEqual(four.ceo);
+            expect(styled.cto).toEqual(two.cto);
+        });
+
+        it('scales a named link dash by the strokeWidth a link item styler returns', async () => {
+            const styled = await dashes({ link: { lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) } });
+            const wide = await dashes({ link: { lineDash: 'dash', strokeWidth: 4 } });
+            const plain = await dashes({ link: { lineDash: 'dash' } });
+
+            expect(styled.links).toEqual(wide.links);
+            expect(styled.links).not.toEqual(plain.links);
+        });
+    });
+
     describe('theme defaults', () => {
         it('should apply default highlight stroke when a node is hovered', async () => {
             // cornerRadius=0 lets JSDOM bbox-hit-test the rect; without the theme stroke default the
@@ -1805,6 +1873,43 @@ describe('OrganizationSeries', () => {
             return restyled.mock.contexts.map((node) => ids.get(node as OrganizationNode));
         }
 
+        it('should toggle on every click at one point while toggling refits the viewport', async () => {
+            // Wide enough that collapsing a branch changes the fit, so the viewport moves after each toggle.
+            const rows: { id: string; name: string; job: string; parentId: string | null }[] = [
+                { id: 'ceo', name: 'CEO', job: 'Chief', parentId: null },
+            ];
+            for (const [i, leafCount] of [4, 8, 3].entries()) {
+                rows.push({ id: `vp-${i}`, name: `VP ${i}`, job: 'VP', parentId: 'ceo' });
+                for (let j = 0; j < leafCount; j++) {
+                    rows.push({ id: `lead-${i}-${j}`, name: `Lead ${i}.${j}`, job: 'Lead', parentId: `vp-${i}` });
+                }
+            }
+            chart = await createEnterpriseChart({
+                data: rows,
+                series: [
+                    {
+                        type: 'organization',
+                        idKey: 'id',
+                        parentIdKey: 'parentId',
+                        node: { title: { key: 'name' }, subtitle: { key: 'job' }, cornerRadius: 0 },
+                    },
+                ],
+            });
+
+            await clickItem('vp-1', OrganizationNodeTag.Expander);
+            await clickItem('vp-1', OrganizationNodeTag.Expander);
+
+            const { x, y } = centreOf('vp-1', OrganizationNodeTag.Expander);
+            const visibleCounts: number[] = [];
+            for (let i = 0; i < 5; i++) {
+                await clickAction(x, y)(chart);
+                await waitForChartStability(chart);
+                visibleCounts.push(visibleCardCount());
+            }
+
+            expect(visibleCounts).toEqual([11, 19, 11, 19, 11]);
+        });
+
         it('should restyle only the card whose collapsed state changed', async () => {
             chart = await createEnterpriseChart(buildOptions());
             const restyled = vi.spyOn(OrganizationNode.prototype, 'update');
@@ -1834,6 +1939,43 @@ describe('OrganizationSeries', () => {
             await waitForChartStability(chart);
 
             expect(restyled).toHaveBeenCalledTimes(visibleCardCount());
+        });
+    });
+
+    describe('node part item stylers', () => {
+        function textNode(itemId: string, text: string): Text {
+            const walk = (node: Node): Text | undefined => {
+                if (node instanceof Text && node.text === text) return node;
+                if (!(node instanceof Group)) return;
+                for (const child of node.children()) {
+                    const found = walk(child);
+                    if (found) return found;
+                }
+            };
+            const found = walk(findCardNode(itemId));
+            expect(found).toBeDefined();
+            return found!;
+        }
+
+        it('draws a label itemStyler colour and an expander itemStyler style', async () => {
+            chart = await createEnterpriseChart({
+                ...SIMPLE_ORG_CHART,
+                series: [
+                    {
+                        ...SIMPLE_ORG_CHART.series[0],
+                        node: {
+                            title: { key: 'name' },
+                            subtitle: { key: 'job' },
+                            labels: [{ key: 'location', itemStyler: () => ({ color: 'red' }) }],
+                        },
+                        expander: { lineDash: 'dash', itemStyler: () => ({ fill: 'lime', strokeWidth: 4 }) },
+                    },
+                ],
+            } as AgChartOptions);
+
+            const expander = new Caster(findTaggedNode('cfo', OrganizationNodeTag.Expander)).cast(Rect).value;
+            expect(textNode('dev', 'New York').fill).toBe('red');
+            expect([expander.fill, expander.strokeWidth, expander.lineDash]).toEqual(['lime', 4, [12, 8]]);
         });
     });
 
@@ -2307,6 +2449,15 @@ describe('OrganizationSeries', () => {
             };
             chart = await createEnterpriseChart(options);
             expectWarningsCalls().toEqual([missingKeyWarning('subtitle')]);
+        });
+
+        it('should warn when a data update drops every element with an explicit key', async () => {
+            await createWithNode({ image: { key: 'avatar' }, title: { key: 'name' } });
+            chart.updateDelta({
+                data: SIMPLE_ORG_CHART.data!.map(({ id, parentId, name }: any) => ({ id, parentId, name })),
+            });
+            await waitForChartStability(chart);
+            expectWarningsCalls().toEqual([missingKeyWarning('avatar')]);
         });
 
         it('should not warn when a key is present in only some data elements', async () => {
@@ -4036,3 +4187,5 @@ describe('OrganizationSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.organization, AgCharts);

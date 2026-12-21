@@ -13,21 +13,6 @@ ModuleRegistry.registerModules([GradientLegendModule, TreemapSeriesModule]);
 const options: AgChartOptions<DataType> = {
     container: document.getElementById('myChart'),
     data,
-    theme: {
-        overrides: {
-            treemap: {
-                series: {
-                    tile: {
-                        highlight: {
-                            highlightedItem: {
-                                strokeWidth: 3,
-                            },
-                        },
-                    },
-                },
-            },
-        },
-    },
     series: [
         {
             type: 'treemap',

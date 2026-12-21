@@ -23,7 +23,9 @@ import type {
 } from 'ag-charts-community';
 import { AgCharts } from 'ag-charts-community';
 import {
+    LABEL_BOX,
     MIN_UNHIGHLIGHT_DELAY,
+    NO_LABEL_BOX,
     compareImageSnapshot,
     deproxy,
     expectPixelIdenticalAcrossUpdate,
@@ -32,9 +34,13 @@ import {
     getSeriesContextNodeData,
     getSeriesLabelObstacles,
     getSeriesSelectionNodes,
+    getVisibleLabelNodes,
     hoverAction,
+    multiLineLabel,
+    overlappingLinePairs,
     setupMockCanvas,
     setupMockConsole,
+    shownLabels,
     topLabelAnchorGap,
     waitForChartStability,
 } from 'ag-charts-community-test';
@@ -89,32 +95,87 @@ describe('label collision avoidance', () => {
         return visibleLabelCount();
     };
 
+    const shownLabelNodes = async (options: AgChartOptions, seriesIndex = 0) => {
+        chart?.destroy();
+        chart = await createEnterpriseChart(options);
+        return visibleLabelNodes(seriesIndex);
+    };
+
+    // A ~1° box lands in a small pixel region at the UK-wide projection, so labels overlap heavily.
+    const collisionData = Array.from({ length: 16 }, (_, i) => ({
+        name: `Site ${i + 1}`,
+        lat: 51.5 + (i % 4) * 0.3,
+        lon: -1.5 + Math.floor(i / 4) * 0.3,
+    }));
+    // The map-marker series follows the background series.
+    const MAP_MARKER_SERIES = 1;
+    const markerOptions = (config: AgMapMarkerSeriesOptions['label']): AgChartOptions => ({
+        topology: ukTopology,
+        series: [
+            { type: 'map-shape-background' },
+            {
+                type: 'map-marker',
+                data: collisionData,
+                latitudeKey: 'lat',
+                longitudeKey: 'lon',
+                labelKey: 'name',
+                label: { enabled: true, placement: ['top', 'right', 'left', 'bottom'], ...config },
+            },
+        ],
+    });
+
+    const lineOptions = (config: AgMapLineSeriesOptions['label']): AgChartOptions => ({
+        topology: ukRoadTopology,
+        data: ukRoadData,
+        series: [
+            {
+                type: 'map-line',
+                idKey: 'name',
+                labelKey: 'name',
+                // Large bold labels so neighbouring route names genuinely overlap.
+                label: { enabled: true, fontSize: 24, fontWeight: 'bold', ...config },
+            },
+        ],
+    });
+
+    const rangeAreaWaveOptions = (label: object): AgChartOptions => ({
+        data: Array.from({ length: 30 }, (_, i) => {
+            const low = 40 + 20 * Math.sin(i / 2.5);
+            return { x: `Category ${i}`, low, high: low + 20 };
+        }),
+        legend: { enabled: false },
+        axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
+        series: [
+            { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label: { enabled: true, ...label } },
+        ],
+    });
+
+    describe('multi-line labels', () => {
+        const scenarios: { type: string; options: (label: object) => AgChartOptions; seriesIndex: number }[] = [
+            { type: 'map-marker', options: markerOptions, seriesIndex: MAP_MARKER_SERIES },
+            { type: 'map-line', options: lineOptions, seriesIndex: 0 },
+            { type: 'range-area', options: rangeAreaWaveOptions, seriesIndex: 0 },
+        ];
+
+        it.each(scenarios)('$type: collides by the box their styler draws', async ({ options, seriesIndex }) => {
+            const shownWith = (label: object) => shownLabelNodes(options(label), seriesIndex);
+            const unboxed = await shownWith(multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX }));
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
+        });
+    });
+
     // A tight cluster of markers forces overlapping labels, so placement candidates always resolve
     // real collisions.
     describe('map-marker', () => {
-        // A ~1° box lands in a small pixel region at the UK-wide projection, so labels overlap heavily.
-        const collisionData = Array.from({ length: 16 }, (_, i) => ({
-            name: `Site ${i + 1}`,
-            lat: 51.5 + (i % 4) * 0.3,
-            lon: -1.5 + Math.floor(i / 4) * 0.3,
-        }));
-        // The map-marker series follows the background series.
-        const MAP_MARKER_SERIES = 1;
-        const markerOptions = (config: AgMapMarkerSeriesOptions['label']): AgChartOptions => ({
-            topology: ukTopology,
-            series: [
-                { type: 'map-shape-background' },
-                {
-                    type: 'map-marker',
-                    data: collisionData,
-                    latitudeKey: 'lat',
-                    longitudeKey: 'lon',
-                    labelKey: 'name',
-                    label: { enabled: true, placement: ['top', 'right', 'left', 'bottom'], ...config },
-                },
-            ],
-        });
-
         it('reposition overlapping labels around the candidate list (alwaysShow: false)', async () => {
             await renderAndSnapshot(markerOptions({ collision: { alwaysShow: false } }));
         });
@@ -201,20 +262,6 @@ describe('label collision avoidance', () => {
 
     // Map-line labels centre on the line, so collision only decides hidden vs kept.
     describe('map-line', () => {
-        const lineOptions = (config: AgMapLineSeriesOptions['label']): AgChartOptions => ({
-            topology: ukRoadTopology,
-            data: ukRoadData,
-            series: [
-                {
-                    type: 'map-line',
-                    idKey: 'name',
-                    labelKey: 'name',
-                    // Large bold labels so neighbouring route names genuinely overlap.
-                    label: { enabled: true, fontSize: 24, fontWeight: 'bold', ...config },
-                },
-            ],
-        });
-
         it('drops overlapping route labels (alwaysShow: false)', async () => {
             await renderAndSnapshot(lineOptions({ collision: { alwaysShow: false } }));
         });
@@ -935,7 +982,9 @@ describe('label collision avoidance', () => {
             legend: { enabled: false },
             padding: { top: 40, right: 40, bottom: 20, left: 40 },
             axes: { x: { type: 'category' }, y: { type: 'number', min: 0, max: 100 } },
-            series: [{ type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label }],
+            series: [
+                { type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', label: { enabled: true, ...label } },
+            ],
         });
 
         // A band too narrow for both end labels, so the second must treat its sibling as an obstacle.
@@ -1168,6 +1217,40 @@ describe('label collision avoidance', () => {
         });
     });
 
+    describe('markers of range-area series without labels', () => {
+        it.each([
+            ['moves a label off', true, 'bottom'],
+            ['keeps a label over the hidden marker of', false, 'top'],
+        ])('%s the high item', async (_, highMarker, placement) => {
+            chart = await createEnterpriseChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        data: [{ x: 'C', low: 1, high: 5.6 }],
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        item: { high: { marker: { enabled: highMarker, size: 30 } } },
+                    },
+                    {
+                        type: 'scatter',
+                        data: [{ x: 'C', value: 5, label: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            });
+
+            expect(getPlacedLabelData<{ placement: string }>(chart, 1).map((p) => p.placement)).toEqual([placement]);
+        });
+    });
+
     // Labels reaching over the corner of a large square marker, where its nominal circle leaves room.
     describe('marker outlines', () => {
         // Styled, a small circle series draws its marker through the itemStyler.
@@ -1217,6 +1300,48 @@ describe('label collision avoidance', () => {
                 ]);
             }
         );
+
+        // One datum's markers are styled apart: each label nearby clears the larger marker, not its sibling.
+        it.each([
+            { large: 'low', at: { x: 5.7, y: 5.7 }, placement: ['bottom-left', 'top-right'], expected: 'top-right' },
+            { large: 'high', at: { x: 4.3, y: 8.3 }, placement: ['top-right', 'bottom-left'], expected: 'bottom-left' },
+        ])('range-area: moves a label off the corner of a $large marker larger than its sibling', async (c) => {
+            chart = await createEnterpriseChart({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 10 },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    {
+                        type: 'range-area',
+                        data: [{ x: 5, low: 5, high: 9 }],
+                        xKey: 'x',
+                        yLowKey: 'low',
+                        yHighKey: 'high',
+                        marker: { enabled: true, shape: 'square', size: 4, itemStyler: () => ({}) },
+                        item: { [c.large]: { marker: { size: 40 } } },
+                        label: { enabled: true, formatter: () => 'A' },
+                    },
+                    {
+                        type: 'scatter',
+                        data: [{ ...c.at, l: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'y',
+                        labelKey: 'l',
+                        size: 4,
+                        label: {
+                            enabled: true,
+                            placement: c.placement,
+                            truncate: false,
+                            wrapping: 'never',
+                            collision: { alwaysShow: false },
+                        },
+                    },
+                ],
+            } as AgChartOptions);
+            expect(getPlacedLabelData<{ placement?: string }>(chart, 1).map((l) => l.placement)).toEqual([c.expected]);
+        });
 
         // A diamond series whose `styler` draws squares: the label must clear the square, not the diamond.
         const DIAMOND = { shape: 'diamond', size: 40 } as const;
@@ -1326,7 +1451,7 @@ describe('label collision avoidance', () => {
             }
         );
 
-        // State restyles the marker after the first render, while node data and layout stay as they were.
+        // State restyles the marker after the first render, but labels are placed from the resting marker.
         describe('marker restyled by state', () => {
             const SERIES_TYPES = ['line', 'area', 'scatter', 'bubble', 'range-area'] as const;
             /** Options of a `type` series drawing `marker`, with any `itemStyler` set where that series takes it. */
@@ -1419,40 +1544,37 @@ describe('label collision avoidance', () => {
                 await waitForChartStability(chart);
             };
 
-            it.each(SERIES_TYPES)('%s: moves a label off the square a selection draws, and back', async (type) => {
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a selection draws a square', async (type) => {
                 await createRestyledChart({
                     ...markerSeries(type, { ...DIAMOND, itemStyler: bySelection }),
                     selection: { enabled: true },
                 });
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(true);
-                expect(neighbourPlacements()).toEqual(['top-right']);
+                expect(neighbourPlacements()).toEqual(['bottom-left']);
                 await select(false);
                 expect(neighbourPlacements()).toEqual(['bottom-left']);
             });
 
             // No styler or selection: the highlight `size` alone resizes the marker.
-            it.each(SERIES_TYPES)(
-                '%s: moves a label onto the square a highlight shrinks, and off again',
-                async (type) => {
-                    await createRestyledChart({
-                        ...markerSeries(type, SQUARE),
-                        highlight: { unhighlightedSeries: { size: 4 } },
-                    });
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                    await hoverNode(0, 0);
-                    expect(neighbourPlacements()).toEqual(['bottom-left']);
-                    await unhover();
-                    expect(neighbourPlacements()).toEqual(['top-right']);
-                }
-            );
+            it.each(SERIES_TYPES)('%s: keeps a label in place while a highlight shrinks the square', async (type) => {
+                await createRestyledChart({
+                    ...markerSeries(type, SQUARE),
+                    highlight: { unhighlightedSeries: { size: 4 } },
+                });
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await hoverNode(0, 0);
+                expect(neighbourPlacements()).toEqual(['top-right']);
+                await unhover();
+                expect(neighbourPlacements()).toEqual(['top-right']);
+            });
 
             // A map marker's itemStyler result is cached per datum, so it is the highlight that restyles it here.
             it.each([
                 ['with', { itemStyler: () => ({ fill: 'red' }) }],
                 ['without', {}],
             ])(
-                'map-marker: shows a label once a highlight shrinks the square it reached over, and hides it again (%s an itemStyler)',
+                'map-marker: keeps a label hidden while a highlight shrinks the square it reaches over (%s an itemStyler)',
                 async (_styled, styler) => {
                     const site = { name: 'Site', lat: 52, lon: -1.5 };
                     const far = { name: 'Far', lat: 54, lon: -3 };
@@ -1489,7 +1611,7 @@ describe('label collision avoidance', () => {
                     } as AgChartOptions);
                     expect(visibleLabelCount(2)).toBe(0);
                     await hoverNode(1, 1);
-                    expect(visibleLabelCount(2)).toBe(1);
+                    expect(visibleLabelCount(2)).toBe(0);
                     await unhover();
                     expect(visibleLabelCount(2)).toBe(0);
                 }
@@ -2556,5 +2678,76 @@ describe('label collision avoidance', () => {
                 expect(ownShapes).toEqual(labels.map(() => ({ owned: 1, onOwnBar: true })));
             }
         );
+    });
+
+    // Each threshold sits between the gap from a label to the neighbouring shape and the gap to the
+    // neighbouring label, so only the shape can collide.
+    describe('neighbouring-shape threshold', () => {
+        const rangeData = ['Q1', 'Q2', 'Q3', 'Q4'].map((q, index) => {
+            const high = 40 + index * 8;
+            return { q, al: 5, ah: high, bl: 5, bh: high, cl: 5, ch: high, dl: 5, dh: high };
+        });
+
+        it.each([
+            {
+                name: 'ignored inside a grouped range bar',
+                options: {
+                    data: rangeData,
+                    series: ['a', 'b', 'c', 'd'].map((key) => ({
+                        type: 'range-bar',
+                        direction: 'horizontal',
+                        xKey: 'q',
+                        yLowKey: `${key}l`,
+                        yHighKey: `${key}h`,
+                        itemPadding: 0,
+                        label: { enabled: true, placement: 'inside', collision: { threshold: 5 } },
+                    })),
+                },
+                expected: [8, 8, 8, 8],
+            },
+            {
+                name: 'ignored inside a waterfall bar',
+                options: {
+                    data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, v: index % 2 === 0 ? 20 : -8 })),
+                    axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
+                    series: [
+                        {
+                            type: 'waterfall',
+                            direction: 'horizontal',
+                            xKey: 'q',
+                            yKey: 'v',
+                            label: { enabled: true, placement: 'inside-center', collision: { threshold: 12 } },
+                        },
+                    ],
+                },
+                expected: [16],
+            },
+            {
+                name: 'ignored inside a funnel stage',
+                options: {
+                    data: Array.from({ length: 10 }, (_, index) => ({ s: `S${index}`, v: 100 - index * 8 })),
+                    series: [
+                        {
+                            type: 'funnel',
+                            stageKey: 's',
+                            valueKey: 'v',
+                            spacingRatio: 0.02,
+                            label: { enabled: true, placement: 'inside-center', collision: { threshold: 20 } },
+                        },
+                    ],
+                },
+                expected: [10],
+            },
+        ])('$name', async ({ options, expected }) => {
+            chart = await createEnterpriseChart({
+                width: 460,
+                height: 600,
+                title: { text: 'Inside labels' },
+                ...options,
+            } as AgChartOptions);
+            const counts = expected.map((_, index) => getVisibleLabelNodes(chart, index).length);
+            expect(counts).toEqual(expected);
+            await compareImageSnapshot(chart, ctx);
+        });
     });
 });

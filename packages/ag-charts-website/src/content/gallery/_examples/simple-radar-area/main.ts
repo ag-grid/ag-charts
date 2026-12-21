@@ -25,6 +25,7 @@ const options: AgPolarChartOptions = {
         position: {
             placement: ['top', 'bottom'],
         },
+        mode: 'shared',
     },
     series: [
         {

@@ -205,7 +205,7 @@ export function hasDimmedOpacity(style?: { opacity?: number; fillOpacity?: numbe
 
 const opaqueMarkerFillCache = new Map<string, boolean>();
 
-export function isOpaqueMarkerFillStyle(style?: { fill?: unknown; fillOpacity?: number; opacity?: number }): boolean {
+function isOpaqueMarkerFillStyle(style?: { fill?: unknown; fillOpacity?: number; opacity?: number }): boolean {
     if (style == null) return false;
 
     let fill = style.fill;

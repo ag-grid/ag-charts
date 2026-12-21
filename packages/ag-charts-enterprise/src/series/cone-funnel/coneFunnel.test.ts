@@ -16,6 +16,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectSceneTrajectory,
     expectWarningsCalls,
@@ -26,6 +27,7 @@ import {
     getSeriesDataNodeGroup,
     getSeriesOptions,
     getSeriesSelectionNodes,
+    getVisibleLabelNodes,
     hoverAction,
     setupMockCanvas,
     setupMockConsole,
@@ -35,6 +37,7 @@ import {
 import { Transformable } from 'ag-charts-core';
 import type { Shape } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     type StageNodeDatum,
     destroyChart,
@@ -106,6 +109,22 @@ describe('ConeFunnelSeries', () => {
 
             target.ctx.highlightManager.updateHighlight(target.id, node);
             await compare();
+        });
+
+        it('outlines the highlighted stage by default', async () => {
+            const target = deproxy(await createEnterpriseChart({ ...CONE_FUNNEL_EXAMPLE }));
+            chart = target;
+
+            const { highlight } = getSeriesOptions<AgConeFunnelSeriesOptions>(chart);
+            expect(highlight?.highlightedItem).toMatchObject({ stroke: 'rgba(0, 0, 0, 0.4)', strokeWidth: 2 });
+            expect(highlight?.unhighlightedItem).toMatchObject({ opacity: 1 });
+
+            target.ctx.highlightManager.updateHighlight(target.id, getSeriesContextNodeData(target).nodeData[1]);
+            await waitForChartStability(chart);
+
+            const highlightNode = getStageHighlightNode(chart);
+            expect(highlightNode?.stroke).toBe('rgba(0, 0, 0, 0.4)');
+            expect(highlightNode?.strokeWidth).toBe(2);
         });
     });
 
@@ -582,6 +601,28 @@ describe('ConeFunnelSeries', () => {
         });
     });
 
+    describe('default label placement', () => {
+        it.each([false, true])(
+            'shows every value label of a horizontal cone funnel, enableRtl=%s',
+            async (enableRtl) => {
+                chart = await createEnterpriseChart({
+                    enableRtl,
+                    data: [
+                        { group: 'Page Visit', value: 490 },
+                        { group: 'Enquiry', value: 340 },
+                        { group: 'Quote', value: 300 },
+                        { group: 'Sale', value: 290 },
+                    ],
+                    seriesArea: { padding: { left: 20, right: 20 } },
+                    series: [{ type: 'cone-funnel', stageKey: 'group', valueKey: 'value', direction: 'horizontal' }],
+                });
+
+                const texts = getVisibleLabelNodes(chart).map((node) => node.text);
+                expect(texts.toSorted((a, b) => a.localeCompare(b))).toEqual(['290', '300', '340', '490']);
+            }
+        );
+    });
+
     describe('animation', () => {
         const frames = spyOnAnimationFrames();
 
@@ -680,3 +721,5 @@ describe('ConeFunnelSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['cone-funnel'], AgCharts);

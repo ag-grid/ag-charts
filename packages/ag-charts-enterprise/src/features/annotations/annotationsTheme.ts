@@ -13,6 +13,8 @@ import {
     type AgLineAnnotationTextStyles,
     type AgMeasurerAnnotationStatistics,
     type AgMeasurerAnnotationStyles,
+    type AgNoteAnnotationStyles,
+    type AgTextAnnotationStyles,
     type StrokeOptions,
     type TextOptions,
     type WithThemeParams,
@@ -112,6 +114,7 @@ export const MEASURER_STATISTICS_THEME: WithThemeParams<AgMeasurerAnnotationStat
     fill: { $ref: 'annotationTextboxBackgroundColor' },
     stroke: { $ref: 'annotationTextboxBorderColor' },
     strokeWidth: 1,
+    cornerRadius: { $ref: 'annotationTextboxBorderRadius' },
     divider: {
         stroke: { $ref: 'annotationDividerColor' },
         strokeWidth: 1,
@@ -119,13 +122,18 @@ export const MEASURER_STATISTICS_THEME: WithThemeParams<AgMeasurerAnnotationStat
     },
 };
 
-export const QUICK_MEASURER_DIVIDER_THEME = { stroke: '#fff', strokeWidth: 1, strokeOpacity: 0.5 };
+export const QUICK_MEASURER_DIVIDER_THEME: WithThemeParams<StrokeOptions> = {
+    stroke: { $ref: 'chartBackgroundColor' },
+    strokeWidth: 1,
+    strokeOpacity: 0.5,
+};
 
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
     ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'foregroundColor' },
+    fillOpacity: 0.15,
     handle: { ...handle },
     text: { ...lineText, position: 'center' },
     label: {
@@ -143,6 +151,29 @@ const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     handle: { ...handle },
     text: { ...lineText },
     statistics: { ...MEASURER_STATISTICS_THEME },
+};
+
+const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
+    ...axes,
+    ...text,
+    color: { $ref: 'textColor' },
+    handle: { ...handle },
+};
+
+const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
+    ...axes,
+    ...text,
+    color: { $ref: 'annotationTextboxTextColor' },
+    fill: { $ref: 'annotationColor' },
+    stroke: { $ref: 'chartBackgroundColor' },
+    strokeWidth: 1,
+    strokeOpacity: 1,
+    handle: { ...handle },
+    background: {
+        fill: { $ref: 'annotationTextboxBackgroundColor' },
+        stroke: { $ref: 'annotationTextboxBorderColor' },
+        strokeWidth: 1,
+    },
 };
 
 const toolbar: WithThemeParams<AgAnnotationsToolbar> = {
@@ -297,27 +328,10 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         handle: { ...handle },
         fill: { $ref: 'foregroundColor' },
     },
-    note: {
-        ...axes,
-        ...text,
-        color: { $ref: 'annotationTextboxTextColor' },
-        fill: { $ref: 'annotationColor' },
-        stroke: { $ref: 'chartBackgroundColor' },
-        strokeWidth: 1,
-        strokeOpacity: 1,
-        handle: { ...handle },
-        background: {
-            fill: { $ref: 'annotationTextboxBackgroundColor' },
-            stroke: { $ref: 'annotationTextboxBorderColor' },
-            strokeWidth: 1,
-        },
-    },
-    text: {
-        ...axes,
-        ...text,
-        color: { $ref: 'textColor' },
-        handle: { ...handle },
-    },
+    note: { ...noteAnnotation },
+    text: { ...textAnnotation },
+    'anchored-text': { ...textAnnotation },
+    'anchored-note': { ...noteAnnotation },
 
     // Shapes
     arrow: {
@@ -373,7 +387,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
             },
             statistics: {
                 ...MEASURER_STATISTICS_THEME,
-                color: '#fff',
+                color: { $ref: 'chartBackgroundColor' },
                 fill: '#e35c5c',
                 strokeWidth: 0,
                 divider: { ...QUICK_MEASURER_DIVIDER_THEME },

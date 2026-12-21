@@ -28,7 +28,7 @@ type NormalisedMapShapeBackgroundStyle = Normalised<
     FillStrokeMorph & NormalisedLineDash
 >;
 
-export interface MapShapeBackgroundNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface MapShapeBackgroundNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly index: number;
     readonly projectedGeometry: Geometry;
     style: AgMapShapeBackgroundThemeableOptions;

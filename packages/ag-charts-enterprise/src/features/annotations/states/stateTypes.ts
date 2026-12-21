@@ -5,7 +5,7 @@ import type {
     AnnotationLineStyle,
     AnnotationOptionsColorPickerType,
     AnnotationType,
-    DataPoint,
+    ValueDataPoint,
 } from '../annotationTypes';
 import type {
     LinearSettingsDialogLineChangeProps,
@@ -21,7 +21,7 @@ export type AnnotationStateEvents = InteractionEvents &
 
 type InteractionEvents = {
     click: {
-        point: DataPoint;
+        point: ValueDataPoint;
         shiftKey: boolean;
         bbox?: BBox;
         textInputValue?: string;
@@ -32,7 +32,7 @@ type InteractionEvents = {
     drag: {
         context: AnnotationContext;
         offset: Point;
-        point: DataPoint;
+        point: ValueDataPoint;
         shiftKey: boolean;
         bbox?: BBox;
         textInputValue?: string;
@@ -40,7 +40,7 @@ type InteractionEvents = {
     dragStart: {
         context: AnnotationContext;
         offset: Point;
-        point: DataPoint;
+        point: ValueDataPoint;
         bbox: BBox | undefined;
         textInputValue: string | undefined;
     };
@@ -48,7 +48,7 @@ type InteractionEvents = {
     hover: {
         context: AnnotationContext;
         offset: Point;
-        point: DataPoint;
+        point: ValueDataPoint;
         shiftKey: boolean;
     };
     keyDown: {
@@ -67,13 +67,13 @@ type InteractionEvents = {
         textInputValue: string | undefined;
     };
     resize: {
-        bbox: BBox;
+        bbox?: BBox;
         textInputValue?: string;
     };
 };
 
 type ActionEvents = {
-    create: { points: DataPoint[] };
+    create: { points: ValueDataPoint[] };
     copy: undefined;
     cut: undefined;
     paste: undefined;

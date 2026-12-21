@@ -11,11 +11,35 @@ import {
     gotoExample,
     hoverCanvas,
     locateCanvas,
+    readFocusIndicatorBounds,
     repeat,
     setupIntrinsicAssertions,
     toExamplePageUrl,
     waitForAllChartUpdates,
 } from './util';
+
+/** Moves the rendered chart into a `<form>` that counts, and cancels, its submissions. */
+async function wrapChartInForm(page: Page) {
+    await page.evaluate(() => {
+        const container = document.getElementById('myChart')!;
+        const form = document.createElement('form');
+        (window as any).formSubmitCount = 0;
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            (window as any).formSubmitCount += 1;
+        });
+        container.replaceWith(form);
+        form.append(container);
+    });
+}
+
+function getFormSubmitCount(page: Page) {
+    return page.evaluate(() => (window as any).formSubmitCount);
+}
+
+function getZoomInButton(page: Page) {
+    return page.getByTitle('Zoom in');
+}
 
 test.describe('zoom', () => {
     setupIntrinsicAssertions(test);
@@ -321,19 +345,9 @@ test.describe('zoom', () => {
 
         async function expectFocusIndicatorInSeriesArea(page: Page) {
             const seriesArea = await page.locator(SELECTORS.seriesArea).evaluate((e) => e.getBoundingClientRect());
-            // The pan targets the outline: `boundingBox()`, and Firefox's `getBoundingClientRect()`, include the stroke.
-            const focusBox = await page
-                .locator(`${SELECTORS.focusIndicator} .ag-charts-focus-svg-outer-path`)
-                .evaluate((path: SVGGraphicsElement) => {
-                    const { x, y, width, height } = path.getBBox();
-                    const { a, d, e, f } = path.getScreenCTM()!;
-                    return {
-                        left: e + a * x,
-                        top: f + d * y,
-                        right: e + a * (x + width),
-                        bottom: f + d * (y + height),
-                    };
-                });
+            // The pan targets the outline, which the helper measures without its stroke.
+            const { x, y, width, height } = await readFocusIndicatorBounds(page);
+            const focusBox = { left: x, top: y, right: x + width, bottom: y + height };
 
             // 1px tolerance: the pan places the focus box flush against the series-area edge.
             expect(focusBox.left).toBeGreaterThanOrEqual(seriesArea.left - 1);
@@ -479,5 +493,32 @@ test.describe('zoom', () => {
             await waitForAllChartUpdates(page);
         }
         await expectChartScreenshot(page, page, 'zoom-range-cross-line-clipped.png', { animations: 'disabled' });
+    });
+
+    test.describe('buttons inside a <form>', () => {
+        test.beforeEach(async ({ page }) => {
+            const { url } = toExamplePageUrl('financial-charts-e2e', 'button-state-borders', 'vanilla');
+            await gotoExample(page, url);
+            await wrapChartInForm(page);
+            await expect(page.getByTitle('Pan left')).toHaveAttribute('aria-disabled', 'true');
+        });
+
+        test.afterEach(async ({ page }) => {
+            // "Pan left" is enabled only once the chart has zoomed in.
+            await expect(page.getByTitle('Pan left')).toHaveAttribute('aria-disabled', 'false');
+            expect(await getFormSubmitCount(page)).toBe(0);
+        });
+
+        test('clicking a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).click();
+        });
+
+        test('pressing Enter on a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).press('Enter');
+        });
+
+        test('pressing Space on a button does not submit the form', async ({ page }) => {
+            await getZoomInButton(page).press('Space');
+        });
     });
 });

@@ -100,7 +100,7 @@ export abstract class AnnotationScene<D = unknown> extends Group<D> {
      * its handles. A scene that snaps its coordinates to whole pixels must override this with the exact points, or
      * its axis labels read the value of the snapped position.
      */
-    protected getSelectionPoints(_datum: unknown, _context: AnnotationContext): Point[] {
+    protected getSelectionPoints(_datum: unknown, _context: AnnotationContext): Array<Partial<Point>> {
         const centres: Point[] = [];
         for (const child of this.children()) {
             if (child instanceof Handle) {

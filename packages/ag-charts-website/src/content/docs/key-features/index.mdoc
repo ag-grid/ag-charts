@@ -224,9 +224,9 @@ Use the `itemStyler` callback function to customise the appearance of a specific
 
 Each series type has its own [series specific styling options](/options/#reference-AgChartOptions-series) depending on the visualisation, with the most common properties being `fill` and `stroke`.
 
-[Series Fills](./fills) can be a solid colour, [a gradient](./fills/#gradients), [a pattern](./fills/#patterns) or [an image](./fills/#images).
+[Series Fills](./fills/) can be a solid colour, [a gradient](./fills-strokes/#gradients), [a pattern](./fills-strokes/#patterns) or [an image](./fills-strokes/#images).
 
-Strokes can have a `stroke` colour, as well as a `strokeWidth` and a `lineDash`, which is either a [named dash pattern](./fills-borders/#line-dash) such as `'dash-dot'` or an array of dash and gap lengths.
+Strokes can have a `stroke` colour, as well as a `strokeWidth` and a `lineDash`, which is either a [named dash pattern](./fills-strokes/#line-dash) such as `'dash-dot'` or an array of dash and gap lengths.
 
 ### Marker Shape
 
@@ -252,17 +252,17 @@ Use the `series.marker` property to customise markers.
 
 ### Chart Elements
 
-Various chart elements can be customised to change their [Fills & Borders](./fills-borders) as well as padding and corner radius.
+Various chart elements can be customised to change their fill, border, padding and corner radius. See [Borders & Padding](./fills-borders/).
 
 ### Themes
 
-AG Charts comes with 5 [Themes](./themes/), each available in light or dark mode.
+AG Charts comes with 6 [Themes](./themes/), each available in light or dark mode. The [Opal theme](./opal-theme/), `ag-opal`, helps with accessibility.
 
 Use the `theme` property to set the theme:
 
 ```js format="snippet"
 {
-    theme: 'ag-default', // or 'ag-sheets', 'ag-polychroma', 'ag-material', 'ag-vivid'
+    theme: 'ag-default', // or 'ag-sheets', 'ag-polychroma', 'ag-material', 'ag-vivid', 'ag-opal'
 }
 ```
 
@@ -452,6 +452,18 @@ You can also use the `initialState` property to set the [initial state](./api-st
             },
         },
     },
+}
+```
+
+## Accessibility
+
+AG Charts supports [Keyboard Navigation](./accessibility-keyboard-navigation/) and [Screen Readers](./accessibility-screen-readers/), and provides the [Opal theme](./opal-theme/), which helps with accessibility. See [Accessibility](./accessibility/) for an overview.
+
+Use `ariaLabel` to set the name that screen readers announce for the chart:
+
+```js format="snippet"
+{
+    ariaLabel: 'Ice cream sales by month',
 }
 ```
 

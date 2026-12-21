@@ -10,4 +10,6 @@ export interface IDataSelectionService extends DataChangeDescriptionListener {
     getDataSetSelection(series: SeriesLike): IDataSetSelection | undefined;
     getDataSelectionState(series: SeriesLike, datumIndex: number | undefined): SelectionState | undefined;
     getDataCandidateState(series: SeriesLike, datumIndex: number | undefined): SelectionState | undefined;
+    /** What {@link getDataSelectionState} answers for every datum of `series` while nothing is selected. */
+    getRestingSelectionState(series: SeriesLike): SelectionState | undefined;
 }

@@ -1,7 +1,6 @@
 import {
-    AgChartOptions,
+    AgCartesianChartOptions,
     AgCharts,
-    AnimationModule,
     AnnotationsModule,
     CategoryAxisModule,
     ContextMenuModule,
@@ -15,7 +14,6 @@ import {
 import { getData } from './data';
 
 ModuleRegistry.registerModules([
-    AnimationModule,
     AnnotationsModule,
     CategoryAxisModule,
     ContextMenuModule,
@@ -25,14 +23,14 @@ ModuleRegistry.registerModules([
     NumberAxisModule,
 ]);
 
-const options: AgChartOptions = {
+const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
     data: getData(),
+    animation: {
+        enabled: false,
+    },
     title: {
         text: 'Monthly Sales Revenue',
-    },
-    subtitle: {
-        text: 'Axis labels and shading are shown for every annotation',
     },
     footnote: {
         text: '2024, values in $1000s',
@@ -54,18 +52,34 @@ const options: AgChartOptions = {
     initialState: {
         annotations: [
             {
+                type: 'horizontal-line',
+                value: 100,
+            },
+            {
                 type: 'line',
-                start: { x: 'Mar', y: 38 },
-                end: { x: 'Jun', y: 80 },
+                start: { x: 'Mar', y: 28 },
+                end: { x: 'Dec', y: 88 },
             },
             {
                 type: 'comment',
-                x: 'Oct',
-                y: 60,
+                x: 'Feb',
+                y: 70,
                 text: 'Single point',
             },
         ],
     },
 };
 
-AgCharts.create(options);
+const chart = AgCharts.create(options);
+
+function setAxisLabelVisible(visible: 'default' | 'selected' | 'always' | 'never') {
+    options.annotations!.axisLabel = visible === 'default' ? undefined : { visible };
+    chart.update(options);
+
+    // The visibility applies to annotations as they are restored, so restore them again.
+    chart.setState(chart.getState());
+
+    for (const id of ['default', 'selected', 'always', 'never']) {
+        document.getElementById(`visible-${id}`)?.setAttribute('aria-pressed', String(id === visible));
+    }
+}

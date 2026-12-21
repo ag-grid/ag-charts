@@ -17,9 +17,9 @@ import type {
     AgAxisListeners,
     AgAxisValue,
     AgCartesianAxisPosition,
+    AgFormatterParams,
     AgTimeInterval,
     AgTimeIntervalUnit,
-    FormatterParams,
 } from 'ag-charts-types';
 
 /** A number on a numeric axis; a unit, an interval or a number of milliseconds on a time axis. */
@@ -124,7 +124,7 @@ export interface AxisContext {
     formatScaleValue<FormatParams extends object = never>(
         value: unknown,
         source: 'annotation-label' | 'crosshair',
-        label?: AxisFormattableLabel<FormatParams, FormatterParams<any>>
+        label?: AxisFormattableLabel<FormatParams, AgFormatterParams<any>>
     ): string;
     /**
      * The text that the `format` or `formatter` of the axis's crosshair label gives a value, or `undefined` when the
@@ -151,6 +151,7 @@ export interface AxisContext {
     pickBand(point: Point): AxisBandDatum | undefined;
     measureBand(value: string): AxisBandMeasurement | undefined;
     getA11YTickData(): AxisA11YTickData[];
+    getA11YTickListLabel(): string | undefined;
     /** Defined only on polar axes; cartesian axes leave it undefined. */
     getPolarLayout?(): PolarAxisLayout;
 }

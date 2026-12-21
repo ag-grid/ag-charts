@@ -17,9 +17,22 @@ The `script-src` policy will work only with `'self'` rule.
 
 ### style-src
 
-The `style-src` policy requires the `unsafe-inline` rule for a few reasons, including positioning tooltips, and styling canvases to accommodate for HiDPI screens.
+Tooltip positions and other styles that the chart sets on its elements work under any `style-src` policy. By default the chart also adds `<style>` elements to the page, and these need one of the following setups:
 
-However, you can avoid this requirement by using the `styleNonce` chart option as shown below. The `styleNonce` property should be set to a random value that changes with each page load.
+- Allow `'unsafe-inline'` in `style-src`.
+- Use a nonce with the `styleNonce` option.
+- Set `injectStyles` to `false` and load the AG Charts stylesheet. This works with `style-src 'self'`.
+
+{% note %}
+Without `'unsafe-inline'`, the policy blocks `style="…"` attributes, even with a nonce. Renderers must not return HTML with `style` attributes.
+{% if isFramework("react") %}
+When server rendering, style the chart's container with a CSS class rather than the `style` prop.
+{% /if %}
+{% /note %}
+
+#### Using a Nonce
+
+Set the `styleNonce` chart option to a random value that changes with each page load.
 
 ```js format="snippet"
 {
@@ -39,19 +52,65 @@ const myTheme = { overrides: { common: { styleNonce: '416d1177' } } };
 const options = { theme: myTheme /* ...other options */ };
 ```
 
+#### Using the AG Charts Stylesheet
+
+Set the `injectStyles` chart option to `false` and load the AG Charts stylesheet. The chart adds no `<style>` elements and therefore works with `style-src 'self'`.
+
+```js format="snippet"
+{
+    injectStyles: false,
+}
+```
+
+Import the stylesheet in your application. When it's bundled and served from your own origin, `style-src 'self'` covers it:
+
+```js
+// AG Charts Community
+import 'ag-charts-community/css/ag-charts-community.css';
+// AG Charts Enterprise, includes the Community styles
+import 'ag-charts-enterprise/css/ag-charts-enterprise.css';
+```
+
+To load it from the CDN instead, add `https://cdn.jsdelivr.net` to `style-src`:
+
+```html
+<!-- AG Charts Community -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-community@{% chartsVersionPatch() %}/dist/css/ag-charts-community.css" />
+
+<!-- AG Charts Enterprise, includes the Community styles -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-charts-enterprise@{% chartsVersionPatch() %}/dist/css/ag-charts-enterprise.css" />
+```
+
+When doing this ensure that you:
+
+- Set `injectStyles: false` for every chart on the page, as a single chart that adds styles raises a violation. A [theme override](./themes/#overrides) does this for all charts.
+- Use the stylesheet from the same AG Charts version as the chart.
+- Load it before your own stylesheets, so that your overrides take precedence.
+- Load it into each shadow root or iframe that contains a chart.
+
+Note that:
+
+- Dev servers and `style-loader` add imported CSS as a `<style>` element, which the policy blocks. Use extracted CSS or a `<link>` instead.
+- `injectStyles` can't be changed after the chart is created.
+- When `injectStyles: false`, [`loadGoogleFonts`](./text/#google-fonts) has no effect.
+
 ### img-src
 
 The `img-src data:` directive is required because the chart uses data URLs to embed SVG icons in CSS files, as well as for chart image exports/downloads. These icons are used in toolbars, context menus, and other interactive elements.
 
 ### Summary
 
-In summary, the minimal rule to load a chart is:
+With default chart options, the minimal rule to load a chart is:
 
 ```html
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
 ```
 
-Alternatively, you can use the `styleNonce` chart option to avoid the `unsafe-inline` requirement.
+With `injectStyles: false`, `'unsafe-inline'` isn't needed:
+
+```html
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:" />
+```
 
 ## Security Vulnerability Testing
 

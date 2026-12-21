@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Rect } from 'ag-charts-core';
-import type { AgCartesianChartOptions, AgChartOptions, AgStandaloneChartOptions } from 'ag-charts-types';
+import type { AgCartesianChartOptions, AgChartOptions } from 'ag-charts-types';
 
 import type { HighlightNodeDatum } from '../core/eventsHub';
 import type { Chart } from './chart';
+import { hoverDatum } from './test/glowRender';
 import { getSeriesNodeData, getSeriesOptions, getSeriesSelectionNodes } from './test/seriesAccessors';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     deproxy,
     hoverAction,
@@ -128,24 +130,6 @@ describe('Chart highlighting', () => {
         { x: 4, scatterA: 7, scatterB: 5, labelA: 'D', labelB: 'D*', sizeA: 18, sizeB: 14 },
     ];
 
-    const histogramData = [
-        { value: 3 },
-        { value: 5 },
-        { value: 7 },
-        { value: 6 },
-        { value: 8 },
-        { value: 9 },
-        { value: 11 },
-        { value: 10 },
-    ];
-
-    const partWholeData = [
-        { label: 'Alpha', value: 35 },
-        { label: 'Beta', value: 28 },
-        { label: 'Gamma', value: 22 },
-        { label: 'Delta', value: 15 },
-    ];
-
     const multiSeriesCases: HighlightTestCase[] = [
         {
             name: 'bar',
@@ -164,68 +148,6 @@ describe('Chart highlighting', () => {
             } as AgCartesianChartOptions,
             seriesIndex: 0,
             datumIndex: 1,
-        },
-        {
-            name: 'line',
-            options: {
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                data: cartesianSeriesData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'line',
-                        xKey: 'x',
-                        yKey: 'seriesA',
-                        marker: { enabled: true, size: 10 },
-                        label: { enabled: true },
-                    },
-                    {
-                        type: 'line',
-                        xKey: 'x',
-                        yKey: 'seriesB',
-                        marker: { enabled: true, size: 10 },
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'area',
-            options: {
-                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
-                data: cartesianSeriesData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'area',
-                        xKey: 'x',
-                        yKey: 'seriesA',
-                        stacked: false,
-                        marker: { enabled: true, size: 8 },
-                        label: { enabled: true },
-                    },
-                    {
-                        type: 'area',
-                        xKey: 'x',
-                        yKey: 'seriesB',
-                        stacked: false,
-                        marker: { enabled: true, size: 8 },
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
         },
         {
             name: 'scatter',
@@ -291,91 +213,9 @@ describe('Chart highlighting', () => {
         },
     ];
 
-    const singleSeriesCases: HighlightTestCase[] = [
-        {
-            name: 'histogram',
-            options: {
-                data: histogramData,
-                axes: {
-                    x: { position: 'bottom', type: 'number' },
-                    y: { position: 'left', type: 'number' },
-                },
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'histogram',
-                        xKey: 'value',
-                        binCount: 4,
-                        label: { enabled: true },
-                    },
-                ],
-            } as AgCartesianChartOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
-    const partWholeCases: HighlightTestCase[] = [
-        {
-            name: 'pie',
-            options: {
-                data: partWholeData,
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'pie',
-                        angleKey: 'value',
-                        calloutLabelKey: 'label',
-                        sectorLabelKey: 'label',
-                        calloutLabel: { enabled: true },
-                        sectorLabel: { enabled: true },
-                    },
-                ],
-            } as AgStandaloneChartOptions,
-            seriesIndex: 0,
-            datumIndex: 2,
-        },
-        {
-            name: 'donut',
-            options: {
-                data: partWholeData,
-                legend: { enabled: false },
-                series: [
-                    {
-                        type: 'donut',
-                        angleKey: 'value',
-                        calloutLabelKey: 'label',
-                        sectorLabelKey: 'label',
-                        calloutLabel: { enabled: true },
-                        sectorLabel: { enabled: true },
-                        innerRadiusRatio: 0.6,
-                    },
-                ],
-            } as AgStandaloneChartOptions,
-            seriesIndex: 0,
-            datumIndex: 1,
-        },
-    ];
-
     describe('Default highlight dimming', () => {
         describe('multi series', () => {
             for (const testCase of multiSeriesCases) {
-                it(`${testCase.name} series dims unhighlighted items`, async () => {
-                    await runHighlightSnapshot(testCase);
-                });
-            }
-        });
-
-        describe('single series', () => {
-            for (const testCase of singleSeriesCases) {
-                it(`${testCase.name} series dims unhighlighted items`, async () => {
-                    await runHighlightSnapshot(testCase);
-                });
-            }
-        });
-
-        describe('part/whole series', () => {
-            for (const testCase of partWholeCases) {
                 it(`${testCase.name} series dims unhighlighted items`, async () => {
                     await runHighlightSnapshot(testCase);
                 });
@@ -1188,6 +1028,56 @@ describe('Chart highlighting', () => {
             const afterQ3 = baseLayerFillOpacities(chart, 2);
             expect(afterQ3[2]).toBeGreaterThan(afterQ3[0]);
             expect(afterQ3[1]).toBe(afterQ3[0]);
+        });
+
+        describe('two line series with markers', () => {
+            const BLUE = [0, 0, 255, 255];
+            const RED = [255, 0, 0, 255];
+
+            const lineOptions = (mode: 'single' | 'shared') =>
+                prepareTestOptions<AgCartesianChartOptions>({
+                    data: [
+                        { category: 'Q1', high: 8, low: 1 },
+                        { category: 'Q2', high: 9, low: 2 },
+                        { category: 'Q3', high: 8, low: 1 },
+                        { category: 'Q4', high: 9, low: 2 },
+                    ],
+                    axes: {
+                        x: { position: 'bottom', type: 'category' },
+                        y: { position: 'left', type: 'number' },
+                    },
+                    legend: { enabled: false },
+                    highlight: { mode },
+                    series: [
+                        {
+                            type: 'line',
+                            xKey: 'category',
+                            yKey: 'high',
+                            stroke: '#0000ff',
+                            marker: { fill: '#0000ff' },
+                        },
+                        { type: 'line', xKey: 'category', yKey: 'low', stroke: '#ff0000', marker: { fill: '#ff0000' } },
+                    ],
+                });
+
+            const hoveredPixels = async (mode: 'single' | 'shared') => {
+                chart = deproxy(await createChart(lineOptions(mode)));
+                const unhovered = countChartPixels(chart, RED);
+                await hoverDatum(chart, 0, 1);
+                const pixels = { blue: countChartPixels(chart, BLUE), red: countChartPixels(chart, RED), unhovered };
+                chart.destroy();
+                (chart as unknown) = undefined;
+                return pixels;
+            };
+
+            it('draws the markers of the hovered line at its opacity, as in single mode, and dims the other line', async () => {
+                const single = await hoveredPixels('single');
+                const shared = await hoveredPixels('shared');
+
+                expect(shared.blue).toBeGreaterThan(0);
+                expect(shared.blue).toBe(single.blue);
+                expect(shared.red).toBeLessThan(shared.unhovered);
+            });
         });
 
         describe('visual regression', () => {

@@ -19,6 +19,10 @@ import { VERSION } from '../../version';
 import type { ChartRegistry } from '../moduleContext';
 import { communityModule } from '../moduleIdentity';
 
+const IS_VERTICAL = {
+    $or: [{ $eq: [{ $path: '../position' }, 'left'] }, { $eq: [{ $path: '../position' }, 'right'] }],
+};
+
 export const CategoryAxisModule: AxisModuleDefinition<
     WithoutCrossLineOptions<AgCategoryAxisOptions>,
     CategoryAxis
@@ -37,7 +41,11 @@ export const CategoryAxisModule: AxisModuleDefinition<
             groupPaddingInner: 0.1,
             maxThicknessRatio: 0.3,
             spacing: 15,
-            label: { rotation: [0, 335], wrapping: 'on-space', truncate: true },
+            label: {
+                rotation: { $if: [IS_VERTICAL, 0, [0, 335]] },
+                wrapping: 'on-space',
+                truncate: true,
+            },
             gridLine: { enabled: false },
             interval: { placement: 'between' },
         },

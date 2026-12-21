@@ -36,6 +36,7 @@ import {
     isFiniteNumber,
     isInputPending,
     isObject,
+    joinElementIds,
     mergeDefaults,
     moduleMatchesChartType,
     pause,
@@ -96,7 +97,7 @@ import type { UpdateProcessor } from './update/processor';
 
 const debug = Debug.create(true, 'opts');
 
-export type TransferableResources = {
+type TransferableResources = {
     container?: HTMLElement;
     styleContainer?: HTMLElement;
     scene: Scene;
@@ -135,7 +136,7 @@ function hasDataInWindow(series: UnknownSeries, window: DataLoadWindow | undefin
     return min > max || (max >= window.start && min <= window.end);
 }
 
-export type ChartTypeFactory = { readonly name: string; create(host: ChartTypeHost): ChartTypeInstance };
+type ChartTypeFactory = { readonly name: string; create(host: ChartTypeHost): ChartTypeInstance };
 
 export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     static readonly className: string = 'Chart';
@@ -384,6 +385,12 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
         // Published immediately so option-derived reads work for the rest of construction.
         ctx.chartState.setValue('options', options.processedOptions as unknown as ChartState['options']);
+        // An integrated chart's host draws the keyboard focus itself.
+        ctx.widgets.seriesWidget.initFocus(
+            ctx.localeManager.t('ariaInitSeriesArea'),
+            ctx.chartState.getValue('options', 'mode') === 'integrated' ? false : undefined,
+            ctx.domManager.mode === 'normal'
+        );
         this.chartType = chartTypeFactory.create(this);
 
         this.chartCaptions = new ChartCaptions(ctx);
@@ -475,7 +482,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 if (border.enabled) {
                     e.layoutBox.shrink(border.strokeWidth);
                 }
-                e.layoutBox.shrink(ctx.chartState.getValue('options', 'padding'));
+                const padding = ctx.chartState.getValue('options', 'padding');
+                e.layoutBox.shrink(padding);
+                e.gutters.left = padding.left;
+                e.gutters.right = padding.right;
                 this.chartCaptions.positionCaptions(e);
             }),
             ctx.eventsHub.on('layout:complete', (e) => this.chartCaptions.positionAbsoluteCaptions(e)),
@@ -801,6 +811,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
 
     private clearCallbackCache() {
         this.ctx.callbackCache.invalidateCache();
+        this.ctx.optionsGraphService.invalidateViews();
         for (const series of this.series) {
             series.resetDatumCallbackCache();
         }
@@ -1101,10 +1112,12 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     }
 
     private updateAriaLabels() {
-        const { domManager } = this.ctx;
-        domManager.updateCanvasLabel(this.getAriaLabel());
+        const { chartWidget } = this.ctx.widgets;
+        chartWidget.setAriaLabel(this.getAriaLabel());
         // The subtitle and footnote supplement the name rather than form part of it, so they describe the chart.
-        domManager.updateCanvasDescription([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined));
+        chartWidget.setAriaDescribedBy(
+            joinElementIds([this.subtitle.a11yTextId, this.footnote.a11yTextId].filter(isDefined))
+        );
     }
 
     private checkUpdateShortcut(checkUpdateType: ChartUpdateType) {

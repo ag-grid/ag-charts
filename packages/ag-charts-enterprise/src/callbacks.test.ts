@@ -1,4 +1,4 @@
-import { afterEach, describe, expect } from 'vitest';
+import { afterEach, describe, expect, vi } from 'vitest';
 
 import {
     type AgAnnotationsEvent,
@@ -16,6 +16,7 @@ import {
     type AgLinearGaugeOptions,
     type AgNodeClickEvent,
     type AgNodeContextMenuActionEvent,
+    type AgQuadrantChartOptions,
     type AgRadialGaugeOptions,
     type AgSeriesAreaContextMenuActionEvent,
     type AgSeriesVisibilityChange,
@@ -329,14 +330,9 @@ describe('AG-14631 context enterprise', () => {
         }
 
         async function clickMenuItem(label: AgContextMenuItemShowOn) {
-            let matchedNode: Element | undefined;
-            for (const node of Array.from(document.querySelectorAll('[role="menuitem"]'))) {
-                if (node.textContent === label) {
-                    matchedNode = node;
-                    break;
-                }
-            }
-            expect(matchedNode).toBeDefined();
+            const items = Array.from(document.querySelectorAll('[role="menuitem"]'));
+            const matchedNode = items.find((node) => node.textContent === label);
+            expect(matchedNode?.textContent).toBe(label);
             matchedNode!.dispatchEvent(new MouseEvent('click'));
             await waitForChartStability(chart);
         }
@@ -471,82 +467,128 @@ describe('AG-13024 API context gauges', () => {
         (chart as unknown) = undefined;
     });
 
-    describe('radial-gauge', () => {
-        function initOptions(): AgRadialGaugeOptions {
-            return {
-                type: 'radial-gauge',
-                value: 80,
-                scale: { min: 0, max: 100, label: { enabled: false } },
-                label: { formatter: chartLabelFormatter.frozen },
-                secondaryLabel: { text: 'Test Score' },
-            };
-        }
+    function radialGaugeOptions(): AgRadialGaugeOptions {
+        return {
+            type: 'radial-gauge',
+            value: 80,
+            scale: { min: 0, max: 100, label: { enabled: false } },
+            label: { formatter: chartLabelFormatter.frozen },
+            secondaryLabel: { text: 'Test Score' },
+        };
+    }
 
+    function linearGaugeOptions(): AgLinearGaugeOptions {
+        return {
+            type: 'linear-gauge',
+            value: 80,
+            scale: { min: 0, max: 100, label: { enabled: false } },
+            label: { formatter: chartLabelFormatter.frozen },
+        };
+    }
+
+    describe.each([
+        ['radial-gauge', 2, radialGaugeOptions],
+        ['linear-gauge', 1, linearGaugeOptions],
+    ] as const)('%s', (_name, labelCalls, initOptions) => {
         test('undefined', async () => {
             const options = initOptions();
             expect(options).not.toHaveProperty('context');
             chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(2).withoutContext();
+            chartLabelFormatter.expect().toHaveBeenCalledTimes(labelCalls).withoutContext();
         });
 
         test('defined to undefined', async () => {
             const options = initOptions();
             options.context = undefined;
             chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(2).withoutContext();
+            chartLabelFormatter.expect().toHaveBeenCalledTimes(labelCalls).withoutContext();
         });
 
         test('defined to null', async () => {
             const options = initOptions();
             options.context = null;
             chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(2).withContext(null);
+            chartLabelFormatter.expect().toHaveBeenCalledTimes(labelCalls).withContext(null);
         });
 
         test('defined to object', async () => {
             const options = initOptions();
             options.context = rootContext;
             chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(2).withContext(rootContext);
+            chartLabelFormatter.expect().toHaveBeenCalledTimes(labelCalls).withContext(rootContext);
         });
     });
+});
 
-    describe('linear-gauge', () => {
-        function initOptions(): AgLinearGaugeOptions {
-            return {
-                type: 'linear-gauge',
+describe('CRT-1347 preset callbacks receive the context last passed in', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: AgChartInstance<AgGaugeOptions> | AgChartInstance<AgQuadrantChartOptions> | undefined;
+
+    afterEach(() => {
+        chart?.destroy();
+        chart = undefined;
+    });
+
+    const lastContext = (mock: { mock: { calls: { context?: unknown }[][] } }) => mock.mock.calls.at(-1)?.[0].context;
+
+    describe.each(['update', 'updateDelta'] as const)('%s', (entry) => {
+        test('radial gauge tooltip renderer', async () => {
+            const renderer = vi.fn((_params: { context?: unknown }) => undefined);
+            const options: AgRadialGaugeOptions = {
+                type: 'radial-gauge',
                 value: 80,
-                scale: { min: 0, max: 100, label: { enabled: false } },
-                label: { formatter: chartLabelFormatter.frozen },
+                scale: { min: 0, max: 100 },
+                tooltip: { renderer },
+                context: { step: 0 },
             };
-        }
+            prepareEnterpriseTestOptions(options);
+            const gauge = AgCharts.createGauge(options);
+            chart = gauge;
+            await waitForChartStability(gauge);
 
-        test('undefined', async () => {
-            const options = initOptions();
-            expect(options).not.toHaveProperty('context');
-            chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(1).withoutContext();
+            // The gauge tooltip renders once per chart, so hover only after the update.
+            const context = { step: 1 };
+            await (entry === 'update' ? gauge.update({ ...options, context }) : gauge.updateDelta({ context }));
+            await waitForChartStability(gauge);
+            await hoverAction(400, 150)(deproxy(gauge));
+            expect(lastContext(renderer)).toBe(context);
         });
 
-        test('defined to undefined', async () => {
-            const options = initOptions();
-            options.context = undefined;
-            chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(1).withoutContext();
-        });
+        test('quadrant itemStyler and axis label formatters, with a user axis context kept', async () => {
+            const itemStyler = vi.fn((_params: { context?: unknown }) => undefined);
+            const xFormatter = vi.fn((_params: { context?: unknown }) => undefined);
+            const yFormatter = vi.fn((_params: { context?: unknown }) => undefined);
+            const xAxisContext = { axis: 'x' };
+            const options: AgQuadrantChartOptions = {
+                data: [
+                    { x: -1, y: -1 },
+                    { x: 1, y: 1 },
+                ],
+                xKey: 'x',
+                yKey: 'y',
+                itemStyler,
+                xAxis: { context: xAxisContext, label: { formatter: xFormatter } },
+                yAxis: { label: { formatter: yFormatter } },
+                context: { step: 0 },
+            };
+            prepareEnterpriseTestOptions(options);
+            const quadrant = AgCharts.createQuadrantChart(options);
+            chart = quadrant;
+            await waitForChartStability(quadrant);
 
-        test('defined to null', async () => {
-            const options = initOptions();
-            options.context = null;
-            chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(1).withContext(null);
-        });
-
-        test('defined to object', async () => {
-            const options = initOptions();
-            options.context = rootContext;
-            chart = await createChart(options);
-            chartLabelFormatter.expect().toHaveBeenCalledTimes(1).withContext(rootContext);
+            for (const context of [options.context, { step: 1 }, { step: 1 }]) {
+                if (context !== options.context) {
+                    await (entry === 'update'
+                        ? quadrant.update({ ...options, context })
+                        : quadrant.updateDelta({ context }));
+                    await waitForChartStability(quadrant);
+                }
+                expect(lastContext(itemStyler)).toBe(context);
+                expect(lastContext(xFormatter)).toBe(xAxisContext);
+                expect(lastContext(yFormatter)).toBe(context);
+            }
         });
     });
 });
@@ -629,6 +671,8 @@ describe('AG-15850 labels', () => {
         (chart as unknown) = undefined;
     });
 
+    const label = () => ({ formatter: mockFormatter.frozen, itemStyler: mockItemStyler.frozen });
+
     // Bespoke: `AgCharts.createGauge` is not covered by the shared factory.
     async function createGauge<O extends AgGaugeOptions>(opts: O): Promise<void> {
         prepareEnterpriseTestOptions(opts);
@@ -646,10 +690,7 @@ describe('AG-15850 labels', () => {
                         fromKey: 'myFrom',
                         toKey: 'myTo',
                         sizeKey: 'mySize',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -674,10 +715,7 @@ describe('AG-15850 labels', () => {
                         fromKey: 'myFrom',
                         toKey: 'myTo',
                         sizeKey: 'mySize',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -701,10 +739,7 @@ describe('AG-15850 labels', () => {
                         type: 'pyramid',
                         valueKey: 'myValue',
                         stageKey: 'myCategory',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -728,10 +763,7 @@ describe('AG-15850 labels', () => {
                         type: 'funnel',
                         valueKey: 'myValue',
                         stageKey: 'myCategory',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -755,10 +787,7 @@ describe('AG-15850 labels', () => {
                         type: 'cone-funnel',
                         valueKey: 'myValue',
                         stageKey: 'myCategory',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -784,11 +813,7 @@ describe('AG-15850 labels', () => {
                         colorKey: 'myValue',
                         labelKey: 'myId',
                         idKey: 'myId',
-                        label: {
-                            enabled: true,
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: { enabled: true, ...label() },
                     },
                 ],
             });
@@ -818,11 +843,7 @@ describe('AG-15850 labels', () => {
                         longitudeKey: 'myLon',
                         labelKey: 'myId',
                         size: 50,
-                        label: {
-                            enabled: true,
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: { enabled: true, ...label() },
                     },
                 ],
             });
@@ -848,10 +869,7 @@ describe('AG-15850 labels', () => {
                         idKey: 'myId',
                         labelKey: 'myId',
                         sizeKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -875,10 +893,7 @@ describe('AG-15850 labels', () => {
                         type: 'sunburst',
                         labelKey: 'myLabel',
                         sizeKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -903,10 +918,7 @@ describe('AG-15850 labels', () => {
                         labelKey: 'myLabel',
                         sizeKey: 'myValue',
                         tile: {
-                            label: {
-                                formatter: mockFormatter.frozen,
-                                itemStyler: mockItemStyler.frozen,
-                            },
+                            label: label(),
                         },
                     },
                 ],
@@ -931,10 +943,7 @@ describe('AG-15850 labels', () => {
                         type: 'line',
                         xKey: 'myCategory',
                         yKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -958,10 +967,7 @@ describe('AG-15850 labels', () => {
                         type: 'area',
                         xKey: 'myCategory',
                         yKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -985,10 +991,7 @@ describe('AG-15850 labels', () => {
                         type: 'bar',
                         xKey: 'myCategory',
                         yKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1013,10 +1016,7 @@ describe('AG-15850 labels', () => {
                         xKey: 'myCategory',
                         yLowKey: 'myValue2',
                         yHighKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1041,10 +1041,7 @@ describe('AG-15850 labels', () => {
                         xKey: 'myCategory',
                         yLowKey: 'myValue2',
                         yHighKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1070,10 +1067,7 @@ describe('AG-15850 labels', () => {
                         yKey: 'myValue2',
                         sizeKey: 'mySize',
                         labelKey: 'mySize',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1097,10 +1091,7 @@ describe('AG-15850 labels', () => {
                         type: 'donut',
                         angleKey: 'myValue',
                         calloutLabelKey: 'myCategory',
-                        calloutLabel: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        calloutLabel: label(),
                     },
                 ],
             });
@@ -1124,10 +1115,7 @@ describe('AG-15850 labels', () => {
                         type: 'radial-bar',
                         angleKey: 'myValue',
                         radiusKey: 'myValue2',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1151,10 +1139,7 @@ describe('AG-15850 labels', () => {
                         type: 'radial-column',
                         angleKey: 'myCategory',
                         radiusKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1178,10 +1163,7 @@ describe('AG-15850 labels', () => {
                         type: 'radar-line',
                         angleKey: 'myCategory',
                         radiusKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1201,10 +1183,7 @@ describe('AG-15850 labels', () => {
             await createGauge({
                 type: 'radial-gauge',
                 value: 70,
-                label: {
-                    formatter: mockFormatter.frozen,
-                    itemStyler: mockItemStyler.frozen,
-                },
+                label: label(),
             });
         });
 
@@ -1222,10 +1201,7 @@ describe('AG-15850 labels', () => {
             await createGauge({
                 type: 'linear-gauge',
                 value: 40,
-                label: {
-                    formatter: mockFormatter.frozen,
-                    itemStyler: mockItemStyler.frozen,
-                },
+                label: label(),
             });
         });
 
@@ -1253,22 +1229,13 @@ describe('AG-15850 labels', () => {
                         yKey: 'myValue',
                         item: {
                             positive: {
-                                label: {
-                                    formatter: mockFormatter.frozen,
-                                    itemStyler: mockItemStyler.frozen,
-                                },
+                                label: label(),
                             },
                             negative: {
-                                label: {
-                                    formatter: mockFormatter.frozen,
-                                    itemStyler: mockItemStyler.frozen,
-                                },
+                                label: label(),
                             },
                             total: {
-                                label: {
-                                    formatter: mockFormatter.frozen,
-                                    itemStyler: mockItemStyler.frozen,
-                                },
+                                label: label(),
                             },
                         },
                     },
@@ -1293,10 +1260,7 @@ describe('AG-15850 labels', () => {
                     {
                         type: 'histogram',
                         xKey: 'myValue',
-                        label: {
-                            formatter: mockFormatter.frozen,
-                            itemStyler: mockItemStyler.frozen,
-                        },
+                        label: label(),
                     },
                 ],
             });
@@ -1390,6 +1354,13 @@ describe('AG-15850 activeChange', () => {
         return calls;
     }
 
+    /** Activates `primed` (checking that it emitted one event), then requests `next`. */
+    async function setActiveItemAfter(primed: AgActiveItemState, next: AgActiveItemState): Promise<void> {
+        await setActiveItem(primed);
+        expect(popCalls().length).toBe(1);
+        await setActiveItem(next);
+    }
+
     describe('line', () => {
         beforeEach(async () => {
             chart = await createEnterpriseChart({
@@ -1480,38 +1451,28 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls().length).toBe(0);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'LineSeries-1' }, false);
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'LineSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'LineSeries-1000' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'LineSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "LineSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'LineSeries-1' }, false);
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'LineSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'LineSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'LineSeries-1' }, false);
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue', seriesId: 'LineSeries-1000' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue', seriesId: 'LineSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "LineSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'LineSeries-1' }, false);
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue22', seriesId: 'LineSeries-2' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue22', seriesId: 'LineSeries-2' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"LineSeries-2","itemId":"myValue22"}'],
             ]);
@@ -1590,38 +1551,28 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BarSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'BarSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BarSeries-1000' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'BarSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "BarSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BarSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'BarSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'BarSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BarSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue', seriesId: 'BarSeries-1000' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue', seriesId: 'BarSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "BarSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BarSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue22', seriesId: 'BarSeries-2' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue22', seriesId: 'BarSeries-2' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"BarSeries-2","itemId":"myValue22"}'],
             ]);
@@ -1689,38 +1640,28 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1000' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "AreaSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'AreaSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'AreaSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue', seriesId: 'AreaSeries-1000' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue', seriesId: 'AreaSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "AreaSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'AreaSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'myValue22', seriesId: 'AreaSeries-2' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 'myValue22', seriesId: 'AreaSeries-2' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"AreaSeries-2","itemId":"myValue22"}'],
             ]);
@@ -1796,38 +1737,28 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1000' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "DonutSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'DonutSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'DonutSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 0, seriesId: 'DonutSeries-1000' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 0, seriesId: 'DonutSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "DonutSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not shown', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 0, seriesId: 'DonutSeries-2' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 0, seriesId: 'DonutSeries-2' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"DonutSeries-2","itemId":0}'],
             ]);
@@ -1835,10 +1766,7 @@ describe('AG-15850 activeChange', () => {
         });
 
         test('setState legend itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'DonutSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 1000, seriesId: 'DonutSeries-1' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 1000, seriesId: 'DonutSeries-1' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"DonutSeries-1","itemId":1000}'],
             ]);
@@ -1935,20 +1863,16 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'WaterfallSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'WaterfallSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'WaterfallSeries-2' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'WaterfallSeries-2' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "WaterfallSeries-2"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'WaterfallSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'WaterfallSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'WaterfallSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
@@ -2059,38 +1983,32 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1000' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1000' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "BoxPlotSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 1000, seriesId: 'BoxPlotSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 1000, seriesId: 'BoxPlotSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: 1000']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 'BoxPlotSeries-1000', seriesId: 'BoxPlotSeries-1000' });
+            await setActiveItemAfter(primed, {
+                type: 'legend',
+                itemId: 'BoxPlotSeries-1000',
+                seriesId: 'BoxPlotSeries-1000',
+            });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "BoxPlotSeries-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState legend itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 0, seriesId: 'BoxPlotSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'legend', itemId: 0, seriesId: 'BoxPlotSeries-1' });
+            await setActiveItemAfter(primed, { type: 'legend', itemId: 0, seriesId: 'BoxPlotSeries-1' });
             expectWarningsCalls().toEqual([
                 ['AG Charts - cannot find legend item: {"seriesId":"BoxPlotSeries-1","itemId":0}'],
             ]);
@@ -2183,29 +2101,22 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'link-1', seriesId: 'SankeySeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 'link-1', seriesId: 'SankeySeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 'A', seriesId: 'SankeySeries-2' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'A', seriesId: 'SankeySeries-2' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "SankeySeries-2"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area link not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'link-1', seriesId: 'SankeySeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 'link-1000', seriesId: 'SankeySeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'link-1000', seriesId: 'SankeySeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "link-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area node not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'link-1', seriesId: 'SankeySeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 'node-1000', seriesId: 'SankeySeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'node-1000', seriesId: 'SankeySeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "node-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
@@ -2296,29 +2207,22 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-2' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-2' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "ChordSeries-2"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area link not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 'link-1000', seriesId: 'ChordSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'link-1000', seriesId: 'ChordSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "link-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area node not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: 'A', seriesId: 'ChordSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: 'node-1000', seriesId: 'ChordSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: 'node-1000', seriesId: 'ChordSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "node-1000"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
@@ -2416,20 +2320,16 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'TreemapSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: '0', seriesId: 'TreemapSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'TreemapSeries-2' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: '0', seriesId: 'TreemapSeries-2' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "TreemapSeries-2"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'TreemapSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: '0;0;4', seriesId: 'TreemapSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: '0;0;4', seriesId: 'TreemapSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "0;0;4"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
@@ -2521,20 +2421,16 @@ describe('AG-15850 activeChange', () => {
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
-        test('setState series-area seriesId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'SunburstSeries-1' });
-            expect(popCalls().length).toBe(1);
+        const primed: AgActiveItemState = { type: 'series-node', itemId: '0', seriesId: 'SunburstSeries-1' };
 
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'SunburstSeries-2' });
+        test('setState series-area seriesId not found', async () => {
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: '0', seriesId: 'SunburstSeries-2' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find seriesId: "SunburstSeries-2"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });
 
         test('setState series-area itemId not found', async () => {
-            await setActiveItem({ type: 'series-node', itemId: '0', seriesId: 'SunburstSeries-1' });
-            expect(popCalls().length).toBe(1);
-
-            await setActiveItem({ type: 'series-node', itemId: '0;0;4', seriesId: 'SunburstSeries-1' });
+            await setActiveItemAfter(primed, { type: 'series-node', itemId: '0;0;4', seriesId: 'SunburstSeries-1' });
             expectWarningsCalls().toEqual([['AG Charts - Cannot find itemId: "0;0;4"']]);
             expect(popCalls()).toEqual([[INACTIVE_SETSTATE_EVENT]]);
         });

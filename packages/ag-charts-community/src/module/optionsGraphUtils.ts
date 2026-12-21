@@ -2,6 +2,9 @@ import { type ModuleScope, type PlainObject, SKIP_JS_BUILTINS, isNumber, isObjec
 
 import type { PaletteType } from './coreModulesTypes';
 
+/** Where a resolved option was set explicitly; a theme default has none. */
+export type OptionSource = 'user' | 'override';
+
 export interface VertexInterface {}
 
 /** Override keys that style only the items whose `type` matches, ahead of the overrides shared by every item. */
@@ -26,6 +29,7 @@ export interface OptionsGraphInterface {
     findNeighbourWithValue(vertex: VertexInterface, value: unknown, edge?: string): VertexInterface | undefined;
     findVertexAtPath(path: Array<string>): VertexInterface | undefined;
     getResolvedPath(path: Array<string>): unknown;
+    resolvePartialTarget(path: Array<string>): void;
     getParamValue(path: string): unknown;
     getPathArray(vertex: VertexInterface): Array<string>;
     getPresetValue(path: Array<string>): unknown;
@@ -56,6 +60,7 @@ export interface OptionsGraphInterface {
         edgeValue?: string,
         userSource?: boolean
     ): void;
+    getOptionSource(path: Array<string>): OptionSource | undefined;
     hasThemeOverride(path: Array<string>): boolean;
     hasUserOption(path: Array<string>): boolean;
     hasUserParam(name: string): boolean;
@@ -80,6 +85,12 @@ export const DEFAULTS_EDGE = 'default';
 export const OVERRIDES_EDGE = 'override';
 export const USER_OPTIONS_EDGE = 'user';
 export const USER_PARTIAL_OPTIONS_EDGE = 'userPartial';
+// What operations graft while a partial resolves, ranked as defaults but ahead of those of the full resolve.
+export const PARTIAL_DEFAULTS_EDGE = 'partialDefault';
+
+// The edges a `$clone` grafts the parts of its value that came from a theme override or default onto.
+export const CLONE_OVERRIDES_EDGE = 'cloneOverride';
+export const CLONE_DEFAULTS_EDGE = 'cloneDefault';
 
 // The edge that connects an option key, whose value is an operation, to its operation.
 export const OPERATION_EDGE = 'operation';
@@ -105,16 +116,19 @@ export function isRatio(value: unknown): value is number {
     return isNumber(value) && value >= 0 && value <= 1;
 }
 
+// Opaque user pass-through payloads, never descended into — so a user-supplied cycle in one of
+// them (e.g. `context` holding a self-referential object) cannot overflow an options walk.
+export const SHALLOW_OPTION_KEYS = new Set<string>(['context', 'data', 'topology']);
+
+export function pathEntersShallowKey(path: string[]) {
+    return path.some((part) => SHALLOW_OPTION_KEYS.has(part));
+}
+
 export function hasPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {
-        // Since this is called so often on large multi series charts, inline the check for `isKey`
-        const isPartKey =
-            typeof part === 'string' &&
-            result != null &&
-            (typeof result === 'object' || Array.isArray(result)) &&
-            part in result;
-        if (!isPartKey) return false;
+        // Own keys of plain objects/arrays only, so a path can't escape the options tree into host/runtime values.
+        if (!isObjectLike(result) || !Object.hasOwn(result, part)) return false;
         result = result[part as any];
     }
     return true;
@@ -124,8 +138,8 @@ export function hasPathSafe(object: PlainObject, path: string[]) {
 export function hasTemplatePathSafe(object: PlainObject, path: string[]) {
     let result: unknown = object;
     for (const part of path) {
-        if (result == null || typeof result !== 'object') return false;
-        if (!(part in result)) {
+        if (!isObjectLike(result)) return false;
+        if (!Object.hasOwn(result, part)) {
             if (Array.isArray(result) || !isListIndex(part)) return false;
             continue;
         }
@@ -137,13 +151,7 @@ export function hasTemplatePathSafe(object: PlainObject, path: string[]) {
 export function getPathSafe(object: PlainObject, path: string[]) {
     let result = object;
     for (const part of path) {
-        // Since this is called so often on large multi series charts, inline the check for `isKey`
-        const isPartKey =
-            typeof part === 'string' &&
-            result != null &&
-            (typeof result === 'object' || Array.isArray(result)) &&
-            part in result;
-        if (!isPartKey) return;
+        if (!isObjectLike(result) || !Object.hasOwn(result, part)) return;
         result = result[part as any];
     }
     return result as unknown;
@@ -165,7 +173,7 @@ export function setPathSafe(object: PlainObject, path: (string | number)[], valu
         let currentValue = result[part];
 
         if (currentValue == null || !isObjectLike(currentValue)) {
-            // TODO: this is not the best fix, this happens when a default value is a string and the user value is an object
+            // A string default overridden by an object user value leaves a non-object parent, so create the container.
             currentValue = Number.isNaN(Number(nextPart)) ? {} : [];
             result[part] = currentValue;
         }

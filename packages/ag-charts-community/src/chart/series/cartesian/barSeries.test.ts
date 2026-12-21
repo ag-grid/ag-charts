@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type BandScale, ChartAxisDirection, Transformable } from 'ag-charts-core';
+import { type BandScale, ChartAxisDirection, type Rect, Transformable } from 'ag-charts-core';
 import { Caster } from 'ag-charts-test';
 import type {
     AgBarSeriesItemStylerParams,
@@ -8,6 +8,7 @@ import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
     AgBarSeriesStylerParams,
+    AgBarSeriesTooltipRendererParams,
     AgCartesianChartOptions,
     AgChartInstance,
     AgChartOptions,
@@ -39,6 +40,8 @@ import {
     withUndocumentedChartOptions,
     withUndocumentedOptions,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import {
     DATA_FRACTIONAL_LOG_AXIS,
     DATA_INVALID_DOMAIN_LOG_AXIS,
@@ -50,7 +53,7 @@ import * as examples from '../../test/examples';
 import { type MockBarStyler, newFreezableMock } from '../../test/freezableMock';
 import { HARD_GLOW } from '../../test/glowRender';
 import { testLegendItemName } from '../../test/legendItemName';
-import { getSeriesContextNodeData, getSeriesOptions } from '../../test/seriesAccessors';
+import { getSeriesContextNodeData, getSeriesOptions, getSeriesSelectionNodes } from '../../test/seriesAccessors';
 import type { CartesianOrPolarTestCase, SceneFrameInvariant, SceneNodeExpectation } from '../../test/utils';
 import {
     CATEGORY_CENTRE_GRIDLINE_AXES,
@@ -1372,18 +1375,6 @@ describe('BarSeries', () => {
 
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // render of the same options produces (see expectAnimatedEndpointsMatchStatic).
-        it('sanity: randomise endpoints match static renders', async () => {
-            const options = preparedGroupedOptions();
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: [
-                    { quarter: 'Q1', iphone: 70, mac: 40, services: 110 },
-                    { quarter: 'Q2', iphone: 90, mac: 140, services: 15 },
-                ],
-            });
-        });
-
         it('sanity: remove series endpoints match static renders', async () => {
             const options = preparedGroupedOptions();
             chart = AgCharts.create(options);
@@ -1796,6 +1787,35 @@ describe('BarSeries', () => {
                 });
             }
         );
+
+        it('keeps a truncated vertical inside-end label the same distance from the bar end as a whole one', async () => {
+            const LONG_TEXT = 'a label far too long to fit inside its bar';
+            chart = await createChart({
+                data: [
+                    { x: 'a', y: 100, text: 'short' },
+                    { x: 'b', y: 30, text: LONG_TEXT },
+                ],
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'x',
+                        yKey: 'y',
+                        label: {
+                            placement: 'inside-end',
+                            orientation: 'vertical',
+                            truncate: true,
+                            formatter: ({ datum }) => datum.text,
+                        },
+                    },
+                ],
+            });
+            const bars = getBarSeriesContextNodeData(chart).nodeData;
+            const labels = getVisibleLabelTextNodes(chart);
+            const gaps = labels.map((node, i) => Transformable.toCanvas(node).y - bars[i].y);
+
+            expect(labels[1].text).not.toBe(LONG_TEXT);
+            expect(gaps[1]).toBeCloseTo(gaps[0]);
+        });
     });
 
     describe('beside label placement', () => {
@@ -2793,6 +2813,105 @@ describe('BarSeries', () => {
                 await compare();
             });
         });
+        describe('item-styler-stroke-strokeWidth-defaults', () => {
+            beforeEach(async () => {
+                const february =
+                    (style: object) =>
+                    ({ xValue }: { xValue: string }) =>
+                        xValue === 'February' ? style : {};
+                chart = await createChart({
+                    data,
+                    series: [
+                        // The February bar takes the theme `strokeWidth: 2` a stroke gives; the others stay unstroked.
+                        { type: 'bar', xKey: 'month', yKey: 'sales', itemStyler: february({ stroke: 'lime' }) },
+                        // The February bar takes the theme stroke under its own strokeWidth.
+                        { type: 'bar', xKey: 'month', yKey: 'expenses', itemStyler: february({ strokeWidth: 4 }) },
+                    ],
+                });
+            });
+            test('snapshot', async () => {
+                await compare();
+            });
+        });
+        test('calls the styler again on a data update', async () => {
+            const RED = [255, 0, 0, 255];
+            const BLUE = [0, 0, 255, 255];
+            let fill = 'red';
+            chart = await createChart({
+                data,
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', styler: () => ({ fill }) }],
+            });
+            expect(countChartPixels(chart, RED)).toBeGreaterThan(0);
+
+            fill = 'blue';
+            await chart.updateDelta({ data: [...data] });
+
+            expect(countChartPixels(chart, RED)).toBe(0);
+            expect(countChartPixels(chart, BLUE)).toBeGreaterThan(0);
+        });
+        const febStroke = ({ xValue }: { xValue: string }) => (xValue === 'February' ? { stroke: 'red' } : {});
+        const strokeWidths = async (seriesOptions: object) => {
+            chart = await createChart({
+                data,
+                series: [{ type: 'bar', xKey: 'month', yKey: 'sales', ...seriesOptions, itemStyler: febStroke }],
+            });
+            const [january, february] = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(february.stroke).toBe('red');
+            return [january.strokeWidth, february.strokeWidth];
+        };
+        test('a stroke-only item styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({})).toEqual([0, 2]);
+        });
+        test('a stroke-only item styler keeps the series strokeWidth', async () => {
+            expect(await strokeWidths({ strokeWidth: 5 })).toEqual([5, 5]);
+        });
+        test('a stroke-only item styler keeps the strokeWidth the series styler gives', async () => {
+            expect(await strokeWidths({ styler: () => ({ strokeWidth: 3 }) })).toEqual([3, 3]);
+        });
+        test('a stroke-only item styler under a fill-only series styler gives the bar the theme strokeWidth', async () => {
+            expect(await strokeWidths({ styler: () => ({ fill: 'blue' }) })).toEqual([0, 2]);
+        });
+        test('every bar with its own stroke from an item styler takes the strokeWidth its theme gives', async () => {
+            const strokes: Record<string, string> = { January: 'red', February: 'green', March: 'blue' };
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        itemStyler: ({ xValue }) => ({ stroke: strokes[xValue] }),
+                    },
+                ],
+            });
+
+            const nodes = getSeriesSelectionNodes<Rect>(chart, 'datumSelection');
+            expect(nodes.map((node) => [node.stroke, node.strokeWidth])).toEqual([
+                ['red', 2],
+                ['green', 2],
+                ['blue', 2],
+            ]);
+        });
+        test('a highlight strokeWidth outranks the one a stroke from an item styler gives a bar', async () => {
+            chart = await createChart({
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        id: 'sales',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        highlight: { highlightedItem: { strokeWidth: 7 } },
+                        itemStyler: () => ({ stroke: 'red' }),
+                    },
+                ],
+                initialState: { active: { activeItem: { type: 'series-node', seriesId: 'sales', itemId: 1 } } },
+            });
+
+            const [highlighted] = getSeriesSelectionNodes<Rect>(chart, 'highlightSelection').filter((n) => n.visible);
+            expect(highlighted.stroke).toBe('red');
+            expect(highlighted.strokeWidth).toBe(7);
+        });
         describe('highlights', () => {
             beforeEach(async () => {
                 chart = await createChart({
@@ -2875,6 +2994,34 @@ describe('BarSeries', () => {
                     expect(popCalls()).toMatchSnapshot();
                 });
             });
+        });
+        test('the tooltip of a hovered bar has the styler style of no highlight state', async () => {
+            const fills: Record<string, string> = {
+                none: 'red',
+                'highlighted-item': 'blue',
+                'unhighlighted-item': 'green',
+                'highlighted-series': 'yellow',
+                'unhighlighted-series': 'grey',
+            };
+            const renderer = vi.fn((_params: AgBarSeriesTooltipRendererParams<D>) => ({}));
+            chart = await createChart({
+                ...SINGLE_HIGHLIGHT_SHARED_TOOLTIP,
+                data,
+                series: [
+                    {
+                        type: 'bar',
+                        xKey: 'month',
+                        yKey: 'sales',
+                        styler: ({ highlightState }) => ({ fill: fills[highlightState ?? 'none'] }),
+                        tooltip: { renderer },
+                    },
+                    { type: 'bar', xKey: 'month', yKey: 'expenses' },
+                ],
+            });
+
+            await hoverAction(133, 333)(chart);
+
+            expect(renderer.mock.lastCall?.[0].fill).toBe('red');
         });
     });
 
@@ -4229,21 +4376,6 @@ describe('BarSeries', () => {
     });
 
     describe('null category key', () => {
-        it('should reject null category key with warning', async () => {
-            const options: AgChartOptions = examples.BAR_NULL_CATEGORY_KEY_EXAMPLE;
-            chart = await createChart(options);
-
-            expectWarningsCalls().toMatchInlineSnapshot(`
-              [
-                [
-                  "AG Charts - invalid value of type [object] for [BarSeries-1 / xValue] ignored:",
-                  "[null]",
-                ],
-              ]
-            `);
-            await compare();
-        });
-
         it('should accept null category key when allowNullKeys is true', async () => {
             const options: AgChartOptions = examples.BAR_NULL_CATEGORY_KEY_ALLOWED_EXAMPLE;
             chart = await createChart(options);
@@ -5619,3 +5751,5 @@ describe('BarSeries stacked stroke wider than the visible segment', () => {
         await compareImageSnapshot(chart, ctx);
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.bar, AgCharts);

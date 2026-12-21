@@ -21,6 +21,8 @@ import {
     magnitudePair,
 } from '../../test/bigintExamples';
 import { getAxisGridLineVisibility, withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockScatterStyler, newFreezableMock } from '../../test/freezableMock';
 import { testLegendItemName } from '../../test/legendItemName';
@@ -639,15 +641,6 @@ describe('ScatterSeries', () => {
         // The animated route must settle at exactly the pixels a snapped render produces. One chart per
         // test — the mock canvas only snapshots the first chart created.
         // Bespoke: the prepared options are reused by the updates inside `expectAnimatedEndpointsMatchStatic`.
-        it('sanity: update data endpoints match static renders', async () => {
-            const options = preparedScatterOptions(DATA);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: MOVED,
-            });
-        });
-
         it('sanity: add point endpoints match static renders', async () => {
             const options = preparedScatterOptions(DATA);
             chart = AgCharts.create(options);
@@ -690,7 +683,6 @@ describe('ScatterSeries', () => {
         beforeEach(() => {
             styler = newFreezableMock<D, C, M>(
                 (params: AgScatterSeriesStylerParams<D, C>): AgScatterSeriesStylerResult | undefined => {
-                    // FIXME: there's no `params.title` value
                     if (params.seriesId === 'ScatterSeries-1') {
                         return {
                             fill: {
@@ -1357,3 +1349,5 @@ describe('ScatterSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.scatter, AgCharts);

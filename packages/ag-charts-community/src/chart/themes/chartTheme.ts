@@ -103,10 +103,7 @@ export class ChartTheme {
             colorScaleFills: [DEFAULT_FILLS.ORANGE, DEFAULT_FILLS.YELLOW, DEFAULT_FILLS.GREEN],
             hierarchyColors: ['#fff', '#e0e5ea', '#c1ccd5', '#a3b4c1', '#859cad'],
             secondSequentialColors: Color.interpolate(
-                [
-                    Color.fromHexString(DEFAULT_FILLS.BLUE),
-                    Color.fromHexString('#cbdef5'), // TODO: Color.lighten(DEFAULT_FILLS.BLUE, ?)
-                ],
+                [Color.fromHexString(DEFAULT_FILLS.BLUE), Color.fromHexString('#cbdef5')],
                 8
             ).map((color) => color.toString()),
             secondDivergingColors: [DEFAULT_FILLS.GREEN, DEFAULT_FILLS.YELLOW, DEFAULT_FILLS.RED],
@@ -313,8 +310,10 @@ export class ChartTheme {
             annotationTextboxTextColor: '#000',
             annotationTextboxBackgroundColor: '#fafafa',
             annotationTextboxBorderColor: '#ddd',
+            annotationTextboxBorderRadius: { $ref: 'borderRadius' },
             annotationDividerColor: '#181d1f',
             shadowFillOpacity: 0.5,
+            axisSelectedBandFillOpacity: 0.2,
             captionLayoutStyle: 'block',
             captionAlignment: 'center',
         };

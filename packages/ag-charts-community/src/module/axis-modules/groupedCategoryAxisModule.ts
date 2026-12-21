@@ -35,7 +35,18 @@ export const GroupedCategoryAxisModule: AxisModuleDefinition<
             tick: { enabled: true, stroke: { $ref: 'groupedCategoryLineColor' } },
             label: {
                 spacing: 10,
-                rotation: 270,
+                rotation: {
+                    $if: [
+                        {
+                            $or: [
+                                { $eq: [{ $path: '../position' }, 'left'] },
+                                { $eq: [{ $path: '../position' }, 'right'] },
+                            ],
+                        },
+                        0,
+                        270,
+                    ],
+                },
                 wrapping: 'on-space',
                 truncate: true,
                 collision: { threshold: 0 },

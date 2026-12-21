@@ -12,7 +12,6 @@ import type {
     FitRegion,
     FontOptions,
     IsAny,
-    ItemLabelSource,
     LabelAvoidance,
     LabelFit,
     LabelFitDescriptor,
@@ -34,6 +33,7 @@ import {
     type NormalisedChartLabelStyleOptions,
     type NormalisedCollisionFreeSeriesLabelOptions,
     type NormalisedSeriesLabelOptions,
+    type PlainObject,
     barLabelObstacles,
     drawnLineHeight,
     fitLabelTextOrOverflow,
@@ -47,12 +47,13 @@ import {
     isRotatable,
     itemLabelClearance,
     labelBoxCentreOffset,
+    labelLineAlign,
+    labelTextBreaksLines,
     lineHeightAtSize,
     markerLabelRect,
     measureLabelText,
     mergeDefaults,
     orientationAngles,
-    refitItemLabelNode,
     resolveLabelAvoidance,
     resolveLabelFitDescriptors,
     rotatedLabelInset,
@@ -80,16 +81,18 @@ import type { DataIdReader } from './data/dataSet';
 import {
     expandLabelBoxExtent,
     expandPlacementLabelBoxExtent,
-    resolvePlacementLabelBoxExtent,
+    labelHasBox,
+    placementLabelHasBox,
     resolvePlacementLabelStyle,
 } from './label';
 import { getItemId } from './series/pickManager';
 import type { DatumIndex, ErrorBoundSeriesNodeDatum, SeriesNodeDatum } from './series/seriesTypes';
+import type { StyleView, StyleViewCallbacks } from './series/styleView';
 
-interface SeriesLike {
+interface SeriesLike extends StyleViewCallbacks {
     id: string;
     ctx: DynamicContext<ChartRegistry>;
-    declarationOrder: number;
+    readonly optionsPath: string[];
     readonly data?: DataIdReader;
     get visible(): boolean;
     cachedCallWithContext<F extends Callback>(fn: F, params: CallbackParam<F>): ReturnType<F> | undefined;
@@ -101,12 +104,6 @@ interface SeriesLike {
     ): HighlightState;
     getSelectionStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
     getCandidateStateString(datumIndex: DatumIndex | undefined): SelectionState | undefined;
-    /** The stroke the item behind a label is drawn with in its current state, for labels that keep an {@link ItemLabelSource}. */
-    drawnItemStroke?(
-        datum: SeriesNodeDatum,
-        isHighlight: boolean,
-        activeHighlight: HighlightNodeDatum | undefined
-    ): { stroke?: unknown; strokeWidth?: number } | undefined;
 }
 
 type Bounds = {
@@ -117,13 +114,13 @@ type Bounds = {
 };
 
 /** Bar `beside-*` placements offset a label perpendicular to the value axis, to the side of its segment. */
-export type BesideBarLabelPlacement = `beside-${'before' | 'after'}-${'start' | 'center' | 'end'}`;
+type BesideBarLabelPlacement = `beside-${'before' | 'after'}-${'start' | 'center' | 'end'}`;
 
 export type BarLabelPlacement =
     'inside-center' | 'inside-start' | 'inside-end' | 'outside-start' | 'outside-end' | BesideBarLabelPlacement;
 
 /** A label's resolved inside/outside placement, selecting which placement-style overrides apply. */
-export type ResolvedLabelPlacement = 'inside' | 'outside';
+type ResolvedLabelPlacement = 'inside' | 'outside';
 
 /** The final placement/orientation a series chose for a label, surfaced to `itemStyler` params. */
 type ResolvedPlacement = Pick<AgChartLabelStylerParams<unknown, unknown>, 'placement' | 'orientation'>;
@@ -157,8 +154,6 @@ type LabelDatum = Point & {
     /** Translation (px) sliding a region-bound label flush inside its region; `undefined`/`0` leaves it anchored. */
     offsetX?: number;
     offsetY?: number;
-    /** Kept by an upright inside label fitted to its item, so a state drawing another stroke re-fits it. */
-    itemRoom?: ItemLabelSource;
 };
 
 /**
@@ -212,7 +207,7 @@ function boundLabelFit(
 }
 
 /** Inside-marker label geometry resolved from a series' configured placements and marker shape. */
-export interface InsidePlacement {
+interface InsidePlacement {
     /** True when every placement is `inside`, so the text is fitted to the marker up front. */
     readonly insideOnly: boolean;
     /** Centres an `inside` label on the marker's inscribed rectangle; set whenever `inside` is a placement. */
@@ -274,7 +269,7 @@ type PlacementStyledLabel<TParams> = NormalisedSeriesLabelOptions<TParams> & {
  * is the `placement` the styler params carry. They differ for series that surface the compass placement
  * itself (line, area, bubble) rather than a coarsened one (range-area's inside/outside band sides).
  */
-export interface CandidatePlacement {
+interface CandidatePlacement {
     readonly style: ResolvedLabelPlacement;
     readonly reported: ResolvedPlacement['placement'];
 }
@@ -319,7 +314,7 @@ function resolveCandidateLabelStyle<TParams>(
         pickPlacementStyle(label, placement.style),
         { placement: placement.reported, orientation }
     );
-    return { font: style, boxPadding: expandLabelBoxExtent(style), hidden: !style.enabled };
+    return { font: style, boxPadding: expandLabelBoxExtent(style), boxed: labelHasBox(style), hidden: !style.enabled };
 }
 
 /**
@@ -379,7 +374,7 @@ export function styledBarLabelBox(
     };
 }
 
-export interface StyledBarLabelBox {
+interface StyledBarLabelBox {
     readonly size: { width: number; height: number };
     readonly font: FontOptions;
     readonly boxPadding: Required<PaddingOptions>;
@@ -388,13 +383,13 @@ export interface StyledBarLabelBox {
 }
 
 /** A bar-family label surface: the placement-styled label every bar/histogram/waterfall/funnel series holds. */
-export type BarLabelSurface<TParams = never> = NormalisedSeriesLabelOptions<TParams> & {
+type BarLabelSurface<TParams = never> = NormalisedSeriesLabelOptions<TParams> & {
     insideStyle?: NormalisedChartLabelPlacementStyleOptions;
     outsideStyle?: NormalisedChartLabelPlacementStyleOptions;
 };
 
 /** The per-series values a bar-family `getLabelData` resolves once before walking its label data. */
-export interface BarLabelDataContext {
+interface BarLabelDataContext {
     /** Per-side extent of the drawn box (padding plus border) around the glyph. */
     readonly box: Required<PaddingOptions>;
     readonly alwaysShow: boolean;
@@ -424,7 +419,7 @@ export function barLabelDataContext<TParams>(label: BarLabelSurface<TParams>): B
             const { width, height } = measureLabelText(text, label);
             return { width: width + box.left + box.right, height: height + box.top + box.bottom };
         },
-        fitFor: resolveLabelFitDescriptors(label, box, !alwaysShow),
+        fitFor: resolveLabelFitDescriptors(label, box, placementLabelHasBox(label), !alwaysShow),
     };
 }
 
@@ -476,7 +471,7 @@ export function withOverlayLabelObstacles(
 type BakedBarLabel = NonNullable<BakedLabelSource['label']> & { readonly fittedFontSize?: number };
 
 /** The `itemStyler` geometry of one bar-label candidate; see {@link buildBarLabelCandidates}. */
-export type BarCandidateStyleResolver = (
+type BarCandidateStyleResolver = (
     nodeDatum: SeriesNodeDatum,
     placement: BarLabelPlacement,
     orientation: AgChartLabelOrientation
@@ -501,6 +496,54 @@ export function createBarCandidateStyleResolver<TParams>(
     };
 }
 
+/** The keys a label `itemStyler` styles, whose value the options graph can derive from the keys it returns. */
+const LABEL_STYLE_KEYS = [
+    'border',
+    'color',
+    'cornerRadius',
+    'enabled',
+    'fill',
+    'fillOpacity',
+    'fontFamily',
+    'fontSize',
+    'fontStyle',
+    'fontWeight',
+    'lineHeight',
+    'padding',
+] as const;
+
+// Labels take no highlight or selection style of their own.
+const NO_LABEL_STATE_OPTIONS = {};
+
+interface LabelStyleViewEntry {
+    readonly view: StyleView<PlainObject>;
+    readonly source: { path: string[] };
+}
+
+// Keyed by the label options, which are new whenever the options resolve again.
+const labelStyleViews = new WeakMap<PlainObject, LabelStyleViewEntry>();
+
+/** The style view of the label options `label`, which sit at `labelPath`. */
+function labelStyleView(series: SeriesLike, labelPath: string[], label: PlainObject): StyleView<PlainObject> {
+    let entry = labelStyleViews.get(label);
+    if (entry == null) {
+        const source = { path: labelPath };
+        const view = series.ctx.optionsGraphService.styleView<PlainObject>({
+            options: NO_LABEL_STATE_OPTIONS,
+            get optionsPath() {
+                return source.path;
+            },
+            styleOptions: label,
+            styleKeys: LABEL_STYLE_KEYS,
+            series,
+        });
+        entry = { view, source };
+        labelStyleViews.set(label, entry);
+    }
+    entry.source.path = labelPath;
+    return entry.view;
+}
+
 export function getLabelStyles<TParams>(
     series: SeriesLike,
     nodeDatum: SeriesNodeDatum | undefined,
@@ -508,7 +551,7 @@ export function getLabelStyles<TParams>(
     label: NormalisedCollisionFreeSeriesLabelOptions<TParams>,
     isHighlight: boolean,
     activeHighlight: HighlightNodeDatum | undefined,
-    labelPath: string[] = ['series', `${series.declarationOrder}`, 'label'],
+    labelPath?: string[],
     placementStyle?: NormalisedChartLabelPlacementStyleOptions,
     resolvedPlacement?: ResolvedPlacement
 ): NormalisedChartLabelStyleOptions & { fontSize: number } {
@@ -554,14 +597,10 @@ export function getLabelStyles<TParams>(
         };
         const lineHeight = drawnLineHeight(resolvedLabel);
         const stylerOutput = series.cachedCallWithContext(label.itemStyler, { ...params, ...styleParams, lineHeight });
-        const stylerResult =
-            series.ctx.optionsGraphService.resolvePartial(
-                labelPath,
-                stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight),
-                { pick: false }
-            ) ?? {};
-
-        return mergeDefaults(stylerResult, styleParams);
+        const item = labelStyleView(series, labelPath ?? [...series.optionsPath, 'label'], label).itemResult(
+            stylerOutput && stylerLineHeightOverrides(stylerOutput, resolvedLabel, lineHeight)
+        );
+        return mergeDefaults(item?.overrides, item?.dependents, styleParams, resolvedLabel);
     }
 
     return resolvedLabel;
@@ -623,14 +662,6 @@ export function updateLabelNode<TParams>(
         if (labelDatum.fittedFontSize != null) {
             textNode.fontSize = labelDatum.fittedFontSize;
             textNode.lineHeight = lineHeightAtSize(style, labelDatum.fittedFontSize);
-        }
-        if (labelDatum.itemRoom != null) {
-            const { datum } = textNode;
-            const drawn = datum == null ? undefined : series.drawnItemStroke?.(datum, isHighlight, activeHighlight);
-            if (drawn != null) {
-                const layout = (labelDatum.rotation ?? 0) === 0 ? 'aligned' : 'turned';
-                refitItemLabelNode(textNode, labelDatum.itemRoom, drawn.stroke, drawn.strokeWidth, style, layout);
-            }
         }
         textNode.setBoxing(style);
         if (isRotatable(textNode)) {
@@ -717,7 +748,7 @@ function isBesidePlacement(placement: BarLabelPlacement): placement is BesideBar
 }
 
 /** The value-axis end an inside/beside placement anchors against, so `spacing` reserves its gap there. */
-export function barValueAnchor(placement: BarLabelPlacement): BarValueAnchor {
+function barValueAnchor(placement: BarLabelPlacement): BarValueAnchor {
     const value = isBesidePlacement(placement) ? besideValuePlacement(placement).valuePlacement : placement;
     if (value.endsWith('-center')) return 'center';
     return value.endsWith('-start') ? 'start' : 'end';
@@ -884,8 +915,6 @@ export interface BarPositionedCandidate<
 > extends PositionedLabelCandidate {
     readonly anchor: OrientationAnchor;
     readonly placement: TPlacement;
-    /** The gap the anchored end keeps from the bar end, any error-bar overhang included. */
-    readonly endSpacing: number;
     /**
      * Inputs {@link createBarPositionedCandidateResolver} rebuilds this candidate from under the style its
      * `itemStyler` resolves there, once the cascade reaches it.
@@ -919,7 +948,7 @@ interface BarCandidateSpec {
  * What distinguishes one candidate within its label's {@link BarCandidateSpec}: enough to rebuild its
  * box under whatever style the `itemStyler` resolves at this placement and orientation.
  */
-export interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
+interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacement> {
     readonly spec: BarCandidateSpec;
     readonly placement: BarLabelPlacement;
     readonly reportedPlacement: TPlacement;
@@ -928,6 +957,8 @@ export interface BarCandidateDeferred<TPlacement extends string = BarLabelPlacem
     readonly region: BoxBounds | undefined;
     /** Drawn-box extent of the configured style at this placement, used when nothing restyles it. */
     readonly placementBox: Required<PaddingOptions>;
+    readonly placementBoxed: boolean;
+    readonly placementFont: FontOptions;
 }
 
 /** Where a block of text hangs off its anchor, read from the baseline the anchor draws it on. */
@@ -1042,10 +1073,12 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
         const reportedPlacement = (reportedPlacements?.[placementIndex] ?? placement) as TPlacement;
         // Per-placement drawn-box extent: an inside candidate uses insideStyle, an outside one outsideStyle,
         // so their padding/border differences move the anchor and size the footprint independently.
-        const placementBox = resolvePlacementLabelBoxExtent(
+        const placementStyle = resolvePlacementLabelStyle(
             label,
             pickPlacementStyle(label, toResolvedPlacement(placement))
         );
+        const placementBox = expandLabelBoxExtent(placementStyle);
+        const placementBoxed = labelHasBox(placementStyle);
         const isInside = placement.startsWith('inside');
         // Inside labels reserve `spacing` on the end they anchor against, so the gap survives the engine's
         // flush/containment (not just the anchor); centred labels reserve nothing.
@@ -1066,7 +1099,17 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
             // Node data outlives the render, so only a candidate something can still restyle carries the
             // inputs to rebuild itself; every other label's are dead as its candidate is built.
             const deferred = restyleable
-                ? { spec: args, placement, reportedPlacement, orientation, insideRegion, region, placementBox }
+                ? {
+                      spec: args,
+                      placement,
+                      reportedPlacement,
+                      orientation,
+                      insideRegion,
+                      region,
+                      placementBox,
+                      placementBoxed,
+                      placementFont: placementStyle,
+                  }
                 : undefined;
             candidates.push(
                 positionBarLabelCandidate(
@@ -1077,6 +1120,8 @@ export function buildBarLabelCandidates<TParams, TPlacement extends string = Bar
                     insideRegion,
                     region,
                     placementBox,
+                    placementBoxed,
+                    placementStyle,
                     undefined,
                     deferred
                 )
@@ -1103,6 +1148,8 @@ function positionBarLabelCandidate<TPlacement extends string>(
     insideRegion: BoxBounds | undefined,
     region: BoxBounds | undefined,
     placementBox: Required<PaddingOptions>,
+    placementBoxed: boolean,
+    placementFont: FontOptions,
     style: CandidateLabelStyle | undefined,
     deferred: BarCandidateDeferred<TPlacement> | undefined
 ): BarPositionedCandidate<TPlacement> {
@@ -1130,6 +1177,12 @@ function positionBarLabelCandidate<TPlacement extends string>(
     });
     const centre = writeLabelBoxCentre({ x: 0, y: 0 }, anchor, width, height, boxPadding);
     const shape = spec.fitted && isInside ? shapeAt?.(anchor) : undefined;
+    const boxed = style?.boxed ?? placementBoxed;
+    // The engine measures a fitted label's lines itself; an unfitted one names the text and font it draws.
+    const lines =
+        spec.fitted || boxed || text == null || !labelTextBreaksLines(text)
+            ? undefined
+            : { text, font: style?.font ?? placementFont, align: labelLineAlign(anchor.textAlign) };
     const { width: fw, height: fh } = getMinOuterRectSize(rotationDeg, width, height);
     return {
         box: { x: centre.x - fw / 2, y: centre.y - fh / 2, width: fw, height: fh },
@@ -1139,7 +1192,6 @@ function positionBarLabelCandidate<TPlacement extends string>(
         rotation: rotationDeg === 0 ? undefined : rotationDeg,
         anchor,
         placement: reportedPlacement,
-        endSpacing,
         size: style == null ? undefined : { width, height },
         hidden: style?.hidden,
         // An outside candidate floats, so it offers no container and only the label's own
@@ -1153,9 +1205,11 @@ function positionBarLabelCandidate<TPlacement extends string>(
                   shapeAlign: regionAlignOf(anchor.textBaseline),
                   anchor,
                   padding: boxPadding,
+                  boxed,
                   font: style?.font,
               }
             : undefined,
+        lines,
         deferred,
     };
 }
@@ -1165,7 +1219,17 @@ function restyleBarLabelCandidate<TPlacement extends string>(
     deferred: BarCandidateDeferred<TPlacement>,
     style: CandidateLabelStyle | undefined
 ): BarPositionedCandidate<TPlacement> {
-    const { spec, placement, reportedPlacement, orientation, insideRegion, region, placementBox } = deferred;
+    const {
+        spec,
+        placement,
+        reportedPlacement,
+        orientation,
+        insideRegion,
+        region,
+        placementBox,
+        placementBoxed,
+        placementFont,
+    } = deferred;
     return positionBarLabelCandidate(
         spec,
         placement,
@@ -1174,6 +1238,8 @@ function restyleBarLabelCandidate<TPlacement extends string>(
         insideRegion,
         region,
         placementBox,
+        placementBoxed,
+        placementFont,
         style,
         undefined
     );

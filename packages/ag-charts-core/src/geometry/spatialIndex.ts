@@ -138,11 +138,25 @@ export class SpatialIndex<R> {
         return false;
     }
 
-    private clampCol(x: number): number {
+    get columnCount(): number {
+        return this.cols;
+    }
+
+    get rowCount(): number {
+        return this.rows;
+    }
+
+    get cellsPerPixel(): number {
+        return this.invCellSize;
+    }
+
+    /** The column holding `x`, clamped to the grid. */
+    clampCol(x: number): number {
         return Math.min(this.cols - 1, Math.max(0, Math.floor((x - this.originX) * this.invCellSize)));
     }
 
-    private clampRow(y: number): number {
+    /** The row holding `y`, clamped to the grid. */
+    clampRow(y: number): number {
         return Math.min(this.rows - 1, Math.max(0, Math.floor((y - this.originY) * this.invCellSize)));
     }
 }

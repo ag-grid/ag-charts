@@ -234,7 +234,7 @@ export class AgChartInstanceProxy implements AgChartProxy {
     async setState(state: AgChartState) {
         if (!this.chart) return;
 
-        const { annotationManager, legendManager, zoomManager } = this.chart.ctx;
+        const { annotationManager, historyManager, legendManager, zoomManager } = this.chart.ctx;
         const originators = this.getEnabledOriginators();
         const originatorsSet = new Set(originators);
 
@@ -249,6 +249,9 @@ export class AgChartInstanceProxy implements AgChartProxy {
         } else {
             await this.setStateOriginators(state, originators);
         }
+
+        // As with `initialState`, undo and cancel return to the restored state, not to one from before it.
+        historyManager.clear();
     }
 
     getSelection(): Iterable<AgSelectionItem<unknown>> {

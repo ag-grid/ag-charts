@@ -23,6 +23,7 @@ import {
     computeLegendBBox,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     dragAction,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
@@ -45,6 +46,7 @@ import {
 } from 'ag-charts-community-test';
 import { AGGREGATION_INDEX_UNSET, ChartAxisDirection, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     destroyChart,
     getHlcAggregationFilter,
@@ -54,6 +56,7 @@ import {
     getSeriesInstance,
 } from '../../test/enterpriseSeriesAccessors';
 import {
+    collectShapes,
     createEnterpriseChart,
     prepareEnterpriseTestOptions,
     renderEnterpriseChartImage,
@@ -168,6 +171,16 @@ describe('HlcSeries', () => {
         it('renders with markers enabled', async () => {
             await renderSeries(withSeries({ marker: { enabled: true } }));
             await compare();
+        });
+
+        it('dashes the close line under the opal theme so it stands apart from the solid high and low lines', async () => {
+            const series = await renderSeries({ ...HLC_OPTIONS, theme: 'ag-opal' });
+            const shapes = collectShapes(series.contentGroup);
+            const dashedItems = (['high', 'low', 'close'] as const).filter((itemType) => {
+                const stroke = shapes.find((shape) => shape.name?.endsWith(`${itemType}Stroke`));
+                return Array.isArray(stroke?.lineDash) && stroke.lineDash.some((length) => length > 0);
+            });
+            expect(dashedItems).toEqual(['close']);
         });
 
         it.each<[string, AgHlcSeriesOptions['interpolation']]>([
@@ -458,9 +471,15 @@ describe('HlcSeries', () => {
             const { canvasX, canvasY } = canvasPointOf(series, closeNode);
             await hoverAction(canvasX, canvasY)(chart);
             await waitForChartStability(chart);
-            const hoverStates = styler.mock.calls.map(stateOf);
-            expect(hoverStates).toContain('highlighted-item');
-            expect(new Set(hoverStates).size, 'once per distinct highlight state').toBe(hoverStates.length);
+            // The tooltip styles the hovered marker in its base state before the redraw clears every callback result,
+            // so the render calls the styler for that state again.
+            expect(styler.mock.calls.map(stateOf)).toEqual([
+                'unhighlighted-item',
+                'none',
+                'highlighted-item',
+                'highlighted-series',
+                'unhighlighted-item',
+            ]);
         });
     });
 
@@ -805,3 +824,5 @@ describe('HlcSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.hlc, AgCharts);

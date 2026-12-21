@@ -35,7 +35,7 @@ import { parseSvg } from '../../rendering/svg';
 import { setSvgLineDashAttributes, setSvgStrokeAttributes } from '../../rendering/svgUtil';
 import type { SerializedNodeState, SerializedShapeProps } from '../../types/scene';
 import type { BBox } from '../bbox';
-import { getSpreadCanvas, tryGetSpreadCanvas } from '../canvas/spreadCanvas';
+import { getShadowSource, getSpreadCanvas, tryGetSpreadCanvas } from '../canvas/spreadCanvas';
 import { ConicGradient } from '../gradient/conicGradient';
 import { Gradient, type GradientParams } from '../gradient/gradient';
 import { LinearGradient } from '../gradient/linearGradient';
@@ -557,7 +557,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     revision = 0;
 
     override markDirty(property?: string): void {
-        this.revision++;
+        // Setters in the base constructors run this before `revision = 0` is assigned; `undefined + 1` would be NaN.
+        this.revision = (this.revision ?? 0) + 1;
         super.markDirty(property);
         this.cachedDefaultGradientFillBBox = undefined;
     }
@@ -1060,8 +1061,7 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         out: SilhouetteBounds,
         bboxOverride?: BBox
     ): boolean {
-        const localBBox: BBox | undefined =
-            bboxOverride ?? (hasLocalTransform(this) ? this.computeBBoxWithoutTransforms() : this.getBBox());
+        const localBBox: BBox | undefined = bboxOverride ?? this.getSilhouetteBBox();
         if (localBBox == null) return false;
 
         const { a, b, c, d, e, f } = matrix;
@@ -1537,7 +1537,17 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         this.applyShadow(ctx, slot);
         ctx.shadowOffsetX += distance;
         ctx.globalAlpha = strength;
-        ctx.drawImage(canvas, 0, 0, width, height, x - distance, y, width, height);
+        ctx.drawImage(
+            getShadowSource(canvas, 0, 0, width, height),
+            0,
+            0,
+            width,
+            height,
+            x - distance,
+            y,
+            width,
+            height
+        );
         ctx.restore();
     }
 
@@ -1571,7 +1581,8 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
         this.applyShadow(land, slot);
         land.shadowOffsetX += distance;
         land.globalAlpha = strength;
-        land.drawImage(silhouette, 0, 0, width, height, x - distance - left, y - top, width, height);
+        const source = getShadowSource(silhouette, 0, 0, width, height);
+        land.drawImage(source, 0, 0, width, height, x - distance - left, y - top, width, height);
         land.restore();
 
         land.save();
@@ -1620,6 +1631,11 @@ export abstract class Shape<TDatum = unknown> extends Node<TDatum> {
     /** Whether the shape snaps its geometry to the device pixel grid, which can move it up to a pixel past its bounds. */
     protected isCrisp(): boolean {
         return false;
+    }
+
+    /** The local bounds that the shadow pre-pass measures the shape's silhouette from. */
+    protected getSilhouetteBBox(): BBox | undefined {
+        return hasLocalTransform(this) ? this.computeBBoxWithoutTransforms() : this.getBBox();
     }
 
     /** Whether everything the shape draws lies within its bounds and stroke reach. False where its path can go past them. */

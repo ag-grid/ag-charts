@@ -20,7 +20,7 @@ import type { ITopology } from '../map-util/topologyTypes';
 
 const { createDatumId } = _ModuleSupport;
 
-export interface MapLineBackgroundNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface MapLineBackgroundNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly index: number;
     readonly projectedGeometry: Geometry;
     style: AgMapLineSeriesStyle;

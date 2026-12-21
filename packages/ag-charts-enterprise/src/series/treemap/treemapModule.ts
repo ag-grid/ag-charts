@@ -5,6 +5,7 @@ import {
     FONT_SIZE_RATIO,
     GLOW_THEME_DEFAULTS,
     ITEM_GLOW_BUCKETS,
+    ITEM_PADDING_DEFAULT,
     LABEL_BOXING_DEFAULTS,
     NEUTRAL_GLOW_THEME_DEFAULTS,
     SERIES_INTERACTION_THEME_DEFAULTS,
@@ -125,7 +126,7 @@ export const TreemapSeriesModule: SeriesModuleDefinition<AgTreemapSeriesOptions>
                 cornerRadius: 0,
                 shadow: SHADOW_THEME_DEFAULTS,
                 glow: NEUTRAL_GLOW_THEME_DEFAULTS,
-                padding: 2,
+                itemPadding: ITEM_PADDING_DEFAULT,
                 gap: 1,
                 highlight: withFollowedGlowThemeDefaults(
                     {

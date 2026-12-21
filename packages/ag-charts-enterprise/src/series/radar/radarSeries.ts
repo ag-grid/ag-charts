@@ -15,12 +15,14 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     Group,
+    HIDDEN_MARKER_STYLE,
     type NormalisedRadarSeriesMarkerOptions,
     type NormalisedRadarSeriesOwnOptions,
     type NormalisedSeriesMarkerStyle,
     type NormalisedSeriesOptions,
     Path,
     type PlacedLabel,
+    type PlainObject,
     type Point,
     type PolarLabelDatum,
     type RequireOptional,
@@ -34,11 +36,11 @@ import {
     placedPolarLabel,
     polarLabelData,
     polarLabelsBBox,
-    resolveLabelFitDescriptors,
     withoutCasts,
     writePlacedPolarLabels,
 } from 'ag-charts-core';
 
+import { restingPolarLabelStyles } from '../util/restingLabelStyle';
 import { radarMarkerDrawMode } from './radarUtil';
 
 const {
@@ -58,13 +60,12 @@ const {
     computeMarkerFocusBounds,
     Marker,
     updateLabelNode,
-    expandLabelBoxExtent,
     getMarkerStyles,
     createDatumId,
     processedDataIsAnimatable,
 } = _ModuleSupport;
 
-export interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
+interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
     readonly index: number;
     readonly label?: PolarLabelDatum;
     readonly point: Readonly<SizedPoint>;
@@ -100,18 +101,8 @@ type RadarNoStylerCompute = _ModuleSupport.MarkerStyleCompute<
     RadarNodeDatum,
     AgSeriesMarkerStyle
 >;
-type RadarStylerCompute = _ModuleSupport.MarkerStyleCompute<
-    RadarSeries<any, any>,
-    RadarPassCtx,
-    RadarNodeDatum,
-    ResolvedRadarStyle<any>
->;
-type RadarStylerApply = _ModuleSupport.MarkerStyleApply<
-    RadarSeries<any, any>,
-    RadarPassCtx,
-    RadarNodeDatum,
-    ResolvedRadarStyle<any>
->;
+type RadarStylerCompute = _ModuleSupport.MarkerStyleCompute<RadarSeries<any, any>, RadarPassCtx, RadarNodeDatum, void>;
+type RadarStylerApply = _ModuleSupport.MarkerStyleApply<RadarSeries<any, any>, RadarPassCtx, RadarNodeDatum, void>;
 
 type StylerResult<TStyle extends AgRadarSeriesStyle> = Omit<TStyle, 'stroke' | 'lineDash' | 'marker'> & {
     stroke?: CssColor;
@@ -359,7 +350,7 @@ export abstract class RadarSeries<
             itemId: radiusKey,
             nodeData,
             labelData: nodeData,
-            styles: getMarkerStyles(this, this.options, marker),
+            styles: getMarkerStyles(this, this.markerView),
         };
     }
 
@@ -470,38 +461,32 @@ export abstract class RadarSeries<
         selectionState,
         datum
     ) => {
-        const stylerStyle = series.getStyle(highlightState);
-        const { stroke, strokeWidth, strokeOpacity } = stylerStyle;
-        return series.getMarkerStyle(
-            ctx.marker,
-            datum,
-            undefined,
-            { isHighlight: ctx.isHighlight, highlightState, selectionState, hideWithSize0: ctx.hideWithSize0 },
-            stylerStyle.marker,
-            { stroke, strokeWidth, strokeOpacity }
-        );
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        return series.markerView.get(highlightState, selectionState, candidateState);
     };
 
-    private static readonly computeStylerStyle: RadarStylerCompute = (series, _ctx, highlightState) => {
-        return series.getStyle(highlightState);
-    };
+    private static readonly computeNothing: RadarStylerCompute = () => {};
 
     private static readonly applyStylerDatum: RadarStylerApply = (
         series,
         ctx,
         datum,
         highlightState,
-        selectionState,
-        stylerStyle
+        selectionState
     ) => {
-        const { stroke, strokeWidth, strokeOpacity } = stylerStyle;
-        datum.style = series.getMarkerStyle(
+        const candidateState = series.getDataCandidacyState(datum.datumIndex);
+        if (ctx.hideWithSize0 && series.isUnselectedItem(selectionState, candidateState)) {
+            return HIDDEN_MARKER_STYLE;
+        }
+        return series.styleMarkerItem(
+            series.markerView,
             ctx.marker,
-            datum,
+            datum.datum,
             series.getDatumStylerProperties(datum.datum),
-            { isHighlight: ctx.isHighlight, highlightState, selectionState, hideWithSize0: ctx.hideWithSize0 },
-            stylerStyle.marker,
-            { stroke, strokeWidth, strokeOpacity }
+            series.itemStates(highlightState, selectionState, candidateState)
         );
     };
 
@@ -522,17 +507,22 @@ export abstract class RadarSeries<
                 ctx,
                 {
                     compute: RadarSeries.computeNoStylerMarkerStyle,
-                    apply: _ModuleSupport.Series.assignCachedStyle,
+                    apply: _ModuleSupport.Series.cachedStyle,
                 }
             );
             return;
         }
 
-        this.runMarkerStylePass<RadarPassCtx, RadarNodeDatum, ResolvedRadarStyle<any>, RadarSeries<any, any>>(
+        this.runMarkerStylePass<RadarPassCtx, RadarNodeDatum, void, RadarSeries<any, any>>(
             selection,
             isHighlight,
             ctx,
-            { hoveredItemShadow: true, compute: RadarSeries.computeStylerStyle, apply: RadarSeries.applyStylerDatum }
+            {
+                hoveredItemShadow: true,
+                cacheable: false,
+                compute: RadarSeries.computeNothing,
+                apply: RadarSeries.applyStylerDatum,
+            }
         );
     }
 
@@ -616,9 +606,8 @@ export abstract class RadarSeries<
     override getLabelData() {
         const { label } = this.options;
         if (!label.enabled) return [];
-        const boxPadding = expandLabelBoxExtent(label);
-        const style = { font: label, boxPadding, fit: resolveLabelFitDescriptors(label, boxPadding, false) };
-        return polarLabelData(this.nodeData, style, this.centerX, this.centerY);
+        const styleOf = restingPolarLabelStyles(this, label, this.makeLabelStylerParams(), true);
+        return polarLabelData(this.nodeData, styleOf, this.centerX, this.centerY);
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
@@ -643,9 +632,14 @@ export abstract class RadarSeries<
         const allowNullKeys = this.options.allowNullKeys ?? false;
         if (angleValue === undefined && !allowNullKeys) return; // eslint-disable-line sonarjs/different-types-comparison
 
-        const activeStyle = this.getMarkerStyle(marker, { datum, datumIndex }, this.getDatumStylerProperties(datum), {
-            isHighlight: false,
-        });
+        const activeStyle = this.markerItemStyle(
+            this.markerView,
+            marker,
+            datumIndex,
+            datum,
+            false,
+            this.getDatumStylerProperties(datum)
+        );
 
         return this.formatTooltipWithContext(
             tooltip,
@@ -957,35 +951,57 @@ export abstract class RadarSeries<
         candidateStateEnum: _ModuleSupport.SelectionState | undefined
     ): CallbackParam<NonNullable<TOptions['styler']>>;
 
-    protected getStylerResult(
-        stylerResult: StylerResult<TStyle>,
+    private stylerSources(highlightState: _ModuleSupport.HighlightState | undefined) {
+        return this.markerView.styler(
+            highlightState ?? _ModuleSupport.HighlightState.None,
+            this.getDataSelectionState(undefined),
+            this.getDataCandidacyState(undefined)
+        );
+    }
+
+    /** The series `styler` result in a state, resolved at the series options. */
+    protected stylerResult(highlightState: _ModuleSupport.HighlightState | undefined): StylerResult<TStyle> {
+        // The resolved result is untyped, so convert back to TStyle.
+        return (this.stylerSources(highlightState)?.result ?? {}) as StylerResult<TStyle>;
+    }
+
+    /**
+     * The marker style in a state, before state styles: the keys the series styler returned, then any an item
+     * derived, then those the series styler derived, then the marker options, then the line's options.
+     */
+    protected markerStyle(
         highlightState: _ModuleSupport.HighlightState | undefined,
-        selectionState: _ModuleSupport.SelectionState | undefined,
-        candidateState: _ModuleSupport.SelectionState | undefined
-    ): StylerResult<TStyle> {
-        const { styler } = this.options;
-        if (styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            const cbResult = this.cachedCallWithContext(styler, stylerParams) ?? {};
-            const resolved = this.ctx.optionsGraphService.resolvePartial(
-                ['series', `${this.declarationOrder}`],
-                cbResult,
-                { pick: false }
-            );
-            if (resolved) {
-                // The return-type of resolvePartial can stealthily introduce `any` (e.g. stylerResult.marker becomes of
-                // type `any`). So convert back to TStyle to avoid this.
-                stylerResult = resolved as StylerResult<TStyle>;
-            }
-        }
-        return stylerResult;
+        dependents?: PlainObject
+    ): Required<NormalisedSeriesMarkerStyle> {
+        return this.ownMarkerStyle(this.stylerSources(highlightState), dependents, this.options.marker);
+    }
+
+    protected readonly markerView = this.createMarkerView();
+
+    private createMarkerView() {
+        const series = this;
+        return this.createSeriesMarkerView({
+            path: ['marker'],
+            stylerPath: ['marker'],
+            baseStyle: (highlightState, _selectionState, _candidateState, _applyStyler, dependents) =>
+                series.markerStyle(highlightState, dependents),
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+        });
     }
 
     abstract getStyle(highlightState: _ModuleSupport.HighlightState | undefined): ResolvedRadarStyle<TStyle>;
 
     public getFormattedMarkerStyle(datum: RadarNodeDatum) {
-        const { angleKey, radiusKey, marker } = this.options;
-        return this.getMarkerStyle(marker, datum, { angleKey, radiusKey }, { isHighlight: true });
+        return this.markerItemStyle(
+            this.markerView,
+            this.options.marker,
+            datum.datumIndex,
+            datum.datum,
+            true,
+            this.getDatumStylerProperties(datum.datum),
+            { size: datum.point.size }
+        );
     }
 
     protected override computeFocusBounds(opts: _ModuleSupport.PickFocusInputs): BBox | undefined {

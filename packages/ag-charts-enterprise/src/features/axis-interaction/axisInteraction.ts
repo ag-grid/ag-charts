@@ -20,6 +20,7 @@ import {
     boxEmpty,
     boxesEqual,
     callWithContext,
+    rotatePoint,
 } from 'ag-charts-core';
 
 type AxisContext = _ModuleSupport.AxisContext;
@@ -61,6 +62,20 @@ function hasDraggableAxes(ctx: DynamicContext<ChartRegistry>): boolean {
     return !!(options?.zoom?.enabled && options.zoom.enableAxisDragging);
 }
 
+/** The axis-aligned box a tick's focus outline covers once its rotation is applied. */
+function rotatedFocusBounds({ focusBounds, focusRotation }: AxisA11YTickData): BBox {
+    if (focusRotation == null) return focusBounds;
+    const { angle, originX, originY } = focusRotation;
+    const { x, y, width, height } = focusBounds;
+    const corners = [
+        rotatePoint(x, y, angle, originX, originY),
+        rotatePoint(x + width, y, angle, originX, originY),
+        rotatePoint(x + width, y + height, angle, originX, originY),
+        rotatePoint(x, y + height, angle, originX, originY),
+    ];
+    return BBox.merge(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
+}
+
 function needsTabStop(chartService: ChartService, axisCtx: AxisContext): boolean {
     return hasAxisListener(chartService, axisCtx, false);
 }
@@ -95,12 +110,13 @@ export class AxisInteraction extends AbstractModuleInstance {
     constructor(readonly ctx: DynamicContext<ChartRegistry>) {
         super();
 
-        if (ctx.widgets.seriesDragInterpreter) {
+        const seriesDragInterpreter = ctx.widgets.seriesWidget.dragInterpreter;
+        if (seriesDragInterpreter) {
             this.cleanup.register(
-                ctx.widgets.seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
-                ctx.widgets.seriesDragInterpreter.events.on('drag-end', (event) => this.onSeriesAreaDragEnd(event))
+                seriesDragInterpreter.events.on('dblclick', (event) => this.onSeriesAreaDoubleClick(event)),
+                seriesDragInterpreter.events.on('drag-start', (event) => this.onSeriesAreaDragStart(event)),
+                seriesDragInterpreter.events.on('drag-move', (event) => this.onSeriesAreaDragMove(event)),
+                seriesDragInterpreter.events.on('drag-end', (event) => this.onSeriesAreaDragEnd(event))
             );
         }
         this.cleanup.register(
@@ -242,7 +258,10 @@ export class AxisInteraction extends AbstractModuleInstance {
         const focusedTick = this.findFocusedTick();
         for (const axis of this.axes) {
             const axisCtx = this.ctx.axisManager.getAxisIdContext(axis.axisId);
-            if (axisCtx != null) this.updateTickButtons(axis, axisCtx);
+            if (axisCtx == null) continue;
+            // Tick buttons are positioned relative to the axis bounds, so both must come from the same layout.
+            this.updateAxisInteraction(axis, axisCtx);
+            this.updateTickButtons(axis, axisCtx);
         }
         if (focusedTick != null) {
             this.restoreTickFocus(focusedTick, true);
@@ -578,7 +597,7 @@ export class AxisInteraction extends AbstractModuleInstance {
     }
 
     private createAxisInteraction(axisId: AxisID, direction: ChartAxisDirection): ProxyAxis {
-        const div = this.ctx.widgets.acquireAxisWidget(axisId);
+        const div = this.ctx.widgets.chartWidget.acquireAxisWidget(axisId);
         const dragInterpretation = div.acquireInteractions().dragInterpreter.events;
 
         dragInterpretation.on('drag-start', (event) => {
@@ -651,7 +670,9 @@ export class AxisInteraction extends AbstractModuleInstance {
         const { chartService } = this.ctx;
         axis.a11yTickData = axisCtx.getA11YTickData();
         const tickButtonList = axis.div.acquireInteractions().tickButtons;
-        tickButtonList.setRovingTabIndex(needsTabStop(chartService, axisCtx) ? 0 : -1);
+        const tabStop = needsTabStop(chartService, axisCtx);
+        tickButtonList.setRovingTabIndex(tabStop ? 0 : -1);
+        tickButtonList.setAriaLabel(axisCtx.getA11YTickListLabel());
         tickButtonList.resize(axis.a11yTickData.length, (): ButtonWidget => {
             const b = new ButtonWidget();
             b.addClass('ag-charts-proxy-elem');
@@ -660,10 +681,20 @@ export class AxisInteraction extends AbstractModuleInstance {
             b.addListener('focus', () => this.tickRefresh.flushNow());
             return b;
         });
+        // Firefox draws the screen-reader cursor badly around a list with no size, so give it the union of its ticks.
+        const listBounds = BBox.merge(axis.a11yTickData.map(rotatedFocusBounds));
+        if (axis.a11yTickData.length > 0) {
+            tickButtonList.setBounds(listBounds);
+        }
         for (const button of tickButtonList.iterateChildren()) {
             const { ariaLabel, focusBounds, focusRotation } = axis.a11yTickData[button.index];
             button.setTextContent(ariaLabel);
-            button.setBounds(focusBounds);
+            button.setBounds({
+                x: focusBounds.x - listBounds.x,
+                y: focusBounds.y - listBounds.y,
+                width: focusBounds.width,
+                height: focusBounds.height,
+            });
             button.setRotation(
                 focusRotation?.angle,
                 (focusRotation?.originX ?? 0) - focusBounds.x,

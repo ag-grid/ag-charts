@@ -46,7 +46,7 @@ const options: AgChartOptions = {
             secondaryLabel: {
                 formatter: ({ value }) => (value != null ? percentageFormatter.format(value) : undefined),
             },
-            padding: 3,
+            itemPadding: 3,
         },
     ],
     title: {

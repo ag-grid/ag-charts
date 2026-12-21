@@ -21,6 +21,8 @@ const options: AgChartOptions = {
                             fill: 'yellow',
                             stroke: 'gold',
                             strokeWidth: 2,
+                            size: 14,
+                            glow: { fill: 'orange' },
                         },
                         unhighlightedItem: {
                             fill: 'maroon',

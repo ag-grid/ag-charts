@@ -34,6 +34,51 @@ function convertBooleanAttributes(template: string) {
         );
 }
 
+const TAG_ATTRIBUTES = `(?:\\s+[\\w:-]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?)*\\s*`;
+const SELECT_ELEMENT = new RegExp(`(<select${TAG_ATTRIBUTES})>([\\s\\S]*?)</select>`, 'g');
+const OPTION_ELEMENT = new RegExp(`<option(${TAG_ATTRIBUTES})>([^<]*)`, 'g');
+const ATTRIBUTE = /\s+([\w:-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g;
+
+function asJsxString(value: string) {
+    if (!value.includes('"')) return `"${value}"`;
+    if (!value.includes("'")) return `'${value}'`;
+    return `{${JSON.stringify(value)}}`;
+}
+
+/**
+ * React ignores `selected` on an `<option>` and warns about it, so the selected option's value moves to its
+ * `<select>` as `defaultValue`, which keeps the select uncontrolled.
+ */
+function convertSelectedOptions(template: string) {
+    return template.replace(SELECT_ELEMENT, (select, openTag: string, content: string) => {
+        let defaultValue: string | undefined;
+        const options = content.replace(OPTION_ELEMENT, (option, attributes: string, text: string) => {
+            let value: string | undefined;
+            let selected = false;
+            const kept = attributes.replace(ATTRIBUTE, (attribute, name: string, attributeValue?: string) => {
+                if (name === 'selected') {
+                    selected = true;
+                    return '';
+                }
+                if (name === 'value') value = attributeValue;
+                return attribute;
+            });
+            if (!selected) return option;
+            // The last selected option wins, as in the browser. Without a `value`, an option's value is its text.
+            defaultValue = value ?? asJsxString(text.trim().replace(/\s+/g, ' '));
+            if (!/^["'{]/.test(defaultValue)) defaultValue = `"${defaultValue}"`;
+            return `<option${kept}>${text}`;
+        });
+        if (defaultValue == null) return select;
+        // A select that already sets its value keeps it; its options still lose `selected`, which React ignores.
+        const hasValue = Array.from(openTag.matchAll(ATTRIBUTE), ([, name]) => name).some(
+            (name) => name === 'value' || name === 'defaultValue'
+        );
+        if (hasValue) return `${openTag}>${options}</select>`;
+        return `${openTag.trimEnd()} defaultValue=${defaultValue}>${options}</select>`;
+    });
+}
+
 export function convertTemplate(template: string) {
     template = convertBooleanAttributes(template);
 
@@ -81,7 +126,7 @@ function typeHandlerArgs(handler: string, args: string): string {
 }
 
 export function convertFunctionalTemplate(template: string, { typed = false } = {}) {
-    template = convertBooleanAttributes(template);
+    template = convertSelectedOptions(convertBooleanAttributes(template));
     // Before the handlers become JSX expressions, whose generics (`Parameters<typeof fn>`) contain a `>`
     template = template.replace(/<input (.+?[^=])>/g, '<input $1 />');
 
@@ -128,8 +173,7 @@ export function convertFunctionalTemplate(template: string, { typed = false } = 
         .replace(/ for=/g, ' htmlFor=')
         // when using fontawesome just use "class" instead - it's always the case that we're treating it as a raw value
         // I had some fancy regex here to exclude rows with <i class but I thought this was easier to grok and maintain
-        .replace(/<i className=/g, '<i class=')
-        .replace(/ <option (.*)selected=""/g, '<option $1');
+        .replace(/<i className=/g, '<i class=');
 
     if (Array.from(template.matchAll(/<AgCharts/g)).length > 1) {
         template = `<Fragment>\n${template}\n</Fragment>`;

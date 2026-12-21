@@ -35,6 +35,19 @@ const MAX_CACHE_ENTRIES = 1024;
 
 const stringShapeCache = new Map<string, ExtendedPath2D>();
 
+// From size 1 up, a built-in shape traces the same commands scaled by size, so its curvature scales with it.
+const unitCurveRadii = new Map<AgMarkerShape, number>();
+const CURVE_RADIUS_FLOOR_TOLERANCE = 1e-6;
+
+function unitCurveRadius(shape: AgMarkerShape): number {
+    let radius = unitCurveRadii.get(shape);
+    if (radius === undefined) {
+        radius = traceMarkerShape(shape, 1, 1).minCurveRadius();
+        unitCurveRadii.set(shape, radius);
+    }
+    return radius;
+}
+
 /** One custom shape's paths at one pixel ratio, by size. */
 interface CustomPaths {
     readonly recent: Map<number, ExtendedPath2D>;
@@ -52,6 +65,7 @@ export function getSharedMarkerPath(shape: AgMarkerShape, size: number, pixelRat
         if (path === undefined) {
             if (stringShapeCache.size >= MAX_CACHE_ENTRIES) stringShapeCache.clear();
             path = traceMarkerShape(shape, size, 1);
+            if (size >= 1) path.setCurveRadiusFloor(unitCurveRadius(shape) * size * (1 - CURVE_RADIUS_FLOOR_TOLERANCE));
             stringShapeCache.set(key, path);
         }
         return path;

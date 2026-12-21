@@ -28,7 +28,7 @@ export type DataSetSelectionsIterator = {
 
 export type SelectionChanges = SelectionChangesWithItems | SelectionChangesDeltaOnly;
 
-export function toStartAndLength(start: number, end: number): [number, number] {
+function toStartAndLength(start: number, end: number): [number, number] {
     if (start > end) {
         [start, end] = [end, start];
     }

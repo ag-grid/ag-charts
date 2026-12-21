@@ -66,7 +66,7 @@
 .ag-charts-proxy-elem[data-focus-override='true'],
 .ag-charts-proxy-elem:focus-visible {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
 }
 
 .ag-charts-proxy-elem[data-focus-override='false'] {
@@ -86,7 +86,7 @@
 /* `!important` so the focus border wins over the `.ag-charts-proxy-elem` border reset. */
 .ag-charts-proxy-scrollbar-thumb-focus {
     border: var(--ag-charts-focus-border) !important;
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
     box-sizing: border-box;
     opacity: 0;
     pointer-events: none;

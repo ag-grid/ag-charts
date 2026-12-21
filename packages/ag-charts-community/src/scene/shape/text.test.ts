@@ -8,6 +8,7 @@ import {
     RotatableText,
     Text,
     cachedTextMeasurer,
+    measureLabelText,
     wrapText,
 } from 'ag-charts-core';
 import type { IScene } from 'ag-charts-core';
@@ -1057,6 +1058,26 @@ describe('Text', () => {
 
     // A number beside RTL text reorders to `5-` in either paragraph direction, so the marks are
     // driven by the text itself; only the paragraph direction is driven by the scene.
+    describe('serialize', () => {
+        it.each([
+            ['plain string', 'Sales', 'Sales'],
+            ['number', 42, '42'],
+            [
+                'rich text',
+                [
+                    { type: 'text', text: 'Sales ', ...SEGMENT_OPTIONS },
+                    { type: 'text', text: 42, ...SEGMENT_OPTIONS },
+                    { type: 'image', url: 'icon.svg', width: 8, height: 8, alt: '!' },
+                ],
+                'Sales 42!',
+            ],
+            ['undefined', undefined, undefined],
+        ] as const)('serialises %s as its plain text', (_name, text, expected) => {
+            const node = Object.assign(new Text(), BASE_OPTIONS, { text: text as any });
+            expect(node.serialize().props).toMatchObject({ text: expected });
+        });
+    });
+
     describe('directional text runs', () => {
         const HEBREW = '\u05DE\u05DB\u05D9\u05E8\u05D5\u05EA';
         const marked = (text: string) => `${LtrEmbedding}${text}${PopDirectionalFormatting}`;
@@ -1125,6 +1146,39 @@ describe('Text', () => {
             ['center', 'center'],
         ] as const)('resolves textAlign %s to %s in an RTL scene', (textAlign, expected) => {
             expect(render('-5', 'rtl', textAlign).textAlign).toBe(expected);
+        });
+    });
+
+    describe('measurePlainTextBBox', () => {
+        it.each<[string, string, Partial<typeof BASE_OPTIONS>]>([
+            ['one line', 'Testing testing', {}],
+            ['several lines with natural height', ' Testing\ntesting  \n123 ', { lineHeight: undefined }],
+            ['a set line height', 'Testing\ntesting', { lineHeight: 30 }],
+            ['a centred middle baseline', 'Testing testing', { textAlign: 'center', textBaseline: 'middle' }],
+            ['an end alphabetic baseline', 'Testing\ntesting', { textAlign: 'end', textBaseline: 'alphabetic' }],
+            ['a right bottom baseline', 'Testing', { textAlign: 'right', textBaseline: 'bottom', fontSize: 9 }],
+            ['empty text', '', {}],
+        ])('measures %s as a detached node does', (_name, text, change) => {
+            const props = { ...BASE_OPTIONS, ...change, fontWeight: 'bold' as const, x: 100, y: 60 };
+            const node = new Text().setProperties({ ...props, text });
+
+            expect(Text.measurePlainTextBBox(text, props.x, props.y, props)).toEqual(node.getBBox());
+        });
+    });
+
+    describe('plain-text measurers', () => {
+        const text = '  Testing\n testing  ';
+        const props = { ...BASE_OPTIONS, textAlign: 'right' as const, fontWeight: 'bold' as const, x: 100, y: 60 };
+        const drawn = () => new Text().setProperties({ ...props, text }).getBBox();
+
+        it('measureBBox measures padded lines as a detached node draws them', () => {
+            const { x, y, lineHeight, textAlign, textBaseline } = props;
+            expect(Text.measureBBox(text, x, y, { font: props, lineHeight, textAlign, textBaseline })).toEqual(drawn());
+        });
+
+        it('measureLabelText measures padded lines as a detached node draws them', () => {
+            const { width, height } = drawn();
+            expect(measureLabelText(text, props)).toEqual({ width, height });
         });
     });
 

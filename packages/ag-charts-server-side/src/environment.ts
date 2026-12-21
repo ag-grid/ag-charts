@@ -18,6 +18,8 @@ interface ServerSideWindow extends Omit<Window, 'requestAnimationFrame' | 'cance
 export function createIsolatedEnvironment(): IsolatedEnvironment {
     const dom = new JSDOM('<!DOCTYPE html><html><body><div id="container"></div></body></html>', {
         url: 'http://localhost/',
+        // Keep the window's globalThis the window itself, so a theme $path can't reach Node globals (process/require).
+        runScripts: 'outside-only',
     });
 
     const win = dom.window as unknown as ServerSideWindow;

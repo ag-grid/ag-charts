@@ -1568,4 +1568,1416 @@ ignore:
             Local workspace package - its dependencies are scanned and triaged in its own project
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-11-29T20:42:59.245Z
+  SNYK-JS-UNDICI-23775844:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.152Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.153Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.154Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.155Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.156Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.157Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.158Z
+  SNYK-JS-UNDICI-23775847:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.159Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.160Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.161Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.162Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.163Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.164Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.165Z
+  SNYK-JS-UNDICI-23775828:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.166Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.167Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.168Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.169Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.170Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.171Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.172Z
+  SNYK-JS-UNDICI-23775829:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.173Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.174Z
+  SNYK-JS-WEBSOCKETDRIVER-23188812:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.175Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.176Z
+  SNYK-JS-ENGINEIO-23746541:
+    - karma@6.4.4 > socket.io@4.8.3 > engine.io@6.6.7:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.177Z
+  SNYK-JS-TAR-23314595:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.178Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.179Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.180Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.181Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.182Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.183Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.184Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.185Z
+  SNYK-JS-VITE-23188818:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.186Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.187Z
+  SNYK-JS-TAR-23314562:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.188Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.189Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.190Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.191Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.192Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.193Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.194Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.195Z
+  SNYK-JS-UNDICI-23775833:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.196Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.197Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.198Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.199Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.200Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.201Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.202Z
+  SNYK-JS-POSTCSSSELECTORPARSER-23775765:
+    - '@angular-devkit/build-angular@21.2.29 > css-loader@7.1.3 > postcss-modules-local-by-default@4.2.0 > postcss-selector-parser@7.1.5':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.203Z
+    - '@angular-devkit/build-angular@21.2.29 > css-loader@7.1.3 > postcss-modules-scope@3.2.1 > postcss-selector-parser@7.1.5':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.204Z
+  SNYK-JS-TAR-23314540:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.205Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.206Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.207Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.208Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.209Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.210Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.211Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.212Z
+  SNYK-JS-TAR-23314544:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.213Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.214Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.215Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.216Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.217Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.218Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.219Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.220Z
+  SNYK-JS-TAR-23314592:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.221Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.222Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.223Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.224Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.225Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.226Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.227Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.228Z
+  SNYK-JS-TAR-23314556:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.229Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.230Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.231Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.232Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.233Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.234Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.235Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.236Z
+  SNYK-JS-TAR-23314577:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.237Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.238Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.239Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.240Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.241Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.242Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.243Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.244Z
+  SNYK-JS-UNDICI-23775810:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.245Z
+  SNYK-JS-ENGINEIO-23188826:
+    - karma@6.4.4 > socket.io@4.8.3 > engine.io@6.6.7:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.246Z
+  SNYK-JS-WEBSOCKETDRIVER-23188809:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.247Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.248Z
+  SNYK-JS-TAR-23314548:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.249Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.250Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.251Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.252Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.253Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.254Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.255Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.256Z
+  SNYK-JS-TAR-23314608:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.257Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.258Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.259Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.260Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.261Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.262Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.263Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.264Z
+  SNYK-JS-WEBSOCKETDRIVER-23188806:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.265Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.266Z
+  SNYK-JS-TAR-23314539:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.267Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.268Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.269Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.270Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.271Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.272Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.273Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.274Z
+  SNYK-JS-UNDICI-23775821:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.275Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.276Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.277Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.278Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.279Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.280Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.281Z
+  SNYK-JS-TAR-23314582:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.282Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.283Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.284Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.285Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.286Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.287Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.288Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.289Z
+  SNYK-JS-WEBSOCKETDRIVER-23745889:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.290Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.291Z
+  SNYK-JS-WEBSOCKETDRIVER-23776542:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.292Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.293Z
+  SNYK-JS-DOMUTILS-23745867:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > beasties@0.4.1 > css-select@6.0.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.294Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > beasties@0.4.1 > htmlparser2@10.1.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.295Z
+  SNYK-JS-DOMUTILS-23745872:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > beasties@0.4.1 > css-select@6.0.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.296Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > beasties@0.4.1 > htmlparser2@10.1.0 > domutils@3.2.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.297Z
+  SNYK-JS-UNDICI-23775814:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.298Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.299Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.300Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.301Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.302Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.303Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.304Z
+  SNYK-JS-HTTPPROXYMIDDLEWARE-23188842:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > http-proxy-middleware@2.0.9':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.305Z
+    - '@angular-devkit/build-angular@21.2.29 > http-proxy-middleware@3.0.7':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.306Z
+  SNYK-JS-TAR-23314571:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.307Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.308Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.309Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.310Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.311Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.312Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.313Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.314Z
+  SNYK-JS-TAR-23314552:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.315Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.316Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.317Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.318Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.319Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.320Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.321Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.322Z
+  SNYK-JS-TAR-23314605:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.323Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.324Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.325Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.326Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.327Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.328Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.329Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.330Z
+  SNYK-JS-WEBSOCKETDRIVER-23745886:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.331Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.332Z
+  SNYK-JS-WS-23188836:
+    - karma@6.4.4 > socket.io@4.8.3 > socket.io-adapter@2.5.2 > ws@8.11.0:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.333Z
+    - karma@6.4.4 > socket.io@4.8.3 > engine.io@6.6.7 > ws@8.18.3:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.334Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > ws@8.21.3':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.335Z
+  SNYK-JS-TAR-23314599:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.336Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.337Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.338Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.339Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.340Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.341Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.342Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.343Z
+  SNYK-JS-UNDICI-23775807:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.344Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.345Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.346Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.347Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.348Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.349Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.350Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.351Z
+  SNYK-JS-UNDICI-23775839:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > undici@6.26.0':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.352Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.353Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.354Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.355Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.356Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.357Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.358Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.359Z
+  SNYK-JS-TAR-23314611:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.360Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.361Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.362Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.363Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.364Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.365Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.366Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.367Z
+  SNYK-JS-TAR-23314614:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.368Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.369Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.370Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.371Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.372Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.373Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.374Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.375Z
+  SNYK-JS-CROSSSPAWN-23184491:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.376Z
+  SNYK-JS-TAR-23314568:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.377Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.378Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.379Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.380Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.381Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.382Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.383Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.384Z
+  SNYK-JS-TAR-23314602:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.385Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.386Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.387Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.388Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.389Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.390Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.391Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.392Z
+  SNYK-JS-WEBSOCKETDRIVER-23188800:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.393Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.394Z
+  SNYK-JS-CROSSSPAWN-23184493:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.395Z
+  SNYK-JS-CROSSSPAWN-23184495:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > cross-spawn@7.0.6':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.396Z
+  SNYK-JS-TAR-23314617:
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.397Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.398Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.399Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.400Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.401Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.402Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.403Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.404Z
+  SNYK-JS-TAR-23314559:
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.405Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.406Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.407Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.408Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > tar@7.5.16:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.409Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.410Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > @npmcli/run-script@10.0.4 > node-gyp@12.3.0 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.411Z
+    - '@angular/cli@21.2.29 > pacote@21.5.1 > tar@7.5.16':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.412Z
+  SNYK-JS-UNDICI-23775819:
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > undici@7.30.1':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.413Z
+    - ag-charts-community@* > *:
+        reason: >-
+            Local workspace package - its dependencies are scanned and triaged in its own project
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.414Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > fsevents@2.3.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.415Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > vite@7.3.7 > rollup@4.60.2 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.416Z
+    - karma@6.4.4 > chokidar@3.5.3 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.417Z
+    - ng-packagr@21.2.7 > @rollup/wasm-node@4.61.1 > fsevents@2.3.2 > node-gyp@13.0.2 > undici@8.11.2:
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.418Z
+    - '@angular-devkit/build-angular@21.2.29 > @angular/build@21.2.29 > lmdb@3.5.1 > msgpackr@1.11.13 > msgpackr-extract@3.0.3 > node-gyp@13.0.2 > undici@8.11.2':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.419Z
+  SNYK-JS-WEBSOCKETDRIVER-23188803:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.420Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.421Z
+  SNYK-JS-WEBSOCKETDRIVER-23188815:
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.422Z
+    - '@angular-devkit/build-angular@21.2.29 > webpack-dev-server@5.2.6 > sockjs@0.3.24 > faye-websocket@0.11.4 > websocket-driver@0.7.4':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-06T01:37:38.423Z
 patch: {}

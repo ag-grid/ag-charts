@@ -231,7 +231,7 @@
                         {
                             "heading": "Fills & Strokes",
                             "detail": "Solid colours, gradients, patterns, and image fills for series styling.",
-                            "link": "./react/fills-borders/"
+                            "link": "./react/fills-strokes/"
                         },
                         {
                             "heading": "Markers",
@@ -376,6 +376,10 @@
                 {
                     "question": "Can I use AG Charts with AG Grid?",
                     "answer": "Yes. AG Charts powers the [Integrated Charts](https://www.ag-grid.com/react-data-grid/integrated-charts/) feature in AG Grid, allowing users to create charts directly from grid data."
+                },
+                {
+                    "question": "How does AG Charts compare with other React chart libraries?",
+                    "answer": "See [AG Charts vs Recharts](/compare/ag-charts-vs-recharts/), [AG Charts vs Highcharts](/compare/ag-charts-vs-highcharts/) and [AG Charts vs amCharts](/compare/ag-charts-vs-amcharts/) for side-by-side comparisons of licensing, rendering and chart types. Replacing a library? See the [Recharts alternative](/alternatives/recharts-alternative/), [Highcharts alternative](/alternatives/highcharts-alternative/) and [amCharts alternative](/alternatives/amcharts-alternative/) pages."
                 }
             ]
         },

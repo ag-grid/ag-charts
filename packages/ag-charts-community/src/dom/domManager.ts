@@ -4,8 +4,9 @@ import {
     BaseManager,
     type CanvasOrigin,
     type CanvasPoint,
+    type ChartDOMElements,
+    type ChartRootWidget,
     type ClientPoint,
-    type ElementID,
     type ElementSize,
     type Logger,
     type PerWindowEntry,
@@ -25,9 +26,7 @@ import {
     isDocumentFragment,
     isNode,
     isObject,
-    joinElementIds,
     kebabCase,
-    setAttribute,
 } from 'ag-charts-core';
 import type { AgChartAllThemeParams } from 'ag-charts-types';
 
@@ -35,6 +34,8 @@ import type { EventsHub } from '../core/eventsHub';
 import STYLES from '../styles.css';
 import { DOMElementProxy, type DeferredMode } from './domElementProxy';
 import NORMAL_DOM from './domLayout.html';
+
+type CssVariables = Record<string, string | number | undefined>;
 
 const DOM_ELEMENT_CLASSES = [
     'styles',
@@ -187,6 +188,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
     readonly anchorName = `--${createId(this)}`;
 
     private readonly rootElements: Record<DOMElementClass, LiveDOMElement>;
+    private root?: ChartRootWidget;
     private readonly styles = new Map<string, string>();
     private readonly element: HTMLElement;
     private pendingContainer?: HTMLElement = undefined;
@@ -338,6 +340,24 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         return rootElements;
     }
 
+    /** Wraps the template in the chart's root widget, which this manager then owns. */
+    createRootWidget(create: (elements: ChartDOMElements, origin: CanvasOrigin) => ChartRootWidget): ChartRootWidget {
+        if (this.root != null) throw new Error('AG Charts - the root widget already exists');
+        const element = (domElementClass: DOMElementClass) => this.rootElements[domElementClass].element;
+        this.root = create(
+            {
+                wrapper: this.element,
+                canvasContainer: element('canvas-container'),
+                canvasProxy: element('canvas-proxy'),
+                seriesAreaBounds: element('series-area-bounds'),
+                seriesArea: element('series-area'),
+                canvasOverlay: element('canvas-overlay'),
+            },
+            this
+        );
+        return this.root;
+    }
+
     // Must run before destroy(), which is queued behind any in-flight update: leftovers in the
     // container's flow displace the replacement chart's element.
     detachFromContainer() {
@@ -362,6 +382,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.releaseStylesheetChecks();
         this.releaseShadowStyles();
 
+        this.root?.destroy();
         for (const el of Object.values(this.rootElements)) {
             for (const c of el.children.values()) {
                 // A transferred canvas may already belong to the replacement chart, so only remove
@@ -612,7 +633,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         this.lastThemeParameters = params;
         this.lastThemeParameterCount = paramCount;
 
-        const variables: Record<string, string | number | undefined> = {};
+        const variables: CssVariables = {};
 
         // Flatten theme params into a single object ready for the css variables
         for (const [key, value] of entries(params as Record<string, any>)) {
@@ -640,7 +661,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         module: string,
         component: string | undefined,
         modifier: string | undefined,
-        variables: Record<string, string | number | undefined>,
+        variables: CssVariables,
         numericKeys?: string[]
     ) {
         this.setCSSVariables(`--ag-charts-${module}`, component, modifier, variables, numericKeys);
@@ -650,7 +671,7 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         prefix: string,
         component: string | undefined,
         modifier: string | undefined,
-        variables: Record<string, string | number | undefined>,
+        variables: CssVariables,
         numericKeys?: string[]
     ) {
         for (const [key, value] of entries(variables)) {
@@ -695,14 +716,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
         const componentPart = component == null || component === '' ? '' : `__${component}`;
         const modifierPart = modifier == null || modifier === '' ? '' : `--${modifier}`;
         return `${prefix}${componentPart}-${kebabCase(key)}${modifierPart}`;
-    }
-
-    updateCanvasLabel(ariaLabel: string) {
-        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-label', ariaLabel);
-    }
-
-    updateCanvasDescription(describedBy: readonly ElementID[]) {
-        setAttribute(this.rootElements['canvas-proxy'].element, 'aria-describedby', joinElementIds(describedBy));
     }
 
     private readonly onFocusIn = ({ target }: FocusEvent) => {
@@ -876,21 +889,6 @@ export class DOMManager extends BaseManager implements CanvasOrigin {
 
             current = current.parentNode as HTMLElement;
         }
-    }
-
-    getParent(domElementClass: DOMElementClass): HTMLElement {
-        return this.rootElements[domElementClass].element;
-    }
-
-    getChildBoundingClientRect(type: DOMElementClass) {
-        const { children } = this.rootElements[type];
-
-        const childRects: BBox[] = [];
-        for (const child of children.values()) {
-            childRects.push(BBox.fromObject(child.getBoundingClientRect()));
-        }
-
-        return BBox.merge(childRects);
     }
 
     isManagedChildDOMElement(el: HTMLElement, domElementClass: DOMElementClass, id: string) {

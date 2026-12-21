@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgAnnotation, AgAnnotationsEvent, AgCartesianChartOptions, AgChartInstance } from 'ag-charts-community';
+import type {
+    AgAnchoredTextAnnotation,
+    AgAnnotation,
+    AgAnnotationsEvent,
+    AgAnnotationsToolbarItem,
+    AgCartesianChartOptions,
+    AgChartInstance,
+} from 'ag-charts-community';
 import {
     clickAction,
     deproxy,
@@ -13,10 +20,12 @@ import {
     getAxisLayoutState,
     getSeriesRect,
     hoverAction,
+    keyDownAction,
     mouseDownAction,
     mouseUpAction,
     pressKey,
     releaseKey,
+    resizeChartContainer,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -34,9 +43,12 @@ import {
     getAnnotationAxisButtonElement,
     getAnnotationOptionsToolbarButtons,
     getAnnotationOptionsToolbarDragHandle,
+    getAnnotationOptionsToolbarPosition,
     getAnnotationToolbarsEnabled,
     getAnnotationYAxisDomain,
+    giveChartLayout,
     hasAnnotationAxisButton,
+    pressAnnotationToolbarCreate,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { AxisLabelScene } from './scenes/axisLabelScene';
@@ -65,6 +77,13 @@ describe('Annotations', () => {
             ...baseOptions,
             initialState: { ...baseOptions.initialState, ...(initialStateOptions ?? {}) },
         });
+    }
+
+    async function clickCentre() {
+        const { x, y, width, height } = getSeriesRect(chart);
+        await hoverAction(x + width / 2, y + height / 2)(chart);
+        await clickAction(x + width / 2, y + height / 2)(chart);
+        await waitForChartStability(chart);
     }
 
     afterEach(() => {
@@ -146,6 +165,23 @@ describe('Annotations', () => {
         ] as const)('resolves `annotationColor` for %s', async (theme, annotationColor) => {
             const { 'quick-date-price-range': quickDatePriceRange } = await resolveAnnotationThemes(theme);
             expect(quickDatePriceRange.up.fill).toBe(annotationColor);
+        });
+
+        it.each([
+            ['the default theme', 'ag-default', 4],
+            ['the Opal theme', 'ag-opal', 0],
+            ['a `borderRadius` theme parameter', { params: { borderRadius: 8 } }, 8],
+        ] as const)('resolves the statistics corner radius of the measurers from %s', async (_name, theme, radius) => {
+            const themes = await resolveAnnotationThemes(theme);
+            const { up, down } = themes['quick-date-price-range'];
+            const resolved = [
+                themes['date-range'].statistics,
+                themes['price-range'].statistics,
+                themes['date-price-range'].statistics,
+                up.statistics,
+                down.statistics,
+            ].map((statistics) => statistics.cornerRadius);
+            expect(resolved).toEqual(Array(5).fill(radius));
         });
 
         it('replaces the default fibonacci strokes with a theme override', async () => {
@@ -405,6 +441,20 @@ describe('Annotations', () => {
                         start: { x: { __type: 'date', value: '2024-03-01' }, y: 65 },
                         end: { x: { __type: 'date', value: '2024-09-01' }, y: 45 },
                         reverse: true,
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('should render a fibonacci retracement annotation with a custom fill opacity', async () => {
+            await prepareChart({
+                annotations: [
+                    {
+                        type: 'fibonacci-retracement',
+                        start: { x: { __type: 'date', value: '2024-03-01' }, y: 45 },
+                        end: { x: { __type: 'date', value: '2024-09-01' }, y: 65 },
+                        fillOpacity: 0.6,
                     },
                 ],
             });
@@ -1070,6 +1120,326 @@ describe('Annotations', () => {
         });
     });
 
+    describe('series area positions', () => {
+        const [X_MIN, X_MAX] = [new Date('2024-01-01').getTime(), new Date('2024-12-31').getTime()];
+        // Dates in annotation state take the memento's encoded form.
+        const atRatio = (ratio: number) => ({
+            __type: 'date' as const,
+            value: new Date(X_MIN + ratio * (X_MAX - X_MIN)).toISOString(),
+        });
+        const FIXED_AXES_OPTIONS: AgCartesianChartOptions = {
+            ...ANNOTATIONS_EXAMPLE_OPTIONS,
+            axes: {
+                x: { type: 'time', min: new Date(X_MIN), max: new Date(X_MAX), nice: false },
+                y: { type: 'number', min: 0, max: 100, nice: false },
+            },
+        };
+        const prepareFixedAxesChart = (annotations: AgAnnotation[] = []) =>
+            prepareChart({ annotations }, FIXED_AXES_OPTIONS);
+
+        type SeriesAreaPosition = number | { ratio?: number; offset?: number };
+
+        /** The canvas position of a position in the series area on each axis, where a number is a ratio. */
+        function canvasPoint(x: SeriesAreaPosition, y: SeriesAreaPosition) {
+            const { x: left, y: top, width, height } = getSeriesRect(chart);
+            const distance = (position: SeriesAreaPosition, size: number) =>
+                typeof position === 'number' ? position * size : (position.ratio ?? 0) * size + (position.offset ?? 0);
+            return { x: left + distance(x, width), y: top + height - distance(y, height) };
+        }
+
+        async function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+            await hoverAction(from.x, from.y)(chart);
+            await dragAction(from, to)(chart);
+            await waitForChartStability(chart);
+        }
+
+        const dialogTabs = () =>
+            Array.from(chartBody().querySelectorAll('.ag-charts-dialog__tab-button'), (button) => button.textContent);
+        const dialogInputs = () =>
+            Array.from(
+                chartBody().querySelectorAll<HTMLInputElement>('.ag-charts-dialog input[aria-label]'),
+                (input) => [input.getAttribute('aria-label'), input.value]
+            );
+
+        const VALUE = 'a number or bigint, a string or a date or an object';
+        const POSITION = 'a `{ ratio, offset }` position';
+        const COORDINATE = `${VALUE} or ${POSITION}`;
+        const warning = (option: string, input: string, expecting: string) =>
+            `AG Charts - Option \`${option}\` cannot be set to \`${input}\`; expecting ${expecting}, ignoring.`;
+
+        it('draws a ratio, an offset or both at the axis value of that position', async () => {
+            await prepareFixedAxesChart();
+            const baseline = ctx.snapshot();
+            const { width, height } = getSeriesRect(chart);
+            const noLabel = { axisLabel: { enabled: false } };
+
+            const byValue = await applyAnnotations([
+                { type: 'line', start: { x: atRatio(0.25), y: 20 }, end: { x: atRatio(0.75), y: 80 } },
+                { type: 'vertical-line', value: atRatio(0.5), ...noLabel },
+                { type: 'horizontal-line', value: 40, ...noLabel },
+                { type: 'arrow-up', x: atRatio(0.6), y: 30 },
+            ]);
+            const byPosition = await applyAnnotations([
+                {
+                    type: 'line',
+                    start: { x: { ratio: 0.25 }, y: 20 },
+                    end: { x: { offset: width * 0.75 }, y: { ratio: 0.5, offset: height * 0.3 } },
+                },
+                { type: 'vertical-line', value: { ratio: 0.5 }, ...noLabel },
+                { type: 'horizontal-line', value: { offset: height * 0.4 }, ...noLabel },
+                { type: 'arrow-up', x: { ratio: 0.6 }, y: { ratio: 0.3 } },
+            ]);
+
+            expect(byValue).not.toMatchImage(baseline, { writeDiff: false });
+            expect(byPosition).toMatchImage(byValue);
+        });
+
+        it('keeps a position in its place in the series area when the chart resizes and its axis rescales', async () => {
+            const noLabel = { axisLabel: { enabled: false } };
+            await prepareFixedAxesChart([
+                { type: 'horizontal-line', value: { ratio: 0.5 }, ...noLabel },
+                { type: 'horizontal-line', value: { offset: 40 }, ...noLabel },
+                { type: 'vertical-line', value: { ratio: 0.25, offset: 20 }, ...noLabel },
+            ]);
+            await chart.updateDelta({ width: 500, height: 350, axes: { y: { max: 200 } } });
+            await waitForChartStability(chart);
+            const byPosition = ctx.snapshot();
+            const baseline = await applyAnnotations([]);
+
+            const { width, height } = getSeriesRect(chart);
+            const byValue = await applyAnnotations([
+                { type: 'horizontal-line', value: 100, ...noLabel },
+                { type: 'horizontal-line', value: (200 * 40) / height, ...noLabel },
+                { type: 'vertical-line', value: atRatio(0.25 + 20 / width), ...noLabel },
+            ]);
+
+            expect(byPosition).not.toMatchImage(baseline, { writeDiff: false });
+            expect(byPosition).toMatchImage(byValue);
+        });
+
+        it('draws every type that takes a position, labelling only the axes that a value positions', async () => {
+            await prepareFixedAxesChart([
+                { type: 'line', start: { x: { ratio: 0.05 }, y: 90 }, end: { x: atRatio(0.3), y: { ratio: 0.7 } } },
+                { type: 'arrow', start: { x: atRatio(0.05), y: { offset: 20 } }, end: { x: { ratio: 0.3 }, y: 40 } },
+                { type: 'horizontal-line', value: { ratio: 0.5 } },
+                { type: 'vertical-line', value: { ratio: 0.35, offset: 10 } },
+                { type: 'text', x: { ratio: 0.1 }, y: { ratio: 0.3 }, text: 'Text' },
+                { type: 'comment', x: { ratio: 0.25 }, y: 30, text: 'Comment' },
+                { type: 'note', x: atRatio(0.4), y: { ratio: 0.3 }, text: 'Note' },
+                {
+                    type: 'callout',
+                    start: { x: { ratio: 0.55 }, y: { ratio: 0.15 } },
+                    end: { x: { ratio: 0.65 }, y: { ratio: 0.3 } },
+                    text: 'Callout',
+                },
+                { type: 'arrow-up', x: { ratio: 0.8 }, y: { offset: 30 } },
+                { type: 'arrow-down', x: atRatio(0.9), y: { ratio: 0.8 } },
+            ]);
+
+            // The selected line's start is a position on x and a value on y, its end the other way round.
+            await clickAt(canvasPoint(0.175, 0.8));
+            await compare();
+        });
+
+        it('keeps the kind of each coordinate through the state, drags, the magnet and a paste', async () => {
+            const annotations: AgAnnotation[] = [
+                { type: 'line', start: { x: { ratio: 0.2 }, y: { offset: 100 } }, end: { x: atRatio(0.8), y: 70 } },
+                { type: 'horizontal-line', value: { ratio: 0.3, offset: 10 } },
+                { type: 'arrow', start: { x: { ratio: 0.1 }, y: 20 }, end: { x: atRatio(0.8), y: { ratio: 0.8 } } },
+                { type: 'anchored-text', x: { ratio: 0.8 }, y: { ratio: 0.85 }, text: 'Anchored' },
+            ];
+            await prepareChart(
+                { annotations },
+                { ...FIXED_AXES_OPTIONS, annotations: { enabled: true, magnet: { enabled: true, range: 'nearest' } } }
+            );
+
+            const state = chart.getState().annotations;
+            expect(state).toMatchObject(annotations);
+            await chart.setState({ ...chart.getState(), annotations: state });
+            await waitForChartStability(chart);
+            expect(chart.getState().annotations).toEqual(state);
+
+            await drag(
+                canvasPoint({ ratio: 0.2 }, { offset: 100 }),
+                canvasPoint({ ratio: 0.2, offset: 40 }, { offset: 120 })
+            );
+            await drag(canvasPoint(0.5, { ratio: 0.3, offset: 10 }), canvasPoint(0.5, { ratio: 0.3, offset: 40 }));
+            // The nearest datum is at 15 June, a ratio of about 0.455, and 50.
+            await drag(canvasPoint(0.1, 0.2), canvasPoint(0.43, 0.47));
+
+            const line = canvasPoint(0.7, { ratio: 0.3, offset: 40 });
+            await clickAt(line);
+            await keyDownAction(line.x, line.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(line.x, line.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await waitForChartStability(chart);
+
+            const anchored = canvasPoint({ ratio: 0.8, offset: 38 }, { ratio: 0.85, offset: 25 });
+            // The drag leaves the text selected, where a click would start editing it.
+            await drag(canvasPoint({ ratio: 0.8, offset: 8 }, { ratio: 0.85, offset: 5 }), anchored);
+            await keyDownAction(anchored.x, anchored.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(anchored.x, anchored.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await waitForChartStability(chart);
+
+            const { width, height } = getSeriesRect(chart);
+            const dragged = { x: 0.8 + 30 / width, y: 0.85 + 20 / height };
+            const saved = chart.getState().annotations ?? [];
+            expect(saved).toEqual([
+                expect.objectContaining({
+                    start: { x: { ratio: expect.closeTo(0.2 + 40 / width) }, y: { offset: expect.closeTo(120) } },
+                    end: { x: atRatio(0.8), y: 70 },
+                }),
+                expect.objectContaining({ value: { ratio: 0.3, offset: expect.closeTo(40) } }),
+                expect.objectContaining({ start: { x: { ratio: expect.closeTo(0.43) }, y: 50 } }),
+                expect.objectContaining({
+                    x: { ratio: expect.closeTo(dragged.x) },
+                    y: { ratio: expect.closeTo(dragged.y) },
+                }),
+                expect.objectContaining({ type: 'horizontal-line', value: { ratio: 0.3, offset: expect.closeTo(70) } }),
+                expect.objectContaining({
+                    type: 'anchored-text',
+                    x: { ratio: expect.any(Number) },
+                    y: { ratio: expect.any(Number) },
+                }),
+            ]);
+            // A pasted text moves left by half its box and up by its height, which depend on the font.
+            const [, pasted] = saved.filter(
+                (annotation): annotation is AgAnchoredTextAnnotation => annotation.type === 'anchored-text'
+            );
+            expect(pasted.x.ratio).toBeLessThan(dragged.x);
+            expect(pasted.y.ratio).toBeGreaterThan(dragged.y);
+        });
+
+        it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part and adding a missing one', async () => {
+            await prepareFixedAxesChart([
+                {
+                    type: 'line',
+                    start: { x: { ratio: 0.2 }, y: 50 },
+                    end: { x: atRatio(0.8), y: { ratio: 0.5, offset: 4 } },
+                },
+                { type: 'horizontal-line', value: { ratio: 0.2 } },
+            ]);
+            const body = chartBody();
+
+            await openAnnotationSettings(chart, canvasPoint(0.5, { ratio: 0.5, offset: 2 }));
+            expect(dialogTabs()).toEqual(['Line', 'Text', 'Coordinates']);
+            expect(dialogInputs()).toEqual([
+                ['Start: X position %', '20'],
+                ['Start: X position px', '0'],
+                ['Start: Y', '50'],
+                ['End: X', expect.stringMatching(/^2024-10-/)],
+                ['End: Y position %', '50'],
+                ['End: Y position px', '4'],
+            ]);
+
+            await commitInput(body, 'Start: X position px', '10');
+            await commitInput(body, 'End: Y position %', '25');
+            expect(chart.getState().annotations?.[0]).toMatchObject({
+                start: { x: { ratio: 0.2, offset: 10 }, y: 50 },
+                end: { y: { ratio: 0.25, offset: 4 } },
+            });
+            await press('.ag-charts-dialog__close-button');
+
+            await openAnnotationSettings(chart, canvasPoint(0.5, 0.2));
+            expect(dialogInputs()).toEqual([
+                ['Value: Y position %', '20'],
+                ['Value: Y position px', '0'],
+            ]);
+            await commitInput(body, 'Value: Y position px', '-6');
+            expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
+        });
+
+        it('creates anchored text and note from the toolbar at the ratios of the series area clicked', async () => {
+            await prepareFixedAxesChart();
+            const created = [
+                { type: 'anchored-text', x: 0.25, y: 0.6, text: 'Text' },
+                { type: 'anchored-note', x: 0.7, y: 0.3, text: 'Note' },
+            ] as const;
+            for (const { type, x, y, text } of created) {
+                pressAnnotationToolbarCreate(chart, type);
+                await clickAt(canvasPoint(x, y));
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                textArea.innerText = text;
+                textArea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                await waitForChartStability(chart);
+            }
+
+            expect(chart.getState().annotations).toEqual(
+                created.map(({ type, x, y, text }) =>
+                    expect.objectContaining({
+                        type,
+                        text,
+                        x: { ratio: expect.closeTo(x, 2) },
+                        y: { ratio: expect.closeTo(y, 2) },
+                    })
+                )
+            );
+        });
+
+        it('draws anchored text and note as text and note at the same position', async () => {
+            await prepareFixedAxesChart();
+            const baseline = ctx.snapshot();
+
+            const anchored = await applyAnnotations([
+                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
+            const unanchored = await applyAnnotations([
+                { type: 'text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
+            expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
+            expect(anchored).toMatchImage(unanchored);
+        });
+
+        it('warns about and drops a coordinate that is neither a value nor a position, or of the wrong kind for its annotation', async () => {
+            await prepareFixedAxesChart([
+                { type: 'text', x: {} as never, y: 50, text: 'Empty' },
+                { type: 'text', x: { ratio: 'half' } as never, y: 50, text: 'Half' },
+                { type: 'text', x: { groupPercentage: 0.5 } as never, y: 50, text: 'Grouping' },
+                {
+                    type: 'parallel-channel',
+                    start: { x: { ratio: 0.2 } as never, y: 20 },
+                    end: { x: atRatio(0.8), y: 40 },
+                    height: 10,
+                },
+                {
+                    type: 'date-range',
+                    start: { x: atRatio(0.2), y: 20 },
+                    end: { x: atRatio(0.8), y: { offset: 40 } as never },
+                },
+                { type: 'text', x: { ratio: 1.5 }, y: 50, text: 'Beyond' },
+                {
+                    type: 'fibonacci-retracement',
+                    start: { x: atRatio(0.2), y: { ratio: 0.2 } as never },
+                    end: { x: atRatio(0.8), y: 40 },
+                },
+                { type: 'anchored-text', x: 50 as never, y: { ratio: 0.5 }, text: 'Value' },
+            ]);
+
+            expectWarningsCalls().toEqual([
+                [warning('annotations[0][type=text].x', '{}', COORDINATE)],
+                [warning('annotations[1][type=text].x', '{"ratio":"half"}', COORDINATE)],
+                [warning('annotations[2][type=text].x', '{"groupPercentage":0.5}', COORDINATE)],
+                [warning('annotations[3][type=parallel-channel].start.x', '{"ratio":0.2}', VALUE)],
+                [warning('annotations[4][type=date-range].end.y', '{"offset":40}', VALUE)],
+                [warning('annotations[5][type=text].x', '{"ratio":1.5}', COORDINATE)],
+                [warning('annotations[6][type=fibonacci-retracement].start.y', '{"ratio":0.2}', VALUE)],
+                [warning('annotations[7][type=anchored-text].x', '50', POSITION)],
+            ]);
+            const [empty, half, grouping, channel, measurer, beyond, fibonacci, anchored] =
+                chart.getState().annotations ?? [];
+            expect(chart.getState().annotations).toHaveLength(8);
+            expect(empty).not.toHaveProperty('x');
+            expect(half).not.toHaveProperty('x');
+            expect(grouping).not.toHaveProperty('x');
+            expect(channel).not.toHaveProperty('start.x');
+            expect(measurer).not.toHaveProperty('end.y');
+            expect(beyond).not.toHaveProperty('x');
+            expect(fibonacci).not.toHaveProperty('start.y');
+            expect(anchored).not.toHaveProperty('x');
+        });
+    });
+
     describe('toolbar options', () => {
         const withAnnotations = (annotations: AgCartesianChartOptions['annotations']): AgCartesianChartOptions => ({
             ...ANNOTATIONS_EXAMPLE_OPTIONS,
@@ -1111,6 +1481,166 @@ describe('Annotations', () => {
                 ],
             ]);
         });
+
+        describe('custom buttons', () => {
+            const customButtonsOptions = (action: () => void, toggle: () => void, checked?: boolean) =>
+                withAnnotations({
+                    enabled: true,
+                    toolbar: {
+                        buttons: [
+                            { icon: 'settings', tooltip: 'Mine', action },
+                            {
+                                type: 'switch',
+                                icon: 'unlocked',
+                                tooltip: 'Toggle',
+                                checked,
+                                checkedOverrides: { icon: 'locked' },
+                                action: toggle,
+                            },
+                        ] satisfies AgAnnotationsToolbarItem[],
+                    },
+                });
+            const button = (title: string) => chartBody().querySelector<HTMLElement>(`button[title="${title}"]`)!;
+            const switchChecked = () => button('Toggle').getAttribute('aria-checked');
+
+            it('calls the action of a command button with the press event and the chart context', async () => {
+                const action = vi.fn();
+                await prepareChart(undefined, { ...customButtonsOptions(action, vi.fn()), context: { id: 7 } });
+
+                button('Mine').click();
+
+                expect(action).toHaveBeenCalledTimes(1);
+                expect(action.mock.calls[0][0]).toEqual({ event: expect.any(Event), context: { id: 7 } });
+            });
+
+            it('toggles a switch, passes its new state, and keeps it through an update', async () => {
+                const toggle = vi.fn();
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+                const state = () => ({
+                    checked: button('Toggle').getAttribute('aria-checked'),
+                    locked: button('Toggle').querySelector('.ag-charts-icon-locked') != null,
+                });
+                expect(state()).toEqual({ checked: 'false', locked: false });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true]);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(state()).toEqual({ checked: 'true', locked: true });
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(toggle.mock.calls.map(([params]) => params.checked)).toEqual([true, false]);
+                expect(state()).toEqual({ checked: 'false', locked: false });
+            });
+
+            it('forgets a switch state once its position holds a different button', async () => {
+                const options = customButtonsOptions(vi.fn(), vi.fn());
+                await prepareChart(undefined, options);
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('true');
+
+                const buttons = options.annotations!.toolbar!.buttons!;
+                await chart.updateDelta({ annotations: { toolbar: { buttons: [buttons[0]] } } });
+                await waitForChartStability(chart);
+                await chart.updateDelta({ annotations: { toolbar: { buttons } } });
+                await waitForChartStability(chart);
+
+                expect(button('Toggle').getAttribute('aria-checked')).toBe('false');
+            });
+
+            it('takes a switch state from `checked` on every update', async () => {
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), vi.fn(), true));
+                expect(switchChecked()).toBe('true');
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('false');
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+                expect(switchChecked()).toBe('true');
+            });
+
+            it('leaves a switch unchanged when its action throws', async () => {
+                const toggle = vi.fn(() => {
+                    throw new Error('Rejected');
+                });
+                await prepareChart(undefined, customButtonsOptions(vi.fn(), toggle));
+
+                button('Toggle').click();
+                await waitForChartStability(chart);
+
+                expect(switchChecked()).toBe('false');
+                expectErrorsCalls().toHaveLength(1);
+            });
+        });
+
+        it('keeps a custom menu button icon when an item is picked and after the reset', async () => {
+            const options = withAnnotations({
+                enabled: true,
+                toolbar: {
+                    buttons: [
+                        {
+                            icon: { type: 'image', svg: '<svg/>' },
+                            value: 'line-menu',
+                            tooltip: 'Lines',
+                        },
+                    ],
+                },
+            });
+            await prepareChart(undefined, options);
+            const button = () => chartBody().querySelector<HTMLElement>('button[title="Lines"]')!;
+            const iconVar = () =>
+                button().querySelector<HTMLElement>('.ag-charts-toolbar__icon')!.style.getPropertyValue('--icon');
+            const customIcon = iconVar();
+            expect(customIcon).toContain('data:image/svg+xml');
+
+            button().click();
+            await waitForChartStability(chart);
+            const rows = Array.from(chartBody().querySelectorAll<HTMLElement>('.ag-charts-menu__row'));
+            rows.find((row) => row.textContent === 'Trend Line')!.click();
+            await waitForChartStability(chart);
+            expect(iconVar()).toBe(customIcon);
+
+            await pressKey(chart, 'Escape');
+            expect(iconVar()).toBe(customIcon);
+        });
+
+        it.each([
+            ['disabled without annotations', [], 'true'],
+            ['enabled with an annotation', [{ type: 'horizontal-line', value: 50 }], 'false'],
+        ] as const)(
+            'keeps the clear button %s through an update, without toggling it',
+            async (_, annotations, disabled) => {
+                const options = withAnnotations({
+                    enabled: true,
+                    toolbar: {
+                        buttons: [
+                            { icon: 'delete', value: 'clear', ariaLabel: 'Clear' },
+                            { icon: 'text-annotation', value: 'text-menu', tooltip: 'Add text' },
+                        ],
+                    },
+                });
+                await prepareChart({ annotations: [...annotations] }, options);
+                const clear = chartBody().querySelector('.ag-charts-shared-toolbar button[aria-label="Clear"]')!;
+                const toggles: MutationRecord[] = [];
+                const observer = new MutationObserver((records) => toggles.push(...records));
+                observer.observe(clear, { attributeFilter: ['aria-disabled'] });
+
+                await chart.updateDelta({ subtitle: { text: 'Updated' } });
+                await waitForChartStability(chart);
+
+                toggles.push(...observer.takeRecords());
+                observer.disconnect();
+                expect(toggles).toHaveLength(0);
+                expect(clear.getAttribute('aria-disabled')).toBe(disabled);
+            }
+        );
 
         it('keeps the options toolbar enabled when only the toolbar is disabled', async () => {
             await prepareChart();
@@ -1173,6 +1703,38 @@ describe('Annotations', () => {
 
             expect(hasAnnotationAxisButton(chart, 'x')).toBe(false);
             expect(hasAnnotationAxisButton(chart, 'y')).toBe(true);
+        });
+
+        describe('shared toolbar name (AG-19597)', () => {
+            const sharedToolbarName = () =>
+                deproxy(chart)
+                    .ctx.agDocument.body.querySelector('.ag-charts-shared-toolbar[role="toolbar"]')
+                    ?.getAttribute('aria-label');
+            const withChartToolbar = (enabled: boolean): AgCartesianChartOptions => ({
+                ...withAnnotations({ enabled: true }),
+                theme: { overrides: { common: { chartToolbar: { enabled } } } },
+            });
+
+            it.each([
+                [false, 'Annotations'],
+                [true, 'Financial Charts'],
+            ])('when the chart toolbar enabled is %s, is named %s', async (enabled, name) => {
+                await prepareChart(undefined, withChartToolbar(enabled));
+
+                expect(sharedToolbarName()).toBe(name);
+            });
+
+            it('follows the chart toolbar as it is shown and hidden', async () => {
+                await prepareChart(undefined, withChartToolbar(false));
+
+                await chart.update(prepareEnterpriseTestOptions(withChartToolbar(true)));
+                await waitForChartStability(chart);
+                expect(sharedToolbarName()).toBe('Financial Charts');
+
+                await chart.update(prepareEnterpriseTestOptions(withChartToolbar(false)));
+                await waitForChartStability(chart);
+                expect(sharedToolbarName()).toBe('Annotations');
+            });
         });
 
         describe('buttonSize', () => {
@@ -1969,6 +2531,260 @@ describe('Annotations', () => {
             await compare();
         });
 
+        describe('settings dialog while creating a text annotation', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const CLOSE = '.ag-charts-dialog__close-button';
+            const annotationCount = () => chart.getState().annotations?.length ?? 0;
+
+            beforeEach(async () => {
+                await prepareChart(undefined, {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                    annotations: {
+                        enabled: true,
+                        toolbar: {
+                            enabled: true,
+                            buttons: [
+                                { value: 'text', label: 'Text' },
+                                { value: 'comment', label: 'Comment' },
+                                { value: 'note', label: 'Note' },
+                                { value: 'callout', label: 'Callout' },
+                            ],
+                        },
+                    },
+                });
+            });
+
+            async function pickTool(label: string) {
+                const buttons = chartBody().querySelectorAll<HTMLElement>('.ag-charts-shared-toolbar button');
+                Array.from(buttons)
+                    .find((button) => button.textContent === label)!
+                    .click();
+                await waitForChartStability(chart);
+            }
+            async function typeInPlace(value: string) {
+                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+                expect(textArea).not.toBeNull();
+                textArea.innerText = value;
+                textArea.dispatchEvent(new Event('input'));
+                await waitForChartStability(chart);
+            }
+            const settingsIsActive = () =>
+                chartBody().querySelector(SETTINGS)?.classList.contains('ag-charts-toolbar__button--active');
+
+            function expectTypedTextInDialog(type: string, tabs: string[], text: string) {
+                expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe(text);
+                expect(settingsIsActive()).toBe(true);
+                expect(chart.getState().annotations).toMatchObject([{ type, text }]);
+            }
+            function expectDraftInDialog(tabs: string[]) {
+                expect(tabNames()).toEqual(tabs);
+                expect(activePanel().querySelector('textarea')!.value).toBe('');
+                expect(settingsIsActive()).toBe(true);
+                expect(annotationCount()).toBe(1);
+            }
+
+            it('opens on a text annotation still being typed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('text', ['Text', 'Coordinates'], 'Typed text');
+            });
+
+            it('opens on a comment annotation still being typed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('comment', ['Text', 'Style', 'Coordinates'], 'Typed comment');
+            });
+
+            it('opens on a note annotation still being typed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('note', ['Text', 'Style', 'Coordinates'], 'Typed note');
+            });
+
+            it('opens on a callout annotation still being typed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+
+                expectTypedTextInDialog('callout', ['Text', 'Style', 'Coordinates'], 'Typed callout');
+            });
+
+            it('keeps the typed text of every type on the chart once the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 65));
+                await typeInPlace('Typed comment');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 45));
+                await typeInPlace('Typed note');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 25);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y - 40 });
+                await typeInPlace('Typed callout');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await compare();
+            });
+
+            // Nothing typed yet: the annotation stays as a draft under the dialog, and goes if it is closed empty.
+            it('deletes an empty text draft when the dialog is closed', async () => {
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty comment draft when the dialog is closed', async () => {
+                await pickTool('Comment');
+                await clickAt(pointAt('2024-04-15', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty note draft when the dialog is closed', async () => {
+                await pickTool('Note');
+                await clickAt(pointAt('2024-07-01', 85));
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            it('deletes an empty callout draft when the dialog is closed', async () => {
+                await pickTool('Callout');
+                const start = pointAt('2024-10-01', 85);
+                await clickAt(start);
+                await clickAt({ x: start.x + 60, y: start.y + 40 });
+                await press(SETTINGS);
+
+                expectDraftInDialog(['Text', 'Style', 'Coordinates']);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(0);
+            });
+
+            // The draft was never recorded, so closing it leaves no step of its own.
+            it('leaves no undo step when an empty draft is discarded', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await typeInPlace('Typed text');
+                await press(SETTINGS);
+                await press(CLOSE);
+
+                await pickTool('Text');
+                await clickAt(pointAt('2024-04-15', 45));
+                await press(SETTINGS);
+                await press(CLOSE);
+                expect(annotationCount()).toBe(1);
+
+                // Undo steps back over the typed annotation, not over the discarded draft, and redo returns it.
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+                historyManager.redo();
+                await waitForChartStability(chart);
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed text' }]);
+            });
+
+            it('keeps a draft as a new annotation once text is typed into the dialog', async () => {
+                const { historyManager } = deproxy(chart).ctx;
+                await pickTool('Text');
+                await clickAt(pointAt('2024-02-01', 85));
+                await press(SETTINGS);
+                await typeText('Typed in the dialog');
+                await press(CLOSE);
+
+                expect(chart.getState().annotations).toMatchObject([{ type: 'text', text: 'Typed in the dialog' }]);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotationCount()).toBe(0);
+            });
+        });
+
+        // Leaving the editor saves the text, wrapped to the width of the text input it was typed in.
+        const leaveEditor = {
+            'the chart is resized': () => resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 }),
+            'the chart is clicked elsewhere': () => clickAt(pointAt('2024-12-01', 20)),
+            'the chart is dragged elsewhere': async () => {
+                const from = pointAt('2024-12-01', 20);
+                await dragAction(from, { x: from.x + 40, y: from.y })(chart);
+                await waitForChartStability(chart);
+            },
+        };
+        it.each(
+            families
+                .slice(0, 4)
+                .flatMap(({ annotation, at }) =>
+                    Object.keys(leaveEditor).map(
+                        (how) => [annotation.type, how as keyof typeof leaveEditor, annotation, at] as const
+                    )
+                )
+        )('saves the text of a %s annotation being edited in place when %s', async (type, how, annotation, at) => {
+            await prepareChart({ annotations: [annotation] });
+            const point = pointOn(...at);
+            await clickAt(point);
+            await clickAt(point); // starts editing the text in place
+            const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
+            // jsdom has no layout, so the text input reports the width a browser would lay it out at.
+            const textInput = textArea.closest<HTMLElement>('.ag-charts-text-input')!;
+            vi.spyOn(textInput, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+            textArea.innerText = `Typed ${type}`;
+            textArea.dispatchEvent(new Event('input'));
+            await waitForChartStability(chart);
+
+            await leaveEditor[how]();
+
+            expect(chartBody().querySelector('.ag-charts-text-input__textarea')).toBeNull();
+            const [saved] = chart.getState().annotations as Array<{ type: string; text: string }>;
+            expect(saved.type).toBe(type);
+            expect(saved.text).toContain('\n');
+            expect(saved.text.replaceAll(/\s/g, '')).toBe(`Typed${type}`);
+        });
+
+        it('leaves the text annotations unchanged when the chart is resized while none is being edited', async () => {
+            const annotations = families.slice(0, 4).map(({ annotation }) => annotation);
+            await prepareChart({ annotations });
+            const before = chart.getState().annotations;
+
+            await resizeChartContainer(chart, { width: 700, height: 500, pixelRatio: 1 });
+
+            expect(chart.getState().annotations).toEqual(before);
+        });
+
         it('keeps cleared text as a draft while the dialog is open and deletes the annotation when it closes empty', async () => {
             const [text] = families;
             await prepareChart({ annotations: [text.annotation] });
@@ -2061,10 +2877,7 @@ describe('Annotations', () => {
             options = ACTION_BUTTONS_OPTIONS
         ) {
             await prepareChart({ annotations }, options);
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
+            await clickCentre();
         }
 
         async function openLineSettings() {
@@ -2206,6 +3019,129 @@ describe('Annotations', () => {
             expect(annotation().strokeWidth).toBe(2);
         });
 
+        describe('theme default', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // A chart option, when set, overrides the theme's, whichever way the picker or dialog is opened.
+            it.each([
+                { theme: true, option: undefined, expected: true },
+                { theme: true, option: false, expected: false },
+                { theme: false, option: true, expected: true },
+            ])(
+                'with showActionButtons $theme in the theme and $option in the options shows the buttons: $expected',
+                async ({ theme, option, expected }) => {
+                    await select([line], {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: {
+                            overrides: { common: { annotations: { optionsToolbar: { showActionButtons: theme } } } },
+                        },
+                        annotations: {
+                            ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                            ...(option == null ? {} : { optionsToolbar: { showActionButtons: option } }),
+                        },
+                    });
+
+                    for (const open of [press, pressEnterOn]) {
+                        await open(LINE);
+                        expect(chartBody().querySelector('.ag-charts-color-picker__actions') != null).toBe(expected);
+                        await pressEscape();
+
+                        await open(SETTINGS);
+                        expect(chartBody().querySelector('.ag-charts-dialog__actions') != null).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                    }
+                }
+            );
+        });
+
+        describe('opened by keyboard', () => {
+            const SETTINGS = 'button[title="Settings"]';
+            const PICKER_BUTTON = '.ag-charts-dialog__color-picker-button';
+            const hasPickerButtons = () => chartBody().querySelector('.ag-charts-color-picker__actions') != null;
+            const hasDialogButtons = () => chartBody().querySelector('.ag-charts-dialog__actions') != null;
+            const optionsWith = (showActionButtons?: boolean): AgCartesianChartOptions => ({
+                ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                annotations: {
+                    ...ANNOTATIONS_EXAMPLE_OPTIONS.annotations,
+                    ...(showActionButtons == null ? {} : { optionsToolbar: { showActionButtons } }),
+                },
+            });
+            const line = { type: 'horizontal-line', value: 50, stroke: RED, strokeWidth: 2 } as const;
+
+            // The option, when set, always overrides; unset shows the buttons only for a keyboard open.
+            it.each([
+                { option: undefined, keyboard: true, pointer: false },
+                { option: false, keyboard: false, pointer: false },
+                { option: true, keyboard: true, pointer: true },
+            ])(
+                'with showActionButtons $option shows the buttons $keyboard by keyboard and $pointer by pointer',
+                async ({ option, keyboard, pointer }) => {
+                    await select([line], optionsWith(option));
+
+                    for (const [open, expected] of [
+                        [pressEnterOn, keyboard],
+                        [press, pointer],
+                    ] as const) {
+                        await open(LINE);
+                        expect(hasPicker()).toBe(true);
+                        expect(hasPickerButtons()).toBe(expected);
+                        await pressEscape();
+                        expect(hasPicker()).toBe(false);
+
+                        await open(SETTINGS);
+                        expect(hasDialog()).toBe(true);
+                        expect(hasDialogButtons()).toBe(expected);
+                        await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+                        expect(hasDialog()).toBe(false);
+                    }
+                }
+            );
+
+            it("gives a colour picker in the dialog the dialog's setting, whichever way the picker opens", async () => {
+                await select([line], optionsWith());
+
+                await press(SETTINGS);
+                expect(hasDialogButtons()).toBe(false);
+                await pressEnterOn(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(false);
+                await pressEscape();
+                await pressKeyOn('.ag-charts-dialog__tab-list', 'Escape');
+
+                await pressEnterOn(SETTINGS);
+                expect(hasDialogButtons()).toBe(true);
+                await press(PICKER_BUTTON);
+                expect(hasPicker()).toBe(true);
+                expect(hasPickerButtons()).toBe(true);
+            });
+
+            it("discards the dialog's changes when it closes any way but Apply, as with the buttons set", async () => {
+                await select([line], optionsWith());
+                const { historyManager } = deproxy(chart).ctx;
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press('.ag-charts-dialog__close-button');
+                expect(hasDialog()).toBe(false);
+                expect(annotation().strokeWidth).toBe(2);
+
+                await pressEnterOn(SETTINGS);
+                await changeStrokeWidth('8');
+                await press(DIALOG_APPLY);
+                expect(annotation().strokeWidth).toBe(8);
+                historyManager.undo();
+                await waitForChartStability(chart);
+                expect(annotation().strokeWidth).toBe(2);
+
+                // By pointer there are no buttons, so closing any way keeps the changes.
+                await press(SETTINGS);
+                await changeStrokeWidth('4');
+                await press('.ag-charts-dialog__close-button');
+                expect(annotation().strokeWidth).toBe(4);
+            });
+        });
+
         it('applies and cancels the settings dialog as a whole', async () => {
             await select([{ type: 'horizontal-line', value: 50, stroke: '#ff0000', strokeWidth: 2 }]);
             const { historyManager } = deproxy(chart).ctx;
@@ -2251,10 +3187,12 @@ describe('Annotations', () => {
             await waitForChartStability(chart);
             expect(annotation()).toMatchObject({ stroke: '#00ff00', strokeWidth: 8 });
 
-            // Enter is left to a button or select, and to a colour picker, which closes only itself.
+            // Enter is left to a button, select or field, and to a colour picker, which closes only itself.
             await press('button[title="Settings"]');
             await changeStrokeWidth('4');
             await pressEnterOn('select.ag-charts-dialog__select');
+            expect(hasDialog()).toBe(true);
+            await pressEnterOn('input.ag-charts-dialog__input');
             expect(hasDialog()).toBe(true);
             await pressEnterOn('.ag-charts-dialog__color-picker-button');
             expect(hasDialog()).toBe(true);
@@ -2285,6 +3223,41 @@ describe('Annotations', () => {
             historyManager.redo();
             await waitForChartStability(chart);
             expect(annotation().strokeWidth).toBe(8);
+        });
+
+        it('cancels and undoes back to the state that setState restored, not to one from before it', async () => {
+            await prepareChart({ annotations: [] }, ACTION_BUTTONS_OPTIONS);
+            const restore = async (stroke: string) => {
+                const annotations = [{ type: 'horizontal-line' as const, value: 50, stroke, strokeWidth: 2 }];
+                await chart.setState({ ...chart.getState(), annotations });
+                await clickCentre();
+            };
+
+            // With no history at all.
+            await restore('#0000ff');
+            await press(LINE);
+            await pickColor('#00ff00');
+            await pressEscape();
+            expect(annotation().stroke).toBe('#0000ff');
+            await compare();
+
+            // With a history record from before setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            await restore('#ff00ff');
+            await press('button[title="Settings"]');
+            await edit();
+            await press(DIALOG_CANCEL);
+            expect(annotation()).toMatchObject({ stroke: '#ff00ff', strokeWidth: 2 });
+
+            // An edit made after setState.
+            await press(LINE);
+            await pickColor('#00ff00');
+            await press(APPLY);
+            await pressKey(chart, 'z', { ctrlKey: true });
+            expect(annotation().stroke).toBe('#ff00ff');
+            await compare();
         });
 
         it('applies the dialog before an action of its own, so the action is recorded rather than lost', async () => {
@@ -3214,15 +4187,8 @@ describe('Annotations', () => {
             return listener;
         }
 
-        async function selectAnnotation() {
-            const { x, y, width, height } = getSeriesRect(chart);
-            await hoverAction(x + width / 2, y + height / 2)(chart);
-            await clickAction(x + width / 2, y + height / 2)(chart);
-            await waitForChartStability(chart);
-        }
-
         async function editSelectedValue(value: string) {
-            await selectAnnotation();
+            await clickCentre();
 
             const { body } = deproxy(chart).ctx.agDocument;
             body.querySelector<HTMLElement>('button[title="Settings"]')!.click();
@@ -3253,7 +4219,7 @@ describe('Annotations', () => {
 
         it('reports a delete as a user-interaction', async () => {
             const listener = await prepareChartWithListener();
-            await selectAnnotation();
+            await clickCentre();
             listener.mockClear();
 
             await pressKey(chart, 'Delete');
@@ -3575,6 +4541,41 @@ describe('Annotations', () => {
                 expect(lockButton?.getAttribute('aria-checked')).toBe('true');
                 expect(lockButton?.title).toBe('Unlock');
                 expect(lockButton?.getAttribute('aria-description')).toBe('');
+            });
+
+            it.each([
+                [
+                    'setState',
+                    async () => {
+                        await chart.setState({
+                            ...chart.getState(),
+                            annotations: [{ type: 'horizontal-line', value: 30 }],
+                        });
+                        return getAxisCoordinate(chart, 'left', 30) - getAxisCoordinate(chart, 'left', 50);
+                    },
+                ],
+                [
+                    'an undo',
+                    async () => {
+                        await dragAction(centre(), { x: centre().x, y: centre().y - 40 })(chart);
+                        await waitForChartStability(chart);
+                        await pressKey(chart, 'z', { ctrlKey: true });
+                        return 0;
+                    },
+                ],
+            ])('moves the options toolbar with the annotation restored by %s', async (_source, restore) => {
+                await prepareZoomableChart();
+                giveChartLayout(chart, 1000, 1000);
+                await selectAtCentre();
+                const { top } = getAnnotationOptionsToolbarPosition(chart);
+
+                const expectedShift = await restore();
+                await waitForChartStability(chart);
+
+                // The popover position is floored to whole pixels.
+                expect(Math.abs(getAnnotationOptionsToolbarPosition(chart).top - (top + expectedShift))).toBeLessThan(
+                    1
+                );
             });
         });
 

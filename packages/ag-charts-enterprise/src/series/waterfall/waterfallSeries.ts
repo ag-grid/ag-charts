@@ -1,4 +1,5 @@
 import type {
+    AgDrawingMode,
     AgItemShadowStyle,
     AgWaterfallSeriesItemStylerParams,
     AgWaterfallSeriesItemType,
@@ -16,7 +17,6 @@ import {
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
-    type ItemLabelInsets,
     type LabelAvoidance,
     type Mutable,
     type Normalised,
@@ -47,11 +47,8 @@ import {
     fontWithSize,
     insideAnchorSpacing,
     isContinuous,
-    itemContentInset,
-    itemStrokeDepth,
     maxValue,
     measureLabelText,
-    mergeDefaults,
     minValue,
     resolveLabelAvoidance,
     resolveLabelFit,
@@ -63,7 +60,7 @@ import {
     withoutCasts,
     zeroLike,
 } from 'ag-charts-core';
-import type { BBox, NormalisedLineDash, Path, Selection, Text } from 'ag-charts-core';
+import type { BBox, NormalisedLineDash, Path, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
 /** Post-theme/styler-resolution waterfall style: colour refs are already resolved to concrete colours. */
@@ -90,6 +87,7 @@ const {
     updateLabelNode,
     pickPlacementStyle,
     expandPlacementLabelBoxExtent,
+    placementLabelHasBox,
     prepareBarAnimationFunctions,
     collapsedStartingBarPosition,
     resetBarSelectionsDirect,
@@ -147,6 +145,19 @@ export interface WaterfallNodeDatum extends _ModuleSupport.CartesianSeriesNodeDa
     readonly opacity?: number;
     style?: Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle;
 }
+
+const WATERFALL_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
+
+type WaterfallStateStyle = Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle;
 
 interface WaterfallContext extends _ModuleSupport.AbstractBarSeriesNodeDataContext<WaterfallNodeDatum> {
     pointData?: WaterfallNodePointDatum[];
@@ -675,7 +686,6 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         const isPositive = (value ?? 0) >= 0;
         const seriesItemType = this.getSeriesItemType(isPositive, datumType);
         const { stroke, strokeWidth, label } = this.getItemConfig(seriesItemType);
-        const itemInset = itemContentInset(this.options.itemPadding, itemStrokeDepth(stroke, strokeWidth, false));
 
         const currY = Math.round(yScale.convert(cumulativeValue));
         const trailY = Math.round(yScale.convert(trailingValue));
@@ -755,6 +765,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
             const placementStyle = insidePlacement ? label.insideStyle : label.outsideStyle;
             const boxPadding = resolvePlacementLabelBoxExtent(label, placementStyle);
             const rect = { x: rectX, y: rectY, width: rectWidth, height: rectHeight };
+            const itemInset = this.restingStyles.labelInset(node, this.options.itemPadding, stroke, strokeWidth);
             const isUpward = (value ?? -1) >= 0 !== valueAxisReversed;
             const resolvesOrientation = barLabelResolvesOrientation(label.orientation);
             const labelRotation = barLabelRotation(firstCandidate(label.orientation));
@@ -1001,24 +1012,6 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         }
     }
 
-    private itemStyle(
-        itemType: AgWaterfallSeriesItemType
-    ): Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & { opacity: number } {
-        const { fillOpacity, strokeWidth, strokeOpacity, fill, stroke, lineDash, lineDashOffset, cornerRadius } =
-            this.getItemConfig(itemType);
-        return {
-            fill,
-            fillOpacity,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            cornerRadius,
-            opacity: 1,
-        };
-    }
-
     protected override updateDatumSelection(opts: {
         nodeData: WaterfallNodeDatum[];
         datumSelection: Selection<WaterfallNodeDatum, Rect<WaterfallNodeDatum>>;
@@ -1039,48 +1032,46 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         isHighlight: boolean,
         highlightState?: _ModuleSupport.HighlightState,
         itemType: AgWaterfallSeriesItemType = 'total',
-        selectionState?: _ModuleSupport.SelectionState
-    ): Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle {
-        const { datumIndex = 0, datum, totalValue } = nodeDatum ?? {};
-
-        const propertyItemId = itemType === 'subtotal' ? 'total' : itemType;
-        const item = this.options.item[propertyItemId];
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const resolvedSelectionState = selectionState ?? this.getDataSelectionState(datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex, resolvedSelectionState);
-        const baseStyle = mergeDefaults(selectionStyle, highlightStyle, this.itemStyle(itemType));
-
-        const { itemStyler } = item;
-
-        let style: Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle =
-            baseStyle;
-
-        if (itemStyler != null && nodeDatum != null) {
-            const itemId = getItemId(nodeDatum, this.data);
-            const overrides = this.cachedDatumCallback(
-                createDatumId(datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        itemType,
-                        datumIndex,
-                        datum,
-                        itemId,
-                        totalValue,
-                        isHighlight,
-                        style
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`, 'item', propertyItemId],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        selectionState?: _ModuleSupport.SelectionState,
+        candidateState?: _ModuleSupport.SelectionState
+    ): WaterfallStateStyle {
+        const styleView = this.styleViews[itemType === 'subtotal' ? 'total' : itemType];
+        const { itemStyler } = this.getItemConfig(itemType);
+        const datumIndex = nodeDatum?.datumIndex;
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (itemStyler == null || nodeDatum == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
+            (layered) =>
+                this.makeItemStylerParams(
+                    itemType,
+                    nodeDatum.datumIndex,
+                    nodeDatum.datum,
+                    getItemId(nodeDatum, this.data),
+                    nodeDatum.totalValue,
+                    isHighlight,
+                    layered
+                ),
+            states
+        );
+    }
+
+    private readonly styleViews = {
+        positive: this.createStyleView('positive'),
+        negative: this.createStyleView('negative'),
+        total: this.createStyleView('total'),
+    };
+
+    private createStyleView(itemType: 'positive' | 'negative' | 'total') {
+        return this.createSeriesStyleView<WaterfallStateStyle & { opacity: number }>({
+            path: ['item', itemType],
+            styleKeys: WATERFALL_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+        });
     }
 
     private makeItemStylerParams(
@@ -1120,14 +1111,31 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         } satisfies CallbackParamRules<AgWaterfallSeriesItemStylerParams>;
     }
 
-    drawnItemStroke(
+    protected override itemStyleResolver() {
+        const series = this;
+        return function waterfallStyleAtRest(datum: WaterfallNodeDatum) {
+            return series.datumStyle(datum, false, undefined);
+        };
+    }
+
+    /** The style a bar is drawn with in the state the series' lookups answer. */
+    private datumStyle(
         datum: WaterfallNodeDatum,
         isHighlight: boolean,
-        activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined
-    ): Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash> | undefined {
-        const resting = this.contextNodeData?.styles[datum.itemType];
-        return this.drawnItemStyle(datum.datumIndex, isHighlight, activeHighlight, datum, resting);
+        highlightedDatum: _ModuleSupport.HighlightNodeDatum | undefined
+    ) {
+        const { datumIndex, itemType } = datum;
+        return this.getItemStyle(
+            datum,
+            isHighlight,
+            this.getHighlightState(highlightedDatum, isHighlight, datumIndex),
+            itemType,
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
+        );
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<WaterfallNodeDatum, WaterfallStateStyle>;
 
     protected override updateDatumStyles({
         datumSelection,
@@ -1136,49 +1144,22 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
         datumSelection: Selection<WaterfallNodeDatum, Rect<WaterfallNodeDatum>>;
         isHighlight: boolean;
     }) {
-        const { positive, negative, total } = this.options.item;
-        const hasItemStyler = positive.itemStyler != null || negative.itemStyler != null || total.itemStyler != null;
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
-
-        if (!hasItemStyler) {
-            // No itemStyler: style is a pure function of (itemType, highlightState, selectionState).
-            const styleByState = new Map<
-                string,
-                Required<Normalised<AgWaterfallSeriesStyle, never, NormalisedLineDash>> & AgItemShadowStyle
-            >();
-            const thisSeries = this;
-
-            datumSelection.each(function updateDatumSelectionStyles(_, datum) {
-                const highlightState = thisSeries.getHighlightState(highlightedDatum, isHighlight, datum.datumIndex);
-                const selectionState = thisSeries.getDataSelectionState(datum.datumIndex);
-                const stateKey = `${datum.itemType}:${highlightState}:${selectionState ?? '-'}`;
-                let style = styleByState.get(stateKey);
-                if (style === undefined) {
-                    style = thisSeries.getItemStyle(
-                        undefined,
-                        isHighlight,
-                        highlightState,
-                        datum.itemType,
-                        selectionState
-                    );
-                    styleByState.set(stateKey, style);
-                }
-                datum.style = style;
-            });
-            return;
-        }
-
-        datumSelection.each((_, datum) => {
-            datum.style = this.getItemStyle(datum, isHighlight, undefined, datum.itemType);
+        const atRest = this.drawsAtRest(isHighlight) ? this.restingStyles : undefined;
+        const thisSeries = this;
+        datumSelection.each(function updateDatumSelectionStyles(_, datum) {
+            datum.style = atRest?.of(datum) ?? thisSeries.datumStyle(datum, isHighlight, highlightedDatum);
         });
     }
 
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<WaterfallNodeDatum, Rect<WaterfallNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1197,6 +1178,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
             rect.setStyleProperties(style as Required<NormalisedWaterfallSeriesStyle>, fillBBox);
 
             rect.cornerRadius = style.cornerRadius ?? 0;
+            rect.drawingMode = drawingMode;
             const { shadow, glow } = this.getItemConfig(datum.itemType);
             rect.fillShadow = this.resolveItemShadow(
                 shadow,
@@ -1262,7 +1244,12 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
                 width: width + box.left + box.right,
                 height: height + box.top + box.bottom,
             };
-            const configuredFit = resolveLabelFitDescriptors(label, box, !label.collision.alwaysShow)(nodeLabel.text);
+            const configuredFit = resolveLabelFitDescriptors(
+                label,
+                box,
+                placementLabelHasBox(label),
+                !label.collision.alwaysShow
+            )(nodeLabel.text);
             if (nodeLabel.candidates == null) {
                 // On this route the placement is baked, so styled geometry resolves at the first orientation.
                 const styled = styledBarLabelBox(
@@ -1350,19 +1337,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<WaterfallNodeDatum>[]) {
-        const insetsByType = new Map<AgWaterfallSeriesItemType, ItemLabelInsets>();
-        const insetsOf = (datum: BarPlacedLabelDatum<WaterfallNodeDatum>) => {
-            const itemType = datum.styleDatum?.itemType;
-            if (itemType == null) return undefined;
-            let insets = insetsByType.get(itemType);
-            if (insets == null) {
-                const { stroke, strokeWidth } = this.getItemConfig(itemType);
-                insets = this.itemLabelRefit.insets(this.options.itemPadding, stroke, strokeWidth);
-                if (insets != null) insetsByType.set(itemType, insets);
-            }
-            return insets;
-        };
-        applyBarLabelOrientation(placed, this.itemLabelRefit.enabled ? insetsOf : undefined);
+        applyBarLabelOrientation(placed);
         applyPlacedBarLabelVisibility(this.contextNodeData?.labelData, placed, (node) => node.label);
         this.refreshPlacedLabelNodes();
     }
@@ -1413,7 +1388,7 @@ export class WaterfallSeries extends _ModuleSupport.AbstractBarSeries<WaterfallS
     /** Options path of an item type's label, which the styler result is resolved against. */
     private labelPath(itemType: WaterfallNodeDatum['itemType']): string[] {
         const propertyItemId = itemType === 'subtotal' ? 'total' : itemType;
-        return ['series', `${this.declarationOrder}`, 'item', propertyItemId, 'label'];
+        return [...this.optionsPath, 'item', propertyItemId, 'label'];
     }
 
     protected updateLabelNodes({

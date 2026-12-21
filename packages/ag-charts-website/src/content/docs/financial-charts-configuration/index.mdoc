@@ -164,25 +164,26 @@ In this configuration:
 
 ### Last Price Line
 
-Show a line, with an axis label, at the close of the last bar, which follows the price as the data updates. Click 'Start Updates' to simulate a live price feed and watch the line switch between the up and down colours.
+Set `lastPriceLine.enabled` to `true` to show a line and axis label at the close of the last datum, which follow the price as the data updates.
 
 {% chartExampleRunner title="Last Price Line" name="last-price-line" type="generated" /%}
 
-Set `lastPriceLine` to `true` to show the line, or pass an object to style it. It takes the line and `axisLabel` options of the [horizontal-line annotation](./financial-charts-toolbar/#lines).
-
 ```js format="snippet"
 {
-    strokeWidth: 2,
-    lineDash: 'dash',
+    lastPriceLine: {
+        enabled: true,
+        strokeWidth: 2,
+        lineDash: 'dash',
+    },
 }
 ```
 
 In this configuration:
 
-- `strokeWidth`: The width of the line, in pixels.
-- `lineDash`: The dash pattern of the line.
-
-By default the line and its axis label take the up or down colour of the last bar, as in the example above. Set `stroke` and `axisLabel.fill` to use a fixed colour instead.
+- Click 'Start Updates' to simulate a live price feed and watch the line follow the price and switch between the up and down colours.
+- The line is customised to be 2 pixels wide with a dashed pattern.
+- The line and its axis label take the up or down colour of the last bar. Set `stroke` and `axisLabel.fill` to use a fixed colour instead.
+- See the [API Reference](#reference-AgFinancialChartOptions-lastPriceLine-AgLastPriceLineOptions) for the available options.
 
 ### Chart Types
 

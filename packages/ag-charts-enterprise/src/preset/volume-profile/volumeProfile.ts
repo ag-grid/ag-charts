@@ -18,7 +18,7 @@ import {
 import type {
     AgBarSeriesOptions,
     AgBarSeriesStyle,
-    AgInsetNumberAxisOptions,
+    AgPaletteColors,
     AgSelectionClickMode,
     AgVolumeProfileOptions,
     AgVolumeProfileSelectedBandOptions,
@@ -27,6 +27,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
+import type { InsetNumberAxisOptions } from '../../axes/inset-number/insetNumberAxisTypes';
 import {
     type VolumeProfileDatum,
     inferVolumeProfileTickSize,
@@ -63,8 +64,8 @@ export function groupVolumeProfile(
 }
 
 /** Fixed series ids of the two profile series, in both the Volume Profile Chart and the Financial Chart. */
-export const VOLUME_PROFILE_UP_SERIES_ID = 'volumeProfileUp';
-export const VOLUME_PROFILE_DOWN_SERIES_ID = 'volumeProfileDown';
+const VOLUME_PROFILE_UP_SERIES_ID = 'volumeProfileUp';
+const VOLUME_PROFILE_DOWN_SERIES_ID = 'volumeProfileDown';
 
 // Both series give the same heading, which is what groups their rows into one tooltip.
 const priceRangeHeading = ({ priceLow, priceHigh }: VolumeProfileDatum) => `${priceLow}-${priceHigh}`;
@@ -97,10 +98,27 @@ function createBarStyleOptions(
     getTheme: () => ChartTheme
 ) {
     const strokeWidth = style?.stroke != null && style.strokeWidth == null ? { strokeWidth: 1 } : undefined;
-    const themeFill =
-        style?.fill == null ? { simpleItemStyler: () => ({ fill: getTheme().palette[paletteKey]?.fill }) } : undefined;
+    const options = { ...style, ...strokeWidth };
+    const useThemeFill = style?.fill == null;
+    const useThemeStroke = style?.stroke == null;
+    if (!useThemeFill && !useThemeStroke) return options;
 
-    return { ...style, ...strokeWidth, ...themeFill };
+    // Runs per datum: the palette colours the user left unset, built again only when the palette changes.
+    let palette: AgPaletteColors | undefined;
+    let colours: AgBarSeriesStyle = {};
+    const datumStyler = () => {
+        const next = getTheme().palette[paletteKey];
+        if (next !== palette) {
+            palette = next;
+            colours = {
+                fill: useThemeFill ? next?.fill : undefined,
+                stroke: useThemeStroke ? next?.stroke : undefined,
+            };
+        }
+        return colours;
+    };
+
+    return { ...options, datumStyler };
 }
 
 // Without `levels`, the series read the chart's data, which must then hold the grouped levels.
@@ -300,7 +318,7 @@ export function createSelectedBandAxisOptions(selection: AgVolumeProfileSelectio
 
 export function createVolumeProfileAxis(
     volumeProfile: AgVolumeProfileOptions | undefined
-): Record<string, AgInsetNumberAxisOptions> {
+): Record<string, InsetNumberAxisOptions> {
     if (!volumeProfile) return {};
 
     return {
@@ -309,6 +327,6 @@ export function createVolumeProfileAxis(
             position: 'top',
             reverse: volumeProfile.placement !== 'left',
             lengthRatio: volumeProfile.widthRatio ?? 0.5,
-        } satisfies AgInsetNumberAxisOptions,
+        } satisfies InsetNumberAxisOptions,
     };
 }

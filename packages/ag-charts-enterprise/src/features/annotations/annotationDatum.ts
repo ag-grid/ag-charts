@@ -9,6 +9,7 @@ import type {
     DataPoint,
     LineTextAlignment,
     LineTextPosition,
+    ValueDataPoint,
 } from './annotationTypes';
 
 /****************
@@ -51,7 +52,7 @@ export interface ExtendableFields {
     extendEnd?: boolean;
 }
 
-export interface AxisLabelFormatterParams {
+interface AxisLabelFormatterParams {
     readonly value: any;
 }
 
@@ -117,15 +118,13 @@ export interface AnnotationDatumBase {
     readOnly?: boolean;
 }
 
-export interface StartEndFields extends SelectionAxesFields {
-    start: DataPoint;
-    end: DataPoint;
+export interface StartEndFields<P extends DataPoint = DataPoint> extends SelectionAxesFields {
+    start: P;
+    end: P;
     handle: HandleDatum;
 }
 
-export interface PointFields extends SelectionAxesFields {
-    x?: DataPoint['x'];
-    y?: DataPoint['y'];
+export interface PointFields extends SelectionAxesFields, Pick<DataPoint, 'x' | 'y'> {
     handle: HandleDatum;
 }
 
@@ -157,7 +156,7 @@ export function defineAnnotationDatum<Datum extends AnnotationDatumBase>(
  * Factories *
  *************/
 
-export const DEFAULT_ANNOTATION_FONT_FAMILY =
+const DEFAULT_ANNOTATION_FONT_FAMILY =
     '"IBM Plex Sans", -apple-system, "system-ui", "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif';
 
 export function createFontFields(): FontFields {
@@ -184,7 +183,7 @@ export function createAxisLabelDatum(): AxisLabelDatum {
     return { ...createFontFields(), cornerRadius: 2, textAlign: 'center' };
 }
 
-export function createSelectionAxesFields(): SelectionAxesFields {
+function createSelectionAxesFields(): SelectionAxesFields {
     return { axisLabel: createAxisLabelDatum(), axisShading: {} };
 }
 
@@ -204,7 +203,7 @@ export function createAnnotationDatumBase(): Omit<AnnotationDatumBase, 'type'> {
     return { id: generateUUID() };
 }
 
-export function createStartEndFields(): StartEndFields {
+export function createStartEndFields(): StartEndFields<ValueDataPoint> {
     return { start: {}, end: {}, handle: createHandleDatum(), ...createSelectionAxesFields() };
 }
 

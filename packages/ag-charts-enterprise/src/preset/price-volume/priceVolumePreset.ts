@@ -9,7 +9,6 @@ import type {
     AgCartesianChartOptions,
     AgChartSyncOptions,
     AgHlcSeriesOptions,
-    AgInsetNumberAxisOptions,
     AgLastPriceLineOptions,
     AgLineSeriesOptions,
     AgNavigatorOptions,
@@ -26,6 +25,7 @@ import type {
     DatumDefault,
 } from 'ag-charts-types';
 
+import type { InsetNumberAxisOptions } from '../../axes/inset-number/insetNumberAxisTypes';
 import {
     createTotalSegmentAxisOptions,
     createVolumeProfileAxis,
@@ -290,11 +290,9 @@ function createVolumeSeries(
             tooltip: { enabled: false },
             grouped: false,
             // @ts-expect-error undocumented option
-            simpleItemStyler(datum: DatumDefault) {
+            datumStyler(datum: DatumDefault) {
                 const { up, down } = getTheme().palette;
-                return {
-                    fill: readOpen(datum) < readClose(datum) ? up?.fill : down?.fill,
-                };
+                return readOpen(datum) < readClose(datum) ? up : down;
             },
             focusIndex: 1,
             highlight: { unhighlightedSeries: { opacity: 1 } },
@@ -317,9 +315,8 @@ function createPriceAxis(volumeProfile: AgVolumeProfileOptions | undefined, tick
         [PRICE_AXIS_KEY]: {
             type: 'number',
             position: 'right',
-            spacing: 0,
-            // Spread in, as the axis's `tickSize` is outside the public axis types.
-            ...(tickSize == null ? undefined : { tickSize }),
+            // Spread in, as the axis's `spacing` and `tickSize` are outside the public axis types.
+            ...{ spacing: 0, ...(tickSize == null ? undefined : { tickSize }) },
             ...createTotalSegmentAxisOptions(
                 volumeProfile?.totalSegment,
                 volumeProfile?.placement === 'left' ? 'left' : 'right'
@@ -343,7 +340,7 @@ function createDateAxis() {
     };
 }
 
-function createVolumeAxis(volume: boolean): Record<string, AgInsetNumberAxisOptions> {
+function createVolumeAxis(volume: boolean): Record<string, InsetNumberAxisOptions> {
     if (!volume) return {};
 
     return {
@@ -351,7 +348,7 @@ function createVolumeAxis(volume: boolean): Record<string, AgInsetNumberAxisOpti
             type: 'inset-number',
             position: 'left',
             lengthRatio: 0.2,
-        } satisfies AgInsetNumberAxisOptions,
+        } satisfies InsetNumberAxisOptions,
     };
 }
 

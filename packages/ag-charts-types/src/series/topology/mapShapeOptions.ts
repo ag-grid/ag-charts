@@ -11,10 +11,11 @@ import type {
     AgChartLabelOptions,
 } from '../../chart/labelOptions';
 import type { AgSeriesTooltip, AgSeriesTooltipRendererParams } from '../../chart/tooltipOptions';
-import type { ContextDefault, DatumDefault, DatumKey, GeoJSON, PixelSize } from '../../chart/types';
+import type { ContextDefault, DatumDefault, DatumKey, GeoJSON } from '../../chart/types';
 import type {
     AgColorScale,
     FillOptions,
+    ItemPaddingOptions,
     LineDashOptions,
     ResolvedLineDash,
     StrokeOptions,
@@ -72,18 +73,12 @@ export interface AgMapShapeSeriesLabelOptions<TDatum, TParams, TContext = Contex
 export interface AgMapShapeSeriesThemeableOptions<TDatum = DatumDefault, TContext = ContextDefault>
     extends
         AgMapShapeSeriesStyle,
+        ItemPaddingOptions,
         Omit<AgBaseSeriesThemeableOptions<TDatum, TContext>, 'highlightStyle' | 'highlight'> {
     /** Configuration for colour scale with fills, domain, and mode. */
     colorScale?: AgColorScale;
     /** Configuration for the labels shown inside the shape. */
     label?: AgMapShapeSeriesLabelOptions<TDatum, AgMapShapeSeriesLabelFormatterParams<TDatum>, TContext>;
-    /**
-     * Distance between the shape edges and the text.
-     * A negative value moves the text into the stroke, but never past the edge.
-     *
-     * Default: `2`
-     */
-    padding?: PixelSize;
     /** Configuration for the shadow used behind the series items. */
     shadow?: AgDropShadowOptions;
     /** Configuration for the glow around the shapes. The `highlight` options override it, field by field. Off unless set: `glow: {}` turns it on. */

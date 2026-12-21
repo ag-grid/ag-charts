@@ -108,6 +108,10 @@ export class MeasurerStatisticsScene extends Group {
         const priceScenes = [priceRangeValueText, priceRangeDivider, priceRangePercentageText];
         const scenes: Array<PositionedScene | Array<PositionedScene>> = [];
 
+        // A row that is not laid out stays at the origin, where it would stretch the focus indicator to it.
+        for (const scene of priceScenes) scene.visible = stats.priceRange != null;
+        for (const scene of dateScenes) scene.visible = stats.dateRange != null;
+
         if (stats.priceRange) {
             priceRangeValueText.setProperties({
                 ...textStyles,
@@ -229,7 +233,7 @@ export class MeasurerStatisticsScene extends Group {
             stroke: datum.statistics.stroke,
             strokeOpacity: datum.statistics.strokeOpacity,
             strokeWidth: datum.statistics.strokeWidth,
-            cornerRadius: 4,
+            cornerRadius: datum.statistics.cornerRadius,
         };
     }
 
@@ -311,11 +315,11 @@ export class QuickMeasurerStatisticsScene extends MeasurerStatisticsScene {
         const styles = this.getDirectionStyles(datum);
 
         return {
-            ...super.getBackgroundStyles(datum),
             fill: styles.fill,
             stroke: styles.stroke,
             strokeOpacity: styles.strokeOpacity,
             strokeWidth: styles.strokeWidth,
+            cornerRadius: styles.cornerRadius,
         };
     }
 }

@@ -64,6 +64,14 @@ Exercise:
 
 {% chartExampleRunner title="Resize Test" name="resize" type="generated" /%}
 
+## Resize Dashboard
+
+Exercise:
+
+- Redraw time of 24 charts with an embedding dashboard's theme, including scrollbars and 40 long category labels that need fitting, over the widths of a panel divider drag.
+
+{% chartExampleRunner title="Resize Dashboard" name="resize-dashboard" type="generated" /%}
+
 ## Enterprise Large Scale Line Series
 
 {% chartExampleRunner title="Line Series" name="enterprise-1M-line-series" type="generated" initialLoadDeferred=true /%}
@@ -198,6 +206,12 @@ Exercises the per-datum styling pipeline when `selection.enabled` is on across e
 Exercises the organization series at 1K and 10K nodes, with every director's reports in a stacked column so the chart draws roughly square: initial load, wheel zoom in to native size and back out, drag panning once zoomed in, hovering across a row of cards, and clicking a director to collapse and expand it. Each case shows how the cost grows with the node count.
 
 {% chartExampleRunner title="Organization Chart at Scale" name="large-organization" type="generated" initialLoadDeferred=true /%}
+
+## Price-Volume Preset
+
+Exercises the price-volume financial chart at 100K candles, whose volume bars each take the up or down colour, with and without a 2K-level volume profile: initial load, hovering across the chart, and a rolling window of data updates.
+
+{% chartExampleRunner title="Price-Volume Preset" name="price-volume" type="generated" initialLoadDeferred=true /%}
 
 ## Series Label Collision
 

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { testLogger } from 'ag-charts-test';
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { basicDataSet, categoryKey, resolveGroupColumn, scopedValue } from './data-model/test/testUtils';
-import { DataModel } from './dataModel';
+import {
+    basicDataSet,
+    categoryKey,
+    createDataModel,
+    resolveGroupColumn,
+    scopedValue,
+} from './data-model/test/testUtils';
 import type { ReducerOutputPropertyDefinition } from './dataModelTypes';
 import { LARGEST_KEY_INTERVAL, SMALLEST_KEY_INTERVAL, accumulateGroup } from './processors';
 
@@ -86,20 +90,17 @@ describe('accumulateGroup', () => {
         mergeEqualKeys = false
     ) => {
         const accumulate = { ...accumulateGroup('all', mode, separateNegative), scopes: ['test'] };
-        const dataModel = new DataModel<any, any, true>(
-            {
-                props: [
-                    categoryKey('kp'),
-                    scopedValue('test', 'a', 'all'),
-                    scopedValue('test', 'b', 'all'),
-                    scopedValue('test', 'c', 'all'),
-                    accumulate,
-                ],
-                groupByKeys: mergeEqualKeys ? undefined : true,
-                groupByFn: mergeEqualKeys ? () => (keys) => [keys[0]] : undefined,
-            },
-            testLogger
-        );
+        const dataModel = createDataModel({
+            props: [
+                categoryKey('kp'),
+                scopedValue('test', 'a', 'all'),
+                scopedValue('test', 'b', 'all'),
+                scopedValue('test', 'c', 'all'),
+                accumulate,
+            ],
+            groupByKeys: mergeEqualKeys ? undefined : true,
+            groupByFn: mergeEqualKeys ? () => (keys) => [keys[0]] : undefined,
+        });
 
         const result = dataModel.processData(basicDataSet(data));
         if (result?.type !== 'grouped') throw new Error('expected grouped data');

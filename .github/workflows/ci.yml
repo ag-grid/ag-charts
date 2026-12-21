@@ -33,6 +33,8 @@ on:
                 default: ''
 
 env:
+    # CI caches the workspace .nx/cache; locally nx.json leaves it unset for the shared ~/.nx cache.
+    NX_CACHE_DIRECTORY: .nx/cache
     IBM_TELEMETRY_DISABLED: 'true'
     # Disable git's post-fetch background gc/maintenance for every git invocation
     # (injected via git's GIT_CONFIG_* protocol). Otherwise it rewrites .git/shallow
@@ -189,6 +191,7 @@ jobs:
             NX_MAX_CACHE_SIZE: 3GB
         outputs:
             nx_base: ${{ steps.setup.outputs.base }}
+            nx_base_sha: ${{ steps.matrix.outputs.nx_base_sha }}
             test_count: ${{ steps.matrix.outputs.test_count }}
             test_matrix: ${{ steps.matrix.outputs.test_matrix }}
             test_pkg_matrix: ${{ steps.matrix.outputs.pkg_matrix }}
@@ -282,6 +285,8 @@ jobs:
                   matrix=$(node ./external/ag-shared/scripts/shard/calculate-shards.js eval --max 6 --ratio 1 --zero ${count})
                   echo "test_matrix=${matrix}" >> $GITHUB_OUTPUT
                   echo "test_count=${count}" >> $GITHUB_OUTPUT
+                  # The commit the count above was taken against; the test job pins NX_BASE to it.
+                  echo "nx_base_sha=$(git rev-parse '${{ steps.setup.outputs.base }}^{commit}')" >> "$GITHUB_OUTPUT"
                   echo "Test matrix determined to be: ${matrix} (test_count=${count})"
 
                   pkg_matrix=$(node ./external/ag-shared/scripts/shard/calculate-pkg-shards.js)
@@ -962,6 +967,14 @@ jobs:
                   free_disk_space: false
                   base_ref: ${{ github.event.pull_request.base.ref || needs.detect-changes.outputs.pr_base_ref || github.event.base_ref }}
 
+            # The shard matrix was sized from init's count of affected projects. Re-fetching the base
+            # here picks up commits merged since, which a shallow clone diffs in as affected.
+            - name: Pin affected base to init's
+              if: needs.init.outputs.nx_base_sha != ''
+              run: |
+                  git fetch origin --depth 1 ${{ needs.init.outputs.nx_base_sha }}
+                  echo "NX_BASE=${{ needs.init.outputs.nx_base_sha }}" >> "$GITHUB_ENV"
+
             - name: nx test
               if: matrix.shard != 0
               id: test
@@ -1426,8 +1439,8 @@ jobs:
 
     # axe-core accessibility scan of docs examples (e2e/a11y-axe.spec.ts). A job of its own so the PR
     # carries the whole report in one artefact, rather than it landing on whichever `e2e` shard picked
-    # up the spec; the main config testIgnores the spec for that reason. The scan fails on a violation
-    # not in e2e/a11y/axe-allowlist.json (scan errors do not fail it), and `report` gates on this job.
+    # up the spec; the main config testIgnores the spec for that reason. The scan fails on any violation
+    # (scan errors do not fail it), and `report` gates on this job.
     e2e_a11y:
         runs-on: ubuntu-latest
         name: E2E Accessibility Scan
@@ -1899,6 +1912,8 @@ jobs:
             deployments: write
             # pr-report-comment installs @ag-grid/dev-prompts from GitHub Packages.
             packages: read
+            # The staging deploy reaches the build server through Session Manager as gh-staging-deployer.
+            id-token: write
         needs:
             [
                 detect-changes,
@@ -1988,17 +2003,27 @@ jobs:
                       ${{ steps.snapshot-notify.outputs.updated != 'true' && 'snapshot-status' || '' }}
                       ${{ needs.detect-changes.outputs.run_full_ci != 'true' && 'snapshot-review' || '' }}
 
+            # The report job installs no workspace dependencies, so jrm is not in node_modules here, and
+            # the runner's preinstalled Yarn is Classic (1.22), which refuses this Yarn 4 project. Provide
+            # Node and Corepack, then fetch jrm with `yarn dlx`, as ag-grid's report job does.
+            - name: Setup Node.js
+              if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
+              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Enable corepack
+              if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
+              run: corepack enable
+
             - name: Merge JUnit Report XMLs
               if: needs.test.result != 'skipped' || needs.e2e.result != 'skipped' || needs.e2e_cross_browser.result != 'skipped' || needs.demos_e2e.result != 'skipped'
               continue-on-error: true
               run: |
-                  # junit-report-merger (jrm) is a root devDependency, so it's already
-                  # in node_modules/.bin — no separate global install needed under
-                  # Yarn 4 (which removed `yarn global add` entirely).
                   reports=$(find test-results/ -name \*.xml -type f -exec basename \{\} \; | sort | uniq)
                   mkdir -p reports/
                   echo "$reports" | (while read name ; do
-                    yarn exec jrm reports/${name} "test-results/**/${name}"
+                    yarn dlx -p junit-report-merger jrm reports/${name} "test-results/**/${name}"
                   done)
 
             - name: Test Report
@@ -2124,10 +2149,19 @@ jobs:
                   echo "sha=${sha}" >> $GITHUB_OUTPUT
                   echo "Commit currently on staging: ${sha:-<unknown>}"
 
+            - name: AWS credentials for the staging deploy
+              if: github.event_name == 'push' && github.ref == 'refs/heads/latest' && needs.website_build.outputs.build == 'success' && steps.lastJobStatus.outputs.workflowStatus != 'failure'
+              uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+              with:
+                  role-to-assume: arn:aws:iam::116606402151:role/gh-staging-deployer
+                  aws-region: eu-west-1
+
             - name: Deploy to Staging
               id: deploy_to_staging
               if: github.event_name == 'push' && github.ref == 'refs/heads/latest' && needs.website_build.outputs.build == 'success' && steps.lastJobStatus.outputs.workflowStatus != 'failure'
               env:
+                  STAGING_INSTANCE_ID: i-082d1545ccbd99068
+                  STAGING_BUNDLE_BUCKET: ag-grid-staging-deploys-116606402151
                   SSH_PRIVATE_KEY: |
                       ${{ secrets.STAGING_SSH_KEY }}
                   SSH_HOST: ${{ secrets.STAGING_HOST }}

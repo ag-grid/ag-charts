@@ -32,6 +32,8 @@ import {
     getVisibleLabelTextNodes,
     getXCoordinateRange,
 } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockBubbleStyler, newFreezableMock } from '../../test/freezableMock';
 import { testLegendItemName } from '../../test/legendItemName';
@@ -729,15 +731,6 @@ describe('BubbleSeries', () => {
                 data: MOVED,
             });
         });
-
-        it('sanity: remove points endpoints match static renders', async () => {
-            const options = preparedBubbleOptions(DATA);
-            chart = AgCharts.create(options);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, {
-                ...options,
-                data: DATA.slice(0, 3),
-            });
-        });
     });
 
     describe('AG-11673 styler', () => {
@@ -772,7 +765,6 @@ describe('BubbleSeries', () => {
         beforeEach(() => {
             styler = newFreezableMock<D, C, M>(
                 (params: AgBubbleSeriesStylerParams<D, C>): AgBubbleSeriesStylerResult | undefined => {
-                    // FIXME: there's no `params.title` value
                     if (params.seriesId === 'BubbleSeries-1') {
                         return {
                             fill: {
@@ -1994,3 +1986,5 @@ describe('BubbleSeries undefined size value emits no warning on visible-range co
         chart.destroy();
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.bubble, AgCharts);

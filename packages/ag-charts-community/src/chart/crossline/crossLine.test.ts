@@ -34,8 +34,9 @@ import type {
 
 import { AgCharts } from '../../api/agCharts';
 import type { Chart } from '../chart';
-import { getSeriesRect } from '../test/axisAccessors';
+import { getAxisLabelNodes, getSeriesRect } from '../test/axisAccessors';
 import { expectPixelIdenticalAcrossUpdate } from '../test/bigintExamples';
+import { drawnCanvasLineBoxes } from '../test/drawnLines';
 import { prepareProcessedOptions } from '../test/prepareOptions';
 import { getSeriesSelectionNodes } from '../test/seriesAccessors';
 import type { CartesianTestCase } from '../test/utils';
@@ -1934,12 +1935,14 @@ describe('CrossLine', () => {
         function collisionChart({
             alwaysShow = false,
             defaultPlacement = false,
+            overlapAxisLabels = false,
             stroke = 'blue',
             small = {},
             values: [smallValue, largeValue] = [5, 5],
         }: {
             alwaysShow?: boolean;
             defaultPlacement?: boolean;
+            overlapAxisLabels?: boolean;
             stroke?: string;
             small?: Partial<SmallLabel>;
             values?: [number, number];
@@ -1960,12 +1963,12 @@ describe('CrossLine', () => {
                             {
                                 type: 'line',
                                 value: largeValue,
-                                label: {
+                                label: undocumentedLabel({
                                     text: 'LARGE LABEL',
                                     fontSize: 40,
                                     placement: defaultPlacement ? undefined : 'top',
-                                    collision: { alwaysShow },
-                                },
+                                    collision: { alwaysShow, collideWith: { axisLabels: overlapAxisLabels } },
+                                }),
                             },
                         ],
                     },
@@ -1998,8 +2001,8 @@ describe('CrossLine', () => {
             await compare();
         });
 
-        it('moves a colliding label to the bottom by default', async () => {
-            chart = deproxy(await createChart(collisionChart({ defaultPlacement: true })));
+        it('moves a colliding label to the bottom by default when it may overlap the axis labels', async () => {
+            chart = deproxy(await createChart(collisionChart({ defaultPlacement: true, overlapAxisLabels: true })));
 
             expect(labelsShown()).toEqual([true, true]);
             const [, large] = crossLineInstancesOf(chart, 'x');
@@ -2102,7 +2105,7 @@ describe('CrossLine', () => {
         it('shows a hidden label again once a resize clears what it collided with', async () => {
             const container = getDocument().createElement('div');
             getDocument().body.append(container);
-            const options = prepareTestOptions(collisionChart({ values: [4, 6] }), container);
+            const options = prepareTestOptions(collisionChart({ values: [4.5, 6] }), container);
             delete options.width;
             delete options.height;
             // Bespoke: custom container, and the size is removed after preparation.
@@ -2121,6 +2124,125 @@ describe('CrossLine', () => {
             } finally {
                 container.remove();
             }
+        });
+
+        const revenueTargetChart = (label: object): AgCartesianChartOptions => ({
+            data: [182, 175, 198, 204, 221, 246, 268, 259, 231, 214, 205, 240].map((revenue, month) => ({
+                month: new Date(2025, month, 1),
+                revenue,
+            })),
+            series: [{ type: 'line', xKey: 'month', yKey: 'revenue', marker: { enabled: false } }],
+            axes: {
+                x: {
+                    type: 'time',
+                    crossLines: [
+                        {
+                            type: 'line',
+                            value: new Date(2025, 2, 1),
+                            stroke: 'red',
+                            label: {
+                                text: 'Annual Revenue Target: £250k per Month, reviewed quarterly by the finance team and then by the board of directors',
+                                ...label,
+                            },
+                        },
+                    ],
+                },
+                y: { type: 'number', label: { fontSize: 16 } },
+            },
+        });
+        const shownTargetLabel = () => {
+            const node = getCrossLineLabelNode(chart.axes.findById('x')!);
+            expect(node?.visible).toBe(true);
+            return node!;
+        };
+        const topAxisLabelBoxes = () => getAxisLabelNodes(chart, 'left').map((label) => Transformable.toCanvas(label));
+
+        it('keeps the placement least buried by the axis labels when every placement collides', async () => {
+            // Boxed, it collides by its box, which overlaps the top y-axis label at every placement, `top` the least.
+            const boxedAt = (placement: AgCartesianCrossLineLabelPlacement[]) =>
+                revenueTargetChart({ placement, border: { enabled: true } });
+
+            chart = deproxy(await createChart(boxedAt(['left-top', 'top'])));
+            const box = Transformable.toCanvas(shownTargetLabel());
+            expect(box.y + box.height).toBeLessThanOrEqual(chart.seriesRect!.y);
+            expect(topAxisLabelBoxes().some((label) => box.collidesBBox(label))).toBe(true);
+
+            // The same placement either way round: centred where it was, not hung to one side of the line.
+            await chart.publicApi!.update(boxedAt(['top', 'left-top']));
+            const reordered = Transformable.toCanvas(shownTargetLabel());
+            expect(reordered.x + reordered.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
+            expect(reordered.y).toBeCloseTo(box.y, 0);
+        });
+
+        it('shows a wrapped label whose lines clear the axis labels its box overlaps', async () => {
+            // The box of each placement overlaps the top y-axis label; only `top`'s lines clear it.
+            const unboxedAt = (placement: AgCartesianCrossLineLabelPlacement[]) =>
+                revenueTargetChart({ placement, collision: { alwaysShow: false } });
+            const expectLinesClearOverlappedAxisLabel = () => {
+                const node = shownTargetLabel();
+                const box = Transformable.toCanvas(node);
+                expect(box.y + box.height).toBeLessThanOrEqual(chart.seriesRect!.y);
+                const axisLabels = topAxisLabelBoxes();
+                expect(axisLabels.some((label) => box.collidesBBox(label))).toBe(true);
+                const lines = drawnCanvasLineBoxes(node);
+                expect(lines.length).toBeGreaterThan(1);
+                expect(lines.some((line) => axisLabels.some((label) => line.collidesBBox(label)))).toBe(false);
+            };
+
+            chart = deproxy(await createChart(unboxedAt(['left-top', 'top'])));
+            expectLinesClearOverlappedAxisLabel();
+            await compare();
+
+            await chart.publicApi!.update(unboxedAt(['top', 'left-top']));
+            expectLinesClearOverlappedAxisLabel();
+        });
+
+        it.each([
+            ['overlap it', { value: 50, threshold: 0 }],
+            ['sit within its threshold', { value: 54, threshold: 20 }],
+        ])('falls back clear of the series labels placed after it that %s', async (_name, { value, threshold }) => {
+            chart = deproxy(
+                await createChart({
+                    data: [18, 26, 47, 49, 48, 33, 24, 20].map((costs, month) => ({ month: `M${month}`, costs })),
+                    series: [
+                        {
+                            type: 'bar',
+                            xKey: 'month',
+                            yKey: 'costs',
+                            // Series labels may overlap the cross-line label, so only the cross-line label can move.
+                            label: { placement: 'outside-end', collision: { collideWith: { crossLineLabels: true } } },
+                        },
+                    ],
+                    axes: {
+                        x: { type: 'category' },
+                        y: {
+                            type: 'number',
+                            max: 60,
+                            crossLines: [
+                                {
+                                    type: 'line',
+                                    value,
+                                    label: {
+                                        text: 'Target Threshold',
+                                        placement: ['inside', 'top', 'top-left'],
+                                        collision: { threshold },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                })
+            );
+
+            const node = getCrossLineLabelNode(chart.axes.findById('y')!);
+            expect(node?.visible).toBe(true);
+            const box = Transformable.toCanvas(node!).grow(threshold);
+            const seriesLabels = getSeriesSelectionNodes(chart, 'labelSelection')
+                .filter((label) => label.visible)
+                .map((label) => Transformable.toCanvas(label));
+            expect(seriesLabels.length).toBeGreaterThan(0);
+            expect(seriesLabels.filter((label) => box.collidesBBox(label))).toEqual([]);
+            await compare();
         });
     });
 

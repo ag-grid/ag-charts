@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type PlainObject, markThemeOperators } from 'ag-charts-core';
 import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-test';
@@ -6,7 +6,7 @@ import { expectWarningsCalls, setupMockConsole, testLogger } from 'ag-charts-tes
 import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { CssColorResolver } from './cssColorResolver';
-import { OptionsGraph, createOptionsGraph } from './optionsGraph';
+import { OptionsGraph, type PartialDerivation, createOptionsGraph } from './optionsGraph';
 import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
@@ -23,20 +23,51 @@ function prepareOptions(options: PlainObject) {
 describe('OptionsGraph', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        delete (Object.prototype as any).testMarker;
-    });
+    describe('theme operators cannot read host pass-through branches', () => {
+        const secret = 's3cr3t';
+        const withHostData = () =>
+            prepareOptions({
+                data: [{ secret }],
+                series: [{ type: 'line', data: [{ secret }] }],
+                context: { secret },
+                topology: { secret },
+            });
 
-    it.each(['$merge', '$clone'])('should ignore prototype keys of a user row grafted by %s', (operator) => {
-        const row = JSON.parse('{ "__proto__": { "testMarker": 1 }, "value": 2 }');
-        const overrides = { line: { title: { [operator]: { $path: '/series/0/data/0' } } } };
-        const userOptions = prepareOptions({ series: [{ type: 'line', data: [row] }] });
-        const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
+        it.each([
+            ['root data', '/data/0/secret'],
+            ['series data', '/series/0/data/0/secret'],
+            ['context', '/context/secret'],
+            ['topology', '/topology/secret'],
+        ])('$path into %s does not resolve', (_name, path) => {
+            const overrides = { line: { title: { text: { $path: path } } } };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
 
-        expect(({} as any).testMarker).toBeUndefined();
-        expect(Object.prototype).not.toHaveProperty('testMarker');
-        expect(options.title).toEqual({ value: 2 });
-        expect(Object.keys(options.title)).not.toContain('__proto__');
+            expect(options.title?.text).toBeUndefined();
+        });
+
+        it.each(['$merge', '$clone'])('%s of a $path into host data does not graft the data row', (operator) => {
+            const overrides = { line: { title: { [operator]: { $path: '/series/0/data/0' } } } };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title).toBeUndefined();
+        });
+
+        it('$isUserOption cannot probe a host pass-through key', () => {
+            const overrides = {
+                line: { title: { text: { $if: [{ $isUserOption: '/series/0/data/0/secret' }, 'leaked', 'safe'] } } },
+            };
+            const options = new OptionsGraph({}, withHostData(), undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title?.text).toBe('safe');
+        });
+
+        it('a theme operator still resolves a legitimate option path', () => {
+            const userOptions = prepareOptions({ subtitle: { text: 'hello' } });
+            const overrides = { line: { title: { text: { $path: '/subtitle/text' } } } };
+            const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
+
+            expect(options.title?.text).toBe('hello');
+        });
     });
 
     describe('user option operators', () => {
@@ -76,25 +107,6 @@ describe('OptionsGraph', () => {
             const options = new OptionsGraph({}, userOptions, params).resolve(testLogger);
 
             expect(options.title).toStrictEqual({ text: 'secret', color: 'red' });
-        });
-
-        it('should not interpret operators in a user row grafted by $merge or $clone', () => {
-            const row = { value: 2, text: { $path: '/subtitle/text' } };
-            const overrides = {
-                line: {
-                    title: { $merge: { $path: '/series/0/data/0' } },
-                    footnote: { $clone: { $path: '/series/0/data/0' } },
-                },
-            };
-            const userOptions = prepareOptions({
-                subtitle: { text: 'secret' },
-                series: [{ type: 'line', data: [row] }],
-            });
-            const options = new OptionsGraph({}, userOptions, undefined, {}, {}, overrides).resolve(testLogger);
-
-            expect(options.title).toStrictEqual({ value: 2 });
-            expect(options.footnote).toStrictEqual({ value: 2 });
-            expectWarningsCalls().toStrictEqual([[ignoredWarning('title.text')], [ignoredWarning('footnote.text')]]);
         });
 
         it('should interpret operators in a literal theme operand of $merge or $clone', () => {
@@ -260,6 +272,75 @@ describe('OptionsGraph', () => {
             one: { child: 'child-value' },
             axes: expect.any(Object),
             series: expect.any(Array),
+        });
+    });
+
+    describe('resolvePartial derivation', () => {
+        const themeConfig = {
+            line: {
+                series: {
+                    strokeWidth: 2,
+                    stroke: 'red',
+                    size: { $if: [{ $eq: [{ $path: './strokeWidth' }, 2] }, 5, 1] },
+                    opacity: { $path: './size' },
+                    fill: { $isUserOption: ['./stroke', 'blue', 'green'] },
+                },
+            },
+        };
+        const graph = new OptionsGraph(themeConfig, prepareOptions({}));
+        graph.resolve(testLogger);
+
+        it.each([
+            ['a key that reads a given option through $path', ['size'], { strokeWidth: 3 }, true],
+            ['a key that reads a given option through another key', ['opacity'], { strokeWidth: 3 }, true],
+            ['keys that do not read a given option', ['stroke', 'fill'], { strokeWidth: 3 }, false],
+            ['a key that reads only whether a given option is set', ['fill'], { stroke: 'black' }, false],
+        ])('answers %s', (_name, keys, partial, expected) => {
+            const derivation: PartialDerivation = { keys };
+            graph.resolvePartial(testLogger, ['series', '0'], partial, { pick: false, derivation });
+            expect(derivation.derives === true).toBe(expected);
+        });
+
+        it('answers from the cache as from the graph', () => {
+            const first: PartialDerivation = { keys: ['size'] };
+            const second: PartialDerivation = { keys: ['size'] };
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: first });
+            graph.resolvePartial(testLogger, ['series', '0'], { strokeWidth: 4 }, { pick: false, derivation: second });
+            expect([first.derives, second.derives]).toEqual([true, true]);
+        });
+    });
+
+    describe('resolvePartial isolation', () => {
+        const themeConfig = {
+            line: {
+                subtitle: { text: 'theme', fontSize: 9 },
+                title: { $merge: [{ $path: '/subtitle' }] },
+                series: { stroke: 'red', marker: { stroke: { $path: '/series/0/stroke' } } },
+            },
+        };
+
+        it('leaves the resolved options as they were', () => {
+            const graph = new OptionsGraph(themeConfig, prepareOptions({}));
+            const options = graph.resolve(testLogger);
+            const partial: PlainObject | undefined = graph.resolvePartial(
+                testLogger,
+                ['series', '0'],
+                { stroke: 'black' },
+                { pick: false }
+            );
+
+            expect(partial?.marker).toEqual({ stroke: 'black' });
+            expect(options.series[0]).toMatchObject({ stroke: 'red', marker: { stroke: 'red' } });
+        });
+
+        it('keeps the user options over what the theme grafts', () => {
+            const graph = new OptionsGraph(themeConfig, prepareOptions({ title: { text: 'user' } }));
+            graph.resolve(testLogger);
+
+            expect(graph.resolvePartial(testLogger, ['title'], { fontSize: 3 }, { pick: false })).toMatchObject({
+                text: 'user',
+                fontSize: 3,
+            });
         });
     });
 
@@ -690,6 +771,37 @@ describe('OptionsGraph', () => {
                 expect(resolveWithMaxWidth(themeConfig, 10)).toMatchObject({ one: 2 });
                 expect(resolveWithMaxWidth(themeConfig)).not.toHaveProperty('one');
             });
+
+            it.each([
+                ['without', {}, 0],
+                ['with', { strokes: ['red'] }, 2],
+            ])(
+                'should tell a cycled theme default from a user value in a partial, %s user strokes',
+                (_, userStrokes, strokeWidth) => {
+                    const themeConfig = {
+                        line: {
+                            series: {
+                                strokes: { $applyCycle: [['blue', 'green']] },
+                                strokeWidth: { $isUserOption: ['./strokes/0', 2, 0] },
+                            },
+                        },
+                    };
+                    const graph = new OptionsGraph(
+                        themeConfig,
+                        prepareOptions({ series: [{ type: 'line', ...userStrokes }] })
+                    );
+                    graph.resolve(testLogger);
+
+                    const partial = graph.resolvePartial(
+                        testLogger,
+                        ['series', '0'],
+                        { fillOpacity: 0.5 },
+                        { pick: false }
+                    );
+
+                    expect(partial).toMatchObject({ fillOpacity: 0.5, strokeWidth });
+                }
+            );
 
             it('should match any path of a path list', () => {
                 const themeConfig = {
@@ -2416,6 +2528,155 @@ describe('OptionsGraph', () => {
                   ]
                 `);
             });
+        });
+    });
+
+    describe('option sources', () => {
+        const themeConfig = {
+            line: {
+                title: { text: 'default', spacing: { $path: '../fontSize' }, fontSize: 10 },
+                padding: { $applyPadding: 4 },
+                series: { stroke: 'blue', strokeWidth: 2 },
+            },
+        };
+        const overrides = { common: { title: { fontSize: 14 } } };
+        const userOptions = prepareOptions({
+            title: { text: 'user', spacing: 3 },
+            padding: 3,
+            series: [{ type: 'line', data: [], stroke: 'red' }],
+        });
+
+        it.each([
+            ['a user option', ['title', 'text'], 'user'],
+            ['a user option over a theme default operation', ['title', 'spacing'], 'user'],
+            ['a user option a default operation transforms', ['padding'], 'user'],
+            ['a theme override', ['title', 'fontSize'], 'override'],
+            ['a user series option', ['series', '0', 'stroke'], 'user'],
+            ['a theme default', ['series', '0', 'strokeWidth'], undefined],
+            ['an unset path', ['subtitle', 'text'], undefined],
+        ])('should report %s', (_name, path, source) => {
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, overrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(path)).toBe(source);
+        });
+
+        it('should report a user option that a theme override operation transforms as a user option', () => {
+            const transformOverrides = { line: { padding: { $applyPadding: 6 } } };
+            const graph = new OptionsGraph(themeConfig, userOptions, undefined, {}, {}, transformOverrides);
+            graph.resolve(testLogger);
+
+            expect(graph.getOptionSource(['padding'])).toBe('user');
+        });
+
+        it('should report a default that copies a user option as a default', () => {
+            const graph = new OptionsGraph(
+                { line: { subtitle: { text: { $path: '/title/text' } } } },
+                prepareOptions({ title: { text: 'user' } })
+            );
+            const options = graph.resolve(testLogger);
+
+            expect(options.subtitle.text).toBe('user');
+            expect(graph.getOptionSource(['subtitle', 'text'])).toBeUndefined();
+        });
+
+        describe('$clone', () => {
+            const cloneConfig = {
+                line: {
+                    title: { color: 'title default', fontSize: 10 },
+                    axes: {
+                        category: {
+                            label: { color: 'axis default', fontSize: 9, border: { enabled: false } },
+                            bottom: { label: { $clone: { $path: '/title' } } },
+                        },
+                    },
+                },
+            };
+            const resolveAxisLabel = (options: PlainObject, themeOverrides?: PlainObject) => {
+                const graph = new OptionsGraph(cloneConfig, prepareOptions(options), undefined, {}, {}, themeOverrides);
+                return { label: graph.resolve(testLogger).axes.x.label, graph };
+            };
+
+            it('should give a cloned default precedence over the target defaults, as a default', () => {
+                const { label, graph } = resolveAxisLabel({});
+
+                expect(label).toMatchObject({ color: 'title default', fontSize: 10 });
+                expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBeUndefined();
+            });
+
+            it('should give a theme override of the target precedence over a cloned default', () => {
+                const { label } = resolveAxisLabel({}, { line: { axes: { category: { label: { color: 'axis' } } } } });
+
+                expect(label.color).toBe('axis');
+            });
+
+            it('should give a user option of the target precedence over a cloned default', () => {
+                const { label } = resolveAxisLabel({
+                    axes: {
+                        x: { type: 'category', position: 'bottom', label: { color: 'user axis' } },
+                        y: { type: 'number', position: 'left' },
+                    },
+                });
+
+                expect(label.color).toBe('user axis');
+            });
+
+            it('should clone a user option as a user option', () => {
+                const { label, graph } = resolveAxisLabel(
+                    { title: { color: 'user title' } },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
+
+                expect(label.color).toBe('user title');
+                expect(graph.getOptionSource(['axes', 'x', 'label', 'color'])).toBe('user');
+            });
+
+            it('should give a theme override of the target precedence under an empty user source', () => {
+                const { label } = resolveAxisLabel(
+                    { title: {} },
+                    { line: { axes: { category: { label: { color: 'axis' } } } } }
+                );
+
+                expect(label.color).toBe('axis');
+            });
+
+            it('should let a cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: { stroke: 'red' } } } });
+
+                expect(label.border).toEqual({ enabled: true, stroke: 'red' });
+            });
+
+            it('should let an empty cloned theme override enable the target container', () => {
+                const { label } = resolveAxisLabel({}, { line: { title: { border: {} } } });
+
+                expect(label.border).toEqual({ enabled: true });
+            });
+
+            it('should keep a user disable of the source container over a cloned theme override', () => {
+                const { label } = resolveAxisLabel(
+                    { title: { border: { enabled: false } } },
+                    { line: { title: { border: { stroke: 'red' } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+
+            it('should not let a theme override of the target enable the target container', () => {
+                const { label } = resolveAxisLabel(
+                    {},
+                    { line: { axes: { category: { label: { border: { stroke: 'red' } } } } } }
+                );
+
+                expect(label.border).toEqual({ enabled: false, stroke: 'red' });
+            });
+        });
+
+        it('should keep the sources after the graph is cleared', () => {
+            const graph = createOptionsGraph(getChartTheme(undefined), prepareOptions({ title: { text: 'user' } }));
+            graph.resolve(testLogger);
+            graph.clearSafe();
+
+            expect(graph.getOptionSource(['title', 'text'])).toBe('user');
         });
     });
 });

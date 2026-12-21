@@ -195,7 +195,7 @@ test.describe('rtl', () => {
             await page.getByTitle('Text Annotations').click();
             await expectChartScreenshot(page, page, 'rtl-toolbar-text-popover.png', { animations: 'disabled' });
 
-            await page.getByText('Text').click();
+            await page.getByText('Text', { exact: true }).click();
             await page.hover(SELECTORS.canvasProxy, { position: { x: 200, y: 200 } });
             await page.click(SELECTORS.canvasProxy, { position: { x: 200, y: 200 } });
             await page.keyboard.type('Hello RTL');

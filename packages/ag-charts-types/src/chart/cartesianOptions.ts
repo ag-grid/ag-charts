@@ -21,7 +21,7 @@ import type {
 import type { AgBandHighlightOptions } from './bandHighlightOptions';
 import type { Styler } from './callbackOptions';
 import type { AgBaseThemeableChartOptions, AgSeriesAreaOptions } from './chartOptions';
-import type { AgChartLabelCollisionOptions } from './collisionAvoidanceOptions';
+import type { AgCrossLineLabelCollisionOptions } from './collisionAvoidanceOptions';
 import type {
     AgBaseCrossLineLabelOptions,
     AgCrossLineThemeOptions,
@@ -72,19 +72,18 @@ export interface AgBaseCartesianAxisOptions<
      * Default: `0.3`
      */
     maxThicknessRatio?: Ratio;
-    /**
-     * The space between this axis and the next axis towards the series area at the same `position`. The first
-     * axis in `axes` at a position is the outermost, so `spacing` on the innermost axis has no effect.
-     *
-     * Default: `15`
-     */
-    spacing?: PixelSize;
     /** Configuration for the title shown next to the axis. */
     title?: AgCartesianAxisCaptionOptions;
     /** Configuration for the axis crosshair. */
     crosshair?: AgCrosshairOptions<CrosshairLabelType>;
     /** A map of event names to event listeners. */
     listeners?: AgAxisListeners<TContext>;
+    /**
+     * The accessible name of the axis tick labels, announced by screen readers when keyboard focus enters them.
+     * The tick labels take keyboard focus when the axis has a `click` listener or the chart an `axisClick` listener.
+     * When not set, the axis title text is used.
+     */
+    ariaLabel?: string;
 }
 
 export interface AgCartesianAxisCrossAt {
@@ -143,7 +142,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
     /**
      * The rotation of the axis labels in degrees. Given a list, each rotation is tried in order and the first at which every label on the axis fits is used.
      *
-     * Default: `[0, 335]` on `category` axes, `0` on all other axes.
+     * Default: `[0, 335]` on top and bottom `category` axes, `0` on all other axes.
      */
     rotation?: Degree | Degree[];
     /**
@@ -159,7 +158,7 @@ export interface AgBaseCartesianAxisLabelOptions<TContext = ContextDefault> exte
     /**
      * Whether to truncate labels that still do not fit at the last rotation with an ellipsis (`...`). When `false`, those labels are hidden.
      *
-     * Default: `true` on `category` axes, `false` on all other axes.
+     * Default: `true` on `category`, `time`, `unit-time` and `ordinal-time` axes, `false` on all other axes.
      */
     truncate?: boolean;
     /**
@@ -191,7 +190,7 @@ export interface AgGroupedCategoryAxisLabelOptions<TContext = ContextDefault> ex
     /**
      * The rotation of the leaf labels in degrees. Given a list, each rotation is tried in order and the first at which every leaf label fits is used.
      *
-     * Default: `270`
+     * Default: `270` on a horizontal axis and `0` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
@@ -258,7 +257,7 @@ export interface AgBaseCartesianChartOptions<TDatum = DatumDefault, TContext = C
     /** Series configurations. */
     series?: AgCartesianSeriesOptions<TDatum, TContext>[];
     /** Annotations configurations. */
-    annotations?: AgAnnotationsOptions;
+    annotations?: AgAnnotationsOptions<TContext>;
 }
 
 export interface AgGroupedCategoryDepthLabelOptions<TContext = ContextDefault> extends Pick<
@@ -280,7 +279,7 @@ export interface AgGroupedCategoryDepthLabelOptions<TContext = ContextDefault> e
     /**
      * The rotation of the labels at this depth in degrees. Given a list, each rotation is tried in order and the first at which every label at this depth fits is used.
      *
-     * Default: `270` on the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
+     * Default: `270` on a horizontal axis and `0` on a vertical axis for the leaf labels. Above the leaf labels, `0` on a horizontal axis and `270` on a vertical axis.
      */
     rotation?: Degree | Degree[];
     /**
@@ -544,34 +543,10 @@ export interface AgLogAxisOptions<TContext = ContextDefault>
     crosshair?: AgNumericAxisCrosshairOptions<AgCrosshairLabel<string, TContext>>;
 }
 
-/**
- * A number axis drawn along part of the series area, for series that share the chart with others, such as volume bars below a price line. It does not zoom.
- */
-export interface AgInsetNumberAxisOptions<TContext = ContextDefault>
-    extends
-        Omit<
-            AgBaseCartesianAxisOptions<
-                AgCartesianAxisLabelOptions<TContext>,
-                AgCrosshairLabel<string, TContext>,
-                TContext
-            >,
-            'interval'
-        >,
-        AgContinuousAxisOptions<AgNumericValue, AgNumericValue> {
-    type: 'inset-number';
-    /** Add cross-lines or regions corresponding to data values. */
-    crossLines?: AgCartesianCrossLineOptions<AgNumericValue, TContext>[];
-    /**
-     * The length of the axis, as a ratio of the series area. The axis starts at the end where its minimum value sits, or at the opposite end when `reverse` is `true`.
-     */
-    lengthRatio: Ratio;
-}
-
 export type AgCartesianAxisPosition = 'top' | 'right' | 'bottom' | 'left';
 
 export type AgCartesianAxisOptions<TContext = ContextDefault> =
     | AgNumberAxisOptions<TContext>
-    | AgInsetNumberAxisOptions<TContext>
     | AgLogAxisOptions<TContext>
     | AgCategoryAxisOptions<TContext>
     | AgOrdinalTimeAxisOptions<TContext>
@@ -584,14 +559,13 @@ export type AgCartesianAxisType<TContext = ContextDefault> = NonNullable<AgCarte
 /** This is the configuration shared by all types of axis. */
 export interface AgCartesianAxisThemeOptions<T> {
     /** An object with axis theme overrides for the `top` positioned axes. Same configs apply here as one level above. For example, to rotate labels by 45 degrees in 'top' positioned axes one can use `top: { label: { rotation: 45 } } }`. */
-    // eslint-disable-next-line sonarjs/use-type-alias
-    top?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    top?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `right` positioned axes. Same configs apply here as one level above. */
-    right?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    right?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `bottom` positioned axes. Same configs apply here as one level above. */
-    bottom?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    bottom?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
     /** An object with axis theme overrides for the `left` positioned axes. Same configs apply here as one level above. */
-    left?: Omit<T, 'position' | 'type' | 'crossLines'>;
+    left?: Omit<T, 'position' | ThemeOmittedAxisOptions>;
 }
 
 export interface AgBaseCartesianThemeOptions<
@@ -634,8 +608,6 @@ export interface AgCartesianRangeCrossLineThemeOptions<LabelType = AgBaseCrossLi
 export interface AgCartesianAxesTheme<TContext = ContextDefault> {
     /** This extends the common axis configuration with options specific to number axes. */
     number?: AgNumberAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
-    /** This extends the common axis configuration with options specific to inset number axes. */
-    'inset-number'?: AgInsetNumberAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
     /** This extends the common axis configuration with options specific to number axes. */
     log?: AgLogAxisThemeOptions<AgCartesianCrossLineLabelOptions, TContext>;
     /** This extends the common axis configuration with options specific to category axes. */
@@ -655,21 +627,12 @@ export type AgContinuousCartesianAxesTheme<TContext = ContextDefault> = Pick<
     'number' | 'log' | 'time'
 >;
 
-type ThemeOmittedAxisOptions = 'type' | 'crossLines';
+type ThemeOmittedAxisOptions = 'type' | 'crossLines' | 'ariaLabel';
 
 export interface AgNumberAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions, TContext = ContextDefault>
     extends
         Omit<AgNumberAxisOptions<TContext>, ThemeOmittedAxisOptions>,
         AgCartesianAxisThemeOptions<AgNumberAxisOptions<TContext>>,
-        AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType> {}
-
-export interface AgInsetNumberAxisThemeOptions<
-    CrossLineLabelType = AgBaseCrossLineLabelOptions,
-    TContext = ContextDefault,
->
-    extends
-        Omit<AgInsetNumberAxisOptions<TContext>, ThemeOmittedAxisOptions | 'lengthRatio'>,
-        AgCartesianAxisThemeOptions<Omit<AgInsetNumberAxisOptions<TContext>, 'lengthRatio'>>,
         AgCartesianAxesCrossLineThemeOptions<CrossLineLabelType> {}
 
 export interface AgLogAxisThemeOptions<CrossLineLabelType = AgBaseCrossLineLabelOptions, TContext = ContextDefault>
@@ -804,7 +767,7 @@ export interface AgCartesianCrossLineLabelOptions
     /** The rotation of the Cross Line label in degrees. */
     rotation?: Degree;
     /** Configuration for how the Cross Line label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /**
      * Set to `true` to keep the space the label reserves outside the series area while the Cross Line is zoomed or panned out of view, so the series area does not move as it leaves and returns.
      *
@@ -849,7 +812,7 @@ export interface AgSeriesAreaBackgroundRegionLabel
      */
     placement?: AgCartesianCrossLineLabelPlacement | AgCartesianCrossLineLabelPlacement[];
     /** Configuration for how the Background Region label behaves when it collides with other chart elements. */
-    collision?: AgChartLabelCollisionOptions;
+    collision?: AgCrossLineLabelCollisionOptions;
     /** The rotation of the Background Region label in degrees. */
     rotation?: Degree;
     /** The text to show in the label. */

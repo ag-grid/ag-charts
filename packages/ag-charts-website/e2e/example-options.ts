@@ -39,6 +39,9 @@ export const EXAMPLE_OPTIONS: Record<string, Record<string, ExampleOverrides>> =
     'zoom-e2e': {
         'zoom-range-cross-line': { frameworks: ['vanilla'] },
     },
+    'popup-window-e2e': {
+        'asset-history-popup': { frameworks: ['vanilla'] },
+    },
     'context-menu-e2e': {
         'captions-declarative': { frameworks: ['vanilla'] },
         'captions-dynamic': { frameworks: ['vanilla'] },
@@ -179,6 +182,9 @@ export const EXAMPLE_OPTIONS: Record<string, Record<string, ExampleOverrides>> =
         // The shape selects have no handler; Update reads them.
         'cross-line-contextmenu-event-polar': { skipCanvasUpdateCheck: ['popEvents()', '#angleShape', '#radiusShape'] },
         'cross-line-keyboard-click-polar': { skipCanvasUpdateCheck: ['popEvents()', '#angleShape', '#radiusShape'] },
+    },
+    'annotations-e2e': {
+        'custom-icons': { frameworks: ['vanilla'] },
     },
     'security-e2e': {
         '*': { frameworks: ['vanilla'] },

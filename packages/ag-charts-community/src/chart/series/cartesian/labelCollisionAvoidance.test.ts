@@ -19,7 +19,9 @@ import {
     getSeriesLabelObstacles,
     getVisibleLabelTextNodes,
 } from '../../test/communitySeriesAccessors';
+import { overlappingLinePairs } from '../../test/drawnLines';
 import { getSeriesContextNodeData, getSeriesSelectionNodes } from '../../test/seriesAccessors';
+import { LABEL_BOX, NO_LABEL_BOX, multiLineLabel, shownLabels } from '../../test/styledLabelBox';
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     PATTERN_SNAPSHOT_DEFAULTS,
@@ -227,6 +229,40 @@ describe('label collision avoidance', () => {
     });
 
     // A user placement must override the theme default placement list.
+    describe('multi-line labels', () => {
+        const shownWith = async (type: 'line' | 'scatter' | 'bubble', labelOptions: object) => {
+            chart?.destroy();
+            const label = { enabled: true, ...labelOptions };
+            const markerKeys = type === 'line' ? {} : { labelKey: 'y', ...(type === 'bubble' && { sizeKey: 'x' }) };
+            const series = { type, xKey: 'x', yKey: 'y', ...markerKeys, label };
+            const options: object = {
+                data: lineData,
+                legend: { enabled: false },
+                axes: cartesianAxes,
+                series: [series],
+            };
+            chart = await createChart(options);
+            return getVisibleLabelTextNodes(chart);
+        };
+
+        it.each(['line', 'scatter', 'bubble'] as const)('%s: collides by the box their styler draws', async (type) => {
+            const unboxed = await shownWith(type, multiLineLabel());
+            expect(overlappingLinePairs(unboxed)).toBe(0);
+            const unboxedShown = shownLabels(unboxed);
+            const boxedShown = shownLabels(await shownWith(type, multiLineLabel(LABEL_BOX)));
+            expect(boxedShown.length).toBeLessThan(unboxedShown.length);
+
+            const styledBox = await shownWith(type, multiLineLabel({ itemStyler: () => LABEL_BOX }));
+            expect(shownLabels(styledBox)).toEqual(boxedShown);
+            const styledUnboxed = await shownWith(
+                type,
+                multiLineLabel({ ...LABEL_BOX, itemStyler: () => NO_LABEL_BOX })
+            );
+            expect(shownLabels(styledUnboxed)).toEqual(unboxedShown);
+            expect(overlappingLinePairs(styledUnboxed)).toBe(0);
+        });
+    });
+
     describe('placement defaults', () => {
         // Clear of the x-axis ends, so no label leaves the series area sideways.
         const sparseData = Array.from({ length: 5 }, (_, i) => ({ x: i + 1, y: 50 }));
@@ -818,6 +854,37 @@ describe('label collision avoidance', () => {
                 expect(placed.length).toBe(1);
             });
         }
+
+        // Only `left` fits an edge point near the top corner, and the neighbours there have no drawn markers.
+        it.each(['line', 'area'] as const)(
+            '%s: places an edge label beside neighbours whose markers are disabled',
+            async (type) => {
+                const data = Array.from({ length: 101 }, (_, x) => ({ x, y: 9 + (0.7 * x) / 100 }));
+                chart = await createChart({
+                    data,
+                    legend: { enabled: false },
+                    axes: {
+                        x: { position: 'bottom', type: 'number', min: 0, max: 100 },
+                        y: { position: 'left', type: 'number', min: 0, max: 10 },
+                    },
+                    series: [
+                        {
+                            type,
+                            xKey: 'x',
+                            yKey: 'y',
+                            marker: { enabled: false, size: 20 },
+                            label: {
+                                enabled: true,
+                                formatter: ({ datum }) => (datum.x === 100 ? 'Edge' : ''),
+                                placement: ['top', 'right', 'left'],
+                                collision: { alwaysShow: false },
+                            },
+                        },
+                    ],
+                });
+                expect(renderedLabelTexts()).toEqual(['Edge']);
+            }
+        );
     });
 
     describe('bar collideWith overrides', () => {
@@ -970,6 +1037,79 @@ describe('label collision avoidance', () => {
 
             it('keeps the bar label when collideWith.labels is true', async () => {
                 expect(await render({ alwaysShow: false, collideWith: { seriesArea: true, labels: true } })).toBe(1);
+            });
+
+            const barWithLabels = (data: object[], labelsMayOverlap: boolean, yKey = 'y') => ({
+                type: 'bar',
+                grouped: false,
+                data,
+                xKey: 'x',
+                yKey,
+                label: {
+                    placement: ['outside-end', 'inside-end'],
+                    formatter: () => 'Bar label',
+                    collision: { collideWith: { labels: labelsMayOverlap } },
+                },
+            });
+            // The scatter label may overlap anything, and sits where the bar label's first placement would go.
+            const scatterOverBarLabels = (xs: string[], yKey = 'y') => ({
+                type: 'scatter',
+                data: xs.map((x) => ({ x, [yKey]: 5.3, label: 'Scatter label' })),
+                xKey: 'x',
+                yKey,
+                labelKey: 'label',
+                size: 0,
+                label: {
+                    placement: 'inside',
+                    color: 'black',
+                    collision: { alwaysShow: true, collideWith: { labels: true, markers: true, shapes: true } },
+                },
+            });
+
+            it.each([
+                ['moves off', 'after', false, false],
+                ['moves off', 'before', false, false],
+                ['stays over', 'after', true, true],
+            ])(
+                'the bar label %s a label that may overlap it, of a series declared %s it, unless labels may overlap',
+                async (_moves, order, barLabelsMayOverlap, overlapping) => {
+                    const bar = barWithLabels([{ x: 'C', y: 5 }], barLabelsMayOverlap);
+                    const scatter = scatterOverBarLabels(['C']);
+                    chart = await createChart({
+                        legend: { enabled: false },
+                        axes: barAxes,
+                        series: order === 'after' ? [bar, scatter] : [scatter, bar],
+                    } as AgCartesianChartOptions);
+
+                    const [barLabel, scatterLabel] = (order === 'after' ? [0, 1] : [1, 0]).map((index) => {
+                        const nodes = getVisibleLabelTextNodes(chart, index);
+                        expect(nodes).toHaveLength(1);
+                        return Transformable.toCanvas(nodes[0]);
+                    });
+                    expect(barLabel.collidesBBox(scatterLabel)).toBe(overlapping);
+                }
+            );
+
+            it('renders bar labels around labels that may overlap them', async () => {
+                const before = 'Scatter declared before';
+                const after = 'Scatter declared after';
+                const control = 'Control: labels may overlap';
+                await renderAndSnapshot({
+                    legend: { enabled: false },
+                    axes: barAxes,
+                    series: [
+                        scatterOverBarLabels([before], 's1'),
+                        barWithLabels(
+                            [
+                                { x: before, y: 5 },
+                                { x: after, y: 5 },
+                            ],
+                            false
+                        ),
+                        barWithLabels([{ x: control, y2: 5 }], true, 'y2'),
+                        scatterOverBarLabels([after, control], 's2'),
+                    ],
+                });
             });
         });
     });
@@ -1735,6 +1875,105 @@ describe('label collision avoidance', () => {
                 ['B1', 'B2', 'B3'],
             ]);
             await compareImageSnapshot(chart, ctx, IMAGE_SNAPSHOT_DEFAULTS);
+        });
+    });
+
+    describe('markers of series without labels', () => {
+        const markerPoint = [{ x: 'C', y: 5.6 }];
+        const markerCases: [string, string, object, string][] = [
+            ['moves', 'scatter', { type: 'scatter', size: 30 }, 'bottom'],
+            ['moves', 'line', { type: 'line', marker: { size: 30 } }, 'bottom'],
+            [
+                'moves',
+                'scatter itemStyler-enlarged',
+                { type: 'scatter', size: 2, itemStyler: () => ({ size: 30 }) },
+                'bottom',
+            ],
+            [
+                'moves',
+                'line itemStyler-enlarged',
+                { type: 'line', marker: { size: 2, itemStyler: () => ({ size: 30 }) } },
+                'bottom',
+            ],
+            [
+                'keeps',
+                'scatter itemStyler-hidden',
+                { type: 'scatter', size: 30, itemStyler: () => ({ size: 0 }) },
+                'top',
+            ],
+        ];
+        it.each(markerCases)('%s a label by a %s marker', async (_moves, _name, markerSeries, placement) => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { ...markerSeries, data: markerPoint, xKey: 'x', yKey: 'y' },
+                    {
+                        type: 'scatter',
+                        data: [{ x: 'C', value: 5, label: 'Label' }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getPlacedLabelData(chart, 1).map((placed) => placed.placement)).toEqual([placement]);
+        });
+
+        it('renders labels around the markers of each case', async () => {
+            const xs = markerCases.map(([, name]) => name);
+            await renderAndSnapshot({
+                legend: { enabled: false },
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    ...markerCases.map(([, , markerSeries], index) => ({
+                        ...markerSeries,
+                        data: [{ x: xs[index], [`y${index}`]: 5.6 }],
+                        xKey: 'x',
+                        yKey: `y${index}`,
+                    })),
+                    {
+                        type: 'scatter',
+                        data: xs.map((x) => ({ x, value: 5, label: 'Label' })),
+                        xKey: 'x',
+                        yKey: 'value',
+                        labelKey: 'label',
+                        label: { enabled: true, placement: ['top', 'bottom'] },
+                    },
+                ],
+            });
+        });
+
+        it('drops a bar label colliding with a line marker', async () => {
+            chart = await createChart({
+                axes: {
+                    x: { type: 'category', position: 'bottom' },
+                    y: { type: 'number', position: 'left', min: 0, max: 10 },
+                },
+                series: [
+                    { type: 'line', data: markerPoint, xKey: 'x', yKey: 'y', marker: { size: 30 } },
+                    {
+                        type: 'bar',
+                        data: [{ x: 'C', value: 5 }],
+                        xKey: 'x',
+                        yKey: 'value',
+                        label: {
+                            enabled: true,
+                            placement: 'outside-end',
+                            collision: { alwaysShow: false, collideWith: { seriesArea: true } },
+                        },
+                    },
+                ],
+            } as AgCartesianChartOptions);
+
+            expect(getVisibleLabelNodes(chart, 1)).toHaveLength(0);
         });
     });
 
@@ -3066,6 +3305,114 @@ describe('label collision avoidance', () => {
         });
     });
 
+    // Each threshold sits between the gap from a label to the neighbouring bar and the gap to the
+    // neighbouring label, so only the bar can collide.
+    describe('neighbouring-bar threshold', () => {
+        const groupedData = [
+            { q: 'Q1', a: 40, b: 40, c: 40, d: 40 },
+            { q: 'Q2', a: 65, b: 65, c: 65, d: 65 },
+            { q: 'Q3', a: 50, b: 50, c: 50, d: 50 },
+            { q: 'Q4', a: 30, b: 30, c: 30, d: 30 },
+        ];
+        const horizontalBars = (yKeys: string[], threshold: number, extra: object = {}) =>
+            yKeys.map((yKey) => ({
+                type: 'bar',
+                direction: 'horizontal',
+                xKey: 'q',
+                yKey,
+                itemPadding: 0,
+                ...extra,
+                label: { enabled: true, placement: 'inside-end', collision: { threshold } },
+            }));
+        const visibleLabelCounts = (seriesCount: number) =>
+            Array.from({ length: seriesCount }, (_, index) => getVisibleLabelTextNodes(chart, index).length);
+
+        it.each([
+            {
+                name: 'ignored inside, beside its group',
+                options: { data: groupedData, series: horizontalBars(['a', 'b', 'c', 'd'], 5) },
+                expected: [4, 4, 4, 4],
+            },
+            {
+                name: 'ignored inside, beside another stack',
+                options: {
+                    data: groupedData,
+                    series: horizontalBars(['a', 'b', 'c', 'd'], 5, { stacked: true }).map((series, index) => ({
+                        ...series,
+                        stackGroup: `group${index}`,
+                    })),
+                },
+                expected: [4, 4, 4, 4],
+            },
+            {
+                name: 'ignored inside, beside its stack',
+                options: {
+                    // Each `a` segment fits its label and itemPadding, but not the default threshold as well.
+                    data: groupedData.map(({ q }) => ({ q, a: 8.25, b: -50 })),
+                    axes: { y: { type: 'number', position: 'left', min: -100, max: 100 } },
+                    series: ['a', 'b'].map((yKey) => ({
+                        type: 'bar',
+                        xKey: 'q',
+                        yKey,
+                        stacked: true,
+                        label: { enabled: true },
+                    })),
+                },
+                expected: [4, 4],
+            },
+            {
+                name: 'ignored inside, beside its next bar',
+                options: {
+                    data: Array.from({ length: 16 }, (_, index) => ({ q: `Q${index}`, a: 40 + (index % 3) * 10 })),
+                    axes: { y: { type: 'category', position: 'left', paddingInner: 0.02 } },
+                    series: horizontalBars(['a'], 12),
+                },
+                expected: [16],
+            },
+            {
+                name: 'ignored inside a histogram bin',
+                options: {
+                    data: Array.from({ length: 200 }, (_, index) => ({ v: index % 40 })),
+                    series: [
+                        {
+                            type: 'histogram',
+                            xKey: 'v',
+                            bins: Array.from({ length: 40 }, (_, index) => [index, index + 1]),
+                            label: { enabled: true, placement: 'inside-end', collision: { threshold: 7 } },
+                        },
+                    ],
+                },
+                expected: [40],
+            },
+            {
+                name: 'kept outside, beside a longer bar',
+                title: 'Outside labels',
+                options: {
+                    data: groupedData.map(({ q, b }) => ({ q, a: b / 2, b, c: b, d: b })),
+                    series: horizontalBars(['a', 'b', 'c', 'd'], 5).map((series) => ({
+                        ...series,
+                        label: { ...series.label, placement: 'outside-end' },
+                    })),
+                },
+                expected: [0, 4, 4, 4],
+            },
+            {
+                name: 'hidden under a bar painted over it',
+                options: { data: groupedData, series: horizontalBars(['a', 'b'], 5, { grouped: false }) },
+                expected: [0, 4],
+            },
+        ])('$name', async ({ options, expected, title = 'Inside labels' }) => {
+            chart = await createChart({
+                width: 460,
+                height: 600,
+                title: { text: title },
+                ...options,
+            } as AgCartesianChartOptions);
+            expect(visibleLabelCounts(expected.length)).toEqual(expected);
+            await compareImageSnapshot(chart, ctx, IMAGE_SNAPSHOT_DEFAULTS);
+        });
+    });
+
     // `label.spacing` is the gap in px between a marker-based label and its anchor point; a larger value
     // pushes the label further from the marker along its placement direction.
     describe('label.spacing (acceptance criteria)', () => {
@@ -3103,6 +3450,45 @@ describe('label collision avoidance', () => {
             const far = await anchorGap(40);
             expect(near).toBeCloseTo(3 + 5, 0);
             expect(far).toBeCloseTo(3 + 40, 0);
+        });
+    });
+
+    // With markers disabled nothing is drawn at the vertex, so the label gap must not depend on the marker size.
+    describe('markerless label gap', () => {
+        const anchorGap = async (type: 'line' | 'area', markerEnabled: boolean) => {
+            chart?.destroy();
+            const options: any = {
+                // Area draws nothing for a single datum, so use two well-separated points.
+                data: [
+                    { x: 4, y: 50 },
+                    { x: 20, y: 50 },
+                ],
+                legend: { enabled: false },
+                axes: { ...tightAxes, y: { position: 'left', type: 'number', min: 0, max: 100 } },
+                series: [
+                    {
+                        type,
+                        xKey: 'x',
+                        yKey: 'y',
+                        marker: { enabled: markerEnabled, size: 30 },
+                        label: {
+                            enabled: true,
+                            formatter: ({ value }: any) => String(value),
+                            placement: 'top',
+                            spacing: 0,
+                        },
+                    },
+                ],
+            };
+            chart = await createChart(options);
+            return topLabelAnchorGap({ placedLabelData: getPlacedLabelData(chart) });
+        };
+
+        it('area: offsets a label by the same gap as line when markers are disabled', async () => {
+            const area = await anchorGap('area', false);
+            expect(area).toBeCloseTo(await anchorGap('line', false), 5);
+            // Anti-vacuous guard: the same marker, drawn, does widen the gap.
+            expect(await anchorGap('area', true)).toBeGreaterThan(area + 10);
         });
     });
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type {
     AgBarSeriesOptions,
@@ -7,23 +7,32 @@ import type {
     AgLineSeriesOptions,
     AgNavigatorHandleOptions,
 } from 'ag-charts-community';
+import { AgCharts, BarSeriesModule, CategoryAxisModule, LineSeriesModule, NumberAxisModule } from 'ag-charts-community';
 import {
     type BarNodeDatum,
     CROSSLINE_EXAMPLES,
     type CartesianTestCase,
+    type UndocumentedSeriesOptions,
     cartesianChartAssertions,
     compareImageSnapshot,
     expectWarningsCalls,
     getBarSeriesContextNodeData,
     getSeriesAt,
+    prepareFinancialTestOptions,
     repeat,
+    runLayoutListeners,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
+    withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { ChartAxisDirection, type Group } from 'ag-charts-core';
+import { ChartAxisDirection, type Group, type ModuleDefinition, ModuleRegistry } from 'ag-charts-core';
+import { CANVAS_WIDTH } from 'ag-charts-test';
 
+import { getStockData } from '../../preset/test/stockData';
+import { BoxPlotNode } from '../../series/box-plot/boxPlotNode';
 import {
+    findSceneNodes,
     getMiniChart,
     getMiniChartSeriesNodeData,
     getMiniChartSeriesOptions,
@@ -31,6 +40,7 @@ import {
     getSeriesPlacedLabels,
 } from '../../test/featureAccessors';
 import { SHADOW, collectShapes, createEnterpriseChart, prepareEnterpriseTestOptions } from '../../test/utils';
+import { NavigatorModule } from './navigatorModule';
 
 const xyData = (ys: number[], key = 'y') => ys.map((y, x) => ({ x, [key]: y }));
 
@@ -618,6 +628,25 @@ describe('Navigator', () => {
         });
     });
 
+    describe('mini chart label collision', () => {
+        it.each([
+            ['accepts collision', { collision: { alwaysShow: true, threshold: 4 } }, []],
+            [
+                'warns that avoidCollisions is deprecated',
+                { avoidCollisions: false },
+                [[expect.stringContaining('navigator.miniChart.label.avoidCollisions` is deprecated')]],
+            ],
+        ])('%s', async (_name, label, warnings) => {
+            const options: AgCartesianChartOptions = {
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                navigator: { enabled: true, miniChart: { enabled: true, label } },
+            };
+            chart = await createEnterpriseChart(options);
+
+            expectWarningsCalls().toEqual(warnings);
+        });
+    });
+
     describe('mini chart series validation', () => {
         it('validates an untyped mini chart series against the type the theme fills in', async () => {
             const options: AgCartesianChartOptions = {
@@ -640,18 +669,64 @@ describe('Navigator', () => {
             expectWarningsCalls().toEqual([]);
             expect(getMiniChartSeriesOptions<AgLineSeriesOptions>(chart).strokeWidth).toBe(1);
         });
+
+        describe('with only some series modules registered', () => {
+            let registeredModules: ModuleDefinition[];
+
+            beforeEach(() => {
+                registeredModules = [...ModuleRegistry.listModules()];
+                ModuleRegistry.reset();
+                ModuleRegistry.registerModules([
+                    LineSeriesModule,
+                    NumberAxisModule,
+                    CategoryAxisModule,
+                    NavigatorModule,
+                ]);
+            });
+
+            afterEach(() => {
+                chart?.destroy();
+                (chart as unknown) = undefined;
+                ModuleRegistry.reset();
+                ModuleRegistry.registerModules(registeredModules);
+            });
+
+            it('validates a series type registered on the chart instance', async () => {
+                const options: AgCartesianChartOptions = {
+                    data: xyData([5, 7, 8, 3]),
+                    series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                    // The invalid value is the point of the test, so the options type has to be bypassed.
+                    navigator: { miniChart: { series: [{ type: 'bar', strokeWidth: 'thick' as unknown as number }] } },
+                };
+                // Bespoke: instance modules are passed as `AgCharts.create` params.
+                chart = AgCharts.create(prepareEnterpriseTestOptions(options), { modules: [BarSeriesModule] });
+                await waitForChartStability(chart);
+
+                expectWarningsCalls().toEqual([
+                    [expect.stringContaining('[type=bar].strokeWidth` cannot be set to `"thick"`')],
+                ]);
+            });
+
+            it('ignores mini chart series of an unregistered type', async () => {
+                const options: AgCartesianChartOptions = {
+                    ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                    navigator: { miniChart: { series: [{ type: 'area', xKey: 'x', yKey: 'y' }] } },
+                };
+                chart = await createEnterpriseChart(options);
+
+                expectWarningsCalls().toEqual([
+                    [expect.stringContaining('Option `navigator.miniChart.series` cannot be set to')],
+                ]);
+            });
+        });
     });
 
     describe('mini chart stacked bar gap', () => {
         const stackedBars = (gap: number, miniGap?: number): AgCartesianChartOptions => ({
             data: Array.from({ length: 4 }, (_, i) => ({ x: `c${i}`, a: 40, b: 10 + i, c: 30 })),
-            series: (['a', 'b', 'c'] as const).map((yKey): AgBarSeriesOptions => ({
-                type: 'bar',
-                xKey: 'x',
-                yKey,
-                stacked: true,
-                gap,
-            })),
+            series: (['a', 'b', 'c'] as const).map((yKey) =>
+                withUndocumentedOptions<AgBarSeriesOptions>({ type: 'bar', xKey: 'x', yKey, stacked: true }, { gap })
+            ),
             navigator: {
                 enabled: true,
                 miniChart: {
@@ -677,7 +752,7 @@ describe('Navigator', () => {
             chart = await createEnterpriseChart(stackedBars(6));
             expect(segmentLengths(1, 'main')).not.toEqual(withoutGap.main);
             expect(segmentLengths(1, 'mini')).toEqual(withoutGap.mini);
-            expect(getMiniChartSeriesOptions<AgBarSeriesOptions>(chart, 1).gap).toBe(0);
+            expect(getMiniChartSeriesOptions<AgBarSeriesOptions & UndocumentedSeriesOptions>(chart, 1).gap).toBe(0);
         });
 
         it('insets the mini chart segments by `gap` set on `navigator.miniChart.series`, with no warning', async () => {
@@ -688,7 +763,7 @@ describe('Navigator', () => {
             // The middle segment has a neighbour at both ends, so a gap of 2 takes 1 from each.
             chart = await createEnterpriseChart(stackedBars(0, 2));
             expectWarningsCalls().toEqual([]);
-            expect(getMiniChartSeriesOptions<AgBarSeriesOptions>(chart, 1).gap).toBe(2);
+            expect(getMiniChartSeriesOptions<AgBarSeriesOptions & UndocumentedSeriesOptions>(chart, 1).gap).toBe(2);
             expect(segmentLengths(1, 'mini')).toEqual(withoutGap.mini.map((length) => length! - 2));
             expect(segmentLengths(1, 'main')).toEqual(withoutGap.main);
         });
@@ -806,6 +881,155 @@ describe('Navigator', () => {
         });
     });
 
+    describe('room for the handles beside the series area', () => {
+        // The least space the layout keeps beside each handle.
+        const HANDLE_GAP = 4;
+        // The annotations toolbar's 10px spacing and 20px padding.
+        const TOOLBAR_GAP = 10 + 20;
+        // The 3px spacing and 6px thickness the gutter tests give the vertical scrollbar.
+        const SCROLLBAR_COLUMN = 3 + 6;
+
+        const financialChart = (baseTheme: 'ag-financial' | 'ag-opal-financial') => async () => {
+            chart = AgCharts.createFinancialChart(
+                prepareFinancialTestOptions({
+                    data: getStockData().slice(0, 60),
+                    navigator: true,
+                    toolbar: false,
+                    // `prepareFinancialTestOptions` only pins the test font when the theme has `params`.
+                    theme: { baseTheme, params: {} },
+                })
+            ) as AgChartInstance;
+            await waitForChartStability(chart);
+        };
+        const chartWithoutPadding = (options: AgCartesianChartOptions) => async () => {
+            chart = await createEnterpriseChart({
+                ...NAVIGATOR_MINICHART_EXAMPLES.SINGLE_LINE_SERIES.options,
+                padding: { left: 0, right: 0 },
+                ...options,
+            });
+        };
+        const legendRightEdge = () => {
+            const [legend] = findSceneNodes(chart, (node) => node.name === 'legend' && node.visible);
+            const { x, width } = legend.getBBox();
+            return x + width;
+        };
+
+        it.each([
+            ['a financial chart with no chart padding', financialChart('ag-financial'), 'chart edge'],
+            ['an Opal financial chart with wider handles', financialChart('ag-opal-financial'), 'chart edge'],
+            [
+                'wide handles beside a legend',
+                chartWithoutPadding({
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'right' } },
+                    legend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { miniChart: {}, minHandle: { width: 30 }, maxHandle: { width: 30 } },
+                }),
+                'legend',
+            ],
+            [
+                'a gradient legend beside the series area',
+                chartWithoutPadding({
+                    data: [
+                        { x: 'A', y: 'P', value: 1 },
+                        { x: 'B', y: 'P', value: 5 },
+                        { x: 'A', y: 'Q', value: 3 },
+                        { x: 'B', y: 'Q', value: 9 },
+                    ],
+                    series: [{ type: 'heatmap', xKey: 'x', yKey: 'y', colorKey: 'value' }],
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'category', position: 'right' } },
+                    gradientLegend: { enabled: true, position: 'left', spacing: 0 },
+                    navigator: { enabled: true },
+                }),
+                'legend',
+            ],
+            [
+                'a cross-line label on the side opposite a handle overhang',
+                chartWithoutPadding({
+                    axes: {
+                        x: { type: 'category', position: 'bottom' },
+                        y: {
+                            type: 'number',
+                            position: 'left',
+                            crossLines: [
+                                {
+                                    type: 'line',
+                                    value: 5,
+                                    label: {
+                                        text: 'A VERY LONG CROSS LINE LABEL THAT WRAPS IN TOO LITTLE ROOM',
+                                        fontSize: 16,
+                                        placement: 'left',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                    navigator: { enabled: true },
+                }),
+                'chart edge',
+            ],
+            [
+                'a vertical scrollbar beside the series area',
+                chartWithoutPadding({
+                    scrollbar: {
+                        enabled: true,
+                        visible: 'always',
+                        horizontal: { enabled: false },
+                        vertical: { position: 'right' },
+                    },
+                }),
+                'chart edge',
+            ],
+        ] as const)('for %s it should draw both handles in full', async (_name, create, leftNeighbour) => {
+            await create();
+            await compare();
+
+            // Only the chart edge is ever to the right of the max handle in these cases.
+            const leftEdge = leftNeighbour === 'legend' ? legendRightEdge() : 0;
+            const { minHandle, maxHandle } = getNavigator(chart);
+            const min = minHandle.getBBox();
+            const max = maxHandle.getBBox();
+            expect(min.x - leftEdge).toBeGreaterThanOrEqual(HANDLE_GAP);
+            expect(CANVAS_WIDTH - (max.x + max.width)).toBeGreaterThanOrEqual(HANDLE_GAP);
+
+            expectWarningsCalls().toEqual([]);
+        });
+
+        // Each element that takes a side of the layout box must update the gutter, so a missed update or a reordered
+        // listener changes these totals.
+        it.each([
+            [
+                'left',
+                {
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'right' } },
+                    legend: { enabled: true, position: 'left', spacing: 5 },
+                    scrollbar: { enabled: true, horizontal: { enabled: false }, vertical: { position: 'left' } },
+                },
+                { left: TOOLBAR_GAP + SCROLLBAR_COLUMN, right: 0 },
+            ],
+            [
+                'right',
+                {
+                    axes: { x: { type: 'category', position: 'bottom' }, y: { type: 'number', position: 'left' } },
+                    legend: { enabled: true, position: 'right', spacing: 5 },
+                    scrollbar: { enabled: true, horizontal: { enabled: false }, vertical: { position: 'right' } },
+                },
+                { left: TOOLBAR_GAP, right: 5 + SCROLLBAR_COLUMN },
+            ],
+        ] as const)(
+            'with the toolbar on the left and a legend and scrollbar on the %s it should leave the innermost gutters',
+            async (_side, options, gutters) => {
+                await chartWithoutPadding({
+                    ...options,
+                    annotations: { enabled: true },
+                    scrollbar: { ...options.scrollbar, visible: 'always', thickness: 6, spacing: 3 },
+                    navigator: { enabled: true },
+                })();
+
+                expect(runLayoutListeners(chart).gutters).toEqual(gutters);
+            }
+        );
+    });
+
     describe('track and thumb options', () => {
         const create = async (navigator: object) => {
             const options: AgCartesianChartOptions = {
@@ -859,6 +1083,74 @@ describe('Navigator', () => {
 
                     expectWarningsCalls().toEqual([]);
                 }
+            );
+        });
+    });
+
+    describe('mini chart box plot whiskers', () => {
+        const boxPlot = {
+            type: 'box-plot',
+            xKey: 'x',
+            minKey: 'y',
+            q1Key: 'y',
+            medianKey: 'y',
+            q3Key: 'y',
+            maxKey: 'y',
+        };
+        const data = Array.from({ length: 4 }, (_, i) => ({ x: `c${i}`, y: i + 1 }));
+
+        it.each([
+            ['follow the box of the mini chart series', {}, { stroke: 'green', strokeWidth: 1, strokeOpacity: 0.5 }],
+            [
+                'keep a whisker set on the main series',
+                { whisker: { stroke: 'black' } },
+                { stroke: 'black', strokeWidth: 1, strokeOpacity: 0.5 },
+            ],
+        ])('%s', async (_name, main, expected) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red', strokeWidth: 5, strokeOpacity: 0.5, ...main }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, stroke: 'green', strokeWidth: 1 }] },
+                },
+            } as AgCartesianChartOptions);
+            expect(getMiniChartSeriesOptions<{ whisker: object }>(chart).whisker).toMatchObject(expected);
+        });
+
+        it('draws a whisker set on the mini chart series', async () => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, stroke: 'red' }],
+                navigator: {
+                    enabled: true,
+                    miniChart: {
+                        enabled: true,
+                        series: [{ ...boxPlot, stroke: 'green', whisker: { stroke: 'black' } }],
+                    },
+                },
+            } as AgCartesianChartOptions);
+            const wicks = collectShapes(getMiniChart(chart).root).map(
+                (shape) => (shape as { wickStroke?: string }).wickStroke
+            );
+            expect(wicks.filter((stroke) => stroke != null)).toEqual(['black', 'black', 'black', 'black']);
+        });
+
+        it.each([
+            ['whisker', { whisker: { stroke: 'black' } }, '#aa4520'],
+            ['box plot', { stroke: 'black' }, 'black'],
+        ])('resolves a styler of the %s against the mini chart series options', async (_name, style, stroke) => {
+            chart = await createEnterpriseChart({
+                data,
+                series: [{ ...boxPlot, strokeWidth: 9 }],
+                navigator: {
+                    enabled: true,
+                    miniChart: { enabled: true, series: [{ ...boxPlot, strokeWidth: 1, styler: () => style }] },
+                },
+            } as AgCartesianChartOptions);
+            const boxes = collectShapes(getMiniChart(chart).root).filter((shape) => shape instanceof BoxPlotNode);
+            expect(boxes.map((box) => [box.stroke, box.strokeWidth, box.wickStroke, box.wickStrokeWidth])).toEqual(
+                Array(4).fill([stroke, 1, 'black', 1])
             );
         });
     });

@@ -1,12 +1,5 @@
 import { type AgAnnotationOptionsToolbar, _ModuleSupport } from 'ag-charts-community';
-import {
-    type BoxBounds,
-    CleanupRegistry,
-    Color,
-    type DynamicContext,
-    EventEmitter,
-    attachListener,
-} from 'ag-charts-core';
+import { type BoxBounds, CleanupRegistry, Color, type DynamicContext, EventEmitter } from 'ag-charts-core';
 import type {
     AgAnnotationOptionsToolbarButtonValue,
     AgAnnotationOptionsToolbarSwitchValue,
@@ -156,8 +149,8 @@ export class AnnotationOptionsToolbar {
     private readonly lineStyleTypeMenu = new Menu(this.ctx, 'annotations-line-style-type');
     private readonly lineStrokeWidthMenu = new Menu(this.ctx, 'annotations-line-stroke-width');
 
-    /** Whether the colour picker and settings dialog show Apply and Cancel buttons. */
-    public showActionButtons = false;
+    /** Left unset so that opening by keyboard can default it on; an explicit value always overrides that. */
+    private showActionButtons?: boolean;
 
     private openOverlay?: AnnotationOptions;
     private openOverlayAtPointerDown?: AnnotationOptions;
@@ -174,9 +167,8 @@ export class AnnotationOptionsToolbar {
             this.toolbar.addToolbarListener('button-pressed', this.onButtonPress.bind(this)),
             this.toolbar.addToolbarListener('toolbar-moved', this.onToolbarMoved.bind(this)),
             // Menus close on a window mousedown before the click lands, so capture what was open first.
-            // eslint-disable-next-line aglint/widget-boundary -- Widget listeners offer no 'pointerdown' event.
-            attachListener(this.toolbar.getElement(), 'pointerdown', (event: PointerEvent) => {
-                this.openOverlayAtPointerDown = event.button === 0 ? this.getOpenOverlay() : undefined;
+            this.toolbar.addListener('pointerdown', ({ sourceEvent }) => {
+                this.openOverlayAtPointerDown = sourceEvent.button === 0 ? this.getOpenOverlay() : undefined;
                 this.events.emit('pointer-down', null);
             }),
             this.toolbar.addListener('keydown', ({ sourceEvent }) => {
@@ -196,7 +188,7 @@ export class AnnotationOptionsToolbar {
     public applyOptions(options: AgAnnotationOptionsToolbar & { enabled: boolean }) {
         this.enabled = options.enabled;
         this.toolbar.setButtonSize(options.buttonSize);
-        this.showActionButtons = options.showActionButtons ?? false;
+        this.showActionButtons = options.showActionButtons;
         this.buttons = (options.buttons ?? []).map((button) => ({
             ...button,
             type: button.type ?? 'button',
@@ -206,6 +198,14 @@ export class AnnotationOptionsToolbar {
 
     public isEnabled() {
         return this.enabled;
+    }
+
+    /**
+     * Whether the colour picker or settings dialog opened by `sourceEvent` shows Apply and Cancel buttons: the option
+     * if it is set, otherwise only when it was opened with the keyboard. A keyboard press reaches here as a `keydown`.
+     */
+    public resolveShowActionButtons(sourceEvent: Event | undefined) {
+        return this.showActionButtons ?? sourceEvent?.type === 'keydown';
     }
 
     public show() {
@@ -422,7 +422,7 @@ export class AnnotationOptionsToolbar {
                     color: getDefaultColor(datum, button.value),
                     opacity: getDefaultOpacity(datum, button.value),
                     sourceEvent: event.sourceEvent,
-                    showActionButtons: this.showActionButtons,
+                    showActionButtons: this.resolveShowActionButtons(event.sourceEvent),
                     hasMultiColorOption: isFibonacciType(datum),
                     isMultiColor: isFibonacciType(datum) && datum.isMultiColor,
                     onChange: datum == null ? undefined : this.onColorPickerChange.bind(this, button.value, datum),

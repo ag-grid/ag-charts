@@ -24,21 +24,31 @@ import type { CrossLineDatum } from '../cross-line/crossLineDatum';
 import { disjointChannelDatum } from '../disjoint-channel/disjointChannelDatum';
 import { fibonacciRetracementTrendBasedDatum } from '../fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import { parallelChannelDatum } from '../parallel-channel/parallelChannelDatum';
-import { getGrouping, getGroupingValue } from './scale';
-import type { PointType } from './scale';
+import { getGrouping, getGroupingValue, isSeriesAreaPosition } from './scale';
+import type { CoordinateType, PointType, SeriesAreaPositionType } from './scale';
 import { isCrossLineType, isShapeType, isTextType } from './types';
 
 /**
- * How a value is typed into the settings dialog: the kind of its axis, or `offset` for the position of a point within
- * the band of a category-like axis. An offset is a percentage of the step between bands, including their padding,
- * from the centre of the band: -50 and 50 reach the midpoints between it and its neighbours.
+ * How a value is typed into the settings dialog: the kind of its axis, or `band-offset` for the position of a point
+ * within the band of a category-like axis. A band offset is a percentage of the step between bands, including their
+ * padding, from the centre of the band: -50 and 50 reach the midpoints between it and its neighbours. `ratio` and
+ * `offset` are the parts of a series area position, the ratio typed as a percentage.
  */
-export type CoordinateKind = 'number' | 'time' | 'ordinal-time' | 'unit-time' | 'category' | 'offset';
+export type CoordinateKind =
+    'number' | 'time' | 'ordinal-time' | 'unit-time' | 'category' | 'band-offset' | 'ratio' | 'offset';
 
-export type ParsedCoordinate = AgNumericValue | Date | string;
+type ParsedCoordinate = AgNumericValue | Date | string;
+
+export function isBandOffsetKind(kind: CoordinateKind) {
+    return kind === 'band-offset';
+}
+
+export function isPositionKind(kind: CoordinateKind) {
+    return kind === 'ratio' || kind === 'offset';
+}
 
 /** The finest part of a date that its input shows; an input cannot show hours without minutes, or months without days. */
-export type TimePrecision = 'day' | 'minute' | 'second' | 'millisecond';
+type TimePrecision = 'day' | 'minute' | 'second' | 'millisecond';
 
 /** `point` is the one position of an annotation that is anchored at a single point, rather than at a start and an end. */
 export type PointRow = 'point' | 'start' | 'end' | 'endRetracement';
@@ -47,7 +57,7 @@ export function isPointRow(row: CoordinateRow): row is PointRow {
     return row === 'point' || row === 'start' || row === 'end' || row === 'endRetracement';
 }
 
-/** A `height` row is a distance along the y axis; the position of a point within its band is the `offset` kind. */
+/** A `height` row is a distance along the y axis; the position of a point within its band is the `band-offset` kind. */
 export type HeightRow = 'height' | 'startHeight' | 'endHeight';
 
 export type CoordinateRow = PointRow | 'value' | HeightRow;
@@ -58,12 +68,12 @@ export function isHeightRow(row: CoordinateRow): row is HeightRow {
 
 /** The datum properties a coordinate edit can change, merged onto the datum as-is. */
 export interface CoordinateChangeProps {
-    x?: PointType;
-    y?: PointType;
+    x?: CoordinateType;
+    y?: CoordinateType;
     start?: DataPoint;
     end?: DataPoint;
     endRetracement?: DataPoint;
-    value?: PointType;
+    value?: CoordinateType;
     height?: AgNumericValue;
     startHeight?: AgNumericValue;
     endHeight?: AgNumericValue;
@@ -126,7 +136,7 @@ export function formatCoordinate(
     if (value == null) {
         return '';
     }
-    if (kind === 'number' || kind === 'offset') {
+    if (kind === 'number' || isBandOffsetKind(kind) || isPositionKind(kind)) {
         return String(value);
     }
     if (kind === 'category') {
@@ -164,9 +174,9 @@ export function parseCoordinate(text: string, kind: CoordinateKind): ParsedCoord
     if (kind === 'number') {
         return parseNumeric(text);
     }
-    if (kind === 'offset') {
-        const offset = Number(text);
-        return Number.isFinite(offset) ? offset : undefined;
+    if (isBandOffsetKind(kind) || isPositionKind(kind)) {
+        const value = Number(text);
+        return Number.isFinite(value) ? value : undefined;
     }
 
     // A date without a time is read as UTC, where every other value of an input is local.
@@ -203,22 +213,28 @@ export function floorToBand(date: Date, scale: UnitTimeScale): Date | undefined 
  * annotation at a position the axis cannot convert is not drawn and cannot be selected again: a category must be one
  * of the axis's, a log axis takes only the sign of its domain, and an ordinal time axis puts a date on its nearest
  * bar. A value is not bound to the domain otherwise, as data loaded later can change it, and a time band axis puts a
- * date on its band. A height is a distance, so it is not bound to the axis, but an offset is bound to its band.
+ * date on its band. A height or a pixel offset is not bound to the axis, but a band offset is bound to its band and a
+ * percentage to the series area.
  */
 export function resolveCoordinate(
     field: CoordinateField,
     parsed: ParsedCoordinate,
     context: AnnotationContext
 ): ParsedCoordinate | undefined {
-    if (isHeightRow(field.row)) {
+    if (field.kind === 'ratio') {
+        return typeof parsed === 'number' && parsed >= 0 && parsed <= 100 ? parsed : undefined;
+    }
+    if (isHeightRow(field.row) || field.kind === 'offset') {
         return parsed;
     }
     if (parsed instanceof Date && field.withHiddenTime) {
         parsed = field.withHiddenTime(parsed);
     }
     const axis = field.axis === 'x' ? context.xAxis : context.yAxis;
-    if (field.kind === 'offset') {
-        return typeof parsed === 'number' && Math.abs(parsed) <= OFFSET_LIMIT + OFFSET_TOLERANCE ? parsed : undefined;
+    if (isBandOffsetKind(field.kind)) {
+        return typeof parsed === 'number' && Math.abs(parsed) <= BAND_OFFSET_LIMIT + BAND_OFFSET_TOLERANCE
+            ? parsed
+            : undefined;
     }
     if (field.kind === 'category') {
         return axis.scale.domain.find((category) => withoutLineBreaks(category) === parsed);
@@ -250,43 +266,59 @@ export function getCoordinateFields(datum: SettingsDialogDatumType, context: Ann
     const y = getCoordinateAxis('y', context.yAxis);
 
     if (isCrossLineType(datum)) {
-        const axis = datum.type === AnnotationType.HorizontalLine ? y : x;
-        const toProps = (value: PointType) => ({ value });
-        return axis
-            ? [
-                  createPointField('value', axis, datum.value, toProps),
-                  ...createOffsetPointFields('value', axis, datum.value, toProps),
-              ]
-            : [];
+        const letter = datum.type === AnnotationType.HorizontalLine ? 'y' : 'x';
+        const axis = letter === 'y' ? y : x;
+        const toProps = (value: CoordinateType) => ({ value });
+        if (isSeriesAreaPosition(datum.value)) {
+            return createPositionFields('value', letter, datum.value, toProps);
+        }
+        if (!axis) return [];
+        return [
+            createPointField('value', axis, datum.value, toProps),
+            ...createBandOffsetFields('value', axis, datum.value, toProps),
+        ];
     }
 
     // A channel's height is a distance along the y axis, which only a numeric axis can measure.
     const heights = y?.kind === 'number' ? getHeightFields(datum, y) : [];
     const fields: CoordinateField[] = [];
     for (const [row, point] of getPointRows(datum)) {
-        const toProps =
-            (axis: 'x' | 'y') =>
-            (value: PointType): CoordinateChangeProps =>
-                row === 'point' ? { [axis]: value } : { [row]: { [axis]: value } };
-        const toXProps = toProps('x');
-        const toYProps = toProps('y');
-        if (x) {
-            fields.push(createPointField(row, x, point.x, toXProps));
-        }
-        if (y) {
-            fields.push(createPointField(row, y, point.y, toYProps));
-        }
-        if (x) {
-            fields.push(...createOffsetPointFields(row, x, point.x, toXProps));
-        }
-        if (y) {
-            fields.push(...createOffsetPointFields(row, y, point.y, toYProps));
-        }
-        fields.push(...heights.filter((field) => field.row === `${row}Height`));
+        fields.push(
+            ...getPointFields(row, point, { x, y }),
+            ...heights.filter((field) => field.row === `${row}Height`)
+        );
     }
     fields.push(...heights.filter((field) => field.row === 'height'));
 
     return fields;
+}
+
+/** A point's x and y, then the offset of either within its band. */
+function getPointFields(
+    row: PointRow,
+    point: DataPoint,
+    axes: Record<'x' | 'y', CoordinateAxis | undefined>
+): CoordinateField[] {
+    const fields: CoordinateField[] = [];
+    const bandOffsets: CoordinateField[] = [];
+    for (const letter of ['x', 'y'] as const) {
+        const coordinate = point[letter];
+        const axis = axes[letter];
+        const toProps = toPointProps(row, letter);
+        // A position needs nothing from its axis, so it stays editable where the axis's values are not.
+        if (isSeriesAreaPosition(coordinate)) {
+            fields.push(...createPositionFields(row, letter, coordinate, toProps));
+        } else if (axis) {
+            fields.push(createPointField(row, axis, coordinate, toProps));
+            bandOffsets.push(...createBandOffsetFields(row, axis, coordinate, toProps));
+        }
+    }
+    return [...fields, ...bandOffsets];
+}
+
+function toPointProps(row: PointRow, axis: 'x' | 'y') {
+    return (value: CoordinateType): CoordinateChangeProps =>
+        row === 'point' ? { [axis]: value } : { [row]: { [axis]: value } };
 }
 
 /** A text input drops line breaks from its value, so categories are shown and matched without them. */
@@ -298,16 +330,16 @@ function pad(value: number, length = 2) {
     return String(value).padStart(length, '0');
 }
 
-const OFFSET_LIMIT = 50;
-// An offset is shown to two decimals, so the limit it is shown at is accepted back.
-const OFFSET_TOLERANCE = 0.005;
+const BAND_OFFSET_LIMIT = 50;
+// A band offset is shown to two decimals, so the limit it is shown at is accepted back.
+const BAND_OFFSET_TOLERANCE = 0.005;
 
 /**
- * Where an offset of zero lies in `groupPercentage`, and how many of its units make a step. A band's group percentage
- * runs from its start across its width, so its centre is 0.5 and a step is more than one unit where bands are padded. A
- * band with no width is a point, which a group percentage measures from across a whole step.
+ * Where a band offset of zero lies in `groupPercentage`, and how many of its units make a step. A band's group
+ * percentage runs from its start across its width, so its centre is 0.5 and a step is more than one unit where bands
+ * are padded. A band with no width is a point, which a group percentage measures from across a whole step.
  */
-function getOffsetBasis({ step = 0, bandwidth = 0 }: Pick<AnnotationAxisContext['scale'], 'step' | 'bandwidth'>) {
+function getBandOffsetBasis({ step = 0, bandwidth = 0 }: Pick<AnnotationAxisContext['scale'], 'step' | 'bandwidth'>) {
     return bandwidth > 0 && step > 0 ? { centre: 0.5, stepInUnits: step / bandwidth } : { centre: 0, stepInUnits: 1 };
 }
 
@@ -362,7 +394,7 @@ function createPointField(
 }
 
 /** The position within its band of a point on a category-like axis; none where the axis snaps points to the band centre. */
-function createOffsetPointFields(
+function createBandOffsetFields(
     row: CoordinateRow,
     { axis, context, kind }: CoordinateAxis,
     current: PointType | undefined,
@@ -373,20 +405,55 @@ function createOffsetPointFields(
     }
 
     const { value, groupPercentage } = getGrouping(current);
-    const { centre, stepInUnits } = getOffsetBasis(context.scale);
+    const { centre, stepInUnits } = getBandOffsetBasis(context.scale);
     return [
         {
             row,
             axis,
-            kind: 'offset',
-            value: String(Math.round(((groupPercentage - centre) / stepInUnits) * 1e4) / 100),
-            range: { min: -OFFSET_LIMIT, max: OFFSET_LIMIT },
+            kind: 'band-offset',
+            value: formatHundredths(((groupPercentage - centre) / stepInUnits) * 100),
+            range: { min: -BAND_OFFSET_LIMIT, max: BAND_OFFSET_LIMIT },
             toProps: (parsed) =>
                 typeof parsed === 'number'
                     ? toProps({ value, groupPercentage: centre + (parsed / 100) * stepInUnits })
                     : undefined,
         },
     ];
+}
+
+/**
+ * The parts of a series area position, each change keeping the other part. Editing a part the position lacks adds it,
+ * and drags then keep the ratio and move the offset.
+ */
+function createPositionFields(
+    row: CoordinateRow,
+    axis: 'x' | 'y',
+    { ratio, offset }: SeriesAreaPositionType,
+    toProps: (value: SeriesAreaPositionType) => CoordinateChangeProps
+): CoordinateField[] {
+    const withPart = (part: SeriesAreaPositionType) =>
+        toProps({ ...(ratio != null && { ratio }), ...(offset != null && { offset }), ...part });
+    return [
+        {
+            row,
+            axis,
+            kind: 'ratio',
+            value: formatHundredths((ratio ?? 0) * 100),
+            range: { min: 0, max: 100 },
+            toProps: (parsed) => (typeof parsed === 'number' ? withPart({ ratio: parsed / 100 }) : undefined),
+        },
+        {
+            row,
+            axis,
+            kind: 'offset',
+            value: formatHundredths(offset ?? 0),
+            toProps: (parsed) => (typeof parsed === 'number' ? withPart({ offset: parsed }) : undefined),
+        },
+    ];
+}
+
+function formatHundredths(value: number) {
+    return String(Math.round(value * 100) / 100);
 }
 
 /**

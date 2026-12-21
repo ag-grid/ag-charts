@@ -1,10 +1,10 @@
 import { aggregationXRatioForXValue, areaSizeAtRatio, clamp } from 'ag-charts-core';
 
-import type { DataModel } from '../../data/dataModel';
 import type { ProcessedData, ScopeProvider } from '../../data/dataModelTypes';
 import { stubAggregationDataModel } from '../../test/aggregationStubs';
 import { BIG } from '../../test/bigintExamples';
 import { seedRandom } from '../../test/random';
+import { generate } from '../../test/singleValueAggregationTests';
 import type { BubbleAggregation, BubbleAggregationNode, BubbleAggregationOptions } from './bubbleAggregation';
 import {
     aggregateBubbleDataFromDataModel,
@@ -30,622 +30,141 @@ function expectFiniteBounds(node: BubbleAggregationNode) {
     }
 }
 
-describe('computeBubbleAggregation', () => {
-    describe('basic aggregation', () => {
-        it('should create aggregation for simple dataset without size values', () => {
-            const xValues = Array.from({ length: 100 }, (_, i) => i);
-            const yValues = Array.from({ length: 100 }, (_, i) => i * 2);
-            const xDomain: [number, number] = [0, 99];
-            const yDomain: [number, number] = [0, 198];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters).toBeDefined();
-            expect(result!.filters.length).toBeGreaterThan(0);
-        });
-
-        it('should create aggregation with size values', () => {
-            const xValues = Array.from({ length: 100 }, (_, i) => i);
-            const yValues = Array.from({ length: 100 }, (_, i) => i * 2);
-            const sizeValues = Array.from({ length: 100 }, (_, i) => 10 + i);
-            const xDomain: [number, number] = [0, 99];
-            const yDomain: [number, number] = [0, 198];
-            const sizeDomain: [number, number] = [10, 109];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, sizeValues, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters).toBeDefined();
-            // Should have SIZE_QUANTIZATION (3) filters for different size ranges
-            expect(result!.filters.length).toBe(SIZE_QUANTIZATION);
-            // Verify each filter has distinct sizeRatio values
-            const sizeRatios = result!.filters.map((f) => f.sizeRatio);
-            expect(new Set(sizeRatios).size).toBe(SIZE_QUANTIZATION);
-            // Verify sizeRatio values are in valid range [0, 1)
-            for (const filter of result!.filters) {
-                expect(filter.sizeRatio).toBeGreaterThanOrEqual(0);
-                expect(filter.sizeRatio).toBeLessThan(1);
-            }
-        });
-
-        it('should return undefined when size domain has no range', () => {
-            const xValues = Array.from({ length: 100 }, (_, i) => i);
-            const yValues = Array.from({ length: 100 }, (_, i) => i * 2);
-            const sizeValues = Array.from({ length: 100 }, () => 50); // All same size
-            const xDomain: [number, number] = [0, 99];
-            const yDomain: [number, number] = [0, 198];
-            const sizeDomain: [number, number] = [50, 50]; // No range
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, sizeValues, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            // Should still create aggregation but with single filter (no size quantization)
-            expect(result).toBeDefined();
-            expect(result!.filters.length).toBe(1);
-            expect(result!.filters[0].sizeRatio).toBe(0);
-        });
-    });
-
-    describe('quadtree structure', () => {
-        it('should create hierarchical quadtree nodes', () => {
-            // Use deterministic data instead of random
-            const xValues = Array.from({ length: 100 }, (_, i) => (i % 10) * 10);
-            const yValues = Array.from({ length: 100 }, (_, i) => Math.floor(i / 10) * 10);
-            const xDomain: [number, number] = [0, 100];
-            const yDomain: [number, number] = [0, 100];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            const node = result!.filters[0].node;
-            expect(node).toBeDefined();
-            expect(node).toHaveProperty('scale');
-            expect(node).toHaveProperty('start');
-            expect(node).toHaveProperty('end');
-            expect(node).toHaveProperty('primaryDatumIndex');
-            expect(node).toHaveProperty('children');
-            // Verify node structure
-            expect(nodeIndices(result!, node!).length).toBeGreaterThan(0);
-            expect(nodeIndices(result!, node!).length).toBeLessThanOrEqual(100);
-            expect(node!.primaryDatumIndex).toBeGreaterThanOrEqual(0);
-            expect(node!.primaryDatumIndex).toBeLessThan(100);
-            expect(nodeIndices(result!, node!)).toContain(node!.primaryDatumIndex);
-        });
-
-        it('should have nodes with valid bounds', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => i);
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 49];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            const node = result!.filters[0].node;
-
-            expect(node!.x0).toBeGreaterThanOrEqual(0);
-            expect(node!.x0).toBeLessThanOrEqual(1);
-            expect(node!.x1).toBeGreaterThanOrEqual(0);
-            expect(node!.x1).toBeLessThanOrEqual(1);
-            expect(node!.y0).toBeGreaterThanOrEqual(0);
-            expect(node!.y0).toBeLessThanOrEqual(1);
-            expect(node!.y1).toBeGreaterThanOrEqual(0);
-            expect(node!.y1).toBeLessThanOrEqual(1);
-
-            expect(node!.x1).toBeGreaterThanOrEqual(node!.x0);
-            expect(node!.y1).toBeGreaterThanOrEqual(node!.y0);
-            // Root node should cover full domain [0, 1] for both axes
-            expect(node!.x0).toBe(0);
-            expect(node!.x1).toBe(1);
-            expect(node!.y0).toBe(0);
-            expect(node!.y1).toBe(1);
-        });
-
-        it('should have valid primary datum indices', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => i);
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 49];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-
-            function validateNode(node: any) {
-                expect(node.primaryDatumIndex).toBeGreaterThanOrEqual(0);
-                expect(node.primaryDatumIndex).toBeLessThan(xValues.length);
-                expect(nodeIndices(result!, node)).toContain(node.primaryDatumIndex);
-
-                if (node.children) {
-                    for (const child of node.children) {
-                        validateNode(child);
-                    }
-                }
-            }
-
-            validateNode(result!.filters[0].node);
-        });
-    });
-
-    describe('size quantization', () => {
-        it('should create filters for different size ranges', () => {
-            const count = 300;
-            const xValues = Array.from({ length: count }, (_, i) => i);
-            const yValues = Array.from({ length: count }, (_, i) => i);
-            const sizeValues = Array.from({ length: count }, (_, i) => 10 + (i / count) * 90); // Range 10-100
-            const xDomain: [number, number] = [0, count - 1];
-            const yDomain: [number, number] = [0, count - 1];
-            const sizeDomain: [number, number] = [10, 100];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, sizeValues, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            // Should have SIZE_QUANTIZATION filters for different size quantiles
-            expect(result!.filters.length).toBe(SIZE_QUANTIZATION);
-
-            // Verify sizeRatio values are distinct and in valid range [0, 1)
-            const sizeRatios = result!.filters.map((f) => f.sizeRatio).sort((a, b) => a - b);
-            for (let i = 0; i < sizeRatios.length; i++) {
-                expect(sizeRatios[i]).toBeGreaterThanOrEqual(0);
-                expect(sizeRatios[i]).toBeLessThan(1);
-                if (i > 0) {
-                    expect(sizeRatios[i]).toBeGreaterThan(sizeRatios[i - 1]);
-                }
-            }
-            // Verify each filter has a node with indices
-            for (const filter of result!.filters) {
-                expect(filter.node).toBeDefined();
-                expect(nodeIndices(result!, filter.node!).length).toBeGreaterThan(0);
-            }
-        });
-
-        it('should group bubbles by size into quantiles', () => {
-            const count = 300;
-            // Use deterministic but more spread out spatial distribution to avoid quadtree recursion issues
-            const xValues = Array.from({ length: count }, (_, i) => ((i * 7) % 100) + (i % 3)); // Spread out with some variation
-            const yValues = Array.from({ length: count }, (_, i) => ((i * 11) % 100) + (i % 5)); // Spread out with some variation
-            const sizeValues = Array.from({ length: count }, (_, i) => Math.floor((i / count) * 100)); // 0-99
-            const xDomain: [number, number] = [0, 100];
-            const yDomain: [number, number] = [0, 100];
-            const sizeDomain: [number, number] = [0, 99];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, sizeValues, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters.length).toBe(SIZE_QUANTIZATION);
-            // Verify that indices are distributed across size quantiles
-            const allIndices = new Set<number>();
-            for (const filter of result!.filters) {
-                expect(filter.node).toBeDefined();
-                expect(nodeIndices(result!, filter.node!).length).toBeGreaterThan(0);
-                for (const idx of nodeIndices(result!, filter.node!)) {
-                    allIndices.add(idx);
-                }
-            }
-            // Most indices should be covered (allowing for some overlap at boundaries)
-            expect(allIndices.size).toBeGreaterThan(count * 0.5);
-        });
-    });
-
-    describe('spatial distribution', () => {
-        it('should handle uniform spatial distribution', () => {
-            const xValues = Array.from({ length: 100 }, (_, i) => Math.floor(i / 10));
-            const yValues = Array.from({ length: 100 }, (_, i) => i % 10);
-            const xDomain: [number, number] = [0, 9];
-            const yDomain: [number, number] = [0, 9];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-        });
-
-        it('should handle clustered spatial distribution', () => {
-            const cluster1X = Array.from({ length: 50 }, () => 10 + Math.random() * 5);
-            const cluster1Y = Array.from({ length: 50 }, () => 10 + Math.random() * 5);
-            const cluster2X = Array.from({ length: 50 }, () => 80 + Math.random() * 5);
-            const cluster2Y = Array.from({ length: 50 }, () => 80 + Math.random() * 5);
-
-            const xValues = [...cluster1X, ...cluster2X];
-            const yValues = [...cluster1Y, ...cluster2Y];
-            const xDomain: [number, number] = [0, 100];
-            const yDomain: [number, number] = [0, 100];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-        });
-
-        it('should handle all points at same location', () => {
-            const xValues = Array.from({ length: 50 }, () => 50);
-            const yValues = Array.from({ length: 50 }, () => 50);
-            const xDomain: [number, number] = [0, 100];
-            const yDomain: [number, number] = [0, 100];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            const node = result!.filters[0].node;
-            expect(node).toBeDefined();
-            // Should terminate early due to x0 === x1 && y0 === y1
-            expect(node!.children).toBeNull();
-        });
-    });
-
-    describe('valueOf conversion flags', () => {
-        it('should handle xNeedsValueOf = true for Date objects', () => {
-            const startDate = new Date('2020-01-01').getTime();
-            const xValues = Array.from({ length: 50 }, (_, i) => new Date(startDate + i * 86400000));
-            const yValues = Array.from({ length: 50 }, (_, i) => i * 10);
-            const xDomain: [number, number] = [startDate, startDate + 49 * 86400000];
-            const yDomain: [number, number] = [0, 490];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: true,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-        });
-
-        it('should handle yNeedsValueOf = true for wrapped values', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => ({ valueOf: () => i * 10 }));
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 490];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: true,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-        });
-
-        it('should handle both xNeedsValueOf and yNeedsValueOf = true', () => {
-            const startDate = new Date('2020-01-01').getTime();
-            const xValues = Array.from({ length: 50 }, (_, i) => new Date(startDate + i * 86400000));
-            const yValues = Array.from({ length: 50 }, (_, i) => ({ valueOf: () => i * 10 }));
-            const xDomain: [number, number] = [startDate, startDate + 49 * 86400000];
-            const yDomain: [number, number] = [0, 490];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: true,
-                yNeedsValueOf: true,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-        });
-    });
-
-    describe('edge cases', () => {
-        it('should handle null X values', () => {
-            const xValues = [1, 2, null, 4, 5];
-            const yValues = [10, 20, 30, 40, 50];
-            const xDomain: [number, number] = [1, 5];
-            const yDomain: [number, number] = [10, 50];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            // Should skip null values
-        });
-
-        it('should handle null Y values', () => {
-            const xValues = [1, 2, 3, 4, 5];
-            const yValues = [10, null, 30, null, 50];
-            const xDomain: [number, number] = [1, 5];
-            const yDomain: [number, number] = [10, 50];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            // Should skip null values
-        });
-
-        it('should handle empty dataset', () => {
-            const xValues: any[] = [];
-            const yValues: any[] = [];
-            const xDomain: [number, number] = [0, 0];
-            const yDomain: [number, number] = [0, 0];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            // Bubble aggregation returns a structure even for empty data (with empty indices)
-            expect(result).toBeDefined();
-            expect(nodeIndices(result!, result!.filters[0].node!)).toEqual([]);
-        });
-
-        it('should handle single point', () => {
-            const xValues = [50];
-            const yValues = [50];
-            const xDomain: [number, number] = [0, 100];
-            const yDomain: [number, number] = [0, 100];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.filters[0].node).toBeDefined();
-            expect(nodeIndices(result!, result!.filters[0].node!)).toEqual([0]);
-        });
-
-        it('should handle a single-valued X domain', () => {
-            const count = 1000;
-            const xValues = Array.from({ length: count }, () => 5);
-            const yValues = Array.from({ length: count }, (_, i) => i);
-            const xDomain: [number, number] = [5, 5];
-            const yDomain: [number, number] = [0, count - 1];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            const node = result!.filters[0].node;
-            expect(node).toBeDefined();
-            expect(nodeIndices(result!, node!)).toHaveLength(count);
-            expectFiniteBounds(node!);
-        });
-
-        it('should handle a single-valued Y domain', () => {
-            const count = 1000;
-            const xValues = Array.from({ length: count }, (_, i) => i);
-            const yValues = Array.from({ length: count }, () => 5);
-            const xDomain: [number, number] = [0, count - 1];
-            const yDomain: [number, number] = [5, 5];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            const node = result!.filters[0].node;
-            expect(node).toBeDefined();
-            expect(nodeIndices(result!, node!)).toHaveLength(count);
-            expectFiniteBounds(node!);
-        });
-    });
-
-    describe('aggregation structure', () => {
-        it('should return correct BubbleAggregation structure', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => i);
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 49];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result).toHaveProperty('xValues');
-            expect(result).toHaveProperty('yValues');
-            expect(result).toHaveProperty('xd0');
-            expect(result).toHaveProperty('xd1');
-            expect(result).toHaveProperty('yd0');
-            expect(result).toHaveProperty('yd1');
-            expect(result).toHaveProperty('filters');
-            expect(result).toHaveProperty('xNeedsValueOf');
-            expect(result).toHaveProperty('yNeedsValueOf');
-        });
-
-        it('should preserve original value arrays in result', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => i);
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 49];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.xValues).toBe(xValues);
-            expect(result!.yValues).toBe(yValues);
-        });
-
-        it('should preserve domain bounds in result', () => {
-            const xValues = Array.from({ length: 50 }, (_, i) => i);
-            const yValues = Array.from({ length: 50 }, (_, i) => i);
-            const xDomain: [number, number] = [0, 49];
-            const yDomain: [number, number] = [0, 49];
-            const sizeDomain: [number, number] = [0, 0];
-
-            const result = computeBubbleAggregation(xDomain, yDomain, xValues, yValues, undefined, sizeDomain, {
-                xNeedsValueOf: false,
-                yNeedsValueOf: false,
-            });
-
-            expect(result).toBeDefined();
-            expect(result!.xd0).toBe(0);
-            expect(result!.xd1).toBe(49);
-            expect(result!.yd0).toBe(0);
-            expect(result!.yd1).toBe(49);
-        });
+const domainOf = (values: unknown[]): [number, number] => {
+    const numbers = values.filter((v) => v != null).map(Number);
+    return [Math.min(...numbers), Math.max(...numbers)];
+};
+
+interface AggregateOptions {
+    size?: number[];
+    /** Both axis domains; by default each is the extent of its values. */
+    domain?: [number, number];
+    sizeDomain?: [number, number];
+    xNeedsValueOf?: boolean;
+    yNeedsValueOf?: boolean;
+}
+
+function aggregate(xValues: unknown[], yValues: unknown[], options: AggregateOptions = {}) {
+    const { size, domain, sizeDomain = [0, 0], xNeedsValueOf = false, yNeedsValueOf = false } = options;
+    return computeBubbleAggregation(
+        domain ?? domainOf(xValues),
+        domain ?? domainOf(yValues),
+        xValues as any[],
+        yValues as any[],
+        size,
+        sizeDomain,
+        { xNeedsValueOf, yNeedsValueOf }
+    )!;
+}
+
+describe('computeBubbleAggregation without size quantisation', () => {
+    // `domains` is the expected [xd0, xd1, yd0, yd1]: a zero-width domain widens to [min, min + 1].
+    it.each([
+        {
+            name: 'a size domain with no range',
+            x: generate(100, (i) => i),
+            y: generate(100, (i) => i * 2),
+            options: { size: generate(100, () => 50), sizeDomain: [50, 50] as [number, number] },
+            domains: [0, 99, 0, 198],
+        },
+        { name: 'no datums', x: [], y: [], options: { domain: [0, 0] as [number, number] }, domains: [0, 1, 0, 1] },
+        {
+            name: 'a single datum',
+            x: [50],
+            y: [50],
+            options: { domain: [0, 100] as [number, number] },
+            domains: [0, 100, 0, 100],
+        },
+        { name: 'a single-valued X', x: generate(1000, () => 5), y: generate(1000, (i) => i), domains: [5, 6, 0, 999] },
+        { name: 'a single-valued Y', x: generate(1000, (i) => i), y: generate(1000, () => 5), domains: [0, 999, 5, 6] },
+        {
+            name: 'Y values read through valueOf',
+            x: generate(50, (i) => i),
+            y: generate(50, (i) => ({ valueOf: () => i * 10 })),
+            options: { yNeedsValueOf: true },
+            domains: [0, 49, 0, 490],
+        },
+    ])('keeps every datum in one tree for $name', ({ x, y, options, domains }) => {
+        const aggregation = aggregate(x, y, options);
+        const { xd0, xd1, yd0, yd1, filters } = aggregation;
+
+        expect(aggregation.xValues).toBe(x);
+        expect(aggregation.yValues).toBe(y);
+        expect(aggregation.yNeedsValueOf).toBe(options?.yNeedsValueOf ?? false);
+        expect([xd0, xd1, yd0, yd1]).toEqual(domains);
+        expect(filters.map((f) => f.sizeRatio)).toEqual([0]);
+        expect(nodeIndices(aggregation, filters[0].node!)).toHaveLength(x.length);
+        expectFiniteBounds(filters[0].node!);
     });
 });
 
 describe('aggregateBubbleDataFromDataModel - bigint and ISO 8601 time values (render hardening)', () => {
-    // Exercises the real aggregation entry point (where high-volume bigint/ISO columns must be narrowed)
-    // rather than the lower-level compute function. x via the raw 'object' column; no size key.
+    // Exercises the real aggregation entry point, where high-volume bigint/ISO columns must be narrowed, with a
+    // per-column x/y domain in place of the shared stub's single one.
     const series: ScopeProvider = { id: 'series-1' };
-    // Bubble aggregation reads a per-column domain (x and y), so the shared stub's single domain is
-    // overridden with an id-dispatching one.
-    const withDomains = (model: DataModel<any, any, any>, domains: Record<string, any[]>) =>
-        Object.assign(model, {
-            getDomain: (_s: unknown, id: string) => ({ domain: domains[id], sortMetadata: { sortOrder: 1 as const } }),
+    const N = 2000;
+    const indices = generate(N, (i) => i);
+    const sines = generate(N, (i) => Math.sin(i / 10));
+    const bigintRamp = generate(N, (i) => BIG + BigInt(i) * 1_000_000_000n);
+    const isoStrings = generate(N, (i) => new Date(Date.UTC(2024, 0, 1) + i * 60_000).toISOString());
+    const BASE = 2n ** 60n + 123_456_789n;
+    const DELTA = 100n; // < half-ULP (128): BASE ± DELTA narrow to the same double as BASE absolutely
+
+    it.each([
+        {
+            label: 'bigint y past MAX_SAFE_INTEGER',
+            xScale: 'number' as const,
+            columns: { xValue: indices, yValue: bigintRamp },
+            xDomain: [0, N - 1],
+            yDomain: [bigintRamp[0], bigintRamp[N - 1]],
+        },
+        {
+            // `sizeValue - sd0`, with sd0 from the Number-narrowed size scale, must not throw on a bigint size.
+            label: 'bigint sizes past MAX_SAFE_INTEGER',
+            xScale: 'number' as const,
+            columns: { xValue: indices, yValue: sines, sizeValue: bigintRamp },
+            xDomain: [0, N - 1],
+            yDomain: [-1, 1],
+            sizeDomain: [Number(bigintRamp[0]), Number(bigintRamp[N - 1])],
+        },
+        {
+            label: 'ISO 8601 x on a time scale',
+            xScale: 'time' as const,
+            columns: { xValue: isoStrings, yValue: sines },
+            xDomain: [new Date(isoStrings[0]), new Date(isoStrings[N - 1])],
+            yDomain: [-1, 1],
+        },
+        {
+            // The domain min must be subtracted in bigint before narrowing, or the X domain collapses to zero width.
+            label: 'bigint x span below a double ULP',
+            xScale: 'number' as const,
+            columns: { xValue: generate(N, (i) => BASE - DELTA + BigInt(i % 3) * DELTA), yValue: sines },
+            xDomain: [BASE - DELTA, BASE + DELTA],
+            yDomain: [-1, 1],
+        },
+    ])('aggregates $label', ({ xScale, columns, xDomain, yDomain, sizeDomain }) => {
+        const dataModel = Object.assign(stubAggregationDataModel([], columns as Record<string, unknown[]>, xDomain), {
+            getDomain: (_s: unknown, id: string) => ({
+                domain: id === 'xValue' ? xDomain : yDomain,
+                sortMetadata: { sortOrder: 1 as const },
+            }),
         });
-    const stubDataModel = (xValues: any[], yValues: any[], xDomain: any[], yDomain: any[]) =>
-        withDomains(stubAggregationDataModel([], { xValue: xValues, yValue: yValues }, xDomain), {
-            xValue: xDomain,
-            yValue: yDomain,
-        });
-
-    it('aggregates bigint y values beyond MAX_SAFE_INTEGER', () => {
-        const N = 2000;
-        const xValues = Array.from({ length: N }, (_, i) => i);
-        const yValues = Array.from({ length: N }, (_, i) => BIG + BigInt(i) * 1_000_000_000n);
-        // y domain is the actual bigint extent, as the real pipeline derives it, so ratios stay within [0, 1].
-        const yDomain = [yValues[0], yValues[N - 1]];
-
+        const sizeScale = sizeDomain && { domain: sizeDomain };
         const result = aggregateBubbleDataFromDataModel(
+            xScale,
             'number',
-            'number',
-            stubDataModel(xValues, yValues, [0, N - 1], yDomain),
-            {} as ProcessedData<any>,
-            undefined,
-            false,
-            series
-        );
-
-        expect(result).toBeDefined();
-        expect(result!.filters.length).toBeGreaterThan(0);
-    });
-
-    it('aggregates bigint size values beyond MAX_SAFE_INTEGER (size column must be narrowed like x/y)', () => {
-        // x and y are narrowed before quantisation, and the size column must be narrowed the same way:
-        // `sizeValue - sd0` (sd0 from the Number-narrowed size scale) must not throw on a bigint size.
-        const N = 2000;
-        const xValues = Array.from({ length: N }, (_, i) => i);
-        const yValues = Array.from({ length: N }, (_, i) => Math.sin(i / 10));
-        const sizeValues = Array.from({ length: N }, (_, i) => BIG + BigInt(i) * 1_000_000_000n);
-        const sizeStub = withDomains(
-            stubAggregationDataModel([], { xValue: xValues, yValue: yValues, sizeValue: sizeValues }, [0, N - 1]),
-            { xValue: [0, N - 1], yValue: [-1, 1] }
-        );
-        // The real size scale is a LinearScale with a Number-narrowed domain, so sd0/sd1 are numbers.
-        const sizeScale = { domain: [Number(sizeValues[0]), Number(sizeValues[N - 1])] };
-
-        const result = aggregateBubbleDataFromDataModel(
-            'number',
-            'number',
-            sizeStub,
+            dataModel,
             {} as ProcessedData<any>,
             sizeScale,
-            true,
+            sizeScale != null,
             series
-        );
+        )!;
 
-        expect(result).toBeDefined();
-        expect(result!.filters.length).toBeGreaterThan(0);
-    });
-
-    it('aggregates ISO 8601 string timestamps on a time scale', () => {
-        const N = 2000;
-        const startMs = Date.UTC(2024, 0, 1);
-        const xValues = Array.from({ length: N }, (_, i) => new Date(startMs + i * 60_000).toISOString());
-        const yValues = Array.from({ length: N }, (_, i) => Math.sin(i / 10));
-        const xDomain = [new Date(xValues[0]), new Date(xValues[N - 1])];
-
-        const result = aggregateBubbleDataFromDataModel(
-            'time',
-            'number',
-            stubDataModel(xValues, yValues, xDomain, [-1, 1]),
-            {} as ProcessedData<any>,
-            undefined,
-            false,
-            series
-        );
-
-        expect(result).toBeDefined();
-        expect(result!.filters.length).toBeGreaterThan(0);
-    });
-
-    // The quadtree partitions by xRatio, so the domain min must be subtracted in bigint before
-    // narrowing or a high-magnitude narrow-range X column collapses to a zero-width domain.
-    it('downsampling keeps a non-degenerate X domain when the X span is below the double ULP at that magnitude', () => {
-        const N = 2000;
-        const BASE = 2n ** 60n + 123_456_789n;
-        const DELTA = 100n; // < half-ULP (128): BASE ± DELTA narrow to the same double as BASE absolutely
-
-        const xValues = Array.from({ length: N }, (_, i) => BASE - DELTA + BigInt(i % 3) * DELTA); // {BASE-DELTA, BASE, BASE+DELTA}
-        const yValues = Array.from({ length: N }, (_, i) => Math.sin(i / 10));
-        const xDomain = [BASE - DELTA, BASE + DELTA];
-
-        const result = aggregateBubbleDataFromDataModel(
-            'number',
-            'number',
-            stubDataModel(xValues, yValues, xDomain, [-1, 1]),
-            {} as ProcessedData<any>,
-            undefined,
-            false,
-            series
-        );
-        expect(result).toBeDefined();
-
-        // A naive absolute narrow collapses the X domain to zero width (xd0 === xd1), degenerating every xRatio.
-        expect(result!.xd1).toBeGreaterThan(result!.xd0);
+        expect(result.xd1).toBeGreaterThan(result.xd0);
+        expect(result.filters.map((f) => f.sizeRatio)).toEqual(sizeScale ? [0, 1 / 3, 2 / 3] : [0]);
+        for (const { node } of result.filters) {
+            expect(node!.end).toBeGreaterThan(node!.start);
+        }
     });
 });
 
@@ -654,10 +173,7 @@ describe('computeBubbleAggregationCount sizeMode', () => {
         const xValues = Array.from({ length: 400 }, (_, i) => (i * 7) % 50);
         const yValues = Array.from({ length: 400 }, (_, i) => (i * 13) % 50);
         const sizeValues = Array.from({ length: 400 }, (_, i) => i % 100);
-        const aggregation = computeBubbleAggregation([0, 49], [0, 49], xValues, yValues, sizeValues, [0, 99], {
-            xNeedsValueOf: false,
-            yNeedsValueOf: false,
-        })!;
+        const aggregation = aggregate(xValues, yValues, { size: sizeValues, sizeDomain: [0, 99] });
         const options = {
             xRange: 200,
             yRange: 200,
@@ -931,11 +447,6 @@ describe('computeBubbleAggregation partitions indices in place', () => {
         ['dates', dated],
     ];
 
-    const domainOf = (values: Array<number | Date | null | undefined>): [number, number] => {
-        const numbers = values.filter((v) => v != null).map((v) => Number(v));
-        return [Math.min(...numbers), Math.max(...numbers)];
-    };
-
     const walkOptions: BubbleAggregationOptions[] = [
         { xRange: 400, yRange: 300, xVisibleRange: [0, 1], yVisibleRange: [0, 1], minSize: 4, maxSize: 40 },
         {
@@ -954,16 +465,11 @@ describe('computeBubbleAggregation partitions indices in place', () => {
             it(`matches the per-node arrays ${withSize ? 'with' : 'without'} size quantisation`, () => {
                 const sizeValues = withSize ? data.sizeValues : undefined;
                 const sizeDomain: [number, number] = withSize ? [0, 100] : [0, 0];
-                const aggregation = computeBubbleAggregation(
-                    domainOf(data.xValues),
-                    domainOf(data.yValues),
-                    data.xValues,
-                    data.yValues,
-                    sizeValues,
+                const aggregation = aggregate(data.xValues, data.yValues, {
+                    size: sizeValues,
                     sizeDomain,
-                    { xNeedsValueOf: data.xNeedsValueOf ?? false, yNeedsValueOf: false }
-                )!;
-                expect(aggregation).toBeDefined();
+                    xNeedsValueOf: data.xNeedsValueOf,
+                });
                 expect(aggregation.xNeedsValueOf).toBe(data.xNeedsValueOf ?? false);
 
                 const trees = referenceTrees(aggregation, sizeValues, sizeDomain);
@@ -989,15 +495,7 @@ describe('computeBubbleAggregation partitions indices in place', () => {
     });
 
     it('builds trees deeper than its initial per-depth buffers', () => {
-        const aggregation = computeBubbleAggregation(
-            [0, 1],
-            [0, 1],
-            deepCluster.xValues,
-            deepCluster.yValues,
-            undefined,
-            [0, 0],
-            { xNeedsValueOf: false, yNeedsValueOf: false }
-        )!;
+        const aggregation = aggregate(deepCluster.xValues, deepCluster.yValues, { domain: [0, 1] });
 
         const depthOf = (node: BubbleAggregationNode): number =>
             1 + Math.max(0, ...(node.children ?? []).map((child) => depthOf(child)));
@@ -1005,15 +503,10 @@ describe('computeBubbleAggregation partitions indices in place', () => {
     });
 
     it('keeps every datum of a node inside the shared buffer exactly once per size bucket', () => {
-        const aggregation = computeBubbleAggregation(
-            domainOf(withNulls.xValues),
-            domainOf(withNulls.yValues),
-            withNulls.xValues,
-            withNulls.yValues,
-            withNulls.sizeValues,
-            [0, 100],
-            { xNeedsValueOf: false, yNeedsValueOf: false }
-        )!;
+        const aggregation = aggregate(withNulls.xValues, withNulls.yValues, {
+            size: withNulls.sizeValues,
+            sizeDomain: [0, 100],
+        });
 
         const seen = [...aggregation.indices].sort((a, b) => a - b);
         expect(seen).toEqual(Array.from({ length: withNulls.xValues.length }, (_, i) => i));
@@ -1022,7 +515,6 @@ describe('computeBubbleAggregation partitions indices in place', () => {
 });
 
 describe('computeBubbleAggregation node contents', () => {
-    const NUMBERS = { xNeedsValueOf: false, yNeedsValueOf: false };
     // 100px bubbles in a 100px series area: a dilation of 4 groups any node with a diagonal of at most 2.
     const WALK: BubbleAggregationOptions = {
         xRange: 100,
@@ -1032,14 +524,6 @@ describe('computeBubbleAggregation node contents', () => {
         minSize: 100,
         maxSize: 100,
     };
-
-    const aggregate = (
-        xValues: Array<number | null | undefined>,
-        yValues: Array<number | null | undefined>,
-        sizeValues?: number[],
-        domain: [number, number] = [0, 100],
-        sizeDomain: [number, number] = [0, 0]
-    ) => computeBubbleAggregation(domain, domain, xValues, yValues, sizeValues, sizeDomain, NUMBERS)!;
 
     // A datum per corner, out of quadrant order, then one with no x and one with no y.
     const corners = {
@@ -1091,7 +575,9 @@ describe('computeBubbleAggregation node contents', () => {
 
     it('returns the only child of a node in place of the node itself', () => {
         // The unit square has a single child, which is returned; the null x/y datums belong to the discarded parent.
-        const aggregation = aggregate([null, 10, 11, 11.4, 13, 50], [20, 10, 11, 11.4, 13, undefined]);
+        const aggregation = aggregate([null, 10, 11, 11.4, 13, 50], [20, 10, 11, 11.4, 13, undefined], {
+            domain: [0, 100],
+        });
         const root = aggregation.filters[0].node!;
 
         expect(nodeIndices(aggregation, root)).toEqual([1, 2, 3, 4]);
@@ -1111,7 +597,7 @@ describe('computeBubbleAggregation node contents', () => {
         const yValues: Array<number | null> = Array.from({ length: 12 }, () => 5);
         yValues[3] = null;
 
-        const aggregation = aggregate(xValues, yValues, undefined, [5, 5]);
+        const aggregation = aggregate(xValues, yValues, { domain: [5, 5] });
         const root = aggregation.filters[0].node!;
 
         expect(aggregation.xd1).toBeGreaterThan(aggregation.xd0);
@@ -1122,7 +608,7 @@ describe('computeBubbleAggregation node contents', () => {
     });
 
     it('keeps a node holding only datums with a null x/y as an unsplit leaf', () => {
-        const aggregation = aggregate([null, 3, null], [4, null, undefined]);
+        const aggregation = aggregate([null, 3, null], [4, null, undefined], { domain: [0, 100] });
         const root = aggregation.filters[0].node!;
 
         expect(root.children).toBeNull();
@@ -1137,9 +623,7 @@ describe('computeBubbleAggregation node contents', () => {
         const aggregation = aggregate(
             sizeValues.map(() => 50),
             sizeValues.map(() => 50),
-            sizeValues,
-            [0, 100],
-            [0, 100]
+            { size: sizeValues, domain: [0, 100], sizeDomain: [0, 100] }
         );
 
         expect(aggregation.filters.map((f) => f.sizeRatio)).toEqual([0, 1 / 3, 2 / 3]);
@@ -1149,7 +633,11 @@ describe('computeBubbleAggregation node contents', () => {
 
     it('keeps a filter, with an empty node, for a size bucket no datum falls in', () => {
         const sizeValues = [1, 2, 3];
-        const aggregation = aggregate([10, 20, 30], [10, 20, 30], sizeValues, [0, 100], [0, 100]);
+        const aggregation = aggregate([10, 20, 30], [10, 20, 30], {
+            size: sizeValues,
+            domain: [0, 100],
+            sizeDomain: [0, 100],
+        });
 
         expect(aggregation.filters.map((f) => f.sizeRatio)).toEqual([0, 1 / 3, 2 / 3]);
         const [low, mid, high] = aggregation.filters.map((f) => f.node!);
@@ -1193,10 +681,7 @@ describe('computeBubbleAggregation tree invariants', () => {
         const xValues = points.map((p) => p[0]);
         const yValues = points.map((p) => p[1]);
         const sizeValues = points.map(() => r() * 100);
-        const aggregation = computeBubbleAggregation([0, 1000], [0, 1000], xValues, yValues, sizeValues, [0, 100], {
-            xNeedsValueOf: false,
-            yNeedsValueOf: false,
-        })!;
+        const aggregation = aggregate(xValues, yValues, { size: sizeValues, domain: [0, 1000], sizeDomain: [0, 100] });
         const { xd0, xd1, yd0, yd1 } = aggregation;
         const ratios = (i: number) => [
             aggregationXRatioForXValue(xValues[i], xd0, xd1, false),

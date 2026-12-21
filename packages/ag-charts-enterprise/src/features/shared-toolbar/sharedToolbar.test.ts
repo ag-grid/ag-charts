@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { NativeWidget } from 'ag-charts-core';
+import { BBox, NativeWidget } from 'ag-charts-core';
 
 import { SharedToolbar } from './sharedToolbar';
 
@@ -112,25 +112,8 @@ describe('SharedToolbar width caching', () => {
 
 // One pass in chart order: annotations measures first, then the chart toolbar adds a larger button.
 describe('SharedToolbar layout pass', () => {
-    interface LayoutBox {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        shrink(amount: number, position: 'left' | 'right'): void;
-    }
-
-    function createLayoutBox(): LayoutBox {
-        return {
-            x: 0,
-            y: 0,
-            width: 600,
-            height: 400,
-            shrink(amount, position) {
-                if (position === 'left') this.x += amount;
-                this.width -= amount;
-            },
-        };
+    function createLayoutContext() {
+        return { layoutBox: new BBox(0, 0, 600, 400), gutters: { left: 0, right: 0 } };
     }
 
     function createPass(isRtl: boolean) {
@@ -145,6 +128,7 @@ describe('SharedToolbar layout pass', () => {
                 buttons = next;
             },
             setButtonHiddenByIndex: vi.fn(),
+            setAriaLabelId: vi.fn(),
             clearActiveButton: vi.fn(),
             addListener: vi.fn(),
             removeListener: vi.fn(),
@@ -167,14 +151,16 @@ describe('SharedToolbar layout pass', () => {
         chartToolbar.setButtonSize(44);
         annotations.updateButtons([{ icon: 'trend-line-drawing' }, { icon: 'text-annotation' }]);
 
-        const layoutBox = createLayoutBox();
-        annotations.layout(layoutBox, 20);
+        const layoutContext = createLayoutContext();
+        const { layoutBox, gutters } = layoutContext;
+        annotations.layout(layoutContext, 20);
         chartToolbar.updateButtons([{ icon: 'candlestick-series' }]);
-        chartToolbar.layout(layoutBox);
+        chartToolbar.layout(layoutContext);
 
         expect(sharedToolbar.setBounds).toHaveBeenLastCalledWith({ x: isRtl ? 600 - 44 : 0, y: 0, width: 44 });
         expect(layoutBox.width).toBe(600 - (44 + 10 + 20));
         expect(layoutBox.x).toBe(isRtl ? 0 : 44 + 10 + 20);
+        expect(gutters).toEqual(isRtl ? { left: 0, right: 10 + 20 } : { left: 10 + 20, right: 0 });
     });
 
     it('does not adjust the layout box when the later section leaves the width unchanged', () => {
@@ -182,11 +168,11 @@ describe('SharedToolbar layout pass', () => {
         annotations.updateButtons([{ icon: 'trend-line-drawing' }]);
         chartToolbar.updateButtons([{ icon: 'candlestick-series' }]);
 
-        const layoutBox = createLayoutBox();
-        annotations.layout(layoutBox, 20);
-        chartToolbar.layout(layoutBox);
+        const layoutContext = createLayoutContext();
+        annotations.layout(layoutContext, 20);
+        chartToolbar.layout(layoutContext);
 
         expect(sharedToolbar.setBounds).toHaveBeenCalledTimes(1);
-        expect(layoutBox.width).toBe(600 - (34 + 10 + 20));
+        expect(layoutContext.layoutBox.width).toBe(600 - (34 + 10 + 20));
     });
 });

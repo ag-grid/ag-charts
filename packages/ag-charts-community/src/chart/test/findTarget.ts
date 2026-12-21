@@ -3,8 +3,9 @@ import {
     AxisWidget,
     BBox,
     BoundedTextWidget,
+    CanvasProxyWidget,
+    ChartRootWidget,
     ListWidget,
-    NativeWidget,
     Node,
     Selection,
     SliderWidget,
@@ -17,7 +18,6 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, Caster, type MockEvent, makeMockEvent } fr
 
 import type { Chart } from '../chart';
 import { ChartCaption } from '../chartCaption';
-import { WidgetSet } from '../interaction/widgetSet';
 import { Legend } from '../legend/legend';
 import { LegendDOMProxy } from '../legend/legendDOMProxy';
 import { LegendMarkerLabel } from '../legend/legendMarkerLabel';
@@ -46,19 +46,12 @@ function stubBoundingClientRect(element: HTMLElement, bounds: () => BoxBounds) {
     };
 }
 
-function axisRegionWidgets(widgetSet: WidgetSet): AxisWidget[] {
-    const axes = new Caster(widgetSet).accessProperty('axes').cast(Map).value;
-    const result: AxisWidget[] = [];
-    for (const ref of axes.values()) {
-        const widget = new Caster(new Caster(ref).cast(WeakRef).value.deref()).castNullable(AxisWidget).value;
-        if (widget != null) {
-            result.push(widget);
-        }
-    }
-    return result;
+function axisRegionWidgets(chartWidget: CanvasProxyWidget): AxisWidget[] {
+    const axes = new Caster(chartWidget).accessProperty('axes').cast(Map).value;
+    return [...axes.values()].map((axis) => new Caster(axis).cast(AxisWidget).value);
 }
 
-function initBoundingClientRect(widgets: WidgetSet) {
+function initBoundingClientRect(widgets: ChartRootWidget) {
     const canvasBounds = () => ({ x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
     const cssBounds = (widget: Widget) => () => ({
         x: widget.cssLeft(),
@@ -72,7 +65,7 @@ function initBoundingClientRect(widgets: WidgetSet) {
     stubBoundingClientRect(widgets.containerWidget.getElement(), canvasBounds);
     stubBoundingClientRect(widgets.seriesBoundsWidget.getElement(), seriesAreaBounds);
     stubBoundingClientRect(widgets.seriesWidget.getElement(), seriesAreaBounds);
-    for (const axisWidget of axisRegionWidgets(widgets)) {
+    for (const axisWidget of axisRegionWidgets(widgets.chartWidget)) {
         stubBoundingClientRect(axisWidget.getElement(), () => axisWidget.getBounds());
     }
 }
@@ -160,27 +153,17 @@ function findNavigatorTarget(navigatorModule: unknown, clientX: number, clientY:
 }
 
 /**
- * An axis proxy element covers its axis area whenever any axis feature has requested one — zoom,
- * the scrollbar, or the context menu, which is enabled by default. `.ag-charts-proxy-elem` sets
- * `pointer-events: auto`, so a click there lands on the proxy rather than on the chart container,
- * and `isClickable` covers the cases where it does not (hidden, or pointer events disabled because
- * the axis overlaps the series area).
+ * An axis owns an element sized to its axis area when it has a title, or an axis feature such as zoom, the
+ * scrollbar, the context menu (enabled by default) or a click listener. `isClickable` covers the cases where
+ * it does not take the pointer (hidden, or pointer events disabled).
  */
-function findAxisTarget(axisInteractionModule: unknown, clientX: number, clientY: number): MockEvent | undefined {
-    if (axisInteractionModule === undefined) return undefined;
-
-    const domProxy = new Caster(axisInteractionModule)
-        .findProperty('axes')
-        .castProperty('axes', Array)
-        .findArrayElementProperties('axes', 'div')
-        .castArrayElementProperties('axes', 'div', NativeWidget).value;
-
-    for (const axis of domProxy.axes) {
-        const bbox = axis.div.getBounds();
-        if (isClickable(axis.div) && boxContainsExclusive(bbox, clientX, clientY)) {
+function findAxisTarget(widgets: ChartRootWidget, clientX: number, clientY: number): MockEvent | undefined {
+    for (const axisWidget of axisRegionWidgets(widgets.chartWidget)) {
+        const bbox = axisWidget.getBounds();
+        if (isClickable(axisWidget) && boxContainsExclusive(bbox, clientX, clientY)) {
             const offsetX = clientX - bbox.x;
             const offsetY = clientY - bbox.y;
-            const target = axis.div.getElement();
+            const target = axisWidget.getElement();
             return makeMockEvent({ target, offsetX, offsetY, clientX, clientY });
         }
     }
@@ -213,7 +196,7 @@ function findCaptionTarget(chart: Chart, clientX: number, clientY: number): Mock
     }
 }
 
-function findSeriesAreaTarget(chart: unknown, widgets: WidgetSet, clientX: number, clientY: number): MockEvent {
+function findSeriesAreaTarget(chart: unknown, widgets: ChartRootWidget, clientX: number, clientY: number): MockEvent {
     const seriesRect = new Caster(chart)
         .accessProperty('seriesAreaManager')
         .cast(SeriesAreaManager)
@@ -230,14 +213,14 @@ function findSeriesAreaTarget(chart: unknown, widgets: WidgetSet, clientX: numbe
 }
 
 export function findChartTarget(chart: Chart, clientX: number, clientY: number): MockEvent {
-    const widgets = new Caster(chart).accessProperty('ctx').accessProperty('widgets').cast(WidgetSet).value;
+    const widgets = new Caster(chart).accessProperty('ctx').accessProperty('widgets').cast(ChartRootWidget).value;
     initBoundingClientRect(widgets);
 
     const getModule = (s: string) => chart.modulesManager.getModule(s);
     return (
         findLegendTarget(getModule('legend'), clientX, clientY) ??
         findNavigatorTarget(getModule('navigator'), clientX, clientY) ??
-        findAxisTarget(getModule('axis-interaction'), clientX, clientY) ??
+        findAxisTarget(widgets, clientX, clientY) ??
         findCaptionTarget(chart, clientX, clientY) ??
         findSeriesAreaTarget(chart, widgets, clientX, clientY)
     );

@@ -13,7 +13,6 @@ import {
     type FitRegion,
     type FittedLabelStack,
     Group,
-    type ItemLabelSource,
     type LabelStackBlock,
     type NormalisedSunburstInnerLabelOptions,
     type NormalisedSunburstSeriesOwnOptions,
@@ -37,24 +36,18 @@ import {
     datumKeyReader,
     drawnLineHeight,
     findDiscreteColorBinLabel,
-    fitLabelStack,
     fontWithSize,
     formatValue,
     insetItemSector,
     isFullSweep,
     isGradientFill,
-    itemContentInset,
-    itemLabelRoom,
-    itemStrokeDepth,
     measureLabelText,
-    mergeDefaults,
     readDatumKey,
-    refitItemLabelNode,
     sectorEdgeInset,
     setSectorGlowEnds,
     withoutCasts,
 } from 'ag-charts-core';
-import type { ItemLabelInsets, Path } from 'ag-charts-core';
+import type { Path, RestingItemStyles } from 'ag-charts-core';
 import type {
     AgGlowOptions,
     AgSunburstSeriesItemStylerParams,
@@ -71,7 +64,8 @@ import {
 } from '../hierarchy/hierarchySeries';
 import { autoSizedLabelFit, labelPairBlocks, styledLabelFont } from '../util/autoSizedLabelFit';
 
-const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles } = _ModuleSupport;
+const { fromToMotion, createDatumId, expandLabelBoxExtent, fitLabelToContainer, getLabelStyles, labelHasBox } =
+    _ModuleSupport;
 
 class SunburstNode extends HierarchyNode<SunburstNode> {
     labelText: NormalisedTextOrSegments | undefined = undefined;
@@ -83,9 +77,6 @@ class SunburstNode extends HierarchyNode<SunburstNode> {
     bbox: BBox | undefined = undefined; // cspell:ignore bbox
     startAngle: number = 0;
     endAngle: number = 0;
-    /** The stroke the sector was last drawn with, on the layer its labels follow. */
-    drawnStroke: unknown = undefined;
-    drawnStrokeWidth: number | undefined = undefined;
 }
 
 interface LabelLayout {
@@ -103,11 +94,9 @@ interface LabelLayout {
     width: number;
     height: number;
     boxPadding: Required<PaddingOptions>;
-    /** The box the label was fitted to, kept while a state restyles the sectors' strokes. */
-    itemRoom?: ItemLabelSource;
 }
 
-/** The annular sector a node's labels are fitted to, centred on the series and held `padding` clear of its edges. */
+/** The annular sector a node's labels are fitted to, centred on the series and held `itemPadding` clear of its edges. */
 interface SunburstLabelRing {
     startAngle: number;
     endAngle: number;
@@ -230,6 +219,14 @@ function perpendicularWidthIn(ring: SunburstLabelRing) {
     return (height: number) => chordAt(height * 0.5) - perpendicularNearSide(ring, height);
 }
 
+/** How wide a perpendicular stack `height` tall can be centred on the ring's middle radius. */
+function centredPerpendicularWidthIn(ring: SunburstLabelRing) {
+    const chordAt = chordIn(ring);
+    const middle = (ring.innerRadius + ring.outerRadius) * 0.5;
+    return (height: number) =>
+        2 * Math.min(middle - perpendicularNearSide(ring, height), chordAt(height * 0.5) - middle);
+}
+
 /** The whole room the ring offers a stack in one form, whichever form it favours at each height. */
 function sectorFormShape(ring: SunburstLabelRing, labelPlacement: LabelPlacement): FitRegion {
     switch (labelPlacement) {
@@ -339,16 +336,11 @@ function placeLabelText(text: LabelFrame, label: LabelLayout, primary: boolean, 
     }
 }
 
-const restingFrame: LabelFrame = {
-    textAlign: 'center',
-    textBaseline: 'middle',
-    translationX: 0,
-    translationY: 0,
-    rotation: 0,
-};
-const movedFrame: LabelFrame = { ...restingFrame };
-
 type ItemStyle = Required<NormalisedSunburstSeriesStyle> & { opacity: number };
+
+const ITEM_STYLE_KEYS = ['fillOpacity', 'strokeWidth', 'strokeOpacity'] as const satisfies ReadonlyArray<
+    keyof ItemStyle
+>;
 
 export class SunburstSeries extends HierarchySeries<
     SunburstNode,
@@ -440,51 +432,72 @@ export class SunburstSeries extends HierarchySeries<
         this.labelSelection.update(descendants, updateLabelGroup, (node) => node.datumIndex);
     }
 
-    protected getItemStyle(nodeDatum: SunburstNode, isHighlight: boolean) {
-        const { options, colorScale } = this;
+    protected override itemStyleResolver() {
+        const series = this;
+        return function sunburstStyleAtRest(node: SunburstNode) {
+            return series.getItemStyle(node, false);
+        };
+    }
 
-        const { itemStyler, colorKey } = options;
-        const { missingDataFill } = options.colorScale;
-        const rootIndex = nodeDatum.path?.[0] ?? 0;
+    declare protected readonly restingStyles: RestingItemStyles<
+        SunburstNode,
+        ReturnType<SunburstSeries['getItemStyle']>
+    >;
+
+    protected getItemStyle(nodeDatum: SunburstNode, isHighlight: boolean): ItemStyle & AgItemShadowStyle {
+        const { styleView, options } = this;
+        const { itemStyler } = options;
 
         const highlightedNode = this.getActiveHighlightNode();
         const highlightState = this.getHierarchyHighlightState(isHighlight, highlightedNode, nodeDatum);
-        const highlightStyles = this.getHierarchyHighlightStyles(SUNBURST_SLOT, highlightState, this.options.highlight);
-        const selectionState = this.getSelectionStyle(nodeDatum.datumIndex);
-        const baseStyle = mergeDefaults(selectionState, highlightStyles, this.itemStyle(rootIndex));
+        const selectionState = this.getDataSelectionState(nodeDatum.datumIndex);
+        const candidateState = this.getDataCandidacyState(nodeDatum.datumIndex);
+        const datumStyle = this.datumStyle(nodeDatum);
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(states, datumStyle);
+        if (itemStyler == null) return layered;
 
-        if (nodeDatum.colorValue != null && highlightStyles?.fill == null) {
-            baseStyle.fill = colorScale.convert(nodeDatum.colorValue);
-        } else if (colorKey != null && missingDataFill != null && highlightStyles?.fill == null) {
-            baseStyle.fill = missingDataFill;
+        const item = styleView.itemOverrides(
+            itemStyler,
+            createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
+            () =>
+                this.makeItemStylerParams(
+                    nodeDatum,
+                    layered,
+                    toHierarchyHighlightString(highlightState),
+                    this.getHierarchyStylerShadow(options.shadow),
+                    this.getNodeStylerGlow(highlightState)
+                )
+        );
+        return styleView.layerItem(item, layered, states, datumStyle);
+    }
+
+    /** A node's fill and stroke: its colour scale fill, else its root's palette colours. */
+    private datumStyle(nodeDatum: SunburstNode): Pick<ItemStyle, 'fill' | 'stroke'> {
+        const { options, colorScale } = this;
+        const rootIndex = nodeDatum.path?.[0] ?? 0;
+        let colorFill: ItemStyle['fill'] | undefined;
+        if (nodeDatum.colorValue != null) {
+            colorFill = colorScale.convert(nodeDatum.colorValue);
+        } else if (options.colorKey != null) {
+            colorFill = options.colorScale.missingDataFill;
         }
+        return {
+            fill: colorFill ?? cycledValue(options.fills, rootIndex),
+            stroke: cycledValue(options.strokes, rootIndex),
+        };
+    }
 
-        let style: typeof baseStyle & AgItemShadowStyle = baseStyle;
+    private readonly styleView = this.createStyleView();
 
-        if (itemStyler != null && nodeDatum != null) {
-            const overrides = this.cachedDatumCallback(
-                createDatumId(nodeDatum.datumIndex, isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(
-                        nodeDatum,
-                        style,
-                        toHierarchyHighlightString(highlightState),
-                        this.getHierarchyStylerShadow(this.options.shadow),
-                        this.getNodeStylerGlow(highlightState)
-                    );
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
-        }
-
-        return style;
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<ItemStyle, HierarchyHighlightState>({
+            styleKeys: ITEM_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            highlightStyle: (state) =>
+                series.getHierarchyHighlightStyles(SUNBURST_SLOT, state, series.options.highlight),
+        });
     }
 
     private readonly resolveGlow = (highlightState: HierarchyHighlightState) =>
@@ -508,18 +521,6 @@ export class SunburstSeries extends HierarchySeries<
 
         const highlightState = this.getHierarchyHighlightState(isHighlight, highlightedNode, nodeDatum);
         return this.getHierarchyGlow(SUNBURST_SLOT, highlightState, this.resolveGlow, itemGlow);
-    }
-
-    private itemStyle(index: number): ItemStyle {
-        const { fills, strokes, fillOpacity, strokeWidth, strokeOpacity } = this.options;
-        return {
-            fill: cycledValue(fills, index),
-            fillOpacity,
-            stroke: cycledValue(strokes, index),
-            strokeWidth,
-            strokeOpacity,
-            opacity: 1,
-        };
     }
 
     private makeItemStylerParams(
@@ -578,7 +579,7 @@ export class SunburstSeries extends HierarchySeries<
             innerRadiusRatio,
             innerRadiusSize,
             innerCircle,
-            padding,
+            itemPadding,
             strokes,
             strokeWidth,
         } = this.options;
@@ -723,7 +724,7 @@ export class SunburstSeries extends HierarchySeries<
                     wedge: depth === 0 && hole === 0,
                     centreCircle: depth === 0 && hole === 0 && parent?.sumSize === sumSize,
                 },
-                itemContentInset(padding, itemStrokeDepth(stroke, strokeWidth, false))
+                this.restingStyles.labelInset(node, itemPadding, stroke, strokeWidth)
             );
         });
 
@@ -737,6 +738,7 @@ export class SunburstSeries extends HierarchySeries<
         }
 
         const highlightedNode = this.getActiveHighlightNode();
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateSector = (nodeDatum: SunburstNode, sector: Sector, highlighted: boolean, glowOnly = false) => {
             const { depth, startAngle, endAngle } = nodeDatum;
             if (depth == null) {
@@ -746,12 +748,9 @@ export class SunburstSeries extends HierarchySeries<
 
             sector.visible = true;
 
-            const style = this.getItemStyle(nodeDatum, highlighted);
+            const style =
+                (highlighted ? undefined : atRest?.of(nodeDatum)) ?? this.getItemStyle(nodeDatum, highlighted);
             const glow = this.getNodeGlow(nodeDatum, highlighted, highlightedNode, style.glow);
-            if (!glowOnly) {
-                nodeDatum.drawnStroke = style.stroke;
-                nodeDatum.drawnStrokeWidth = style.strokeWidth;
-            }
 
             const fill = style.fill;
             const strokeInset = style.stroke == null ? 0 : style.strokeWidth * 0.5;
@@ -775,8 +774,12 @@ export class SunburstSeries extends HierarchySeries<
             sector.glowOnly = glowOnly;
             if (glowOnly) sector.pointerEvents = PointerEvents.None;
             // Outer rings draw after inner ones, so a later inner-ring sector's shadow cannot cut across an
-            // earlier branch's outer ring.
-            sector.zIndex = depth;
+            // earlier branch's outer ring. Glow-only copies share one cut layer, as rings don't overlap; the hovered one's casts last.
+            if (glowOnly) {
+                sector.zIndex = highlighted ? 1 : 0;
+            } else {
+                sector.zIndex = depth;
+            }
             sector.centerX = 0;
             sector.centerY = 0;
             sector.innerRadius = hole + depth * radiusScale;
@@ -805,8 +808,11 @@ export class SunburstSeries extends HierarchySeries<
             }
         });
         for (const sector of branchSectors) sector.fillGlow = CUT_ONLY_GLOW;
+        // The highlight copy erases the in-place copy beneath it, so a translucent sector is not painted twice.
+        const highlightDrawingMode = this.getChartHighlightDrawingMode();
         this.highlightSelection.each((rect, datum) => {
             updateSector(datum, rect, true);
+            rect.drawingMode = highlightDrawingMode;
         });
         this.highlightGlowSelection.update(glowCopies, undefined, (node) => node.datumIndex);
         this.highlightGlowSelection.each((rect, datum) => {
@@ -931,17 +937,26 @@ export class SunburstSeries extends HierarchySeries<
         const parallelWins = (height: number) => parallelWidth(height) >= widthAcross(height);
         const parallel = heightBoundRegion((height) => (parallelWins(height) ? parallelWidth(height) : 0));
         const perpendicular = heightBoundRegion((height) => (parallelWins(height) ? 0 : widthAcross(height)));
-        const candidates = [
-            this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel),
-            this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular),
-        ];
-        return parallelWins(naturalHeight) ? candidates : candidates.reverse();
+        const perpendicularCandidates = [this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, perpendicular)];
+        if (!wedge) {
+            // Tried first and wins ties on dropped text: a label moves outwards only to keep more of it.
+            const centredWidth = centredPerpendicularWidthIn(ring);
+            const centred = heightBoundRegion((height) => (parallelWins(height) ? 0 : centredWidth(height)));
+            perpendicularCandidates.unshift(
+                this.sectorLabelCandidate(ring, LabelPlacement.Perpendicular, centred, true)
+            );
+        }
+        const parallelCandidate = this.sectorLabelCandidate(ring, LabelPlacement.Parallel, parallel);
+        return parallelWins(naturalHeight)
+            ? [parallelCandidate, ...perpendicularCandidates]
+            : [...perpendicularCandidates, parallelCandidate];
     }
 
     private sectorLabelCandidate(
         ring: SunburstLabelRing,
         labelPlacement: LabelPlacement,
-        shape: FitRegion
+        shape: FitRegion,
+        rankByDroppedText = false
     ): SunburstLabelCandidate {
         const { translationX: centreX, translationY: centreY } = this.contentGroup;
         const { theta } = ring;
@@ -965,8 +980,9 @@ export class SunburstSeries extends HierarchySeries<
             box: { x, y, width: 0, height: 0 },
             region: { x: 0, y: 0, width: 2 * centreX, height: 2 * centreY },
             rotation: (rotation * 180) / Math.PI,
-            fitTo: { shape, anchor, centreFor, padding: NO_PADDING },
+            fitTo: { shape, anchor, centreFor, padding: NO_PADDING, boxed: false },
             labelPlacement,
+            rankByDroppedText,
         };
     }
 
@@ -992,11 +1008,6 @@ export class SunburstSeries extends HierarchySeries<
         const { ring } = node;
         if (ring == null) return;
         const layouts = this.sectorLabelLayouts(ring, tags, labelStack, labelPlacement, stack);
-        const { padding, strokes, strokeWidth } = this.options;
-        const insets = this.itemLabelRefit.insets(padding, cycledValue(strokes, node.path?.[0] ?? 0), strokeWidth);
-        if (insets != null && labelStack != null) {
-            this.keepSectorLabelRooms(insets, ring, tags, labelStack, labelPlacement, stack, layouts);
-        }
         for (let index = 0; index < tags.length; index++) {
             if (tags[index] === TextNodeTag.Primary) {
                 node.label = layouts[index];
@@ -1005,53 +1016,6 @@ export class SunburstSeries extends HierarchySeries<
             }
         }
         node.contentHeight = stack.height;
-    }
-
-    /** Lets each block re-fit, with the rest of its stack, to the ring a state's stroke holds further in. */
-    private keepSectorLabelRooms(
-        insets: ItemLabelInsets,
-        ring: SunburstLabelRing,
-        tags: readonly TextNodeTag[],
-        labelStack: NonNullable<SunburstPlacedLabelDatum['stack']>,
-        labelPlacement: LabelPlacement,
-        stack: FittedLabelStack,
-        layouts: readonly (LabelLayout | undefined)[]
-    ) {
-        let refitted: { inset: number; layouts: (LabelLayout | undefined)[]; height: number } | undefined;
-        // The stack re-fits as one, in the form it was placed in.
-        const refitStack = (inset: number) => {
-            if (refitted?.inset !== inset) {
-                const inner = insetItemSector({ ...ring }, inset - insets.inset);
-                const fitted = fitLabelStack(labelStack, undefined, sectorFormShape(inner, labelPlacement));
-                refitted = {
-                    inset,
-                    layouts:
-                        fitted == null ? [] : this.sectorLabelLayouts(inner, tags, labelStack, labelPlacement, fitted),
-                    height: fitted?.height ?? 0,
-                };
-            }
-            return refitted;
-        };
-        for (const [index, layout] of layouts.entries()) {
-            if (layout == null) continue;
-            const { text, policy } = labelStack.blocks[index].fit;
-            const primary = tags[index] === TextNodeTag.Primary;
-            const room: ItemLabelSource = itemLabelRoom(insets, text, policy, 0, 0);
-            room.refit = (inset) => {
-                const { layouts: moved, height } = refitStack(inset);
-                const to = moved[index];
-                if (to == null) return undefined;
-                // The node keeps its resting frame, so the move is taken back through its rotation.
-                placeLabelText(restingFrame, layout, primary, stack.height);
-                placeLabelText(movedFrame, to, primary, height);
-                const dx = movedFrame.translationX - restingFrame.translationX;
-                const dy = movedFrame.translationY - restingFrame.translationY;
-                const cos = Math.cos(restingFrame.rotation);
-                const sin = Math.sin(restingFrame.rotation);
-                return { text: to.text, fontSize: to.fontSize, x: cos * dx + sin * dy, y: cos * dy - sin * dx };
-            };
-            layout.itemRoom = room;
-        }
     }
 
     /** Each block of a stack fitted to `ring`, laid out in the placement it was fitted for. */
@@ -1122,14 +1086,17 @@ export class SunburstSeries extends HierarchySeries<
         props: NormalisedSunburstSeriesOwnOptions['label'] | NormalisedSunburstSeriesOwnOptions['secondaryLabel'],
         key: 'label' | 'secondaryLabel'
     ) {
-        if (props.itemStyler == null) return autoSizedLabelFit(text, props, expandLabelBoxExtent(props));
-        const path = ['series', `${this.declarationOrder}`, key];
+        if (props.itemStyler == null)
+            return autoSizedLabelFit(text, props, expandLabelBoxExtent(props), labelHasBox(props));
+        const path = [...this.optionsPath, key];
         const style = getLabelStyles(this, node, this.labelFormatterParams(node), props, false, undefined, path);
-        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style));
+        return autoSizedLabelFit(text, styledLabelFont(props, style), expandLabelBoxExtent(style), labelHasBox(style));
     }
 
     private updateLabelNodes() {
         const highlightedNode = this.getActiveHighlightNode();
+        const labelPath = [...this.optionsPath, 'label'];
+        const secondaryLabelPath = [...this.optionsPath, 'secondaryLabel'];
 
         const updateText = (node: SunburstNode, text: TransformableText, tag: TextNodeTag, highlighted: boolean) => {
             const { depth, contentHeight } = node;
@@ -1148,7 +1115,15 @@ export class SunburstSeries extends HierarchySeries<
             const baseLabelStyle = primary ? this.options.label : this.options.secondaryLabel;
             const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
             const params = this.labelFormatterParams(node);
-            const style = getLabelStyles(this, node, params, baseLabelStyle, highlighted, activeHighlight);
+            const style = getLabelStyles(
+                this,
+                node,
+                params,
+                baseLabelStyle,
+                highlighted,
+                activeHighlight,
+                primary ? labelPath : secondaryLabelPath
+            );
             text.text = label.text;
             text.fontSize = label.fontSize;
             text.lineHeight = label.lineHeight;
@@ -1162,9 +1137,6 @@ export class SunburstSeries extends HierarchySeries<
             placeLabelText(text, label, primary, contentHeight);
             text.x = 0;
             text.y = 0;
-            if (label.itemRoom != null) {
-                refitItemLabelNode(text, label.itemRoom, node.drawnStroke, node.drawnStrokeWidth, style);
-            }
             text.visible = true;
         };
         for (const text of this.labelSelection.selectByClass(TransformableText)) {
@@ -1374,10 +1346,6 @@ export class SunburstSeries extends HierarchySeries<
 
     protected override computeFocusBounds(node: Sector): Path | undefined {
         return node;
-    }
-
-    protected override itemHighlight() {
-        return this.options.highlight;
     }
 
     protected override hasItemLabels(): boolean {

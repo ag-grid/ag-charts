@@ -100,7 +100,7 @@ export type NormalisedDropShadowOptions = Normalised<
     cutOnly?: true;
     /** With `cutOnly`, cuts the footprint out of the glows of its own series alone. */
     ownCut?: true;
-    /** A glow cast above the glows of the other casters of its overlay, cut by the footprint of its own item before it merges, and by the other footprints after. */
+    /** A glow cut before it merges by the footprints of the self-cut keys of its series at its `zIndex`, whatever their options, and by the other footprints after. */
     selfCut?: true;
 };
 

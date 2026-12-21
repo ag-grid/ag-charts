@@ -12,10 +12,10 @@ import {
     defineAnnotationDatum,
 } from '../annotationDatum';
 import { AnnotationType } from '../annotationTypes';
-import type { PointType } from '../utils/scale';
+import type { CoordinateType } from '../utils/scale';
 
-export interface CrossLineTypeDatum extends AnnotationDatumBase, StrokeFields, LineStyleFields {
-    value?: PointType;
+interface CrossLineTypeDatum extends AnnotationDatumBase, StrokeFields, LineStyleFields {
+    value?: CoordinateType;
     handle: HandleDatum;
     axisLabel: AxisLabelDatum;
     text: LineTextDatum;

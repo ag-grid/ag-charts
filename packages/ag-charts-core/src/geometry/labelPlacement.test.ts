@@ -6,9 +6,8 @@ import { markerShapeAnchor } from '../chart/markerShapes';
 import { toPlainText } from '../data/strings';
 import type { NormalisedTextOrSegments } from '../options/normalised/normalisedCommonOptions';
 import { measureLabelText } from '../rendering/textMeasurer';
-import { Text } from '../scene/shape/text';
+import { seedLcgRandom } from '../test/random';
 import { stubPath2D } from '../test/stubPath2D';
-import { hasRealChars } from '../text/textWrapper';
 import type { Point, SizedPoint } from '../types/scene';
 import {
     type BarLabelTarget,
@@ -29,10 +28,10 @@ import {
 } from './barLabelGeometry';
 import { type BoxBounds, boxCollides, boxContains } from './boxBounds';
 import type { FitRegion } from './fitRegion';
-import { itemLabelInsets, keepPlacedItemLabelRoom, refitItemLabelNode } from './itemLabelRefit';
-import type { ItemLabelSource } from './itemPadding';
+import { CANDIDATE_LINE_LAYOUT } from './labelLines';
 import {
     type CandidateLabelStyle,
+    type CandidateLines,
     type CandidateStyleResolver,
     type LabelAvoidance,
     type LabelFitOptions,
@@ -45,16 +44,18 @@ import {
     type PositionedLabelCandidate,
     type SeriesLabelDefaults,
     type SeriesLabels,
-    applyStyledMarker,
     labelGlyphCentre,
     labelsAvoidAxisLabels,
     placeLabels,
+    placedLabelsOverlap,
     resolveAlwaysLabelFit,
     resolveLabelFit,
+    stampRestingMarker,
     writeLabelBoxCentre,
 } from './labelPlacement';
 import type { LabelStack } from './labelStack';
 import { markerOutline, placeMarkerOutline } from './markerOutline';
+import { getMinOuterRectSize } from './shapeUtil';
 import { SpatialIndex } from './spatialIndex';
 
 beforeAll(stubPath2D);
@@ -223,6 +224,10 @@ function makeFixture(seriesCount: number, perSeries: number, bounds: BoxBounds, 
     return data;
 }
 
+function shapeObstacle(x: number, y: number, width: number, height: number): LabelObstacle {
+    return { kind: 'rect', category: 'shape', box: { x, y, width, height } };
+}
+
 function normalise(result: Map<string, PlacedLabel[]>) {
     return [...result.entries()].map(([id, labels]) => [
         id,
@@ -275,6 +280,91 @@ describe('placeLabels', () => {
             const expected = placeLabelsOracle(structuredClone(data), bounds, 5);
             expect(normalise(actual)).toEqual(normalise(expected));
         }
+    });
+
+    describe('markers of a series without labels', () => {
+        const SHAPES: (AgMarkerShape | undefined)[] = [undefined, 'square', 'diamond', 'pin'];
+        const markerSeries = (seed: number) => {
+            const next = seedLcgRandom(seed);
+            return Array.from({ length: 200 }, () => {
+                const point = {
+                    x: bounds.x + next() * bounds.width * 1.1,
+                    y: bounds.y + next() * bounds.height * 1.1,
+                    size: next() < 0.1 ? 0 : next() * 30,
+                };
+                // Some markers are resized as an item styler would, down to not drawn at all.
+                const styledSize = next();
+                let size: number | undefined;
+                if (styledSize < 0.3) size = styledSize < 0.1 ? 0 : styledSize * 100;
+                const shape = SHAPES[Math.floor(next() * SHAPES.length)];
+                return { point, style: { shape, strokeWidth: next() * 6, size } };
+            });
+        };
+        const placedWith = (seed: number, markers: 'none' | 'labelled' | 'unlabelled') => {
+            const data = makeFixture(2, 40, bounds, seed * 7919);
+            const datums = markerSeries(seed);
+            if (markers === 'labelled') {
+                const asDatums = datums.map(({ point, style }) => ({
+                    point,
+                    label: { text: '', width: 0, height: 0 },
+                    anchor: markerShapeAnchor(style.shape),
+                    markerShape: style.shape,
+                    markerStrokeWidth: style.strokeWidth,
+                    markerSize: style.size,
+                    placement: undefined,
+                }));
+                data.set('markers', seriesLabels(asDatums));
+            } else if (markers === 'unlabelled') {
+                data.set('markers', { datums: [], markers: () => ({ datums, styleOf: (d) => d.style }) });
+            }
+            const result = placeLabels(data, bounds, 5);
+            result.delete('markers');
+            return normalise(result);
+        };
+
+        it('blocks labels as the same markers drawn by a labelled series do', () => {
+            for (let seed = 1; seed <= 5; seed++) {
+                const unlabelled = placedWith(seed, 'unlabelled');
+                for (const [, labels] of unlabelled) expect(labels.length).toBeGreaterThan(0);
+                expect(unlabelled).toEqual(placedWith(seed, 'labelled'));
+                expect(unlabelled).not.toEqual(placedWith(seed, 'none'));
+            }
+        });
+
+        describe('when soft', () => {
+            const label: PointLabelDatum = {
+                point: { x: 200, y: 200, size: 10 },
+                label: { text: 'Label', width: 40, height: 12 },
+                anchor: undefined,
+                placement: undefined,
+                placements: ['top', 'bottom', 'right', 'left'],
+                alwaysShow: false,
+            };
+            const style = { shape: undefined, strokeWidth: 0 };
+            // A marker over each candidate but `right`, unless every candidate is covered.
+            const placedAmong = (soft: boolean | undefined, coverRight: boolean) => {
+                const at = [[200, 182], [200, 218], [170, 200], ...(coverRight ? [[230, 200]] : [])];
+                const datums = at.map(([x, y]) => ({ point: { x, y, size: 16 } }));
+                const markers = soft == null ? undefined : () => ({ datums, styleOf: () => style, soft });
+                const data = new Map([
+                    ['labels', seriesLabels([label])],
+                    ['markers', { datums: [], markers }],
+                ]);
+                return placeLabels(data, bounds, 5)
+                    .get('labels')!
+                    .map((l) => l.placement);
+            };
+
+            it('steers a label clear of them where it can', () => {
+                expect(placedAmong(true, false)).toEqual(['right']);
+            });
+
+            it('keeps a label they leave no room for, placed as if they were not drawn', () => {
+                expect(placedAmong(false, true)).toEqual([]);
+                expect(placedAmong(true, true)).toEqual(placedAmong(undefined, true));
+                expect(placedAmong(true, true)).toHaveLength(1);
+            });
+        });
     });
 
     it('produces identical results across consecutive calls (scratch reuse)', () => {
@@ -2187,6 +2277,7 @@ describe('placeLabels positioned candidates', () => {
             const over = (box: BoxBounds, entityIndex = 1) => other(box, entityIndex, 'over');
             const shorter = { x: 40, y: 70, width: 30, height: 90 };
             const containing = { x: 38, y: 55, width: 34, height: 30 };
+            const neighbour = { x: 72, y: 60, width: 30, height: 100 };
 
             it.each<
                 [
@@ -2423,6 +2514,43 @@ describe('placeLabels positioned candidates', () => {
                     other({ x: 40, y: 50, width: 30, height: 110 }, 7, 'under', 1),
                     {},
                     0,
+                    undefined,
+                    elsewhere,
+                ],
+                // The neighbouring bar sits 6px clear of the label, inside a threshold of 8.
+                [
+                    'stays rotated wholly inside its bar within the threshold of a neighbouring bar',
+                    rotated,
+                    other(neighbour),
+                    {},
+                    8,
+                    undefined,
+                    rotated,
+                ],
+                [
+                    'stays wholly inside its bar within the threshold of the next sibling in its stack',
+                    insideStart,
+                    other({ x: 40, y: 20, width: 30, height: 40 }, 0, 'over', 0),
+                    {},
+                    8,
+                    undefined,
+                    insideStart,
+                ],
+                [
+                    'falls through rotated poking out of its bar within the threshold of a neighbouring bar',
+                    rotatedEnd,
+                    other(neighbour),
+                    {},
+                    8,
+                    undefined,
+                    elsewhere,
+                ],
+                [
+                    'falls through poking out of its bar within the threshold of a neighbouring bar',
+                    poking,
+                    other(neighbour),
+                    {},
+                    8,
                     undefined,
                     elsewhere,
                 ],
@@ -2814,6 +2942,34 @@ describe('placeLabels shape-fitted stacks', () => {
     });
 });
 
+describe('placeLabels turned refit', () => {
+    const font = { fontSize: 12, fontFamily: 'sans-serif' };
+    const fit = { text: 'ABCDEFGHIJKLMNOP', policy: { overflowStrategy: 'ellipsis' as const }, font };
+    const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+    const anchor: OrientationAnchor = { x: 200, y: 100, textAlign: 'center', textBaseline: 'top' };
+
+    it.each([-90, 45])('keeps the configured box anchored edge when truncating at %d degrees', (rotation) => {
+        const { width, height } = measureLabelText(fit.text, font);
+        const footprint = getMinOuterRectSize(rotation, width, height);
+        const box = { x: anchor.x - footprint.width / 2, y: anchor.y, ...footprint };
+        const datum: PointLabelDatum = {
+            point: { x: 0, y: 0, size: 0 },
+            label: { text: fit.text, width, height },
+            fit,
+            anchor: undefined,
+            placement: undefined,
+            positionedCandidates: [
+                { box, rotation, fitTo: { container: { width: width / 3, height }, anchor, padding } },
+            ],
+        };
+        const bounds = { x: 0, y: 0, width: 400, height: 400 };
+        const [placed] = placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 0).get('s') ?? [];
+
+        expect(placed.text).not.toBe(fit.text);
+        expect(placed.y).toBeCloseTo(box.y);
+    });
+});
+
 describe('placeLabels own box', () => {
     const bounds: BoxBounds = { x: 0, y: 0, width: 200, height: 100 };
     const room: BoxBounds = { x: 0, y: 0, width: 200, height: 100 };
@@ -2869,48 +3025,6 @@ describe('placeLabels own box', () => {
         expect(placed?.stack?.blocks[0]?.text).toBe('AB');
         expect(placed?.stack?.blocks[1]).toBeUndefined();
         expect(placed.y + placed.height).toBeLessThanOrEqual(60);
-    });
-
-    it.each([
-        { stroke: 'deeper', restingWidth: 0, stateWidth: 5 },
-        { stroke: 'thinner', restingWidth: 12, stateWidth: 1 },
-    ])('re-fits a label for a $stroke stroke within the room a collision shrank it into', (c) => {
-        const fit = {
-            text: 'ABCDEFGHIJKLMNOP',
-            policy: { overflowStrategy: 'ellipsis' as const },
-            font: { fontSize: 12, fontFamily: 'sans-serif' },
-            boundByRegion: true,
-        };
-        // Held in from the cell's edges, with room for the whole text until a neighbour's label reaches in.
-        const insets = itemLabelInsets(3, 'black', c.restingWidth);
-        const container = { width: room.width - 2 * insets.inset, height: room.height - 2 * insets.inset };
-        const datum: PointLabelDatum = {
-            point: { x: 0, y: 0, size: 0 },
-            label: { text: fit.text, width: 160, height: 20 },
-            fit,
-            anchor: undefined,
-            placement: undefined,
-            positionedCandidates: [
-                { box: { x: 20, y: 40, width: 160, height: 20 }, region: room, fitTo: { container, anchor, padding } },
-            ],
-            ownBox: room,
-        };
-        const neighbour: LabelObstacle = {
-            kind: 'rect',
-            category: 'label',
-            box: { x: 150, y: 0, width: 50, height: 100 },
-        };
-        const [placed] = placeWith(datum, neighbour);
-        expect(placed.width).toBeLessThan(160);
-
-        const target: { itemRoom?: ItemLabelSource } = {};
-        keepPlacedItemLabelRoom(target, insets, fit, placed, 0);
-        const node = new Text();
-        node.text = placed.text;
-        refitItemLabelNode(node, target.itemRoom!, 'black', c.stateWidth, fit.font);
-
-        expect(hasRealChars(node.text)).toBe(true);
-        expect(measureLabelText(node.text, fit.font).width).toBeLessThanOrEqual(placed.width);
     });
 });
 
@@ -4847,11 +4961,6 @@ describe('placeLabels slot trade', () => {
                 box: { x, y, width, height: 20 },
                 fitTo: { container, anchor: { x, y, textAlign: 'left', textBaseline: 'top' }, padding: NO_PADDING },
             });
-            const shape = (x: number, y: number, width: number, height: number): LabelObstacle => ({
-                kind: 'rect',
-                category: 'shape',
-                box: { x, y, width, height },
-            });
             const placedAt = (result: Map<string, PlacedLabel[]>) =>
                 [...result.values()].flat().map(({ text, x, y, fontSize }) => ({ text, x, y, fontSize }));
 
@@ -4883,7 +4992,11 @@ describe('placeLabels slot trade', () => {
                     { x: 90, y: 105, width: 20, height: 20 },
                     { x: 90, y: 139, width: 20, height: 20 },
                 ]);
-                const obstacles = [shape(120, 100, 20, 20), shape(300, 100, 30, 20), shape(120, 140, 20, 20)];
+                const obstacles = [
+                    shapeObstacle(120, 100, 20, 20),
+                    shapeObstacle(300, 100, 30, 20),
+                    shapeObstacle(120, 140, 20, 20),
+                ];
 
                 expect(placedAt(solve({ s: [holder, blockedDatum] }, obstacles))).toEqual([
                     { text: 'WWW', x: 100, y: 140, fontSize: 8 },
@@ -4900,7 +5013,7 @@ describe('placeLabels slot trade', () => {
                 const text = 'WWWWWWWWWW';
                 const blockedDatum = shrinkable(text, [topLeft(110, 100, 100), topLeft(110, 300, 100)]);
 
-                expect(placedAt(solve({ s: [holder, blockedDatum] }, [shape(100, 290, 300, 60)]))).toEqual([
+                expect(placedAt(solve({ s: [holder, blockedDatum] }, [shapeObstacle(100, 290, 300, 60)]))).toEqual([
                     { text: 'A', x: 200, y: 120, fontSize: undefined },
                     { text, x: 110, y: 100, fontSize: undefined },
                 ]);
@@ -5405,7 +5518,9 @@ describe('placeLabels solve references', () => {
                     base,
                     threshold: 0,
                     masked: false,
-                    clearance: track('inside marker clearance', { x: 2, y: 2 }),
+                    padding: 0,
+                    strokeWidth: 0,
+                    box: track('inside marker box', { x: 2, y: 2 }),
                 }),
             },
             markerSize: 60,
@@ -5650,7 +5765,7 @@ describe('placeLabels marker outlines', () => {
             markerShape: seriesShape,
             placement,
         };
-        applyStyledMarker(datum, { size: 20, shape }, seriesShape, true);
+        stampRestingMarker(datum, { size: 20, shape }, seriesShape, true);
         const placed = placeLabels(new Map([['s', seriesLabels([datum], { alwaysShow: false })]]), bounds, 5);
         expect(placed.get('s')!.map((l) => l.datum)).toEqual([datum]);
     });
@@ -5666,8 +5781,203 @@ describe('placeLabels marker outlines', () => {
             markerShape: 'pin',
             placement: 'bottom',
         };
-        applyStyledMarker(datum, { size, shape }, 'pin', true);
+        stampRestingMarker(datum, { size, shape }, 'pin', true);
         expect(datum.markerShape).toBe('pin');
         expect(datum.anchor).toBe(markerShapeAnchor('pin'));
+    });
+});
+
+describe('placeLabels multi-line labels', () => {
+    const bounds: BoxBounds = { x: 0, y: 0, width: 400, height: 400 };
+    const font = { fontSize: 12, fontFamily: 'sans-serif' };
+    // Two centred lines, 60px then 20px wide and 20px tall each, in a 60 × 40 box at (100, 100).
+    const box: BoxBounds = { x: 100, y: 100, width: 60, height: 40 };
+    const twoLines = (lineLayout?: PointLabelDatum['lineLayout'], at = box): PointLabelDatum => ({
+        point: { x: 0, y: 0, size: 0 },
+        label: { text: 'abcdef\nab', width: at.width, height: at.height },
+        anchor: undefined,
+        placement: undefined,
+        alwaysShow: false,
+        positionedCandidates: [{ box: at }],
+        lineLayout,
+    });
+    const centred = { font, align: 'center' } as const;
+    // Inside the box beside the short second line, clear of both lines.
+    const besideShortLine = shapeObstacle(102, 125, 15, 10);
+    const place = (datum: PointLabelDatum, obstacles: LabelObstacle[]) =>
+        placeLabels(new Map([['s', seriesLabels([datum])]]), bounds, 5, obstacles).get('s')!;
+
+    it('collides by its box without a line layout', () => {
+        expect(place(twoLines(), [besideShortLine])).toHaveLength(0);
+    });
+
+    it('collides by each line with a line layout', () => {
+        const [placed] = place(twoLines(centred), [besideShortLine]);
+        expect(placed.lines).toEqual([0, -10, 30, 10, 0, 10, 10, 10]);
+    });
+
+    it('still collides where a line overlaps', () => {
+        expect(place(twoLines(centred), [shapeObstacle(125, 125, 10, 10)])).toHaveLength(0);
+    });
+
+    it('turns its lines by the layout rotation', () => {
+        // A quarter turn stands the lines side by side, leaving the box's top-left corner empty.
+        const turned: BoxBounds = { x: 110, y: 90, width: 40, height: 60 };
+        const nearTopLeft = shapeObstacle(112, 102, 6, 6);
+        expect(place(twoLines({ ...centred, rotation: 90 }, turned), [nearTopLeft])).toHaveLength(1);
+        expect(place(twoLines(centred, turned), [nearTopLeft])).toHaveLength(0);
+    });
+
+    it('blocks later labels by its lines once placed', () => {
+        const later: PointLabelDatum = {
+            point: { x: 0, y: 0, size: 0 },
+            label: { text: 'x', width: 15, height: 10 },
+            anchor: undefined,
+            placement: undefined,
+            alwaysShow: false,
+            positionedCandidates: [{ box: besideShortLine.box }],
+        };
+        const placeAfter = (first: PointLabelDatum) =>
+            placeLabels(
+                new Map([
+                    ['first', seriesLabels([first])],
+                    ['later', seriesLabels([later])],
+                ]),
+                bounds,
+                5,
+                []
+            ).get('later')!;
+
+        expect(placeAfter(twoLines())).toHaveLength(0);
+        expect(placeAfter(twoLines(centred))).toHaveLength(1);
+    });
+
+    it('overlaps another placed label by its lines', () => {
+        const [boxed] = place(twoLines(), []);
+        const [lined] = place(twoLines(centred), []);
+        const [beside] = place(
+            {
+                ...twoLines(),
+                label: { text: 'x', width: 15, height: 10 },
+                positionedCandidates: [{ box: besideShortLine.box }],
+            },
+            []
+        );
+        expect(placedLabelsOverlap(beside, boxed, 0)).toBe(true);
+        expect(placedLabelsOverlap(beside, lined, 0)).toBe(false);
+        expect(placedLabelsOverlap(lined, beside, 0)).toBe(false);
+        expect(placedLabelsOverlap(boxed, lined, 0)).toBe(true);
+    });
+
+    it('collides by the lines a candidate draws in place of the label text', () => {
+        const refitted = (lines?: CandidateLines): PointLabelDatum => ({
+            ...twoLines(CANDIDATE_LINE_LAYOUT),
+            label: { text: 'abcdefab', width: box.width, height: box.height },
+            positionedCandidates: [{ box, lines }],
+        });
+        expect(place(refitted(), [besideShortLine])).toHaveLength(0);
+        expect(place(refitted({ text: 'abcdef\nab', font, align: 'center' }), [besideShortLine])).toHaveLength(1);
+    });
+
+    it.each([
+        ['box', true, 0],
+        ['lines', false, 1],
+    ] as const)('collides a fitted label without padding by its %s when boxed is %s', (_, boxed, count) => {
+        const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+        const anchor = { x: 130, y: 120, textAlign: 'center', textBaseline: 'middle' } as const;
+        const fitted: PointLabelDatum = {
+            ...twoLines(CANDIDATE_LINE_LAYOUT),
+            fit: { text: 'abcdef\nab', policy: {}, font, boxPadding: padding, boxed, boundByRegion: false },
+            positionedCandidates: [{ box, fitTo: { anchor, padding, boxed, font } }],
+        };
+        expect(place(fitted, [besideShortLine])).toHaveLength(count);
+    });
+
+    describe('on the compass path', () => {
+        // Centred on its point: the same 60 × 40 box at (100, 100), placed without positioned candidates.
+        const atPoint = (lineLayout?: PointLabelDatum['lineLayout']): PointLabelDatum => ({
+            ...twoLines(lineLayout),
+            point: { x: 130, y: 120, size: 0 },
+            positionedCandidates: undefined,
+        });
+        // Right of centre beside the short line: clear of it left-aligned (100–120), on it right-aligned (140–160).
+        const rightOfShortLine = shapeObstacle(142, 125, 10, 10);
+
+        it.each([
+            ['left', 1],
+            ['right', 0],
+        ] as const)('collides by lines aligned %s', (align, count) => {
+            expect(place(atPoint({ font, align }), [rightOfShortLine])).toHaveLength(count);
+        });
+
+        it('collides by its box without a line layout', () => {
+            expect(place(atPoint(), [rightOfShortLine])).toHaveLength(0);
+        });
+    });
+
+    describe('turned 60°', () => {
+        // The 60 × 40 box turned 60° about (130, 120); the right-aligned short line centres at (+1.34, +22.32),
+        // outside both upright lines and outside the left-aligned short line at (−18.66, −12.32).
+        const footprint: BoxBounds = { x: 97.68, y: 84.02, width: 64.64, height: 71.96 };
+        const onTurnedRightAlignedLine = shapeObstacle(130.34, 141.32, 2, 2);
+
+        it.each([
+            ['right', 0],
+            ['left', 1],
+        ] as const)('collides by lines aligned %s where they are turned to', (align, count) => {
+            const turned = twoLines({ font, align, rotation: 60 }, footprint);
+            expect(place(turned, [onTurnedRightAlignedLine])).toHaveLength(count);
+        });
+
+        it('control: upright lines aligned right leave the point clear', () => {
+            const upright = twoLines({ font, align: 'right' }, footprint);
+            expect(place(upright, [onTurnedRightAlignedLine])).toHaveLength(1);
+        });
+    });
+
+    it('collides a single-line label by its box, with a line layout or without', () => {
+        const oneLine = (lineLayout?: PointLabelDatum['lineLayout']): PointLabelDatum => ({
+            ...twoLines(lineLayout, { x: 100, y: 100, width: 60, height: 20 }),
+            label: { text: 'abcdef', width: 60, height: 20 },
+        });
+        const cornerOverlap = shapeObstacle(158, 118, 10, 10);
+        const corner = shapeObstacle(161, 121, 10, 10);
+        expect(place(oneLine(centred), [cornerOverlap])).toEqual(place(oneLine(), [cornerOverlap]));
+        expect(place(oneLine(centred), [cornerOverlap])).toHaveLength(0);
+        const [placed] = place(oneLine(centred), [corner]);
+        expect(placed.lines).toBeUndefined();
+    });
+
+    it('collides lines a shrink wraps by the rotation they are drawn at, not an earlier label’s', () => {
+        const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+        const text = 'WW WW';
+        const anchor = { x: 200, y: 190, textAlign: 'center', textBaseline: 'middle' } as const;
+        // Two lines turned a quarter, placed first and clear of everything.
+        const turnedEarlier = twoLines({ ...centred, rotation: 90 }, { x: 20, y: 20, width: 40, height: 60 });
+        // One line that the obstacle on its right shrinks into two upright lines, 20 × 40 at (190, 170).
+        const wrapped: PointLabelDatum = {
+            point: { x: 0, y: 0, size: 0 },
+            label: { text, width: 50, height: 20 },
+            anchor: undefined,
+            placement: undefined,
+            alwaysShow: false,
+            lineLayout: CANDIDATE_LINE_LAYOUT,
+            fit: {
+                text,
+                policy: { wrapping: 'on-space', overflowStrategy: 'ellipsis' },
+                font,
+                boxPadding: padding,
+                boundByRegion: false,
+            },
+            positionedCandidates: [{ box: { x: 175, y: 180, width: 50, height: 20 }, fitTo: { anchor, padding } }],
+        };
+        const fromTheRight = shapeObstacle(215, 180, 30, 20);
+        // On the drawn first line, clear of the lines turned a quarter.
+        const onFirstLine = shapeObstacle(196, 171, 8, 6);
+        const placeBoth = (obstacles: LabelObstacle[]) =>
+            placeLabels(new Map([['s', seriesLabels([turnedEarlier, wrapped])]]), bounds, 0, obstacles).get('s')!;
+
+        expect(placeBoth([fromTheRight]).map((placed) => placed.text)).toEqual(['abcdef\nab', 'WW\nWW']);
+        expect(placeBoth([fromTheRight, onFirstLine]).map((placed) => placed.text)).toEqual(['abcdef\nab']);
     });
 });

@@ -8,8 +8,7 @@ import type { Point } from '../types/scene';
 import type { FontOptions } from '../types/text';
 import { toDegrees, toRadians } from './angle';
 import type { BoxBounds } from './boxBounds';
-import { type ItemLabelInsets, keepPlacedItemLabelRoom } from './itemLabelRefit';
-import type { ItemLabelSource } from './itemPadding';
+import { CANDIDATE_LINE_LAYOUT } from './labelLines';
 import {
     type LabelAvoidance,
     type LabelFitDescriptor,
@@ -204,8 +203,6 @@ export interface BarLabelTarget {
     textAlign?: CanvasTextAlign;
     textBaseline?: CanvasTextBaseline;
     placement?: string;
-    /** The room an upright inside label was fitted into, kept so a state drawing another stroke re-fits it. */
-    itemRoom?: ItemLabelSource;
 }
 
 /**
@@ -216,7 +213,6 @@ export interface BarLabelTarget {
 interface BarPositionedCandidate extends PositionedLabelCandidate {
     readonly anchor: OrientationAnchor;
     readonly placement: string;
-    readonly endSpacing: number;
 }
 
 /**
@@ -334,6 +330,7 @@ export function buildBarPositionedLabelDatum(
         stackId,
         target,
         styleDatum,
+        lineLayout: CANDIDATE_LINE_LAYOUT,
     };
 }
 
@@ -343,22 +340,10 @@ export function buildBarPositionedLabelDatum(
  * and keep the first-orientation rotation baked at node-data time. Every datum here was produced by
  * {@link buildBarLabelDatum}, so it carries `target`.
  */
-export function applyBarLabelOrientation<TStyleDatum = object>(
-    placed: readonly PlacedLabel<unknown>[],
-    insets?: ItemLabelInsets | ((datum: BarPlacedLabelDatum<TStyleDatum>) => ItemLabelInsets | undefined)
-): void {
+export function applyBarLabelOrientation(placed: readonly PlacedLabel<unknown>[]): void {
     for (const label of placed) {
         const { datum, rotation, offsetX, offsetY, candidate, text, fontSize } = label;
         const { target, fit } = datum as BarPlacedLabelDatum;
-        const itemInsets =
-            typeof insets === 'function' ? fit && insets(datum as BarPlacedLabelDatum<TStyleDatum>) : insets;
-        keepPlacedItemLabelRoom(
-            target,
-            itemInsets,
-            fit,
-            label,
-            (candidate as BarPositionedCandidate | undefined)?.endSpacing ?? 0
-        );
         target.rotation = toRadians(rotation ?? 0);
         target.offsetX = offsetX ?? 0;
         target.offsetY = offsetY ?? 0;

@@ -35,7 +35,9 @@ Darkmode
 flexbox
 lerp
 logomark
+memoising
 offs
+oklch
 reflow
 rgba
 standalone
@@ -46,7 +48,13 @@ zoompan
 Zoompan
 
 # Chart terminology
+Choropleth
 crosshatch
+Heikin
+Ashi
+Renko
+sonification
+Voronoi
 itemstyler
 polychroma
 
@@ -55,7 +63,11 @@ markdoc
 Plunkr
 
 # External tools
+amcharts
 Bryntum
+Highcharts
+highcharts
+Highsoft
 formatjs
 SonarQube
 

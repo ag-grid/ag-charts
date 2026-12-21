@@ -21,19 +21,25 @@ import {
     deproxy,
     expectWarningMessages,
     expectWarningsCalls,
+    getCrossLineLabelNode,
     getCursor,
     getSeriesAt,
     getSeriesContextNodeData,
+    getSeriesRect,
     hoverAction,
     newFreezableMock,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { compareZIndex } from 'ag-charts-core';
-import type { AgChartInstance } from 'ag-charts-types';
+import { Transformable, compareZIndex } from 'ag-charts-core';
+import type { AgChartInstance, AgCrossLineLabelCollideWithOptions } from 'ag-charts-types';
 
-import { getSeriesPlacedLabels } from '../../test/featureAccessors';
+import {
+    getBackgroundRegionBox,
+    getBackgroundRegionLabelBox,
+    getSeriesPlacedLabels,
+} from '../../test/featureAccessors';
 import { collectShapes, createEnterpriseChart, drawnLineDashes, prepareEnterpriseTestOptions } from '../../test/utils';
 
 const SERIES_CANADA = {
@@ -1487,6 +1493,97 @@ describe('ErrorBars', () => {
                 expectWarningMessages([
                     'AG Charts - Unknown option `series[0].label.collision.collideWith.errorBars`, ignoring.',
                 ]);
+            });
+        });
+
+        describe('cross line and background region labels', () => {
+            const crossLineLabel = (
+                collideWith: AgCrossLineLabelCollideWithOptions,
+                text = 'Label'
+            ): AgCartesianChartOptions => ({
+                axes: {
+                    y: {
+                        type: 'number',
+                        position: 'left',
+                        min: 0,
+                        max: 10,
+                        crossLines: [
+                            {
+                                type: 'line',
+                                value: 5,
+                                label: { text, placement: ['top', 'bottom'], collision: { collideWith } },
+                            },
+                        ],
+                    },
+                },
+            });
+            const regionLabel = (
+                collideWith: AgCrossLineLabelCollideWithOptions,
+                start = 4.5,
+                text = 'Label'
+            ): AgCartesianChartOptions => ({
+                axes: { y: { type: 'number', position: 'left', min: 0, max: 10 } },
+                seriesArea: {
+                    backgroundRegions: [
+                        {
+                            yRange: { start, end: start + 0.5 },
+                            label: { text, placement: ['top', 'bottom'], collision: { collideWith } },
+                        },
+                    ],
+                },
+            });
+            const errorBarScatter = {
+                type: 'scatter' as const,
+                xKey: 'x',
+                yKey: 'y',
+                size: 0,
+                errorBar: { yLowerKey: 'lo', yUpperKey: 'hi', cap: { length: 40 } },
+            };
+            const crossLineLabelAbove = () => {
+                const node = getCrossLineLabelNode(deproxy(chart).axes.findById('y')!);
+                expect(node?.visible).toBe(true);
+                const label = Transformable.toCanvas(node!);
+                const seriesRect = getSeriesRect(chart);
+                return label.y + label.height / 2 < seriesRect.y + seriesRect.height / 2;
+            };
+            const regionLabelAbove = () => {
+                const label = getBackgroundRegionLabelBox(chart);
+                expect(label).toBeDefined();
+                const region = getBackgroundRegionBox(chart);
+                return label!.y + label!.height / 2 < region.y + region.height / 2;
+            };
+
+            it.each([
+                ['cross line', crossLineLabel, crossLineLabelAbove],
+                ['background region', regionLabel, regionLabelAbove],
+            ])('lets a %s label overlap error bars only when it may', async (_, labelOptions, labelAbove) => {
+                const options = (collideWith: AgCrossLineLabelCollideWithOptions): AgCartesianChartOptions => ({
+                    ...labelOptions(collideWith),
+                    data: [{ x: 'C', y: 5.7, lo: 5.1, hi: 6.3 }],
+                    series: [errorBarScatter],
+                });
+
+                chart = await createEnterpriseChart(options({ errorBars: true }));
+                expectWarningsCalls().toEqual([]);
+                const allowed = labelAbove();
+                await chart.update(prepareEnterpriseTestOptions(options({})));
+                await waitForChartStability(chart);
+
+                expect(allowed).toBe(true);
+                expect(labelAbove()).toBe(false);
+            });
+
+            it('renders the labels around error bars only where they must avoid them', async () => {
+                chart = await createEnterpriseChart({
+                    ...regionLabel({ errorBars: true }, 1.5, 'Region label: may overlap error bars'),
+                    ...crossLineLabel({}, 'Cross line label: avoids error bars'),
+                    data: [
+                        { x: 'Error bars', y: 5.7, lo: 5.1, hi: 6.3 },
+                        { x: 'Error bars', y: 2.7, lo: 2.1, hi: 3.3 },
+                    ],
+                    series: [errorBarScatter],
+                });
+                await compare();
             });
         });
 

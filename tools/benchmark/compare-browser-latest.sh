@@ -458,8 +458,11 @@ git worktree add "${worktree_dir}" "${base_ref}" 2>&1 || {
 if [[ -d "${worktree_dir}" ]]; then
     WORKTREE_CREATED=true
 
-    # Share Nx cache between host and worktree
-    export NX_CACHE_DIRECTORY="${root}/.nx/cache"
+    # Host and worktree share the per-user Nx cache by default. A cache directory set in the
+    # environment is relative to each checkout, so pin it to the host's.
+    if [[ -n "${NX_CACHE_DIRECTORY:-}" && "${NX_CACHE_DIRECTORY}" != /* ]]; then
+        export NX_CACHE_DIRECTORY="${root}/${NX_CACHE_DIRECTORY}"
+    fi
 
     # COW-clone node_modules from HEAD to avoid a full install.
     # On APFS (macOS) cp -cR is near-instant; falls back to rsync on other FS.

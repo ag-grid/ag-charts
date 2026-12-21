@@ -1,4 +1,5 @@
 import {
+    type AgDrawingMode,
     type AgItemShadowStyle,
     type AgRangeBarSeriesItemStylerParams,
     type AgRangeBarSeriesLabelFormatterParams,
@@ -47,11 +48,8 @@ import {
     insetItemRect,
     insideBarContainer,
     isContinuous,
-    itemContentInset,
-    itemStrokeDepth,
     labelBoxCentreOffset,
     measureLabelText,
-    mergeDefaults,
     resolveLabelFit,
     rotatedLabelInset,
     toArray,
@@ -59,7 +57,7 @@ import {
     upsertNodeDatum,
     withoutCasts,
 } from 'ag-charts-core';
-import type { BBox, NormalisedLineDash, Selection, Text } from 'ag-charts-core';
+import type { BBox, NormalisedLineDash, RestingItemStyles, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue, PaddingOptions } from 'ag-charts-types';
 
 import {
@@ -74,6 +72,17 @@ import {
 } from './rangeBarAggregation';
 
 const RANGE_BAR_VALUE_KEYS = ['yLowKey', 'yHighKey'] as const;
+
+const RANGE_BAR_STYLE_KEYS = [
+    'cornerRadius',
+    'fill',
+    'fillOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'stroke',
+    'strokeOpacity',
+    'strokeWidth',
+] as const;
 
 const {
     barLabelObstaclesFor,
@@ -437,9 +446,10 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         }
     }
 
-    private labelItemInset() {
+    /** How far `bar`'s labels are held in from its edges, against the stroke it is drawn with at rest. */
+    private labelItemInset(bar: RangeBarNodeDatum) {
         const { itemPadding, stroke, strokeWidth } = this.options;
-        return itemContentInset(itemPadding, itemStrokeDepth(stroke, strokeWidth, false));
+        return this.restingStyles.labelInset(bar, itemPadding, stroke, strokeWidth);
     }
 
     // Picked datumIndex is the bucket's midpoint (not an extrema); the helper re-derives
@@ -947,6 +957,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             }
             return;
         }
+        const itemInset = this.labelItemInset(bar);
 
         const { xKey, yLowKey, yHighKey, xName, yLowName, yHighName, yName, legendItemName, label } = this.options;
         const barAlongX = ctx.barAlongX;
@@ -967,7 +978,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         // `spacing` gap on both value ends.
         const barRegion =
             isInside && (ctx.labelFit != null || ctx.labelResolvesOrientation)
-                ? insetItemRect(rect, this.labelItemInset(), label.spacing, label.spacing, !barAlongX)
+                ? insetItemRect(rect, itemInset, label.spacing, label.spacing, !barAlongX)
                 : undefined;
         // Bind to the bar only when `inside` is the sole placement; a cascade's non-inside fallback
         // can still place a label that fails the inside fit.
@@ -1196,7 +1207,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
                     plotRegion,
                     fitted: ctx.labelFit != null,
                     text,
-                    itemPadding: this.labelItemInset(),
+                    itemPadding: itemInset,
                 });
             };
             bakeFirstCandidate(low, buildCandidates(yLowText, 'start'));
@@ -1220,39 +1231,13 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         highlightState: _ModuleSupport.HighlightState | undefined,
         selectionState: _ModuleSupport.SelectionState | undefined,
         candidateState: _ModuleSupport.SelectionState | undefined
-    ): Required<NormalisedRangeBarSeriesStyle> & { opacity: number } {
-        const {
-            cornerRadius,
-            fill,
-            fillOpacity,
-            lineDash,
-            lineDashOffset,
-            stroke,
-            strokeOpacity,
-            strokeWidth,
-            styler,
-        } = this.options;
-        let stylerResult: NormalisedRangeBarSeriesStyle = {};
-        if (!ignoreStylerCallback && styler) {
-            const stylerParams = this.makeStylerParams(highlightState, selectionState, candidateState);
-            stylerResult =
-                this.ctx.optionsGraphService.resolvePartial(
-                    ['series', `${this.declarationOrder}`],
-                    this.cachedCallWithContext(styler, stylerParams) ?? {},
-                    { pick: false }
-                ) ?? {};
-        }
-        return {
-            cornerRadius: stylerResult.cornerRadius ?? cornerRadius,
-            fill: stylerResult.fill ?? fill,
-            fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
-            lineDash: stylerResult.lineDash ?? lineDash,
-            lineDashOffset: stylerResult.lineDashOffset ?? lineDashOffset,
-            opacity: 1,
-            stroke: stylerResult.stroke ?? stroke,
-            strokeOpacity: stylerResult.strokeOpacity ?? strokeOpacity,
-            strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
-        };
+    ) {
+        return this.styleView.seriesStyle(
+            highlightState ?? HighlightState.None,
+            selectionState,
+            candidateState,
+            !ignoreStylerCallback
+        );
     }
 
     private makeStylerParams(
@@ -1317,36 +1302,33 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         selectionState: _ModuleSupport.SelectionState | undefined,
         candidateState: _ModuleSupport.SelectionState | undefined
     ): Required<NormalisedRangeBarSeriesStyle> & AgItemShadowStyle {
-        const { options, dataModel, processedData } = this;
+        const { options, dataModel, processedData, styleView } = this;
         const { itemStyler } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState);
-        const selectionStyle = this.getSelectionStyle(datumIndex, selectionState, candidateState);
-        let style: Required<NormalisedRangeBarSeriesStyle> & AgItemShadowStyle = mergeDefaults(
-            selectionStyle,
-            highlightStyle,
-            this.getStyle(datumIndex === undefined, highlightState, selectionState, candidateState)
-        );
-
-        if (itemStyler && dataModel != null && processedData != null && datumIndex != null) {
-            const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
-            const overrides = this.cachedDatumCallback(
-                createDatumId(this.getDatumId({ xValue }), isHighlight ? 'highlight' : 'node'),
-                () => {
-                    const params = this.makeItemStylerParams(datumIndex, isHighlight, style);
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params)
-                    );
-                }
-            );
-
-            if (overrides) {
-                style = mergeDefaults(overrides, style);
-            }
+        const states = this.lookUpItemStates(datumIndex, isHighlight, highlightState, selectionState, candidateState);
+        if (!itemStyler || dataModel == null || processedData == null || datumIndex == null) {
+            return styleView.itemStyle(states);
         }
 
-        return style;
+        const xValue = dataModel.resolveKeysById(this, `xValue`, processedData)[datumIndex];
+        return styleView.styledItem(
+            itemStyler,
+            createDatumId(this.getDatumId({ xValue }), isHighlight ? 'highlight' : 'node'),
+            (layered) => this.makeItemStylerParams(datumIndex, isHighlight, layered),
+            states
+        );
+    }
+
+    private readonly styleView = this.createStyleView();
+
+    private createStyleView() {
+        const series = this;
+        return this.createSeriesStyleView<Required<NormalisedRangeBarSeriesStyle> & { opacity: number }>({
+            styleKeys: RANGE_BAR_STYLE_KEYS,
+            styleDefaults: { opacity: 1 },
+            stylerParams: (highlightState, selectionState, candidateState) =>
+                series.makeStylerParams(highlightState, selectionState, candidateState),
+        });
     }
 
     private makeItemStylerParams(
@@ -1381,37 +1363,43 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         } satisfies CallbackParamRules<AgRangeBarSeriesItemStylerParams>;
     }
 
-    drawnItemStroke(
-        datum: RangeBarNodeLabelDatum,
+    protected override itemStyleResolver() {
+        const series = this;
+        return function rangeBarStyleAtRest({ datumIndex }: RangeBarNodeDatum) {
+            return series.datumStyle(datumIndex, false, undefined);
+        };
+    }
+
+    /** The style a bar is drawn with in the state the series' lookups answer. */
+    private datumStyle(
+        datumIndex: number,
         isHighlight: boolean,
-        activeHighlight: _ModuleSupport.HighlightNodeDatum | undefined
-    ): NormalisedRangeBarSeriesStyle | undefined {
-        return this.drawnItemStyle(
-            datum.datumIndex,
+        highlightedDatum: _ModuleSupport.HighlightNodeDatum | undefined
+    ) {
+        return this.getItemStyle(
+            datumIndex,
             isHighlight,
-            activeHighlight,
-            datum.bar,
-            this.contextNodeData?.styles
+            this.getHighlightState(highlightedDatum, isHighlight, datumIndex),
+            this.getDataSelectionState(datumIndex),
+            this.getDataCandidacyState(datumIndex)
         );
     }
+
+    declare protected readonly restingStyles: RestingItemStyles<
+        RangeBarNodeDatum,
+        Required<NormalisedRangeBarSeriesStyle> & AgItemShadowStyle
+    >;
 
     protected override updateDatumStyles(opts: {
         datumSelection: Selection<RangeBarNodeDatum, Rect<RangeBarNodeDatum>>;
         isHighlight: boolean;
     }) {
         const highlightedDatum = this.ctx.highlightManager.getActiveHighlight();
+        const atRest = this.drawsAtRest(opts.isHighlight) ? this.restingStyles : undefined;
         opts.datumSelection.each((node, datum) => {
             if (!opts.datumSelection.isGarbage(node)) {
-                const highlightState = this.getHighlightState(highlightedDatum, opts.isHighlight, datum.datumIndex);
-                const selectionState = this.getDataSelectionState(datum.datumIndex);
-                const candidateState = this.getDataCandidacyState(datum.datumIndex);
-                datum.style = this.getItemStyle(
-                    datum.datumIndex,
-                    opts.isHighlight,
-                    highlightState,
-                    selectionState,
-                    candidateState
-                );
+                datum.style =
+                    atRest?.of(datum) ?? this.datumStyle(datum.datumIndex, opts.isHighlight, highlightedDatum);
             }
         });
     }
@@ -1419,9 +1407,11 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     protected override updateDatumNodes({
         datumSelection,
         isHighlight,
+        drawingMode,
     }: {
         datumSelection: Selection<RangeBarNodeDatum, Rect<RangeBarNodeDatum>>;
         isHighlight: boolean;
+        drawingMode: AgDrawingMode;
     }) {
         const { contextNodeData } = this;
         if (!contextNodeData) {
@@ -1443,7 +1433,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
 
             // Batched static property updates - write directly to backing fields to reduce markDirty() calls
             rect.setStaticProperties(
-                'overlay',
+                drawingMode,
                 style.cornerRadius ?? 0,
                 style.cornerRadius ?? 0,
                 style.cornerRadius ?? 0,
@@ -1568,8 +1558,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     }
 
     override updatePlacedLabelData(placed: PlacedLabel<RangeBarNodeLabelDatum>[]) {
-        const { itemPadding, stroke, strokeWidth } = this.options;
-        applyBarLabelOrientation(placed, this.itemLabelRefit.insets(itemPadding, stroke, strokeWidth));
+        applyBarLabelOrientation(placed);
         // yLow and yHigh route independently, so only the colliding end is hidden.
         applyPlacedBarLabelVisibility(
             this.contextNodeData?.labelData,

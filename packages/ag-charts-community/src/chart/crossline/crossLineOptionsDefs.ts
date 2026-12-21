@@ -3,8 +3,8 @@ import {
     type OptionsDefs,
     type RangeCrossLineDefaults,
     boolean,
-    collisionOptionsDef,
     commonCrossLineLabelOptionsDefs,
+    crossLineLabelCollisionOptionsDef,
     labelAutoFontSizeOptionsDefs,
     labelFitOptionsDefs,
     number,
@@ -17,7 +17,7 @@ export const cartesianCrossLineLabelOptionsDefs: OptionsDefs<AgCartesianCrossLin
     // Which values apply depends on the cross line's type and axis, so they are checked when it is laid out.
     placement: rangeLabelPlacementDef,
     rotation: number,
-    collision: collisionOptionsDef,
+    collision: crossLineLabelCollisionOptionsDef,
     reserveSpace: boolean,
     ...labelFitOptionsDefs,
     ...labelAutoFontSizeOptionsDefs,

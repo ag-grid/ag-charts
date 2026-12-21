@@ -108,10 +108,9 @@ export const frameworkFilesGenerator: Record<InternalFramework, ConfigGenerator>
             ''
         );
 
-        // Before the UMD globals are unpacked below, so that the injected snippets - which a plain
-        // script cannot hoist over - end up beneath the declarations they reference.
+        // Read the UMD global directly: the example need not import or unpack `AgCharts` itself.
         if (transformEntryFile) {
-            mainJs = transformEntryFile({ entryFile: mainJs, chartAPI: 'AgCharts' });
+            mainJs = transformEntryFile({ entryFile: mainJs, chartAPI: 'agCharts.AgCharts' });
         }
 
         const localeImports = typedBindings.imports

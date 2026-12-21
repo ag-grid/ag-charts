@@ -7,6 +7,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectAnimatedEndpointsMatchStatic,
     expectDrawnAtFullRange,
     expectNoAnimation,
@@ -16,6 +17,7 @@ import {
     waitForChartStability,
 } from 'ag-charts-community-test';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     DEFAULT_DISABLED_SHADOW,
     SHADOW,
@@ -120,6 +122,52 @@ describe('CandlestickSeries', () => {
             enableRtl: true,
         };
         await compareSnapshot(await createEnterpriseChart(options));
+    });
+
+    it('an item styler strokeWidth scales the named lineDash as the item option does', async () => {
+        const dashed = { lineDash: 'dash' };
+        const optionedChart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: { ...dashed, strokeWidth: 4 }, down: { ...dashed, strokeWidth: 4 } },
+                },
+            ],
+        } as AgChartOptions);
+        const [optioned] = itemNodes(optionedChart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        optionedChart.destroy();
+
+        const styledChart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: dashed, down: dashed },
+                    itemStyler: () => ({ strokeWidth: 4 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [styled] = itemNodes(styledChart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+        styledChart.destroy();
+    });
+
+    it('styles rising and falling items through their own item type', async () => {
+        const chart = await createEnterpriseChart({
+            ...CANDLESTICK_OPTIONS,
+            series: [
+                {
+                    ...CANDLESTICK_OPTIONS.series![0],
+                    item: { up: { strokeWidth: 1 }, down: { strokeWidth: 2 } },
+                    itemStyler: ({ strokeWidth }: { strokeWidth: number }) => ({ strokeWidth: strokeWidth * 2 }),
+                },
+            ],
+        } as AgChartOptions);
+        const [falling, rising] = itemNodes(chart);
+        expect([falling.strokeWidth, rising.strokeWidth]).toEqual([4, 2]);
+        chart.destroy();
     });
 
     // Candlestick/OHLC implement no animation hooks, so every action must land completely on the
@@ -596,3 +644,5 @@ describe('CandlestickSeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.candlestick, AgCharts);

@@ -124,7 +124,7 @@ type TreemapTileRequiredKeys =
     | 'cornerRadius'
     | 'shadow'
     | 'gap'
-    | 'padding'
+    | 'itemPadding'
     | 'label'
     | 'secondaryLabel'
     | 'highlight'
@@ -201,7 +201,7 @@ type SunburstRequiredKeys =
     | 'cornerRadius'
     | 'shadow'
     | 'gap'
-    | 'padding'
+    | 'itemPadding'
     | 'label'
     | 'secondaryLabel'
     | 'highlight';

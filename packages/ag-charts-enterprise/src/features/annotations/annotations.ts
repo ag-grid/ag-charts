@@ -38,6 +38,7 @@ import type {
     DataPoint,
     HasFontSizeAnnotationType,
     HasLineStyleAnnotationType,
+    ValueDataPoint,
 } from './annotationTypes';
 import { AnnotationType, stringToAnnotationType } from './annotationTypes';
 import { annotationConfigs } from './annotationsConfig';
@@ -67,10 +68,10 @@ import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet'
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
 import { captureColor } from './utils/styles';
-import { isEphemeralType, isTextType } from './utils/types';
+import { isAnchoredType, isEphemeralType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
-import { invertCoords } from './utils/values';
+import { invertCoords, toSeriesAreaRatios } from './utils/values';
 
 const { InteractionState, keyProperty, valueProperty, DataSet } = _ModuleSupport;
 
@@ -125,6 +126,7 @@ export class Annotations extends AbstractModuleInstance {
     private readonly state: AnnotationsStateMachine;
     private annotationData: AnnotationDatum[] = [];
     private settingsTextDatum?: TextualDatumType;
+    private settingsDraft = false;
     private readonly defaults = new AnnotationDefaults();
     private dataModel?: _ModuleSupport.DataModel<any, any>;
     private processedData?: _ModuleSupport.ProcessedData<any>;
@@ -396,6 +398,11 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             create: (type: AnnotationType, datum: AnnotationDatum) => {
+                if (isAnchoredType(datum)) {
+                    const context = this.getAnnotationContext();
+                    if (!context) return;
+                    Object.assign(datum, toSeriesAreaRatios(datum, context));
+                }
                 this.createAnnotation(type, datum);
             },
 
@@ -431,12 +438,7 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             update: () => {
-                this.postUpdateFns.push(() => {
-                    const active = this.state.getActive();
-                    const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
-                    if (node == null) return;
-                    this.optionsToolbar.setAnchorScene(node);
-                });
+                this.anchorOptionsToolbarAfterUpdate();
                 this.update();
             },
 
@@ -513,12 +515,18 @@ export class Annotations extends AbstractModuleInstance {
                 this.optionsToolbar.setAnchorScene(node);
             },
 
-            showAnnotationSettings: (active: number, sourceEvent?: Event, initialTab: 'line' | 'text' = 'line') => {
+            showAnnotationSettings: (
+                active: number,
+                sourceEvent?: Event,
+                initialTab: 'line' | 'text' = 'line',
+                draft = false
+            ) => {
                 const datum = this.annotationData.at(active);
 
                 if (!hasSettings(datum) || isEphemeralType(datum)) return;
 
                 this.settingsTextDatum = isTextType(datum) ? datum : undefined;
+                this.settingsDraft = draft;
 
                 const onChangeColor =
                     (colorType: AnnotationOptionsColorPickerType) =>
@@ -532,14 +540,13 @@ export class Annotations extends AbstractModuleInstance {
                         false
                     );
 
-                const { showActionButtons } = this.optionsToolbar;
                 this.holdsHistory = true;
 
                 const options: LinearSettingsDialogOptions = {
                     initialSelectedTab: initialTab,
                     ariaLabel: this.ctx.localeManager.t('ariaLabelAnnotationSettingsDialog'),
                     sourceEvent,
-                    showActionButtons,
+                    showActionButtons: this.optionsToolbar.resolveShowActionButtons(sourceEvent),
                     onClose: (outcome) => this.endSettingsSession(datum.type, outcome),
                     onHide: () => this.optionsToolbar.setDialogExpanded(AnnotationOptions.Settings, false),
                     getContext: () => this.getAnnotationContext(),
@@ -609,7 +616,8 @@ export class Annotations extends AbstractModuleInstance {
 
     private setupListeners() {
         const { ctx, optionsToolbar, settingsDialog, toolbar } = this;
-        const { seriesWidget, seriesDragInterpreter, chartWidget } = ctx.widgets;
+        const { seriesWidget, chartWidget } = ctx.widgets;
+        const seriesDragInterpreter = seriesWidget.dragInterpreter;
 
         if (seriesDragInterpreter) {
             this.cleanup.register(
@@ -742,10 +750,7 @@ export class Annotations extends AbstractModuleInstance {
             valueProperty(opts.volumeKey, 'number', { id: 'volume' }),
         ];
 
-        // TODO: While the below should hold true, we instead need to clone the data array to ensure it is a separate
-        // data model and we don't have missing props of `date` and `volume`.
-        // Request a data model with no extra props, we expect the required keys of `date` and `volume` will already
-        // be provided by the series, so we can skip duplicate processing.
+        // Request a data model separate from the series', so the `date` and `volume` props are always present.
         const dataSet = DataSet.wrap(opts.data as any[], this.ctx.logger) ?? DataSet.empty(this.ctx.logger);
         const { dataModel, processedData } = await dataController.request('annotations', dataSet, {
             props,
@@ -789,7 +794,7 @@ export class Annotations extends AbstractModuleInstance {
         this.update();
     }
 
-    private readonly getDatumRangeVolume = (fromPoint: DataPoint['x'], toPoint: DataPoint['x']) => {
+    private readonly getDatumRangeVolume = (fromPoint: ValueDataPoint['x'], toPoint: ValueDataPoint['x']) => {
         const { dataModel, processedData } = this;
 
         let from = getGroupingValue(fromPoint);
@@ -887,7 +892,18 @@ export class Annotations extends AbstractModuleInstance {
             this.reset();
         } else if (datum) {
             this.optionsToolbar.refreshButtons(datum);
+            this.anchorOptionsToolbarAfterUpdate();
         }
+    }
+
+    /** The node only moves in the update, so the toolbar is anchored to the active one after it. */
+    private anchorOptionsToolbarAfterUpdate() {
+        this.postUpdateFns.push(() => {
+            const active = this.state.getActive();
+            const node = active == null ? null : (this.annotations.at(active) as AnnotationSceneUnion);
+            if (node == null) return;
+            this.optionsToolbar.setAnchorScene(node);
+        });
     }
 
     private onLayoutComplete(event: _ModuleSupport.LayoutCompleteEvent) {
@@ -1112,8 +1128,7 @@ export class Annotations extends AbstractModuleInstance {
         annotationManager?.updateData(annotationData.map(serialiseAnnotation) as AgAnnotation[]);
 
         const showAnnotations = this.showAnnotations();
-        this.toolbar.refreshButtonsEnabled(showAnnotations);
-        this.toolbar.toggleClearButtonEnabled(annotationData.length > 0 && showAnnotations);
+        this.toolbar.refreshButtonsEnabled(showAnnotations, annotationData.length > 0);
 
         annotations
             .update(annotationData ?? [], undefined, (datum) => datum.id)
@@ -1210,6 +1225,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(xAxis.layout),
                 thickness: xAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.width,
             },
             yAxis: {
                 ...yAxis.context,
@@ -1217,6 +1233,7 @@ export class Annotations extends AbstractModuleInstance {
                 labelPadding: calculateAxisLabelPadding(yAxis.layout),
                 thickness: yAxis.layout.labelThickness ?? 0,
                 snapToGroup: snap,
+                seriesAreaSize: seriesRect.height,
             },
         };
     }
@@ -1741,7 +1758,9 @@ export class Annotations extends AbstractModuleInstance {
     /** As the inline editor does, deletes a text annotation left empty once the settings dialog closes. */
     private deleteTextClearedInSettings() {
         const datum = this.settingsTextDatum;
+        const draft = this.settingsDraft;
         this.settingsTextDatum = undefined;
+        this.settingsDraft = false;
         if (datum?.text !== '') return;
 
         const index = this.annotationData.indexOf(datum);
@@ -1749,7 +1768,8 @@ export class Annotations extends AbstractModuleInstance {
 
         const wasActive = this.state.isActive(index);
         this.annotationData.splice(index, 1);
-        this.recordActionAfterNextUpdate(`Delete ${datum.type} annotation`);
+        // A draft was never recorded, so there is nothing to undo.
+        if (!draft) this.recordActionAfterNextUpdate(`Delete ${datum.type} annotation`);
         if (wasActive) this.reset();
         this.update();
     }

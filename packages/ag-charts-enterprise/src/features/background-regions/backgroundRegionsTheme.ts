@@ -8,6 +8,7 @@ export const backgroundRegionStyle = {
     padding: 2,
     label: {
         placement: ['top', 'bottom'],
+        collision: { collideWith: { axisLabels: false } },
         wrapping: 'on-space',
         truncate: true,
         ...FONT_THEME_DEFAULTS,

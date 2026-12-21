@@ -1,7 +1,6 @@
 import type {
     DynamicContext,
     GradientParams,
-    ItemLabelSource,
     LabelFitDescriptor,
     NormalisedCollisionFreeSeriesLabelOptions,
     NormalisedColorType,
@@ -15,6 +14,7 @@ import type {
     PolarFitTarget,
     PolarLabelDatum,
     PolarLabelStyle,
+    RestingItemStyles,
     SectorBoundaries,
 } from 'ag-charts-core';
 import {
@@ -49,10 +49,8 @@ import {
     clockwiseAngles,
     cycledValue,
     datumKeyReader,
-    drawnItemInset,
     extractDomain,
     fitCircleToLabels,
-    fitItemLabelToRect,
     fitLabelTextAutoSize,
     fontWithSize,
     formatValue,
@@ -63,17 +61,13 @@ import {
     isFullSweep,
     isGradientFill,
     isStringFillArray,
-    itemLabelInset,
-    itemLabelRoom,
     jsonDiff,
-    mergeDefaults,
     modulus,
     normalizeAngle180,
     normalizeAngle360,
     placedPolarLabel,
     polarLabelDatum,
     polarSectorObstacles,
-    refitItemLabelNode,
     resolveAlwaysLabelFit,
     resolveLabelFit,
     sectorBox,
@@ -83,7 +77,6 @@ import {
     toNumber,
     toPlainText,
     toRadians,
-    withinShrunkRoom,
     withoutCasts,
     wrapTextOrSegments,
     writePlacedPolarLabels,
@@ -131,6 +124,7 @@ import type { SeriesAreaLayout, UnknownSeries } from '../series';
 import { resetLabelFn, seriesLabelFadeInAnimation, seriesLabelFadeOutAnimation } from '../seriesLabelUtil';
 import { isUnselected, toHighlightString } from '../seriesProperties';
 import { HighlightState } from '../seriesTypes';
+import type { ItemResolveOptions } from '../styleView';
 import {
     pickByMatchingAngle,
     pickSectorsInBBoxPredicate,
@@ -229,8 +223,6 @@ interface PieDonutNodeDatum extends DataModelSeriesNodeDatum {
     readonly legendItem?: { key: string; text: string };
     readonly legendItemValue?: string;
     enabled: boolean;
-    /** The stroke width this layer's sector was last drawn with, which its label is held clear of. */
-    drawnStrokeWidth?: number;
 }
 
 interface ProcessedDataValues {
@@ -253,6 +245,31 @@ export enum DonutNodeTag {
 interface PieDonutSeriesLabelFormatterParams
     extends AgDonutSeriesLabelFormatterParams, AgPieSeriesLabelFormatterParams {}
 interface PieDonutSeriesStyle extends NormalisedDonutSeriesStyle, NormalisedPieSeriesStyle {}
+
+type SectorStyle = Required<NormalisedPieSeriesStyle> & { opacity?: number };
+
+const SECTOR_SERIES_STYLE_KEYS = [
+    'fillOpacity',
+    'strokeWidth',
+    'strokeOpacity',
+    'lineDash',
+    'lineDashOffset',
+    'cornerRadius',
+] as const satisfies ReadonlyArray<keyof SectorStyle>;
+
+/** The sector keys of `style`, without the state keys such as `bringToFront`, nor `opacity`. */
+function sectorStyle({
+    fill,
+    fillOpacity,
+    stroke,
+    strokeWidth,
+    strokeOpacity,
+    lineDash,
+    lineDashOffset,
+    cornerRadius,
+}: SectorStyle): SectorStyle {
+    return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset, cornerRadius };
+}
 
 type PieAnimationFns = ReturnType<typeof preparePieSeriesAnimationFunctions>;
 
@@ -887,6 +904,18 @@ export class DonutSeries extends PolarSeries<
         };
     }
 
+    protected override itemStyleResolver() {
+        const series = this;
+        return function sectorStyleAtRest(datum: PieDonutNodeDatum) {
+            return series.getItemStyle(datum, false, true);
+        };
+    }
+
+    declare protected readonly restingStyles: RestingItemStyles<
+        PieDonutNodeDatum,
+        ReturnType<DonutSeries['getItemStyle']>
+    >;
+
     private getItemStyle(
         { datum, datumIndex }: Pick<PieDonutNodeDatum, 'datum' | 'datumIndex'>,
         isHighlight: boolean,
@@ -894,71 +923,56 @@ export class DonutSeries extends PolarSeries<
         highlightState?: HighlightState,
         legendItemValues?: string[]
     ) {
-        const { fills, strokes, itemStyler } = this.options;
+        const { styleView, options } = this;
+        const { fills, strokes, itemStyler } = options;
 
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex, highlightState, legendItemValues);
-        const selectionStyle = withSelection ? this.getSelectionStyle(datumIndex) : undefined;
+        highlightState ??= this.getHighlightState(
+            this.ctx.highlightManager?.getActiveHighlight(),
+            isHighlight,
+            datumIndex,
+            legendItemValues
+        );
+        const selectionState = withSelection ? this.getDataSelectionState(datumIndex) : undefined;
+        const candidateState = withSelection ? this.getDataCandidacyState(datumIndex) : undefined;
         const fillIndex = datumIndex % fills.length;
         const strokeIndex = datumIndex % strokes.length;
-        const defaultStyle = { fill: fills[fillIndex], stroke: strokes[strokeIndex], ...this.getSeriesStyle() };
-
-        const {
-            fill,
-            fillOpacity,
-            stroke,
-            strokeWidth,
-            strokeOpacity,
-            lineDash,
-            lineDashOffset,
-            cornerRadius,
-            opacity,
-        } = mergeDefaults(selectionStyle, highlightStyle, defaultStyle);
-
-        let overrides: (PieDonutSeriesStyle & AgItemShadowStyle) | undefined;
-        if (itemStyler) {
-            overrides = this.cachedDatumCallback(
+        const paletteStyle = { fill: fills[fillIndex], stroke: strokes[strokeIndex] };
+        const states = this.itemStates(highlightState, selectionState, candidateState);
+        const layered = styleView.itemLayered(states, paletteStyle);
+        let styled = layered;
+        let overrides: AgItemShadowStyle | undefined;
+        if (itemStyler != null) {
+            const item = styleView.itemOverrides(
+                itemStyler,
                 this.getDatumId(datumIndex) + (isHighlight ? '-highlight' : '-hide'),
-                () => {
-                    const params = this.makeItemStylerParams(datum, datumIndex, isHighlight, {
-                        fill,
-                        fillOpacity,
-                        stroke,
-                        strokeWidth,
-                        strokeOpacity,
-                        lineDash,
-                        lineDashOffset,
-                        cornerRadius,
-                    });
-                    return this.ctx.optionsGraphService.resolvePartial(
-                        ['series', `${this.declarationOrder}`],
-                        this.callWithContext(itemStyler, params),
-                        { proxyPaths: { fill: ['fills', `${fillIndex}`], stroke: ['strokes', `${strokeIndex}`] } }
-                    );
-                }
+                () => this.makeItemStylerParams(datum, datumIndex, isHighlight, sectorStyle(layered)),
+                this.fillProxy(fillIndex)
             );
+            overrides = item?.overrides;
+            styled = styleView.layerItem(item, layered, states, paletteStyle);
         }
 
-        const base = {
-            fill: overrides?.fill ?? fill,
-            fillOpacity: overrides?.fillOpacity ?? fillOpacity,
-            stroke: overrides?.stroke ?? stroke,
-            strokeWidth: overrides?.strokeWidth ?? strokeWidth,
-            strokeOpacity: overrides?.strokeOpacity ?? strokeOpacity,
-            lineDash: overrides?.lineDash ?? lineDash,
-            lineDashOffset: overrides?.lineDashOffset ?? lineDashOffset,
-            cornerRadius: overrides?.cornerRadius ?? cornerRadius,
-            opacity,
-        };
-        const style: typeof base & AgItemShadowStyle = base;
+        const style: SectorStyle & AgItemShadowStyle = sectorStyle(styled);
+        style.opacity = styled.opacity;
         // Set only by a styler, as the style is spread into the tooltip params, which carry neither.
         if (overrides?.shadow != null) style.shadow = overrides.shadow;
         if (overrides?.glow != null) style.glow = overrides.glow;
         return style;
     }
 
-    private getSeriesStyle() {
-        const { fillOpacity, strokeWidth, strokeOpacity, lineDash, lineDashOffset, cornerRadius } = this.options;
-        return { fillOpacity, strokeWidth, strokeOpacity, lineDash, lineDashOffset, cornerRadius };
+    private readonly styleView = this.createStyleView();
+    // One per palette index, as an item styler's `fill` resolves as that `fills` entry.
+    private readonly fillProxies: ItemResolveOptions[] = [];
+
+    private fillProxy(fillIndex: number): ItemResolveOptions {
+        this.fillProxies[fillIndex] ??= { proxyPaths: { fill: ['fills', `${fillIndex}`] } };
+        return this.fillProxies[fillIndex];
+    }
+
+    private createStyleView() {
+        return this.createSeriesStyleView<SectorStyle>({
+            styleKeys: SECTOR_SERIES_STYLE_KEYS,
+        });
     }
 
     private makeItemStylerParams(
@@ -1293,22 +1307,20 @@ export class DonutSeries extends PolarSeries<
         return stroke == null ? 0 : strokeWidth / 2;
     }
 
-    /** How a sector label is held in from its sector's edges against its resting stroke. */
-    private sectorLabelInsets({ datumIndex }: PieDonutNodeDatum) {
+    /** How a sector label is held in from its sector's edges against the stroke the sector is drawn with at rest. */
+    private sectorLabelInset(datum: PieDonutNodeDatum) {
         const { itemPadding, strokes, strokeWidth } = this.options;
-        return this.itemLabelRefit.insets(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
-    }
-
-    private sectorLabelInset({ datumIndex }: PieDonutNodeDatum) {
-        const { itemPadding, strokes, strokeWidth } = this.options;
-        return itemLabelInset(itemPadding, cycledValue(strokes, datumIndex), strokeWidth);
+        return this.restingStyles.labelInset(datum, itemPadding, cycledValue(strokes, datum.datumIndex), strokeWidth);
     }
 
     /** The wedge a sector label is fitted to and shown in. */
-    private sectorLabelBounds(datum: PieDonutNodeDatum, innerRadius: number, inset = this.sectorLabelInset(datum)) {
+    private sectorLabelBounds(datum: PieDonutNodeDatum, innerRadius: number) {
         const { startAngle, endAngle, outerRadius } = datum;
         const radialEdgeInset = this.getSideInset(datum, 0);
-        return insetItemSector({ startAngle, endAngle, innerRadius, outerRadius, radialEdgeInset }, inset);
+        return insetItemSector(
+            { startAngle, endAngle, innerRadius, outerRadius, radialEdgeInset },
+            this.sectorLabelInset(datum)
+        );
     }
 
     // Only the sides face a neighbouring sector, and a lone sector's sides meet each other.
@@ -1365,6 +1377,7 @@ export class DonutSeries extends PolarSeries<
         const fillBBox = this.getShapeFillBBox();
 
         const animationDisabled = this.ctx.animationManager.isSkipped();
+        const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
         const updateSectorFn = (
             sector: Sector,
             datum: PieDonutNodeDatum,
@@ -1372,11 +1385,12 @@ export class DonutSeries extends PolarSeries<
             isDatumHighlighted: boolean,
             mode: AgDrawingMode
         ) => {
-            const format = this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
+            const format =
+                (isDatumHighlighted ? undefined : atRest?.of(datum)) ??
+                this.getItemStyle(datum, isDatumHighlighted, true, undefined, legendItemValues);
 
             datum.sectorFormat.fill = format.fill;
             datum.sectorFormat.stroke = format.stroke;
-            datum.drawnStrokeWidth = format.strokeWidth;
 
             if (animationDisabled) {
                 sector.startAngle = datum.startAngle;
@@ -1441,7 +1455,7 @@ export class DonutSeries extends PolarSeries<
 
         this.innerCircleCutoutSelection.each((sector, datum) => {
             // Resolved exactly as the real sector's is, so the erased outline matches what is drawn.
-            const format = this.getItemStyle(datum, false, true, undefined, legendItemValues);
+            const format = atRest?.of(datum) ?? this.getItemStyle(datum, false, true, undefined, legendItemValues);
 
             if (animationDisabled) {
                 sector.startAngle = datum.startAngle;
@@ -2088,8 +2102,7 @@ export class DonutSeries extends PolarSeries<
     ) {
         const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
         return getLabelStyles(this, datum, this.makeLabelFormatterParams(), label, isHighlight, activeHighlight, [
-            'series',
-            `${this.declarationOrder}`,
+            ...this.optionsPath,
             labelPath,
         ]);
     }
@@ -2296,7 +2309,7 @@ export class DonutSeries extends PolarSeries<
             if (!visible) continue;
             const label: PolarLabelDatum = { x, y, text, ...align };
             calloutLabels.set(datum.datumIndex, label);
-            this.pushLabel(data, label, { font, boxPadding: expandLabelBoxExtent(style) });
+            this.pushLabel(data, label, { font, boxPadding: expandLabelBoxExtent(style), boxed: labelHasBox(style) });
         }
     }
 
@@ -2323,6 +2336,7 @@ export class DonutSeries extends PolarSeries<
             if (datum.sectorLabel == null || outerRadius === 0) continue;
 
             const font = this.getLabelStyle(datum, sectorLabel, 'sectorLabel');
+            const boxed = labelHasBox(font);
             const labelRadius = innerRadius * (1 - positionRatio) + outerRadius * positionRatio + positionOffset;
             const x = centred ? 0 : datum.midCos * labelRadius;
             const y = centred ? 0 : datum.midSin * labelRadius;
@@ -2335,7 +2349,7 @@ export class DonutSeries extends PolarSeries<
             } else {
                 const sector = this.sectorLabelBounds(datum, innerRadius);
                 const place = sectorLabelPlacer({ x, y }, sector, boxPadding, font, centerX, centerY, drawnAsFitted);
-                fitPolicy = labelHasBox(font) ? boxedPolicy : unboxedPolicy;
+                fitPolicy = boxed ? boxedPolicy : unboxedPolicy;
                 fitTarget = { place };
             }
 
@@ -2347,34 +2361,8 @@ export class DonutSeries extends PolarSeries<
                 textBaseline: 'middle',
             };
             sectorLabels.set(datum.datumIndex, label);
-            const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boundByRegion: true };
-            const insets = this.sectorLabelInsets(datum);
-            if (insets != null) {
-                const { width = 0, height = 0 } = fitTarget.container ?? {};
-                const room: ItemLabelSource = itemLabelRoom(insets, label.text, fitPolicy, width, height);
-                if (fitTarget.container == null) {
-                    // The node draws relative to the series centre, so the wedge is placed about the origin.
-                    room.refit = (inset) =>
-                        sectorLabelPlacer(
-                            { x, y },
-                            this.sectorLabelBounds(datum, innerRadius, inset),
-                            boxPadding,
-                            font,
-                            0,
-                            0,
-                            drawnAsFitted
-                        )({ ...fit, policy: withinShrunkRoom(fitPolicy, room) });
-                } else {
-                    // The inscribed square's side shrinks by Math.SQRT2 per unit of inset, not by the 2 a rect room loses.
-                    room.refit = (inset) => {
-                        const side = insetItemSpan(2 * outerRadius, inset) * Math.SQRT1_2;
-                        const shrunkPolicy = withinShrunkRoom(fitPolicy, room);
-                        return fitItemLabelToRect(label.text, shrunkPolicy, undefined, font, side, side);
-                    };
-                }
-                label.itemRoom = room;
-            }
-            this.pushLabel(data, label, { font, boxPadding }, fitTarget, fit);
+            const fit = { text: label.text, policy: fitPolicy, font, boxPadding, boxed, boundByRegion: true };
+            this.pushLabel(data, label, { font, boxPadding, boxed }, fitTarget, fit);
         }
     }
 
@@ -2389,7 +2377,7 @@ export class DonutSeries extends PolarSeries<
         if (this.bboxIntersectsSurroundingSeries(box)) return;
 
         this.titleLabel = label;
-        this.pushLabel(data, label, { font: title, boxPadding: NO_PADDING });
+        this.pushLabel(data, label, { font: title, boxPadding: NO_PADDING, boxed: false });
     }
 
     private innerLabelData(data: PointLabelDatum[]) {
@@ -2419,7 +2407,7 @@ export class DonutSeries extends PolarSeries<
             prev = bottom + marginBottom(i);
             const label: PolarLabelDatum = { x: 0, y: bottom, text: texts[i], ...align };
             this.innerLabelTargets.push(label);
-            this.pushLabel(data, label, { font: innerLabels[i], boxPadding: NO_PADDING });
+            this.pushLabel(data, label, { font: innerLabels[i], boxPadding: NO_PADDING, boxed: false });
         }
     }
 
@@ -2473,19 +2461,8 @@ export class DonutSeries extends PolarSeries<
                 text.setFont(fontWithSize(style, label.fittedFontSize));
                 text.setAlign(label);
                 text.setBoxing(style);
-                const room = label.itemRoom;
-                let inset: number | undefined;
-                if (room != null) {
-                    const { stroke } = datum.sectorFormat;
-                    refitItemLabelNode(text, room, stroke, datum.drawnStrokeWidth, style);
-                    inset = drawnItemInset(room, stroke, datum.drawnStrokeWidth);
-                }
-
                 // Each line answers for itself, or a boxed label's whole background, held to the wedge it was fitted to.
-                text.visible = areLineBoxesInSector(
-                    text.getDrawnBoxes(),
-                    this.sectorLabelBounds(datum, innerRadius, inset)
-                );
+                text.visible = areLineBoxesInSector(text.getDrawnBoxes(), this.sectorLabelBounds(datum, innerRadius));
             });
 
         updateSelection(this.labelSelection);

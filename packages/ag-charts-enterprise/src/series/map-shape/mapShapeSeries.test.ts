@@ -1,6 +1,7 @@
 import type { MatchImageSnapshotOptions } from 'jest-image-snapshot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgCharts } from 'ag-charts-community';
 import type {
     AgCartesianChartOptions,
     AgChartOptions,
@@ -13,8 +14,10 @@ import {
     IMAGE_SNAPSHOT_DEFAULTS,
     MIN_TOOLTIP_HIDE_DELAY,
     clickAction,
+    clickLegendItem,
     compareImageSnapshot,
     deproxy,
+    describeSeriesConformance,
     expectWarningMessages,
     expectWarningsCalls,
     getSeriesOptions,
@@ -27,8 +30,9 @@ import {
     testLegendItemName,
     waitForChartStability,
 } from 'ag-charts-community-test';
-import { Transformable, ambientLogger } from 'ag-charts-core';
+import { type Shape, Transformable, ambientLogger } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     DEFAULT_DISABLED_SHADOW,
     SMALL_SHADOW,
@@ -67,6 +71,8 @@ const HEATMAP_EXAMPLE: AgChartOptions = {
     ],
 };
 
+const geometryNodes = (chart: Chart) => getSeriesSelectionNodes<Shape>(chart, 'datumSelection');
+
 describe('MapShapeSeries', () => {
     setupMockConsole();
     let chart: any;
@@ -83,6 +89,23 @@ describe('MapShapeSeries', () => {
     const compare = async (options?: MatchImageSnapshotOptions) => {
         await compareImageSnapshot(chart, ctx, { ...IMAGE_SNAPSHOT_DEFAULTS, ...options });
     };
+
+    it('an item styler strokeWidth scales the named lineDash as the series option does', async () => {
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', strokeWidth: 4 }],
+        });
+        const [optioned] = geometryNodes(chart);
+        expect([optioned.strokeWidth, optioned.lineDash]).toEqual([4, [12, 8]]);
+        chart.destroy();
+
+        chart = await createEnterpriseChart({
+            ...SIMPLIFIED_EXAMPLE,
+            series: [{ type: 'map-shape', idKey: 'name', lineDash: 'dash', itemStyler: () => ({ strokeWidth: 4 }) }],
+        });
+        const [styled] = geometryNodes(chart);
+        expect([styled.strokeWidth, styled.lineDash]).toEqual([4, [12, 8]]);
+    });
 
     describe('Simple Chart', () => {
         it('should render a simple chart', async () => {
@@ -370,6 +393,172 @@ describe('MapShapeSeries', () => {
             await compare({
                 failureThreshold: 1,
             });
+        });
+
+        describe('zoom levels', () => {
+            type Positions = Map<number, { x: number; y: number }>;
+
+            type Zoom = number | readonly [x: number, y: number];
+
+            const renderZoomed = async (zooms: Zoom[], axes: 'x' | 'y' | 'xy' = 'xy') => {
+                chart = await createEnterpriseChart({
+                    data: usData,
+                    topology: usTopology,
+                    series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name' }],
+                    zoom: { enabled: true, axes },
+                } as AgChartOptions);
+                const steps: Positions[] = [];
+                for (const zoom of zooms) {
+                    steps.push(await zoomTo(zoom, axes));
+                }
+                return steps;
+            };
+
+            // Each label's position as a fraction of its shape's bounds, which zooming scales alike.
+            const zoomTo = async (zoom: Zoom, axes: 'x' | 'y' | 'xy' = 'xy'): Promise<Positions> => {
+                const [zoomX, zoomY] = typeof zoom === 'number' ? [zoom, zoom] : zoom;
+                const ratio = (axisZoom: number) => ({ start: 0.5 - 0.5 / axisZoom, end: 0.5 + 0.5 / axisZoom });
+                await chart.setState({
+                    ...chart.getState(),
+                    zoom: { ratioX: ratio(axes === 'y' ? 1 : zoomX), ratioY: ratio(axes === 'x' ? 1 : zoomY) },
+                });
+                await waitForChartStability(chart);
+                const shapes = new Map(
+                    getSeriesSelectionNodes<GeoGeometry<{ datumIndex: number }>>(chart, 'datumSelection').map(
+                        (node) => [node.datum!.datumIndex, node.getBBox()]
+                    )
+                );
+                const positions: Positions = new Map();
+                for (const { datum, x, y } of getVisibleLabelNodes<{ datumIndex: number }>(chart, 0)) {
+                    const shape = shapes.get(datum.datumIndex)!;
+                    positions.set(datum.datumIndex, {
+                        x: (x - shape.x) / shape.width,
+                        y: (y - shape.y) / shape.height,
+                    });
+                }
+                expect(positions.size).toBeGreaterThan(10);
+                return positions;
+            };
+
+            const expectSamePositions = (actual: Positions, expected: Positions) => {
+                const shared = [...actual.keys()].filter((key) => expected.has(key));
+                expect(shared.length).toBeGreaterThan(10);
+                for (const key of shared) {
+                    expect(actual.get(key)!.x).toBeCloseTo(expected.get(key)!.x, 4);
+                    expect(actual.get(key)!.y).toBeCloseTo(expected.get(key)!.y, 4);
+                }
+            };
+
+            it('holds each label on its shape while zooming in and out within a level', async () => {
+                const [first, ...rest] = await renderZoomed([1, 1.1, 1.25, 1.45, 1.7, 1.9, 1.5, 1.2, 1]);
+                for (const positions of rest) {
+                    expectSamePositions(positions, first);
+                }
+            });
+
+            it('places labels afresh once the zoom crosses into the next level, then holds them', async () => {
+                const [below, ...above] = await renderZoomed([1.5, 2.5, 3, 3.5]);
+                const moved = [...above[0].keys()].filter(
+                    (key) => below.has(key) && Math.abs(above[0].get(key)!.x - below.get(key)!.x) > 1e-3
+                );
+                expect(moved.length).toBeGreaterThan(0);
+                for (const positions of above) {
+                    expectSamePositions(positions, above[0]);
+                }
+            });
+
+            it('places labels afresh when a legend toggle rescales the map', async () => {
+                const west = new Set(['Alaska', 'Hawaii', 'California', 'Oregon', 'Washington', 'Nevada', 'Idaho']);
+                const createChart = async (westVisible: boolean) => {
+                    chart = await createEnterpriseChart({
+                        data: usData.filter(({ name }) => !west.has(name)),
+                        topology: usTopology,
+                        series: [
+                            { type: 'map-shape', title: 'East', idKey: 'name', labelKey: 'name' },
+                            {
+                                type: 'map-shape',
+                                title: 'West',
+                                idKey: 'name',
+                                data: usData.filter(({ name }) => west.has(name)),
+                                visible: westVisible,
+                            },
+                        ],
+                        legend: { enabled: true },
+                    } as AgChartOptions);
+                    return zoomTo(1);
+                };
+                const shown = await createChart(true);
+                await clickLegendItem(chart, 1);
+                const toggled = await zoomTo(1);
+                expect([...toggled].some(([key, { x }]) => Math.abs(x - (shown.get(key)?.x ?? x)) > 1e-3)).toBe(true);
+                chart.destroy();
+                expectSamePositions(toggled, await createChart(false));
+            });
+
+            it('places labels the same after a label option update as a chart created with it', async () => {
+                const options = (maxHeight: number) =>
+                    ({
+                        data: usData,
+                        topology: usTopology,
+                        series: [{ type: 'map-shape', idKey: 'name', labelKey: 'name', label: { maxHeight } }],
+                        zoom: { enabled: true },
+                    }) as AgChartOptions;
+                chart = await createEnterpriseChart(options(1));
+                await waitForChartStability(chart);
+                await chart.updateDelta(options(100));
+                const updated = await zoomTo(1.5);
+                chart.destroy();
+                chart = await createEnterpriseChart(options(100));
+                const fresh = await zoomTo(1.5);
+                expect(updated.size).toBe(fresh.size);
+                expectSamePositions(updated, fresh);
+            });
+
+            it.each<['x' | 'y', string[]]>([
+                ['x', ['New Hampshire', 'Vermont', 'West Virginia']],
+                ['y', ['Maryland', 'Massachusetts', 'West Virginia']],
+            ])('places labels as zooming the %s axis alone enlarges the shapes', async (axes, gained) => {
+                const names = (positions: Positions) => [...positions.keys()].map((index) => usData[index].name);
+                const [unzoomed, zoomed] = await renderZoomed([1, 4], axes);
+                expect(names(unzoomed).filter((name) => gained.includes(name))).toEqual([]);
+                expect(names(zoomed)).toEqual(expect.arrayContaining(gained));
+            });
+
+            it('places labels the same after the zoom moves between axes within a level as a chart opened there', async () => {
+                const [, moved] = await renderZoomed([
+                    [1.9, 1],
+                    [1, 1.9],
+                ]);
+                chart.destroy();
+                const [opened] = await renderZoomed([[1, 1.9]]);
+                expect(new Set(moved.keys())).toEqual(new Set(opened.keys()));
+                expectSamePositions(moved, opened);
+            });
+
+            it('shows the labels just below a doubling that it shows at the doubling', async () => {
+                const [below] = await renderZoomed([3.9]);
+                chart.destroy();
+                const [doubled] = await renderZoomed([4]);
+                expect(new Set(below.keys())).toEqual(new Set(doubled.keys()));
+            });
+
+            it.each([
+                [1.95, 'xy'],
+                [2.1, 'xy'],
+                [3, 'xy'],
+                [3, 'x'],
+            ] as const)(
+                'places labels the same at zoom %s on %s whether it is reached zooming in, zooming out or in one jump',
+                async (zoom, axes) => {
+                    const zoomedIn = (await renderZoomed([1.2, 1.6, zoom], axes)).at(-1)!;
+                    chart.destroy();
+                    const zoomedOut = (await renderZoomed([4.5, 3.5, zoom], axes)).at(-1)!;
+                    chart.destroy();
+                    const [jumped] = await renderZoomed([zoom], axes);
+                    expectSamePositions(zoomedIn, jumped);
+                    expectSamePositions(zoomedOut, jumped);
+                }
+            );
         });
 
         describe('itemStyler font size', () => {
@@ -977,3 +1166,5 @@ describe('MapShapeSeries', () => {
         expect(getSeriesOptions<{ fillOpacity: number }>(chart).fillOpacity).toBe(1);
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES['map-shape'], AgCharts);

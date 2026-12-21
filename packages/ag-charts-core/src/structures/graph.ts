@@ -78,6 +78,7 @@ export class Graph<V, E = undefined> {
         }
     }
 
+    /** Does not remove edges from other vertices to `vertex`; remove those with `removeEdge` first. */
     removeVertex(vertex: Vertex<V>): void {
         this._vertexCount--;
         const edges = vertex.edges;
@@ -86,8 +87,6 @@ export class Graph<V, E = undefined> {
             this._vertexCount -= adjacentVertices.length;
         }
         vertex.clear();
-
-        // TODO: iterate all edges and their vertices to find and delete references to `vertex`
     }
 
     removeEdge(from: Vertex<V>, to: Vertex<V>, edge: E): void {

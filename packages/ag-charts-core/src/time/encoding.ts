@@ -2,7 +2,7 @@ import type { AgTimeIntervalUnit } from 'ag-charts-types';
 
 import { durationDay, durationHour, durationMinute, durationMonth, durationSecond, durationYear } from './duration';
 
-export interface IntervalEncoder {
+interface IntervalEncoder {
     milliseconds: number;
     hierarchy: AgTimeIntervalUnit | undefined;
     encode(this: void, date: Date, utc: boolean): number;

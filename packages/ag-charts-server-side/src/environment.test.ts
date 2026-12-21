@@ -103,4 +103,14 @@ describe('createIsolatedEnvironment', () => {
         // Dispose should not throw
         expect(() => localEnv.dispose()).not.toThrow();
     });
+
+    it('should not expose Node globals on the window', () => {
+        env = createIsolatedEnvironment();
+
+        // Without runScripts:'outside-only' this is Node's global, through which process/require/module resolve.
+        expect(env.window.globalThis).toBe(env.window);
+        expect(Reflect.get(env.window, 'process')).toBeUndefined();
+        expect(Reflect.get(env.window, 'require')).toBeUndefined();
+        expect(Reflect.get(env.window, 'module')).toBeUndefined();
+    });
 });

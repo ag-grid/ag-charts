@@ -561,16 +561,21 @@ class AgChartsInternal {
         domManager.setDeferredCSSVariables(chartOptions.deferredCssColors);
         if (optionsGraph == null) return;
 
-        optionsGraphService.updateCallback((logger, path, partialOptions, resolveOptions) => {
-            const seen = cssColors?.version;
-            const resolved = optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
-            if (cssColors != null && cssColors.version !== seen) {
-                domManager.updateCSSVariableWatchers(cssColors.watched());
-                // A styler's result is rebuilt on each render, so it only needs a render after the attach.
-                domManager.setDeferredCSSVariables(cssColors.deferredExpressions());
-            }
-            return resolved;
-        });
+        optionsGraphService.updateCallback(
+            (logger, path, partialOptions, resolveOptions) => {
+                const seen = cssColors?.version;
+                const resolved = optionsGraph.resolvePartial(logger, path, partialOptions, resolveOptions, cssColors);
+                if (cssColors != null && cssColors.version !== seen) {
+                    domManager.updateCSSVariableWatchers(cssColors.watched());
+                    // A styler's result is rebuilt on each render, so it only needs a render after the attach.
+                    domManager.setDeferredCSSVariables(cssColors.deferredExpressions());
+                }
+                return resolved;
+            },
+            (path) => optionsGraph.getOptionSource(path),
+            (path, keys) => optionsGraph.derivationSources(path, keys),
+            (resolveStates) => optionsGraph.releaseStates(resolveStates)
+        );
     }
 
     // Re-run on every update: the scope may gain enterprise modules, or a key may have been set since.
@@ -671,6 +676,7 @@ class AgChartsInternal {
         chart.requestFactoryUpdate((chartRef) => {
             debug.group('>>>> Chart.applyOptions()', () => {
                 chartRef.applyOptions(chartOptions);
+                chartRef.ctx.optionsGraphService.releaseStates();
                 // If there are a lot of update calls, `requestFactoryUpdate()` may skip callbacks,
                 // so we need to remove all queue items up to the last successfully applied item.
                 const queueIdx = chartRef.queuedUserOptions.indexOf(chartOptions.userOptions) + 1;

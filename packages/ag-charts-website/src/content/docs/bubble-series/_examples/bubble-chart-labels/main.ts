@@ -28,7 +28,6 @@ const options: AgCartesianChartOptions = {
             shape: 'square',
             fill: '#e36f6ab5',
             stroke: '#9f4e4a',
-            label: { enabled: true },
         },
         {
             type: 'bubble',
@@ -44,9 +43,6 @@ const options: AgCartesianChartOptions = {
             labelKey: 'name',
             fill: '#7b91deb5',
             stroke: '#56659b',
-            label: {
-                enabled: true,
-            },
         },
     ],
     axes: {
@@ -80,8 +76,8 @@ const chart = AgCharts.create(options);
 function updateFontSize(event: any) {
     const value = Number(event.target.value);
 
-    (options.series![0] as AgBubbleSeriesOptions).label!.fontSize = value;
-    (options.series![1] as AgBubbleSeriesOptions).label!.fontSize = value;
+    (options.series![0] as AgBubbleSeriesOptions).label = { fontSize: value };
+    (options.series![1] as AgBubbleSeriesOptions).label = { fontSize: value };
     chart.update(options);
 
     document.getElementById('fontSizeSliderValue')!.innerHTML = String(value);

@@ -93,6 +93,8 @@ export interface AgRangeAreaSeriesLabelOptions<TDatum, TParams, TContext = Conte
     /**
      * Where to render series labels relative to the area. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['outside', 'inside']`
      */
     placement?: AgRangeAreaSeriesLabelPlacement | AgRangeAreaSeriesLabelPlacement[];
     /** Spacing in pixels between the label and the edge of the marker. */

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
     AgCartesianChartOptions,
+    AgChartInstance,
     AgChartOptions,
     AgPolarChartOptions,
     AgSankeySeriesLabelOptions,
@@ -21,6 +22,7 @@ import {
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
+    describeSeriesConformance,
     expectNoAnimation,
     expectWarningsCalls,
     getSeriesAt,
@@ -35,6 +37,7 @@ import {
 } from 'ag-charts-community-test';
 import { type Text, Transformable } from 'ag-charts-core';
 
+import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
 import {
     getFlowHighlightNode,
     getFlowLinkData,
@@ -48,6 +51,7 @@ import {
     createEnterpriseChart,
     createStockThemedChart,
     mockCssVarColorSupport,
+    pixelAt,
     prepareEnterpriseTestOptions,
 } from '../../test/utils';
 import { FlowProportionDatumType } from '../flow-proportion/flowDatumIndex';
@@ -497,6 +501,110 @@ describe('SankeySeries', () => {
             // Compared by identity: `toBe` would print the whole circular node graph if this failed.
             const highlighted = deproxy(chart).ctx.highlightManager.getActiveHighlight();
             expect(highlighted === node, `highlighted ${(highlighted as { id?: string } | undefined)?.id}`).toBe(true);
+        });
+
+        describe('link glow and stroke', () => {
+            const glowOptions = (cornerRadius: number, strokeWidth: number): AgChartOptions => ({
+                data: [{ from: 'A', to: 'B', size: 10 }],
+                series: [
+                    {
+                        type: 'sankey',
+                        fromKey: 'from',
+                        toKey: 'to',
+                        sizeKey: 'size',
+                        node: { width: 40, cornerRadius, fill: 'blue' },
+                        link: { stroke: 'black', strokeWidth },
+                        highlight: {
+                            highlightedItem: { glow: { fill: 'red', fillOpacity: 1, blur: 0, spread: 2, gap: 1 } },
+                        },
+                        label: { enabled: false },
+                    },
+                ],
+            });
+
+            const galleryOptions = (strokeWidth: number): AgChartOptions => ({
+                data: [{ from: 'A', to: 'B', size: 10 }],
+                series: [
+                    {
+                        type: 'sankey',
+                        fromKey: 'from',
+                        toKey: 'to',
+                        sizeKey: 'size',
+                        node: { width: 40, strokeWidth: 3, strokeOpacity: 0.8, fillOpacity: 0.9, cornerRadius: 8 },
+                        link: { fillOpacity: 0.2, strokeWidth },
+                        label: { enabled: false },
+                    },
+                ],
+            });
+
+            const hoverLink = async (options: AgChartOptions) => {
+                chart = deproxy(await createEnterpriseChart(options));
+                const [from, to] = getFlowNodeData<SankeyNodeBox>(chart);
+                const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                    getSeriesAt(chart).contentGroup,
+                    (from.x + from.width + to.x) / 2,
+                    from.y + from.height / 2
+                );
+                await hoverAction(canvasX, canvasY)(chart);
+                await waitForChartStability(chart);
+            };
+
+            const expectNoSpikeAlongNodeTops = (cornerRadius: number) => {
+                const { contentGroup } = getSeriesAt(chart);
+                const isGlow = (x: number, y: number) => {
+                    const { canvasX, canvasY } = Transformable.toCanvasPoint(contentGroup, x, y);
+                    const [red, green, blue] = pixelAt(ctx, Math.round(canvasX), Math.round(canvasY));
+                    return red > 200 && green < 100 && blue < 100;
+                };
+
+                const [from, to] = getFlowNodeData<SankeyNodeBox>(chart);
+                for (const [edgeX, top, inward] of [
+                    [from.x + from.width, from.y, -1],
+                    [to.x, to.y, 1],
+                ]) {
+                    // The glow runs above the link up to the node, then round the tip the link leaves in the node's
+                    // corner, ending in a cap gap + spread (3px) past it, with no mitred spike along the top of the node.
+                    expect(isGlow(edgeX - inward * 6, top - 3)).toBe(true);
+                    for (let dx = cornerRadius + 4; dx <= cornerRadius + 16; dx++) {
+                        for (let dy = 1; dy <= 4; dy++) {
+                            expect(isGlow(edgeX + inward * dx, top - dy), `${dx}px into the node, ${dy}px above`).toBe(
+                                false
+                            );
+                        }
+                    }
+                }
+            };
+
+            it.each([0.5, 1, 4])(
+                'keeps the glow round the tip a %spx stroked link leaves at a rounded node',
+                async (strokeWidth) => {
+                    await hoverLink(glowOptions(8, strokeWidth));
+                    expectNoSpikeAlongNodeTops(8);
+                }
+            );
+
+            it('casts no spike from an unstroked link at a rounded node', async () => {
+                await hoverLink(glowOptions(8, 0));
+                expectNoSpikeAlongNodeTops(8);
+            });
+
+            it('casts the glow of a stroked link into square nodes', async () => {
+                await hoverLink(glowOptions(0, 4));
+                await compare();
+            });
+
+            it('casts the default glow of a link into rounded nodes styled as in the gallery', async () => {
+                await hoverLink(galleryOptions(0.5));
+                await compare();
+            });
+
+            it.each([0.5, 4])(
+                'draws a %spx stroked link at rounded nodes styled as in the gallery',
+                async (strokeWidth) => {
+                    chart = await createEnterpriseChart(galleryOptions(strokeWidth));
+                    await compare();
+                }
+            );
         });
 
         const complexCornerRadiusOptions = {
@@ -1137,6 +1245,126 @@ describe('SankeySeries', () => {
         });
     });
 
+    describe.each(['sankey', 'chord'] as const)('%s', (type) => {
+        it.each([
+            ['node', 'nodeGroup'],
+            ['link', 'linkGroup'],
+        ] as const)(
+            'a stroke from a %s item styler gives the strokeWidth its theme gives a stroke',
+            async (part, group) => {
+                chart = deproxy(
+                    await createEnterpriseChart({
+                        data: [
+                            { from: 'A', to: 'B', size: 8 },
+                            { from: 'A', to: 'C', size: 4 },
+                        ],
+                        series: [
+                            {
+                                type,
+                                fromKey: 'from',
+                                toKey: 'to',
+                                sizeKey: 'size',
+                                [part]: { itemStyler: () => ({ stroke: 'red' }) },
+                            },
+                        ],
+                    } as AgChartOptions)
+                );
+
+                const shapes = collectShapes(getSeriesGroup(chart, group));
+                expect(shapes.length).toBeGreaterThan(0);
+                for (const shape of shapes) {
+                    expect(shape.stroke).toBe('red');
+                    expect(shape.strokeWidth).toBe(2);
+                }
+            }
+        );
+
+        it.each([
+            ['node', 'nodeGroup'],
+            ['link', 'linkGroup'],
+        ] as const)(
+            'a %s item styler that sets only a stroke keeps the fill of an own gradient',
+            async (part, group) => {
+                const gradientOptions = (itemStyler?: () => object) =>
+                    ({
+                        data: [
+                            { from: 'A', to: 'B', size: 8 },
+                            { from: 'B', to: 'C', size: 4 },
+                        ],
+                        series: [
+                            {
+                                type,
+                                fromKey: 'from',
+                                toKey: 'to',
+                                sizeKey: 'size',
+                                [part]: { fill: { type: 'gradient' }, itemStyler },
+                            },
+                        ],
+                    }) as AgChartOptions;
+                const fillsOf = (target: AgChartInstance) =>
+                    collectShapes(getSeriesGroup(target, group)).map((shape) => shape.fill);
+
+                const plain = await createEnterpriseChart(gradientOptions());
+                const plainFills = fillsOf(plain);
+                plain.destroy();
+                chart = await createEnterpriseChart(gradientOptions(() => ({ stroke: 'red' })));
+
+                expect(plainFills.length).toBeGreaterThan(0);
+                expect(fillsOf(chart)).toEqual(plainFills);
+            }
+        );
+
+        const highlightOptions = (highlightFill: string) =>
+            ({
+                data: [
+                    { from: 'A', to: 'B', size: 8 },
+                    { from: 'B', to: 'C', size: 4 },
+                ],
+                series: [
+                    {
+                        type,
+                        fromKey: 'from',
+                        toKey: 'to',
+                        sizeKey: 'size',
+                        fills: ['red', 'green', 'blue'],
+                        highlight: { highlightedItem: { fill: highlightFill } },
+                    },
+                ],
+            }) as AgChartOptions;
+
+        const hoverNode = async (index: number) => {
+            const { midPoint } = getFlowNodeData<{ midPoint: { x: number; y: number } }>(chart)[index];
+            const { canvasX, canvasY } = Transformable.toCanvasPoint(
+                getSeriesAt(chart).contentGroup,
+                midPoint.x,
+                midPoint.y
+            );
+            await hoverAction(canvasX, canvasY)(chart);
+            await waitForChartStability(chart);
+        };
+
+        it('nodes in one state each keep their own palette fill, before and after a highlight', async () => {
+            chart = await createEnterpriseChart(highlightOptions('lime'));
+            const nodeFills = () => collectShapes(getSeriesGroup(chart, 'nodeGroup')).map((shape) => shape.fill);
+
+            const before = nodeFills();
+            expect(new Set(before).size).toBe(3);
+
+            await hoverNode(0);
+            expect(nodeFills()).toEqual(before);
+        });
+
+        it('a changed highlight fill shows on the next highlight', async () => {
+            chart = await createEnterpriseChart(highlightOptions('lime'));
+            await hoverNode(0);
+            expect(getFlowHighlightNode(chart)?.fill).toBe('lime');
+
+            await chart.update(highlightOptions('orange'));
+            await hoverNode(0);
+            expect(getFlowHighlightNode(chart)?.fill).toBe('orange');
+        });
+    });
+
     it('AG-17888 - link.itemStyler datum stays the plain datum on highlight', async () => {
         let highlightedItemDatum: unknown;
         let sawHighlightedItem = false;
@@ -1215,3 +1443,5 @@ describe('SankeySeries', () => {
         });
     });
 });
+
+describeSeriesConformance(ENTERPRISE_SERIES_FIXTURES.sankey, AgCharts);

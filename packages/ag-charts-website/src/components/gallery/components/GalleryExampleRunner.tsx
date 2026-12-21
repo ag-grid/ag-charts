@@ -1,7 +1,7 @@
 import { excludeHiddenFiles } from '@components/docs/utils/excludeHiddenFiles';
 import { ExampleRunner } from '@components/example-runner/components/ExampleRunner';
 import { ExternalLinks } from '@components/example-runner/components/ExternalLinks';
-import { getThemeName } from '@stores/themeStore';
+import { $theme, getThemeName } from '@stores/themeStore';
 import { useDarkmode } from '@utils/hooks/useDarkmode';
 import { useTheme } from '@utils/hooks/useTheme';
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
@@ -55,6 +55,10 @@ const GalleryExampleRunnerInner = ({
     const [packageJson, setPackageJson] = useState();
     const [theme] = useTheme();
     const [darkMode] = useDarkmode();
+    const [themeChangeCount, setThemeChangeCount] = useState(0);
+
+    // Not keyed on `theme`, which also changes when hydration restores the theme the example loaded with.
+    useEffect(() => $theme.listen(() => setThemeChangeCount((count) => count + 1)), []);
 
     const internalFramework = GALLERY_INTERNAL_FRAMEWORK;
     const exampleType = GALLERY_EXAMPLE_TYPE;
@@ -196,6 +200,7 @@ const GalleryExampleRunnerInner = ({
             exampleHeight={620}
             loadingIFrameId={loadingIFrameId}
             footerChildren={footerChildren}
+            reloadKey={themeChangeCount}
         />
     );
 };

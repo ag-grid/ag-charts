@@ -1,0 +1,62 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <div class="button-group" role="group" aria-label="Series Type">
+            <input
+                type="radio"
+                id="series-type-bar"
+                name="series-type"
+                value="bar"
+                checked
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-bar">Bar</label>
+            <input
+                type="radio"
+                id="series-type-line"
+                name="series-type"
+                value="line"
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-line">Line</label>
+            <input
+                type="radio"
+                id="series-type-area"
+                name="series-type"
+                value="area"
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-area">Area</label>
+            <input
+                type="radio"
+                id="series-type-donut"
+                name="series-type"
+                value="donut"
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-donut">Donut</label>
+            <input
+                type="radio"
+                id="series-type-treemap"
+                name="series-type"
+                value="treemap"
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-treemap">Treemap</label>
+            <input
+                type="radio"
+                id="series-type-heatmap"
+                name="series-type"
+                value="heatmap"
+                onchange="seriesTypeChange(event)"
+            />
+            <label for="series-type-heatmap">Heatmap</label>
+        </div>
+        <div class="button-group" role="group" aria-label="Theme">
+            <input type="radio" id="theme-opal" name="theme" value="ag-opal" checked onchange="themeChange(event)" />
+            <label for="theme-opal">Opal Theme</label>
+            <input type="radio" id="theme-default" name="theme" value="ag-default" onchange="themeChange(event)" />
+            <label for="theme-default">Default Theme</label>
+        </div>
+    </div>
+</div>
+<div id="myChart"></div>

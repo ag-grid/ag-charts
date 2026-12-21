@@ -7,7 +7,7 @@ import type {
 import type { AxisID } from '../../identity/idBranding';
 import type { Normalised } from './normalise';
 import type { FillStrokeMorph, NormalisedPaddingOptions } from './normalisedCommonOptions';
-import type { NormalisedChartLabelStyleOptions } from './normalisedLabelOptions';
+import type { NormalisedChartLabelCollisionOptions, NormalisedChartLabelStyleOptions } from './normalisedLabelOptions';
 
 export type NormalisedSeriesAreaBackgroundRegion = Normalised<
     AgSeriesAreaBackgroundRegion,
@@ -33,5 +33,6 @@ export type NormalisedSeriesAreaBackgroundRegionLabel = Normalised<
     NormalisedChartLabelStyleOptions & {
         fontFamily: string;
         padding: NormalisedPaddingOptions;
+        collision?: NormalisedChartLabelCollisionOptions;
     }
 >;

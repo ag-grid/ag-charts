@@ -7,7 +7,7 @@ import type { LabelFit } from '../text/textWrapper';
 import type { Writeable } from '../types/global';
 import type { Point } from '../types/scene';
 import { type FitRegionMask, InsetMaskFitRegion } from './fitRegion';
-import type { ItemLabelClearance } from './itemPadding';
+import { type ItemLabelClearance, itemContentInset } from './itemPadding';
 
 /** Largest axis-aligned rectangle that fits inside a marker shape, as fractions of the marker diameter. */
 export interface MarkerLabelRect {
@@ -99,8 +99,12 @@ export interface InsideMarkerFit {
     readonly threshold: number;
     /** Each line takes the width its row of the shape offers, rather than the inscribed rect's. */
     readonly masked: boolean;
-    /** How far the label's glyphs are held off the marker's edge: `itemPadding` and the drawn box. */
-    readonly clearance: ItemLabelClearance;
+    /** The series' `itemPadding`, which the label's glyphs keep from the marker's edge. */
+    readonly padding: number;
+    /** Width of the stroke the series centres on its markers' outline, which the padding merges with. */
+    readonly strokeWidth: number;
+    /** How far the label's drawn box reaches past its glyphs. */
+    readonly box: ItemLabelClearance;
 }
 
 /** Reusable output of {@link insideMarkerPolicy}, refilled per datum instead of allocated. */
@@ -109,18 +113,19 @@ export interface InsideMarkerPolicyScratch {
     readonly region: InsetMaskFitRegion;
 }
 
-/** The fit policy for an `inside` label of a marker with the shape `analysis` drawn at diameter `size`. */
+/** The fit policy for an `inside` label of a marker with the shape `analysis` drawn at diameter `size` and `strokeWidth`. */
 export function insideMarkerPolicy(
     fit: InsideMarkerFit,
     analysis: MarkerShapeAnalysis,
     size: number,
+    strokeWidth = fit.strokeWidth,
     scratch?: InsideMarkerPolicyScratch
 ): LabelFit {
-    const { base, clearance } = fit;
+    const { base, box } = fit;
     // Only a negative threshold reaches the marker, as spill: a positive one never shrinks the label's own room.
-    const spill = Math.min(fit.threshold, 0);
-    const insetX = clearance.x + spill;
-    const insetY = clearance.y + spill;
+    const inset = itemContentInset(fit.padding, strokeWidth / 2) + Math.min(fit.threshold, 0);
+    const insetX = inset + box.x;
+    const insetY = inset + box.y;
     const { rect } = analysis;
     const mask = fit.masked ? analysis.rows : undefined;
     const policy: Writeable<LabelFit> = scratch?.policy ?? { ...base };

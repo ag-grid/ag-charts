@@ -2,13 +2,31 @@
     {
         "version": "15.0.0",
         "date": "December 9th, 2026",
-        "landingPageHighlight": "New accessibility theme, annotations, and more...",
+        "landingPageHighlight": "Accessibility improvements, annotation improvements, a last price line, and more...",
         "highlights": [
             {
-                "text": "Accessibility Theme"
+                "text": "Accessibility Conformance Report (VPAT)",
+                "path": "./accessibility/"
             },
             {
-                "text": "Annotations"
+                "text": "New Theme - Opal",
+                "path": "./opal-theme/"
+            },
+            {
+                "text": "Text Fitting Enhancements",
+                "path": "./text-fitting/"
+            },
+            {
+                "text": "Annotation Axis Shading",
+                "path": "./annotations/"
+            },
+            {
+                "text": "Last Price Line",
+                "path": "./financial-charts-configuration/#last-price-line"
+            },
+            {
+                "text": "Shadows and Glows",
+                "path": "./fills/#shadows-and-glows"
             }
         ],
         "notesPath": "./upgrade-to-ag-charts-15"
@@ -308,7 +326,7 @@
             },
             {
                 "text": "Axis Label Truncation",
-                "path": "./axes-labels/#truncation"
+                "path": "./text-fitting/#truncation"
             },
             {
                 "text": "Floating Legend Position",
@@ -390,7 +408,7 @@
             },
             {
                 "text": "Image Fills",
-                "path": "./fills/#images"
+                "path": "./fills-strokes/#images"
             },
             {
                 "text": "Support for Google Fonts",
@@ -429,7 +447,7 @@
             },
             {
                 "text": "Gradient and Pattern Fills",
-                "path": "./fills"
+                "path": "./fills-strokes/"
             },
             {
                 "text": "Options Validation and Suggestions"

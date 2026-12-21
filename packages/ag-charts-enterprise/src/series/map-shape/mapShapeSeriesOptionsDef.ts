@@ -14,12 +14,12 @@ import {
     fillOptionsDef,
     geoJson,
     glowOptionsDefs,
+    itemPaddingOptionsDef,
     itemStylerCastDefs,
     labelAutoFontSizeOptionsDefs,
     labelFitOptionsDefs,
     lineDashOptionsDef,
     multiSeriesGlowHighlightOptionsDef,
-    number,
     required,
     seriesLabelOptionsDefs,
     shadowOptionsDefs,
@@ -33,7 +33,7 @@ import {
 
 export const mapShapeSeriesThemeableOptionsDef: OptionsDefs<AgMapShapeSeriesThemeableOptions> = {
     colorScale: colorScaleOptionsDef,
-    padding: number,
+    ...itemPaddingOptionsDef,
     itemStyler: callbackDefs<AgMapShapeSeriesStyle & AgItemShadowStyle>({
         ...itemStylerCastDefs,
         ...fillOptionsDef,

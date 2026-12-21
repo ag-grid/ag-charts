@@ -48,6 +48,8 @@ export interface AgFunnelSeriesLabelOptions<TDatum, TParams, TContext = ContextD
     /**
      * Where to render series labels relative to the bars. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['inside-center', 'outside-after']`
      */
     placement?: AgFunnelSeriesLabelPlacement | AgFunnelSeriesLabelPlacement[];
     /** Distance between the bar edges and the text. */

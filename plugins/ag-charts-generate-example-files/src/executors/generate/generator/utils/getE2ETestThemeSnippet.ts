@@ -14,19 +14,21 @@ if (window && window.location.hash.includes('e2e=true')) {
             axisLineColor: '#b4b6b6',
             borderColor: 'rgba(24, 29, 31, 0.15)',
             fontFamily: 'Verdana, sans-serif',
-            focusShadow: '0 0 0 3px var(--ag-charts-accent-color)',
+            focusShadow: '0 0 0 3px color-mix(in srgb, var(--ag-charts-accent-color) 50%, transparent)',
             gridLineColor: '#e8e8e9',
         }
+        const isFinancialPreset = preset === 'price-volume' || preset === 'volume-profile';
+        const getFinancialTheme = (baseTheme) => (baseTheme?.startsWith('ag-opal-financial') ? baseTheme : 'ag-financial');
         if (isAgThemeOrUndefined(theme)) {
             nextOptions.theme = {
-                baseTheme: preset === 'price-volume' || preset === 'volume-profile' ? 'ag-financial' : theme,
+                baseTheme: isFinancialPreset ? getFinancialTheme(theme) : theme,
                 params: overrides,
             };
         } else if (typeof theme === 'object' && isAgThemeOrUndefined(theme.baseTheme)) {
             nextOptions.theme = {
                 ...options.theme,
                 params: { ...(options.theme.params || {}), ...overrides },
-                baseTheme: preset === 'price-volume' || preset === 'volume-profile' ? 'ag-financial' : theme,
+                baseTheme: isFinancialPreset ? getFinancialTheme(theme.baseTheme) : theme,
             };
         }
 

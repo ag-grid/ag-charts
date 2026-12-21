@@ -33,7 +33,7 @@ export interface AreaSeriesDataAggregationFilter {
     stale?: boolean;
 }
 
-export interface PartialAreaAggregationResult {
+interface PartialAreaAggregationResult {
     /** Levels computed immediately (includes the target level) */
     immediate: AreaSeriesDataAggregationFilter[];
     /** Function to compute remaining coarser levels, or undefined if all levels computed */
@@ -237,7 +237,9 @@ export function computeAreaAggregation(
         let metaIndicesCount = 0;
         let currentGroup = -1;
 
-        for (const datumIndex of previousIndices) {
+        // OPTIMIZATION: indexed loops, as `for...of` over a TypedArray allocates an iterator result per element until optimised.
+        for (let i = 0; i < previousIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
+            const datumIndex = previousIndices[i];
             const group = aggregationIndexType(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf);
             if (group === -1) continue;
 
@@ -264,7 +266,8 @@ export function computeAreaAggregation(
         let metaIndicesIdx = 0;
         currentGroup = -1;
 
-        for (const datumIndex of previousIndices) {
+        for (let i = 0; i < previousIndices.length; i++ /* NOSONAR: S4138, see the OPTIMIZATION comment */) {
+            const datumIndex = previousIndices[i];
             const group = aggregationIndexType(xValues, d0, d1, indexData, maxRange, datumIndex, xNeedsValueOf);
             if (group === -1) continue;
 
@@ -299,7 +302,7 @@ export function computeAreaAggregation(
  * @param options - Configuration options including targetRange
  * @returns Partial result with the immediate level and a function to compute all levels
  */
-export function computeAreaAggregationPartial(
+function computeAreaAggregationPartial(
     domain: [number, number],
     xValues: any[],
     yValues: any[],

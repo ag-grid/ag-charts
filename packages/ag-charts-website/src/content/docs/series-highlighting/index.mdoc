@@ -8,7 +8,7 @@ Highlighting the hovered data item or series allows for easier differentiation, 
 
 In the above example:
 
-- Hovering a bar segment will highlight it. The other segments in that series are partially dimmed.
+- Hovering a bar segment will highlight it [with a glow](./fills/#glows).
 - Hovering a bar segment in one series will dim the other series.
 - Hovering a legend item will dim the other series.
 
@@ -41,13 +41,19 @@ By default, the highlighted series is brought to the front to make it stand out,
 
 {% chartExampleRunner title="Bring to Front" name="bring-to-front" type="generated" /%}
 
-The `bringToFront` property is enabled by default, and can be disabled in the `highlight` options if the default rendering order should be preserved.
+The `bringToFront` property is enabled by default, and can be disabled in the `highlight` options of a series if the default rendering order should be preserved.
 
 ```js format="snippet"
 {
-    highlight: {
-        bringToFront: false,
-    },
+    series: [
+        {
+            type: 'area',
+            // ... other options
+            highlight: {
+                bringToFront: false,
+            },
+        },
+    ],
 }
 ```
 
@@ -70,6 +76,8 @@ The highlight styles of each series can be customised with the `highlight` optio
             fill: 'yellow',
             stroke: 'gold',
             strokeWidth: 2,
+            size: 14,
+            glow: { fill: 'orange' },
         },
         // Attributes that apply to the unhighlighted items within the highlighted series.
         unhighlightedItem: {
@@ -92,10 +100,12 @@ The highlight styles of each series can be customised with the `highlight` optio
 
 In this example:
 
-- The hovered marker is highlighted using the `highlightedItem` configuration. This changes the `fill` to `yellow`, the `stroke` to `gold`, and the `strokeWidth` to `2`.
+- The hovered marker is highlighted using the `highlightedItem` configuration. This changes the `fill` to `yellow`, the `stroke` to `gold`, the `strokeWidth` to `2` and the marker `size` to `14`, and adds an orange [glow](./fills/#glows).
 - The non-hovered markers within the hovered series are styled using the `unhighlightedItem` configuration. This changes the `fill` to `maroon`, and removes the stroke by setting the `strokeWidth` to `0`.
 - The hovered series is highlighted using the `highlightedSeries` configuration. This changes the `fill` and `stroke` to shades of red, with a `strokeWidth` of `2`.
 - The non-highlighted series are dimmed with an applied opacity of `0.2` using the `unhighlightedSeries` configuration.
+
+Highlight styles take the same fill and stroke options as the series. See [Fills & Strokes](./fills-strokes/) for the fill types and stroke options.
 
 In the above example we provided the same `highlight` for all of the series, but the style can be unique to each series.
 
@@ -136,6 +146,8 @@ The `highlightState` parameter can have the following values:
 
 - `'highlighted-item'`: The specific item is highlighted
 - `'unhighlighted-item'`: Another item is highlighted, but not this one
+- `'highlighted-branch'`: Hierarchy series only. The item is in the highlighted branch
+- `'unhighlighted-branch'`: Hierarchy series only. The item is not in the highlighted branch
 - `'highlighted-series'`: The series containing this item is highlighted
 - `'unhighlighted-series'`: Another series is highlighted, but not this one
 - `'none'`: No highlighting is currently active

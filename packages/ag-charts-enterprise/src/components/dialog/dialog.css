@@ -1,4 +1,6 @@
 .ag-charts-dialog {
+    --dialog-control-height: 26px;
+
     display: flex;
     flex-direction: column;
     font-size: var(--ag-charts-chrome-font-size-large);
@@ -75,7 +77,7 @@
 
 .ag-charts-dialog__close-button:focus-visible {
     outline: var(--ag-charts-focus-border);
-    box-shadow: var(--ag-charts-focus-border-shadow);
+    box-shadow: var(--ag-charts-focus-shadow);
     z-index: calc(var(--ag-charts-layer-ui-overlay) + 1);
 }
 
@@ -174,6 +176,8 @@
     border-width: var(--ag-charts-input-border-width);
     flex: 1 1 auto;
     font-size: inherit;
+    /* The native date input is taller than a number input; a shared height makes them match. */
+    height: var(--dialog-control-height);
     min-width: 0;
     padding: 3px 4px 4px;
 }
@@ -190,10 +194,12 @@
     margin-inline-end: -1px;
 }
 
-.ag-charts-dialog__button.ag-charts-dialog__button--active {
-    background: var(--ag-charts-button-focus-background-color);
-    border-color: var(--ag-charts-input-focus-border-color);
-    color: var(--ag-charts-input-focus-text-color);
+.ag-charts-dialog__button.ag-charts-dialog__button--active,
+.ag-charts-dialog__button.ag-charts-dialog__button--active:hover {
+    background: var(--ag-charts-button-active-background-color);
+    border-color: var(--ag-charts-button-active-border-color);
+    border-width: var(--ag-charts-button-active-border-width);
+    color: var(--ag-charts-button-active-text-color);
     z-index: var(--input-layer-active);
 }
 
@@ -217,7 +223,7 @@
     border-style: solid;
     border-width: var(--ag-charts-input-border-width);
     color: transparent;
-    height: 26px;
+    height: var(--dialog-control-height);
     width: 52px;
 }
 

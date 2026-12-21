@@ -102,6 +102,8 @@ export interface AgWaterfallSeriesLabelOptions<TDatum, TParams, TContext = Conte
     /**
      * Where to render series labels relative to the bars. Either a single placement or an ordered
      * fallback list tried in turn until one fits.
+     *
+     * Default: `['inside-center', 'outside-end']`
      */
     placement?: AgWaterfallSeriesLabelPlacement | AgWaterfallSeriesLabelPlacement[];
     /** Spacing in pixels between the label and the edge of the bar. */

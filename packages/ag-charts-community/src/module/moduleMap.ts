@@ -46,7 +46,6 @@ export class ModuleMap<T extends ModuleInstance = ModuleInstance> {
 
     destroy() {
         for (const moduleInstance of this.moduleMap.values()) {
-            // TODO: make sure we don't have "fake" plugins/modules with no module instance
             moduleInstance?.destroy?.();
         }
         this.moduleMap.clear();

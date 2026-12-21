@@ -176,7 +176,7 @@ describe('AnnotationSettingsDialog coordinates', () => {
         expect(onChangeCoordinates).toHaveBeenCalledTimes(1);
     });
 
-    it('lays out the x and y of a point on one row with labels above, a single value, offset or height with its label alongside, and bounds the offset', () => {
+    it('lays out the x and y of a point on one row with labels above, a position as its percentage and pixels under its label, a single value, offset or height with its label alongside, and bounds the offset', () => {
         const yScale = new LinearScale();
         yScale.domain = [0, 50];
         const context = createAxesContext(new CategoryScale(), yScale);
@@ -213,6 +213,25 @@ describe('AnnotationSettingsDialog coordinates', () => {
 
         show(context, { ...horizontalLineDatum.create(), value: 10 });
         expect(layout()).toEqual([[{ label: 'Value', inline: true }]]);
+        dialog.hide();
+
+        show(context, { ...defaultDatum(), start: { x: 'Pears', y: { ratio: 0.25, offset: 10 } } });
+        const position = document
+            .querySelector('.ag-charts-dialog__input-row')
+            ?.querySelector('.ag-charts-dialog__position-coordinate');
+        expect(position?.querySelector('label')?.textContent).toBe('Start: Y');
+        expect(layout().slice(0, 3)).toEqual([
+            [
+                { label: 'Start: X', inline: false },
+                { label: '%', inline: true },
+                { label: 'px', inline: true },
+            ],
+            [
+                { label: '%', inline: true },
+                { label: 'px', inline: true },
+            ],
+            [{ label: 'Start: X offset %', inline: true }],
+        ]);
         dialog.hide();
 
         show(context, { ...parallelChannelDatum.create(), height: 10 });

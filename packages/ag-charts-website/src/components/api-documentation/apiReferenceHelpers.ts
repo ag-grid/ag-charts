@@ -378,7 +378,8 @@ function prioritiseMembers(members: MemberNode[], prioritise?: string[]) {
     if (!prioritise) {
         return members;
     }
-    return members.sort((a, b) => {
+    // Sort a copy: `members` can be the shared interfaces reference's own array.
+    return [...members].sort((a, b) => {
         if (prioritise.includes(a.name)) {
             return -1;
         }

@@ -3,7 +3,7 @@ import { IconWidget, MenuItemRadioWidget, MenuItemWidget, MenuWidget, TextSpanWi
 
 import { AnchoredPopover, type AnchoredPopoverOptions } from '../popover/anchoredPopover';
 
-export interface MenuOptions<Value = any> extends AnchoredPopoverOptions {
+interface MenuOptions<Value = any> extends AnchoredPopoverOptions {
     items: Array<MenuItem<Value>>;
     value?: Value;
     onPress?: (item: MenuItem<Value>, event: ClickWidgetEvent) => void;
@@ -58,7 +58,7 @@ export class Menu extends AnchoredPopover {
         }
 
         if (item.icon != null) {
-            row.addChild(IconWidget.fromName(item.icon, 'ag-charts-menu__icon'));
+            row.addChild(IconWidget.fromIcon(item.icon, 'ag-charts-menu__icon'));
         }
 
         const strokeWidthVisible = item.strokeWidth != null;

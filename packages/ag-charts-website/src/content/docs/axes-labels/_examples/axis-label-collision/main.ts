@@ -58,7 +58,7 @@ function rotationChange(e: Event) {
     const value = (e.target as HTMLInputElement).value;
 
     switch (value) {
-        case 'auto':
+        case 'fallback':
             categoryAxis.label!.rotation = [0, 335];
             numberAxis.label!.rotation = [0, 335];
             break;
@@ -92,15 +92,14 @@ function truncationChange(e: Event) {
     chart.update(options);
 }
 
-function avoidanceChange(e: Event) {
+function alwaysShowChange(e: Event) {
     const categoryAxis = options.axes!.x! as AgCategoryAxisOptions;
     const numberAxis = options.axes!.y! as AgNumberAxisOptions;
 
-    const value = (e.target as HTMLInputElement).value;
-    const enabled = value === 'enabled';
+    const alwaysShow = (e.target as HTMLInputElement).value === 'true';
 
-    categoryAxis.label!.collision = { alwaysShow: !enabled };
-    numberAxis.label!.collision = { alwaysShow: !enabled };
+    categoryAxis.label!.collision = { alwaysShow };
+    numberAxis.label!.collision = { alwaysShow };
     chart.update(options);
 }
 

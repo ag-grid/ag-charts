@@ -27,16 +27,17 @@ import type {
     QuickDatePriceRangeDatum,
 } from './measurer/measurerDatum';
 import type { MeasurerScene } from './measurer/measurerScene';
-import type { NoteDatum } from './note/noteDatum';
+import type { AnchoredNoteDatum, NoteDatum } from './note/noteDatum';
 import type { NoteScene } from './note/noteScene';
 import type { ParallelChannelDatum } from './parallel-channel/parallelChannelDatum';
 import type { ParallelChannelScene } from './parallel-channel/parallelChannelScene';
 import type { AnnotationScene as AnnotationSceneNode } from './scenes/annotationScene';
-import type { TextDatum } from './text/textDatum';
+import type { AnchoredTextDatum, TextDatum } from './text/textDatum';
 import type { TextScene } from './text/textScene';
 
 export type ShapeDatumType = ArrowUpDatum | ArrowDownDatum;
-export type TextualDatumType = CalloutDatum | CommentDatum | NoteDatum | TextDatum;
+export type TextualDatumType =
+    CalloutDatum | CommentDatum | NoteDatum | TextDatum | AnchoredTextDatum | AnchoredNoteDatum;
 export type LineDatumType = LineDatum | HorizontalLineDatum | VerticalLineDatum | ArrowDatum;
 export type FibonacciDatumType = FibonacciRetracementDatum | FibonacciRetracementTrendBasedDatum;
 export type ChannelDatumType = ParallelChannelDatum | DisjointChannelDatum;
@@ -113,7 +114,13 @@ export interface AnnotationsStateMachineContext {
     updateTextInputBBox: (bbox?: BBox) => void;
 
     showAnnotationOptions: (index: number) => void;
-    showAnnotationSettings: (index: number, sourceEvent?: Event, initialTab?: 'line' | 'text') => void;
+    showAnnotationSettings: (
+        index: number,
+        sourceEvent?: Event,
+        initialTab?: 'line' | 'text',
+        /** An annotation still being created with no text yet, so never recorded in the history. */
+        draft?: boolean
+    ) => void;
 
     recordAction: (label: string) => void;
 
@@ -150,5 +157,7 @@ export type AnnotationsCreateStateMachineContext = AnnotationsStateMachineContex
     delete: () => void;
     deselect: () => void;
     showAnnotationOptions: () => void;
+    /** Opens the settings dialog on the annotation being created and keeps it selected as its editing ends. */
+    showSettingsAfterEdit: (sourceEvent: Event, draft: boolean) => void;
     showTextInput: () => void;
 };

@@ -446,7 +446,7 @@ function survivingCharacters(text: string) {
     // OPTIMIZATION: counted in place rather than by stripping copies, as the region fit scores every candidate.
     let kept = 0;
     for (let i = 0; i < text.length; i += 1) {
-        if (!isDroppedCharCode(text.charCodeAt(i))) kept += 1;
+        if (!isDroppedCharCode(text.codePointAt(i)!)) kept += 1;
     }
     return kept;
 }
@@ -1151,6 +1151,59 @@ export function fitLabelTextAutoSize(
     return { text: fitted, fontSize };
 }
 
+/**
+ * {@link fitLabelTextAutoSize} for a caller that refits the same plain-text labels over its lifetime, as an axis
+ * does for each tick candidate and rotation on every layout. Region fits and rich text are not cached.
+ */
+export class LabelFitCache {
+    // Kept per measurer, so a font load that replaces the measurers drops the fits made with the old ones.
+    private readonly fitsByMeasurer = new WeakMap<object, Map<string, AutoSizedLabelText>>();
+
+    fit(text: NormalisedTextOrSegments, fit: LabelFit | undefined, font: FontOptions): AutoSizedLabelText {
+        if (typeof text !== 'string' || fit == null || fit.region != null) return fitLabelTextAutoSize(text, fit, font);
+        const measurer = cachedTextMeasurer(font);
+        let fits = this.fitsByMeasurer.get(measurer);
+        if (fits == null) {
+            fits = new Map();
+            this.fitsByMeasurer.set(measurer, fits);
+        }
+        const key = labelFitKey(text, fit, font.lineHeight);
+        let fitted = fits.get(key);
+        if (fitted == null) {
+            if (fits.size >= MAX_CACHED_FITS) fits.clear();
+            fitted = fitLabelTextAutoSize(text, fit, font);
+            fits.set(key, fitted);
+        }
+        return fitted;
+    }
+}
+
+const MAX_CACHED_FITS = 5_000;
+
+// Every `LabelFit` and `TurnedBounds` field must be in the key below or excluded here, or `labelFitKey` fails
+// to compile. `region` fits are not cached, and `regionAlign` is read only with a region.
+type UnkeyedFitField = Exclude<keyof LabelFit, KeyedFitField | 'region' | 'regionAlign'>;
+type UnkeyedTurnedField = Exclude<keyof TurnedBounds, 'rotation' | 'width' | 'height'>;
+type KeyedFitField =
+    | 'maxWidth'
+    | 'maxHeight'
+    | 'wrapping'
+    | 'overflowStrategy'
+    | 'minimumFontSize'
+    | 'boxed'
+    | 'clipLineBreaks'
+    | 'hideOverflowingEllipsis'
+    | 'rotated';
+
+function labelFitKey(
+    text: string,
+    fit: [UnkeyedFitField, UnkeyedTurnedField] extends [never, never] ? LabelFit : never,
+    lineHeight: number | undefined
+) {
+    const { rotated } = fit;
+    return `${lineHeight}|${fit.maxWidth}|${fit.maxHeight}|${fit.wrapping}|${fit.overflowStrategy}|${fit.minimumFontSize}|${fit.boxed}|${fit.clipLineBreaks}|${fit.hideOverflowingEllipsis}|${rotated?.rotation}|${rotated?.width}|${rotated?.height}|${text}`;
+}
+
 /** A region-fitted label that may also have shrunk: {@link FittedRegionText} with {@link AutoSizedLabelText.fontSize}. */
 export interface AutoSizedRegionText extends FittedRegionText {
     readonly fontSize?: number;
@@ -1214,22 +1267,24 @@ function fittingGraphemeCount(
     graphemes: readonly string[],
     measurer: ITextMeasurer,
     maxWidth: number,
-    draw?: (prefix: string) => string
+    draw?: (prefix: string) => string,
+    // OPTIMIZATION: the row is fitted from `start` without slicing the remainder, so the walk stays O(row).
+    start = 0
 ): number {
     // OPTIMIZATION: cached grapheme widths land the guess within a step or two of the measured answer.
     let count = 0;
     let estimate = draw ? measurer.textWidth(draw('')) : 0;
-    for (const grapheme of graphemes) {
-        estimate += measurer.textWidth(grapheme);
+    for (let i = start; i < graphemes.length; i++) {
+        estimate += measurer.textWidth(graphemes[i]);
         if (estimate > maxWidth) break;
         count += 1;
     }
     const fits = (n: number) => {
         if (n === 0) return true;
-        const prefix = graphemes.slice(0, n).join('');
+        const prefix = graphemes.slice(start, start + n).join('');
         return measurer.textWidth(draw ? draw(prefix) : prefix) <= maxWidth;
     };
-    return largestFitting(count, graphemes.length, fits);
+    return largestFitting(count, graphemes.length - start, fits);
 }
 
 /**
@@ -1345,18 +1400,42 @@ function textWrap(text: string, options: WrapOptions, widthOffset = 0, blockTop 
 
         // Only the whole line is measured: what remains after a break is fitted by prefix, never measured whole.
         const fitsWhole = measurer.textWidth(line) <= maxWidth() - (result.length === 0 ? widthOffset : 0);
+        // OPTIMIZATION: segment this source line once and walk a cursor, not re-segment the remainder per row.
+        // `line` stays a suffix of `segBase`, so the consumed count is a subtraction; a mid-grapheme cut rebases.
+        let segs: string[] | undefined;
+        let segBase = line;
+        let segStart = 0;
+        let segStartCode = 0;
         while (line !== '' && !fitsWhole) {
             const offset = result.length === 0 ? widthOffset : 0;
-            const graphemes = graphemeSegments(line);
-            const fitted = fittingGraphemeCount(graphemes, measurer, maxWidth() - offset);
-            if (fitted === graphemes.length) break;
+            const consumed = segBase.length - line.length;
+            while (segs != null && segStartCode < consumed && segStart < segs.length)
+                segStartCode += segs[segStart++].length;
+            if (segs != null && segStartCode > consumed) {
+                // A code-unit trim landed mid-cluster (a combining mark orphaned when its base space was trimmed):
+                // re-slice just the split cell so a run of such cuts can't re-segment the whole remainder per row.
+                const head = line.slice(0, segStartCode - consumed);
+                if (graphemeSegments(head).length === 1) {
+                    segs[--segStart] = head;
+                    segStartCode = consumed;
+                }
+            }
+            if (segs == null || segStartCode !== consumed) {
+                segs = graphemeSegments(line);
+                segBase = line;
+                segStart = 0;
+                segStartCode = 0;
+            }
+            const graphemes = segs;
+            const fitted = fittingGraphemeCount(graphemes, measurer, maxWidth() - offset, undefined, segStart);
+            if (segStart + fitted === graphemes.length) break;
 
             // The first grapheme that does not fit, and the last space at or before it.
             let charOffset = 0;
             let lastSpaceIndex = 0;
             for (let g = 0; g <= fitted; g++) {
-                if (isBreakSpace(graphemes[g])) lastSpaceIndex = charOffset;
-                if (g < fitted) charOffset += graphemes[g].length;
+                if (isBreakSpace(graphemes[segStart + g])) lastSpaceIndex = charOffset;
+                if (g < fitted) charOffset += graphemes[segStart + g].length;
             }
 
             if (fitted === 0) {
@@ -2035,7 +2114,7 @@ function lineGraphemeCount(segments: MeasuredSegment[], from: number, to: number
         const length = lineLength(segment);
         const stop = Math.min(hi - offset, length);
         for (let j = Math.max(lo - offset, 0); j < stop; j++) {
-            const code = segment.text.charCodeAt(j);
+            const code = segment.text.codePointAt(j)!;
             // Below the combining marks every code unit but a CR, which joins a following LF, is its own grapheme.
             if (code >= 0x0300 || code === 0x0d) return graphemeSegments(lineSlice(segments, from, to, lo, hi)).length;
             count++;

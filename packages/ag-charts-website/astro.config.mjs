@@ -12,6 +12,7 @@ import mkcert from 'vite-plugin-mkcert';
 import svgr from 'vite-plugin-svgr';
 
 import agCacheSitemap from '../../external/ag-website-shared/plugins/agCacheSitemap';
+import agCodeHighlightChecker from '../../external/ag-website-shared/plugins/agCodeHighlightChecker';
 import agLinkChecker from '../../external/ag-website-shared/plugins/agLinkChecker';
 import agMkcertPreview from '../../external/ag-website-shared/plugins/agMkcertPreview';
 import agSitemapFilterNoindex from '../../external/ag-website-shared/plugins/agSitemapFilterNoindex';
@@ -57,6 +58,10 @@ const {
      */
     PUBLISH_NPM_PACKAGES = 'false',
     CHECK_LINKS = 'false',
+    /**
+     * Check no code block highlights as invalid (shown in red), such as a snippet with the wrong language label
+     */
+    CHECK_CODE_HIGHLIGHT = 'false',
     DISABLE_MARKDOWN_DOCS = 'false',
     /**
      * Disable embedding each example's source in the docs page HTML for crawlers
@@ -93,6 +98,7 @@ console.log(
             PUBLISH_NPM_PACKAGES,
             CHECK_REDIRECTS,
             CHECK_LINKS,
+            CHECK_CODE_HIGHLIGHT,
             DISABLE_MARKDOWN_DOCS,
             DISABLE_EXAMPLE_SOURCE_EMBED,
             PUBLIC_ENABLE_HOT_RELOAD,
@@ -120,6 +126,14 @@ export default defineConfig({
     site: PUBLIC_SITE_URL,
     base: PUBLIC_BASE_URL,
     outDir: OUTPUT_DIR,
+    build: {
+        /**
+         * Pages rendered in parallel during the static build (Astro default: 1).
+         *
+         * Lets page renders overlap their async work (content collection and file reads).
+         */
+        concurrency: 4,
+    },
     // Astro 7's 'jsx' default drops the space in `text\n<tag>`, which many pages rely on.
     compressHTML: true,
     devToolbar: {
@@ -288,6 +302,7 @@ export default defineConfig({
         agGallerySeoChecker({
             skip: getIsBenchmarkOnlyBuild(),
         }),
+        agCodeHighlightChecker({ include: CHECK_CODE_HIGHLIGHT === 'true' }),
         agMkcertPreview({ enabled: httpsEnabled }),
     ],
     redirects: getAstroRedirectRules(),

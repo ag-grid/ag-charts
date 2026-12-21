@@ -8,6 +8,8 @@ import { AgCharts } from '../../../api/agCharts';
 import type { Chart } from '../../chart';
 import type { AgChartProxy } from '../../chartProxy';
 import { toggleSeriesLegendItem, withUndocumentedOptions } from '../../test/communitySeriesAccessors';
+import { COMMUNITY_SERIES_FIXTURES } from '../../test/conformance/communitySeriesFixtures';
+import { describeSeriesConformance } from '../../test/conformance/describeSeriesConformance';
 import * as examples from '../../test/examples';
 import { type MockPieCalloutLineItemStyler, newFreezableMock } from '../../test/freezableMock';
 import { getLegendItemNodes } from '../../test/seriesAccessors';
@@ -545,26 +547,6 @@ describe('PieSeries', () => {
         // Endpoint sanity guards: the animated route must settle at exactly the pixels a snapped
         // (skipAnimations) render of the same options produces, in both directions.
         // Bespoke: the prepared options are reused for the static render.
-        it('sanity: update-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: doubleIos(DATA_MARKET_SHARE),
-            });
-        });
-
-        it('sanity: remove-data endpoints match static renders', async () => {
-            const before = preparedPieOptions();
-            const proxy = AgCharts.create(before);
-            chart = deproxy(proxy);
-            await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), proxy, before, {
-                ...before,
-                data: dropLastTwo(DATA_MARKET_SHARE),
-            });
-        });
-
         it('sanity: add-data endpoints match static renders', async () => {
             const before = preparedPieOptions(dropLastTwo(DATA_MARKET_SHARE));
             const proxy = AgCharts.create(before);
@@ -1946,3 +1928,5 @@ describe('PieSeries', () => {
         vi.restoreAllMocks();
     });
 });
+
+describeSeriesConformance(COMMUNITY_SERIES_FIXTURES.pie, AgCharts);

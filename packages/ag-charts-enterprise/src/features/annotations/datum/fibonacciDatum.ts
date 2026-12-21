@@ -6,6 +6,7 @@ export interface FibonacciDatum extends LineTypeDatum {
     label: LabelTextDatum;
     reverse: boolean;
     showFill: boolean;
+    fillOpacity: number;
     isMultiColor: boolean;
     strokes: string[];
     rangeStroke?: string;
@@ -18,6 +19,7 @@ export function createFibonacciDatum(): Omit<FibonacciDatum, 'type'> {
         label: createLabelTextDatum(),
         reverse: false,
         showFill: true,
+        fillOpacity: 0.15,
         isMultiColor: true,
         strokes: [],
         bands: 10,
