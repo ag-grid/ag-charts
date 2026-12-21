@@ -278,6 +278,7 @@ describe('LineSeries', () => {
             changed: BASE.map(({ x }, i) => ({ x, y: [4, 2, 5, 1, 6, 3][i] })),
             inserted: [...BASE, { x: 25, y: 6 }, { x: 175, y: 1 }].sort((a, b) => a.x - b.x),
             removed: BASE.filter(({ x }) => x !== 50 && x !== 150),
+            truncated: BASE.slice(0, 1),
         };
         const X_AXES = {
             number: { axis: { type: 'number' }, toX: (x: number) => x },
@@ -306,6 +307,7 @@ describe('LineSeries', () => {
             ...(['number', 'log', 'time'] as const).flatMap((axisType) =>
                 (['inserted', 'removed'] as const).map((update) => mirrorCase('line', axisType, update))
             ),
+            mirrorCase('line', 'number', 'truncated'),
             mirrorCase('line', 'number', 'inserted', 'step'),
             mirrorCase('line', 'number', 'inserted', 'smooth'),
             mirrorCase('area', 'number', 'unchanged'),

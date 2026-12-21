@@ -238,7 +238,7 @@ function spanAxisContext(newData: SpanContext, oldData: SpanContext): AxisContex
     const newDataAxisIndices = getAxisIndices(newData, axisValues);
 
     // Pairing walks the axis values in span order, so spans drawn right-to-left need them reversed.
-    if (spansRunRightToLeft(newDataAxisIndices)) {
+    if (spansRunRightToLeft(newDataAxisIndices) ?? spansRunRightToLeft(oldDataAxisIndices)) {
         axisValues.reverse();
         const lastIndex = axisValues.length - 1;
         for (const indices of [oldDataAxisIndices, newDataAxisIndices]) {
@@ -252,11 +252,10 @@ function spanAxisContext(newData: SpanContext, oldData: SpanContext): AxisContex
     return { axisValues, oldDataAxisIndices, newDataAxisIndices };
 }
 
-function spansRunRightToLeft(axisIndices: SpanIndices[]) {
+function spansRunRightToLeft(axisIndices: SpanIndices[]): boolean | undefined {
     for (const { xValue0Index, xValue1Index } of axisIndices) {
         if (xValue0Index !== xValue1Index) return xValue0Index > xValue1Index;
     }
-    return false;
 }
 
 function clipSpan(

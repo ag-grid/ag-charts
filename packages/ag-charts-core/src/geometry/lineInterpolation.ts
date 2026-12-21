@@ -197,11 +197,11 @@ function reverseSpan(span: Span): Span {
     }
 }
 
-/** Clips `span` to the x range between `x0` and `x1`; the result runs in the same direction as `span`. */
+/** Clips `span` to the x range from `x0` to `x1`, given in the span's own direction; the result keeps that direction. */
 export function clipSpanX(span: Span, x0: number, x1: number): Span {
     const [start, end] = spanRange(span);
     if (start.x > end.x) {
-        return reverseSpan(clipSpanX(reverseSpan(span), Math.min(x0, x1), Math.max(x0, x1)));
+        return reverseSpan(clipSpanX(reverseSpan(span), x1, x0));
     }
 
     const { moveTo } = span;

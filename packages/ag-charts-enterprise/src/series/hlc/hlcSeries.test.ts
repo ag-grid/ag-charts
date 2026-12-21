@@ -788,7 +788,6 @@ describe('HlcSeries', () => {
         });
     });
 
-    // Bespoke: the endpoint test reuses the prepared options in `update`, so it creates the chart bare.
     describe('reversed x axis animation', () => {
         const frames = spyOnAnimationFrames();
         const updates = {
@@ -820,6 +819,7 @@ describe('HlcSeries', () => {
         );
     });
 
+    // Bespoke: the endpoint test reuses the prepared options in `update`, so it creates the chart bare.
     describe('data update animation', () => {
         const frames = spyOnAnimationFrames();
         const appended = (close: number): AgChartOptions =>

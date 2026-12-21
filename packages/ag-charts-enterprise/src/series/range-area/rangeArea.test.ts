@@ -552,7 +552,6 @@ describe('RangeAreaSeries', () => {
         await compare();
     });
 
-    // Initial load: the band and its stroke lines reveal via a left-to-right clip swipe, markers scale in from zero, labels fade in.
     describe('reversed x axis animation', () => {
         const frames = spyOnAnimationFrames();
         const data = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, low: y, high: y + 3 }));
@@ -589,6 +588,7 @@ describe('RangeAreaSeries', () => {
         );
     });
 
+    // Initial load: the band and its stroke lines reveal via a left-to-right clip swipe, markers scale in from zero, labels fade in.
     describe('initial animation', () => {
         const frames = spyOnAnimationFrames();
 

@@ -2125,24 +2125,32 @@ export async function expectReversedXUpdateMirrored(
     const reversed = await capture(true);
 
     expect(reversed).toHaveLength(normal.length);
+    const drawnKeys = (sample: SceneGeometrySample) =>
+        [...sample.keys()].filter((key) => key.startsWith(keyPrefix) && sample.get(key)!['top@0'] != null);
+    let drawnFrames = 0;
     for (const [frame, normalSample] of normal.entries()) {
-        const keys = [...normalSample.keys()].filter(
-            (key) => key.startsWith(keyPrefix) && normalSample.get(key)!['top@0'] != null
-        );
-        expect(keys.length, `frame ${frame} drawn paths`).toBeGreaterThan(0);
+        const keys = drawnKeys(normalSample);
+        expect(drawnKeys(reversed[frame]), `frame ${frame} drawn paths`).toEqual(keys);
+        if (keys.length > 0) drawnFrames++;
         for (const key of keys) {
             const n = normalSample.get(key)!;
-            const r = reversed[frame].get(key);
-            expect(r?.['top@0'], `frame ${frame} ${key}`).toBeDefined();
+            const r = reversed[frame].get(key)!;
             for (const prop of ['y', 'width', 'height', 'subpaths']) {
-                expect(r![prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
+                expect(r[prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
             }
             const stations = Object.keys(n).filter((prop) => prop.startsWith('top@')).length;
             for (let i = 0; i < stations; i++) {
-                expect(r![`top@${i}`], `frame ${frame} ${key} top@${i}`).toBeCloseTo(n[`top@${stations - 1 - i}`], 0);
+                const mirrored = n[`top@${stations - 1 - i}`];
+                const label = `frame ${frame} ${key} top@${i}`;
+                if (Number.isNaN(mirrored)) {
+                    expect(r[`top@${i}`], label).toBeNaN();
+                } else {
+                    expect(r[`top@${i}`], label).toBeCloseTo(mirrored, 0);
+                }
             }
         }
     }
+    expect(drawnFrames, 'frames with a drawn path').toBeGreaterThan(0);
 }
 
 /**
