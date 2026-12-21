@@ -45,7 +45,8 @@ type OptionalProps = {
 
 function propsEqual(
     a: (PropertyDefinition<any, true> & OptionalProps)[],
-    b: (PropertyDefinition<any, true> & OptionalProps)[]
+    b: (PropertyDefinition<any, true> & OptionalProps)[],
+    ignoreData: boolean
 ) {
     if (a.length !== b.length) return false;
 
@@ -54,17 +55,17 @@ function propsEqual(
         const { type: typeB, idsMap: idsMapB, scopes: scopesB, data: dataB, ...propB } = b[i];
         if (typeA !== typeB) return false;
         if (scopesA && scopesB && !arraysEqual(scopesA, scopesB)) return false;
-        if (dataA && dataB && dataA !== dataB) return false;
+        if (!ignoreData && dataA && dataB && dataA !== dataB) return false;
         if (!objectsEqual(propA, propB) || !idsMapEqual(idsMapA, idsMapB)) return false;
     }
 
     return true;
 }
 
-function optsEqual(a: DataModelOptions<any, any, true>, b: DataModelOptions<any, any, true>) {
+function optsEqual(a: DataModelOptions<any, any, true>, b: DataModelOptions<any, any, true>, ignoreData = false) {
     const { props: propsA, ...restA } = a;
     const { props: propsB, ...restB } = b;
-    return objectsEqual(restA, restB) && propsEqual(propsA, propsB);
+    return objectsEqual(restA, restB) && propsEqual(propsA, propsB, ignoreData);
 }
 
 export function canReuseCachedData<D extends object, K extends keyof D & string = keyof D & string>(
@@ -78,4 +79,13 @@ export function canReuseCachedData<D extends object, K extends keyof D & string 
     }
 
     return arraysEqual(ids, cachedDataItem.ids) && optsEqual(opts, cachedDataItem.opts);
+}
+
+/** Whether the cached item was requested with the same series and options, over a different data set. */
+export function requestsSameProcessing(
+    cachedDataItem: CachedDataItem<any, any>,
+    ids: string[],
+    opts: DataModelOptions<any, any>
+) {
+    return arraysEqual(ids, cachedDataItem.ids) && optsEqual(opts, cachedDataItem.opts, true);
 }

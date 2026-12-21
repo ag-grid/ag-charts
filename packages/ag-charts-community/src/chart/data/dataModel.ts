@@ -1,4 +1,4 @@
-import { Debug, type DomainWithMetadata, Logger, first } from 'ag-charts-core';
+import { Debug, type DomainWithMetadata, Logger, first, iterate } from 'ag-charts-core';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { ChartMode } from '../chartMode';
@@ -9,12 +9,14 @@ import { DomainManager } from './data-model/domain/domainManager';
 import { DataExtractor } from './data-model/extraction/dataExtractor';
 import { DataGrouper } from './data-model/grouping/dataGrouper';
 import { IncrementalProcessor } from './data-model/incremental/incrementalProcessor';
+import { describeShiftedData, hasOnlyValidRows, plainColumnReaders } from './data-model/incremental/shiftedData';
 import { BandedReducer } from './data-model/reducers/bandedReducer';
 import { ReducerManager } from './data-model/reducers/reducerManager';
 import { isScoped, uniqueChangeDescriptions } from './data-model/utils/helpers';
 import { DataModelResolvers } from './data-model/utils/resolvers';
 import { ScopeCacheManager } from './data-model/utils/scopeCache';
 import type { DataChangeDescription, DataChangeDescriptionListener } from './dataChangeDescription';
+import type { BandedDomain } from './dataDomain';
 import type {
     AggregatePropertyDefinition,
     BandedReducerStats,
@@ -40,8 +42,9 @@ import type {
     ScopeProvider,
     UngroupedData,
 } from './dataModelTypes';
-import { REDUCER_BANDS } from './dataModelTypes';
+import { COLUMN_SORT_ORDERS, DOMAIN_BANDS, DOMAIN_RANGES, REDUCER_BANDS } from './dataModelTypes';
 import type { DataSet } from './dataSet';
+import { MAX_ANIMATABLE_NODES } from './maxAnimatableNodes';
 import { type SortOrder } from './sortOrder';
 
 export * from './dataModelTypes';
@@ -510,6 +513,63 @@ export class DataModel<
         }
 
         return result;
+    }
+
+    /**
+     * Continues from an equivalent model's processed data when `sources` hold its rows with some removed from the front
+     * and/or appended. Returns undefined, leaving `previous` untouched, when only a full pass is exact.
+     */
+    processShiftedData(
+        previous: ProcessedData<D>,
+        previousRows: unknown[],
+        sources: Map<string, DataSet<unknown>>
+    ): UngroupedData<D> | undefined {
+        const dataSet = first(sources.values());
+        if (new Set(sources.values()).size !== 1) return;
+        if (previous.type !== 'ungrouped' || previous.aggregation != null || !this.hasOnlyDatumProperties()) return;
+        if (Math.min(previous.input.count, dataSet.data.length) <= MAX_ANIMATABLE_NODES) return;
+        if (!hasOnlyValidRows(previous)) return;
+
+        const readers = plainColumnReaders(
+            previous,
+            this.keys,
+            this.values,
+            this.scopeCacheManager.buildAccessors(iterate(this.keys, this.values))
+        );
+        const change = readers && describeShiftedData(previous, readers, previousRows, dataSet.data);
+        if (!change) return;
+
+        const bands = new Map<InternalDatumPropertyDefinition<any>, BandedDomain>();
+        const adoptBands = (defs: InternalDatumPropertyDefinition<K>[], previousDefs: object[]) => {
+            for (const [index, def] of defs.entries()) {
+                const band = previous[DOMAIN_BANDS].get(previousDefs[index] as InternalDatumPropertyDefinition<any>);
+                if (band) bands.set(def, band);
+            }
+        };
+        adoptBands(this.keys, previous.defs.keys);
+        adoptBands(this.values, previous.defs.values);
+
+        const processedData: UngroupedData<D> = {
+            ...previous,
+            scopes: new Set(sources.keys()),
+            dataSources: sources,
+            defs: { ...previous.defs, keys: this.keys, values: this.values },
+            version: 0,
+            [DOMAIN_RANGES]: new Map(),
+            [COLUMN_SORT_ORDERS]: new Map(),
+            [DOMAIN_BANDS]: bands,
+        };
+        this.reprocessData(processedData, new Map([[dataSet, change]]), undefined);
+        // The caller replaced its data, so consumers must not treat this as a transaction on rows they hold.
+        processedData.changeDescription = undefined;
+        this.processScopeCache();
+        return processedData;
+    }
+
+    private hasOnlyDatumProperties(): boolean {
+        const { aggregates, groupProcessors, propertyProcessors, reducers, processors, opts } = this;
+        const derived = [aggregates, groupProcessors, propertyProcessors, reducers, processors];
+        return !opts.groupByKeys && opts.groupByFn == null && derived.every((defs) => defs.length === 0);
     }
 
     /**
