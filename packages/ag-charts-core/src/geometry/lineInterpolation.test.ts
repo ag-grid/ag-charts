@@ -1,4 +1,4 @@
-import { clipSpanX } from './lineInterpolation';
+import { type Span, clipSpanX } from './lineInterpolation';
 
 describe('lineInterpolation', () => {
     describe('clipSpanX', () => {
@@ -136,5 +136,76 @@ describe('lineInterpolation', () => {
                 cp3y: 6.315092962641593,
             });
         });
+
+        it.each([
+            {
+                name: 'step',
+                span: { type: 'step', moveTo: true, x0: 7, y0: 8, x1: 2, y1: 3, stepX: 5 },
+                range: [6, 4],
+                expected: { type: 'step', moveTo: true, x0: 6, y0: 8, x1: 4, y1: 3, stepX: 5 },
+            },
+            {
+                name: 'cubic',
+                span: {
+                    type: 'cubic',
+                    moveTo: true,
+                    cp0x: 7,
+                    cp0y: 8,
+                    cp1x: 5,
+                    cp1y: 8,
+                    cp2x: 4,
+                    cp2y: 3,
+                    cp3x: 2,
+                    cp3y: 3,
+                },
+                range: [5, 4],
+                expected: {
+                    type: 'cubic',
+                    moveTo: true,
+                    cp0x: 4.999842873879458,
+                    cp0y: 6.315092962641593,
+                    cp1x: 4.662837504693517,
+                    cp1y: 5.78939366664167,
+                    cp2x: 4.336630833917063,
+                    cp2y: 5.209700878594312,
+                    cp3x: 3.9996138532587793,
+                    cp3y: 4.684059639956104,
+                },
+            },
+            {
+                name: 'multi-line',
+                span: {
+                    type: 'multi-line',
+                    moveTo: true,
+                    x0: 10,
+                    y0: 10,
+                    x1: 0,
+                    y1: 0,
+                    midPoints: [
+                        { x: 8, y: 8 },
+                        { x: 5, y: 5 },
+                        { x: 2, y: 2 },
+                    ],
+                },
+                range: [6, 4],
+                expected: {
+                    type: 'multi-line',
+                    moveTo: true,
+                    x0: 6,
+                    y0: expect.any(Number),
+                    x1: 4,
+                    y1: expect.any(Number),
+                    midPoints: [
+                        { x: 5, y: 5 },
+                        { x: 2, y: 2 },
+                    ],
+                },
+            },
+        ] satisfies { name: string; span: Span; range: [number, number]; expected: Span }[])(
+            'Should keep a right-to-left $name span right-to-left',
+            ({ span, range, expected }) => {
+                expect(clipSpanX(span, range[0], range[1])).toEqual(expected);
+            }
+        );
     });
 });

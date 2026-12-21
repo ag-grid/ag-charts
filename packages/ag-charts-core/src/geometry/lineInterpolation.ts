@@ -172,7 +172,46 @@ export function rescaleSpan(span: Span, nextStart: Point, nextEnd: Point): Span 
     }
 }
 
+function reverseSpan(span: Span): Span {
+    const { moveTo } = span;
+    switch (span.type) {
+        case 'linear':
+            return { type: 'linear', moveTo, x0: span.x1, y0: span.y1, x1: span.x0, y1: span.y0 };
+        case 'step':
+            return { type: 'step', moveTo, x0: span.x1, y0: span.y1, x1: span.x0, y1: span.y0, stepX: span.stepX };
+        case 'cubic':
+            return {
+                type: 'cubic',
+                moveTo,
+                cp0x: span.cp3x,
+                cp0y: span.cp3y,
+                cp1x: span.cp2x,
+                cp1y: span.cp2y,
+                cp2x: span.cp1x,
+                cp2y: span.cp1y,
+                cp3x: span.cp0x,
+                cp3y: span.cp0y,
+            };
+        case 'multi-line':
+            return {
+                type: 'multi-line',
+                moveTo,
+                x0: span.x1,
+                y0: span.y1,
+                x1: span.x0,
+                y1: span.y0,
+                midPoints: span.midPoints.toReversed(),
+            };
+    }
+}
+
+/** Clips `span` to the x range between `x0` and `x1`; the result runs in the same direction as `span`. */
 export function clipSpanX(span: Span, x0: number, x1: number): Span {
+    const [spanStart, spanEnd] = spanRange(span);
+    if (spanStart.x > spanEnd.x) {
+        return reverseSpan(clipSpanX(reverseSpan(span), Math.min(x0, x1), Math.max(x0, x1)));
+    }
+
     const { moveTo } = span;
     const [start, end] = spanRangeNormalized(span);
     const { x: spanX0, y: spanY0 } = start;

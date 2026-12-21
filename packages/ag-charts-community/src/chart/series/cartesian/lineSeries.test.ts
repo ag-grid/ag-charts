@@ -269,6 +269,99 @@ describe('LineSeries', () => {
 
             expect(countChartPixels(chart, red)).toBe(drawn);
         });
+
+        type Point = { x: number; y: number };
+        const BASE: Point[] = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
+        const UPDATES = {
+            unchanged: BASE,
+            changed: BASE.map(({ x }, i) => ({ x, y: [4, 2, 5, 1, 6, 3][i] })),
+            inserted: [...BASE, { x: 25, y: 6 }, { x: 175, y: 1 }].sort((a, b) => a.x - b.x),
+            removed: BASE.filter(({ x }) => x !== 50 && x !== 150),
+        };
+        const X_AXES = {
+            number: { axis: { type: 'number' }, toX: (x: number) => x },
+            log: { axis: { type: 'log' }, toX: (x: number) => x + 10 },
+            time: { axis: { type: 'time' }, toX: (x: number) => new Date(Date.UTC(2020, 0, 1 + x)) },
+            category: { axis: { type: 'category' }, toX: (x: number) => `c${x}` },
+        } as const;
+
+        // A reversed x axis must draw the horizontal mirror of the same chart on a normal axis, on every frame.
+        const expectMirrored = (normal: SceneGeometrySample, reversed: SceneGeometrySample, frame: number) => {
+            const keys = [...normal.keys()].filter(
+                (key) => key.startsWith('series[0]') && normal.get(key)!['top@0'] != null
+            );
+            expect(keys.length).toBeGreaterThan(0);
+            for (const key of keys) {
+                const n = normal.get(key)!;
+                const r = reversed.get(key);
+                expect(r?.['top@0'], `frame ${frame} ${key}`).toBeDefined();
+                for (const prop of ['y', 'width', 'height', 'subpaths']) {
+                    expect(r![prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
+                }
+                for (let i = 0; i <= 4; i++) {
+                    expect(r![`top@${i}`], `frame ${frame} ${key} top@${i}`).toBeCloseTo(n[`top@${4 - i}`], 0);
+                }
+            }
+        };
+
+        it.each([
+            ...(['number', 'log', 'time', 'category'] as const).flatMap((axisType) =>
+                (['unchanged', 'changed'] as const).map((update) => ({ series: 'line', axisType, update }))
+            ),
+            ...(['number', 'log', 'time'] as const).flatMap((axisType) =>
+                (['inserted', 'removed'] as const).map((update) => ({ series: 'line', axisType, update }))
+            ),
+            { series: 'line', axisType: 'number', update: 'inserted', interpolation: 'step' },
+            { series: 'line', axisType: 'number', update: 'inserted', interpolation: 'smooth' },
+            { series: 'line', axisType: 'number', update: 'inserted', descending: true },
+            { series: 'area', axisType: 'number', update: 'unchanged' },
+            { series: 'area', axisType: 'number', update: 'changed' },
+            { series: 'area', axisType: 'number', update: 'inserted' },
+        ] as {
+            series: 'line' | 'area';
+            axisType: keyof typeof X_AXES;
+            update: keyof typeof UPDATES;
+            interpolation?: 'step' | 'smooth';
+            descending?: boolean;
+        }[])(
+            'should animate $series on a reversed $axisType axis as the mirror image ($update data, $interpolation, descending: $descending)',
+            async ({ series, axisType, update, interpolation, descending }) => {
+                const { axis, toX } = X_AXES[axisType];
+                const toData = (points: Point[]) => {
+                    const data = points.map(({ x, y }) => ({ x: toX(x), y }));
+                    return descending ? data.reverse() : data;
+                };
+                const capture = async (reverse: boolean) => {
+                    chart = await createChart({
+                        data: toData(BASE),
+                        series: [
+                            {
+                                type: series,
+                                xKey: 'x',
+                                yKey: 'y',
+                                marker: { enabled: false },
+                                ...(interpolation ? { interpolation: { type: interpolation } } : {}),
+                            },
+                        ],
+                        axes: { x: { ...axis, position: 'bottom', reverse }, y: { type: 'number', position: 'left' } },
+                    } as AgCartesianChartOptions);
+                    await frames.runToEnd(chart);
+                    const sampler = createSceneGeometrySampler(chart);
+                    await chart.updateDelta({ data: toData(UPDATES[update]) });
+                    const trajectory = await frames.captureAnimationFrames(chart, sampler);
+                    chart.destroy();
+                    return trajectory;
+                };
+
+                const normal = await capture(false);
+                const reversed = await capture(true);
+
+                expect(reversed).toHaveLength(normal.length);
+                for (let frame = 0; frame < normal.length; frame++) {
+                    expectMirrored(normal[frame], reversed[frame], frame);
+                }
+            }
+        );
     });
 
     // Frame-trajectory invariants for a path series: the sampler reads back the drawn geometry each frame —

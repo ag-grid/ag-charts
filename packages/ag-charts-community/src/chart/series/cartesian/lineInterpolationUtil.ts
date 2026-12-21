@@ -237,7 +237,26 @@ function spanAxisContext(newData: SpanContext, oldData: SpanContext): AxisContex
     const oldDataAxisIndices = getAxisIndices(oldData, axisValues);
     const newDataAxisIndices = getAxisIndices(newData, axisValues);
 
+    // Pairing walks the axis values in span order, so spans drawn right-to-left need them reversed.
+    if (spansRunRightToLeft(newDataAxisIndices)) {
+        axisValues.reverse();
+        const lastIndex = axisValues.length - 1;
+        for (const indices of [oldDataAxisIndices, newDataAxisIndices]) {
+            for (const spanIndices of indices) {
+                spanIndices.xValue0Index = lastIndex - spanIndices.xValue0Index;
+                spanIndices.xValue1Index = lastIndex - spanIndices.xValue1Index;
+            }
+        }
+    }
+
     return { axisValues, oldDataAxisIndices, newDataAxisIndices };
+}
+
+function spansRunRightToLeft(axisIndices: SpanIndices[]) {
+    for (const { xValue0Index, xValue1Index } of axisIndices) {
+        if (xValue0Index !== xValue1Index) return xValue0Index > xValue1Index;
+    }
+    return false;
 }
 
 function clipSpan(
@@ -651,11 +670,7 @@ export function pairUpSpans(
         axisContext.oldDataAxisIndices.length + axisContext.newDataAxisIndices.length + 2
     ) {
         return replotXAnimation(newData, oldData);
+    } else {
+        return phaseAnimation(axisContext, newData, oldData, collapseMode);
     }
-
-    const result = phaseAnimation(axisContext, newData, oldData, collapseMode);
-    if (result.removed.length === 0 && result.moved.length === 0 && result.added.length === 0) {
-        return newData.data.length === 0 && oldData.data.length === 0 ? result : undefined;
-    }
-    return result;
 }
