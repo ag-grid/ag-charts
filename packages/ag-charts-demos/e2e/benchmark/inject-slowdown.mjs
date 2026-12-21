@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 // Copies a side built by build-sides.mjs and injects a known chart-library slowdown into the copy's
 // charts chunk, for measuring what the benchmark can detect (README.md, "Sensitivity").
 //
@@ -11,6 +10,8 @@
 // control. Only each demo's `dist` and the side's index.html are copied; the source side is not touched.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+
+import { log } from './log.mjs';
 
 const args = {};
 const argv = process.argv.slice(2);
@@ -44,5 +45,5 @@ for (const demo of readdirSync(from, { withFileTypes: true })) {
     const count = source.split(ENTRY).length - 1;
     if (count !== 1) throw new Error(`${file}: expected one \`${ENTRY}\`, found ${count}`);
     writeFileSync(file, source.replace(ENTRY, injected));
-    console.log(`${demo.name}: ${spinMs} ms per performUpdate injected into ${chunks[0]}`);
+    log(`${demo.name}: ${spinMs} ms per performUpdate injected into ${chunks[0]}`);
 }

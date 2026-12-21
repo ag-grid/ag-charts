@@ -126,7 +126,8 @@ for (const [k, b] of base.stats) {
     let gate = '—';
     if (floor) {
         const clears = Math.abs(change) > floor.pct && Math.abs(c.median - b.median) > floor.ms;
-        gated[k] = { change, ms: c.median - b.median, gate: floor, trips: clears };
+        // An option only one side knows makes the row a different chart on each side, so it cannot trip.
+        gated[k] = { change, ms: c.median - b.median, gate: floor, comparable: !oneSided, trips: clears && !oneSided };
         gate = `${clears ? 'yes' : 'no'} (gate ${pct(floor.pct)}, ${floor.ms.toFixed(1)} ms)`;
     } else if (floorDirs.length || floorFile || own) gate = 'no floor';
     const updates = b.updates == null || c.updates == null ? '—' : `${b.updates}/${c.updates}`;

@@ -5,11 +5,15 @@ on:
     workflow_call:
         inputs:
             matrix:
-                description: 'JSON list of {demo, mode, repeat, filter, runs}'
+                description: 'JSON list of {demo, mode, repeat, filter, runs, timeout?}; mode is nightly, aa or inject-<N>ms'
                 type: string
                 required: true
             stage:
                 description: 'first or rerun; names the artifacts'
+                type: string
+                required: true
+            release:
+                description: 'npm version of the charts packages on the base side'
                 type: string
                 required: true
 
@@ -23,7 +27,7 @@ env:
     NX_NO_CLOUD: true
     NX_DAEMON: false
     IBM_TELEMETRY_DISABLED: 'true'
-    BASE_VERSION: 15.0.0
+    BASE_VERSION: ${{ inputs.release }}
 
 permissions:
     contents: read
@@ -32,7 +36,8 @@ jobs:
     benchmark:
         name: ${{ inputs.stage }} ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
         runs-on: ubuntu-24.04
-        timeout-minutes: ${{ inputs.stage == 'rerun' && 25 || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
+        # A rerun's own limit comes from confirm.mjs plan.
+        timeout-minutes: ${{ matrix.timeout || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
         strategy:
             fail-fast: false
             max-parallel: 8
@@ -70,23 +75,34 @@ jobs:
                   { nproc; lscpu; free -m; } > dist/demo-benchmark/runner.txt
                   printf '%s\n' "${JOB}" > dist/demo-benchmark/job.json
 
-            - name: Build the demo against npm
-              run: node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs --side "base=npm:${BASE_VERSION}" --demo "${DEMO}"
+            - name: Download the head packages
+              if: matrix.mode == 'nightly'
+              uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              with:
+                  name: showcase-benchmark-head
+                  path: dist/packages
 
-            - name: Inject 1 ms per update
-              if: matrix.mode == 'inject-1ms'
+            - name: Build the demo sides
               run: |
+                  sides=(--side "base=npm:${BASE_VERSION}")
+                  if [[ "${MODE}" == nightly ]]; then sides+=(--side head=local); fi
+                  node packages/ag-charts-demos/e2e/benchmark/build-sides.mjs "${sides[@]}" --demo "${DEMO}"
+
+            - name: Inject a slowdown per update
+              if: startsWith(matrix.mode, 'inject-')
+              run: |
+                  spin="${MODE#inject-}"
                   node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/count --spin-ms 0
-                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/slow --spin-ms 1
+                  node packages/ag-charts-demos/e2e/benchmark/inject-slowdown.mjs --from dist/demo-benchmark/base --to dist/demo-benchmark/slow --spin-ms "${spin%ms}"
 
             # Three sides: base, its second copy (this VM's own same-build floor) and compare.
             - name: Run
               run: |
-                  if [[ "${MODE}" == aa ]]; then
-                    base=dist/demo-benchmark/base; compare=dist/demo-benchmark/base
-                  else
-                    base=dist/demo-benchmark/count; compare=dist/demo-benchmark/slow
-                  fi
+                  case "${MODE}" in
+                    nightly) base=dist/demo-benchmark/base; compare=dist/demo-benchmark/head ;;
+                    aa) base=dist/demo-benchmark/base; compare=dist/demo-benchmark/base ;;
+                    *) base=dist/demo-benchmark/count; compare=dist/demo-benchmark/slow ;;
+                  esac
                   node packages/ag-charts-demos/e2e/benchmark/run.mjs --base "$base" --aa "$base" --compare "$compare" \
                     --label "${LABEL}" --filter "${FILTER}" --runs "${RUNS}" \
                     --floor-file packages/ag-charts-demos/e2e/benchmark/hosted-floors.json
@@ -102,3 +118,4 @@ jobs:
                       dist/demo-benchmark/runner.txt
                       dist/demo-benchmark/job.json
                   retention-days: 14
+                  overwrite: true

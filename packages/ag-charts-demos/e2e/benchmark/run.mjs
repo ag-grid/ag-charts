@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 // Runs the showcase benchmark over two sides, interleaved; options and contention reruns: README.md.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -7,6 +6,8 @@ import { createServer } from 'node:net';
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { log } from './log.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEMOS_ROOT = resolve(HERE, '../..');
@@ -84,7 +85,7 @@ const load1 = () => Math.round(loadavg()[0] * 100) / 100;
 async function waitForQuiet(maxLoad) {
     const deadline = Date.now() + 10 * 60_000;
     while (load1() > maxLoad && Date.now() < deadline) {
-        console.log(`   load ${load1()} > ${maxLoad}; waiting`);
+        log(`   load ${load1()} > ${maxLoad}; waiting`);
         await new Promise((r) => setTimeout(r, 15_000));
     }
     return load1() <= maxLoad;
@@ -150,7 +151,7 @@ try {
                 const quiet = checkContention ? await waitForQuiet(args.maxLoad) : true;
                 const before = load1();
                 const passStarted = Date.now();
-                console.log(`== run ${run} ${side.name} (${side.root}) load ${before}${quiet ? '' : ' (never fell)'}`);
+                log(`== run ${run} ${side.name} (${side.root}) load ${before}${quiet ? '' : ' (never fell)'}`);
                 const result = spawnSync('npx', ['playwright', 'test', '-c', 'e2e/benchmark/playwright.config.ts'], {
                     cwd: DEMOS_ROOT,
                     stdio: 'inherit',
@@ -175,18 +176,18 @@ try {
                     ms: Date.now() - passStarted,
                 };
                 passes.push(pass);
-                console.log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
+                log(`   done in ${(pass.ms / 1000).toFixed(0)} s, load ${pass.load1After}`);
                 if (result.status !== 0) {
                     pass.failed = true;
                     if (attempt === 3) throw new Error(`run ${run} ${side.name} failed three times`);
-                    console.log('   failed; rerunning');
+                    log('   failed; rerunning');
                     continue;
                 }
                 pass.contended = checkContention
                     ? contention(out, before, pass.load1After, args.maxLoad, !args.noFrameCheck)
                     : null;
                 if (pass.contended == null || attempt === 3) break;
-                console.log(`   contended (${pass.contended}); rerunning`);
+                log(`   contended (${pass.contended}); rerunning`);
                 renameSync(out, join(outDir, `contended-${side.name}-run${run}-${attempt}.json`));
             }
             side.reports.push(out);
@@ -228,4 +229,4 @@ spawnSync(
         stdio: 'inherit',
     }
 );
-console.log(`total ${(totalMs / 60000).toFixed(1)} min; results in ${outDir}`);
+log(`total ${(totalMs / 60000).toFixed(1)} min; results in ${outDir}`);

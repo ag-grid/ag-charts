@@ -1,10 +1,13 @@
-name: Showcase Benchmark (same-build noise)
+name: Showcase Benchmark
 
-# Measures the showcase demo benchmark on hosted runners (packages/ag-charts-demos/e2e/benchmark/README.md). A push
-# runs benchmark jobs only when its head commit message names a scope, `[showcase-benchmark smoke]` or
-# `[showcase-benchmark round3]`; the plan job lists what each costs. A demo job that trips any row is rerun on a fresh
-# VM, and only rows that trip in both runs alert.
+# Nightly: times the showcase demos (packages/ag-charts-demos/e2e/benchmark/README.md) built with this commit's packages
+# against the last npm release. A demo job that trips any row is rerun on a fresh VM; the confirm job fails on a row that
+# trips in both and on anything that could not be measured twice. Nothing is posted: the Slack message is a dry run.
 on:
+    # Off the hour, when GitHub delays or drops schedules, and clear of the Benchmark workflow at 00:00.
+    schedule:
+        - cron: '37 2 * * *'
+    # A push runs jobs only when its head commit message names a test scope, `[showcase-benchmark <scope>]`.
     push:
         branches:
             - alantreadway/showcase-benchmark-investigation
@@ -13,8 +16,8 @@ on:
             scope:
                 description: 'Which jobs to run'
                 type: choice
-                options: [smoke, round3]
-                default: smoke
+                options: [nightly, smoke, round4]
+                default: nightly
 
 permissions:
     contents: read
@@ -29,45 +32,117 @@ jobs:
         timeout-minutes: 5
         outputs:
             matrix: ${{ steps.plan.outputs.matrix }}
+            head: ${{ steps.plan.outputs.head }}
             rerun_budget: ${{ steps.plan.outputs.rerun_budget }}
+            release: ${{ steps.release.outputs.release }}
         steps:
             - id: plan
               env:
+                  EVENT: ${{ github.event_name }}
                   MESSAGE: ${{ github.event.head_commit.message }}
                   SCOPE: ${{ inputs.scope }}
-              # smoke: 1 short job and its rerun, about 15 runner-minutes. round3: 10 jobs, about 190 runner-minutes,
-              # plus reruns of tripped scenarios capped at rerun_budget runner-minutes.
+              # Runner-minutes: nightly about 105 plus reruns; smoke about 25; round4 about 125 plus reruns. Reruns are
+              # capped at rerun_budget. smoke's rerunTimeout is a limit no rerun can meet, to force an unknown.
               run: |
-                  if [[ -z "${SCOPE}" ]]; then
+                  if [[ "${EVENT}" == schedule ]]; then SCOPE=nightly
+                  elif [[ "${EVENT}" == push ]]; then
                     if [[ "${MESSAGE}" == *"[showcase-benchmark smoke]"* ]]; then SCOPE=smoke
-                    elif [[ "${MESSAGE}" == *"[showcase-benchmark round3]"* ]]; then SCOPE=round3
+                    elif [[ "${MESSAGE}" == *"[showcase-benchmark round4]"* ]]; then SCOPE=round4
                     else SCOPE=none; fi
                   fi
-                  job() { printf '{"demo":"%s","mode":"%s","repeat":%s,"filter":"%s","runs":%s}' "$@"; }
-                  budget=0
+                  job() { printf '{"demo":"%s","mode":"%s","repeat":%s,"filter":"%s","runs":%s%s}' "$1" "$2" "$3" "$4" "$5" "${6:-}"; }
+                  nightly=()
+                  for demo in trading-terminal web-analytics procurement; do nightly+=("$(job "${demo}" nightly 1 "${demo}" 3)"); done
+                  head=true
                   case "${SCOPE}" in
-                    smoke) jobs=("$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1)"); budget=15 ;;
-                    round3)
-                      jobs=()
-                      for r in 1 2 3 4; do jobs+=("$(job trading-terminal aa "$r" trading-terminal 3)"); done
-                      for r in 1 2 3; do jobs+=("$(job web-analytics aa "$r" web-analytics 3)"); done
-                      for r in 1 2; do jobs+=("$(job trading-terminal inject-1ms "$r" trading-terminal 3)"); done
-                      jobs+=("$(job web-analytics inject-1ms 1 web-analytics 3)")
-                      budget=60 ;;
-                    *) jobs=() ;;
+                    nightly) jobs=("${nightly[@]}"); budget=120 ;;
+                    smoke)
+                      jobs=(
+                        "$(job trading-terminal nightly 1 trading-terminal/stream-tick 1)"
+                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1 ',"rerunTimeout":1')"
+                      )
+                      budget=30 ;;
+                    round4)
+                      jobs=("${nightly[@]}" "$(job procurement inject-4ms 1 procurement/concentration-view,procurement/trend-metric 3)")
+                      budget=70 ;;
+                    *) jobs=(); budget=0; head=false ;;
                   esac
                   matrix="[$(IFS=,; echo "${jobs[*]}")]"
                   echo "scope ${SCOPE}, rerun budget ${budget} min: ${matrix}"
-                  echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
-                  echo "rerun_budget=${budget}" >> "${GITHUB_OUTPUT}"
+                  {
+                    echo "matrix=${matrix}"
+                    echo "head=${head}"
+                    echo "rerun_budget=${budget}"
+                  } >> "${GITHUB_OUTPUT}"
+
+            # Resolved once, so every job and rerun of this run has the same base. All six packages must be published.
+            - id: release
+              if: steps.plan.outputs.matrix != '[]'
+              run: |
+                  release="$(npm view ag-charts-community dist-tags.latest)"
+                  if [[ ! "${release}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                    echo "::error::ag-charts-community's latest tag is not a release: '${release}'"; exit 1
+                  fi
+                  for pkg in types core locale community enterprise react; do
+                    found="$(npm view "ag-charts-${pkg}@${release}" version)" || found=''
+                    if [[ "${found}" != "${release}" ]]; then
+                      echo "::error::ag-charts-${pkg}@${release} is not on npm"; exit 1
+                    fi
+                  done
+                  echo "base: npm ${release}"
+                  echo "release=${release}" >> "${GITHUB_OUTPUT}"
+
+    # Packs this commit's charts packages once, as the release does, for every job that compares them.
+    head:
+        needs: plan
+        if: needs.plan.outputs.head == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        env:
+            NX_CACHE_DIRECTORY: .nx/cache
+            NX_NO_CLOUD: true
+            NX_DAEMON: false
+            IBM_TELEMETRY_DISABLED: 'true'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-nx
+              with:
+                  cache_mode: ro
+                  fetch_base: skip
+            - name: Pack
+              run: |
+                  set -o pipefail
+                  started="${SECONDS}"
+                  yarn nx run-many -t pack -p ag-charts-types,ag-charts-core,ag-charts-locale,ag-charts-community,ag-charts-enterprise,ag-charts-react --configuration production | tee pack.log
+                  version="$(node -p "require('./packages/ag-charts-community/package.json').version")"
+                  {
+                    echo "commit ${GITHUB_SHA}"
+                    echo "version ${version}"
+                    echo "pack seconds $((SECONDS - started))"
+                    grep -iE 'cache|successfully ran' pack.log || echo 'nx reported no cache use'
+                  } > dist/packages/head.txt
+                  cat dist/packages/head.txt >> "${GITHUB_STEP_SUMMARY}"
+                  cat dist/packages/head.txt
+            - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: showcase-benchmark-head
+                  path: |
+                      dist/packages/*.tgz
+                      dist/packages/head.txt
+                  if-no-files-found: error
+                  retention-days: 14
+                  overwrite: true
 
     first:
-        needs: plan
-        if: needs.plan.outputs.matrix != '[]'
+        needs: [plan, head]
+        if: >-
+            !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '[]' &&
+            (needs.head.result == 'success' || needs.head.result == 'skipped')
         uses: ./.github/workflows/showcase-benchmark-job.yml
         with:
             matrix: ${{ needs.plan.outputs.matrix }}
             stage: first
+            release: ${{ needs.plan.outputs.release }}
 
     # Picks the demo jobs that tripped any row and narrows each rerun to the scenarios that tripped.
     decide:
@@ -77,10 +152,13 @@ jobs:
         timeout-minutes: 5
         outputs:
             matrix: ${{ steps.decide.outputs.matrix }}
+            skipped: ${{ steps.decide.outputs.skipped }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  sparse-checkout: packages/ag-charts-demos/e2e/benchmark
+                  sparse-checkout: |
+                      packages/ag-charts-demos/e2e/benchmark
+                      tools/benchmark
             - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
               with:
                   pattern: showcase-benchmark-first-*
@@ -88,18 +166,18 @@ jobs:
             - id: decide
               env:
                   BUDGET: ${{ needs.plan.outputs.rerun_budget }}
-              run: |
-                  find first -maxdepth 2 -name job.json
-                  node packages/ag-charts-demos/e2e/benchmark/confirm.mjs plan --results first --budget-minutes "${BUDGET}"
+              run: node packages/ag-charts-demos/e2e/benchmark/confirm.mjs plan --results first --budget-minutes "${BUDGET}"
 
     rerun:
-        needs: decide
+        needs: [plan, decide]
         if: always() && needs.decide.outputs.matrix != '' && needs.decide.outputs.matrix != '[]'
         uses: ./.github/workflows/showcase-benchmark-job.yml
         with:
             matrix: ${{ needs.decide.outputs.matrix }}
             stage: rerun
+            release: ${{ needs.plan.outputs.release }}
 
+    # Fails on a confirmed row, on an unknown one and on a job that gave no result.
     confirm:
         needs: [plan, decide, rerun]
         if: always() && needs.plan.outputs.matrix != '[]'
@@ -108,9 +186,12 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  sparse-checkout: packages/ag-charts-demos/e2e/benchmark
+                  sparse-checkout: |
+                      packages/ag-charts-demos/e2e/benchmark
+                      tools/benchmark
             # A pattern that matches one artifact downloads it flat into path; confirm.mjs reads either layout.
             - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              continue-on-error: true
               with:
                   pattern: showcase-benchmark-first-*
                   path: first
@@ -120,12 +201,20 @@ jobs:
               with:
                   pattern: showcase-benchmark-rerun-*
                   path: rerun
-            - run: |
-                  mkdir -p first rerun confirmed
-                  find first rerun -maxdepth 2 -name job.json
-                  node packages/ag-charts-demos/e2e/benchmark/confirm.mjs report --first first --rerun rerun --out confirmed
+            - env:
+                  EXPECTED: ${{ needs.plan.outputs.matrix }}
+                  SKIPPED: ${{ needs.decide.outputs.skipped }}
+                  RELEASE: ${{ needs.plan.outputs.release }}
+              run: |
+                  mkdir -p confirmed
+                  node packages/ag-charts-demos/e2e/benchmark/confirm.mjs report --first first --rerun rerun --out confirmed \
+                    --expected "${EXPECTED}" --skipped "${SKIPPED}" \
+                    --context "Commit ${GITHUB_SHA:0:10} against npm ${RELEASE:-(release not resolved)}." \
+                    --url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              if: always()
               with:
                   name: showcase-benchmark-confirmed
                   path: confirmed
                   retention-days: 14
+                  overwrite: true

@@ -1,11 +1,16 @@
-# Showcase benchmark (prototype)
+# Showcase benchmark
 
-Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics), built once
-per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js`
-reads. Not in CI: `.github/workflows/showcase-benchmark.yml` only measures its noise on hosted runners,
-from this branch, when a push's head commit message names a scope (`[showcase-benchmark smoke]`, one short
-job and its rerun, or `[showcase-benchmark round3]`, 10 jobs and their reruns, under 5 runner-hours); any other
-push runs only its plan job.
+Times whole-app scenarios in the React showcase demos (trading-terminal, web-analytics, procurement), built once
+per AG Charts version, and writes reports in the shape `tools/benchmark/compare-browser-results.js` reads.
+
+`.github/workflows/showcase-benchmark.yml` runs it on hosted runners:
+
+- **Nightly** (`schedule`, or `workflow_dispatch` with scope `nightly`): all three demos, the packages packed from the
+  checked-out commit against the last npm release. The release is npm's `latest` tag of `ag-charts-community`, resolved
+  once per run and checked to exist for all six charts packages. On the first night after a release the base moves to
+  it, so a change that shipped in it stops alerting; confirm it before the release or record it.
+- **Test scopes** (`smoke`, `round4`): injected slowdowns and a forced unknown, for testing the workflow itself. A push
+  runs one only when its head commit message names it (`[showcase-benchmark smoke]`); any other push runs the plan job.
 
 It sits beside the parity harness, not in `tools/benchmark/`, because it is a Playwright suite over
 the demos that reuses the harness's pins (`e2e/parity/pins.ts`), drivers (`e2e/parity/states.ts`)
@@ -110,7 +115,22 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
   writes each row's verdict to `gate.json`. `confirm.mjs plan` lists the demo jobs that tripped any row,
   each narrowed to the scenarios that tripped (`--filter` takes a comma-separated list), cheapest first
   within `--budget-minutes`. The workflow reruns those as new jobs, so each gets a fresh VM, with the same
-  gates. `confirm.mjs report` alerts on rows that trip in both runs in the same direction.
+  gates. A row that trips in both runs in the same direction, slower or faster, is confirmed.
+- **Rerun limit.** Each demo's rerun has its own time limit, `RERUN_TIMEOUT_MINUTES` in `confirm.mjs`: 1.5 × the longest
+  whole-demo job measured (19.0 min trading-terminal, 27.1 web-analytics, 49.0 procurement), rounded up to 5 minutes. A
+  new demo needs an entry, or `plan` fails. `rerunTimeout` in a matrix entry overrides it, for tests only.
+- **Unknown.** A tripped row with no usable rerun (skipped for the budget, failed, timed out, or missing the row) is
+  unknown, never "not confirmed". So is a planned job that gave no result.
+- **Alert.** `confirm.mjs report` exits 1 on any confirmed or unknown entry, which fails the confirm job, with the reason
+  at the top of the job summary. It also writes the Slack message (`slack-message.json`, each section within Slack's
+  3,000 characters) to the summary and the `showcase-benchmark-confirmed` artifact. Nothing sends it.
+- **Not compared.** A row where only one side warns of an `Unknown option` draws a different chart on each side, so it
+  cannot trip; the report lists it.
+- **Stored floors.** `hosted-floors.json` comes from 32 same-build jobs of npm 15.0.0 on `ubuntu-24.04`: 16 from runs
+  49498721513 and 49501516081 (two sides), 9 from 49532773556 and 7 from 49779418664 (three sides). Four procurement rows
+  for steps that update no chart have only the first 5 jobs; later runs no longer report them. web-analytics' rows are
+  noisier in the later runs (median row gate 6.9%, then 15.0% and 14.4%), so its tab-switch gates are 14–18%, and a
+  1 ms injection that tripped them under the first 16 jobs' floors no longer does.
 - **Contention.** Without `--aa`, `run.mjs` waits for the 1-minute load to fall to `--max-load`
   (default 8) before each pass and reruns a pass (up to twice) when any load sample in it was over
   that, or when web-analytics' cold-load render total fell under 1000 (it animates by the clock, so

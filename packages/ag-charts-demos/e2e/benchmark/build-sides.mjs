@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 // Builds the standalone React seeds of the showcase demos once per AG Charts version, for the
 // showcase benchmark (see README.md beside this file).
 //
@@ -29,6 +28,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { log } from './log.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEMOS_ROOT = resolve(HERE, '../..');
@@ -187,7 +188,7 @@ for (const side of args.sides) {
     for (const demo of args.demos) {
         const dest = join(args.out, side.name, demo);
         const started = Date.now();
-        console.log(`== ${side.name} (${side.spec}) ${demo} -> ${dest}`);
+        log(`== ${side.name} (${side.spec}) ${demo} -> ${dest}`);
         copySeed(demo, dest);
         pointAtSide(dest, specs);
         // --install-links: a file: tarball is unpacked like a registry package, not linked.
@@ -236,4 +237,4 @@ for (const side of args.sides) {
 
 mkdirSync(args.out, { recursive: true });
 writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-console.log(`wrote ${manifestFile}`);
+log(`wrote ${manifestFile}`);
