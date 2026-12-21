@@ -2101,14 +2101,29 @@ export function createSceneGeometrySampler(
 }
 
 /**
- * Asserts every frame of `reversed`, captured on a reversed x axis, draws the horizontal mirror of the same frame of
- * `normal`: each path under `keyPrefix` keeps its vertical extent, width and subpaths, with its `top@<i>` stations flipped.
+ * Applies `update` to a chart created on a normal and on a reversed x axis, and asserts every animation frame of the
+ * reversed chart draws the horizontal mirror of the normal one for each path under `keyPrefix`.
  */
-export function expectTrajectoryMirroredX(
-    normal: SceneGeometrySample[],
-    reversed: SceneGeometrySample[],
+export async function expectReversedXUpdateMirrored(
+    frames: ReturnType<typeof spyOnAnimationFrames>,
+    create: (reverse: boolean) => Promise<AgChartInstance>,
+    update: (chart: AgChartInstance) => Promise<unknown>,
     keyPrefix = 'series[0]'
 ) {
+    const capture = async (reverse: boolean) => {
+        const chart = await create(reverse);
+        try {
+            await frames.runToEnd(chart);
+            const sampler = createSceneGeometrySampler(chart);
+            await update(chart);
+            return await frames.captureAnimationFrames(chart, sampler);
+        } finally {
+            chart.destroy();
+        }
+    };
+    const normal = await capture(false);
+    const reversed = await capture(true);
+
     expect(reversed).toHaveLength(normal.length);
     for (const [frame, normalSample] of normal.entries()) {
         const keys = [...normalSample.keys()].filter(

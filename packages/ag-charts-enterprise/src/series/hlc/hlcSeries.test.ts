@@ -29,7 +29,7 @@ import {
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
     expectProgresses,
-    expectTrajectoryMirroredX,
+    expectReversedXUpdateMirrored,
     expectWarningsCalls,
     focusIndicatorContainsCanvasPoint,
     getLegendItemNodes,
@@ -804,23 +804,18 @@ describe('HlcSeries', () => {
         it.each(['unchanged', 'changed'] as const)(
             'should animate as the mirror image of a normal x axis (%s data)',
             async (update) => {
-                const capture = async (reverse: boolean) => {
-                    chart = await createEnterpriseChart({
-                        ...HLC_OPTIONS,
-                        axes: {
-                            x: { type: 'time', position: 'bottom', reverse },
-                            y: { type: 'number', position: 'left' },
-                        },
-                    });
-                    await frames.runToEnd(chart);
-                    const sampler = createSceneGeometrySampler(chart);
-                    await chart.updateDelta({ data: updates[update] });
-                    const trajectory = await frames.captureAnimationFrames(chart, sampler);
-                    chart = destroyChart(chart);
-                    return trajectory;
-                };
-
-                expectTrajectoryMirroredX(await capture(false), await capture(true));
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createEnterpriseChart({
+                            ...HLC_OPTIONS,
+                            axes: {
+                                x: { type: 'time', position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
+                            },
+                        }),
+                    (c) => c.updateDelta({ data: updates[update] })
+                );
             }
         );
     });

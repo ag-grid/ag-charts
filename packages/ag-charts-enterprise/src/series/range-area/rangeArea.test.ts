@@ -31,8 +31,8 @@ import {
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
     expectProgresses,
+    expectReversedXUpdateMirrored,
     expectSceneTrajectory,
-    expectTrajectoryMirroredX,
     expectWarningsCalls,
     getSeriesAt,
     getSeriesNodeData,
@@ -564,32 +564,27 @@ describe('RangeAreaSeries', () => {
         it.each(['unchanged', 'changed'] as const)(
             'should animate as the mirror image of a normal x axis (%s data)',
             async (update) => {
-                const capture = async (reverse: boolean) => {
-                    chart = await createEnterpriseChart({
-                        data,
-                        series: [
-                            {
-                                type: 'range-area',
-                                xKey: 'x',
-                                yLowKey: 'low',
-                                yHighKey: 'high',
-                                marker: { enabled: false },
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createEnterpriseChart({
+                            data,
+                            series: [
+                                {
+                                    type: 'range-area',
+                                    xKey: 'x',
+                                    yLowKey: 'low',
+                                    yHighKey: 'high',
+                                    marker: { enabled: false },
+                                },
+                            ],
+                            axes: {
+                                x: { type: 'number', position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
                             },
-                        ],
-                        axes: {
-                            x: { type: 'number', position: 'bottom', reverse },
-                            y: { type: 'number', position: 'left' },
-                        },
-                    });
-                    await frames.runToEnd(chart);
-                    const sampler = createSceneGeometrySampler(chart);
-                    await chart.updateDelta({ data: updates[update] });
-                    const trajectory = await frames.captureAnimationFrames(chart, sampler);
-                    chart = destroyChart(chart);
-                    return trajectory;
-                };
-
-                expectTrajectoryMirroredX(await capture(false), await capture(true));
+                        }),
+                    (c) => c.updateDelta({ data: updates[update] })
+                );
             }
         );
     });

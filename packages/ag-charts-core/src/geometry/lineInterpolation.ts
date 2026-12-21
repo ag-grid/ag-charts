@@ -62,14 +62,6 @@ export function spanRange(span: Span): [Point, Point] {
     }
 }
 
-function spanRangeNormalized(span: Span): [Point, Point] {
-    const range = spanRange(span);
-    if (range[0].x > range[1].x) {
-        range.reverse();
-    }
-    return range;
-}
-
 export function collapseSpanToPoint(span: Span, point: Point): Span {
     const { x, y } = point;
     switch (span.type) {
@@ -207,13 +199,12 @@ function reverseSpan(span: Span): Span {
 
 /** Clips `span` to the x range between `x0` and `x1`; the result runs in the same direction as `span`. */
 export function clipSpanX(span: Span, x0: number, x1: number): Span {
-    const [spanStart, spanEnd] = spanRange(span);
-    if (spanStart.x > spanEnd.x) {
+    const [start, end] = spanRange(span);
+    if (start.x > end.x) {
         return reverseSpan(clipSpanX(reverseSpan(span), Math.min(x0, x1), Math.max(x0, x1)));
     }
 
     const { moveTo } = span;
-    const [start, end] = spanRangeNormalized(span);
     const { x: spanX0, y: spanY0 } = start;
     const { x: spanX1, y: spanY1 } = end;
 

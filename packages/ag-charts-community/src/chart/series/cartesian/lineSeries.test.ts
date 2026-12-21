@@ -60,8 +60,8 @@ import {
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectNoAnimation,
+    expectReversedXUpdateMirrored,
     expectSceneTrajectory,
-    expectTrajectoryMirroredX,
     getAxisScaleDomain,
     getVisibleLabelNodes,
     hoverAction,
@@ -316,29 +316,27 @@ describe('LineSeries', () => {
             async ({ series, axisType, update, interpolation }) => {
                 const { axis, toX } = X_AXES[axisType];
                 const toData = (points: Point[]) => points.map(({ x, y }) => ({ x: toX(x), y }));
-                const capture = async (reverse: boolean) => {
-                    chart = await createChart({
-                        data: toData(BASE),
-                        series: [
-                            {
-                                type: series,
-                                xKey: 'x',
-                                yKey: 'y',
-                                marker: { enabled: false },
-                                interpolation: { type: interpolation },
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createChart({
+                            data: toData(BASE),
+                            series: [
+                                {
+                                    type: series,
+                                    xKey: 'x',
+                                    yKey: 'y',
+                                    marker: { enabled: false },
+                                    interpolation: { type: interpolation },
+                                },
+                            ],
+                            axes: {
+                                x: { ...axis, position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
                             },
-                        ],
-                        axes: { x: { ...axis, position: 'bottom', reverse }, y: { type: 'number', position: 'left' } },
-                    } as AgCartesianChartOptions);
-                    await frames.runToEnd(chart);
-                    const sampler = createSceneGeometrySampler(chart);
-                    await chart.updateDelta({ data: toData(UPDATES[update]) });
-                    const trajectory = await frames.captureAnimationFrames(chart, sampler);
-                    chart.destroy();
-                    return trajectory;
-                };
-
-                expectTrajectoryMirroredX(await capture(false), await capture(true));
+                        } as AgCartesianChartOptions),
+                    (c) => c.updateDelta({ data: toData(UPDATES[update]) })
+                );
             }
         );
     });
