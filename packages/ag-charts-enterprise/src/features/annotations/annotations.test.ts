@@ -193,20 +193,41 @@ describe('Annotations', () => {
             expect(themes['fibonacci-retracement'].strokes).toEqual(strokes);
         });
 
+        const NOTE_AT = { x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
         it.each([
-            ['its deprecated top-level fill', { fill: RED }, RED, true],
-            ['its marker fill', { marker: { fill: GREEN } }, GREEN, false],
-            ['its deprecated top-level fill over its marker fill', { fill: RED, marker: { fill: GREEN } }, RED, true],
-        ])('fills the note marker from %s in a theme override', async (_name, note, fill, deprecated) => {
-            await prepareChart(
-                { annotations: [{ type: 'note', text: 'Themed', x: { __type: 'date', value: '2024-07-01' }, y: 75 }] },
-                { ...ANNOTATIONS_EXAMPLE_OPTIONS, theme: { overrides: { common: { annotations: { note } } } } }
-            );
-            expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill } });
-            const warning =
-                'AG Charts - Option `theme.overrides.common.annotations.note.fill` is deprecated. Use `marker.fill` instead.';
-            expectWarningsCalls().toEqual(deprecated ? [[warning]] : []);
-        });
+            ['a note', 'its deprecated top-level fill', { type: 'note', ...NOTE_AT }, { fill: RED }, RED, true],
+            ['a note', 'its marker fill', { type: 'note', ...NOTE_AT }, { marker: { fill: GREEN } }, GREEN, false],
+            [
+                'a note',
+                'its deprecated top-level fill over its marker fill',
+                { type: 'note', ...NOTE_AT },
+                { fill: RED, marker: { fill: GREEN } },
+                RED,
+                true,
+            ],
+            [
+                'an anchored-note',
+                'its deprecated top-level fill over its marker fill',
+                { type: 'anchored-note', x: { ratio: 0.5 }, y: { ratio: 0.5 } },
+                { fill: RED, marker: { fill: GREEN } },
+                RED,
+                true,
+            ],
+        ] as const)(
+            'fills %s marker from %s in a theme override',
+            async (_type, _name, at, styles, fill, deprecated) => {
+                await prepareChart(
+                    { annotations: [{ ...at, text: 'Themed' }] },
+                    {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: { overrides: { common: { annotations: { [at.type]: styles } } } },
+                    }
+                );
+                expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill } });
+                const warning = `AG Charts - Option \`theme.overrides.common.annotations.${at.type}.fill\` is deprecated. Use \`marker.fill\` instead.`;
+                expectWarningsCalls().toEqual(deprecated ? [[warning]] : []);
+            }
+        );
     });
 
     describe('malformed initialState', () => {
