@@ -13,7 +13,7 @@ import {
 import type { DataModelContext } from '../dataModelContext';
 import type { ScopeCacheManager } from '../utils/scopeCache';
 import { DomainInitializer } from './domainInitializer';
-import { ProcessValueFactory, type SpecializedProcessValueFn } from './processValueFactory';
+import { ProcessValueFactory, type SpecializedProcessValueFn, readsKeyValueUnchanged } from './processValueFactory';
 
 /**
  * Checks if two scope arrays overlap (have any common elements).
@@ -59,11 +59,6 @@ function createKeyDomain(def: InternalDatumPropertyDefinition<any>, domainMode: 
         domain.beginProvisionalSortedUnique();
     }
     return domain;
-}
-
-// Validation routes a key through the processor that rejects an absent property, so a valid key is never missing.
-function readsKeyValueUnchanged(def: InternalDatumPropertyDefinition<any>, accessors: Map<string, unknown>): boolean {
-    return def.validation != null && def.processor == null && def.forceValue == null && !accessors.has(def.property);
 }
 
 /** Value definitions whose column always equals their shared key's column wherever that key is valid. */
