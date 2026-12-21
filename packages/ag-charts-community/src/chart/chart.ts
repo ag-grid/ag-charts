@@ -7,6 +7,7 @@ import type {
     ModuleInstance,
     NormalisedTextOrSegments,
     RegistryRevision,
+    RenderDeadlineExceededError,
     Scene,
     SeriesChangeType,
 } from 'ag-charts-core';
@@ -27,6 +28,7 @@ import {
     TranslatableGroup,
     ZIndexMap,
     callWithContext,
+    checkRenderDeadline,
     createId,
     debouncedCallback,
     enterpriseRegistry,
@@ -36,12 +38,14 @@ import {
     isFiniteNumber,
     isInputPending,
     isObject,
+    isRenderDeadlineExceededError,
     joinElementIds,
     mergeDefaults,
     moduleMatchesChartType,
     pause,
     readContributedValue,
     roundTo,
+    setRenderDeadline,
     toPlainText,
     visitOptionsPath,
 } from 'ag-charts-core';
@@ -346,6 +350,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const container = resources?.container ?? options.processedOptions.container ?? undefined;
         const styleContainer = resources?.styleContainer ?? options.specialOverrides.styleContainer;
         const skipCss = options.specialOverrides.skipCss;
+        this.renderDeadline = options.specialOverrides.renderDeadline;
         if (scene) {
             this._firstAutoSize = false;
             this._lastAutoSize = [scene.width, scene.height, scene.pixelRatio];
@@ -825,6 +830,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     private runningUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private currentProcessingUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private updateShortcutCount = 0;
+    private renderAborted?: RenderDeadlineExceededError;
+    private readonly renderDeadline: number | undefined;
     private readonly seriesToUpdate: Set<ISeries<any, any, any>> = new Set();
     private readonly updateMutex = new Mutex();
     private clearCallbackCacheOnUpdate: boolean = false;
@@ -914,6 +921,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const reEvaluatesCallbacks =
             this.clearCallbackCacheOnUpdate && this.performUpdateType <= ChartUpdateType.PROCESS_DATA;
         this.ctx.validations.beginPass('update');
+        this.renderAborted = undefined;
+        if (this.renderDeadline !== undefined) {
+            setRenderDeadline(this.renderDeadline);
+        }
         let completed = false;
         try {
             const status = `${ChartUpdateType[this.performUpdateType]} ${this.updateShortcutCount > 0 ? '⚠️ redo #' + this.updateShortcutCount + ' ⚠️ ' : ''}`;
@@ -922,10 +933,17 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             });
             completed = reEvaluatesCallbacks && this.updateShortcutCount === 0;
         } catch (error) {
-            this.ctx.logger.error(error);
+            if (isRenderDeadlineExceededError(error)) {
+                this.renderAborted = error;
+            } else {
+                this.ctx.logger.error(error);
+            }
             this.runningUpdateType = ChartUpdateType.NONE;
             this._performUpdateNotify.notify();
         } finally {
+            if (this.renderDeadline !== undefined) {
+                setRenderDeadline(undefined);
+            }
             this.ctx.validations.endPass('update', completed);
         }
     }
@@ -1124,6 +1142,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const maxShortcuts = 3;
 
         if (this.destroyed) return true;
+
+        if (this.renderDeadline !== undefined) {
+            checkRenderDeadline();
+        }
 
         if (this.updateShortcutCount > maxShortcuts) {
             this.ctx.logger.warn(
@@ -1586,6 +1608,12 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             if (this.ctx.scene.waitingForUpdate()) {
                 await pause(50);
             }
+        }
+
+        if (this.renderAborted !== undefined) {
+            const aborted = this.renderAborted;
+            this.renderAborted = undefined;
+            throw aborted;
         }
     }
 

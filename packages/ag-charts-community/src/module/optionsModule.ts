@@ -180,6 +180,8 @@ export interface ChartSpecialOverrides {
     window: Window;
     styleContainer?: HTMLElement;
     skipCss?: boolean;
+    /** Absolute `performance.now()` instant past which a render aborts. Set server-side from `timeout`. */
+    renderDeadline?: number;
 }
 
 export interface ChartInternalOptionMetadata {

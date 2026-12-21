@@ -1,7 +1,7 @@
 import { FontLibrary } from 'skia-canvas';
 
 import { AgCharts } from 'ag-charts-community';
-import { enterpriseRegistry, withTimeout } from 'ag-charts-core';
+import { enterpriseRegistry, isRenderDeadlineExceededError, withTimeout } from 'ag-charts-core';
 // Side-effect: registers enterprise modules on enterpriseRegistry
 import 'ag-charts-enterprise';
 
@@ -86,54 +86,64 @@ export class AgChartsServerSide {
         // Serialize renders to prevent global document/window races
         const release = await this.acquireLock();
 
-        const env = createIsolatedEnvironment();
-
-        // Local canvas stack for this render
-        const mainCanvas = new NodeCanvas(width * pixelRatio, height * pixelRatio);
-        const canvasStack: NodeCanvasInstance[] = [mainCanvas];
-
-        let chart: { destroy(): void } | undefined;
-
         try {
-            patchDocumentCreateElement(env.document, {
-                getCanvas: () => canvasStack.shift() ?? new NodeCanvas(width * pixelRatio, height * pixelRatio),
-            });
+            const env = createIsolatedEnvironment();
 
-            const container = env.document.getElementById('container')!;
+            // Local canvas stack for this render
+            const mainCanvas = new NodeCanvas(width * pixelRatio, height * pixelRatio);
+            const canvasStack: NodeCanvasInstance[] = [mainCanvas];
 
-            // Not getWatermarkForegroundConfigForBrowser(): SSR must always watermark when unlicensed,
-            // including on localhost.
-            let chartOptions: any = options;
-            const licenseManager = enterpriseRegistry.licenseManager?.(env.document);
-            if (licenseManager) {
-                licenseManager.validateLicense();
-                const foreground = licenseManager.getWatermarkForegroundConfig();
-                if (foreground) {
-                    chartOptions = { ...options, foreground };
+            let chart: { destroy(): void } | undefined;
+
+            try {
+                patchDocumentCreateElement(env.document, {
+                    getCanvas: () => canvasStack.shift() ?? new NodeCanvas(width * pixelRatio, height * pixelRatio),
+                });
+
+                const container = env.document.getElementById('container')!;
+
+                // Not getWatermarkForegroundConfigForBrowser(): SSR must always watermark when unlicensed,
+                // including on localhost.
+                let chartOptions: any = options;
+                const licenseManager = enterpriseRegistry.licenseManager?.(env.document);
+                if (licenseManager) {
+                    licenseManager.validateLicense();
+                    const foreground = licenseManager.getWatermarkForegroundConfig();
+                    if (foreground) {
+                        chartOptions = { ...options, foreground };
+                    }
                 }
+
+                const createdChart = AgCharts[api]({
+                    ...chartOptions,
+                    container,
+                    document: env.document,
+                    window: env.window,
+                    skipCss: true,
+                    width,
+                    height,
+                    overrideDevicePixelRatio: pixelRatio,
+                    renderDeadline: performance.now() + timeout,
+                });
+                chart = createdChart;
+
+                try {
+                    await withTimeout(createdChart.waitForUpdate(), timeout, `Render timeout after ${timeout}ms`);
+                } catch (error) {
+                    if (isRenderDeadlineExceededError(error)) {
+                        throw new Error(`Render timeout after ${timeout}ms`);
+                    }
+                    throw error;
+                }
+
+                const exportOptions =
+                    format === 'jpeg' && quality !== undefined ? { quality: quality / 100 } : undefined;
+                return mainCanvas.toBufferSync(format, exportOptions);
+            } finally {
+                chart?.destroy();
+                env.dispose();
             }
-
-            const createdChart = AgCharts[api]({
-                ...chartOptions,
-                container,
-                document: env.document,
-                window: env.window,
-                skipCss: true,
-                width,
-                height,
-                overrideDevicePixelRatio: pixelRatio,
-            });
-            chart = createdChart;
-
-            await withTimeout(createdChart.waitForUpdate(), timeout, `Render timeout after ${timeout}ms`);
-
-            const exportOptions = format === 'jpeg' && quality !== undefined ? { quality: quality / 100 } : undefined;
-            const buffer = mainCanvas.toBufferSync(format, exportOptions);
-
-            return buffer;
         } finally {
-            chart?.destroy();
-            env.dispose();
             release();
         }
     }

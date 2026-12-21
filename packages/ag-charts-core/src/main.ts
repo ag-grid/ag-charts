@@ -50,6 +50,7 @@ export * from './async/deferredExecutor';
 export * from './async/functions';
 export * from './async/gestureDeferredRefresh';
 export * from './async/mutex';
+export * from './async/renderDeadline';
 
 // modules
 export * from './modules/baseManager';

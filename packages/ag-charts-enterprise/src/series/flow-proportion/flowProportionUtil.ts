@@ -1,5 +1,5 @@
 import type { _ModuleSupport } from 'ag-charts-community';
-import type { Logger } from 'ag-charts-core';
+import { type Logger, checkRenderDeadline } from 'ag-charts-core';
 
 export type FlowPart = 'node' | 'link';
 
@@ -69,7 +69,13 @@ export function computeNodeGraph<N extends Node, L extends Link<N>>(
     return { links, nodeGraph, maxPathLength };
 }
 
+let deadlineCheckCounter = 0;
+
 function findCircularLinks<N extends Node, L extends Link<N>>(links: L[], link: L, into: Set<L>, stack: L[]) {
+    if ((deadlineCheckCounter++ & 1023) === 0) {
+        checkRenderDeadline();
+    }
+
     const stackIndex = stack.indexOf(link);
     if (stackIndex !== -1) {
         for (let i = stackIndex; i < stack.length; i += 1) {

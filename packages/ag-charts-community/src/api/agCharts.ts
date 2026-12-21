@@ -398,6 +398,7 @@ class AgChartsInternal {
             window: userWindow,
             styleContainer,
             skipCss,
+            renderDeadline,
             // A wrapper validated its raw prop before merging its container in, so the diagnostic
             // arrives on the options object; strip it here so nothing downstream sees it.
             [OPTIONS_ARGUMENT_ISSUE]: taggedIssue,
@@ -405,7 +406,14 @@ class AgChartsInternal {
         } = (mutableOptions ?? {}) as Record<string | symbol, any>;
         argumentIssue ??= taggedIssue;
         const baseOptions = chart?.getChartOptions();
-        const newSpecialOverrides = { ...specialOverrides, document, window: userWindow, styleContainer, skipCss };
+        const newSpecialOverrides = {
+            ...specialOverrides,
+            document,
+            window: userWindow,
+            styleContainer,
+            skipCss,
+            renderDeadline,
+        };
         const withinStudio = isStudioChart(proxy, options);
         let licenceScope: LicenceScope | undefined;
         if (licenseManager == null && !withinStudio) {

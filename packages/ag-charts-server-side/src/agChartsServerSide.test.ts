@@ -1,9 +1,11 @@
 import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
 import { setupMockConsole } from 'ag-charts-test';
 
 import { AgChartsServerSide } from './agChartsServerSide';
+import * as environment from './environment';
 import type { AgFinancialChartRenderOptions, AgGaugeRenderOptions, AgRenderOptions } from './types';
 
 // Register community modules for testing
@@ -674,5 +676,86 @@ describe('AgChartsServerSide community-only watermark', () => {
         );
 
         expect(buffer).toMatchImageSnapshot(IMAGE_SNAPSHOT_OPTIONS);
+    });
+});
+
+describe('AgChartsServerSide render deadline', () => {
+    setupMockConsole();
+
+    afterEach(() => {
+        for (const method of ['error', 'warn'] as const) {
+            const mock = console[method] as Mock;
+            const unexpected = mock.mock.calls
+                .map((args) => String(args[0] ?? ''))
+                .filter((msg) => !msg.startsWith('*'));
+            mock.mockClear();
+            expect(unexpected).toEqual([]);
+        }
+    });
+
+    beforeAll(async () => {
+        const { AllEnterpriseModule } = await import('ag-charts-enterprise');
+        ModuleRegistry.registerModules(AllEnterpriseModule);
+    });
+
+    // Each layer fully connects to the next, so the Sankey circular-reference scan enumerates
+    // super-linearly many paths and holds the event loop - a CPU-bound render a setTimeout cannot stop.
+    function denseSankeyLinks(width: number, layers: number) {
+        const links: Array<{ from: string; to: string }> = [];
+        for (let layer = 0; layer < layers - 1; layer += 1) {
+            for (let a = 0; a < width; a += 1) {
+                for (let b = 0; b < width; b += 1) {
+                    links.push({ from: `${layer}_${a}`, to: `${layer + 1}_${b}` });
+                }
+            }
+        }
+        return links;
+    }
+
+    const cpuBoundSankey = (timeout: number): AgRenderOptions => ({
+        options: {
+            data: denseSankeyLinks(3, 15),
+            series: [{ type: 'sankey', fromKey: 'from', toKey: 'to' }],
+        },
+        width: 400,
+        height: 300,
+        timeout,
+    });
+
+    const simpleLine = (): AgRenderOptions =>
+        prepareRenderOptions({
+            options: {
+                data: [
+                    { x: 1, y: 10 },
+                    { x: 2, y: 20 },
+                    { x: 3, y: 15 },
+                ],
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+            },
+            width: 400,
+            height: 300,
+        });
+
+    it('rejects a CPU-bound render once the timeout deadline passes, returning no buffer', async () => {
+        await expect(AgChartsServerSide.render(cpuBoundSankey(500))).rejects.toThrow('Render timeout after 500ms');
+    });
+
+    it('clears the deadline so a later render with headroom still succeeds', async () => {
+        await expect(AgChartsServerSide.render(cpuBoundSankey(500))).rejects.toThrow('Render timeout after 500ms');
+
+        const buffer = await AgChartsServerSide.render(simpleLine());
+        expect(buffer[0]).toBe(0x89);
+    });
+
+    it('releases the render lock when environment setup throws', async () => {
+        const spy = vi.spyOn(environment, 'createIsolatedEnvironment').mockImplementationOnce(() => {
+            throw new Error('environment setup failed');
+        });
+
+        await expect(AgChartsServerSide.render(simpleLine())).rejects.toThrow('environment setup failed');
+        spy.mockRestore();
+
+        const buffer = await AgChartsServerSide.render(simpleLine());
+        expect(buffer[0]).toBe(0x89);
     });
 });

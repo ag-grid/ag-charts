@@ -15,7 +15,12 @@ export interface AgBaseRenderOptions {
     pixelRatio?: number;
     /** JPEG quality 0–100 (only applies when `format` is `'jpeg'`). */
     quality?: number;
-    /** Render timeout in milliseconds. Default: `30000`. */
+    /**
+     * Best-effort render timeout in milliseconds. The render aborts at known checkpoints once the
+     * deadline passes, but a single long synchronous step can overrun it, so it is not a guarantee.
+     *
+     * Default: `30000`
+     */
     timeout?: number;
 }
 
