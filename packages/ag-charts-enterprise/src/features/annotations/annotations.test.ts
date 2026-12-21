@@ -20,7 +20,9 @@ import {
     getAxisCoordinate,
     getAxisLayoutState,
     getSeriesRect,
+    getTooltipElement,
     hoverAction,
+    isTooltipVisible,
     keyDownAction,
     mouseDownAction,
     mouseUpAction,
@@ -36,6 +38,7 @@ import type {
     AgAnnotationValue,
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
+    AgEventMarkerAnnotation,
     AgHorizontalLineAnnotation,
 } from 'ag-charts-types';
 
@@ -1548,6 +1551,109 @@ describe('Annotations', () => {
             expect(beyond).not.toHaveProperty('x');
             expect(fibonacci).not.toHaveProperty('start.y');
             expect(anchored).not.toHaveProperty('x');
+        });
+
+        describe('event markers', () => {
+            const marker = (ratio: number, rest: Partial<AgEventMarkerAnnotation> = {}): AgEventMarkerAnnotation => ({
+                type: 'event-marker',
+                x: atRatio(ratio),
+                ...rest,
+            });
+            /** The centre of a default circle marker, size 20, whose bottom edge is `bottom` above the series area. */
+            const markerCentre = (ratio: number, bottom = 4) => canvasPoint(ratio, { offset: bottom + 10 });
+            const internal = () => deproxy(chart);
+            const shownTooltip = () => (isTooltipVisible(internal()) ? getTooltipElement(internal()) : null);
+
+            async function hoverAt({ x, y }: { x: number; y: number }) {
+                await hoverAction(x, y)(chart);
+                await waitForChartStability(chart);
+            }
+
+            it('draws each marker on the bottom of the series area at its x value, raised by its offset, over the markers before it', async () => {
+                await prepareFixedAxesChart([
+                    marker(0.2, { marker: { label: { text: 'E' } } }),
+                    marker(0.4, { marker: { shape: 'pin', fill: 'tomato' } }),
+                    marker(0.6, { marker: { label: { text: 'A' } } }),
+                    marker(0.61, { marker: { fill: 'seagreen', label: { text: 'B' } } }),
+                    marker(0.8, { y: { offset: 40 }, marker: { label: { text: 'N' } } }),
+                ]);
+                await compare();
+            });
+
+            it('shows a string tooltip as HTML and an object as a heading, rows and a symbol, and none for a marker without one', async () => {
+                const earnings = {
+                    heading: 'Earnings',
+                    symbol: { line: { stroke: 'red' } },
+                    data: [{ label: 'EPS', value: '2.18' }],
+                };
+                await prepareFixedAxesChart([
+                    marker(0.3, { tooltip: '<b>Dividend</b> 0.25' }),
+                    marker(0.6, { tooltip: earnings }),
+                    marker(0.9),
+                ]);
+
+                await hoverAt(markerCentre(0.3));
+                expect(shownTooltip()?.querySelector('b')?.textContent).toBe('Dividend');
+
+                await hoverAt(markerCentre(0.6));
+                const tooltip = shownTooltip();
+                expect(tooltip?.querySelector('.ag-charts-tooltip-heading')?.textContent).toBe('Earnings');
+                expect(tooltip?.querySelector('.ag-charts-tooltip-label')?.textContent).toBe('EPS');
+                expect(tooltip?.querySelector('.ag-charts-tooltip-value')?.textContent).toBe('2.18');
+                expect(tooltip?.querySelector('svg line, svg path')?.getAttribute('stroke')).toBe('red');
+
+                await hoverAt(markerCentre(0.9));
+                expect(shownTooltip()).toBeNull();
+            });
+
+            it('shows its tooltip in place of the series tooltip, which returns when the pointer does', async () => {
+                const juneRatio = (new Date('2024-06-15').getTime() - X_MIN) / (X_MAX - X_MIN);
+                await prepareFixedAxesChart([marker(juneRatio, { tooltip: 'Launch' })]);
+                const datum = canvasPoint(juneRatio, 0.5);
+
+                await hoverAt(datum);
+                const seriesTooltip = shownTooltip()?.textContent;
+                expect(seriesTooltip).toBeTruthy();
+
+                await hoverAt(markerCentre(juneRatio));
+                expect(shownTooltip()?.textContent).toBe('Launch');
+
+                await hoverAt(datum);
+                expect(shownTooltip()?.textContent).toBe(seriesTooltip);
+            });
+
+            it('neither selects nor drags a marker', async () => {
+                await prepareFixedAxesChart([marker(0.5, { tooltip: 'Launch' })]);
+                const state = chart.getState().annotations;
+                const centre = markerCentre(0.5);
+
+                await clickAt(centre);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                expect(chartBody().querySelector('.ag-charts-floating-toolbar')).toBeNull();
+
+                await hoverAt(centre);
+                await dragAction(centre, { x: centre.x + 50, y: centre.y - 50 })(chart);
+                await waitForChartStability(chart);
+                expect(chart.getState().annotations).toEqual(state);
+            });
+
+            it('warns about and drops an x position, a y value and a readOnly of false', async () => {
+                await prepareFixedAxesChart([
+                    marker(0.2, { x: { ratio: 0.2 } as never }),
+                    marker(0.5, { y: 50 as never }),
+                    { ...marker(0.8), readOnly: false } as AgEventMarkerAnnotation,
+                ]);
+
+                expectWarningsCalls().toEqual([
+                    [warning('annotations[0][type=event-marker].x', '{"ratio":0.2}', VALUE)],
+                    [warning('annotations[1][type=event-marker].y', '50', POSITION)],
+                    [warning('annotations[2][type=event-marker].readOnly', 'false', 'the value true')],
+                ]);
+                const [position, value, writeable] = chart.getState().annotations ?? [];
+                expect(position).not.toHaveProperty('x');
+                expect(value).toHaveProperty('y', { offset: 4 });
+                expect(writeable).toHaveProperty('readOnly', true);
+            });
         });
     });
 

@@ -56,6 +56,7 @@ import { CalloutScene } from './callout/calloutScene';
 import { horizontalLineDatum, verticalLineDatum } from './cross-line/crossLineDatum';
 import { CrossLineScene } from './cross-line/crossLineScene';
 import { type LastPrice, readLastPrice } from './cross-line/lastPriceLine';
+import { EventMarkerScene } from './event-marker/eventMarkerScene';
 import type { AnnotationScene as AnnotationSceneNode } from './scenes/annotationScene';
 import { TextualPointScene } from './scenes/textualPointScene';
 import { AnnotationSettingsDialog, type LinearSettingsDialogOptions } from './settings-dialog/settingsDialog';
@@ -68,7 +69,7 @@ import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet'
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
 import { captureColor } from './utils/styles';
-import { isAnchoredType, isEphemeralType, isTextType } from './utils/types';
+import { isAnchoredType, isEphemeralType, isEventMarkerType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
 import { invertCoords, toSeriesAreaRatios } from './utils/values';
@@ -150,6 +151,7 @@ export class Annotations extends AbstractModuleInstance {
         onFocus: (id) => this.onKeyboardFocus(id),
         onBlur: () => this.onKeyboardBlur(),
         onActivate: (id) => this.openOptionsWithKeyboard(id),
+        onEscape: () => this.updateMarkerTooltip(),
         onMoveKeyDown: (sourceEvent) => this.onMoveKeyDown(sourceEvent),
         onMoveEnd: () => this.endMove(),
         onMoveBlur: () => this.onMoveBlur(),
@@ -160,6 +162,11 @@ export class Annotations extends AbstractModuleInstance {
     private movingId?: string;
     /** The annotation whose list item, keyboard-opened toolbar or mover the keyboard is on, if any. */
     private keyboardFocusId?: string;
+
+    /** The index of the event marker whose tooltip is shown, if any. */
+    private markerTooltipIndex?: number;
+    /** Whether the pointer is over an annotation, which hides the series tooltip. */
+    private hoveringAnnotation = false;
     /** The annotation that the keyboard created, which starts moving once drawn, or once its text is entered. */
     private keyboardCreatedId?: string;
 
@@ -270,11 +277,13 @@ export class Annotations extends AbstractModuleInstance {
                     annotation.toggleHovered(contains, active === index, datum.readOnly);
                 });
 
+                this.hoveringAnnotation = hovered != null;
                 if (hovered != null) {
                     ctx.tooltipManager.suppressTooltip('annotations');
                 } else if (!this.isAnnotationState()) {
                     ctx.tooltipManager.unsuppressTooltip('annotations');
                 }
+                this.updateMarkerTooltip(hovered);
 
                 if (hovered == null || !this.annotationData.at(hovered)?.readOnly) {
                     this.ctx.domManager.updateCursor(
@@ -834,7 +843,7 @@ export class Annotations extends AbstractModuleInstance {
             return;
         }
 
-        annotationConfigs[datum.type].translate(node, datum, translation, context);
+        annotationConfigs[datum.type].translate?.(node, datum, translation, context);
     }
 
     private createAnnotationDatumCopy(
@@ -849,7 +858,7 @@ export class Annotations extends AbstractModuleInstance {
             return;
         }
 
-        return annotationConfigs[datum.type].copy(node, datum, newDatum, context);
+        return annotationConfigs[datum.type].copy?.(node, datum, newDatum, context);
     }
 
     private onRestoreAnnotations(event: { annotations: Array<AgAnnotation>; source: AgAnnotationsEventSource }) {
@@ -1561,6 +1570,7 @@ export class Annotations extends AbstractModuleInstance {
     private onKeyboardFocus(id: string) {
         this.keyboardFocusId = id;
         this.update();
+        this.updateMarkerTooltip(this.findIndexById(id));
         const context = this.getAnnotationContext();
         const node = this.annotations.at(this.findIndexById(id));
         if (context == null || node == null) return;
@@ -1582,8 +1592,36 @@ export class Annotations extends AbstractModuleInstance {
             if (this.keyboardFocusId == null) return;
             if (this.domProxy.containsFocus() || this.optionsToolbar.containsFocus()) return;
             this.keyboardFocusId = undefined;
+            this.updateMarkerTooltip();
             this.update();
         });
+    }
+
+    /** Show the tooltip of the event marker at `index`, or hide the one shown if it has none. */
+    private updateMarkerTooltip(index?: number) {
+        const { tooltipManager } = this.ctx;
+        const datum = index == null ? undefined : this.annotationData.at(index);
+        const node = index == null ? undefined : this.annotations.at(index);
+        if (datum == null || !isEventMarkerType(datum) || datum.tooltip == null || !EventMarkerScene.is(node)) {
+            if (this.markerTooltipIndex == null) return;
+            this.markerTooltipIndex = undefined;
+            tooltipManager.removeTooltip('annotations');
+            return;
+        }
+
+        this.markerTooltipIndex = index;
+        const { canvasX, canvasY } = node.getTooltipPoint();
+        tooltipManager.updateTooltipResult(
+            'annotations',
+            {
+                canvasX,
+                canvasY,
+                nodeCanvasX: canvasX,
+                nodeCanvasY: canvasY,
+                position: { anchorTo: 'node', placement: 'top' },
+            },
+            datum.tooltip
+        );
     }
 
     private openOptionsWithKeyboard(id: string) {
@@ -1822,7 +1860,7 @@ export class Annotations extends AbstractModuleInstance {
         state: _ModuleSupport.InteractionState.Annotations | _ModuleSupport.InteractionState.AnnotationsSelected
     ) {
         this.ctx.interactionManager.popState(state);
-        this.ctx.tooltipManager.unsuppressTooltip('annotations');
+        if (!this.hoveringAnnotation) this.ctx.tooltipManager.unsuppressTooltip('annotations');
     }
 
     private isEditing() {

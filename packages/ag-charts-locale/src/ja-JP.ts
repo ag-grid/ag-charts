@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_JA_JP: Record<string, string> = {
     ariaLabelAnnotationsList: 'アノテーション',
     ariaLabelAnnotation: '${description}、${type}の注釈',
     ariaLabelAnnotationRange: '${start} から ${end}',
+    ariaLabelAnnotationEventMarker: 'イベントマーカー',
     ariaLabelMovingAnnotation: '注釈を移動中',
     ariaAnnounceAnnotationUndo: '元に戻す、${description}',
     ariaAnnounceAnnotationRedo: 'やり直し、${description}',

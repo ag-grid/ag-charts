@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_FI_FI: Record<string, string> = {
     ariaLabelAnnotationsList: 'Muistiinpanot',
     ariaLabelAnnotation: '${description}, merkintä ${type}',
     ariaLabelAnnotationRange: '${start} - ${end}',
+    ariaLabelAnnotationEventMarker: 'Tapahtumamerkki',
     ariaLabelMovingAnnotation: 'Siirretään merkintää',
     ariaAnnounceAnnotationUndo: 'Kumoa, ${description}',
     ariaAnnounceAnnotationRedo: 'Tee uudelleen, ${description}',

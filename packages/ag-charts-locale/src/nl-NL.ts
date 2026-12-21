@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_NL_NL: Record<string, string> = {
     ariaLabelAnnotationsList: 'Annotaties',
     ariaLabelAnnotation: '${description}, annotatie ${type}',
     ariaLabelAnnotationRange: '${start} tot ${end}',
+    ariaLabelAnnotationEventMarker: 'Gebeurtenismarkering',
     ariaLabelMovingAnnotation: 'Annotatie wordt verplaatst',
     ariaAnnounceAnnotationUndo: 'Ongedaan maken, ${description}',
     ariaAnnounceAnnotationRedo: 'Opnieuw, ${description}',

@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_HI_IN: Record<string, string> = {
     ariaLabelAnnotationsList: 'एनोटेशन',
     ariaLabelAnnotation: '${description}, ${type} एनोटेशन',
     ariaLabelAnnotationRange: '${start} से ${end}',
+    ariaLabelAnnotationEventMarker: 'इवेंट मार्कर',
     ariaLabelMovingAnnotation: 'एनोटेशन खिसकाया जा रहा है',
     ariaAnnounceAnnotationUndo: 'पूर्ववत करें, ${description}',
     ariaAnnounceAnnotationRedo: 'फिर से करें, ${description}',

@@ -14,6 +14,8 @@ import type { HorizontalLineDatum, VerticalLineDatum } from './cross-line/crossL
 import type { CrossLineScene } from './cross-line/crossLineScene';
 import type { DisjointChannelDatum } from './disjoint-channel/disjointChannelDatum';
 import type { DisjointChannelScene } from './disjoint-channel/disjointChannelScene';
+import type { EventMarkerDatum } from './event-marker/eventMarkerDatum';
+import type { EventMarkerScene } from './event-marker/eventMarkerScene';
 import type { FibonacciRetracementTrendBasedDatum } from './fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import type { FibonacciRetracementTrendBasedScene } from './fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedScene';
 import type { FibonacciRetracementDatum } from './fibonacci-retracement/fibonacciRetracementDatum';
@@ -44,7 +46,13 @@ export type ChannelDatumType = ParallelChannelDatum | DisjointChannelDatum;
 export type MeasurerDatumType = DateRangeDatum | PriceRangeDatum | DatePriceRangeDatum | QuickDatePriceRangeDatum;
 
 export type AnnotationDatum =
-    LineDatumType | ChannelDatumType | FibonacciDatumType | TextualDatumType | ShapeDatumType | MeasurerDatumType;
+    | LineDatumType
+    | ChannelDatumType
+    | FibonacciDatumType
+    | TextualDatumType
+    | ShapeDatumType
+    | EventMarkerDatum
+    | MeasurerDatumType;
 
 export type EphemeralDatumType = QuickDatePriceRangeDatum;
 
@@ -73,6 +81,9 @@ export type AnnotationScene =
     // Shapes
     | ArrowUpScene
     | ArrowDownScene
+
+    // Events
+    | EventMarkerScene
 
     // Texts
     | CalloutScene
@@ -130,23 +141,23 @@ export interface AnnotationsStateMachineContext {
 export interface AnnotationTypeConfig<Datum extends AnnotationDatum, Scene extends AnnotationScene> {
     scene: Constructor<Scene>;
     update(node: AnnotationSceneNode<unknown>, datum: AnnotationDatum, context: AnnotationContext): void;
-    translate(
+    translate?(
         node: AnnotationSceneNode<unknown>,
         datum: AnnotationDatum,
         translation: Point,
         context: AnnotationContext
     ): void;
-    copy(
+    copy?(
         node: AnnotationSceneNode<unknown>,
         datum: AnnotationDatum,
         copiedDatum: AnnotationDatum,
         context: AnnotationContext
     ): Datum | undefined;
-    createState(
+    createState?(
         ctx: AnnotationsCreateStateMachineContext,
         helpers: AnnotationsStateMachineHelperFns
     ): StateMachine<any, any>;
-    dragState(ctx: AnnotationsStateMachineContext, helpers: AnnotationsStateMachineHelperFns): StateMachine<any, any>;
+    dragState?(ctx: AnnotationsStateMachineContext, helpers: AnnotationsStateMachineHelperFns): StateMachine<any, any>;
 }
 
 export interface AnnotationsStateMachineHelperFns {

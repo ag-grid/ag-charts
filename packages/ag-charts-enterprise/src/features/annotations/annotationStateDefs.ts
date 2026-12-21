@@ -4,6 +4,7 @@ import {
     and,
     attachDescription,
     boolean,
+    constant,
     date,
     isObject,
     number,
@@ -15,7 +16,9 @@ import {
     required,
     string,
     textAlign,
+    tooltipRendererResultDefs,
     typeUnion,
+    undocumentedDefs,
 } from 'ag-charts-core';
 
 import {
@@ -25,6 +28,7 @@ import {
     annotationCrossLineAxisLabelDef,
     annotationCrossLineStyleDefs,
     annotationDisjointChannelStyleDefs,
+    annotationEventMarkerStylesDefs,
     annotationFibonacciStylesDefs,
     annotationLineStyleDefs,
     annotationLineTextDefs,
@@ -110,6 +114,14 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             callout,
             'arrow-up': { ...annotationShapeStylesDefs, ...point, ...axes },
             'arrow-down': { ...annotationShapeStylesDefs, ...point, ...axes },
+            'event-marker': {
+                ...annotationEventMarkerStylesDefs,
+                x: required(value),
+                y: position,
+                tooltip: or(string, optionsDefs(tooltipRendererResultDefs, 'a tooltip object')),
+                // `getState()` emits it, but an event marker is always read-only.
+                ...undocumentedDefs({ readOnly: constant(true) }),
+            },
             'date-range': { ...measurer, extendAbove: boolean, extendBelow: boolean },
             'price-range': { ...measurer, extendLeft: boolean, extendRight: boolean },
             'date-price-range': measurer,

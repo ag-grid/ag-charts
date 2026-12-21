@@ -11,10 +11,19 @@ import type {
 import { type CalloutDatum, calloutDatum } from '../callout/calloutDatum';
 import { type CommentDatum, commentDatum } from '../comment/commentDatum';
 import type { CrossLineDatum } from '../cross-line/crossLineDatum';
+import type { EventMarkerDatum } from '../event-marker/eventMarkerDatum';
 import { quickDatePriceRangeDatum } from '../measurer/measurerDatum';
 import { type NoteTypeDatum, isNoteType } from '../note/noteDatum';
 import { type TextTypeDatum, anchoredTextDatum, textDatum } from '../text/textDatum';
-import { isChannelType, isCrossLineType, isLineType, isMeasurerType, isShapeType, isTextType } from './types';
+import {
+    isChannelType,
+    isCrossLineType,
+    isEventMarkerType,
+    isLineType,
+    isMeasurerType,
+    isShapeType,
+    isTextType,
+} from './types';
 
 type StyledLineDatumType = Exclude<LineDatumType | ChannelDatumType | MeasurerDatumType, EphemeralDatumType>;
 
@@ -58,8 +67,10 @@ export function hasBackground(datum: AnnotationDatum): datum is ChannelDatumType
     return isChannelType(datum) || isMeasurerType(datum);
 }
 
-export function hasStroke(datum: AnnotationDatum): datum is Exclude<AnnotationDatum, ShapeDatumType | TextTypeDatum> {
-    return !isShapeType(datum) && !textDatum.is(datum) && !anchoredTextDatum.is(datum);
+export function hasStroke(
+    datum: AnnotationDatum
+): datum is Exclude<AnnotationDatum, ShapeDatumType | TextTypeDatum | EventMarkerDatum> {
+    return !isShapeType(datum) && !isEventMarkerType(datum) && !textDatum.is(datum) && !anchoredTextDatum.is(datum);
 }
 
 export function hasExtendable(

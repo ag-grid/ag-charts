@@ -9,7 +9,13 @@ import {
     scaleLineDashName,
     toTextString,
 } from 'ag-charts-core';
-import type { AgLineDashName, AgTooltipRendererSymbolLine, PixelSize } from 'ag-charts-types';
+import type {
+    AgLineDashName,
+    AgTooltipRendererResult,
+    AgTooltipRendererSymbolLine,
+    PixelSize,
+    TextValue,
+} from 'ag-charts-types';
 
 import type { LegendLine, LegendMarker, LegendSymbolOptions } from '../legend/legendSymbol';
 import type { TooltipContent, TooltipStructuredContent } from '../tooltip/tooltip';
@@ -54,6 +60,14 @@ export function formatSeriesTooltip<P>(
     params: P
 ): TooltipContent {
     const overrides = tooltip.renderer == null ? undefined : callWithContext(callers, tooltip.renderer, params);
+    return applyTooltipResult(content, overrides);
+}
+
+/** Applies a tooltip renderer's result over the `content` built for it, which a text result replaces. */
+export function applyTooltipResult(
+    content: TooltipStructuredContent,
+    overrides: TextValue | AgTooltipRendererResult | undefined
+): TooltipContent {
     if (isString(overrides) || isNumber(overrides) || isDate(overrides)) {
         return { type: 'raw', rawHtmlString: toTextString(overrides) };
     }
@@ -67,7 +81,7 @@ export function formatSeriesTooltip<P>(
         const symbol: LegendSymbolOptions | undefined =
             content.symbol || overrides.symbol
                 ? {
-                      marker: resolveMarkerLineDash(mergedMarker),
+                      marker: resolveMarkerLineDash(mergedMarker) ?? { enabled: false },
                       // Built from the unresolved `mergedMarker` on purpose: a name that the line inherits
                       // scales by the line's width, not the marker's.
                       line: buildLineWithMarkerDefaults(mergedLineInput, mergedMarker),

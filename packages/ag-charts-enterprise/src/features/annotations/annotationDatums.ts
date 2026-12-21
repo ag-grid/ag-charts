@@ -8,6 +8,7 @@ import { calloutDatum } from './callout/calloutDatum';
 import { commentDatum } from './comment/commentDatum';
 import { horizontalLineDatum, verticalLineDatum } from './cross-line/crossLineDatum';
 import { disjointChannelDatum } from './disjoint-channel/disjointChannelDatum';
+import { eventMarkerDatum } from './event-marker/eventMarkerDatum';
 import { fibonacciRetracementTrendBasedDatum } from './fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import { fibonacciRetracementDatum } from './fibonacci-retracement/fibonacciRetracementDatum';
 import { arrowDatum, lineDatum } from './line/lineDatum';
@@ -38,6 +39,7 @@ export const annotationDatums: Record<AnnotationType, AnnotationDatumType<Annota
     [AnnotationType.Arrow]: arrowDatum,
     [AnnotationType.ArrowUp]: arrowUpDatum,
     [AnnotationType.ArrowDown]: arrowDownDatum,
+    [AnnotationType.EventMarker]: eventMarkerDatum,
     [AnnotationType.DateRange]: dateRangeDatum,
     [AnnotationType.PriceRange]: priceRangeDatum,
     [AnnotationType.DatePriceRange]: datePriceRangeDatum,

@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_SR_RS: Record<string, string> = {
     ariaLabelAnnotationsList: 'Анотације',
     ariaLabelAnnotation: '${description}, анотација ${type}',
     ariaLabelAnnotationRange: '${start} до ${end}',
+    ariaLabelAnnotationEventMarker: 'Ознака догађаја',
     ariaLabelMovingAnnotation: 'Померање анотације',
     ariaAnnounceAnnotationUndo: 'Поништи, ${description}',
     ariaAnnounceAnnotationRedo: 'Понови, ${description}',

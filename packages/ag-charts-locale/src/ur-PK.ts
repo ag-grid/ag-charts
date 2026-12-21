@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_UR_PK: Record<string, string> = {
     ariaLabelAnnotationsList: 'حاشیے',
     ariaLabelAnnotation: '${description}، ${type} تشریح',
     ariaLabelAnnotationRange: '${start} سے ${end}',
+    ariaLabelAnnotationEventMarker: 'ایونٹ مارکر',
     ariaLabelMovingAnnotation: 'تشریح منتقل کی جا رہی ہے',
     ariaAnnounceAnnotationUndo: 'کالعدم کریں، ${description}',
     ariaAnnounceAnnotationRedo: 'دوبارہ کریں، ${description}',

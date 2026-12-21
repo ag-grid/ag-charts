@@ -1016,6 +1016,33 @@ export const errorBarOptionsDefs: OptionsDefs<AgErrorBarOptions<any>> = {
     }),
 };
 
+export const tooltipRendererResultDefs: OptionsDefs<AgTooltipRendererResult> = {
+    heading: string,
+    title: string,
+    symbol: {
+        marker: {
+            enabled: boolean,
+            shape: shapeValidator,
+            ...fillOptionsDef,
+            stroke: colorOrRef,
+            strokeOpacity: ratio,
+            strokeWidth: positiveNumber,
+            ...lineDashOptionsDef,
+        },
+        line: {
+            enabled: boolean,
+            stroke: colorOrRef,
+            strokeWidth: positiveNumber,
+            strokeOpacity: ratio,
+            ...lineDashOptionsDef,
+        },
+    },
+    data: arrayOfDefs<AgTooltipRendererDataRow>({
+        label: string,
+        value: or(string, number, date),
+    }),
+};
+
 export const tooltipOptionsDefs: OptionsDefs<AgSeriesTooltip<any>> = {
     enabled: boolean,
     showArrow: boolean,
@@ -1025,35 +1052,7 @@ export const tooltipOptionsDefs: OptionsDefs<AgSeriesTooltip<any>> = {
             string,
             number,
             date,
-            optionsDefs<AgTooltipRendererResult>(
-                {
-                    heading: string,
-                    title: string,
-                    symbol: {
-                        marker: {
-                            enabled: boolean,
-                            shape: shapeValidator,
-                            ...fillOptionsDef,
-                            stroke: colorOrRef,
-                            strokeOpacity: ratio,
-                            strokeWidth: positiveNumber,
-                            ...lineDashOptionsDef,
-                        },
-                        line: {
-                            enabled: boolean,
-                            stroke: colorOrRef,
-                            strokeWidth: positiveNumber,
-                            strokeOpacity: ratio,
-                            ...lineDashOptionsDef,
-                        },
-                    },
-                    data: arrayOfDefs<AgTooltipRendererDataRow>({
-                        label: string,
-                        value: or(string, number, date),
-                    }),
-                },
-                'tooltip renderer result object'
-            )
+            optionsDefs<AgTooltipRendererResult>(tooltipRendererResultDefs, 'tooltip renderer result object')
         )
     ),
     position: {

@@ -12,6 +12,7 @@ import type {
 import type { AgToolbarButtonActionEvent, ToolbarButton, ToolbarSwitch } from './buttonOptions';
 import type { AgNumericValue } from './dataValues';
 import type { AgCssColorOrRef } from './themeParamsOptions';
+import type { AgTooltipRendererResult } from './tooltipOptions';
 import type { AgMarkerShape, AgMarkerShapeFn, ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
 
 // *********
@@ -50,6 +51,9 @@ export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extend
     'price-range'?: AgMeasurerAnnotationStyles;
     'date-price-range'?: AgMeasurerAnnotationStyles;
     'quick-date-price-range'?: AgQuickMeasurerAnnotationStyles;
+
+    // Events
+    'event-marker'?: AgEventMarkerAnnotationStyles;
 }
 
 export interface AgAnnotationAxesButtons extends Toggleable {
@@ -225,6 +229,8 @@ export type AgAnnotation =
     | AgArrowAnnotation
     | AgArrowUpAnnotation
     | AgArrowDownAnnotation
+    // Events
+    | AgEventMarkerAnnotation
     // Measurers
     | AgDateRangeAnnotation
     | AgPriceRangeAnnotation
@@ -410,6 +416,26 @@ export interface AgArrowUpAnnotation extends AgArrowMarkAnnotation {
 export interface AgArrowDownAnnotation extends AgArrowMarkAnnotation {
     /** Configuration for the arrow down annotation.*/
     type: 'arrow-down';
+}
+
+// *********************
+// * Event Annotations *
+// *********************/
+
+export interface AgEventMarkerAnnotationStyles extends Visible {
+    /** The marker drawn at the event. */
+    marker?: AgAnnotationMarker;
+}
+
+export interface AgEventMarkerAnnotation extends AgEventMarkerAnnotationStyles {
+    /** Configuration for the event marker annotation. */
+    type: 'event-marker';
+    /** The x-value of the event. */
+    x: AgAnnotationValue;
+    /** The position of the marker's bottom edge, from the bottom of the series area. */
+    y?: AgAnnotationSeriesAreaPosition;
+    /** The content of the tooltip shown when the marker is hovered or focused. */
+    tooltip?: string | AgTooltipRendererResult;
 }
 
 // ************************

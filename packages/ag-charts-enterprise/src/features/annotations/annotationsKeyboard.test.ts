@@ -8,7 +8,9 @@ import {
     expectSamePixels,
     getChartAriaLabel,
     getSeriesRect,
+    getTooltipElement,
     hoverAction,
+    isTooltipVisible,
     pressKey,
     setupMockCanvas,
     setupMockConsole,
@@ -289,6 +291,44 @@ describe('Annotations keyboard navigation', () => {
             await waitForChartStability(chart);
 
             expect(activeElement()).toBe(document.body);
+        });
+    });
+
+    describe('event markers', () => {
+        const marker = (day: string, label: string): AgAnnotation => ({
+            type: 'event-marker',
+            x: { __type: 'date', value: `2024-${day}` },
+            marker: { label: { text: label } },
+            tooltip: `${label} tooltip`,
+        });
+        const shownTooltip = () =>
+            isTooltipVisible(deproxy(chart)) ? getTooltipElement(deproxy(chart))?.textContent : undefined;
+
+        it('names an event marker by its label, its date and its type', async () => {
+            await prepareChart([marker('07-01', 'E')]);
+
+            expect(items()[0].textContent).toMatch(/^E, [^,]+, Event Marker annotation$/);
+        });
+
+        it('shows the tooltip of the focused marker until Escape is pressed or the focus leaves', async () => {
+            await prepareChart([marker('03-01', 'A'), marker('09-01', 'B')]);
+
+            await focusItem(0);
+            expect(shownTooltip()).toBe('A tooltip');
+
+            await keyDown(items()[0], 'ArrowDown');
+            expect(shownTooltip()).toBe('B tooltip');
+
+            await keyDown(items()[1], 'Escape');
+            expect(shownTooltip()).toBeUndefined();
+            expect(activeElement()).toBe(items()[1]);
+
+            await keyDown(items()[1], 'ArrowUp');
+            expect(shownTooltip()).toBe('A tooltip');
+
+            items()[0].blur();
+            await waitForChartStability(chart);
+            expect(shownTooltip()).toBeUndefined();
         });
     });
 

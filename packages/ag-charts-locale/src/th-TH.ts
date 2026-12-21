@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_TH_TH: Record<string, string> = {
     ariaLabelAnnotationsList: 'คำอธิบายประกอบ',
     ariaLabelAnnotation: '${description}, คำอธิบายประกอบ ${type}',
     ariaLabelAnnotationRange: '${start} ถึง ${end}',
+    ariaLabelAnnotationEventMarker: 'เครื่องหมายเหตุการณ์',
     ariaLabelMovingAnnotation: 'กำลังย้ายคำอธิบายประกอบ',
     ariaAnnounceAnnotationUndo: 'เลิกทำ, ${description}',
     ariaAnnounceAnnotationRedo: 'ทำซ้ำ, ${description}',

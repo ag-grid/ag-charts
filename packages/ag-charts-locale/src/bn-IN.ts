@@ -47,6 +47,7 @@ export const AG_CHARTS_LOCALE_BN_IN: Record<string, string> = {
     ariaLabelAnnotationsList: 'মন্তব্য',
     ariaLabelAnnotation: '${description}, ${type} মন্তব্য',
     ariaLabelAnnotationRange: '${start} থেকে ${end}',
+    ariaLabelAnnotationEventMarker: 'ইভেন্ট মার্কার',
     ariaLabelMovingAnnotation: 'মন্তব্য সরানো হচ্ছে',
     ariaAnnounceAnnotationUndo: 'পূর্বাবস্থা, ${description}',
     ariaAnnounceAnnotationRedo: 'পুনরায় করুন, ${description}',

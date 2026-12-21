@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_ET_EE: Record<string, string> = {
     ariaLabelAnnotationsList: 'Märkused',
     ariaLabelAnnotation: '${description}, märkus ${type}',
     ariaLabelAnnotationRange: '${start} kuni ${end}',
+    ariaLabelAnnotationEventMarker: 'Sündmuse tähis',
     ariaLabelMovingAnnotation: 'Märkuse liigutamine',
     ariaAnnounceAnnotationUndo: 'Võta tagasi, ${description}',
     ariaAnnounceAnnotationRedo: 'Tee uuesti, ${description}',

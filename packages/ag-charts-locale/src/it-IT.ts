@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_IT_IT: Record<string, string> = {
     ariaLabelAnnotationsList: 'Annotazioni',
     ariaLabelAnnotation: '${description}, annotazione ${type}',
     ariaLabelAnnotationRange: 'da ${start} a ${end}',
+    ariaLabelAnnotationEventMarker: 'Indicatore di evento',
     ariaLabelMovingAnnotation: "Spostamento dell'annotazione",
     ariaAnnounceAnnotationUndo: 'Annulla, ${description}',
     ariaAnnounceAnnotationRedo: 'Ripeti, ${description}',

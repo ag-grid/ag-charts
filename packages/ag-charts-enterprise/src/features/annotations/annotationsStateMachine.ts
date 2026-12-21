@@ -228,17 +228,15 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             },
         };
         const createStateMachines = Object.fromEntries(
-            Object.entries(annotationConfigs).map(([type, config]) => [
-                type,
-                config.createState(createStateMachineContext, stateMachineHelpers),
-            ])
+            Object.entries(annotationConfigs).flatMap(([type, config]) =>
+                config.createState ? [[type, config.createState(createStateMachineContext, stateMachineHelpers)]] : []
+            )
         ) as Record<AnnotationType, StateMachine<any, any>>;
 
         const dragStateMachines = Object.fromEntries(
-            Object.entries(annotationConfigs).map(([type, config]) => [
-                type,
-                config.dragState(ctx, stateMachineHelpers),
-            ])
+            Object.entries(annotationConfigs).flatMap(([type, config]) =>
+                config.dragState ? [[type, config.dragState(ctx, stateMachineHelpers)]] : []
+            )
         ) as Record<Partial<AnnotationType>, StateMachine<any, any>>;
 
         const actionColor = ({

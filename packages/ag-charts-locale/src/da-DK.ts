@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_DA_DK: Record<string, string> = {
     ariaLabelAnnotationsList: 'Anmærkninger',
     ariaLabelAnnotation: '${description}, anmærkning ${type}',
     ariaLabelAnnotationRange: '${start} til ${end}',
+    ariaLabelAnnotationEventMarker: 'Hændelsesmarkør',
     ariaLabelMovingAnnotation: 'Flytter anmærkning',
     ariaAnnounceAnnotationUndo: 'Fortryd, ${description}',
     ariaAnnounceAnnotationRedo: 'Gentag, ${description}',

@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_VI_VN: Record<string, string> = {
     ariaLabelAnnotationsList: 'Chú thích',
     ariaLabelAnnotation: '${description}, chú thích ${type}',
     ariaLabelAnnotationRange: '${start} đến ${end}',
+    ariaLabelAnnotationEventMarker: 'Điểm đánh dấu sự kiện',
     ariaLabelMovingAnnotation: 'Đang di chuyển chú thích',
     ariaAnnounceAnnotationUndo: 'Hoàn tác, ${description}',
     ariaAnnounceAnnotationRedo: 'Làm lại, ${description}',
