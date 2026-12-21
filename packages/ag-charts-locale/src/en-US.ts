@@ -281,6 +281,10 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     toolbarAnnotationsNote: 'Note',
     // Text for the annotation toolbar's text button
     toolbarAnnotationsText: 'Text',
+    // Text for the annotation toolbar's button for a text annotation that keeps its place in the chart as it zooms and pans
+    toolbarAnnotationsAnchoredText: 'Anchored Text',
+    // Text for the annotation toolbar's button for a note annotation that keeps its place in the chart as it zooms and pans
+    toolbarAnnotationsAnchoredNote: 'Anchored Note',
     // Text for the annotation toolbar's arrow button
     toolbarAnnotationsArrow: 'Arrow',
     // Text for the annotation toolbar's arrow up button

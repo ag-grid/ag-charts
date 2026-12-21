@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_RO_RO: Record<string, string> = {
     toolbarAnnotationsSettings: 'Setări',
     toolbarAnnotationsShapeAnnotations: 'Săgeți',
     toolbarAnnotationsText: 'Text',
+    toolbarAnnotationsAnchoredText: 'Text Ancorat',
+    toolbarAnnotationsAnchoredNote: 'Notă Ancorată',
     toolbarAnnotationsTextAnnotations: 'Adnotări text',
     toolbarAnnotationsTextColor: 'Culoarea textului',
     toolbarAnnotationsTextSize: 'Dimensiune text',

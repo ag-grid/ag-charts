@@ -155,6 +155,8 @@ export const AG_CHARTS_LOCALE_BN_IN: Record<string, string> = {
     toolbarAnnotationsComment: 'মন্তব্য',
     toolbarAnnotationsNote: 'নোট',
     toolbarAnnotationsText: 'টেক্সট',
+    toolbarAnnotationsAnchoredText: 'স্থির টেক্সট',
+    toolbarAnnotationsAnchoredNote: 'স্থির নোট',
     toolbarAnnotationsArrow: 'তীরচিহ্ন',
     toolbarAnnotationsArrowUp: 'ওপরের তীরচিহ্ন',
     toolbarAnnotationsArrowDown: 'নিচের তীরচিহ্ন',
