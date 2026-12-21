@@ -53,6 +53,7 @@ import {
     axisReflowSpec,
     cartesianChartAssertions,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     createSceneGeometrySampler,
     deproxy,
@@ -244,6 +245,31 @@ describe('LineSeries', () => {
     });
 
     const ctx = setupMockCanvas();
+
+    describe('AG-19896 reversed x axis', () => {
+        const frames = spyOnAnimationFrames();
+
+        it('should still draw the series after an animated update with unchanged data', async () => {
+            const data = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
+            chart = await createChart({
+                data,
+                series: [{ type: 'line', xKey: 'x', yKey: 'y', stroke: 'red', marker: { enabled: false } }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', reverse: true },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+            await frames.runToEnd(chart);
+            const red = [255, 0, 0, 255];
+            const drawn = countChartPixels(chart, red);
+            expect(drawn).toBeGreaterThan(0);
+
+            await chart.updateDelta({ data: data.map((d) => ({ ...d })) });
+            await frames.runToEnd(chart);
+
+            expect(countChartPixels(chart, red)).toBe(drawn);
+        });
+    });
 
     // Frame-trajectory invariants for a path series: the sampler reads back the drawn geometry each frame —
     // bbox extent, `top@<i>` (topmost y at fixed x-stations) and `subpaths` (a stroke gap adds subpaths).

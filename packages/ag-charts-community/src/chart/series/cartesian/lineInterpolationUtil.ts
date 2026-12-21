@@ -651,7 +651,11 @@ export function pairUpSpans(
         axisContext.oldDataAxisIndices.length + axisContext.newDataAxisIndices.length + 2
     ) {
         return replotXAnimation(newData, oldData);
-    } else {
-        return phaseAnimation(axisContext, newData, oldData, collapseMode);
     }
+
+    const result = phaseAnimation(axisContext, newData, oldData, collapseMode);
+    if (result.removed.length === 0 && result.moved.length === 0 && result.added.length === 0) {
+        return newData.data.length === 0 && oldData.data.length === 0 ? result : undefined;
+    }
+    return result;
 }
