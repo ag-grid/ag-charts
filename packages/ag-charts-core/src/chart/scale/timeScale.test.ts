@@ -12,6 +12,14 @@ import {
 } from '../../time/duration';
 import { TimeScale } from './timeScale';
 
+const intervalParams = (interval: AgTimeInterval | AgTimeIntervalUnit | undefined) => ({
+    nice: [true, true] as [boolean, boolean],
+    interval,
+    tickCount: 5,
+    minTickCount: 0,
+    maxTickCount: Infinity,
+});
+
 describe('TimeScale', () => {
     it('should create nice domain', () => {
         const scale = new TimeScale();
@@ -232,14 +240,6 @@ describe('TimeScale', () => {
 });
 
 describe('TimeScale intervalIgnored', () => {
-    const params = (interval: AgTimeInterval | AgTimeIntervalUnit) => ({
-        nice: [true, true] as [boolean, boolean],
-        interval,
-        tickCount: 5,
-        minTickCount: 0,
-        maxTickCount: Infinity,
-    });
-
     function scaleOver(pixels: number) {
         const scale = new TimeScale();
         scale.domain = [new Date(2024, 0, 1), new Date(2024, 11, 31)];
@@ -249,10 +249,34 @@ describe('TimeScale intervalIgnored', () => {
 
     it('is set when the interval is rejected as too dense', () => {
         // A day interval over a year is more than one tick per pixel of a 50px range.
-        expect(scaleOver(50).ticks(params('day'))?.intervalIgnored).toBe(true);
+        expect(scaleOver(50).ticks(intervalParams('day'))?.intervalIgnored).toBe(true);
     });
 
     it('is unset when the interval is honoured', () => {
-        expect(scaleOver(1000).ticks(params('month'))?.intervalIgnored).toBeUndefined();
+        expect(scaleOver(1000).ticks(intervalParams('month'))?.intervalIgnored).toBeUndefined();
+    });
+});
+
+describe('TimeScale dense interval nice-domain guard', () => {
+    function scaleOver(domain: [Date, Date], pixels = 600) {
+        const scale = new TimeScale();
+        scale.domain = domain;
+        scale.range = [0, pixels];
+        return scale;
+    }
+
+    it('nices a far-off date with the automatic interval when the configured one is too dense', () => {
+        const domain: [Date, Date] = [new Date(2026, 0, 1), new Date(9999, 11, 31)];
+        const configured = scaleOver(domain).niceDomain(intervalParams('day'));
+        const automatic = scaleOver(domain).niceDomain(intervalParams(undefined));
+        expect(configured).toEqual(automatic);
+    });
+
+    it('honours a configured interval that is not too dense for the range', () => {
+        const domain: [Date, Date] = [new Date(2024, 0, 1, 6), new Date(2024, 0, 4, 18)];
+        expect(scaleOver(domain).niceDomain(intervalParams('day'))).toEqual([
+            new Date(2024, 0, 1),
+            new Date(2024, 0, 5),
+        ]);
     });
 });

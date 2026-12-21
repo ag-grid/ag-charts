@@ -1,7 +1,7 @@
 import type { AgTimeInterval, AgTimeIntervalUnit, AgTimeValue } from 'ag-charts-types';
 
 import type { Logger } from '../../logging/logger';
-import { intervalRange, intervalRangeStartIndex } from '../../time/range';
+import { intervalRange, intervalRangeCount, intervalRangeStartIndex } from '../../time/range';
 import { TickIntervals, defaultEpoch, getTickTimeInterval, isDenseInterval } from '../../time/ticks';
 import { dateToNumber, timeValueToNumber } from '../../time/timeFormatDefaults';
 import { intervalStep } from '../../time/timeInterval';
@@ -169,12 +169,12 @@ export function getDateTicksForInterval({
     }
 
     if (typeof interval !== 'number') {
-        const ticks = intervalRange(interval, new Date(start), new Date(stop), { visibleRange, extend });
-        if (isDenseInterval(ticks.length, availableRange, logger)) {
+        const count = intervalRangeCount(interval, new Date(start), new Date(stop), { visibleRange, extend });
+        if (isDenseInterval(count + 1, availableRange, logger)) {
             return;
         }
 
-        return ticks;
+        return intervalRange(interval, new Date(start), new Date(stop), { visibleRange, extend });
     }
 
     const absInterval = Math.abs(interval);
@@ -211,7 +211,15 @@ function updateNiceDomainIteration(
 
     let i: AgTimeInterval | AgTimeIntervalUnit | undefined;
 
-    if (interval != null && typeof interval !== 'number') {
+    if (
+        interval != null &&
+        typeof interval !== 'number' &&
+        !isDenseInterval(
+            intervalRangeCount(interval, new Date(start), new Date(stop), { extend: true }) + 1,
+            availableRange,
+            logger
+        )
+    ) {
         i = interval;
     } else {
         let tickCount: number | undefined;
