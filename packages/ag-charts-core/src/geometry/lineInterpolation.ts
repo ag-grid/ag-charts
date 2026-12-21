@@ -201,7 +201,7 @@ function reverseSpan(span: Span): Span {
 export function clipSpanX(span: Span, x0: number, x1: number): Span {
     const [start, end] = spanRange(span);
     if (start.x > end.x) {
-        return reverseSpan(clipSpanX(reverseSpan(span), x1, x0));
+        return reverseSpan(clipSpanX(reverseSpan(span), Math.min(x0, x1), Math.max(x0, x1)));
     }
 
     const { moveTo } = span;
