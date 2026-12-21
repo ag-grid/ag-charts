@@ -61,6 +61,7 @@ import {
     expectMonotonic,
     expectNoAnimation,
     expectSceneTrajectory,
+    expectTrajectoryMirroredX,
     getAxisScaleDomain,
     getVisibleLabelNodes,
     hoverAction,
@@ -285,25 +286,6 @@ describe('LineSeries', () => {
             category: { axis: { type: 'category' }, toX: (x: number) => `c${x}` },
         } as const;
 
-        // A reversed x axis must draw the horizontal mirror of the same chart on a normal axis, on every frame.
-        const expectMirrored = (normal: SceneGeometrySample, reversed: SceneGeometrySample, frame: number) => {
-            const keys = [...normal.keys()].filter(
-                (key) => key.startsWith('series[0]') && normal.get(key)!['top@0'] != null
-            );
-            expect(keys.length).toBeGreaterThan(0);
-            for (const key of keys) {
-                const n = normal.get(key)!;
-                const r = reversed.get(key);
-                expect(r?.['top@0'], `frame ${frame} ${key}`).toBeDefined();
-                for (const prop of ['y', 'width', 'height', 'subpaths']) {
-                    expect(r![prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
-                }
-                for (let i = 0; i <= 4; i++) {
-                    expect(r![`top@${i}`], `frame ${frame} ${key} top@${i}`).toBeCloseTo(n[`top@${4 - i}`], 0);
-                }
-            }
-        };
-
         type MirrorCase = {
             series: 'line' | 'area';
             axisType: keyof typeof X_AXES;
@@ -356,13 +338,7 @@ describe('LineSeries', () => {
                     return trajectory;
                 };
 
-                const normal = await capture(false);
-                const reversed = await capture(true);
-
-                expect(reversed).toHaveLength(normal.length);
-                for (let frame = 0; frame < normal.length; frame++) {
-                    expectMirrored(normal[frame], reversed[frame], frame);
-                }
+                expectTrajectoryMirroredX(await capture(false), await capture(true));
             }
         );
     });

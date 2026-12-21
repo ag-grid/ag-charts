@@ -2101,6 +2101,36 @@ export function createSceneGeometrySampler(
 }
 
 /**
+ * Asserts every frame of `reversed`, captured on a reversed x axis, draws the horizontal mirror of the same frame of
+ * `normal`: each path under `keyPrefix` keeps its vertical extent, width and subpaths, with its `top@<i>` stations flipped.
+ */
+export function expectTrajectoryMirroredX(
+    normal: SceneGeometrySample[],
+    reversed: SceneGeometrySample[],
+    keyPrefix = 'series[0]'
+) {
+    expect(reversed).toHaveLength(normal.length);
+    for (const [frame, normalSample] of normal.entries()) {
+        const keys = [...normalSample.keys()].filter(
+            (key) => key.startsWith(keyPrefix) && normalSample.get(key)!['top@0'] != null
+        );
+        expect(keys.length, `frame ${frame} drawn paths`).toBeGreaterThan(0);
+        for (const key of keys) {
+            const n = normalSample.get(key)!;
+            const r = reversed[frame].get(key);
+            expect(r?.['top@0'], `frame ${frame} ${key}`).toBeDefined();
+            for (const prop of ['y', 'width', 'height', 'subpaths']) {
+                expect(r![prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
+            }
+            const stations = Object.keys(n).filter((prop) => prop.startsWith('top@')).length;
+            for (let i = 0; i < stations; i++) {
+                expect(r![`top@${i}`], `frame ${frame} ${key} top@${i}`).toBeCloseTo(n[`top@${stations - 1 - i}`], 0);
+            }
+        }
+    }
+}
+
+/**
  * `degenerate` opts a property into legitimately non-finite frames (e.g. a line gap where a datum is
  * `undefined` leaves stations with no crossing): non-finite samples are treated as absent instead of
  * failing, and any other expectations in the same list are checked over the finite frames only.
