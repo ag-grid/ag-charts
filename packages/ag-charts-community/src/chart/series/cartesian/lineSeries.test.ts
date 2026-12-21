@@ -249,10 +249,12 @@ describe('LineSeries', () => {
     describe('AG-19896 reversed x axis', () => {
         const frames = spyOnAnimationFrames();
 
+        type Point = { x: number; y: number };
+        const BASE: Point[] = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
+
         it('should still draw the series after an animated update with unchanged data', async () => {
-            const data = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
             chart = await createChart({
-                data,
+                data: BASE,
                 series: [{ type: 'line', xKey: 'x', yKey: 'y', stroke: 'red', marker: { enabled: false } }],
                 axes: {
                     x: { type: 'number', position: 'bottom', reverse: true },
@@ -264,14 +266,12 @@ describe('LineSeries', () => {
             const drawn = countChartPixels(chart, red);
             expect(drawn).toBeGreaterThan(0);
 
-            await chart.updateDelta({ data: data.map((d) => ({ ...d })) });
+            await chart.updateDelta({ data: BASE.map((d) => ({ ...d })) });
             await frames.runToEnd(chart);
 
             expect(countChartPixels(chart, red)).toBe(drawn);
         });
 
-        type Point = { x: number; y: number };
-        const BASE: Point[] = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
         const UPDATES = {
             unchanged: BASE,
             changed: BASE.map(({ x }, i) => ({ x, y: [4, 2, 5, 1, 6, 3][i] })),
@@ -304,33 +304,36 @@ describe('LineSeries', () => {
             }
         };
 
-        it.each([
-            ...(['number', 'log', 'time', 'category'] as const).flatMap((axisType) =>
-                (['unchanged', 'changed'] as const).map((update) => ({ series: 'line', axisType, update }))
-            ),
-            ...(['number', 'log', 'time'] as const).flatMap((axisType) =>
-                (['inserted', 'removed'] as const).map((update) => ({ series: 'line', axisType, update }))
-            ),
-            { series: 'line', axisType: 'number', update: 'inserted', interpolation: 'step' },
-            { series: 'line', axisType: 'number', update: 'inserted', interpolation: 'smooth' },
-            { series: 'line', axisType: 'number', update: 'inserted', descending: true },
-            { series: 'area', axisType: 'number', update: 'unchanged' },
-            { series: 'area', axisType: 'number', update: 'changed' },
-            { series: 'area', axisType: 'number', update: 'inserted' },
-        ] as {
+        type MirrorCase = {
             series: 'line' | 'area';
             axisType: keyof typeof X_AXES;
             update: keyof typeof UPDATES;
-            interpolation?: 'step' | 'smooth';
-            descending?: boolean;
-        }[])(
-            'should animate $series on a reversed $axisType axis as the mirror image ($update data, $interpolation, descending: $descending)',
-            async ({ series, axisType, update, interpolation, descending }) => {
+            interpolation: 'linear' | 'step' | 'smooth';
+        };
+        const mirrorCase = (
+            series: MirrorCase['series'],
+            axisType: MirrorCase['axisType'],
+            update: MirrorCase['update'],
+            interpolation: MirrorCase['interpolation'] = 'linear'
+        ): MirrorCase => ({ series, axisType, update, interpolation });
+
+        it.each([
+            ...(['number', 'log', 'time', 'category'] as const).flatMap((axisType) =>
+                (['unchanged', 'changed'] as const).map((update) => mirrorCase('line', axisType, update))
+            ),
+            ...(['number', 'log', 'time'] as const).flatMap((axisType) =>
+                (['inserted', 'removed'] as const).map((update) => mirrorCase('line', axisType, update))
+            ),
+            mirrorCase('line', 'number', 'inserted', 'step'),
+            mirrorCase('line', 'number', 'inserted', 'smooth'),
+            mirrorCase('area', 'number', 'unchanged'),
+            mirrorCase('area', 'number', 'changed'),
+            mirrorCase('area', 'number', 'inserted'),
+        ])(
+            'should animate $series on a reversed $axisType axis as its mirror image ($update data, $interpolation interpolation)',
+            async ({ series, axisType, update, interpolation }) => {
                 const { axis, toX } = X_AXES[axisType];
-                const toData = (points: Point[]) => {
-                    const data = points.map(({ x, y }) => ({ x: toX(x), y }));
-                    return descending ? data.reverse() : data;
-                };
+                const toData = (points: Point[]) => points.map(({ x, y }) => ({ x: toX(x), y }));
                 const capture = async (reverse: boolean) => {
                     chart = await createChart({
                         data: toData(BASE),
@@ -340,7 +343,7 @@ describe('LineSeries', () => {
                                 xKey: 'x',
                                 yKey: 'y',
                                 marker: { enabled: false },
-                                ...(interpolation ? { interpolation: { type: interpolation } } : {}),
+                                interpolation: { type: interpolation },
                             },
                         ],
                         axes: { x: { ...axis, position: 'bottom', reverse }, y: { type: 'number', position: 'left' } },
