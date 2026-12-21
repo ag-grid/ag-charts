@@ -164,142 +164,168 @@ export function rescaleSpan(span: Span, nextStart: Point, nextEnd: Point): Span 
     }
 }
 
-function reverseSpan(span: Span): Span {
-    const { moveTo } = span;
+/**
+ * Clips `span` to the x range from `x0` to `x1`, given in the span's own direction; the result keeps that direction.
+ * A right-to-left span is clipped in left-to-right order and its result written back right-to-left.
+ */
+export function clipSpanX(span: Span, x0: number, x1: number): Span {
+    const [start, end] = spanRange(span);
+    const reversed = start.x > end.x;
+    const left = reversed ? end : start;
+    const right = reversed ? start : end;
+    const clipX0 = reversed ? Math.min(x0, x1) : x0;
+    const clipX1 = reversed ? Math.max(x0, x1) : x1;
+
+    if (clipX1 < left.x) {
+        return rescaleSpan(span, left, left);
+    } else if (clipX0 > right.x) {
+        return rescaleSpan(span, right, right);
+    }
+
     switch (span.type) {
         case 'linear':
-            return { type: 'linear', moveTo, x0: span.x1, y0: span.y1, x1: span.x0, y1: span.y0 };
+            return clipLinearSpanX(span, left, right, clipX0, clipX1, reversed);
         case 'step':
-            return { type: 'step', moveTo, x0: span.x1, y0: span.y1, x1: span.x0, y1: span.y0, stepX: span.stepX };
+            return clipStepSpanX(span, left, right, clipX0, clipX1, reversed);
         case 'cubic':
-            return {
-                type: 'cubic',
-                moveTo,
-                cp0x: span.cp3x,
-                cp0y: span.cp3y,
-                cp1x: span.cp2x,
-                cp1y: span.cp2y,
-                cp2x: span.cp1x,
-                cp2y: span.cp1y,
-                cp3x: span.cp0x,
-                cp3y: span.cp0y,
-            };
+            return clipCubicSpanX(span, clipX0, clipX1, reversed);
         case 'multi-line':
-            return {
-                type: 'multi-line',
-                moveTo,
-                x0: span.x1,
-                y0: span.y1,
-                x1: span.x0,
-                y1: span.y0,
-                midPoints: span.midPoints.toReversed(),
-            };
+            return clipMultiLineSpanX(span, left, right, clipX0, clipX1, reversed);
     }
 }
 
-/** Clips `span` to the x range from `x0` to `x1`, given in the span's own direction; the result keeps that direction. */
-export function clipSpanX(span: Span, x0: number, x1: number): Span {
-    const [start, end] = spanRange(span);
-    if (start.x > end.x) {
-        return reverseSpan(clipSpanX(reverseSpan(span), Math.min(x0, x1), Math.max(x0, x1)));
-    }
-
+function clipLinearSpanX(
+    span: LinearSpan,
+    left: Point,
+    right: Point,
+    x0: number,
+    x1: number,
+    reversed: boolean
+): LinearSpan {
     const { moveTo } = span;
-    const { x: spanX0, y: spanY0 } = start;
-    const { x: spanX1, y: spanY1 } = end;
+    const m = left.y === right.y ? undefined : (right.y - left.y) / (right.x - left.x);
+    const y0 = m == null ? left.y : m * (x0 - left.x) + left.y;
+    const y1 = m == null ? left.y : m * (x1 - left.x) + left.y;
+    return reversed
+        ? { type: 'linear', moveTo, x0: x1, y0: y1, x1: x0, y1: y0 }
+        : { type: 'linear', moveTo, x0, y0, x1, y1 };
+}
 
-    if (x1 < spanX0) {
-        return rescaleSpan(span, start, start);
-    } else if (x0 > spanX1) {
-        return rescaleSpan(span, end, end);
+function clipStepSpanX(span: StepSpan, left: Point, right: Point, x0: number, x1: number, reversed: boolean): StepSpan {
+    const { moveTo } = span;
+    let y0 = left.y;
+    let y1 = right.y;
+    let stepX = span.stepX;
+    if (x1 <= stepX) {
+        y1 = y0;
+        stepX = x1;
+    } else if (x0 >= stepX) {
+        y0 = y1;
+        stepX = x0;
     }
+    return reversed
+        ? { type: 'step', moveTo, x0: x1, y0: y1, x1: x0, y1: y0, stepX }
+        : { type: 'step', moveTo, x0, y0, x1, y1, stepX };
+}
 
-    switch (span.type) {
-        case 'linear': {
-            const m = spanY0 === spanY1 ? undefined : (spanY1 - spanY0) / (spanX1 - spanX0);
-            const y0 = m == null ? spanY0 : m * (x0 - spanX0) + spanY0;
-            const y1 = m == null ? spanY0 : m * (x1 - spanX0) + spanY0;
-            return { type: 'linear', moveTo, x0, y0, x1, y1 };
-        }
-        case 'step':
-            if (x1 <= span.stepX) {
-                const y = span.y0;
-                return { type: 'step', moveTo, x0, y0: y, x1, y1: y, stepX: x1 };
-            } else if (x0 >= span.stepX) {
-                const y = span.y1;
-                return { type: 'step', moveTo, x0, y0: y, x1, y1: y, stepX: x0 };
-            } else {
-                const { y0, y1, stepX } = span;
-                return { type: 'step', moveTo, x0, y0, x1, y1, stepX };
-            }
-        case 'cubic': {
-            const t0 = solveBezier(span.cp0x, span.cp1x, span.cp2x, span.cp3x, x0);
-            let [_unused, bezier] = splitBezier2D(
-                span.cp0x,
-                span.cp0y,
-                span.cp1x,
-                span.cp1y,
-                span.cp2x,
-                span.cp2y,
-                span.cp3x,
-                span.cp3y,
-                t0
-            );
-            const t1 = solveBezier(bezier[0].x, bezier[1].x, bezier[2].x, bezier[3].x, x1);
-            [bezier, _unused] = splitBezier2D(
-                bezier[0].x,
-                bezier[0].y,
-                bezier[1].x,
-                bezier[1].y,
-                bezier[2].x,
-                bezier[2].y,
-                bezier[3].x,
-                bezier[3].y,
-                t1
-            );
-            return {
-                type: 'cubic',
-                moveTo,
-                cp0x: bezier[0].x,
-                cp0y: bezier[0].y,
-                cp1x: bezier[1].x,
-                cp1y: bezier[1].y,
-                cp2x: bezier[2].x,
-                cp2y: bezier[2].y,
-                cp3x: bezier[3].x,
-                cp3y: bezier[3].y,
-            };
-        }
-        case 'multi-line': {
-            const { midPoints } = span;
+function clipCubicSpanX(span: CubicSpan, x0: number, x1: number, reversed: boolean): CubicSpan {
+    const { moveTo } = span;
+    const t0 = reversed
+        ? solveBezier(span.cp3x, span.cp2x, span.cp1x, span.cp0x, x0)
+        : solveBezier(span.cp0x, span.cp1x, span.cp2x, span.cp3x, x0);
+    let [_unused, bezier] = reversed
+        ? splitBezier2D(span.cp3x, span.cp3y, span.cp2x, span.cp2y, span.cp1x, span.cp1y, span.cp0x, span.cp0y, t0)
+        : splitBezier2D(span.cp0x, span.cp0y, span.cp1x, span.cp1y, span.cp2x, span.cp2y, span.cp3x, span.cp3y, t0);
+    const t1 = solveBezier(bezier[0].x, bezier[1].x, bezier[2].x, bezier[3].x, x1);
+    [bezier, _unused] = splitBezier2D(
+        bezier[0].x,
+        bezier[0].y,
+        bezier[1].x,
+        bezier[1].y,
+        bezier[2].x,
+        bezier[2].y,
+        bezier[3].x,
+        bezier[3].y,
+        t1
+    );
+    const [p0, p1, p2, p3] = bezier;
+    return reversed
+        ? {
+              type: 'cubic',
+              moveTo,
+              cp0x: p3.x,
+              cp0y: p3.y,
+              cp1x: p2.x,
+              cp1y: p2.y,
+              cp2x: p1.x,
+              cp2y: p1.y,
+              cp3x: p0.x,
+              cp3y: p0.y,
+          }
+        : {
+              type: 'cubic',
+              moveTo,
+              cp0x: p0.x,
+              cp0y: p0.y,
+              cp1x: p1.x,
+              cp1y: p1.y,
+              cp2x: p2.x,
+              cp2y: p2.y,
+              cp3x: p3.x,
+              cp3y: p3.y,
+          };
+}
 
-            const midPointStartIndex = midPoints.findLastIndex((midPoint) => midPoint.x <= x0);
-            let midPointEndIndex = midPoints.findIndex((midPoint) => midPoint.x >= x1);
-            if (midPointEndIndex === -1) midPointEndIndex = midPoints.length;
+function clipMultiLineSpanX(
+    span: MultiLineSpan,
+    left: Point,
+    right: Point,
+    x0: number,
+    x1: number,
+    reversed: boolean
+): MultiLineSpan {
+    const { moveTo, midPoints } = span;
+    const count = midPoints.length;
 
-            const startPoint = midPointStartIndex >= 0 ? midPoints[midPointStartIndex] : undefined;
-            const startX = startPoint?.x ?? spanX0;
-            const startY = startPoint?.y ?? spanY0;
-
-            const endPoint = midPointEndIndex < midPoints.length ? midPoints[midPointEndIndex] : undefined;
-            const endX = endPoint?.x ?? spanX1;
-            const endY = endPoint?.y ?? spanY1;
-
-            const m = startY === endY ? undefined : (endY - startY) / (endX - startX);
-            const y0 = m == null ? startY : m * (startX - spanX0) + startY;
-            const y1 = m == null ? startY : m * (endX - spanX0) + startY;
-
-            return {
-                type: 'multi-line',
-                moveTo,
-                x0,
-                y0,
-                x1,
-                y1,
-                midPoints: midPoints.slice(Math.max(midPointStartIndex, 0), midPointEndIndex),
-            };
-        }
+    // Indices in left-to-right order, read from the right-to-left array without copying it.
+    let midPointStartIndex: number;
+    let midPointEndIndex: number;
+    if (reversed) {
+        const startIndex = midPoints.findIndex((midPoint) => midPoint.x <= x0);
+        const endIndex = midPoints.findLastIndex((midPoint) => midPoint.x >= x1);
+        midPointStartIndex = startIndex === -1 ? -1 : count - 1 - startIndex;
+        midPointEndIndex = endIndex === -1 ? count : count - 1 - endIndex;
+    } else {
+        midPointStartIndex = midPoints.findLastIndex((midPoint) => midPoint.x <= x0);
+        midPointEndIndex = midPoints.findIndex((midPoint) => midPoint.x >= x1);
+        if (midPointEndIndex === -1) midPointEndIndex = count;
     }
+    const startPoint =
+        midPointStartIndex >= 0 ? midPoints[reversed ? count - 1 - midPointStartIndex : midPointStartIndex] : undefined;
+    const startX = startPoint?.x ?? left.x;
+    const startY = startPoint?.y ?? left.y;
+
+    const endPoint =
+        midPointEndIndex < count ? midPoints[reversed ? count - 1 - midPointEndIndex : midPointEndIndex] : undefined;
+    const endX = endPoint?.x ?? right.x;
+    const endY = endPoint?.y ?? right.y;
+
+    const m = startY === endY ? undefined : (endY - startY) / (endX - startX);
+    const y0 = m == null ? startY : m * (startX - left.x) + startY;
+    const y1 = m == null ? startY : m * (endX - left.x) + startY;
+
+    const sliceStart = Math.max(midPointStartIndex, 0);
+    return reversed
+        ? {
+              type: 'multi-line',
+              moveTo,
+              x0: x1,
+              y0: y1,
+              x1: x0,
+              y1: y0,
+              midPoints: midPoints.slice(count - midPointEndIndex, count - sliceStart),
+          }
+        : { type: 'multi-line', moveTo, x0, y0, x1, y1, midPoints: midPoints.slice(sliceStart, midPointEndIndex) };
 }
 
 export enum SpanJoin {

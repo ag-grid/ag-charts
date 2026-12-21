@@ -139,6 +139,12 @@ describe('lineInterpolation', () => {
 
         it.each([
             {
+                name: 'linear',
+                span: { type: 'linear', moveTo: true, x0: 10, y0: 10, x1: 0, y1: 0 },
+                range: [6, 4],
+                expected: { type: 'linear', moveTo: true, x0: 6, y0: 6, x1: 4, y1: 4 },
+            },
+            {
                 name: 'step',
                 span: { type: 'step', moveTo: true, x0: 7, y0: 8, x1: 2, y1: 3, stepX: 5 },
                 range: [6, 4],
