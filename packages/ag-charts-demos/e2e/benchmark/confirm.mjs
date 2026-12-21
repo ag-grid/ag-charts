@@ -8,6 +8,8 @@ import { log } from './log.mjs';
 
 /** Runner minutes a job spends before and after its benchmark passes (checkout, install, build, upload). */
 const SETUP_MINUTES = 4;
+/** Longer than any setup measured (about 6 min), so the benchmark step hits its limit before the job does. */
+const JOB_TIMEOUT_EXTRA_MINUTES = 15;
 /** The longest whole-demo hosted job measured (19.0, 27.1 and 49.0 min) × 1.5, rounded up to 5 minutes. */
 const RERUN_TIMEOUT_MINUTES = { 'trading-terminal': 30, 'web-analytics': 45, procurement: 75 };
 
@@ -67,7 +69,9 @@ function plan() {
         const scenarios = [...new Set(tripped(rows).map(([key]) => scenarioOf(key)))];
         if (scenarios.length === 0) continue;
         const minutes = SETUP_MINUTES + scenarioMinutes(resultsDir, scenarios);
-        candidates.push({ id, minutes, entry: { ...job, filter: scenarios.join(','), timeout: rerunTimeout(job) } });
+        const timeout = rerunTimeout(job);
+        const limits = { timeout, jobTimeout: timeout + JOB_TIMEOUT_EXTRA_MINUTES };
+        candidates.push({ id, minutes, entry: { ...job, filter: scenarios.join(','), ...limits } });
     }
     // Cheapest first, so a budget cut drops the fewest reruns.
     candidates.sort((a, b) => a.minutes - b.minutes);
@@ -153,7 +157,7 @@ function slackMessage({ confirmed, unknown }, headline, context, url) {
     }
     if (unknown.length > 0) {
         const items = unknown.map(
-            (u) => `• ${u.id}: ${u.reason}${u.keys.length > 0 ? ` (${u.keys.length} rows)` : ''}`
+            (u) => `• ${u.id}: ${u.reason}${u.keys.length > 0 ? ` (tripped rows: ${u.keys.length})` : ''}`
         );
         blocks.push(section('*Unknown: not measured twice, so neither confirmed nor cleared*\n', items));
     }

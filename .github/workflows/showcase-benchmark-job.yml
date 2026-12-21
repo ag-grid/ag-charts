@@ -5,7 +5,7 @@ on:
     workflow_call:
         inputs:
             matrix:
-                description: 'JSON list of {demo, mode, repeat, filter, runs, timeout?}; mode is nightly, aa or inject-<N>ms'
+                description: 'JSON list of {demo, mode, repeat, filter, runs, timeout?, jobTimeout?}; mode is nightly, aa or inject-<N>ms'
                 type: string
                 required: true
             stage:
@@ -36,10 +36,8 @@ jobs:
     benchmark:
         name: ${{ inputs.stage }} ${{ matrix.demo }} ${{ matrix.mode }} ${{ matrix.repeat }}
         runs-on: ubuntu-24.04
-        # The confirm job reports a job that fails or times out; a timeout must not turn the run's result into cancelled.
-        continue-on-error: true
-        # A rerun's own limit comes from confirm.mjs plan.
-        timeout-minutes: ${{ matrix.timeout || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
+        # A backstop: a job stopped here is cancelled, and so is the whole run's result. The Run step's limit comes first.
+        timeout-minutes: ${{ matrix.jobTimeout || matrix.demo == 'procurement' && 100 || matrix.demo == 'web-analytics' && 60 || 40 }}
         strategy:
             fail-fast: false
             max-parallel: 8
@@ -99,6 +97,8 @@ jobs:
 
             # Three sides: base, its second copy (this VM's own same-build floor) and compare.
             - name: Run
+              # A rerun's limit comes from confirm.mjs plan. A step that hits its limit fails the job.
+              timeout-minutes: ${{ matrix.timeout || matrix.demo == 'procurement' && 85 || matrix.demo == 'web-analytics' && 45 || 30 }}
               run: |
                   case "${MODE}" in
                     nightly) base=dist/demo-benchmark/base; compare=dist/demo-benchmark/head ;;

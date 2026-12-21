@@ -59,14 +59,14 @@ jobs:
                     smoke)
                       jobs=(
                         "$(job trading-terminal nightly 1 trading-terminal/stream-tick 1)"
-                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1 ',"rerunTimeout":1')"
+                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 2 ',"rerunTimeout":1')"
                       )
                       budget=30 ;;
                     round4)
                       jobs=(
                         "${nightly[@]}"
                         "$(job procurement inject-4ms 1 procurement/concentration-view,procurement/trend-metric 3)"
-                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 1 ',"rerunTimeout":1')"
+                        "$(job trading-terminal inject-1ms 1 trading-terminal/stream-tick 2 ',"rerunTimeout":1')"
                       )
                       budget=70 ;;
                     *) jobs=(); budget=0; head=false ;;

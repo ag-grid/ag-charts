@@ -118,7 +118,8 @@ scenario non-comparable when an `Unknown option` warning appears on one side onl
   gates. A row that trips in both runs in the same direction, slower or faster, is confirmed.
 - **Rerun limit.** Each demo's rerun has its own time limit, `RERUN_TIMEOUT_MINUTES` in `confirm.mjs`: 1.5 × the longest
   whole-demo job measured (19.0 min trading-terminal, 27.1 web-analytics, 49.0 procurement), rounded up to 5 minutes. A
-  new demo needs an entry, or `plan` fails. `rerunTimeout` in a matrix entry overrides it, for tests only.
+  new demo needs an entry, or `plan` fails. The limit is on the benchmark step, so the job fails; a job-level timeout
+  would mark the whole run cancelled, so that is only a backstop 15 minutes later. `rerunTimeout` in a matrix entry overrides it, for tests only.
 - **Unknown.** A tripped row with no usable rerun (skipped for the budget, failed, timed out, or missing the row) is
   unknown, never "not confirmed". So is a planned job that gave no result.
 - **Alert.** `confirm.mjs report` exits 1 on any confirmed or unknown entry, which fails the confirm job, with the reason

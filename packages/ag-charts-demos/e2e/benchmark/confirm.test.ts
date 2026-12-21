@@ -99,7 +99,7 @@ describe('confirm.mjs plan', () => {
 
     it('lets a matrix entry override the limit', () => {
         writeJob('first', job('trading-terminal', { rerunTimeout: 1 }), { [ROW]: 0.2 });
-        expect(plan().outputs.matrix[0].timeout).toBe(1);
+        expect(plan().outputs.matrix[0]).toMatchObject({ timeout: 1, jobTimeout: 16 });
     });
 
     it('fails on a demo with no limit', () => {
