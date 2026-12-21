@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
+    AgAnchoredTextAnnotation,
     AgAnnotation,
     AgAnnotationsEvent,
     AgAnnotationsToolbarItem,
@@ -1280,7 +1281,9 @@ describe('Annotations', () => {
             await waitForChartStability(chart);
 
             const { width, height } = getSeriesRect(chart);
-            expect(chart.getState().annotations).toEqual([
+            const dragged = { x: 0.8 + 30 / width, y: 0.85 + 20 / height };
+            const saved = chart.getState().annotations ?? [];
+            expect(saved).toEqual([
                 expect.objectContaining({
                     start: { x: { ratio: expect.closeTo(0.2 + 40 / width) }, y: { offset: expect.closeTo(120) } },
                     end: { x: atRatio(0.8), y: 70 },
@@ -1288,8 +1291,8 @@ describe('Annotations', () => {
                 expect.objectContaining({ value: { ratio: 0.3, offset: expect.closeTo(40) } }),
                 expect.objectContaining({ start: { x: { ratio: expect.closeTo(0.43) }, y: 50 } }),
                 expect.objectContaining({
-                    x: { ratio: expect.closeTo(0.8 + 30 / width) },
-                    y: { ratio: expect.closeTo(0.85 + 20 / height) },
+                    x: { ratio: expect.closeTo(dragged.x) },
+                    y: { ratio: expect.closeTo(dragged.y) },
                 }),
                 expect.objectContaining({ type: 'horizontal-line', value: { ratio: 0.3, offset: expect.closeTo(70) } }),
                 expect.objectContaining({
@@ -1298,6 +1301,12 @@ describe('Annotations', () => {
                     y: { ratio: expect.any(Number) },
                 }),
             ]);
+            // A pasted text moves left by half its box and up by its height, which depend on the font.
+            const [, pasted] = saved.filter(
+                (annotation): annotation is AgAnchoredTextAnnotation => annotation.type === 'anchored-text'
+            );
+            expect(pasted.x.ratio).toBeLessThan(dragged.x);
+            expect(pasted.y.ratio).toBeGreaterThan(dragged.y);
         });
 
         it('offers percentage and pixel inputs for an axis given as a position, each edit keeping the other part and adding a missing one', async () => {
@@ -1367,20 +1376,17 @@ describe('Annotations', () => {
         });
 
         it('draws anchored text and note as text and note at the same position', async () => {
-            const anchoredAnnotations: AgAnnotation[] = [
-                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
-                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
-            ];
             await prepareFixedAxesChart();
             const baseline = ctx.snapshot();
 
-            const anchored = await applyAnnotations(anchoredAnnotations);
-            const unanchored = await applyAnnotations(
-                anchoredAnnotations.map((annotation) => ({
-                    ...annotation,
-                    type: annotation.type.replace('anchored-', ''),
-                }))
-            );
+            const anchored = await applyAnnotations([
+                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
+            const unanchored = await applyAnnotations([
+                { type: 'text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
+                { type: 'note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
+            ]);
             expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
             expect(anchored).toMatchImage(unanchored);
         });
