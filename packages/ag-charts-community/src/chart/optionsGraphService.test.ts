@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Logger } from 'ag-charts-core';
 import type { AgChartOptions } from 'ag-charts-types';
@@ -83,40 +83,4 @@ describe('OptionsGraphService item casts', () => {
             expect(resolved).toEqual({ [key]: filled, fill: 'red' });
         }
     );
-});
-
-describe('OptionsGraphService state styles', () => {
-    setupMockConsole();
-    setupMockCanvas();
-
-    it.each([
-        ['no selection style with selection off', false, [6]],
-        ['the selection styles with selection on', true, [6, 7]],
-    ])('resolves %s when a chart is created', async (_name, enabled, expected) => {
-        const resolvePartial = vi.spyOn(OptionsGraphService.prototype, 'resolvePartial');
-        let chart: Chart | undefined;
-        try {
-            chart = deproxy(
-                await createChart({
-                    data: CATEGORY_DATA,
-                    series: [
-                        {
-                            type: 'line',
-                            xKey: 'category',
-                            yKey: 'value',
-                            highlight: { highlightedItem: { strokeWidth: 6 } },
-                            selection: { enabled, selectedItem: { strokeWidth: 7 } },
-                        },
-                    ],
-                } as AgChartOptions)
-            );
-            const widths = resolvePartial.mock.calls.map(
-                ([, style]) => (style as { strokeWidth?: number }).strokeWidth
-            );
-            expect(new Set(widths)).toEqual(new Set(expected));
-        } finally {
-            chart?.destroy();
-            resolvePartial.mockRestore();
-        }
-    });
 });

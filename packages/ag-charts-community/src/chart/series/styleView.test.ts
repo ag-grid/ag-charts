@@ -15,7 +15,12 @@ const NO_CALLBACKS: StyleViewCallbacks = {
     cachedDatumCallback: () => undefined,
 };
 
-function makeView(highlightedItem: PlainObject, flat = false, graph?: Partial<StyleViewGraph>) {
+function makeView(
+    highlightedItem: PlainObject,
+    flat = false,
+    graph?: Partial<StyleViewGraph>,
+    selectedItem?: PlainObject
+) {
     return new StyleView<Style>(
         {
             viewGeneration: 0,
@@ -25,7 +30,12 @@ function makeView(highlightedItem: PlainObject, flat = false, graph?: Partial<St
             ...graph,
         },
         {
-            options: { fill: 'own', stroke: 'ownStroke', highlight: { highlightedItem } } as PlainObject,
+            options: {
+                fill: 'own',
+                stroke: 'ownStroke',
+                highlight: { highlightedItem },
+                selection: { enabled: false, selectedItem },
+            } as PlainObject,
             optionsPath: ['series', '0'],
             styleKeys: ['fill', 'stroke'],
             ...(flat ? { merge: mergeMarkerLayers, flatMerge: true } : {}),
@@ -170,6 +180,24 @@ describe('StyleView', () => {
             view.layer(HighlightState.None, undefined, undefined, undefined, datumStyle());
 
             expect(resolves).toBe(expected);
+        });
+    });
+
+    describe('resolveStates', () => {
+        it('resolves the highlight style but not the selection style of a series with selection off', () => {
+            const resolved: unknown[] = [];
+            const graph: Partial<StyleViewGraph> = {
+                resolvePartial: (_path, partial) => {
+                    resolved.push(partial);
+                    return partial;
+                },
+                derivationSources: () => new Set(['stroke']),
+            };
+            const view = makeView({ stroke: 'highlighted' }, false, graph, { stroke: 'selected' });
+
+            view.resolveStates();
+
+            expect(resolved).toEqual([{ stroke: 'highlighted' }]);
         });
     });
 
