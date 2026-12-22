@@ -9,6 +9,7 @@ import { StyleView, type StyleViewCallbacks, type StyleViewGraph, itemStates } f
 type Style = { fill?: unknown; stroke?: unknown };
 
 const NO_CALLBACKS: StyleViewCallbacks = {
+    isSelectionEnabled: () => false,
     cachedCallWithContext: () => undefined,
     callWithContext: () => undefined,
     cachedDatumCallback: () => undefined,
