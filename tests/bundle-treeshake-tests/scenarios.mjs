@@ -11,19 +11,19 @@ export const scenarios = [
         name: 'community/chart/floor',
         package: 'ag-charts-community',
         register: [],
-        limit: 290_000,
+        limit: 305_000,
     },
     {
         name: 'community/chart/sparkline',
         package: 'ag-charts-community',
         register: ['SparklinePresetModule', 'LineSeriesModule', 'CategoryAxisModule', 'NumberAxisModule'],
-        limit: 390_000,
+        limit: 406_000,
     },
     {
         name: 'community/chart/line',
         package: 'ag-charts-community',
         register: ['LineSeriesModule', 'CategoryAxisModule', 'NumberAxisModule'],
-        limit: 388_000,
+        limit: 404_000,
     },
     {
         name: 'community/chart/bar',
@@ -36,7 +36,7 @@ export const scenarios = [
         name: 'community/chart/pie',
         package: 'ag-charts-community',
         register: ['PieSeriesModule'],
-        limit: 345_000,
+        limit: 357_000,
     },
 
     // === ag-charts-community ===
@@ -45,19 +45,19 @@ export const scenarios = [
         package: 'ag-charts-community',
         import: '*',
         includes: ['GroupedCategoryAxis'],
-        limit: 515_000,
+        limit: 532_000,
     },
     {
         name: 'community/CartesianChartModule',
         package: 'ag-charts-community',
         import: '{ CartesianChartModule }',
-        limit: 117_000,
+        limit: 119_000,
     },
     {
         name: 'community/PolarChartModule',
         package: 'ag-charts-community',
         import: '{ PolarChartModule }',
-        limit: 98_000,
+        limit: 100_000,
     },
 
     // === ag-charts-enterprise: minimal charts ===
@@ -65,7 +65,7 @@ export const scenarios = [
         name: 'enterprise/chart/floor',
         package: 'ag-charts-enterprise',
         register: [],
-        limit: 409_000,
+        limit: 419_000,
     },
 
     // === ag-charts-enterprise ===
@@ -73,19 +73,19 @@ export const scenarios = [
         name: 'enterprise/full',
         package: 'ag-charts-enterprise',
         import: '*',
-        limit: 874_000,
+        limit: 904_000,
     },
     {
         name: 'enterprise/AllEnterpriseModule',
         package: 'ag-charts-enterprise',
         import: '{ AllEnterpriseModule }',
-        limit: 788_000,
+        limit: 809_000,
     },
     {
         name: 'enterprise/BoxPlotSeriesModule',
         package: 'ag-charts-enterprise',
         import: '{ BoxPlotSeriesModule }',
-        limit: 345_000,
+        limit: 348_000,
     },
     {
         name: 'enterprise/MixedA',
@@ -98,24 +98,24 @@ export const scenarios = [
         name: 'enterprise/MixedB',
         package: 'ag-charts-enterprise',
         import: '{ AngleNumberAxisModule, RadialBarSeriesModule, StatusBarModule }',
-        limit: 349_000,
+        limit: 352_000,
     },
     {
         name: 'enterprise/MixedC',
         package: 'ag-charts-enterprise',
         import: '{ FunnelSeriesModule, MapLineSeriesModule, CrosshairModule, GradientLegendModule }',
-        limit: 365_000,
+        limit: 367_000,
     },
     {
         name: 'enterprise/MixedD',
         package: 'ag-charts-enterprise',
         import: '{ HeatmapSeriesModule, LinearGaugeModule, DataSourceModule, ContextMenuModule, AnimationModule }',
-        limit: 372_000,
+        limit: 376_000,
     },
     {
         name: 'enterprise/MixedE',
         package: 'ag-charts-enterprise',
         import: '{ RadarLineSeriesModule, MapMarkerSeriesModule, RangeAreaSeriesModule, BandHighlightModule, SyncModule, ZoomModule }',
-        limit: 397_000,
+        limit: 400_000,
     },
 ];

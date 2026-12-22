@@ -6,70 +6,43 @@ import type {
 } from 'ag-charts-community';
 import {
     type OptionsDefs,
-    and,
     arrayOf,
     arrayOfDefs,
     autoSizedLabelOptionsDefs,
     boolean,
-    callback,
     color,
     commonSeriesOptionsDefs,
     commonSeriesThemeableOptionsDefs,
     constant,
-    deprecated,
     fillOptionsDef,
-    fontOptionsDef,
-    greaterThan,
-    lessThan,
     lineDashOptionsDef,
     number,
-    numberFormatValidator,
     numericValue,
-    or,
     positiveNumber,
     ratio,
     required,
     string,
     strokeOptionsDef,
-    tickLabelCollisionOptionsDefs,
     tooltipOptionsDefs,
     undocumentedDefs,
     union,
     without,
 } from 'ag-charts-core';
 
-import { fillsOptionsDef, gaugeTargetLabelOptionsDef, gaugeTooltipOptionsDef } from '../gauge-util/gaugeOptionsDefs';
+import {
+    fillsOptionsDef,
+    gaugeScaleIntervalOptionsDef,
+    gaugeScaleLabelOptionsDef,
+    gaugeScaleOptionsDef,
+    gaugeSegmentationOptionsDef,
+    gaugeTargetLabelOptionsDef,
+    gaugeTargetOptionsDef,
+    gaugeTooltipOptionsDef,
+} from '../gauge-util/gaugeOptionsDefs';
 
-const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = {
-    value: required(numericValue),
-    text: string,
-    shape: or(
-        union(
-            'circle',
-            'cross',
-            'diamond',
-            'heart',
-            'plus',
-            'pin',
-            'square',
-            'star',
-            'triangle',
-            'triangle-down',
-            'hourglass',
-            'wye',
-            'line'
-        ),
-        callback
-    ),
-    placement: union('inside', 'outside', 'middle'),
-    spacing: positiveNumber,
-    size: positiveNumber,
-    rotation: number,
-    label: gaugeTargetLabelOptionsDef,
-    ...fillOptionsDef,
-    ...strokeOptionsDef,
-    ...lineDashOptionsDef,
-};
+const radialGaugeTargetOptionsDef: OptionsDefs<AgRadialGaugeTarget> = gaugeTargetOptionsDef(
+    union('inside', 'outside', 'middle')
+);
 
 const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOptions> = {
     ...without(commonSeriesThemeableOptionsDefs, ['listeners']),
@@ -83,42 +56,17 @@ const radialGaugeSeriesThemeableOptionsDef: OptionsDefs<AgRadialGaugeThemeableOp
     cornerMode: union('container', 'item'),
     cornerRadius: positiveNumber,
     scale: {
-        min: and(numericValue, lessThan('max')),
-        max: and(numericValue, greaterThan('min')),
-        label: {
-            enabled: boolean,
-            formatter: callback,
-            rotation: number,
-            spacing: positiveNumber,
-            minSpacing: deprecated(positiveNumber, 'Use `collision.threshold` instead.'),
-            avoidCollisions: deprecated(boolean, 'Use `collision.alwaysShow` instead.'),
-            collision: tickLabelCollisionOptionsDefs,
-            format: numberFormatValidator,
-            ...fontOptionsDef,
-        },
+        ...gaugeScaleOptionsDef,
+        label: without(gaugeScaleLabelOptionsDef, ['placement']),
         interval: {
-            values: arrayOf(numericValue),
-            step: numericValue,
+            ...gaugeScaleIntervalOptionsDef,
             ...undocumentedDefs({
                 minSpacing: positiveNumber,
                 maxSpacing: positiveNumber,
             }),
         },
-        ...fillsOptionsDef,
-        ...fillOptionsDef,
-        ...strokeOptionsDef,
-        ...lineDashOptionsDef,
-        ...undocumentedDefs({ defaultFill: color }),
     },
-    segmentation: {
-        enabled: boolean,
-        spacing: positiveNumber,
-        interval: {
-            values: arrayOf(numericValue),
-            step: numericValue,
-            count: number,
-        },
-    },
+    segmentation: gaugeSegmentationOptionsDef,
     bar: {
         enabled: boolean,
         ...fillsOptionsDef,
