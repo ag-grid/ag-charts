@@ -305,9 +305,9 @@ describe('SizeMonitor', () => {
             const { pixelRatios, changeDisplay, unobserve } = observe(new DisplayWindow(), mode);
 
             changeDisplay({ devicePixelRatio: 2, resolution: 2, resize: false });
-            changeDisplay({ devicePixelRatio: 1, resolution: 1, resize: false });
+            changeDisplay({ devicePixelRatio: 3, resolution: 3, resize: false });
 
-            expect(pixelRatios).toEqual([1, 2, 1]);
+            expect(pixelRatios).toEqual([1, 2, 3]);
             unobserve();
         });
 
@@ -322,7 +322,7 @@ describe('SizeMonitor', () => {
             unobserve();
         });
 
-        it.each(modes)('removes the window resize listener on teardown (%s)', (mode) => {
+        it.each(modes)('removes its window and media query listeners on teardown (%s)', (mode) => {
             const window = new DisplayWindow();
             const { unobserve } = observe(window, mode);
             expect(window.listenerCount('resize')).toBe(1);
