@@ -1,7 +1,7 @@
 import type { AgTimeInterval, AgTimeIntervalUnit, AgTimeValue } from 'ag-charts-types';
 
 import type { Logger } from '../../logging/logger';
-import { intervalRange, intervalRangeCount, intervalRangeStartIndex } from '../../time/range';
+import { intervalRange, intervalRangeCount, intervalRangeEndpoints, intervalRangeStartIndex } from '../../time/range';
 import { TickIntervals, defaultEpoch, getTickTimeInterval, isDenseInterval } from '../../time/ticks';
 import { dateToNumber, timeValueToNumber } from '../../time/timeFormatDefaults';
 import { intervalStep } from '../../time/timeInterval';
@@ -211,15 +211,7 @@ function updateNiceDomainIteration(
 
     let i: AgTimeInterval | AgTimeIntervalUnit | undefined;
 
-    if (
-        interval != null &&
-        typeof interval !== 'number' &&
-        !isDenseInterval(
-            intervalRangeCount(interval, new Date(start), new Date(stop), { extend: true }) + 1,
-            availableRange,
-            logger
-        )
-    ) {
+    if (interval != null && typeof interval !== 'number') {
         i = interval;
     } else {
         let tickCount: number | undefined;
@@ -235,11 +227,10 @@ function updateNiceDomainIteration(
 
     if (i == null) return [d0, d1];
 
-    const domain = intervalRange(i, new Date(start), new Date(stop), { extend: true });
+    const endpoints = intervalRangeEndpoints(i, new Date(start), new Date(stop), { extend: true });
 
-    if (domain == null || domain.length < 2) return [d0, d1];
+    if (endpoints == null) return [d0, d1];
 
-    const r0 = domain[0];
-    const r1 = domain.at(-1)!;
+    const [r0, r1] = endpoints;
     return d0 <= d1 ? [r0, r1] : [r1, r0];
 }
