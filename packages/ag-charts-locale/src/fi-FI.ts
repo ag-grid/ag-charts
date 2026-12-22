@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_FI_FI: Record<string, string> = {
     toolbarAnnotationsSettings: 'Asetukset',
     toolbarAnnotationsShapeAnnotations: 'Nuolia',
     toolbarAnnotationsText: 'Teksti',
-    toolbarAnnotationsAnchoredText: 'Ankkuroitu Teksti',
-    toolbarAnnotationsAnchoredNote: 'Ankkuroitu Muistio',
     toolbarAnnotationsTextAnnotations: 'Tekstihuomautukset',
     toolbarAnnotationsTextColor: 'Tekstin väri',
     toolbarAnnotationsTextSize: 'Tekstin koko',

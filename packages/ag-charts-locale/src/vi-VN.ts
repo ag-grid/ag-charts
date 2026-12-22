@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_VI_VN: Record<string, string> = {
     toolbarAnnotationsSettings: 'Cài đặt',
     toolbarAnnotationsShapeAnnotations: 'Mũi tên',
     toolbarAnnotationsText: 'Văn bản',
-    toolbarAnnotationsAnchoredText: 'Văn bản Cố định',
-    toolbarAnnotationsAnchoredNote: 'Ghi chú Cố định',
     toolbarAnnotationsTextAnnotations: 'Chú thích văn bản',
     toolbarAnnotationsTextColor: 'Màu chữ',
     toolbarAnnotationsTextSize: 'Kích Thước Văn Bản',

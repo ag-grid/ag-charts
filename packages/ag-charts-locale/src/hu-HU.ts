@@ -247,8 +247,6 @@ export const AG_CHARTS_LOCALE_HU_HU: Record<string, string> = {
     toolbarAnnotationsSettings: 'Beállítások',
     toolbarAnnotationsShapeAnnotations: 'Nyilak',
     toolbarAnnotationsText: 'Szöveg',
-    toolbarAnnotationsAnchoredText: 'Rögzített Szöveg',
-    toolbarAnnotationsAnchoredNote: 'Rögzített Megjegyzés',
     toolbarAnnotationsTextAnnotations: 'Szöveges annotációk',
     toolbarAnnotationsTextColor: 'Szöveg színe',
     toolbarAnnotationsTextSize: 'Szöveg Méret',

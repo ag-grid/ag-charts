@@ -29,17 +29,16 @@ import type {
     QuickDatePriceRangeDatum,
 } from './measurer/measurerDatum';
 import type { MeasurerScene } from './measurer/measurerScene';
-import type { AnchoredNoteDatum, NoteDatum } from './note/noteDatum';
+import type { NoteDatum } from './note/noteDatum';
 import type { NoteScene } from './note/noteScene';
 import type { ParallelChannelDatum } from './parallel-channel/parallelChannelDatum';
 import type { ParallelChannelScene } from './parallel-channel/parallelChannelScene';
 import type { AnnotationScene as AnnotationSceneNode } from './scenes/annotationScene';
-import type { AnchoredTextDatum, TextDatum } from './text/textDatum';
+import type { TextDatum } from './text/textDatum';
 import type { TextScene } from './text/textScene';
 
 export type ShapeDatumType = ArrowUpDatum | ArrowDownDatum;
-export type TextualDatumType =
-    CalloutDatum | CommentDatum | NoteDatum | TextDatum | AnchoredTextDatum | AnchoredNoteDatum;
+export type TextualDatumType = CalloutDatum | CommentDatum | NoteDatum | TextDatum;
 export type LineDatumType = LineDatum | HorizontalLineDatum | VerticalLineDatum | ArrowDatum;
 export type FibonacciDatumType = FibonacciRetracementDatum | FibonacciRetracementTrendBasedDatum;
 export type ChannelDatumType = ParallelChannelDatum | DisjointChannelDatum;

@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_KO_KR: Record<string, string> = {
     toolbarAnnotationsSettings: '설정',
     toolbarAnnotationsShapeAnnotations: '화살표',
     toolbarAnnotationsText: '텍스트',
-    toolbarAnnotationsAnchoredText: '고정 텍스트',
-    toolbarAnnotationsAnchoredNote: '고정 노트',
     toolbarAnnotationsTextAnnotations: '텍스트 주석',
     toolbarAnnotationsTextColor: '텍스트 색상',
     toolbarAnnotationsTextSize: '텍스트 크기',

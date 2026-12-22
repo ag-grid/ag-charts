@@ -102,8 +102,8 @@ describe('AnnotationManager', () => {
         const COLORS = { fill: 'red', fillOpacity: 0.5, stroke: 'blue', strokeOpacity: 0.8, strokeWidth: 3 };
 
         describe('in saved state', () => {
-            it.each(['note', 'anchored-note'])('moves the top-level colours of a %s into its marker', (type) => {
-                expect(restore({ type, ...COLORS })).toEqual([{ type, marker: COLORS }]);
+            it('moves the top-level colours of a note into its marker', () => {
+                expect(restore({ type: 'note', ...COLORS })).toEqual([{ type: 'note', marker: COLORS }]);
                 expect(warn).not.toHaveBeenCalled();
             });
 
@@ -132,12 +132,12 @@ describe('AnnotationManager', () => {
                     restore(
                         { type: 'note', fill: 'red' },
                         { type: 'line', fill: 'red', stroke: 'blue' },
-                        { type: 'anchored-note', marker: { stroke: 'blue' } }
+                        { type: 'note', marker: { stroke: 'blue' } }
                     )
                 ).toEqual([
                     { type: 'note', marker: { fill: 'red' } },
                     { type: 'line', fill: 'red', stroke: 'blue' },
-                    { type: 'anchored-note', marker: { stroke: 'blue' } },
+                    { type: 'note', marker: { stroke: 'blue' } },
                 ]);
             });
 
@@ -151,14 +151,11 @@ describe('AnnotationManager', () => {
         });
 
         describe('in theme styles', () => {
-            it.each(['note', 'anchored-note'] as const)(
-                'moves the top-level colours of a %s into its marker, over its marker colours',
-                (type) => {
-                    manager.setAnnotationStyles({ [type]: { ...COLORS, marker: { fill: 'green', size: 30 } } });
+            it('moves the top-level colours of a note into its marker, over its marker colours', () => {
+                manager.setAnnotationStyles({ note: { ...COLORS, marker: { fill: 'green', size: 30 } } });
 
-                    expect(manager.getAnnotationTypeStyles(type)).toEqual({ marker: { ...COLORS, size: 30 } });
-                }
-            );
+                expect(manager.getAnnotationTypeStyles('note')).toEqual({ marker: { ...COLORS, size: 30 } });
+            });
 
             it('ignores a null top-level colour, keeping the marker colour', () => {
                 // A theme written in JavaScript can hold a null colour, which the types rule out.
@@ -175,7 +172,6 @@ describe('AnnotationManager', () => {
 
                 expect(manager.getAnnotationTypeStyles('callout')).toEqual({ fill: 'red', stroke: 'blue' });
                 expect(manager.getAnnotationTypeStyles('note')).toBeUndefined();
-                expect(manager.getAnnotationTypeStyles('anchored-note')).toBeUndefined();
             });
         });
     });

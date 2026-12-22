@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_HE_IL: Record<string, string> = {
     toolbarAnnotationsSettings: 'הגדרות',
     toolbarAnnotationsShapeAnnotations: 'חיצים',
     toolbarAnnotationsText: 'טקסט',
-    toolbarAnnotationsAnchoredText: 'טקסט מעוגן',
-    toolbarAnnotationsAnchoredNote: 'הערה מעוגנת',
     toolbarAnnotationsTextAnnotations: 'הערות טקסט',
     toolbarAnnotationsTextColor: 'צבע טקסט',
     toolbarAnnotationsTextSize: 'גודל טקסט',

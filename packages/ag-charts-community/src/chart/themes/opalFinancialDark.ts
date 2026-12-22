@@ -32,8 +32,6 @@ function financialDarkAnnotationShadingOverrides(): WithThemeParams<AgAnnotation
         comment: withAxisShading(),
         note: withAxisShading(),
         text: withAxisShading(),
-        'anchored-text': withAxisShading(),
-        'anchored-note': withAxisShading(),
         arrow: withAxisShading(),
         'arrow-up': withAxisShading(),
         'arrow-down': withAxisShading(),

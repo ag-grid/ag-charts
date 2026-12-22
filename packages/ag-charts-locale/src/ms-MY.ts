@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_MS_MY: Record<string, string> = {
     toolbarAnnotationsComment: 'Komen',
     toolbarAnnotationsNote: 'Nota',
     toolbarAnnotationsText: 'Teks',
-    toolbarAnnotationsAnchoredText: 'Teks Berlabuh',
-    toolbarAnnotationsAnchoredNote: 'Nota Berlabuh',
     toolbarAnnotationsArrow: 'Anak Panah',
     toolbarAnnotationsArrowUp: 'Anak Panah Atas',
     toolbarAnnotationsArrowDown: 'Anak Panah Bawah',

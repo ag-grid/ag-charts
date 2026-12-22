@@ -77,8 +77,6 @@ export const TEXT_ANNOTATION_ITEMS: _ModuleSupport.MenuItem<AnnotationType>[] = 
     { label: 'toolbarAnnotationsComment', icon: 'comment-annotation', value: AnnotationType.Comment },
     { label: 'toolbarAnnotationsCallout', icon: 'callout-annotation', value: AnnotationType.Callout },
     { label: 'toolbarAnnotationsNote', icon: 'note-annotation', value: AnnotationType.Note },
-    { label: 'toolbarAnnotationsAnchoredText', icon: 'text-annotation', value: AnnotationType.AnchoredText },
-    { label: 'toolbarAnnotationsAnchoredNote', icon: 'note-annotation', value: AnnotationType.AnchoredNote },
 ];
 
 export const SHAPE_ANNOTATION_ITEMS: _ModuleSupport.MenuItem<AnnotationType>[] = [

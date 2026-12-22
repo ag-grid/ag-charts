@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_FA_IR: Record<string, string> = {
     toolbarAnnotationsSettings: 'تنظیمات',
     toolbarAnnotationsShapeAnnotations: 'پیکان‌ها',
     toolbarAnnotationsText: 'متن',
-    toolbarAnnotationsAnchoredText: 'متن ثابت',
-    toolbarAnnotationsAnchoredNote: 'یادداشت ثابت',
     toolbarAnnotationsTextAnnotations: 'حاشیه‌نویسی‌های متنی',
     toolbarAnnotationsTextColor: 'رنگ متن',
     toolbarAnnotationsTextSize: 'اندازه متن',

@@ -69,7 +69,6 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     // `getState()` also emits the label's `textAlign`, which is not an option.
     const axes = { axisLabel: { ...annotationSelectionAxisLabelDef, textAlign } };
     const textual = { ...point, ...axes, text: string, padding: positiveNumber };
-    const anchoredTextual = { ...textual, x: position, y: position };
 
     const line = { ...annotationLineStyleDefs, ...startEnd, ...axes, text: lineText };
     const crossLine = {
@@ -109,8 +108,6 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             text: { ...annotationTextStylesDef, ...textual },
             comment: { ...annotationCommentStylesDefs, ...textual },
             note: { ...annotationNoteStylesDefs, ...textual },
-            'anchored-text': { ...annotationTextStylesDef, ...anchoredTextual },
-            'anchored-note': { ...annotationNoteStylesDefs, ...anchoredTextual },
             callout,
             'arrow-up': { ...annotationShapeStylesDefs, ...point, ...axes },
             'arrow-down': { ...annotationShapeStylesDefs, ...point, ...axes },
