@@ -212,10 +212,7 @@ test.describe('cross-browser', () => {
         expect((await getChartState(page)).zoom).toEqual(state.zoom);
     });
 
-    /**
-     * Canvas text is measured on a context that ignores page CSS, so it must be drawn without the page's text
-     * spacing too. Compares the canvas with itself, so it needs no per-engine baseline.
-     */
+    /** Compares the canvas with itself, so it needs no per-engine baseline. */
     test('AG-19847 CSS text spacing does not reach canvas text', async ({ page }) => {
         const { url } = toExamplePageUrl('annotations', 'simple-annotations', 'vanilla');
         await gotoExample(page, url);
@@ -235,7 +232,7 @@ test.describe('cross-browser', () => {
             content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
         });
 
-        // Resizing clears the canvas state and redraws all of the text.
+        // Resizing resets the canvas state.
         await page.setViewportSize({ width: viewport.width - 100, height: viewport.height });
         await expect.poll(canvasWidth).toBeLessThan(initialWidth);
         await page.setViewportSize(viewport);

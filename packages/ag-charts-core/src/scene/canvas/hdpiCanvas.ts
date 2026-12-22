@@ -111,11 +111,7 @@ export class HdpiCanvas {
         this.resetTextSpacing();
     }
 
-    /**
-     * In Chromium, until these are set explicitly, assigning `context.font` applies the element's CSS
-     * `letter-spacing` and `word-spacing`, which our text measurement does not see. Resizing or resetting the
-     * canvas clears them.
-     */
+    /** Stops Chromium applying the element's CSS text spacing, which text measurement ignores. */
     private resetTextSpacing() {
         this.context.letterSpacing = '0px';
         this.context.wordSpacing = '0px';
