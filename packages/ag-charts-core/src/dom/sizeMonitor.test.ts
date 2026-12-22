@@ -21,7 +21,8 @@ class DisplayWindow extends MockWindow {
         const mediaQuery = {
             query,
             matches: query === `(resolution: ${this.resolution}dppx)`,
-            addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => listeners.add(listener),
+            addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+                listeners.add(listener),
             removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
                 listeners.delete(listener),
             dispatch: () => [...listeners].forEach((listener) => listener({ matches: mediaQuery.matches })),
@@ -30,7 +31,15 @@ class DisplayWindow extends MockWindow {
         return mediaQuery;
     }
 
-    update({ devicePixelRatio, resolution, resize }: { devicePixelRatio: number; resolution: number; resize: boolean }) {
+    update({
+        devicePixelRatio,
+        resolution,
+        resize,
+    }: {
+        devicePixelRatio: number;
+        resolution: number;
+        resize: boolean;
+    }) {
         this.devicePixelRatio = devicePixelRatio;
         this.resolution = resolution;
         if (resize) this.dispatch('resize');
