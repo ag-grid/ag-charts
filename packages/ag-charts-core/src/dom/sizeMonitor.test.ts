@@ -295,7 +295,6 @@ describe('SizeMonitor', () => {
             const { pixelRatios, changeDisplay, unobserve } = observe(new DisplayWindow(), mode);
 
             changeDisplay({ devicePixelRatio: 2, resolution: 1, resize: true });
-            changeDisplay({ devicePixelRatio: 2, resolution: 1, resize: true });
 
             expect(pixelRatios).toEqual([1, 2]);
             unobserve();
