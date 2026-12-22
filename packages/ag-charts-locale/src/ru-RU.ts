@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_RU_RU: Record<string, string> = {
     ariaLabelAnnotationsList: 'Аннотации',
     ariaLabelAnnotation: '${description}, аннотация ${type}',
     ariaLabelAnnotationRange: 'от ${start} до ${end}',
+    ariaLabelAnnotationEventMarker: 'Маркер события',
     ariaLabelMovingAnnotation: 'Перемещение аннотации',
     ariaAnnounceAnnotationUndo: 'Отменить, ${description}',
     ariaAnnounceAnnotationRedo: 'Повторить, ${description}',

@@ -38,6 +38,7 @@ interface AnnotationsDOMProxyListener {
     onFocus(id: string): void;
     onBlur(): void;
     onActivate(id: string, sourceEvent: Event): void;
+    onEscape(id: string): void;
     onMoveKeyDown(sourceEvent: KeyboardEvent): void;
     onMoveEnd(): void;
     onMoveBlur(): void;
@@ -257,6 +258,9 @@ export class AnnotationsDOMProxy {
         button.addListener('focus', () => this.listener.onFocus(id));
         button.addListener('blur', () => this.listener.onBlur());
         button.addListener('click', (event) => this.listener.onActivate(id, event.sourceEvent));
+        button.addListener('keydown', ({ sourceEvent }) => {
+            if (sourceEvent.key === 'Escape') this.listener.onEscape(id);
+        });
         list.addChild(button);
         return button;
     }

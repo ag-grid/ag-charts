@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_CS_CZ: Record<string, string> = {
     ariaLabelAnnotationsList: 'Anotace',
     ariaLabelAnnotation: '${description}, anotace ${type}',
     ariaLabelAnnotationRange: '${start} až ${end}',
+    ariaLabelAnnotationEventMarker: 'Značka události',
     ariaLabelMovingAnnotation: 'Přesouvání anotace',
     ariaAnnounceAnnotationUndo: 'Zpět, ${description}',
     ariaAnnounceAnnotationRedo: 'Znovu, ${description}',

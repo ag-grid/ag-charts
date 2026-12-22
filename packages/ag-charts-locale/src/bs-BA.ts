@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_BS_BA: Record<string, string> = {
     ariaLabelAnnotationsList: 'Napomene',
     ariaLabelAnnotation: '${description}, napomena ${type}',
     ariaLabelAnnotationRange: '${start} do ${end}',
+    ariaLabelAnnotationEventMarker: 'Oznaka događaja',
     ariaLabelMovingAnnotation: 'Pomjeranje napomene',
     ariaAnnounceAnnotationUndo: 'Poništi, ${description}',
     ariaAnnounceAnnotationRedo: 'Ponovi, ${description}',

@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_ZH_TW: Record<string, string> = {
     ariaLabelAnnotationsList: '標註',
     ariaLabelAnnotation: '${description}，${type}註解',
     ariaLabelAnnotationRange: '${start} 到 ${end}',
+    ariaLabelAnnotationEventMarker: '事件標記',
     ariaLabelMovingAnnotation: '正在移動註解',
     ariaAnnounceAnnotationUndo: '復原，${description}',
     ariaAnnounceAnnotationRedo: '重做，${description}',

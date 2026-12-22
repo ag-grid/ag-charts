@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_KO_KR: Record<string, string> = {
     ariaLabelAnnotationsList: '주석',
     ariaLabelAnnotation: '${description}, ${type} 주석',
     ariaLabelAnnotationRange: '${start}에서 ${end}까지',
+    ariaLabelAnnotationEventMarker: '이벤트 마커',
     ariaLabelMovingAnnotation: '주석 이동 중',
     ariaAnnounceAnnotationUndo: '실행 취소, ${description}',
     ariaAnnounceAnnotationRedo: '다시 실행, ${description}',

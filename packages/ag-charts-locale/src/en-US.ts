@@ -65,6 +65,8 @@ export const AG_CHARTS_LOCALE_EN_US: Record<string, string> = {
     ariaLabelAnnotation: '${description}, ${type} annotation',
     // Screen reader text for the position of an annotation between two points
     ariaLabelAnnotationRange: '${start} to ${end}',
+    // Screen reader text for the type of an annotation that marks an event, such as an earnings release, at a date on the chart
+    ariaLabelAnnotationEventMarker: 'Event Marker',
     // Screen reader text for an annotation that the arrow keys move, before the first move
     ariaLabelMovingAnnotation: 'Moving annotation',
     // Screen reader announcement when undo is used while the arrow keys move an annotation, such as 'Undo, 20.2, Horizontal Line annotation'

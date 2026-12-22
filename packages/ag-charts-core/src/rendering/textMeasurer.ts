@@ -24,6 +24,7 @@ export class TextMeasurer implements ITextMeasurer {
     private readonly charMap = new Map<string, number>();
     private readonly widthMap = new Map<string, number>();
     private lineHeightCache: number | null = null;
+    private capHeightCache: number | null = null;
 
     constructor(
         private readonly ctx: CanvasRenderingContext2D,
@@ -45,6 +46,12 @@ export class TextMeasurer implements ITextMeasurer {
     lineHeight() {
         this.lineHeightCache ??= this.measureText('').height;
         return this.lineHeightCache;
+    }
+
+    /** The height of a capital letter's ink above the alphabetic baseline. */
+    capHeight() {
+        this.capHeightCache ??= this.ctx.measureText('H').actualBoundingBoxAscent;
+        return this.capHeightCache;
     }
 
     measureText(text: string): TextMetricsBox {

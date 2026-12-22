@@ -51,6 +51,7 @@ import type {
     AgCrossLineAnnotationStyles,
     AgCrossLineAxisLabel,
     AgDisjointChannelAnnotationStyles,
+    AgEventMarkerAnnotationStyles,
     AgFibonacciAnnotationStyles,
     AgLastPriceLineOptions,
     AgLineAnnotationStyles,
@@ -230,7 +231,7 @@ export const annotationCommentStylesDefs: OptionsDefs<AgCommentAnnotationStyles>
     ...annotationTextStylesDef,
 };
 
-const annotationMarkerDefs: OptionsDefs<AgAnnotationMarker> = {
+export const annotationMarkerDefs: OptionsDefs<AgAnnotationMarker> = {
     shape: union('note', ...Object.keys(MARKER_SHAPES)),
     size: positiveNumber,
     ...fillOptionsDef,
@@ -265,6 +266,11 @@ export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {
     handle: annotationHandleStylesDefs,
     ...annotationAxesDefs,
     ...fillOptionsDef,
+};
+
+export const annotationEventMarkerStylesDefs: OptionsDefs<AgEventMarkerAnnotationStyles> = {
+    visible: boolean,
+    marker: annotationMarkerDefs,
 };
 
 export const annotationMeasurerStylesDefs: OptionsDefs<AgMeasurerAnnotationStyles> = {
@@ -432,6 +438,7 @@ export const annotationThemeOptionsDef: OptionsDefs<AgAnnotationsThemeableOption
     arrow: annotationLineStyleDefs,
     'arrow-up': annotationShapeStylesDefs,
     'arrow-down': annotationShapeStylesDefs,
+    'event-marker': annotationEventMarkerStylesDefs,
     'date-range': annotationMeasurerStylesDefs,
     'price-range': annotationMeasurerStylesDefs,
     'date-price-range': annotationMeasurerStylesDefs,

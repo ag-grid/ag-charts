@@ -13,6 +13,7 @@ import { calloutDatum } from '../callout/calloutDatum';
 import { commentDatum } from '../comment/commentDatum';
 import { type CrossLineDatum, horizontalLineDatum, verticalLineDatum } from '../cross-line/crossLineDatum';
 import { disjointChannelDatum } from '../disjoint-channel/disjointChannelDatum';
+import { type EventMarkerDatum, eventMarkerDatum } from '../event-marker/eventMarkerDatum';
 import { fibonacciRetracementTrendBasedDatum } from '../fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import { fibonacciRetracementDatum } from '../fibonacci-retracement/fibonacciRetracementDatum';
 import { arrowDatum, lineDatum } from '../line/lineDatum';
@@ -69,6 +70,10 @@ export function isAnchoredType(datum: unknown): datum is AnchoredTextDatum | Anc
 
 export function isShapeType(datum: unknown): datum is ShapeDatumType {
     return arrowUpDatum.is(datum) || arrowDownDatum.is(datum);
+}
+
+export function isEventMarkerType(datum: unknown): datum is EventMarkerDatum {
+    return eventMarkerDatum.is(datum);
 }
 
 export function isMeasurerType(datum: unknown): datum is MeasurerDatumType {

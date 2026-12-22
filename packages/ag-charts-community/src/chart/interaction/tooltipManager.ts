@@ -1,8 +1,10 @@
 import { type BoxBounds, CleanupRegistry, StateTracker, debouncedCallback, objectsEqual } from 'ag-charts-core';
+import type { AgTooltipRendererResult } from 'ag-charts-types';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { DOMManager } from '../../dom/domManager';
 import type { LocaleManager } from '../../locale/localeManager';
+import { applyTooltipResult } from '../series/seriesTooltip';
 import type { ErrorBoundSeriesNodeDatum, ISeries, SeriesNodeDatum } from '../series/seriesTypes';
 import { getDatumRefPoint } from '../series/util';
 import type {
@@ -64,6 +66,11 @@ export class TooltipManager {
         this.cleanup.flush();
     }
 
+    /** Show the caller's tooltip with a renderer's result: HTML from a string, or a heading and rows from an object. */
+    public updateTooltipResult(callerId: string, meta: TooltipMeta, result: string | AgTooltipRendererResult) {
+        this.updateTooltip(callerId, meta, [applyTooltipResult({}, result)]);
+    }
+
     public updateTooltip(
         callerId: string,
         meta?: TooltipMeta,
@@ -121,10 +128,19 @@ export class TooltipManager {
             state?.meta != null &&
             state.content != null &&
             !this.pendingRemovals.has(callerId) &&
-            !this.suppressState.stateValue()
+            !this.isSuppressedFor(callerId)
         );
     }
 
+    /** Whether a caller other than `callerId` suppresses tooltips. */
+    private isSuppressedFor(callerId: string) {
+        for (const suppressor of this.suppressState.keys()) {
+            if (suppressor !== callerId) return true;
+        }
+        return false;
+    }
+
+    /** Hide every other caller's tooltip. The caller's own still shows, unless another caller suppresses it too. */
     public suppressTooltip(callerId: string) {
         this.suppressState.set(callerId, true);
     }
@@ -147,11 +163,17 @@ export class TooltipManager {
         this.applyStates();
     }
 
+    private shownCallerId() {
+        const { size } = this.suppressState;
+        if (size === 0) return this.stateTracker.stateId();
+        return size === 1 ? this.suppressState.keys().next().value : undefined;
+    }
+
     private applyStates() {
-        const id = this.stateTracker.stateId();
+        const id = this.shownCallerId();
         const state = id == null ? undefined : this.stateTracker.get(id);
 
-        if (this.suppressState.stateValue() || state?.meta == null || state?.content == null) {
+        if (state?.meta == null || state?.content == null) {
             this.appliedState = null;
             this.tooltip.hide();
             return;

@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_SV_SE: Record<string, string> = {
     ariaLabelAnnotationsList: 'Anteckningar',
     ariaLabelAnnotation: '${description}, anteckning ${type}',
     ariaLabelAnnotationRange: '${start} till ${end}',
+    ariaLabelAnnotationEventMarker: 'Händelsemarkör',
     ariaLabelMovingAnnotation: 'Flyttar anteckning',
     ariaAnnounceAnnotationUndo: 'Ångra, ${description}',
     ariaAnnounceAnnotationRedo: 'Gör om, ${description}',

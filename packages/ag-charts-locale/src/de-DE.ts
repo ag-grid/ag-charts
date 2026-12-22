@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_DE_DE: Record<string, string> = {
     ariaLabelAnnotationsList: 'Anmerkungen',
     ariaLabelAnnotation: '${description}, Anmerkung ${type}',
     ariaLabelAnnotationRange: '${start} bis ${end}',
+    ariaLabelAnnotationEventMarker: 'Ereignismarkierung',
     ariaLabelMovingAnnotation: 'Anmerkung wird verschoben',
     ariaAnnounceAnnotationUndo: 'Rückgängig, ${description}',
     ariaAnnounceAnnotationRedo: 'Wiederholen, ${description}',

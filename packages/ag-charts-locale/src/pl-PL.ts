@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_PL_PL: Record<string, string> = {
     ariaLabelAnnotationsList: 'Adnotacje',
     ariaLabelAnnotation: '${description}, adnotacja ${type}',
     ariaLabelAnnotationRange: 'od ${start} do ${end}',
+    ariaLabelAnnotationEventMarker: 'Znacznik zdarzenia',
     ariaLabelMovingAnnotation: 'Przesuwanie adnotacji',
     ariaAnnounceAnnotationUndo: 'Cofnij, ${description}',
     ariaAnnounceAnnotationRedo: 'Ponów, ${description}',

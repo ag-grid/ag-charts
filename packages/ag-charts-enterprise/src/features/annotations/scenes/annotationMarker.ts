@@ -1,5 +1,5 @@
 import type { AgMarkerShapeFnParams } from 'ag-charts-community';
-import { FONT_SIZE, Group, type Point, Text, isString } from 'ag-charts-core';
+import { FONT_SIZE, Group, type Point, Text, cachedTextMeasurer, isString } from 'ag-charts-core';
 import type { AgAnnotationMarkerShape, AgMarkerShape } from 'ag-charts-types';
 
 import type { MarkerDatum } from '../annotationDatum';
@@ -20,6 +20,12 @@ const LABEL_CENTRES: Partial<Record<AgAnnotationMarkerShape, number>> = {
     triangle: 0.581,
     'triangle-down': 0.419,
 };
+
+// The 'middle' baseline centres the em box, which sits capitals high: shift them so their ink is centred instead.
+function capitalsOffset(label: Text) {
+    const measurer = cachedTextMeasurer(label);
+    return measurer.capHeight() / 2 + measurer.baselineDistance('middle');
+}
 
 const NOTE_BUBBLE: Segment[][] = [
     [
@@ -148,13 +154,14 @@ export class AnnotationMarker extends Group {
         label.visible = hasText;
         label.text = text;
         label.x = point.x;
-        label.y = point.y - size * (1 - (LABEL_CENTRES[datum.shape ?? 'note'] ?? 0.5));
         label.fill = datum.label.color ?? datum.stroke;
         label.fontSize = datum.label.fontSize ?? FONT_SIZE.SMALL;
         label.fontFamily = datum.label.fontFamily;
         label.fontWeight = datum.label.fontWeight;
         label.fontStyle = datum.label.fontStyle;
         label.lineHeight = datum.label.lineHeight;
+        label.y = point.y - size * (1 - (LABEL_CENTRES[datum.shape ?? 'note'] ?? 0.5));
+        if (hasText) label.y += capitalsOffset(label);
 
         this.fill = isString(datum.fill) ? datum.fill : undefined;
         this.updateShadow();

@@ -175,6 +175,12 @@ export const NOTE_MARKER_THEME: WithThemeParams<AgAnnotationMarker> = {
     },
 };
 
+const EVENT_MARKER_THEME: WithThemeParams<AgAnnotationMarker> = {
+    ...NOTE_MARKER_THEME,
+    shape: 'circle',
+    size: 20,
+};
+
 const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
     ...axes,
     ...text,
@@ -361,6 +367,11 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         ...axes,
         fill: { $palette: 'down.fill' },
         handle: { ...handle, stroke: { $ref: 'foregroundColor' } },
+    },
+
+    // Events
+    'event-marker': {
+        marker: EVENT_MARKER_THEME,
     },
 
     // Measurers

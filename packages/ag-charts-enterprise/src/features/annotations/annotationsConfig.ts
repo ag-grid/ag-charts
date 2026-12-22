@@ -6,6 +6,7 @@ import { calloutConfig } from './callout/calloutConfig';
 import { commentConfig } from './comment/commentConfig';
 import { horizontalLineConfig, verticalLineConfig } from './cross-line/crossLineConfig';
 import { disjointChannelConfig } from './disjoint-channel/disjointChannelConfig';
+import { eventMarkerConfig } from './event-marker/eventMarkerConfig';
 import { fibonacciRetracementTrendBasedConfig } from './fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedConfig';
 import { fibonacciRetracementConfig } from './fibonacci-retracement/fibonacciRetracementConfig';
 import { arrowConfig, lineConfig } from './line/lineConfig';
@@ -45,6 +46,9 @@ export const annotationConfigs: Record<AnnotationType, AnnotationTypeConfig<Anno
     [AnnotationType.Arrow]: arrowConfig,
     [AnnotationType.ArrowUp]: arrowUpConfig,
     [AnnotationType.ArrowDown]: arrowDownConfig,
+
+    // Events
+    [AnnotationType.EventMarker]: eventMarkerConfig,
 
     // Measurers
     [AnnotationType.DateRange]: dateRangeConfig,

@@ -228,17 +228,15 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             },
         };
         const createStateMachines = Object.fromEntries(
-            Object.entries(annotationConfigs).map(([type, config]) => [
-                type,
-                config.createState(createStateMachineContext, stateMachineHelpers),
-            ])
+            Object.entries(annotationConfigs).flatMap(([type, config]) =>
+                config.createState ? [[type, config.createState(createStateMachineContext, stateMachineHelpers)]] : []
+            )
         ) as Record<AnnotationType, StateMachine<any, any>>;
 
         const dragStateMachines = Object.fromEntries(
-            Object.entries(annotationConfigs).map(([type, config]) => [
-                type,
-                config.dragState(ctx, stateMachineHelpers),
-            ])
+            Object.entries(annotationConfigs).flatMap(([type, config]) =>
+                config.dragState ? [[type, config.dragState(ctx, stateMachineHelpers)]] : []
+            )
         ) as Record<Partial<AnnotationType>, StateMachine<any, any>>;
 
         const actionColor = ({
@@ -341,6 +339,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             return hasSettings(datum) && isWriteable(datum);
         };
         const guardActiveNotEphemeral = () => this.active != null && !isEphemeralType(this.datum);
+        const guardActiveRemovable = () => guardActiveNotEphemeral() && !this.datum?.readOnly;
         const guardHovered = () => this.hovered != null;
 
         super(States.Idle, {
@@ -361,6 +360,11 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                     this.hoverCoords = offset;
                 },
 
+                leave: () => {
+                    this.hovered = ctx.hoverAtCoords(undefined, this.active, this.hovered);
+                    this.hoverCoords = undefined;
+                },
+
                 translate: {
                     guard: guardActive,
                     target: States.Translating,
@@ -379,7 +383,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                 },
 
                 cut: {
-                    guard: guardActiveNotEphemeral,
+                    guard: guardActiveRemovable,
                     action: () => {
                         this.copied = ctx.copy(this.active!);
                         deleteDatum();
@@ -525,7 +529,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                 },
 
                 delete: () => {
-                    if (this.active == null) return;
+                    if (this.active == null || this.datum?.readOnly) return;
                     ctx.delete(this.active);
                     if (isEphemeralType(this.datum)) return;
                     ctx.recordAction(`Delete ${this.datum?.type} annotation`);

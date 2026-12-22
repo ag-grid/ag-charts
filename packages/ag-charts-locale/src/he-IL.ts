@@ -46,6 +46,7 @@ export const AG_CHARTS_LOCALE_HE_IL: Record<string, string> = {
     ariaLabelAnnotationsList: 'הערות',
     ariaLabelAnnotation: '${description}, הערת ${type}',
     ariaLabelAnnotationRange: 'מ-${start} עד ${end}',
+    ariaLabelAnnotationEventMarker: 'סמן אירוע',
     ariaLabelMovingAnnotation: 'הזזת הערה',
     ariaAnnounceAnnotationUndo: 'ביטול, ${description}',
     ariaAnnounceAnnotationRedo: 'ביצוע חוזר, ${description}',

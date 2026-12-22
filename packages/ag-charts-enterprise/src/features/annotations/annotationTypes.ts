@@ -33,6 +33,9 @@ export enum AnnotationType {
     ArrowUp = 'arrow-up',
     ArrowDown = 'arrow-down',
 
+    // Events
+    EventMarker = 'event-marker',
+
     // Measurers
     DateRange = 'date-range',
     PriceRange = 'price-range',

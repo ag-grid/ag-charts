@@ -45,6 +45,7 @@ export const AG_CHARTS_LOCALE_FIL_PH: Record<string, string> = {
     ariaLabelAnnotationsList: 'Mga Anotasyon',
     ariaLabelAnnotation: '${description}, ${type} na anotasyon',
     ariaLabelAnnotationRange: '${start} hanggang ${end}',
+    ariaLabelAnnotationEventMarker: 'Marker ng Kaganapan',
     ariaLabelMovingAnnotation: 'Inililipat ang anotasyon',
     ariaAnnounceAnnotationUndo: 'I-undo, ${description}',
     ariaAnnounceAnnotationRedo: 'I-redo, ${description}',
