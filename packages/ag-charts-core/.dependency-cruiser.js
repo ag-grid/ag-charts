@@ -189,7 +189,13 @@ module.exports = {
             severity: 'error',
             from: { path: '^src/chart/scale/' },
             to: {
-                pathNot: ['^src/(chart/scale|data|format|logging|time|types)/', 'ag-charts-types', 'node_modules'],
+                pathNot: [
+                    '^src/(chart/scale|data|format|logging|time|types)/',
+                    // Cross-cutting render-deadline checkpoint, like logging/time above; the file only, not all of async/.
+                    '^src/async/renderDeadline',
+                    'ag-charts-types',
+                    'node_modules',
+                ],
             },
         },
         {

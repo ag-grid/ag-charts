@@ -1,5 +1,6 @@
 import type { AgNumericValue } from 'ag-charts-types';
 
+import { checkRenderDeadline } from '../../async/renderDeadline';
 import { findMinMax, findRangeExtent } from '../../data/numberArray';
 import { isInteger } from '../../data/numbers';
 import { createTicks, isDenseInterval, range } from '../../time/ticks';
@@ -144,6 +145,7 @@ export class LogScale extends ContinuousScale<number> {
         for (let p = p0; p <= p1; p++) {
             const nextMagnitudeTickPosition = this.convert(this.pow(p + 1), { clamp: true });
             for (let k = 1; k < base; k++) {
+                if ((k & 1023) === 0) checkRenderDeadline();
                 const q = isPositive ? k : base - k + 1;
                 const t = this.pow(p) * q;
                 const tickPosition = this.convert(t, { clamp: true });

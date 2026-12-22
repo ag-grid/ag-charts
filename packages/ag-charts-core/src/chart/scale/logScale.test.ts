@@ -1,3 +1,4 @@
+import { RenderDeadlineExceededError, setRenderDeadline } from '../../async/renderDeadline';
 import type { ScaleTickParams } from '../../types/scales';
 import { LogScale } from './logScale';
 
@@ -311,5 +312,28 @@ describe('LogScale intervalIgnored', () => {
 
     test('is unset without an interval', () => {
         expect(scaleOver([1, 100]).ticks({ ...params(1), interval: undefined })?.intervalIgnored).toBeUndefined();
+    });
+});
+
+describe('LogScale render deadline', () => {
+    afterEach(() => setRenderDeadline(undefined));
+
+    // A large base on the multiples tick path (base: 1e6, domain under tickCount decades) runs an
+    // inner loop to `base`, holding the event loop until the deadline check aborts it.
+    const ticksOverLargeBase = () => {
+        const scale = new LogScale();
+        scale.domain = [1, 10];
+        scale.range = [0, 100];
+        scale.base = 1e6;
+        return scale.ticks({ nice: [true, true], tickCount: 5, minTickCount: 0, maxTickCount: Infinity });
+    };
+
+    it('aborts the large-base multiples loop once the deadline has passed', () => {
+        setRenderDeadline(performance.now() - 1);
+        expect(ticksOverLargeBase).toThrow(RenderDeadlineExceededError);
+    });
+
+    it('generates ticks normally when no deadline is set', () => {
+        expect(ticksOverLargeBase()?.ticks.length).toBeGreaterThan(0);
     });
 });
