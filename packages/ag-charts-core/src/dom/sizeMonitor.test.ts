@@ -14,7 +14,12 @@ class DisplayWindow extends MockWindow {
     devicePixelRatio = 1;
     // What the `resolution` media feature reports: devicePixelRatio in Chrome and Firefox, the screen scale in Safari.
     private resolution = 1;
-    private readonly mediaQueries = new Set<{ query: string; matches: boolean; dispatch: () => void }>();
+    private readonly mediaQueries = new Set<{
+        query: string;
+        matches: boolean;
+        listenerCount: () => number;
+        dispatch: () => void;
+    }>();
 
     matchMedia(query: string) {
         type Listener = (event: { matches: boolean }) => void;
@@ -24,12 +29,17 @@ class DisplayWindow extends MockWindow {
             matches: query === `(resolution: ${this.resolution}dppx)`,
             addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
             removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
+            listenerCount: () => listeners.size,
             dispatch: () => {
                 for (const listener of [...listeners]) listener({ matches: mediaQuery.matches });
             },
         };
         this.mediaQueries.add(mediaQuery);
         return mediaQuery;
+    }
+
+    mediaQueryListenerCount() {
+        return [...this.mediaQueries].reduce((count, mediaQuery) => count + mediaQuery.listenerCount(), 0);
     }
 
     update({
@@ -306,8 +316,9 @@ describe('SizeMonitor', () => {
 
             changeDisplay({ devicePixelRatio: 1.5, resolution: 1, resize: true });
             changeDisplay({ devicePixelRatio: 3, resolution: 2, resize: false });
+            changeDisplay({ devicePixelRatio: 1.5, resolution: 1, resize: false });
 
-            expect(pixelRatios).toEqual([1, 1.5, 3]);
+            expect(pixelRatios).toEqual([1, 1.5, 3, 1.5]);
             unobserve();
         });
 
@@ -315,9 +326,11 @@ describe('SizeMonitor', () => {
             const window = new DisplayWindow();
             const { unobserve } = observe(window, mode);
             expect(window.listenerCount('resize')).toBe(1);
+            expect(window.mediaQueryListenerCount()).toBe(1);
 
             unobserve();
             expect(window.listenerCount('resize')).toBe(0);
+            expect(window.mediaQueryListenerCount()).toBe(0);
         });
 
         it('notifies an existing minimal monitor when a later one sees a new ratio', () => {
