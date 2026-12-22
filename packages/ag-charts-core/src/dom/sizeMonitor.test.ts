@@ -322,6 +322,18 @@ describe('SizeMonitor', () => {
             unobserve();
         });
 
+        it.each(modes)('sees a screen change after refreshing zoomed out and zooming back in (%s)', (mode) => {
+            const window = new DisplayWindow();
+            window.devicePixelRatio = 0.5;
+            const { pixelRatios, changeDisplay, unobserve } = observe(window, mode);
+
+            changeDisplay({ devicePixelRatio: 1, resolution: 1, resize: true });
+            changeDisplay({ devicePixelRatio: 2, resolution: 2, resize: false });
+
+            expect(pixelRatios).toEqual([0.5, 1, 2]);
+            unobserve();
+        });
+
         it.each(modes)('removes its window and media query listeners on teardown (%s)', (mode) => {
             const window = new DisplayWindow();
             const { unobserve } = observe(window, mode);

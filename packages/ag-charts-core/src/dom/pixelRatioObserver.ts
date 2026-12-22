@@ -2,9 +2,8 @@ import type { AgDocument } from './agDocument';
 import { type PerWindowEntry, createPerWindowRegistry } from './perWindowRegistry';
 
 /**
- * Safari includes page zoom in devicePixelRatio but not in the `resolution` media query, so zooming there fires no
- * media query change; browsers do fire a window `resize` on zoom, which re-checks devicePixelRatio. A query built
- * from a zoomed ratio never matches in Safari, so the current query is kept until a new one matches.
+ * Safari's `resolution` media query excludes page zoom, so a window `resize` also re-checks devicePixelRatio, and a
+ * query that cannot match the zoomed ratio does not replace one that still tracks the screen.
  */
 
 type SharedCallback = (pixelRatio: number) => void;
@@ -32,10 +31,17 @@ function detachMediaQuery(entry: SharedEntry) {
 
 function checkSharedPixelRatio(entry: SharedEntry) {
     const pixelRatio = entry.window.devicePixelRatio;
-    if (pixelRatio === entry.pixelRatio) return;
+    if (pixelRatio === entry.pixelRatio) return false;
     entry.pixelRatio = pixelRatio;
     for (const cb of sharedRegistry.snapshot(entry)) {
         cb(pixelRatio);
+    }
+    return true;
+}
+
+function onSharedResize(entry: SharedEntry) {
+    if (checkSharedPixelRatio(entry)) {
+        updateMediaQuery(entry);
     }
 }
 
@@ -52,7 +58,7 @@ const sharedRegistry = createPerWindowRegistry<SharedCallback, SharedEntry>(
                 updateMediaQuery(entry);
             },
             resizeListener: function onWindowResize() {
-                checkSharedPixelRatio(entry);
+                onSharedResize(entry);
             },
         };
         updateMediaQuery(entry);
@@ -69,7 +75,7 @@ const sharedRegistry = createPerWindowRegistry<SharedCallback, SharedEntry>(
 function sharedSubscribe(window: Window, cb: SharedCallback): () => void {
     const existing = sharedRegistry.get(window);
     if (existing != null) {
-        checkSharedPixelRatio(existing);
+        onSharedResize(existing);
     }
     return sharedRegistry.subscribe(window, cb);
 }
@@ -85,12 +91,14 @@ export class PixelRatioObserver {
     private sharedUnsubscribe: (() => void) | undefined = undefined;
 
     private readonly devicePixelRatioListener = () => {
-        this.checkPixelRatio();
+        this.updatePixelRatio(this.agDocument.devicePixelRatio);
         this.updateMediaQuery();
     };
 
-    private readonly checkPixelRatio = () => {
-        this.updatePixelRatio(this.agDocument.devicePixelRatio);
+    private readonly resizeListener = () => {
+        if (this.updatePixelRatio(this.agDocument.devicePixelRatio)) {
+            this.updateMediaQuery();
+        }
     };
 
     private readonly sharedListener = (pixelRatio: number) => {
@@ -109,9 +117,8 @@ export class PixelRatioObserver {
         if (this.shared) {
             this.observeShared();
         } else {
-            this.removeResizeListener ??= this.agDocument.attachListener('resize', this.checkPixelRatio);
-            this.checkPixelRatio();
-            this.updateMediaQuery();
+            this.removeResizeListener ??= this.agDocument.attachListener('resize', this.resizeListener);
+            this.devicePixelRatioListener();
         }
     }
 
@@ -127,10 +134,11 @@ export class PixelRatioObserver {
     }
 
     private updatePixelRatio(pixelRatio: number) {
-        if (pixelRatio === this.devicePixelRatio) return;
+        if (pixelRatio === this.devicePixelRatio) return false;
 
         this.devicePixelRatio = pixelRatio;
         this.callback(pixelRatio);
+        return true;
     }
 
     private observeShared() {
