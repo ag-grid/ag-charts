@@ -1,6 +1,5 @@
 import {
     type AgActiveItemState,
-    type AgRadialGaugeMarkerShape,
     type AgRadialGaugeTargetPlacement,
     type TextAlign,
     type VerticalAlign,
@@ -11,7 +10,8 @@ import {
     type ChartAnimationPhase,
     type DynamicContext,
     Group,
-    type NormalisedGaugeSeriesStyle,
+    type NormalisedRadialGaugeLabelOptions,
+    type NormalisedRadialGaugeSecondaryLabelOptions,
     type NormalisedRadialGaugeSeriesOwnOptions,
     type NormalisedTextOrSegments,
     type PlacedLabel,
@@ -20,7 +20,6 @@ import {
     Sector,
     SectorBox,
     Selection,
-    StateMachine,
     Text,
     Transformable,
     TransformableText,
@@ -28,8 +27,6 @@ import {
     hideCollidingRadialNumberLabels,
     isBetweenAngles,
     isNumberEqual,
-    lineHeightAtSize,
-    mergeDefaults,
     normalizeAngle360,
     normalizeAngle360Inclusive,
     sectorBox,
@@ -43,32 +40,36 @@ import type { AgNumericValue } from 'ag-charts-types';
 
 import { LinearAngleScale } from '../../axes/angle-number/linearAngleScale';
 import { formatWithContext } from '../../utils/formatter';
+import { type GaugeAnimationStateMachine, createGaugeAnimationState } from '../gauge-util/animationState';
 import { gaugeChartAriaLabel } from '../gauge-util/ariaLabel';
 import { DatumUnion } from '../gauge-util/datumUnion';
 import { getGaugeTooltipInfo } from '../gauge-util/gaugeTooltip';
-import { fadeInFns, formatLabel, getLabelText } from '../gauge-util/label';
+import { NodeDataType } from '../gauge-util/gaugeTypes';
+import { fadeInFns, formatLabel, getLabelText, pickGaugeLabelFont } from '../gauge-util/label';
 import {
     type GaugeLabelPlacements,
     type GaugePointLabelDatum,
     type GaugeTargetDatumLabel,
-    type GaugeTargetLabelOptions,
     gaugeLabelPlacements,
-    gaugeScaleLabelData,
     gaugeTargetLabelBox,
-    gaugeTargetLabelDatum,
     gaugeTargetMarkerObstacles,
     hideDroppedScaleLabels,
     layoutGaugeTargetLabel,
-    pickGaugeTargetLabelOptions,
-    updateGaugeTargetLabelNode,
 } from '../gauge-util/labelPlacement';
 import { LineMarker, lineMarker } from '../gauge-util/lineMarker';
 import { findGaugeNodeDatum, pickGaugeFocus, pickGaugeNearestDatum } from '../gauge-util/pick';
 import { getGaugeSegments } from '../gauge-util/segmentation';
+import { labelsHaveExplicitText, updateGaugeNodeSelection, updateGaugeTargetSelection } from '../gauge-util/selection';
+import {
+    type GaugeTarget,
+    gaugeTargetAndScaleLabelData,
+    gaugeTargetNodeStyle,
+    resolveGaugeTargets,
+    updateGaugeTargetLabelNodes,
+} from '../gauge-util/target';
 import { RadialGaugeNeedle } from './radialGaugeNeedle';
 import {
     LabelType,
-    NodeDataType,
     type RadialGaugeLabelDatum,
     type RadialGaugeNodeDatum,
     type RadialGaugeTargetDatum,
@@ -79,7 +80,6 @@ import {
     formatRadialGaugeLabels,
     getRadialGaugeBarStyle,
     getRadialGaugeScaleStyle,
-    getRadialGaugeTargetStyle,
     isFinalLabelFrame,
     prepareRadialGaugeSeriesAnimationFunctions,
     radialGaugeLabelData,
@@ -92,34 +92,7 @@ const { fromToMotion, resetMotion, SeriesNodePickMode, createDatumId, expandLabe
 
 type SeriesNodeDatum = _ModuleSupport.SeriesNodeDatum;
 
-interface TargetLabel extends GaugeTargetLabelOptions {
-    color: string;
-    spacing: number;
-}
-
-interface Target {
-    text: string | undefined;
-    value: AgNumericValue;
-    shape: AgRadialGaugeMarkerShape;
-    placement: AgRadialGaugeTargetPlacement;
-    spacing: number;
-    size: number;
-    rotation: number;
-    label: TargetLabel;
-    style: Required<NormalisedGaugeSeriesStyle>;
-}
-
-type GaugeAnimationState = 'empty' | 'ready' | 'waiting' | 'clearing';
-type GaugeAnimationEvent = {
-    update: undefined;
-    updateData: undefined;
-    highlight: undefined;
-    highlightMarkers: undefined;
-    resize: undefined;
-    clear: undefined;
-    reset: undefined;
-    skip: undefined;
-};
+type Target = GaugeTarget<AgRadialGaugeTargetPlacement>;
 
 interface RadialGaugeNeedleDatum {
     centerX: number;
@@ -201,10 +174,6 @@ function overflowInset(
     return inset;
 }
 
-function targetLabelAnchor({ centerX, centerY, radius, angle }: RadialGaugeTargetDatum) {
-    return { x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) };
-}
-
 export class RadialGaugeSeries
     extends _ModuleSupport.Series<
         RadialGaugeNodeDatum,
@@ -272,7 +241,7 @@ export class RadialGaugeSeries
     );
 
     public datumUnion: DatumUnion<Sector<RadialGaugeNodeDatum>> = new DatumUnion();
-    private readonly animationState: StateMachine<GaugeAnimationState, GaugeAnimationEvent>;
+    private readonly animationState: GaugeAnimationStateMachine;
 
     public contextNodeData?: RadialGaugeNodeDataContext;
 
@@ -287,38 +256,7 @@ export class RadialGaugeSeries
             usesPlacedLabels: true,
         });
 
-        this.animationState = new StateMachine<GaugeAnimationState, GaugeAnimationEvent>('empty', {
-            empty: {
-                update: {
-                    target: 'ready',
-                    action: () => this.animateEmptyUpdateReady(),
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-            ready: {
-                updateData: 'waiting',
-                clear: 'clearing',
-                resize: () => this.animateReadyResize(),
-                reset: 'empty',
-                skip: 'ready',
-            },
-            waiting: {
-                update: {
-                    target: 'ready',
-                    action: () => this.animateWaitingUpdateReady(),
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-            clearing: {
-                update: {
-                    target: 'empty',
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-        });
+        this.animationState = createGaugeAnimationState(this, () => this.animateReadyResize());
 
         this.scaleGroup.pointerEvents = PointerEvents.None;
         this.tickGroup.pointerEvents = PointerEvents.None;
@@ -497,39 +435,6 @@ export class RadialGaugeSeries
         };
     }
 
-    private getTargets(): Target[] {
-        const { targets = [], defaultTarget } = this.options;
-        return targets.map((target): Target => {
-            const {
-                text = defaultTarget.text,
-                value,
-                shape = defaultTarget.shape,
-                rotation = defaultTarget.rotation,
-                placement = defaultTarget.placement,
-                spacing = defaultTarget.spacing,
-                size = defaultTarget.size,
-            } = target;
-            const label = mergeDefaults(target.label, defaultTarget.label);
-
-            return {
-                text,
-                value,
-                shape,
-                placement,
-                spacing,
-                size,
-                rotation,
-                label: {
-                    ...pickGaugeTargetLabelOptions(label, target.label),
-                    lineHeight: target.label?.lineHeight ?? lineHeightAtSize(defaultTarget.label, label.fontSize),
-                    color: label.color,
-                    spacing: label.spacing,
-                },
-                style: getRadialGaugeTargetStyle(target, defaultTarget),
-            };
-        });
-    }
-
     private getTargetRadius(target: Target) {
         const { radius, options } = this;
         const { innerRadiusRatio, outerRadiusRatio } = options;
@@ -614,6 +519,24 @@ export class RadialGaugeSeries
         return inset >= targetLabelInsetLimit;
     }
 
+    private labelDatum(
+        type: LabelType,
+        label: NormalisedRadialGaugeLabelOptions | NormalisedRadialGaugeSecondaryLabelOptions
+    ): RadialGaugeLabelDatum {
+        const { text, formatter } = label;
+        return {
+            label: type,
+            centerX: this.centerX,
+            centerY: this.centerY,
+            text,
+            value: this.options.value,
+            ...pickGaugeLabelFont(label),
+            formatter,
+            box: label,
+            boxExtent: expandLabelBoxExtent(label),
+        };
+    }
+
     override createNodeData() {
         const tickData = this.layoutScale();
         const { id: seriesId, scale, options, radius, centerX, centerY } = this;
@@ -636,7 +559,7 @@ export class RadialGaugeSeries
             innerRadius = radius * innerRadiusRatio,
             defaultColorRange,
         } = options;
-        const targets = this.getTargets();
+        const targets = resolveGaugeTargets(options.targets, options.defaultTarget);
 
         const nodeData: RadialGaugeNodeDatum[] = [];
         const targetData: RadialGaugeTargetDatum[] = [];
@@ -757,77 +680,12 @@ export class RadialGaugeSeries
         }
 
         if (!needle.enabled && label.enabled) {
-            const {
-                text,
-                color: fill,
-                fontSize,
-                minimumFontSize,
-                fontStyle,
-                fontWeight,
-                fontFamily,
-                lineHeight,
-                truncate,
-                collision,
-                maxWidth,
-                maxHeight,
-                formatter = (params) => this.formatLabel(params.value),
-            } = label;
-            labelData.push({
-                label: LabelType.Primary,
-                maxWidth,
-                maxHeight,
-                centerX,
-                centerY,
-                text,
-                value,
-                fill,
-                fontSize,
-                minimumFontSize,
-                fontStyle,
-                fontWeight,
-                fontFamily,
-                lineHeight,
-                truncate,
-                collision,
-                formatter,
-                box: label,
-                boxExtent: expandLabelBoxExtent(label),
-            });
+            const { maxWidth, maxHeight, formatter = (params) => this.formatLabel(params.value) } = label;
+            labelData.push({ ...this.labelDatum(LabelType.Primary, label), maxWidth, maxHeight, formatter });
         }
 
         if (!needle.enabled && secondaryLabel.enabled) {
-            const {
-                text,
-                color: fill,
-                fontSize,
-                minimumFontSize,
-                fontStyle,
-                fontWeight,
-                fontFamily,
-                lineHeight,
-                truncate,
-                collision,
-                formatter,
-            } = secondaryLabel;
-            labelData.push({
-                label: LabelType.Secondary,
-                centerX,
-                centerY,
-                text,
-                value,
-                fill,
-                fontSize,
-                minimumFontSize,
-                fontStyle,
-                fontWeight,
-                fontFamily,
-                lineHeight,
-                truncate,
-                collision,
-                formatter,
-                box: secondaryLabel,
-                boxExtent: expandLabelBoxExtent(secondaryLabel),
-            });
+            labelData.push(this.labelDatum(LabelType.Secondary, secondaryLabel));
         }
 
         if (needle.enabled) {
@@ -944,13 +802,13 @@ export class RadialGaugeSeries
 
         const highlightTargetDatum = this.highlightDatum(this.ctx.highlightManager.getActiveHighlight());
 
-        this.scaleSelection = this.updateScaleSelection({ scaleData, scaleSelection });
+        this.scaleSelection = updateGaugeNodeSelection(scaleSelection, scaleData);
         this.updateScaleNodes({ scaleSelection });
 
         this.needleSelection = this.updateNeedleSelection({ needleData, needleSelection });
         this.updateNeedleNodes({ needleSelection });
 
-        this.targetSelection = this.updateTargetSelection({ targetData, targetSelection });
+        this.targetSelection = updateGaugeTargetSelection(targetSelection, targetData);
         this.updateTargetStyles({ targetSelection, isHighlight: false });
         this.updateTargetNodes({ targetSelection });
 
@@ -959,34 +817,25 @@ export class RadialGaugeSeries
         this.tickSelection = this.updateTickSelection({ tickData, tickSelection });
         this.updateTickNodes({ tickSelection });
 
-        this.datumSelection = this.updateDatumSelection({ nodeData, datumSelection });
+        this.datumSelection = updateGaugeNodeSelection(datumSelection, nodeData);
         this.updateDatumNodes({ datumSelection });
 
         this.labelSelection = this.updateLabelSelection({ labelData, labelSelection });
         this.updateLabelNodes({ labelSelection });
 
-        this.highlightTargetSelection = this.updateTargetSelection({
-            targetData: highlightTargetDatum == null ? [] : [highlightTargetDatum],
-            targetSelection: highlightTargetSelection,
-        });
+        this.highlightTargetSelection = updateGaugeTargetSelection(
+            highlightTargetSelection,
+            highlightTargetDatum == null ? [] : [highlightTargetDatum]
+        );
         this.updateTargetStyles({ targetSelection: highlightTargetSelection, isHighlight: true });
         this.updateTargetNodes({ targetSelection: highlightTargetSelection });
 
-        this.updateTargetLabelNodes();
+        updateGaugeTargetLabelNodes(this.targetLabelSelection, this.labelPlacements);
 
         if (resize) {
             this.animationState.transition('resize');
         }
         this.animationState.transition('update');
-    }
-
-    private updateDatumSelection(opts: {
-        nodeData: RadialGaugeNodeDatum[];
-        datumSelection: Selection<RadialGaugeNodeDatum, Sector<RadialGaugeNodeDatum>>;
-    }) {
-        return opts.datumSelection.update(opts.nodeData, undefined, (datum) => {
-            return createDatumId(opts.nodeData.length, datum.itemId);
-        });
     }
 
     private updateDatumNodes(opts: { datumSelection: Selection<RadialGaugeNodeDatum, Sector<RadialGaugeNodeDatum>> }) {
@@ -1036,15 +885,6 @@ export class RadialGaugeSeries
             node.endInnerCornerRadius = last.endInnerCornerRadius;
             node.endOuterCornerRadius = last.endOuterCornerRadius;
             node.pointerEvents = PointerEvents.None;
-        });
-    }
-
-    private updateScaleSelection(opts: {
-        scaleData: RadialGaugeNodeDatum[];
-        scaleSelection: Selection<RadialGaugeNodeDatum, Sector<RadialGaugeNodeDatum>>;
-    }) {
-        return opts.scaleSelection.update(opts.scaleData, undefined, (datum) => {
-            return createDatumId(opts.scaleData.length, datum.itemId);
         });
     }
 
@@ -1115,13 +955,6 @@ export class RadialGaugeSeries
         });
     }
 
-    private updateTargetSelection(opts: {
-        targetData: RadialGaugeTargetDatum[];
-        targetSelection: Selection<RadialGaugeTargetDatum, _ModuleSupport.Marker<RadialGaugeTargetDatum>>;
-    }) {
-        return opts.targetSelection.update(opts.targetData, undefined, (target) => target.itemId);
-    }
-
     private updateTargetStyles({
         targetSelection,
         isHighlight,
@@ -1130,7 +963,7 @@ export class RadialGaugeSeries
         isHighlight: boolean;
     }) {
         targetSelection.each((_, datum) => {
-            datum.style = this.getTargetStyle(isHighlight, datum);
+            datum.style = gaugeTargetNodeStyle(this, isHighlight, datum);
         });
     }
 
@@ -1152,29 +985,11 @@ export class RadialGaugeSeries
         });
     }
 
-    private getTargetStyle(isHighlight: boolean, { datumIndex, style }: RadialGaugeTargetDatum) {
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-
-        return mergeDefaults(selectionStyle, highlightStyle, {
-            ...style,
-            opacity: 1,
-        });
-    }
-
     private updateTargetLabelSelection(opts: {
         targetData: RadialGaugeTargetDatum[];
         targetLabelSelection: Selection<RadialGaugeTargetDatum, Text<RadialGaugeTargetDatum>>;
     }) {
         return opts.targetLabelSelection.update(opts.targetData, undefined, (target) => target.itemId);
-    }
-
-    private updateTargetLabelNodes() {
-        const { labelPlacements } = this;
-        this.targetLabelSelection.each((label, target) => {
-            const { x, y } = targetLabelAnchor(target);
-            updateGaugeTargetLabelNode(label, target.label, x, y, labelPlacements.has(target.itemId));
-        });
     }
 
     private updateLabelSelection(opts: {
@@ -1195,7 +1010,7 @@ export class RadialGaugeSeries
             label.fontFamily = datum.fontFamily;
         });
 
-        if (animationDisabled || this.labelsHaveExplicitText()) {
+        if (animationDisabled || labelsHaveExplicitText(this.labelSelection)) {
             this.formatLabelText();
         }
     }
@@ -1342,16 +1157,6 @@ export class RadialGaugeSeries
         return inset;
     }
 
-    labelsHaveExplicitText() {
-        for (const { datum } of this.labelSelection) {
-            if (datum.text == null) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private labelLayoutOptions() {
         const { textAlign, verticalAlign } = this;
         return { padding: this.options.spacing, textAlign, verticalAlign };
@@ -1405,15 +1210,14 @@ export class RadialGaugeSeries
             seriesArea
         );
 
-        for (const target of this.contextNodeData?.targetData ?? []) {
-            const { x, y } = targetLabelAnchor(target);
-            const targetLabel = gaugeTargetLabelDatum(target.itemId, target.label, x, y, seriesArea);
-            if (targetLabel != null) {
-                labels.push(targetLabel);
-            }
-        }
-        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label));
-        return labels;
+        return labels.concat(
+            gaugeTargetAndScaleLabelData(
+                this.contextNodeData?.targetData,
+                seriesArea,
+                this.tickSelection,
+                this.options.scale.label
+            )
+        );
     }
 
     getLabelObstacles() {
@@ -1423,7 +1227,7 @@ export class RadialGaugeSeries
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
         this.labelPlacements = gaugeLabelPlacements(placed);
         this.layoutLabels();
-        this.updateTargetLabelNodes();
+        updateGaugeTargetLabelNodes(this.targetLabelSelection, this.labelPlacements);
         hideDroppedScaleLabels(this.tickSelection, this.labelPlacements);
     }
 
@@ -1463,7 +1267,7 @@ export class RadialGaugeSeries
             }
         });
 
-        if (this.labelsHaveExplicitText()) {
+        if (labelsHaveExplicitText(this.labelSelection)) {
             // Ignore
         } else if (labelTo == null || secondaryLabelTo == null) {
             this.formatLabelText();

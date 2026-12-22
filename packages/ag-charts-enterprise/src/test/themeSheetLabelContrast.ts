@@ -1,3 +1,9 @@
+/**
+ * The theme contact sheet label contrast check, with its known shortfalls per theme.
+ *
+ * F-<n> ids in this file are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting
+ * Product review.
+ */
 import type { AgChartInstance } from 'ag-charts-community';
 import {
     LABEL_CONTRAST_THRESHOLDS,

@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_ES_ES: Record<string, string> = {
     toolbarAnnotationsSettings: 'Configuraciones',
     toolbarAnnotationsShapeAnnotations: 'Flechas',
     toolbarAnnotationsText: 'Texto',
+    toolbarAnnotationsAnchoredText: 'Texto Anclado',
+    toolbarAnnotationsAnchoredNote: 'Nota Anclada',
     toolbarAnnotationsTextAnnotations: 'Anotaciones de texto',
     toolbarAnnotationsTextColor: 'Color del texto',
     toolbarAnnotationsTextSize: 'Tamaño del texto',

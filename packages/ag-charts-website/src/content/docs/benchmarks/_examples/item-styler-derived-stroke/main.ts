@@ -3,15 +3,19 @@
 import { AgCartesianChartOptions, AgCharts, VERSION } from 'ag-charts-enterprise';
 
 import { type BenchmarkConfig, initBenchmark } from './benchmarkHarness';
-import { ChartRef, performDatumHighlight, performInitialLoad } from './benchmarkUtils';
+import { ChartRef, isReleaseBelow, performDatumHighlight, performInitialLoad } from './benchmarkUtils';
 
 const ITEMS = 1000;
 const HEATMAP_ROWS = 25;
 
+// The first release that draws a stroke-only item styler result on bars and heatmap cells, at the theme's derived width.
+const DERIVED_STROKE_MIN_VERSION = '15.1.0';
+
 // Heatmap is the series whose item styler results are remembered, so plain results take the cached fast path.
 type SeriesType = 'bar' | 'line' | 'heatmap';
-// Each mode's item styler returns only a `stroke`, from which the theme derives a `strokeWidth`.
-type StylerMode = 'none' | 'stroke' | 'distinctStroke' | 'seriesStyler';
+// Item stylers return only a `stroke`, from which the theme derives a `strokeWidth`, except in the `Width` modes.
+type StylerMode = 'none' | 'stroke' | 'distinctStroke' | 'seriesStyler' | 'strokeWidth' | 'distinctStrokeWidth';
+type ItemStyle = { stroke: string; strokeWidth?: number };
 
 type Datum = { x: number; category: string; y: number; column: string; row: string };
 
@@ -23,11 +27,15 @@ const data: Datum[] = Array.from({ length: ITEMS }, (_, i) => ({
     row: `B${i % HEATMAP_ROWS}`,
 }));
 
+const itemStroke = ({ x }: Datum) => `hsl(${(x * 37) % 360}, 70%, ${30 + (x % 40)}%)`;
+
 // Each returns a new object per item, as callers' functions do.
-const ITEM_STYLERS: Record<Exclude<StylerMode, 'none'>, (params: { datum: Datum }) => { stroke: string }> = {
+const ITEM_STYLERS: Record<Exclude<StylerMode, 'none'>, (params: { datum: Datum }) => ItemStyle> = {
     stroke: () => ({ stroke: 'black' }),
-    distinctStroke: ({ datum }) => ({ stroke: `hsl(${(datum.x * 37) % 360}, 70%, ${30 + (datum.x % 40)}%)` }),
+    distinctStroke: ({ datum }) => ({ stroke: itemStroke(datum) }),
     seriesStyler: () => ({ stroke: 'black' }),
+    strokeWidth: () => ({ stroke: 'black', strokeWidth: 2 }),
+    distinctStrokeWidth: ({ datum }) => ({ stroke: itemStroke(datum), strokeWidth: 2 }),
 };
 
 const MODE_LABELS: Record<StylerMode, string> = {
@@ -35,7 +43,19 @@ const MODE_LABELS: Record<StylerMode, string> = {
     stroke: 'Item styler, one shared stroke',
     distinctStroke: 'Item styler, a different stroke per item',
     seriesStyler: 'Item styler stroke under a series styler fill',
+    strokeWidth: 'Item styler, one shared stroke and an explicit width',
+    distinctStrokeWidth: 'Item styler, a different stroke per item and an explicit width',
 };
+
+const MODES: Record<SeriesType, StylerMode[]> = {
+    bar: ['none', 'stroke', 'distinctStroke', 'seriesStyler', 'strokeWidth', 'distinctStrokeWidth'],
+    line: ['none', 'stroke', 'distinctStroke', 'seriesStyler'],
+    // Heatmap has no series styler.
+    heatmap: ['none', 'stroke', 'distinctStroke', 'strokeWidth', 'distinctStrokeWidth'],
+};
+
+// Modes whose bars and cells an older release draws without a stroke, so its timings are not comparable.
+const DERIVED_STROKE_MODES: StylerMode[] = ['stroke', 'distinctStroke', 'seriesStyler'];
 
 const options: AgCartesianChartOptions = {
     container: document.getElementById('myChart'),
@@ -111,18 +131,16 @@ async function prepare(seriesType: SeriesType, mode: StylerMode) {
 
 /** inScope */
 function getBenchmarkConfig(): BenchmarkConfig {
+    const drawsDerivedStroke = !isReleaseBelow(VERSION, DERIVED_STROKE_MIN_VERSION);
     const testCases: BenchmarkConfig['testCases'] = [];
     for (const seriesType of ['bar', 'line', 'heatmap'] as const) {
-        // Heatmap has no series styler.
-        const modes: StylerMode[] =
-            seriesType === 'heatmap'
-                ? ['none', 'stroke', 'distinctStroke']
-                : ['none', 'stroke', 'distinctStroke', 'seriesStyler'];
         const variants: BenchmarkConfig['testCases'][number]['variants'] = [];
-        for (const mode of modes) {
+        for (const mode of MODES[seriesType]) {
             const params = { Styler: MODE_LABELS[mode] };
+            const available = drawsDerivedStroke || seriesType === 'line' || !DERIVED_STROKE_MODES.includes(mode);
             variants.push({
                 params: { ...params, Operation: 'Chart Create' },
+                available,
                 run: () =>
                     performInitialLoad(buildOptions(seriesType, mode, container), chartRef, (opts) => {
                         current = undefined;
@@ -131,6 +149,7 @@ function getBenchmarkConfig(): BenchmarkConfig {
             });
             variants.push({
                 params: { ...params, Operation: 'Hover x10' },
+                available,
                 run: async () => {
                     await prepare(seriesType, mode);
                     return performDatumHighlight(chartRef.current!, container, 10);
@@ -141,6 +160,9 @@ function getBenchmarkConfig(): BenchmarkConfig {
     }
 
     return {
+        warnings: drawsDerivedStroke
+            ? undefined
+            : [`Skipped stroke-only item stylers on bar and heatmap (requires >= ${DERIVED_STROKE_MIN_VERSION})`],
         testCases,
         config: {
             updatesPerTest: 10,

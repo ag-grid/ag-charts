@@ -6,6 +6,7 @@ import {
     Scalable,
     SceneArrayChangeDetection,
     SceneChangeDetection,
+    arraysEqual,
     clippedRoundRect as baseClippedRoundRect,
     strokeOpenLineEnds,
 } from 'ag-charts-core';
@@ -169,7 +170,7 @@ export class BoxPlotNode extends Scalable(Path<BoxPlotNodeDatum>) {
             (wickStroke != null && wickStroke !== stroke) ||
             (wickStrokeWidth != null && wickStrokeWidth !== strokeWidth) ||
             (wickStrokeOpacity != null && wickStrokeOpacity !== strokeOpacity) ||
-            (wickLineDash != null && wickLineDash !== lineDash) ||
+            (wickLineDash != null && (lineDash == null || !arraysEqual(wickLineDash, lineDash))) ||
             (wickLineDashOffset != null && wickLineDashOffset !== lineDashOffset);
 
         const wickPath = needsWickPath ? this.wickPath : path;

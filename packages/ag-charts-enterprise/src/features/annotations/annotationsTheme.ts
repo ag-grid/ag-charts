@@ -13,6 +13,8 @@ import {
     type AgLineAnnotationTextStyles,
     type AgMeasurerAnnotationStatistics,
     type AgMeasurerAnnotationStyles,
+    type AgNoteAnnotationStyles,
+    type AgTextAnnotationStyles,
     type StrokeOptions,
     type TextOptions,
     type WithThemeParams,
@@ -149,6 +151,29 @@ const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     handle: { ...handle },
     text: { ...lineText },
     statistics: { ...MEASURER_STATISTICS_THEME },
+};
+
+const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
+    ...axes,
+    ...text,
+    color: { $ref: 'textColor' },
+    handle: { ...handle },
+};
+
+const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
+    ...axes,
+    ...text,
+    color: { $ref: 'annotationTextboxTextColor' },
+    fill: { $ref: 'annotationColor' },
+    stroke: { $ref: 'chartBackgroundColor' },
+    strokeWidth: 1,
+    strokeOpacity: 1,
+    handle: { ...handle },
+    background: {
+        fill: { $ref: 'annotationTextboxBackgroundColor' },
+        stroke: { $ref: 'annotationTextboxBorderColor' },
+        strokeWidth: 1,
+    },
 };
 
 const toolbar: WithThemeParams<AgAnnotationsToolbar> = {
@@ -303,27 +328,10 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         handle: { ...handle },
         fill: { $ref: 'foregroundColor' },
     },
-    note: {
-        ...axes,
-        ...text,
-        color: { $ref: 'annotationTextboxTextColor' },
-        fill: { $ref: 'annotationColor' },
-        stroke: { $ref: 'chartBackgroundColor' },
-        strokeWidth: 1,
-        strokeOpacity: 1,
-        handle: { ...handle },
-        background: {
-            fill: { $ref: 'annotationTextboxBackgroundColor' },
-            stroke: { $ref: 'annotationTextboxBorderColor' },
-            strokeWidth: 1,
-        },
-    },
-    text: {
-        ...axes,
-        ...text,
-        color: { $ref: 'textColor' },
-        handle: { ...handle },
-    },
+    note: { ...noteAnnotation },
+    text: { ...textAnnotation },
+    'anchored-text': { ...textAnnotation },
+    'anchored-note': { ...noteAnnotation },
 
     // Shapes
     arrow: {

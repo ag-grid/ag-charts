@@ -153,6 +153,8 @@ export const AG_CHARTS_LOCALE_HI_IN: Record<string, string> = {
     toolbarAnnotationsComment: 'टिप्पणी',
     toolbarAnnotationsNote: 'नोट',
     toolbarAnnotationsText: 'टेक्स्ट',
+    toolbarAnnotationsAnchoredText: 'स्थिर टेक्स्ट',
+    toolbarAnnotationsAnchoredNote: 'स्थिर नोट',
     toolbarAnnotationsArrow: 'तीर',
     toolbarAnnotationsArrowUp: 'ऊपर तीर',
     toolbarAnnotationsArrowDown: 'नीचे तीर',

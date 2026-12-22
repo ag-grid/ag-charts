@@ -74,8 +74,6 @@ const BOX_PLOT_STYLE_KEYS = [
     'whisker',
 ] as const;
 
-const WHISKER_INHERITED_KEYS = ['stroke', 'strokeWidth', 'strokeOpacity', 'lineDash', 'lineDashOffset'] as const;
-
 /** Whisker style after theme-merge: colour refs are resolved before reaching this point. */
 type NormalisedBoxPlotWhiskerOptions = Normalised<AgBoxPlotWhiskerOptions, never, FillStrokeMorph & NormalisedLineDash>;
 
@@ -751,7 +749,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
                 stroke: whiskerStroke,
                 strokeOpacity: whiskerStrokeOpacity,
                 strokeWidth: whiskerStrokeWidth,
-            } = {},
+            },
             xKey,
             xName,
             yName,
@@ -793,11 +791,11 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             strokeOpacity,
             strokeWidth,
             whisker: {
-                lineDash: whiskerLineDash ?? lineDash,
-                lineDashOffset: whiskerLineDashOffset ?? lineDashOffset,
-                stroke: whiskerStroke ?? stroke,
-                strokeOpacity: whiskerStrokeOpacity ?? strokeOpacity,
-                strokeWidth: whiskerStrokeWidth ?? strokeWidth,
+                lineDash: whiskerLineDash,
+                lineDashOffset: whiskerLineDashOffset,
+                stroke: whiskerStroke,
+                strokeOpacity: whiskerStrokeOpacity,
+                strokeWidth: whiskerStrokeWidth,
             },
             xKey,
             xName: xName ?? this.keyName(xKey),
@@ -849,7 +847,6 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         return this.createSeriesStyleView<Required<NormalisedBoxPlotSeriesStyle> & { opacity: number }>({
             styleKeys: BOX_PLOT_STYLE_KEYS,
             styleDefaults: { opacity: 1 },
-            inherits: { whisker: WHISKER_INHERITED_KEYS },
             stylerParams: (highlightState, selectionState, candidateState) =>
                 series.makeStylerParams(highlightState, selectionState, candidateState),
         });
@@ -931,7 +928,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
         const fillBBox = this.getShapeFillBBox();
         const strokeAlignment = this.getStyle(false, HighlightState.None, undefined, undefined).strokeWidth / 2;
 
-        const wickStrokeAlignment = options.whisker?.strokeWidth ?? options.strokeWidth;
+        const wickStrokeAlignment = options.whisker.strokeWidth;
         const { shadow, glow } = options;
 
         datumSelection.each((boxPlotNode, nodeDatum) => {
@@ -942,7 +939,6 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             boxPlotNode.setFillProperties(style.fill, fillBBox);
 
             const nodeOpacity = style.opacity ?? 1;
-            const whiskerOpacity = style.whisker?.strokeOpacity ?? style.strokeOpacity;
 
             boxPlotNode.fill = style.fill;
             boxPlotNode.styleOpacity = nodeOpacity;
@@ -954,7 +950,7 @@ export class BoxPlotSeries extends _ModuleSupport.AbstractBarSeries<BoxPlotSerie
             boxPlotNode.lineDashOffset = style.lineDashOffset;
             boxPlotNode.wickStroke = style.whisker.stroke;
             boxPlotNode.wickStrokeWidth = style.whisker.strokeWidth;
-            boxPlotNode.wickStrokeOpacity = whiskerOpacity * nodeOpacity;
+            boxPlotNode.wickStrokeOpacity = style.whisker.strokeOpacity * nodeOpacity;
             boxPlotNode.wickLineDash = style.whisker.lineDash;
             boxPlotNode.wickLineDashOffset = style.whisker.lineDashOffset;
             boxPlotNode.cornerRadius = style.cornerRadius;

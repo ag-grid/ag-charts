@@ -350,7 +350,7 @@ export abstract class RadarSeries<
             itemId: radiusKey,
             nodeData,
             labelData: nodeData,
-            styles: getMarkerStyles(this, this.options, marker),
+            styles: getMarkerStyles(this, this.markerView),
         };
     }
 
@@ -973,23 +973,7 @@ export abstract class RadarSeries<
         highlightState: _ModuleSupport.HighlightState | undefined,
         dependents?: PlainObject
     ): Required<NormalisedSeriesMarkerStyle> {
-        const { marker, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } = this.options;
-        const sources = this.stylerSources(highlightState);
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
-        const own = <K extends keyof NormalisedSeriesMarkerStyle>(key: K) =>
-            styled[key] ?? dependents?.[key] ?? derived?.[key] ?? marker[key];
-        return {
-            fill: own('fill') ?? 'transparent',
-            fillOpacity: own('fillOpacity'),
-            shape: own('shape'),
-            size: own('size'),
-            lineDash: own('lineDash') ?? lineDash,
-            lineDashOffset: own('lineDashOffset') ?? lineDashOffset,
-            stroke: own('stroke') ?? stroke,
-            strokeOpacity: own('strokeOpacity') ?? strokeOpacity,
-            strokeWidth: own('strokeWidth') ?? strokeWidth,
-        };
+        return this.ownMarkerStyle(this.stylerSources(highlightState), dependents, this.options.marker);
     }
 
     protected readonly markerView = this.createMarkerView();

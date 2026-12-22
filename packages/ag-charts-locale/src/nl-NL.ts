@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_NL_NL: Record<string, string> = {
     toolbarAnnotationsSettings: 'Instellingen',
     toolbarAnnotationsShapeAnnotations: 'Pijlen',
     toolbarAnnotationsText: 'Tekst',
+    toolbarAnnotationsAnchoredText: 'Verankerde Tekst',
+    toolbarAnnotationsAnchoredNote: 'Verankerde Notitie',
     toolbarAnnotationsTextAnnotations: 'Tekstanmerkingen',
     toolbarAnnotationsTextColor: 'Tekstkleur',
     toolbarAnnotationsTextSize: 'Tekstgrootte',

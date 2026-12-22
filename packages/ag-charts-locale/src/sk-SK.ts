@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_SK_SK: Record<string, string> = {
     toolbarAnnotationsSettings: 'Nastavenia',
     toolbarAnnotationsShapeAnnotations: 'Šípky',
     toolbarAnnotationsText: 'Text',
+    toolbarAnnotationsAnchoredText: 'Ukotvený text',
+    toolbarAnnotationsAnchoredNote: 'Ukotvená poznámka',
     toolbarAnnotationsTextAnnotations: 'Textové anotácie',
     toolbarAnnotationsTextColor: 'Farba textu',
     toolbarAnnotationsTextSize: 'Veľkosť textu',

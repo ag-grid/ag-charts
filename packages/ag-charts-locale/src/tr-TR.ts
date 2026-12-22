@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_TR_TR: Record<string, string> = {
     toolbarAnnotationsSettings: 'Ayarlar',
     toolbarAnnotationsShapeAnnotations: 'Oklar',
     toolbarAnnotationsText: 'Metin',
+    toolbarAnnotationsAnchoredText: 'Sabit Metin',
+    toolbarAnnotationsAnchoredNote: 'Sabit Not',
     toolbarAnnotationsTextAnnotations: 'Metin Açıklamaları',
     toolbarAnnotationsTextColor: 'Metin Rengi',
     toolbarAnnotationsTextSize: 'Yazı Boyutu',

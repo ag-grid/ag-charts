@@ -1393,7 +1393,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             visible: this.visible,
             stackVisible: visibleSameStackCount > 0,
             crossFiltering: this.options.selectedKey != null,
-            styles: getMarkerStyles(this, this.options, this.options.marker),
+            styles: getMarkerStyles(this, this.markerView),
             segments: undefined,
         };
     }
@@ -1893,23 +1893,11 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         const useAreaFill = !marker.enabled || marker.fill == null;
         const legendMarkerFill = useAreaFill ? fill : marker.fill;
 
-        const markerStyle = this.getMarkerStyle(
-            this.options.marker,
-            {},
-            undefined,
-            { isHighlight: false, checkForHighlight: false },
-            {
-                size: marker.size,
-                shape: marker.shape,
-                fill: legendMarkerFill,
-                fillOpacity: useAreaFill ? fillOpacity : marker.fillOpacity,
-                stroke: marker.stroke,
-            }
-        );
-
         return {
             marker: {
-                ...markerStyle,
+                ...marker,
+                fill: legendMarkerFill,
+                fillOpacity: useAreaFill ? fillOpacity : marker.fillOpacity,
                 enabled: marker.enabled || strokeWidth <= 0,
             },
             line: {
@@ -2065,16 +2053,12 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
     } {
         const { marker, fill, fillOpacity, lineDash, lineDashOffset, stroke, strokeOpacity, strokeWidth } =
             this.options;
-        const { size, shape, fill: markerFill = 'transparent', fillOpacity: markerFillOpacity } = marker;
         const sources = this.markerView.styler(
             highlightState ?? HighlightState.None,
             this.getDataSelectionState(undefined),
             this.getDataCandidacyState(undefined)
         );
-        // The marker keys the series styler returned rank above those an item derives, and those it derived below.
         const stylerResult: AreaStylerResult = sources?.result ?? {};
-        const styled: Partial<NormalisedSeriesMarkerStyle> = sources?.overrides ?? {};
-        const derived: Partial<NormalisedSeriesMarkerStyle> | undefined = sources?.dependents;
         return {
             fill: stylerResult.fill ?? fill,
             fillOpacity: stylerResult.fillOpacity ?? fillOpacity,
@@ -2085,30 +2069,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             strokeWidth: stylerResult.strokeWidth ?? strokeWidth,
             marker: {
                 enabled: stylerResult.marker?.enabled ?? marker.enabled,
-                fill: styled.fill ?? dependents?.fill ?? derived?.fill ?? markerFill,
-                fillOpacity: styled.fillOpacity ?? dependents?.fillOpacity ?? derived?.fillOpacity ?? markerFillOpacity,
-                shape: styled.shape ?? dependents?.shape ?? derived?.shape ?? shape,
-                size: styled.size ?? dependents?.size ?? derived?.size ?? size,
-                lineDash: styled.lineDash ?? dependents?.lineDash ?? derived?.lineDash ?? marker.lineDash ?? lineDash,
-                lineDashOffset:
-                    styled.lineDashOffset ??
-                    dependents?.lineDashOffset ??
-                    derived?.lineDashOffset ??
-                    marker.lineDashOffset ??
-                    lineDashOffset,
-                stroke: styled.stroke ?? dependents?.stroke ?? derived?.stroke ?? marker.stroke ?? stroke,
-                strokeOpacity:
-                    styled.strokeOpacity ??
-                    dependents?.strokeOpacity ??
-                    derived?.strokeOpacity ??
-                    marker.strokeOpacity ??
-                    strokeOpacity,
-                strokeWidth:
-                    styled.strokeWidth ??
-                    dependents?.strokeWidth ??
-                    derived?.strokeWidth ??
-                    marker.strokeWidth ??
-                    strokeWidth,
+                ...this.ownMarkerStyle(sources, dependents, marker),
             } satisfies RequireOptional<NormalisedSeriesMarkerStyle> & { enabled: boolean },
         } satisfies RequireOptional<NormalisedAreaSeriesStylerResult> & { marker: { enabled: boolean } };
     }

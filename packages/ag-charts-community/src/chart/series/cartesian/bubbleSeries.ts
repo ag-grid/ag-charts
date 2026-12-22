@@ -918,7 +918,7 @@ export abstract class BubbleScatterSeries<
             labelData: ctx.labelsEnabled ? ctx.nodes : [],
             scales: this.calculateScaling(),
             visible: this.visible || ctx.animationEnabled,
-            styles: getMarkerStyles(this, this.options, this.marker),
+            styles: getMarkerStyles(this, this.markerView),
         };
     }
 
@@ -1916,18 +1916,7 @@ export abstract class BubbleScatterSeries<
     }
 
     private legendItemSymbol(styleOverride?: Partial<NormalisedSeriesMarkerStyle>): LegendSymbolOptions {
-        const style = this.getStyle(undefined);
-        const marker = this.getMarkerStyle<AgBubbleSeriesOptionsKeys>(
-            this.marker,
-            {},
-            undefined,
-            {
-                isHighlight: false,
-                checkForHighlight: false,
-                resolveMarkerSubPath: [],
-            },
-            style satisfies RequireOptional<NormalisedSeriesMarkerStyle>
-        );
+        const { maxSize: _maxSize, ...marker } = this.getStyle(undefined);
         return {
             marker: styleOverride ? { ...marker, ...styleOverride } : marker,
         };

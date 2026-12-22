@@ -73,6 +73,14 @@ export function expectWarningsCalls() {
     return expect(mockCalls);
 }
 
+/** The warnings logged since the last read, each joined into one string; clears them. */
+export function takeWarningMessages(): string[] {
+    const warnMock = console.warn as Mock;
+    const messages = warnMock.mock.calls.map((args) => args.map(String).join(' '));
+    warnMock.mockClear();
+    return messages;
+}
+
 export function expectErrorsCalls() {
     const errorMock = console.error as Mock;
     const mockCalls = errorMock.mock.calls;

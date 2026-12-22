@@ -1,16 +1,10 @@
-import {
-    type AgActiveItemState,
-    type AgLinearGaugeMarkerShape,
-    type AgLinearGaugeTargetPlacement,
-    _ModuleSupport,
-} from 'ag-charts-community';
+import { type AgActiveItemState, type AgLinearGaugeTargetPlacement, _ModuleSupport } from 'ag-charts-community';
 import {
     BBox,
     type ChartAnimationPhase,
     type DynamicContext,
     Group,
     LinearScale,
-    type NormalisedGaugeSeriesStyle,
     type NormalisedLinearGaugeLabelOptions,
     type NormalisedLinearGaugeSeriesOwnOptions,
     type NormalisedTextOrSegments,
@@ -19,7 +13,6 @@ import {
     PointerEvents,
     Rect,
     Selection,
-    StateMachine,
     Text,
     TransformableText,
     cachedTextMeasurer,
@@ -39,39 +32,38 @@ import {
 import type { AgLinearGaugeLabelPlacement, AgNumericValue } from 'ag-charts-types';
 
 import { formatWithContext } from '../../utils/formatter';
+import { type GaugeAnimationStateMachine, createGaugeAnimationState } from '../gauge-util/animationState';
 import { gaugeChartAriaLabel } from '../gauge-util/ariaLabel';
 import { DatumUnion } from '../gauge-util/datumUnion';
 import { getGaugeTooltipInfo } from '../gauge-util/gaugeTooltip';
-import { fadeInFns, formatLabel, getLabelText } from '../gauge-util/label';
+import { NodeDataType } from '../gauge-util/gaugeTypes';
+import { fadeInFns, formatLabel, getLabelText, pickGaugeLabelFont } from '../gauge-util/label';
 import {
     type GaugeLabelPlacements,
     type GaugePointLabelDatum,
     type GaugeTargetDatumLabel,
-    type GaugeTargetLabelOptions,
     gaugeLabelPlacements,
-    gaugeScaleLabelData,
-    gaugeTargetLabelDatum,
     gaugeTargetMarkerObstacles,
     hideDroppedScaleLabels,
     layoutGaugeTargetLabel,
-    pickGaugeTargetLabelOptions,
-    updateGaugeTargetLabelNode,
 } from '../gauge-util/labelPlacement';
 import { LineMarker, lineMarker } from '../gauge-util/lineMarker';
 import { findGaugeNodeDatum, pickGaugeFocus, pickGaugeNearestDatum } from '../gauge-util/pick';
 import { getGaugeSegments } from '../gauge-util/segmentation';
-import { formatSingleLabel } from '../util/labelFormatter';
+import { labelsHaveExplicitText, updateGaugeNodeSelection, updateGaugeTargetSelection } from '../gauge-util/selection';
 import {
-    type LinearGaugeLabelDatum,
-    type LinearGaugeNodeDatum,
-    type LinearGaugeTargetDatum,
-    NodeDataType,
-} from './linearGaugeTypes';
+    type GaugeTarget,
+    gaugeTargetAndScaleLabelData,
+    gaugeTargetNodeStyle,
+    resolveGaugeTargets,
+    updateGaugeTargetLabelNodes,
+} from '../gauge-util/target';
+import { formatSingleLabel } from '../util/labelFormatter';
+import type { LinearGaugeLabelDatum, LinearGaugeNodeDatum, LinearGaugeTargetDatum } from './linearGaugeTypes';
 import {
     formatLinearGaugeLabels,
     getLinearGaugeBarStyle,
     getLinearGaugeScaleStyle,
-    getLinearGaugeTargetStyle,
     linearGaugeLabelDatum,
     prepareLinearGaugeSeriesAnimationFunctions,
     reservedLinearGaugeLabelPlacement,
@@ -82,7 +74,6 @@ const {
     fromToMotion,
     resetMotion,
     SeriesNodePickMode,
-    createDatumId,
     generateTicks,
     NiceMode,
     expandPlacementLabelBoxExtent,
@@ -91,22 +82,7 @@ const {
 
 type SeriesNodeDatum = _ModuleSupport.SeriesNodeDatum;
 
-interface TargetLabel extends GaugeTargetLabelOptions {
-    color: string;
-    spacing: number;
-}
-
-interface Target {
-    text: string | undefined;
-    value: AgNumericValue;
-    shape: AgLinearGaugeMarkerShape;
-    placement: AgLinearGaugeTargetPlacement;
-    spacing: number;
-    size: number;
-    rotation: number;
-    label: TargetLabel;
-    style: Required<NormalisedGaugeSeriesStyle>;
-}
+type Target = GaugeTarget<AgLinearGaugeTargetPlacement>;
 
 /** The gauge's main-axis span as `scale.range` reads it; vertical gauges run `y0` (bottom) to `y1` (top). */
 interface GaugeEdges {
@@ -125,18 +101,6 @@ function alignToward<T, C>(component: number, positive: T, negative: T, centre: 
 function gaugeEdgesBBox({ x0, x1, y0, y1 }: GaugeEdges) {
     return new BBox(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
 }
-
-type GaugeAnimationState = 'empty' | 'ready' | 'waiting' | 'clearing';
-type GaugeAnimationEvent = {
-    update: undefined;
-    updateData: undefined;
-    highlight: undefined;
-    highlightMarkers: undefined;
-    resize: undefined;
-    clear: undefined;
-    reset: undefined;
-    skip: undefined;
-};
 
 interface LinearGaugeNodeDataContext extends _ModuleSupport.SeriesNodeDataContext<
     LinearGaugeNodeDatum,
@@ -210,7 +174,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
     );
 
     public datumUnion: DatumUnion<Rect<LinearGaugeNodeDatum>> = new DatumUnion();
-    private readonly animationState: StateMachine<GaugeAnimationState, GaugeAnimationEvent>;
+    private readonly animationState: GaugeAnimationStateMachine;
 
     public contextNodeData?: LinearGaugeNodeDataContext;
 
@@ -225,38 +189,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             pickModes: [SeriesNodePickMode.EXACT_SHAPE_MATCH, SeriesNodePickMode.NEAREST_NODE],
             usesPlacedLabels: true,
         });
-        this.animationState = new StateMachine<GaugeAnimationState, GaugeAnimationEvent>('empty', {
-            empty: {
-                update: {
-                    target: 'ready',
-                    action: () => this.animateEmptyUpdateReady(),
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-            ready: {
-                updateData: 'waiting',
-                clear: 'clearing',
-                resize: () => this.animateReadyResize(),
-                reset: 'empty',
-                skip: 'ready',
-            },
-            waiting: {
-                update: {
-                    target: 'ready',
-                    action: () => this.animateWaitingUpdateReady(),
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-            clearing: {
-                update: {
-                    target: 'empty',
-                },
-                reset: 'empty',
-                skip: 'ready',
-            },
-        });
+        this.animationState = createGaugeAnimationState(this, () => this.animateReadyResize());
 
         this.scaleGroup.pointerEvents = PointerEvents.None;
         this.tickGroup.pointerEvents = PointerEvents.None;
@@ -297,39 +230,6 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             axis: bbox,
             series: bbox,
         };
-    }
-
-    private getTargets(): Target[] {
-        const { targets = [], defaultTarget } = this.options;
-        return targets.map((target): Target => {
-            const {
-                text = defaultTarget.text,
-                value,
-                shape = defaultTarget.shape,
-                rotation = defaultTarget.rotation,
-                placement = defaultTarget.placement,
-                spacing = defaultTarget.spacing,
-                size = defaultTarget.size,
-            } = target;
-            const label = mergeDefaults(target.label, defaultTarget.label);
-
-            return {
-                text,
-                value,
-                shape,
-                placement,
-                spacing,
-                size,
-                rotation,
-                label: {
-                    ...pickGaugeTargetLabelOptions(label, target.label),
-                    lineHeight: target.label?.lineHeight ?? lineHeightAtSize(defaultTarget.label, label.fontSize),
-                    color: label.color,
-                    spacing: label.spacing,
-                },
-                style: getLinearGaugeTargetStyle(target, defaultTarget),
-            };
-        });
     }
 
     private getTargetPoint(target: Target) {
@@ -409,16 +309,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             insideStyle,
             outsideStyle,
             text,
-            color: fill,
-            fontSize,
-            minimumFontSize,
-            fontStyle,
-            fontWeight,
-            fontFamily,
-            lineHeight,
             wrapping,
-            truncate,
-            collision,
             formatter = (params) => this.formatLabel(params.value),
         } = label;
         return {
@@ -434,16 +325,8 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             boxExtent: expandPlacementLabelBoxExtent(label),
             text,
             value,
-            fill,
-            fontSize,
-            minimumFontSize,
-            fontStyle,
-            fontWeight,
-            fontFamily,
-            lineHeight,
+            ...pickGaugeLabelFont(label),
             wrapping,
-            truncate,
-            collision,
             formatter,
         };
     }
@@ -624,7 +507,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
 
         const isReversed = false; // Can this be removed?
 
-        const targets = this.getTargets();
+        const targets = resolveGaugeTargets(options.targets, options.defaultTarget);
 
         const nodeData: LinearGaugeNodeDatum[] = [];
         const targetData: LinearGaugeTargetDatum[] = [];
@@ -894,10 +777,10 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
 
         const highlightTargetDatum = this.highlightDatum(this.ctx.highlightManager.getActiveHighlight());
 
-        this.scaleSelection = this.updateScaleSelection({ scaleData, scaleSelection });
+        this.scaleSelection = updateGaugeNodeSelection(scaleSelection, scaleData);
         this.updateScaleNodes({ scaleSelection });
 
-        this.targetSelection = this.updateTargetSelection({ targetData, targetSelection });
+        this.targetSelection = updateGaugeTargetSelection(targetSelection, targetData);
         this.updateTargetNodes({ targetSelection, isHighlight: false });
 
         this.targetLabelSelection = this.updateTargetLabelSelection({ targetData, targetLabelSelection });
@@ -905,33 +788,24 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         this.tickSelection = this.updateTickSelection({ tickData, tickSelection });
         this.updateTickNodes({ tickSelection });
 
-        this.datumSelection = this.updateDatumSelection({ nodeData, datumSelection });
+        this.datumSelection = updateGaugeNodeSelection(datumSelection, nodeData);
         this.updateDatumNodes({ datumSelection });
 
         this.labelSelection = this.updateLabelSelection({ labelData, labelSelection });
         this.updateLabelNodes({ labelSelection });
 
-        this.highlightTargetSelection = this.updateTargetSelection({
-            targetData: highlightTargetDatum == null ? [] : [highlightTargetDatum],
-            targetSelection: highlightTargetSelection,
-        });
+        this.highlightTargetSelection = updateGaugeTargetSelection(
+            highlightTargetSelection,
+            highlightTargetDatum == null ? [] : [highlightTargetDatum]
+        );
         this.updateTargetNodes({ targetSelection: highlightTargetSelection, isHighlight: true });
 
-        this.updateTargetLabelNodes();
+        updateGaugeTargetLabelNodes(this.targetLabelSelection, this.labelPlacements);
 
         if (resize) {
             this.animationState.transition('resize');
         }
         this.animationState.transition('update');
-    }
-
-    private updateDatumSelection(opts: {
-        nodeData: LinearGaugeNodeDatum[];
-        datumSelection: Selection<LinearGaugeNodeDatum, Rect<LinearGaugeNodeDatum>>;
-    }) {
-        return opts.datumSelection.update(opts.nodeData, undefined, (datum) => {
-            return createDatumId(opts.nodeData.length, datum.itemId);
-        });
     }
 
     private updateDatumNodes(opts: { datumSelection: Selection<LinearGaugeNodeDatum, Rect<LinearGaugeNodeDatum>> }) {
@@ -987,15 +861,6 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         });
     }
 
-    private updateScaleSelection(opts: {
-        scaleData: LinearGaugeNodeDatum[];
-        scaleSelection: Selection<LinearGaugeNodeDatum, Rect<LinearGaugeNodeDatum>>;
-    }) {
-        return opts.scaleSelection.update(opts.scaleData, undefined, (datum) => {
-            return createDatumId(opts.scaleData.length, datum.itemId);
-        });
-    }
-
     private updateScaleNodes(opts: { scaleSelection: Selection<LinearGaugeNodeDatum, Rect<LinearGaugeNodeDatum>> }) {
         const { scaleSelection } = opts;
 
@@ -1017,13 +882,6 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         });
     }
 
-    private updateTargetSelection(opts: {
-        targetData: LinearGaugeTargetDatum[];
-        targetSelection: Selection<LinearGaugeTargetDatum, _ModuleSupport.Marker<LinearGaugeTargetDatum>>;
-    }) {
-        return opts.targetSelection.update(opts.targetData, undefined, (target) => target.itemId);
-    }
-
     private updateTargetNodes(opts: {
         targetSelection: Selection<LinearGaugeTargetDatum, _ModuleSupport.Marker<LinearGaugeTargetDatum>>;
         isHighlight: boolean;
@@ -1033,7 +891,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         targetSelection.each((target, datum) => {
             const { x, y, shape, size, rotation } = datum;
 
-            const style = this.getTargetStyle(isHighlight, datum);
+            const style = gaugeTargetNodeStyle(this, isHighlight, datum);
             target.setStyleProperties(style);
 
             target.size = size;
@@ -1044,28 +902,11 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         });
     }
 
-    private getTargetStyle(isHighlight: boolean, { datumIndex, style }: LinearGaugeTargetDatum) {
-        const highlightStyle = this.getHighlightStyle(isHighlight, datumIndex);
-        const selectionStyle = this.getSelectionStyle(datumIndex);
-
-        return mergeDefaults(selectionStyle, highlightStyle, {
-            ...style,
-            opacity: 1,
-        });
-    }
-
     private updateTargetLabelSelection(opts: {
         targetData: LinearGaugeTargetDatum[];
         targetLabelSelection: Selection<LinearGaugeTargetDatum, Text<LinearGaugeTargetDatum>>;
     }) {
         return opts.targetLabelSelection.update(opts.targetData);
-    }
-
-    private updateTargetLabelNodes() {
-        const { labelPlacements } = this;
-        this.targetLabelSelection.each((label, target) =>
-            updateGaugeTargetLabelNode(label, target.label, target.x, target.y, labelPlacements.has(target.itemId))
-        );
     }
 
     private updateTickSelection(opts: {
@@ -1170,19 +1011,9 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             label.fontFamily = datum.fontFamily;
         });
 
-        if (animationDisabled || this.labelsHaveExplicitText()) {
+        if (animationDisabled || labelsHaveExplicitText(this.labelSelection)) {
             this.formatLabelText();
         }
-    }
-
-    labelsHaveExplicitText() {
-        for (const { datum } of this.labelSelection) {
-            if (datum.text == null) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private reservedLabelPlacement(
@@ -1304,14 +1135,14 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             }
         }
 
-        for (const target of this.contextNodeData?.targetData ?? []) {
-            const targetLabel = gaugeTargetLabelDatum(target.itemId, target.label, target.x, target.y, seriesArea);
-            if (targetLabel != null) {
-                labels.push(targetLabel);
-            }
-        }
-        labels.push(...gaugeScaleLabelData(this.tickSelection, this.options.scale.label));
-        return labels;
+        return labels.concat(
+            gaugeTargetAndScaleLabelData(
+                this.contextNodeData?.targetData,
+                seriesArea,
+                this.tickSelection,
+                this.options.scale.label
+            )
+        );
     }
 
     getLabelObstacles() {
@@ -1321,7 +1152,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
     override updatePlacedLabelData(placed: PlacedLabel<unknown>[]) {
         this.labelPlacements = gaugeLabelPlacements(placed);
         this.layoutLabels();
-        this.updateTargetLabelNodes();
+        updateGaugeTargetLabelNodes(this.targetLabelSelection, this.labelPlacements);
         hideDroppedScaleLabels(this.tickSelection, this.labelPlacements);
     }
 
@@ -1353,7 +1184,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             labelTo = datum.value;
         });
 
-        if (this.labelsHaveExplicitText()) {
+        if (labelsHaveExplicitText(this.labelSelection)) {
             // Ignore
         } else if (Number(labelFrom) === Number(labelTo)) {
             // Number() compare so a value type change (`5n === 5` is false) doesn't force a no-op animation.
@@ -1375,39 +1206,28 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         }
     }
 
-    animateEmptyUpdateReady() {
-        const { animationManager } = this.ctx;
-
-        const { node } = prepareLinearGaugeSeriesAnimationFunctions(true, this.horizontal);
+    private animateNodes(initialLoad: boolean) {
+        const { node } = prepareLinearGaugeSeriesAnimationFunctions(initialLoad, this.horizontal);
         fromToMotion(
             this.id,
             'node',
-            animationManager,
+            this.ctx.animationManager,
             [this.datumSelection],
             node,
             // eslint-disable-next-line sonarjs/deprecation
             (sector) => sector.unsafeDatum.itemId
         );
+    }
 
-        fromToMotion(this.id, 'label', animationManager, [this.labelSelection], fadeInFns, () => 'primary');
+    animateEmptyUpdateReady() {
+        this.animateNodes(true);
+        fromToMotion(this.id, 'label', this.ctx.animationManager, [this.labelSelection], fadeInFns, () => 'primary');
 
         this.animateLabelText({ from: 0, phase: 'initial' });
     }
 
     animateWaitingUpdateReady() {
-        const { animationManager } = this.ctx;
-
-        const { node } = prepareLinearGaugeSeriesAnimationFunctions(false, this.horizontal);
-        fromToMotion(
-            this.id,
-            'node',
-            animationManager,
-            [this.datumSelection],
-            node,
-            // eslint-disable-next-line sonarjs/deprecation
-            (sector) => sector.unsafeDatum.itemId
-        );
-
+        this.animateNodes(false);
         this.animateLabelText();
     }
 
