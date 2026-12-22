@@ -922,9 +922,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             this.clearCallbackCacheOnUpdate && this.performUpdateType <= ChartUpdateType.PROCESS_DATA;
         this.ctx.validations.beginPass('update');
         this.renderAborted = undefined;
-        if (this.renderDeadline !== undefined) {
-            setRenderDeadline(this.renderDeadline);
-        }
+        // Claim the shared slot even with no deadline, so an interleaving peer can't inherit a foreign one.
+        setRenderDeadline(this.renderDeadline);
         let completed = false;
         try {
             const status = `${ChartUpdateType[this.performUpdateType]} ${this.updateShortcutCount > 0 ? '⚠️ redo #' + this.updateShortcutCount + ' ⚠️ ' : ''}`;
@@ -941,9 +940,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             this.runningUpdateType = ChartUpdateType.NONE;
             this._performUpdateNotify.notify();
         } finally {
-            if (this.renderDeadline !== undefined) {
-                setRenderDeadline(undefined);
-            }
+            setRenderDeadline(undefined);
             this.ctx.validations.endPass('update', completed);
         }
     }

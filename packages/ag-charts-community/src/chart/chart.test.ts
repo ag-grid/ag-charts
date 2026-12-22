@@ -10,6 +10,7 @@ import {
     Selection,
     Transformable,
     ambientLogger,
+    setRenderDeadline,
 } from 'ag-charts-core';
 import type { Node } from 'ag-charts-core';
 import { Caster, classCast } from 'ag-charts-test';
@@ -2879,5 +2880,22 @@ describe('AG-17830 QA — validations.issueRaised', () => {
         });
         expect(chart.ctx.validations.hasVisibleIssues()).toBe(true);
         expectWarningsCalls().toHaveLength(1);
+    });
+
+    describe('render deadline', () => {
+        afterEach(() => setRenderDeadline(undefined));
+
+        it('does not abort a chart that armed no deadline when a peer left one in the shared slot', async () => {
+            // Simulate a peer paused mid-update with an expired deadline left in the shared slot.
+            setRenderDeadline(performance.now() - 1);
+            const chart = deproxy(
+                await createChart({
+                    data: Array.from({ length: 2048 }, (_, x) => ({ x, y: x % 7 })),
+                    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                })
+            );
+
+            expect(chart.series).toHaveLength(1);
+        });
     });
 });
