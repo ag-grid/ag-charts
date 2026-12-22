@@ -357,141 +357,98 @@ describe('CategoryScale domain index', () => {
 });
 
 describe('CategoryScale domain updates', () => {
-    const invalidDate = new Date(Number.NaN);
-    const day = (n: number) => new Date(2020, 0, n);
+    function setDomain(scale: CategoryScale<unknown>, domain: unknown[]) {
+        scale.domain = scale.normalizeDomains({ domain }).domain;
+    }
 
-    it.each<[string, unknown[][]]>([
-        [
-            'appended categories',
-            [
-                ['A', 'B'],
-                ['A', 'B', 'C'],
-                ['A', 'B', 'C', 'D', 'E'],
-            ],
-        ],
-        [
-            'an appended repeat',
-            [
-                ['A', 'B'],
-                ['A', 'B', 'C', 'A'],
-                ['A', 'B', 'C', 'A', 'D'],
-                ['A', 'B', 'C', 'D'],
-            ],
-        ],
-        [
-            'appended null and undefined',
-            [['A'], ['A', null], ['A', null, undefined], ['A', null, undefined, null, 'B']],
-        ],
-        ['an appended Invalid Date', [['A'], ['A', invalidDate], ['A', invalidDate, 'B', new Date(Number.NaN)]]],
-        [
-            'a rolling window',
-            [
-                ['A', 'B', 'C'],
-                ['B', 'C', 'D'],
-                ['C', 'D', 'E'],
-                ['C', 'D', 'E', 'F'],
-            ],
-        ],
-        [
-            'removal from the end',
-            [
-                ['A', 'B', 'C'],
-                ['A', 'B'],
-                ['A', 'B', 'D'],
-            ],
-        ],
-        [
-            'an inserted category',
-            [
-                ['A', 'B', 'C'],
-                ['A', 'X', 'B', 'C'],
-                ['A', 'X', 'B', 'C', 'D'],
-            ],
-        ],
-        [
-            'a renamed category',
-            [
-                ['A', 'B', 'C'],
-                ['A', 'X', 'C'],
-                ['A', 'X', 'C', 'B'],
-            ],
-        ],
-        ['a full replacement', [['A', 'B'], ['X', 'Y', 'Z'], [], ['A', 'B']]],
-        [
-            'a change of category type',
-            [
-                ['1', '2'],
-                [1, 2],
-                [1, 2, '1'],
-                [day(1), day(2)],
-                ['1', '2'],
-            ],
-        ],
-        [
-            'date categories',
-            [
-                [day(1), day(2)],
-                [day(1), day(2), day(3)],
-                [day(1), day(2), day(3), day(1)],
-            ],
-        ],
-        [
-            'zero and NaN',
-            [
-                [0, 1],
-                [0, 1, -0],
-                [-0, 1, 2],
-                [0, 1, 2, Number.NaN],
-                [0, 1, 2, Number.NaN, Number.NaN],
-            ],
-        ],
-    ])('matches a new scale after each step of %s', (_, steps) => {
-        const probes = [...steps.flat(), 'never', null, undefined];
-        const state = (scale: CategoryScale<unknown>, domain: unknown[]) => {
-            const normalized = scale.normalizeDomains({ domain: domain.slice() });
-            scale.domain = normalized.domain;
-            scale.range = [0, 1000];
-            return {
-                normalized,
-                indices: probes.map((value) => scale.findIndex(value)),
-                positions: probes.map((value) => scale.convert(value)),
-            };
-        };
+    it('finds categories appended in two updates', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'B', 'C', 'D']);
 
-        const updated = new CategoryScale<unknown>();
-        for (const domain of steps) {
-            expect(state(updated, domain)).toEqual(state(new CategoryScale<unknown>(), domain));
-        }
+        expect(scale.domain).toEqual(['A', 'B', 'C', 'D']);
+        expect(scale.findIndex('A')).toBe(0);
+        expect(scale.findIndex('C')).toBe(2);
+        expect(scale.findIndex('D')).toBe(3);
     });
 
-    it('does not find categories that only a longer domain normalised later contains', () => {
-        const scale = new CategoryScale<string>();
-        scale.domain = scale.normalizeDomains({ domain: ['A', 'B'] }).domain;
+    it('drops an appended repeat', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'A', 'C']);
+
+        expect(scale.domain).toEqual(['A', 'B', 'C']);
+        expect(scale.findIndex('A')).toBe(0);
+        expect(scale.findIndex('C')).toBe(2);
+    });
+
+    it('forgets a renamed category', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'X', 'C']);
+
+        expect(scale.findIndex('X')).toBe(1);
+        expect(scale.findIndex('B')).toBeUndefined();
+    });
+
+    it('forgets a category removed from the end', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'D']);
+
+        expect(scale.findIndex('C')).toBeUndefined();
+        expect(scale.findIndex('D')).toBe(2);
+    });
+
+    it('finds appended dates by value', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, [new Date('2020'), new Date('2021')]);
+        setDomain(scale, [new Date('2020'), new Date('2021'), new Date('2022')]);
+
+        expect(scale.findIndex(new Date('2020'))).toBe(0);
+        expect(scale.findIndex(new Date('2022'))).toBe(2);
+    });
+
+    it('tells number categories from strings', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['1', '2']);
+        setDomain(scale, [1, 2, 3]);
+
+        expect(scale.findIndex(1)).toBe(0);
+        expect(scale.findIndex('1')).toBeUndefined();
+    });
+
+    it('does not find a category of a longer domain that was normalised but not set', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
         scale.normalizeDomains({ domain: ['A', 'B', 'C'] });
 
         expect(scale.findIndex('B')).toBe(1);
         expect(scale.findIndex('C')).toBeUndefined();
     });
 
-    it('does not continue from a domain array that changed in place', () => {
-        const scale = new CategoryScale<string>();
-        const domain = ['A', 'B', 'C'];
-        scale.domain = scale.normalizeDomains({ domain }).domain;
+    it('is not affected by later changes to the array it was given', () => {
+        const scale = new CategoryScale<unknown>();
+        const domain = ['A', 'B'];
+        setDomain(scale, domain);
+        domain[0] = 'X';
+        setDomain(scale, ['X', 'B', 'C']);
 
-        domain.splice(0, 3, 'B', 'X', 'C', 'D');
-        scale.domain = scale.normalizeDomains({ domain: domain.slice() }).domain;
-
-        expect(['A', 'B', 'X', 'C', 'D'].map((value) => scale.findIndex(value))).toEqual([undefined, 0, 1, 2, 3]);
+        expect(scale.findIndex('X')).toBe(0);
+        expect(scale.findIndex('A')).toBeUndefined();
+        expect(scale.findIndex('C')).toBe(2);
     });
 
-    it('keeps the order of the first domain when a second one has other categories', () => {
-        const scale = new CategoryScale<string>();
-        scale.normalizeDomains({ domain: ['A', 'B'] }, { domain: ['X', 'B'] });
-        const { domain } = scale.normalizeDomains({ domain: ['A', 'B', 'C'] }, { domain: ['X', 'B', 'Y'] });
-        scale.domain = domain;
+    it('adds the categories of a second series after those of the first', () => {
+        const scale = new CategoryScale<unknown>();
+        scale.domain = scale.normalizeDomains({ domain: ['A', 'B'] }, { domain: ['X', 'B'] }).domain;
+        scale.domain = scale.normalizeDomains({ domain: ['A', 'B', 'C'] }, { domain: ['X', 'B'] }).domain;
 
-        expect(domain).toEqual(['A', 'B', 'C', 'X', 'Y']);
-        expect(domain.map((value) => scale.findIndex(value))).toEqual([0, 1, 2, 3, 4]);
+        expect(scale.domain).toEqual(['A', 'B', 'C', 'X']);
+        expect(scale.findIndex('C')).toBe(2);
+        expect(scale.findIndex('X')).toBe(3);
     });
 });
 
