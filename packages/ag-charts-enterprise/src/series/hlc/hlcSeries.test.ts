@@ -29,6 +29,7 @@ import {
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
     expectProgresses,
+    expectReversedXUpdateMirrored,
     expectWarningsCalls,
     focusIndicatorContainsCanvasPoint,
     getLegendItemNodes,
@@ -785,6 +786,37 @@ describe('HlcSeries', () => {
             chart = AgCharts.create(options);
             await expectAnimatedEndpointsMatchStatic(frames, () => ctx.snapshot(), chart, options, widened);
         });
+    });
+
+    describe('reversed x axis animation', () => {
+        const frames = spyOnAnimationFrames();
+        const updates = {
+            unchanged: DATA.map((d) => ({ ...d })),
+            changed: DATA.map(({ date, high, low, close }) => ({
+                date,
+                high: high + 4,
+                low: low + 2,
+                close: close + 3,
+            })),
+        };
+
+        it.each(['unchanged', 'changed'] as const)(
+            'should animate as the mirror image of a normal x axis (%s data)',
+            async (update) => {
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createEnterpriseChart({
+                            ...HLC_OPTIONS,
+                            axes: {
+                                x: { type: 'time', position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
+                            },
+                        }),
+                    (c) => c.updateDelta({ data: updates[update] })
+                );
+            }
+        );
     });
 
     // Bespoke: the endpoint test reuses the prepared options in `update`, so it creates the chart bare.

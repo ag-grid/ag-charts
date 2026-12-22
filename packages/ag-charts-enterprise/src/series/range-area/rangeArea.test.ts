@@ -31,6 +31,7 @@ import {
     expectMonotonic,
     expectPixelIdenticalAcrossMagnitude,
     expectProgresses,
+    expectReversedXUpdateMirrored,
     expectSceneTrajectory,
     expectWarningsCalls,
     getSeriesAt,
@@ -549,6 +550,42 @@ describe('RangeAreaSeries', () => {
         };
         chart = await createEnterpriseChart(options);
         await compare();
+    });
+
+    describe('reversed x axis animation', () => {
+        const frames = spyOnAnimationFrames();
+        const data = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, low: y, high: y + 3 }));
+        const updates = {
+            unchanged: data.map((d) => ({ ...d })),
+            changed: data.map(({ x, low }) => ({ x, low: low + 2, high: low + 4 })),
+        };
+
+        it.each(['unchanged', 'changed'] as const)(
+            'should animate as the mirror image of a normal x axis (%s data)',
+            async (update) => {
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createEnterpriseChart({
+                            data,
+                            series: [
+                                {
+                                    type: 'range-area',
+                                    xKey: 'x',
+                                    yLowKey: 'low',
+                                    yHighKey: 'high',
+                                    marker: { enabled: false },
+                                },
+                            ],
+                            axes: {
+                                x: { type: 'number', position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
+                            },
+                        }),
+                    (c) => c.updateDelta({ data: updates[update] })
+                );
+            }
+        );
     });
 
     // Initial load: the band and its stroke lines reveal via a left-to-right clip swipe, markers scale in from zero, labels fade in.

@@ -2101,6 +2101,59 @@ export function createSceneGeometrySampler(
 }
 
 /**
+ * Applies `update` to a chart created on a normal and on a reversed x axis, and asserts every animation frame of the
+ * reversed chart draws the horizontal mirror of the normal one for each path under `keyPrefix`.
+ */
+export async function expectReversedXUpdateMirrored(
+    frames: ReturnType<typeof spyOnAnimationFrames>,
+    create: (reverse: boolean) => Promise<AgChartInstance>,
+    update: (chart: AgChartInstance) => Promise<unknown>,
+    keyPrefix = 'series[0]'
+) {
+    const capture = async (reverse: boolean) => {
+        const chart = await create(reverse);
+        try {
+            await frames.runToEnd(chart);
+            const sampler = createSceneGeometrySampler(chart);
+            await update(chart);
+            return await frames.captureAnimationFrames(chart, sampler);
+        } finally {
+            chart.destroy();
+        }
+    };
+    const normal = await capture(false);
+    const reversed = await capture(true);
+
+    expect(reversed).toHaveLength(normal.length);
+    const drawnKeys = (sample: SceneGeometrySample) =>
+        [...sample.keys()].filter((key) => key.startsWith(keyPrefix) && sample.get(key)!['top@0'] != null);
+    let drawnFrames = 0;
+    for (const [frame, normalSample] of normal.entries()) {
+        const keys = drawnKeys(normalSample);
+        expect(drawnKeys(reversed[frame]), `frame ${frame} drawn paths`).toEqual(keys);
+        if (keys.length > 0) drawnFrames++;
+        for (const key of keys) {
+            const n = normalSample.get(key)!;
+            const r = reversed[frame].get(key)!;
+            for (const prop of ['y', 'width', 'height', 'subpaths']) {
+                expect(r[prop], `frame ${frame} ${key} ${prop}`).toBeCloseTo(n[prop], 0);
+            }
+            const stations = Object.keys(n).filter((prop) => prop.startsWith('top@')).length;
+            for (let i = 0; i < stations; i++) {
+                const mirrored = n[`top@${stations - 1 - i}`];
+                const label = `frame ${frame} ${key} top@${i}`;
+                if (Number.isNaN(mirrored)) {
+                    expect(r[`top@${i}`], label).toBeNaN();
+                } else {
+                    expect(r[`top@${i}`], label).toBeCloseTo(mirrored, 0);
+                }
+            }
+        }
+    }
+    expect(drawnFrames, 'frames with a drawn path').toBeGreaterThan(0);
+}
+
+/**
  * `degenerate` opts a property into legitimately non-finite frames (e.g. a line gap where a datum is
  * `undefined` leaves stations with no crossing): non-finite samples are treated as absent instead of
  * failing, and any other expectations in the same list are checked over the finite frames only.
