@@ -17,15 +17,16 @@ class DisplayWindow extends MockWindow {
     private readonly mediaQueries = new Set<{ query: string; matches: boolean; dispatch: () => void }>();
 
     matchMedia(query: string) {
-        const listeners = new Set<(event: { matches: boolean }) => void>();
+        type Listener = (event: { matches: boolean }) => void;
+        const listeners = new Set<Listener>();
         const mediaQuery = {
             query,
             matches: query === `(resolution: ${this.resolution}dppx)`,
-            addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
-                listeners.add(listener),
-            removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
-                listeners.delete(listener),
-            dispatch: () => [...listeners].forEach((listener) => listener({ matches: mediaQuery.matches })),
+            addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
+            removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
+            dispatch: () => {
+                for (const listener of [...listeners]) listener({ matches: mediaQuery.matches });
+            },
         };
         this.mediaQueries.add(mediaQuery);
         return mediaQuery;
