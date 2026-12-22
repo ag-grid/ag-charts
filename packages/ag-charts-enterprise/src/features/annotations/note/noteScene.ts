@@ -1,4 +1,4 @@
-import { type BoxBounds, type Point, Rect, ZIndexMap, clamp, isString, wrapText } from 'ag-charts-core';
+import { type BoxBounds, Color, type Point, Rect, ZIndexMap, clamp, isString, wrapText } from 'ag-charts-core';
 
 import { type AnnotationContext, AnnotationType, type Padding } from '../annotationTypes';
 import type { TextualPointDatum } from '../datum/textualDatum';
@@ -156,11 +156,13 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
     }
 
     protected override getHandleStyles(datum: NoteTypeDatum) {
+        const { handle, marker } = datum;
+        const markerStroke = isSameColor(marker.stroke, handle.fill) ? undefined : marker.stroke;
         return {
-            fill: datum.handle.fill,
-            stroke: datum.handle.stroke ?? (isString(datum.marker.fill) ? datum.marker.fill : undefined),
-            strokeOpacity: datum.handle.strokeOpacity,
-            strokeWidth: datum.handle.strokeWidth,
+            fill: handle.fill,
+            stroke: handle.stroke ?? (isString(marker.fill) ? marker.fill : (markerStroke ?? datum.color)),
+            strokeOpacity: handle.strokeOpacity,
+            strokeWidth: handle.strokeWidth,
         };
     }
 
@@ -208,4 +210,11 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
 
         return super.containsPoint(x, y);
     }
+}
+
+function isSameColor(a?: string, b?: string) {
+    if (a == null || b == null) return false;
+    if (a === b) return true;
+    if (!Color.validColorString(a) || !Color.validColorString(b)) return false;
+    return Color.fromString(a).toHexString() === Color.fromString(b).toHexString();
 }

@@ -4,6 +4,7 @@ import type { AgAnnotation, AgCartesianChartOptions, AgChartInstance } from 'ag-
 import {
     clickAction,
     deproxy,
+    differingBytes,
     expectSamePixels,
     getChartAriaLabel,
     getSeriesRect,
@@ -535,6 +536,36 @@ describe('Annotations keyboard navigation', () => {
             expect(items()).toHaveLength(1);
             expect(activeElement()).toBe(items()[0]);
             expect(items()[0].textContent).toBe('60, Horizontal Line annotation');
+        });
+    });
+
+    describe('handle of a selected note whose marker fill is not a colour', () => {
+        const note = (marker: object, handle?: object): AgAnnotation => ({
+            type: 'note',
+            text: 'Note',
+            x: { __type: 'date', value: '2024-07-01' },
+            y: 75,
+            color: 'blue',
+            marker: { fill: { type: 'gradient', colorStops: [{ color: 'gold' }, { color: 'tomato' }] }, ...marker },
+            handle,
+        });
+
+        async function render(annotation: AgAnnotation) {
+            await chart.setState({ ...chart.getState(), annotations: [annotation] });
+            await waitForChartStability(chart);
+            return ctx.snapshot();
+        }
+
+        it.each([
+            ['its marker stroke', { stroke: 'red' }, 'red'],
+            ['its text colour when its marker stroke is the colour of the handle fill', {}, 'blue'],
+        ])('is outlined in %s', async (_, marker, expected) => {
+            await prepareChart([note(marker)]);
+            await openOptions();
+            const actual = ctx.snapshot();
+
+            expectSamePixels(actual, await render(note(marker, { stroke: expected })));
+            expect(differingBytes(actual, await render(note(marker, { stroke: 'lime' })))).toBeGreaterThan(0);
         });
     });
 
