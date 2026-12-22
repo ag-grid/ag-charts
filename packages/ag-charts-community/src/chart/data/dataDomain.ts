@@ -20,6 +20,13 @@ export class DiscreteDomain implements IDataDomain {
     private sortOrder: SortOrder | undefined = undefined;
     private isSortedUnique: boolean = false;
 
+    // Provisional storage, defined only while each extend proves it matches the Set path; see beginProvisionalSortedUnique().
+    private provisionalValues: number[] | undefined = undefined;
+    private provisionalOrder: SortOrder | undefined = undefined;
+    private lastProvisionalValue: number | undefined = undefined;
+    // Values that are neither Dates nor finite numbers, which the Set path returns after the numbers in insertion order.
+    private provisionalTail: Set<unknown> | undefined = undefined;
+
     constructor(
         // When true (time keys), ISO 8601 strings coerce to Date instants rather than opaque category labels.
         private readonly coerceDates: boolean = false
@@ -42,11 +49,59 @@ export class DiscreteDomain implements IDataDomain {
         }
     }
 
+    /**
+     * Stores values in an array while they are monotonic, finite numbers followed only by other non-Date values,
+     * so `getDomain()` matches the Set path exactly; the first value that breaks this reverts the domain to Set mode.
+     */
+    beginProvisionalSortedUnique(): void {
+        this.provisionalValues = [];
+    }
+
+    private continuesProvisionalOrder(val: unknown): val is number {
+        // -0 is excluded because the Set path stores it as +0.
+        if (typeof val !== 'number' || !Number.isFinite(val) || (val === 0 && 1 / val < 0)) return false;
+        const last = this.lastProvisionalValue;
+        if (last !== undefined) {
+            const direction = val > last ? 1 : -1;
+            if (this.provisionalOrder !== undefined && this.provisionalOrder !== direction) return false;
+            this.provisionalOrder = direction;
+        }
+        this.lastProvisionalValue = val;
+        return true;
+    }
+
+    /** Returns false when the value breaks the provisional order; the domain is then in Set mode and the caller stores it. */
+    private extendProvisional(provisionalValues: number[], val: unknown): boolean {
+        if (this.provisionalTail === undefined) {
+            // In a monotonic run an equal value can only repeat the last one, which the domain holds.
+            if (typeof val === 'number' && val === this.lastProvisionalValue) return true;
+            if (this.continuesProvisionalOrder(val)) {
+                provisionalValues.push(val);
+                return true;
+            }
+        }
+        if (!(val instanceof Date) && !(typeof val === 'number' && Number.isFinite(val))) {
+            this.provisionalTail ??= new Set();
+            this.provisionalTail.add(val);
+            return true;
+        }
+        this.revertProvisional(provisionalValues);
+        return false;
+    }
+
+    private revertProvisional(provisionalValues: number[]): void {
+        for (const val of provisionalValues) this.domain.add(val);
+        for (const val of this.provisionalTail ?? []) this.domain.add(val);
+        this.provisionalValues = undefined;
+        this.provisionalTail = undefined;
+    }
+
     extend(val: any) {
         // Coerce ISO 8601 strings to Date so they bucket as instants (the column keeps the raw string for display).
         if (this.coerceDates && typeof val === 'string') {
             val = coerceIso8601Date(val);
         }
+        if (this.provisionalValues !== undefined && this.extendProvisional(this.provisionalValues, val)) return;
         if (this.isSortedUnique && this.sortedValues) {
             // Sorted unique mode: store values directly without conversion
             // Null deduplication is handled in getDomain()
@@ -64,6 +119,11 @@ export class DiscreteDomain implements IDataDomain {
     }
 
     getDomain() {
+        if (this.provisionalValues !== undefined) {
+            return this.provisionalTail
+                ? [...this.provisionalValues, ...this.provisionalTail]
+                : this.provisionalValues.slice();
+        }
         if (this.isSortedUnique && this.sortedValues) {
             // Sorted mode: return array directly - values stored as-is
             // Deduplicate nulls and Invalid Dates (they represent invalid data and may appear from multiple bands)

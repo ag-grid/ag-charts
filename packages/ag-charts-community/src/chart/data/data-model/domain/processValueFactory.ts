@@ -121,6 +121,17 @@ function setValidResult(value: any, reusableResult: ProcessedValue, domain: IDat
 }
 
 /**
+ * Whether the function created for a definition returns each valid value as read from the datum. Validation is needed
+ * because it routes a key through the variant that rejects an absent property, so a valid key is never missing.
+ */
+export function readsKeyValueUnchanged(
+    def: InternalDatumPropertyDefinition<any>,
+    accessors: Map<string, unknown>
+): boolean {
+    return def.validation != null && def.processor == null && def.forceValue == null && !accessors.has(def.property);
+}
+
+/**
  * Factory responsible for generating optimized processValue functions per property definition.
  * Encapsulates the specialized variants to keep DomainManager focused on orchestration.
  */
