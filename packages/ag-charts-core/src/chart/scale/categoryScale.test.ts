@@ -450,6 +450,42 @@ describe('CategoryScale domain updates', () => {
         expect(scale.findIndex('C')).toBe(2);
         expect(scale.findIndex('X')).toBe(3);
     });
+
+    it('does not find a category of an append that held a repeat', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        scale.normalizeDomains({ domain: ['A', 'B', 'C', 'A'] });
+
+        expect(scale.findIndex('C')).toBeUndefined();
+
+        setDomain(scale, ['A', 'B', 'D']);
+
+        expect(scale.findIndex('C')).toBeUndefined();
+        expect(scale.findIndex('D')).toBe(2);
+    });
+
+    it('restores a domain after it was extended', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        const snapshot = scale.snapshotDomain();
+        setDomain(scale, ['A', 'B', 'C']);
+        scale.restoreDomain(snapshot);
+
+        expect(scale.domain).toEqual(['A', 'B']);
+        expect(scale.findIndex('B')).toBe(1);
+        expect(scale.findIndex('C')).toBeUndefined();
+    });
+
+    it('finds categories of a reversed domain', () => {
+        const scale = new CategoryScale<unknown>();
+        scale.normalizeDomains({ domain: ['A', 'B'] });
+        scale.domain = ['B', 'A'];
+        scale.normalizeDomains({ domain: ['A', 'B', 'C'] });
+        scale.domain = ['C', 'B', 'A'];
+
+        expect(scale.findIndex('C')).toBe(0);
+        expect(scale.findIndex('A')).toBe(2);
+    });
 });
 
 describe('GroupedCategoryScale', () => {

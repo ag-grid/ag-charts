@@ -108,16 +108,28 @@ export class CategoryScale<D, I = number> extends BandScale<D, I> {
         this._unique = undefined;
 
         const continues = previous != null && startsWith(domain, previous.categories);
-        const categories = continues ? previous.categories : [];
-        const index = continues ? previous.index : new Map<D, number>();
-        for (let i = categories.length; i < domain.length; i++) {
+        const shared = continues ? previous.index : undefined;
+        const added = new Map<D, number>();
+        for (let i = continues ? previous.categories.length : 0; i < domain.length; i++) {
             const category = domain[i];
             // Objects can change in place, and dates are indexed by value.
-            if ((category != null && typeof category === 'object') || index.has(category)) return false;
+            if ((category != null && typeof category === 'object') || shared?.has(category) || added.has(category)) {
+                return false;
+            }
+            added.set(category, i);
+        }
+
+        if (!continues) {
+            this._unique = { domain, categories: domain.slice(), index: added };
+            return true;
+        }
+
+        // The domain that is set may share this index, so it changes only once the whole append has passed.
+        const { categories, index } = previous;
+        for (const [category, i] of added) {
             index.set(category, i);
             categories.push(category);
         }
-
         this._unique = { domain, categories, index };
         return true;
     }
