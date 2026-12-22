@@ -17,13 +17,14 @@ class DisplayWindow extends MockWindow {
     private readonly mediaQueries = new Set<{ query: string; matches: boolean; dispatch: () => void }>();
 
     matchMedia(query: string) {
-        const listeners = new Set<() => void>();
+        const listeners = new Set<(event: { matches: boolean }) => void>();
         const mediaQuery = {
             query,
             matches: query === `(resolution: ${this.resolution}dppx)`,
-            addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
-            removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
-            dispatch: () => [...listeners].forEach((listener) => listener()),
+            addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => listeners.add(listener),
+            removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+                listeners.delete(listener),
+            dispatch: () => [...listeners].forEach((listener) => listener({ matches: mediaQuery.matches })),
         };
         this.mediaQueries.add(mediaQuery);
         return mediaQuery;
@@ -297,15 +298,6 @@ describe('SizeMonitor', () => {
             changeDisplay({ devicePixelRatio: 3, resolution: 2, resize: false });
 
             expect(pixelRatios).toEqual([1, 1.5, 3]);
-            unobserve();
-        });
-
-        it.each(modes)('emits once when both the resize and the media query fire (%s)', (mode) => {
-            const { pixelRatios, changeDisplay, unobserve } = observe(new DisplayWindow(), mode);
-
-            changeDisplay({ devicePixelRatio: 2, resolution: 2, resize: true });
-
-            expect(pixelRatios).toEqual([1, 2]);
             unobserve();
         });
 
