@@ -49,7 +49,9 @@ function pairedGeometry(oldPoints: Point[], newPoints: Point[], reverse: boolean
     return Object.fromEntries(
         (['removed', 'moved', 'added'] as const).map((phase) => [
             phase,
-            phases[phase].map(({ from, to }) => `${geometry(from)} -> ${geometry(to)}`).sort(),
+            phases[phase]
+                .map(({ from, to }) => `${geometry(from)} -> ${geometry(to)}`)
+                .sort((a, b) => a.localeCompare(b)),
         ])
     );
 }
