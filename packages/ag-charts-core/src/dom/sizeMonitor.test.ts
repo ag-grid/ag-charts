@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fake } from '../test/coreAccessors';
 import type { AgDocument } from './agDocument';
@@ -9,17 +9,43 @@ import { SizeMonitor } from './sizeMonitor';
 // simulate browser-fired resize events in tests.
 let resizeObserverCallback: ResizeObserverCallback | undefined;
 
-function createMockAgDocument({ ready = true } = {}) {
+function createMockWindow() {
+    const listeners = new Map<string, Set<() => void>>();
+    return {
+        devicePixelRatio: 1,
+        addEventListener(type: string, listener: () => void) {
+            if (!listeners.has(type)) listeners.set(type, new Set());
+            listeners.get(type)!.add(listener);
+        },
+        removeEventListener(type: string, listener: () => void) {
+            listeners.get(type)?.delete(listener);
+        },
+        // Safari: page zoom never changes the `resolution` media query, so it never fires.
+        matchMedia: () => ({ addEventListener: () => {}, removeEventListener: () => {} }),
+        dispatch(type: string) {
+            for (const listener of [...(listeners.get(type) ?? [])]) listener();
+        },
+        listenerCount: (type: string) => listeners.get(type)?.size ?? 0,
+    };
+}
+
+function createMockAgDocument({ ready = true, window = createMockWindow() } = {}) {
     return fake<AgDocument>({
         isReady: () => ready,
-        attachListener: () => () => {},
+        window,
+        attachListener(type: string, listener: () => void) {
+            window.addEventListener(type, listener);
+            return () => window.removeEventListener(type, listener);
+        },
         createResizeObserver(callback: ResizeObserverCallback) {
             resizeObserverCallback = callback;
             return { observe: () => {}, unobserve: () => {}, disconnect: () => {} };
         },
         createIntersectionObserver: () => undefined,
-        devicePixelRatio: 1,
-        matchMedia: () => ({ addEventListener: () => {}, removeEventListener: () => {} }),
+        get devicePixelRatio() {
+            return window.devicePixelRatio;
+        },
+        matchMedia: () => window.matchMedia(),
     });
 }
 
@@ -205,6 +231,71 @@ describe('SizeMonitor', () => {
             const element = mockElement({ clientWidth: 400, clientHeight: 250 });
 
             expect(() => sizeMonitor.refresh(element)).not.toThrow();
+        });
+    });
+
+    describe('AG-19553: a devicePixelRatio change with no media query event', () => {
+        beforeEach(() => {
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it.each(['normal', 'minimal'] as const)('re-emits the size at the new ratio on window resize (%s)', (mode) => {
+            const window = createMockWindow();
+            const sizeMonitor = new SizeMonitor(createMockAgDocument({ window }), mode);
+            const element = mockElement({ clientWidth: 600, clientHeight: 400 });
+
+            const sizes: ElementSize[] = [];
+            sizeMonitor.observe(element, (size) => sizes.push({ ...size }));
+
+            window.devicePixelRatio = 2;
+            window.dispatch('resize');
+            vi.runAllTimers();
+
+            window.dispatch('resize');
+            vi.runAllTimers();
+
+            expect(sizes).toEqual([
+                { width: 600, height: 400, pixelRatio: 1 },
+                { width: 600, height: 400, pixelRatio: 2 },
+            ]);
+
+            sizeMonitor.unobserve(element);
+        });
+
+        it.each(['normal', 'minimal'] as const)('removes the window resize listener on teardown (%s)', (mode) => {
+            const window = createMockWindow();
+            const sizeMonitor = new SizeMonitor(createMockAgDocument({ window }), mode);
+            const element = mockElement({ clientWidth: 600, clientHeight: 400 });
+
+            sizeMonitor.observe(element, () => {});
+            expect(window.listenerCount('resize')).toBe(1);
+
+            sizeMonitor.unobserve(element);
+            expect(window.listenerCount('resize')).toBe(0);
+        });
+
+        it('notifies an existing minimal monitor when a later one sees a new ratio', () => {
+            const window = createMockWindow();
+            const agDocument = createMockAgDocument({ window });
+            const first = new SizeMonitor(agDocument, 'minimal');
+            const firstElement = mockElement({ clientWidth: 600, clientHeight: 400 });
+            const firstSizes: ElementSize[] = [];
+            first.observe(firstElement, (size) => firstSizes.push({ ...size }));
+
+            window.devicePixelRatio = 2;
+            const second = new SizeMonitor(agDocument, 'minimal');
+            const secondElement = mockElement({ clientWidth: 300, clientHeight: 200 });
+            second.observe(secondElement, () => {});
+            vi.runAllTimers();
+
+            expect(firstSizes.at(-1)).toEqual({ width: 600, height: 400, pixelRatio: 2 });
+
+            first.unobserve(firstElement);
+            second.unobserve(secondElement);
         });
     });
 });
