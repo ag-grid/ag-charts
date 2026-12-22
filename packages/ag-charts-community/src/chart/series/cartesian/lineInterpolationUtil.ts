@@ -410,8 +410,14 @@ function alignSpanToContainingSpan(
     let endDatum: SpanDatum | undefined;
 
     if (xScale?.type === 'continuous' || xScale?.type === 'log') {
-        startDatum = preData.data.findLast((spanDatum) => toAxisValue(spanDatum.xValue0) <= startXValue0);
-        endDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue1) >= endXValue1);
+        // Spans follow the data order, so compare in the direction its x values run.
+        const direction = Number(startXValue0) <= Number(endXValue1) ? 1 : -1;
+        startDatum = preData.data.findLast(
+            (spanDatum) => direction * (toAxisValue(spanDatum.xValue0) - Number(startXValue0)) <= 0
+        );
+        endDatum = preData.data.find(
+            (spanDatum) => direction * (toAxisValue(spanDatum.xValue1) - Number(endXValue1)) >= 0
+        );
     } else {
         startDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue0) === startXValue0);
         endDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue1) === endXValue1);
