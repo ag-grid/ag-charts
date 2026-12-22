@@ -7,27 +7,11 @@ import {
     getTextualDefaultOpacity,
 } from '../datum/textualDatum';
 
-export interface TextTypeDatum extends TextualPointDatum {
-    type: AnnotationType.Text | AnnotationType.AnchoredText;
-}
-
-export interface TextDatum extends TextTypeDatum {
+export interface TextDatum extends TextualPointDatum {
     type: AnnotationType.Text;
 }
 
-export interface AnchoredTextDatum extends TextTypeDatum {
-    type: AnnotationType.AnchoredText;
-}
-
-const textBehaviour = {
+export const textDatum = defineAnnotationDatum<TextDatum>(AnnotationType.Text, createTextualPointDatum, {
     getDefaultColor: getTextualDefaultColor,
     getDefaultOpacity: getTextualDefaultOpacity,
-};
-
-export const textDatum = defineAnnotationDatum<TextDatum>(AnnotationType.Text, createTextualPointDatum, textBehaviour);
-
-export const anchoredTextDatum = defineAnnotationDatum<AnchoredTextDatum>(
-    AnnotationType.AnchoredText,
-    createTextualPointDatum,
-    textBehaviour
-);
+});

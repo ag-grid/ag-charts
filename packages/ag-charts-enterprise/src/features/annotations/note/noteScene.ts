@@ -8,18 +8,17 @@ import { DivariantHandle } from '../scenes/handle';
 import { TextualPointScene } from '../scenes/textualPointScene';
 import { annotationLineHeight, getBBox, uniformPadding } from '../text/util';
 import { convertPoint } from '../utils/values';
-import type { NoteTypeDatum } from './noteDatum';
+import type { NoteDatum } from './noteDatum';
 
 const DEFAULT_NOTE_PADDING = 10;
 const MARKER_SPACING = 10;
 const TOOLBAR_OFFSET = 34;
 
-export class NoteScene extends TextualPointScene<NoteTypeDatum> {
+export class NoteScene extends TextualPointScene<NoteDatum> {
     static override is(value: unknown): value is NoteScene {
         return AnnotationScene.isCheck(value, AnnotationType.Note);
     }
 
-    // Anchored notes share this scene, and its type, which `NoteScene.is` checks.
     type = AnnotationType.Note;
 
     protected override textPosition: 'top' | 'bottom' = 'bottom';
@@ -43,12 +42,12 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         this.append([this.shape, this.label, this.marker, this.handle]);
     }
 
-    override update(datum: NoteTypeDatum, context: AnnotationContext): void {
+    override update(datum: NoteDatum, context: AnnotationContext): void {
         this.marker.update(datum.marker, convertPoint(datum, context));
         super.update(datum, context);
     }
 
-    override getTextBBox(datum: NoteTypeDatum, coords: Point, context: AnnotationContext) {
+    override getTextBBox(datum: NoteDatum, coords: Point, context: AnnotationContext) {
         const { textWidth } = this;
         const bbox = super.getTextBBox(datum, coords, context);
 
@@ -89,7 +88,7 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         return uniformPadding(datum.padding ?? DEFAULT_NOTE_PADDING);
     }
 
-    override updateLabel(datum: NoteTypeDatum, bbox: BoxBounds, context: AnnotationContext): void {
+    override updateLabel(datum: NoteDatum, bbox: BoxBounds, context: AnnotationContext): void {
         const labelVisibility = datum.visible === false ? false : this.label.visible;
 
         super.updateLabel(datum, bbox, context);
@@ -107,7 +106,7 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         });
     }
 
-    override updateShape(datum: NoteTypeDatum, bbox: BoxBounds) {
+    override updateShape(datum: NoteDatum, bbox: BoxBounds) {
         const { shape } = this;
         shape.fill = datum.background.fill;
         shape.fillOpacity = datum.background.fillOpacity ?? 1;
@@ -125,7 +124,7 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         shape.y = bbox.y + (isPositionTop ? 0 : -bbox.height) - padding;
     }
 
-    protected override updateAnchor(datum: NoteTypeDatum, bbox: BoxBounds, context: AnnotationContext) {
+    protected override updateAnchor(datum: NoteDatum, bbox: BoxBounds, context: AnnotationContext) {
         const padding = this.getPadding(datum).top;
         const isPositionTop = this.textPosition === 'top';
         const direction = isPositionTop ? 1 : -1;
@@ -137,7 +136,7 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         };
     }
 
-    protected override getLabelCoords(datum: NoteTypeDatum, bbox: BoxBounds): Point {
+    protected override getLabelCoords(datum: NoteDatum, bbox: BoxBounds): Point {
         const isPositionTop = this.textPosition === 'top';
         const padding = this.getPadding(datum).top + annotationLineHeight(datum) / 2;
 
@@ -148,14 +147,14 @@ export class NoteScene extends TextualPointScene<NoteTypeDatum> {
         return this.textPosition === 'top' ? 'middle' : this.textPosition;
     }
 
-    protected override getHandleCoords(_datum: NoteTypeDatum, coords: Point, _bbox: BoxBounds): Point {
+    protected override getHandleCoords(_datum: NoteDatum, coords: Point, _bbox: BoxBounds): Point {
         return {
             x: coords.x,
             y: coords.y + DivariantHandle.HANDLE_SIZE / 2 + 4,
         };
     }
 
-    protected override getHandleStyles(datum: NoteTypeDatum) {
+    protected override getHandleStyles(datum: NoteDatum) {
         const { handle, marker } = datum;
         const markerStroke = isSameColor(marker.stroke, handle.fill) ? undefined : marker.stroke;
         return {

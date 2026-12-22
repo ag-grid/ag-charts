@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_JA_JP: Record<string, string> = {
     toolbarAnnotationsSettings: '設定',
     toolbarAnnotationsShapeAnnotations: '矢印',
     toolbarAnnotationsText: 'テキスト',
-    toolbarAnnotationsAnchoredText: '固定テキスト',
-    toolbarAnnotationsAnchoredNote: '固定ノート',
     toolbarAnnotationsTextAnnotations: 'テキスト注釈',
     toolbarAnnotationsTextColor: 'テキストの色',
     toolbarAnnotationsTextSize: '文字サイズ',

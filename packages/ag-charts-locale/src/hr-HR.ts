@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_HR_HR: Record<string, string> = {
     toolbarAnnotationsSettings: 'Postavke',
     toolbarAnnotationsShapeAnnotations: 'Strelice',
     toolbarAnnotationsText: 'Tekst',
-    toolbarAnnotationsAnchoredText: 'Usidreni tekst',
-    toolbarAnnotationsAnchoredNote: 'Usidrena bilješka',
     toolbarAnnotationsTextAnnotations: 'Tekstualne Anotacije',
     toolbarAnnotationsTextColor: 'Boja teksta',
     toolbarAnnotationsTextSize: 'Veličina teksta',

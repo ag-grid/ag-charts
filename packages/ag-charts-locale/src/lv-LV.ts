@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_LV_LV: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentārs',
     toolbarAnnotationsNote: 'Piezīme',
     toolbarAnnotationsText: 'Teksts',
-    toolbarAnnotationsAnchoredText: 'Piesaistīts teksts',
-    toolbarAnnotationsAnchoredNote: 'Piesaistīta piezīme',
     toolbarAnnotationsArrow: 'Bulta',
     toolbarAnnotationsArrowUp: 'Bulta augšup',
     toolbarAnnotationsArrowDown: 'Bulta lejup',

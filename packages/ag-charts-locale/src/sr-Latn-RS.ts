@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_SR_LATN_RS: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentar',
     toolbarAnnotationsNote: 'Beleška',
     toolbarAnnotationsText: 'Tekst',
-    toolbarAnnotationsAnchoredText: 'Usidreni tekst',
-    toolbarAnnotationsAnchoredNote: 'Usidrena beleška',
     toolbarAnnotationsArrow: 'Strelica',
     toolbarAnnotationsArrowUp: 'Strelica nagore',
     toolbarAnnotationsArrowDown: 'Strelica nadole',

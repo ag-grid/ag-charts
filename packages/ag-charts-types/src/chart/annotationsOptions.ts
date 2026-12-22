@@ -38,8 +38,6 @@ export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extend
     comment?: AgCommentAnnotationStyles;
     note?: AgNoteAnnotationStyles;
     text?: AgTextAnnotationStyles;
-    'anchored-text'?: AgTextAnnotationStyles;
-    'anchored-note'?: AgNoteAnnotationStyles;
 
     // Shapes
     arrow?: AgLineAnnotationStyles;
@@ -223,8 +221,6 @@ export type AgAnnotation =
     | AgCommentAnnotation
     | AgNoteAnnotation
     | AgTextAnnotation
-    | AgAnchoredTextAnnotation
-    | AgAnchoredNoteAnnotation
     // Shapes
     | AgArrowAnnotation
     | AgArrowUpAnnotation
@@ -373,20 +369,6 @@ export interface AgNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationPo
 export interface AgTextAnnotation extends AgTextAnnotationStyles, AgAnnotationPoint {
     /** Configuration for the text annotation. */
     type: 'text';
-    /** The text content. */
-    text: string;
-}
-
-export interface AgAnchoredTextAnnotation extends AgTextAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored text annotation. */
-    type: 'anchored-text';
-    /** The text content. */
-    text: string;
-}
-
-export interface AgAnchoredNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored note annotation. */
-    type: 'anchored-note';
     /** The text content. */
     text: string;
 }
@@ -690,13 +672,6 @@ export interface AgAnnotationSeriesAreaPosition {
 
 export type AgAnnotationCoordinate = AgAnnotationValue | AgAnnotationSeriesAreaPosition;
 
-export interface AgAnnotationSeriesAreaPoint {
-    /** The x-position of the point. */
-    x: AgAnnotationSeriesAreaPosition;
-    /** The y-position of the point. */
-    y: AgAnnotationSeriesAreaPosition;
-}
-
 // ***********
 // * Toolbar *
 // ***********/
@@ -771,8 +746,6 @@ export type AgAnnotationsToolbarButtonValue =
     | 'comment'
     | 'callout'
     | 'note'
-    | 'anchored-text'
-    | 'anchored-note'
     | 'clear';
 
 export type AgAnnotationsToolbarSwitchValue = 'magnet';

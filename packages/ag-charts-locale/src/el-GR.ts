@@ -247,8 +247,6 @@ export const AG_CHARTS_LOCALE_EL_GR: Record<string, string> = {
     toolbarAnnotationsSettings: 'Ρυθμίσεις',
     toolbarAnnotationsShapeAnnotations: 'Βέλη',
     toolbarAnnotationsText: 'Κείμενο',
-    toolbarAnnotationsAnchoredText: 'Αγκυρωμένο Κείμενο',
-    toolbarAnnotationsAnchoredNote: 'Αγκυρωμένη Σημείωση',
     toolbarAnnotationsTextAnnotations: 'Κείμενο Σχολίων',
     toolbarAnnotationsTextColor: 'Χρώμα Κειμένου',
     toolbarAnnotationsTextSize: 'Μέγεθος Κειμένου',

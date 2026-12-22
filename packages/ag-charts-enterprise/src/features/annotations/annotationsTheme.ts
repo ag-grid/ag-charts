@@ -14,8 +14,6 @@ import {
     type AgLineAnnotationTextStyles,
     type AgMeasurerAnnotationStatistics,
     type AgMeasurerAnnotationStyles,
-    type AgNoteAnnotationStyles,
-    type AgTextAnnotationStyles,
     type StrokeOptions,
     type TextOptions,
     type WithThemeParams,
@@ -154,13 +152,6 @@ const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     statistics: { ...MEASURER_STATISTICS_THEME },
 };
 
-const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
-    ...axes,
-    ...text,
-    color: { $ref: 'textColor' },
-    handle: { ...handle },
-};
-
 export const NOTE_MARKER_THEME: WithThemeParams<AgAnnotationMarker> = {
     shape: 'note',
     size: 22,
@@ -179,19 +170,6 @@ const EVENT_MARKER_THEME: WithThemeParams<AgAnnotationMarker> = {
     ...NOTE_MARKER_THEME,
     shape: 'circle',
     size: 20,
-};
-
-const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
-    ...axes,
-    ...text,
-    color: { $ref: 'annotationTextboxTextColor' },
-    marker: NOTE_MARKER_THEME,
-    handle: { ...handle },
-    background: {
-        fill: { $ref: 'annotationTextboxBackgroundColor' },
-        stroke: { $ref: 'annotationTextboxBorderColor' },
-        strokeWidth: 1,
-    },
 };
 
 const toolbar: WithThemeParams<AgAnnotationsToolbar> = {
@@ -346,10 +324,24 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         handle: { ...handle },
         fill: { $ref: 'foregroundColor' },
     },
-    note: { ...noteAnnotation },
-    text: { ...textAnnotation },
-    'anchored-text': { ...textAnnotation },
-    'anchored-note': { ...noteAnnotation },
+    note: {
+        ...axes,
+        ...text,
+        color: { $ref: 'annotationTextboxTextColor' },
+        marker: NOTE_MARKER_THEME,
+        handle: { ...handle },
+        background: {
+            fill: { $ref: 'annotationTextboxBackgroundColor' },
+            stroke: { $ref: 'annotationTextboxBorderColor' },
+            strokeWidth: 1,
+        },
+    },
+    text: {
+        ...axes,
+        ...text,
+        color: { $ref: 'textColor' },
+        handle: { ...handle },
+    },
 
     // Shapes
     arrow: {

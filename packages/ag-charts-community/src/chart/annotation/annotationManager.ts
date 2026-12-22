@@ -89,11 +89,7 @@ export class AnnotationManager implements MementoOriginator<AnnotationsMemento> 
 
     public setAnnotationStyles(styles: AgAnnotationsThemeableOptions) {
         // The theme only sets a note's deprecated top-level colours from user overrides, so they win over its marker.
-        this.styles = {
-            ...styles,
-            note: migrateNoteColors(styles.note, true),
-            'anchored-note': migrateNoteColors(styles['anchored-note'], true),
-        };
+        this.styles = { ...styles, note: migrateNoteColors(styles.note, true) };
     }
 
     public getAnnotationTypeStyles(
@@ -143,7 +139,7 @@ const LINE_STYLE_DASH_NAMES = new Map([
 /** Migrates state saved by an older version. It runs before theme defaults are merged, so they cannot pass for a saved `lineDash`. */
 export function migrateAnnotation<T>(annotation: T): T {
     const migrated = migrateLineStyle(annotation);
-    return isNote(migrated) ? migrateNoteColors(migrated, false) : migrated;
+    return isObject(migrated) && migrated.type === 'note' ? migrateNoteColors(migrated, false) : migrated;
 }
 
 // `lineStyle` became a `lineDash` name.
@@ -156,10 +152,6 @@ function migrateLineStyle<T>(annotation: T): T {
 }
 
 const NOTE_COLOR_KEYS = ['fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth'];
-
-function isNote(annotation: unknown) {
-    return isObject(annotation) && (annotation.type === 'note' || annotation.type === 'anchored-note');
-}
 
 // A note's top-level colours moved to its `marker`.
 function migrateNoteColors<T>(note: T, overrideMarker: boolean): T {

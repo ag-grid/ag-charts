@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_UK_UA: Record<string, string> = {
     toolbarAnnotationsSettings: 'Налаштування',
     toolbarAnnotationsShapeAnnotations: 'Стрілки',
     toolbarAnnotationsText: 'Текст',
-    toolbarAnnotationsAnchoredText: 'Закріплений текст',
-    toolbarAnnotationsAnchoredNote: 'Закріплена нотатка',
     toolbarAnnotationsTextAnnotations: 'Текстові позначки',
     toolbarAnnotationsTextColor: 'Колір тексту',
     toolbarAnnotationsTextSize: 'Розмір тексту',

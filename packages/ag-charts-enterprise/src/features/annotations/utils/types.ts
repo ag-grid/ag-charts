@@ -23,9 +23,9 @@ import {
     priceRangeDatum,
     quickDatePriceRangeDatum,
 } from '../measurer/measurerDatum';
-import { type AnchoredNoteDatum, anchoredNoteDatum, isNoteType } from '../note/noteDatum';
+import { noteDatum } from '../note/noteDatum';
 import { parallelChannelDatum } from '../parallel-channel/parallelChannelDatum';
-import { type AnchoredTextDatum, anchoredTextDatum, textDatum } from '../text/textDatum';
+import { textDatum } from '../text/textDatum';
 
 export function isEphemeralType(datum: unknown): datum is EphemeralDatumType {
     return quickDatePriceRangeDatum.is(datum);
@@ -54,18 +54,7 @@ export function isFibonacciType(datum: unknown): datum is FibonacciDatumType {
 }
 
 export function isTextType(datum: unknown): datum is TextualDatumType {
-    return (
-        calloutDatum.is(datum) ||
-        commentDatum.is(datum) ||
-        isNoteType(datum) ||
-        textDatum.is(datum) ||
-        anchoredTextDatum.is(datum)
-    );
-}
-
-/** Whether the annotation's points are series area positions rather than axis values, which its type decides. */
-export function isAnchoredType(datum: unknown): datum is AnchoredTextDatum | AnchoredNoteDatum {
-    return anchoredTextDatum.is(datum) || anchoredNoteDatum.is(datum);
+    return calloutDatum.is(datum) || commentDatum.is(datum) || noteDatum.is(datum) || textDatum.is(datum);
 }
 
 export function isShapeType(datum: unknown): datum is ShapeDatumType {

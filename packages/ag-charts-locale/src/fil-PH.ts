@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_FIL_PH: Record<string, string> = {
     toolbarAnnotationsComment: 'Komento',
     toolbarAnnotationsNote: 'Tala',
     toolbarAnnotationsText: 'Teksto',
-    toolbarAnnotationsAnchoredText: 'Nakaangklang Teksto',
-    toolbarAnnotationsAnchoredNote: 'Nakaangklang Tala',
     toolbarAnnotationsArrow: 'Palaso',
     toolbarAnnotationsArrowUp: 'Palaso Pataas',
     toolbarAnnotationsArrowDown: 'Palaso Pababa',

@@ -55,8 +55,6 @@ const MINIMAL_ANNOTATIONS = {
     comment: { type: 'comment', x: X_MID, y: 50, text: 'Comment' },
     callout: { type: 'callout', start: { x: X_START, y: 30 }, end: { x: X_END, y: 70 }, text: 'Callout' },
     note: { type: 'note', x: X_MID, y: 50, text: 'Note' },
-    'anchored-text': { type: 'anchored-text', x: { ratio: 0.3 }, y: { ratio: 0.6 }, text: 'Anchored Text' },
-    'anchored-note': { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Anchored Note' },
     'arrow-up': { type: 'arrow-up', x: X_MID, y: 50 },
     'arrow-down': { type: 'arrow-down', x: X_MID, y: 50 },
     'date-range': { type: 'date-range', start: { x: X_START, y: 30 }, end: { x: X_END, y: 70 } },
@@ -110,12 +108,6 @@ const RICH_ANNOTATIONS = [
     {
         ...MINIMAL_ANNOTATIONS.note,
         marker: { fill: 'yellow', label: { text: 'N' } },
-        background: { fill: 'black', stroke: 'white' },
-    },
-    {
-        ...MINIMAL_ANNOTATIONS['anchored-note'],
-        color: 'green',
-        fontSize: 18,
         background: { fill: 'black', stroke: 'white' },
     },
     { ...MINIMAL_ANNOTATIONS.callout, fontSize: 20, fill: 'cyan', visible: false },

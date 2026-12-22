@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_ID_ID: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentar',
     toolbarAnnotationsNote: 'Catatan',
     toolbarAnnotationsText: 'Teks',
-    toolbarAnnotationsAnchoredText: 'Teks Tertambat',
-    toolbarAnnotationsAnchoredNote: 'Catatan Tertambat',
     toolbarAnnotationsArrow: 'Panah',
     toolbarAnnotationsArrowUp: 'Panah Atas',
     toolbarAnnotationsArrowDown: 'Panah Bawah',

@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_DA_DK: Record<string, string> = {
     toolbarAnnotationsSettings: 'Indstillinger',
     toolbarAnnotationsShapeAnnotations: 'Pile',
     toolbarAnnotationsText: 'Tekst',
-    toolbarAnnotationsAnchoredText: 'Fastgjort Tekst',
-    toolbarAnnotationsAnchoredNote: 'Fastgjort Note',
     toolbarAnnotationsTextAnnotations: 'Tekstantmærkninger',
     toolbarAnnotationsTextColor: 'Tekstfarve',
     toolbarAnnotationsTextSize: 'Tekststørrelse',

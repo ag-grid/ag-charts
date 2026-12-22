@@ -246,8 +246,6 @@ export const AG_CHARTS_LOCALE_PT_PT: Record<string, string> = {
     toolbarAnnotationsSettings: 'Configurações',
     toolbarAnnotationsShapeAnnotations: 'Setas',
     toolbarAnnotationsText: 'Texto',
-    toolbarAnnotationsAnchoredText: 'Texto Ancorado',
-    toolbarAnnotationsAnchoredNote: 'Nota Ancorada',
     toolbarAnnotationsTextAnnotations: 'Anotações de Texto',
     toolbarAnnotationsTextColor: 'Cor do Texto',
     toolbarAnnotationsTextSize: 'Tamanho do Texto',

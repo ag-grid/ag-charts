@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_LT_LT: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentaras',
     toolbarAnnotationsNote: 'Pastaba',
     toolbarAnnotationsText: 'Tekstas',
-    toolbarAnnotationsAnchoredText: 'Įtvirtintas tekstas',
-    toolbarAnnotationsAnchoredNote: 'Įtvirtinta pastaba',
     toolbarAnnotationsArrow: 'Rodyklė',
     toolbarAnnotationsArrowUp: 'Rodyklė aukštyn',
     toolbarAnnotationsArrowDown: 'Rodyklė žemyn',

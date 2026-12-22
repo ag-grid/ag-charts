@@ -154,8 +154,6 @@ export const AG_CHARTS_LOCALE_SR_RS: Record<string, string> = {
     toolbarAnnotationsComment: 'Коментар',
     toolbarAnnotationsNote: 'Белешка',
     toolbarAnnotationsText: 'Текст',
-    toolbarAnnotationsAnchoredText: 'Усидрени текст',
-    toolbarAnnotationsAnchoredNote: 'Усидрена белешка',
     toolbarAnnotationsArrow: 'Стрелица',
     toolbarAnnotationsArrowUp: 'Стрелица нагоре',
     toolbarAnnotationsArrowDown: 'Стрелица надоле',

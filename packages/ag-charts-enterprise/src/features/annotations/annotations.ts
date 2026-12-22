@@ -69,10 +69,10 @@ import { DEFAULT_MAGNET, applyMagnet, resolveMagnetRange } from './utils/magnet'
 import { getMagnetPoints } from './utils/magnetSeries';
 import { getGroupingValue } from './utils/scale';
 import { captureColor } from './utils/styles';
-import { isAnchoredType, isEphemeralType, isEventMarkerType, isTextType } from './utils/types';
+import { isEphemeralType, isEventMarkerType, isTextType } from './utils/types';
 import { updateAnnotation } from './utils/update';
 import { validateDatumPoint } from './utils/validation';
-import { invertCoords, toSeriesAreaRatios } from './utils/values';
+import { invertCoords } from './utils/values';
 
 const { InteractionState, keyProperty, valueProperty, DataSet } = _ModuleSupport;
 
@@ -411,11 +411,6 @@ export class Annotations extends AbstractModuleInstance {
             },
 
             create: (type: AnnotationType, datum: AnnotationDatum) => {
-                if (isAnchoredType(datum)) {
-                    const context = this.getAnnotationContext();
-                    if (!context) return;
-                    Object.assign(datum, toSeriesAreaRatios(datum, context));
-                }
                 this.createAnnotation(type, datum);
             },
 
