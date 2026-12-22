@@ -36,10 +36,10 @@ describe('charts theme builder presets', () => {
                 baseTheme,
                 params: {},
                 palette: getPalette(baseTheme),
-                patternFills: true,
+                accessibleStyling: true,
             });
         }
-        expect(PRESETS.filter(({ patternFills }) => patternFills).map(({ id }) => id)).toEqual([
+        expect(PRESETS.filter(({ accessibleStyling }) => accessibleStyling).map(({ id }) => id)).toEqual([
             'accessible-light',
             'accessible-dark',
         ]);

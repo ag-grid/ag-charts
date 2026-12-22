@@ -8,7 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME_NAME, getPalette } from './chartsTheme';
 import { validateChartsThemeCode } from './chartsThemeImport';
 import { type ChartsThemeSelection, renderChartsThemeCode, toChartTheme } from './chartsThemeOutput';
-import { getStoredPalette, getStoredPatternFills, setStoredPalette, setStoredPatternFills } from './paletteModel';
+import {
+    getStoredAccessibleStyling,
+    getStoredPalette,
+    setStoredAccessibleStyling,
+    setStoredPalette,
+} from './paletteModel';
 import { getImportedBaseTheme, getSelectedPresetId, setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 // Side-effect import, as in the builder itself: it points the shared param model
 // at AG Charts' params, which everything below reads through.
@@ -38,7 +43,7 @@ const selectionFromStore = (store: Store): ChartsThemeSelection => ({
     baseTheme: getImportedBaseTheme(store) ?? DEFAULT_THEME_NAME,
     params: paramValues(store),
     palette: getStoredPalette(store) ?? EMPTY_PALETTE,
-    patternFills: getStoredPatternFills(store),
+    accessibleStyling: getStoredAccessibleStyling(store),
 });
 
 const importInto = (store: Store, code: string): ValidationResult => {
@@ -231,38 +236,53 @@ describe('importing an AG Charts theme', () => {
         expect(store.get(paramModel('menuBorder').valueAtom)).toEqual({ color: '#1E293B', width: 2 });
     });
 
-    it('reads pattern fills back as their colours, with the pattern switch on', () => {
+    it('reads pattern fills back as their colours, with accessible styling on', () => {
         const exported = {
             baseTheme: 'ag-opal' as const,
             params: {},
             palette: getPalette('ag-opal'),
-            patternFills: true,
+            accessibleStyling: true,
         };
         const store = createStore();
         const result = importInto(store, renderChartsThemeCode(exported));
 
         expect(result.status).toBe('success');
-        expect(summaryOf(result)).toBe('Found a palette with pattern fills and the ag-opal base theme');
-        expect(getStoredPatternFills(store)).toBe(true);
+        expect(summaryOf(result)).toBe('Found a palette with accessible styling and the ag-opal base theme');
+        expect(getStoredAccessibleStyling(store)).toBe(true);
         expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
     });
 
-    it('reads back pattern fills over a base theme without them, solid markers and all', () => {
-        const exported = { ...CUSTOMISED, patternFills: true };
+    it('reads back an accessible base theme with accessible styling off', () => {
+        const exported = {
+            baseTheme: 'ag-opal' as const,
+            params: {},
+            palette: getPalette('ag-opal'),
+            accessibleStyling: false,
+        };
         const store = createStore();
         const result = importInto(store, renderChartsThemeCode(exported));
 
         expect(warningsOf(result)).toEqual([]);
-        expect(getStoredPatternFills(store)).toBe(true);
+        expect(getStoredAccessibleStyling(store)).toBe(false);
         expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
     });
 
-    it('turns the pattern switch off for a theme without patterns', () => {
+    it('reads back accessible styling over a base theme without it, solid markers and all', () => {
+        const exported = { ...CUSTOMISED, accessibleStyling: true };
         const store = createStore();
-        setStoredPatternFills(store, true);
+        const result = importInto(store, renderChartsThemeCode(exported));
+
+        expect(warningsOf(result)).toEqual([]);
+        expect(getStoredAccessibleStyling(store)).toBe(true);
+        expect(toChartTheme(selectionFromStore(store))).toEqual(toChartTheme(exported));
+    });
+
+    it('turns accessible styling off for a theme without patterns', () => {
+        const store = createStore();
+        setStoredAccessibleStyling(store, true);
         importInto(store, "export const myTheme = { palette: { fills: ['#FF0000'] } };");
 
-        expect(getStoredPatternFills(store)).toBe(false);
+        expect(getStoredAccessibleStyling(store)).toBe(false);
     });
 
     it('says nothing about an empty box', () => {
