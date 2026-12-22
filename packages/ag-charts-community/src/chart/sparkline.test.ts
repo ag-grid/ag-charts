@@ -307,25 +307,55 @@ describe('Sparkline', () => {
         });
     });
 
-    describe('bar sparkline that fills the structural cache (AG-19717)', () => {
-        beforeEach(__clearStructuralCacheForTests);
+    describe('bar sparklines that share a structural cache entry (AG-19717)', () => {
+        setupMockConsole({ includeAllLevels: true });
+
+        let cachedChart: Chart | undefined;
+        let restoreAgChartsDebug: () => void;
+
+        beforeEach(() => {
+            __clearStructuralCacheForTests();
+            restoreAgChartsDebug = setAgChartsDebug('opts');
+        });
+
+        afterEach(() => {
+            cachedChart?.destroy();
+            cachedChart = undefined;
+            restoreAgChartsDebug();
+        });
+
+        const cacheLookups = () =>
+            (console.log as Mock).mock.calls
+                .filter(([prefix]) => prefix === '[CACHE] StructuralOptions')
+                .map(([, result]) => result);
 
         it.each<[string, AgSparklineOptions]>([
             ['no label', { type: 'bar' }],
             ['a label', { type: 'bar', label: { enabled: true, placement: 'outside-end' } }],
             ['a highlight stroke width', { type: 'bar', highlight: { highlightedItem: { strokeWidth: 3 } } }],
-        ])('draws its bars without an error with %s', async (_name, options) => {
-            const instance = AgCharts.__createSparkline({
-                ...options,
-                fill: '#00ff00',
-                data: [10, 30, 20, 40],
-                width: 200,
-                height: 100,
-            } as AgSparklineOptions);
-            chart = deproxy(instance);
+        ])('draw the same bars without an error with %s', async (_name, options) => {
+            const createSparkline = () =>
+                deproxy(
+                    AgCharts.__createSparkline({
+                        ...options,
+                        fill: '#00ff00',
+                        data: [10, 30, 20, 40],
+                        width: 200,
+                        height: 100,
+                    } as AgSparklineOptions)
+                );
+            chart = createSparkline();
             await waitForChartStability(chart);
+            // The first chart is still in use, so the pool cannot hand it out again.
+            cachedChart = createSparkline();
+            await waitForChartStability(cachedChart);
 
-            expect(countChartPixels(chart, [0, 255, 0, 255])).toBeGreaterThan(0);
+            expect(cachedChart).not.toBe(chart);
+            expect(cacheLookups()).toEqual(['miss', 'hit']);
+
+            const barPixels = countChartPixels(chart, [0, 255, 0, 255]);
+            expect(barPixels).toBeGreaterThan(0);
+            expect(countChartPixels(cachedChart, [0, 255, 0, 255])).toBe(barPixels);
             expect(console.error).not.toHaveBeenCalled();
         });
     });
