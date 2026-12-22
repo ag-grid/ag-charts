@@ -3,6 +3,7 @@ import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { NormalisedSeriesTooltipOptions } from 'ag-charts-core';
+import type { AgSparklineOptions } from 'ag-charts-types';
 
 import { AgCharts } from '../api/agCharts';
 import { __clearStructuralCacheForTests } from '../module/optionsStructuralCache';
@@ -14,6 +15,7 @@ import { getSeriesAt, getSeriesOptions, setAgChartsDebug } from './test/seriesAc
 import {
     IMAGE_SNAPSHOT_DEFAULTS,
     compareImageSnapshot,
+    countChartPixels,
     deproxy,
     setupMockCanvas,
     setupMockConsole,
@@ -302,6 +304,29 @@ describe('Sparkline', () => {
             containerA.remove();
             containerB.remove();
             chart = chartA;
+        });
+    });
+
+    describe('bar sparkline that fills the structural cache (AG-19717)', () => {
+        beforeEach(__clearStructuralCacheForTests);
+
+        it.each<[string, AgSparklineOptions]>([
+            ['no label', { type: 'bar' }],
+            ['a label', { type: 'bar', label: { enabled: true, placement: 'outside-end' } }],
+            ['a highlight stroke width', { type: 'bar', highlight: { highlightedItem: { strokeWidth: 3 } } }],
+        ])('draws its bars without an error with %s', async (_name, options) => {
+            const instance = AgCharts.__createSparkline({
+                ...options,
+                fill: '#00ff00',
+                data: [10, 30, 20, 40],
+                width: 200,
+                height: 100,
+            } as AgSparklineOptions);
+            chart = deproxy(instance);
+            await waitForChartStability(chart);
+
+            expect(countChartPixels(chart, [0, 255, 0, 255])).toBeGreaterThan(0);
+            expect(console.error).not.toHaveBeenCalled();
         });
     });
 
