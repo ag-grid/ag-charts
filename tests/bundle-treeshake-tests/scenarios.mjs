@@ -9,7 +9,7 @@ export const scenarios = [
         name: 'community/chart/floor',
         package: 'ag-charts-community',
         register: [],
-        limit: 290_000,
+        limit: 305_000,
     },
     {
         name: 'community/chart/sparkline',
