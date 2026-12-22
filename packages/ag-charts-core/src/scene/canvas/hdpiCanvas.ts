@@ -71,6 +71,7 @@ export class HdpiCanvas {
         element.width = deviceDimension(pixelRatio, width);
         element.height = deviceDimension(pixelRatio, height);
         context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        this.resetTextSpacing();
 
         element.style.width = width + 'px';
         element.style.height = height + 'px';
@@ -107,5 +108,16 @@ export class HdpiCanvas {
         this.context.reset();
         this.context.verifyDepthZero?.();
         this.context.direction = this.direction;
+        this.resetTextSpacing();
+    }
+
+    /**
+     * In Chromium, until these are set explicitly, assigning `context.font` applies the element's CSS
+     * `letter-spacing` and `word-spacing`, which our text measurement does not see. Resizing or resetting the
+     * canvas clears them.
+     */
+    private resetTextSpacing() {
+        this.context.letterSpacing = '0px';
+        this.context.wordSpacing = '0px';
     }
 }

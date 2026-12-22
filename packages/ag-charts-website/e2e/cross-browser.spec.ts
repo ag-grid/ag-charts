@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getChartState, setChartState } from './agE2E';
 import { expect, test } from './fixture';
 import { expectChartScreenshot } from './scene-capture';
-import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl } from './util';
+import { SELECTORS, gotoExample, setupIntrinsicAssertions, toExamplePageUrl, waitForAllChartUpdates } from './util';
 
 /**
  * Part B of the cross-browser e2e effort (AG-18059).
@@ -210,5 +210,37 @@ test.describe('cross-browser', () => {
 
         await setChartState(page, state);
         expect((await getChartState(page)).zoom).toEqual(state.zoom);
+    });
+
+    /**
+     * Canvas text is measured on a context that ignores page CSS, so it must be drawn without the page's text
+     * spacing too. Compares the canvas with itself, so it needs no per-engine baseline.
+     */
+    test('AG-19847 CSS text spacing does not reach canvas text', async ({ page }) => {
+        const { url } = toExamplePageUrl('annotations', 'simple-annotations', 'vanilla');
+        await gotoExample(page, url);
+
+        const canvas = page.locator(SELECTORS.canvas).first();
+        const capture = async () => {
+            await waitForAllChartUpdates(page);
+            return canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+        };
+        const canvasWidth = () => canvas.evaluate((element: HTMLCanvasElement) => element.width);
+
+        const viewport = page.viewportSize()!;
+        const initialWidth = await canvasWidth();
+        const initialImage = await capture();
+
+        await page.addStyleTag({
+            content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
+        });
+
+        // Resizing clears the canvas state and redraws all of the text.
+        await page.setViewportSize({ width: viewport.width - 100, height: viewport.height });
+        await expect.poll(canvasWidth).toBeLessThan(initialWidth);
+        await page.setViewportSize(viewport);
+        await expect.poll(canvasWidth).toBe(initialWidth);
+
+        await expect.poll(async () => (await capture()) === initialImage).toBe(true);
     });
 });
