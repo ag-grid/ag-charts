@@ -3,7 +3,7 @@ import { type PerWindowEntry, createPerWindowRegistry } from './perWindowRegistr
 
 /**
  * Safari includes page zoom in devicePixelRatio but not in the `resolution` media query, so zooming there fires no
- * media query change. Browsers fire a window `resize` on zoom, so that also triggers a devicePixelRatio re-check.
+ * media query change; browsers do fire a window `resize` on zoom, which re-checks devicePixelRatio.
  */
 
 type SharedCallback = (pixelRatio: number) => void;
@@ -12,17 +12,18 @@ interface SharedEntry extends PerWindowEntry<SharedCallback> {
     window: Window;
     pixelRatio: number;
     mediaQuery: MediaQueryList | undefined;
-    checkPixelRatio: () => void;
+    mediaQueryListener: () => void;
+    resizeListener: () => void;
 }
 
 function attachMediaQuery(entry: SharedEntry) {
     const mediaQuery = entry.window.matchMedia?.(`(resolution: ${entry.pixelRatio}dppx)`);
     entry.mediaQuery = mediaQuery;
-    mediaQuery?.addEventListener('change', entry.checkPixelRatio);
+    mediaQuery?.addEventListener('change', entry.mediaQueryListener);
 }
 
 function detachMediaQuery(entry: SharedEntry) {
-    entry.mediaQuery?.removeEventListener('change', entry.checkPixelRatio);
+    entry.mediaQuery?.removeEventListener('change', entry.mediaQueryListener);
     entry.mediaQuery = undefined;
 }
 
@@ -30,8 +31,6 @@ function checkSharedPixelRatio(entry: SharedEntry) {
     const pixelRatio = entry.window.devicePixelRatio;
     if (pixelRatio === entry.pixelRatio) return;
     entry.pixelRatio = pixelRatio;
-    detachMediaQuery(entry);
-    attachMediaQuery(entry);
     for (const cb of sharedRegistry.snapshot(entry)) {
         cb(pixelRatio);
     }
@@ -44,18 +43,23 @@ const sharedRegistry = createPerWindowRegistry<SharedCallback, SharedEntry>(
             pixelRatio: window.devicePixelRatio,
             mediaQuery: undefined,
             subscribers: new Set(),
-            // Named function so the listener is identifiable in flame graphs.
-            checkPixelRatio: function onPixelRatioChange() {
+            // Named functions so the listeners are identifiable in flame graphs.
+            mediaQueryListener: function onPixelRatioChange() {
+                detachMediaQuery(entry);
+                checkSharedPixelRatio(entry);
+                attachMediaQuery(entry);
+            },
+            resizeListener: function onWindowResize() {
                 checkSharedPixelRatio(entry);
             },
         };
         attachMediaQuery(entry);
-        window.addEventListener('resize', entry.checkPixelRatio);
+        window.addEventListener('resize', entry.resizeListener);
         return entry;
     },
     (entry) => {
         detachMediaQuery(entry);
-        entry.window.removeEventListener('resize', entry.checkPixelRatio);
+        entry.window.removeEventListener('resize', entry.resizeListener);
     },
     'PixelRatioObserver.shared'
 );
@@ -79,10 +83,13 @@ export class PixelRatioObserver {
     private sharedUnsubscribe: (() => void) | undefined = undefined;
 
     private readonly devicePixelRatioListener = () => {
-        if (!this.updatePixelRatio(this.agDocument.devicePixelRatio)) return;
-
         this.unregisterDevicePixelRatioListener();
+        this.checkPixelRatio();
         this.registerDevicePixelRatioListener();
+    };
+
+    private readonly checkPixelRatio = () => {
+        this.updatePixelRatio(this.agDocument.devicePixelRatio);
     };
 
     private readonly sharedListener = (pixelRatio: number) => {
@@ -101,9 +108,9 @@ export class PixelRatioObserver {
         if (this.shared) {
             this.observeShared();
         } else {
+            this.removeResizeListener ??= this.agDocument.attachListener('resize', this.checkPixelRatio);
+            this.checkPixelRatio();
             this.registerDevicePixelRatioListener();
-            this.removeResizeListener ??= this.agDocument.attachListener('resize', this.devicePixelRatioListener);
-            this.devicePixelRatioListener();
         }
     }
 
@@ -119,11 +126,10 @@ export class PixelRatioObserver {
     }
 
     private updatePixelRatio(pixelRatio: number) {
-        if (pixelRatio === this.devicePixelRatio) return false;
+        if (pixelRatio === this.devicePixelRatio) return;
 
         this.devicePixelRatio = pixelRatio;
         this.callback(pixelRatio);
-        return true;
     }
 
     private observeShared() {
