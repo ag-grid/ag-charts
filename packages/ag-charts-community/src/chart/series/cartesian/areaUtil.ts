@@ -7,7 +7,7 @@ import type {
     Segment,
     SizedPoint,
 } from 'ag-charts-core';
-import { SpanJoin, isScaleValid, spanRange } from 'ag-charts-core';
+import { SpanJoin, spanRange } from 'ag-charts-core';
 
 import type { NodeUpdateState } from '../../../motion/fromToMotion';
 import type { SeriesNodeStyleContext } from '../series';
@@ -18,6 +18,7 @@ import { CollapseMode, type SpanInterpolation, pairUpSpans } from './lineInterpo
 import {
     type LinePathSpan,
     type SpanAnimation,
+    pathAnimationStatus,
     pointsEq,
     prepareLinePathPropertyAnimation,
     prepareLinePathStrokeAnimationFns,
@@ -134,19 +135,8 @@ export function prepareAreaFillAnimationFns(
 }
 
 export function prepareAreaPathAnimation(newData: AreaSeriesNodeDataContext, oldData: AreaSeriesNodeDataContext) {
-    const isCategoryBased = newData.scales.x?.type === 'category';
-    const wasCategoryBased = oldData.scales.x?.type === 'category';
-    if (isCategoryBased !== wasCategoryBased || !isScaleValid(newData.scales.x) || !isScaleValid(oldData.scales.x)) {
-        // Not comparable.
-        return;
-    }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- widen literal so callers can still narrow against the full NodeUpdateState (incl. 'no-op')
-    let status: NodeUpdateState = 'updated' as NodeUpdateState;
-    if (oldData.visible && !newData.visible) {
-        status = 'removed';
-    } else if (!oldData.visible && newData.visible) {
-        status = 'added';
-    }
+    const status = pathAnimationStatus(newData, oldData);
+    if (status == null) return;
 
     const fillSpans = pairUpSpans(
         { scales: newData.scales, data: newData.fillData.spans },
