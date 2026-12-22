@@ -232,7 +232,7 @@ test.describe('cross-browser', () => {
             content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
         });
 
-        // Resizing resets the canvas state.
+        // Resizing redraws all of the text.
         await page.setViewportSize({ width: viewport.width - 100, height: viewport.height });
         await expect.poll(canvasWidth).toBeLessThan(initialWidth);
         await page.setViewportSize(viewport);
