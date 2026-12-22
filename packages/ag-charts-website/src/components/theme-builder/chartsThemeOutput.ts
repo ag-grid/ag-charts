@@ -13,7 +13,7 @@ import type {
     AgChartThemeParams,
 } from 'ag-charts-community';
 
-import { hasPatternFills, toPatternFills } from './chartsTheme';
+import { getSeriesStyles, hasPatternFills, toPatternFills } from './chartsTheme';
 
 /**
  * The outbound half of the shadow-theme adapter (see `chartsTheme.ts`): the
@@ -79,47 +79,61 @@ export type ChartsThemeSelection = {
     palette: Palette;
     /** Which way linked strokes move from their fill; see `useStrokeDirection`. */
     strokeDirection?: StrokeDirection;
-    /** Draw each series as the accessible themes do; see `toPatternFills`. */
-    patternFills?: boolean;
+    /** Draw each series as the accessible themes do: a pattern fill, line dash and marker shape of its own. */
+    accessibleStyling?: boolean;
 };
 
-const toChartThemePalette = (
-    palette: Palette,
-    strokeDirection: StrokeDirection | undefined,
-    patternFills: boolean | undefined
-): AgChartThemePalette => {
-    // Through `toThemePalette`, which drops the editor's own bookkeeping.
-    const themePalette = toThemePalette(palette, strokeDirection);
-    // The strokes stay: they still outline each series, as well as drawing its pattern.
-    return patternFills
-        ? { ...themePalette, fills: toPatternFills(themePalette.fills, themePalette.strokes) }
-        : themePalette;
+/** Opal's line dashes and marker shapes when on, or solid lines and circles when off, leaving out any the base theme already has. */
+const toSeriesStyles = (baseTheme: AgChartThemeName, accessibleStyling: boolean | undefined): AgChartThemePalette => {
+    const wanted = getSeriesStyles(accessibleStyling ? 'ag-opal' : 'ag-default');
+    const stock = getSeriesStyles(baseTheme);
+    return Object.fromEntries(
+        (Object.keys(wanted) as (keyof typeof wanted)[])
+            .filter((key) => JSON.stringify(wanted[key]) !== JSON.stringify(stock[key]))
+            .map((key) => [key, wanted[key]])
+    );
 };
 
-// A pattern is unreadable at marker size. The accessible themes fill markers solid
-// in its stroke colour; any other base theme has to be told to.
-const SOLID_MARKER_FILL = { fill: { type: 'solid' } } as const;
-const SOLID_MARKER_OVERRIDES: AgChartThemeOverrides = {
-    line: { series: { marker: SOLID_MARKER_FILL } },
-    area: { series: { marker: SOLID_MARKER_FILL } },
-    scatter: { series: SOLID_MARKER_FILL },
-    'radar-line': { series: { marker: SOLID_MARKER_FILL } },
-};
-
-export const toChartTheme = ({
+const toChartThemePalette = ({
     baseTheme,
-    params,
     palette,
     strokeDirection,
-    patternFills,
-}: ChartsThemeSelection): AgChartTheme => {
+    accessibleStyling,
+}: ChartsThemeSelection): AgChartThemePalette => {
+    // Through `toThemePalette`, which drops the editor's own bookkeeping.
+    const themePalette = toThemePalette(palette, strokeDirection);
+    return {
+        ...themePalette,
+        // The strokes stay: they still outline each series, as well as drawing its pattern.
+        ...(accessibleStyling ? { fills: toPatternFills(themePalette.fills, themePalette.strokes) } : {}),
+        ...toSeriesStyles(baseTheme, accessibleStyling),
+    };
+};
+
+// What the accessible themes do that another base theme must be told: a pattern is unreadable at
+// marker size, so markers are filled solid, and areas are told apart by pattern, not line dash.
+const SOLID_MARKER_FILL = { fill: { type: 'solid' } } as const;
+const SOLID_LINE = { lineDash: 'solid' } as const;
+const ACCESSIBLE_STYLING_OVERRIDES: AgChartThemeOverrides = {
+    line: { series: { marker: SOLID_MARKER_FILL } },
+    area: { series: { ...SOLID_LINE, marker: SOLID_MARKER_FILL } },
+    'range-area': { series: SOLID_LINE },
+    scatter: { series: SOLID_MARKER_FILL },
+    'radar-line': { series: { marker: SOLID_MARKER_FILL } },
+    'radar-area': { series: SOLID_LINE },
+};
+
+export const toChartTheme = (selection: ChartsThemeSelection): AgChartTheme => {
+    const { baseTheme, params, palette, accessibleStyling } = selection;
     const themeParams = toChartThemeParams(params);
     const hasPalette = !paletteIsEmpty(palette);
     return {
         baseTheme,
         ...(Object.keys(themeParams).length > 0 ? { params: themeParams } : {}),
-        ...(hasPalette ? { palette: toChartThemePalette(palette, strokeDirection, patternFills) } : {}),
-        ...(hasPalette && patternFills && !hasPatternFills(baseTheme) ? { overrides: SOLID_MARKER_OVERRIDES } : {}),
+        ...(hasPalette ? { palette: toChartThemePalette(selection) } : {}),
+        ...(hasPalette && accessibleStyling && !hasPatternFills(baseTheme)
+            ? { overrides: ACCESSIBLE_STYLING_OVERRIDES }
+            : {}),
     };
 };
 

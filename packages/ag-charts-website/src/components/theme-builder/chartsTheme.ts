@@ -9,7 +9,7 @@ import type { ParamType } from '@ag-website-shared/theming/api';
 import { type Theme, createPart, createSharedTheme } from 'ag-stack';
 
 import { _Theme } from 'ag-charts-community';
-import type { AgChartThemeName, AgPaletteColors, AgPatternColor } from 'ag-charts-community';
+import type { AgChartThemeName, AgChartThemePalette, AgPaletteColors, AgPatternColor } from 'ag-charts-community';
 
 import { themeLogger } from './themeLogger';
 
@@ -231,6 +231,20 @@ export const getShadowTheme = (themeName: AgChartThemeName): Theme => {
 
 export const hasPatternFills = (themeName: AgChartThemeName): boolean =>
     getThemeInstance(themeName).palette.fills.some(isPatternFill);
+
+type SeriesStyles = Pick<AgChartThemePalette, 'lineDashes' | 'markerShapes'>;
+const seriesStyles = new Map<AgChartThemeName, SeriesStyles>();
+
+/** The line dash and marker shape a theme gives each series in turn. */
+export const getSeriesStyles = (themeName: AgChartThemeName): SeriesStyles => {
+    let styles = seriesStyles.get(themeName);
+    if (!styles) {
+        const { lineDashes, markerShapes } = getThemeInstance(themeName).palette;
+        styles = { lineDashes, markerShapes };
+        seriesStyles.set(themeName, styles);
+    }
+    return styles;
+};
 
 /** `ag-opal`'s patterns, recoloured per series; `ag-opal-dark` shares them. */
 const PATTERN_TEMPLATES = getThemeInstance('ag-opal').palette.fills.filter(isPatternFill);

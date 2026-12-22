@@ -15,7 +15,7 @@ import { withSansFallback } from './fonts';
 import {
     completePalette,
     setStoredPalette,
-    usePatternFills,
+    useAccessibleStyling,
     useStoredPalette,
     useStrokeDirection,
 } from './paletteModel';
@@ -34,7 +34,7 @@ export const RootContainer = ({ initialPreset }: { initialPreset: ChartsPreset }
     const { overriddenParams } = useRenderedThemeInfo();
     const storedPalette = useStoredPalette();
     const strokeDirection = useStrokeDirection();
-    const [patternFills] = usePatternFills();
+    const [accessibleStyling] = useAccessibleStyling();
 
     const selectedPresetId = useSelectedPresetId();
     const preset = findPreset(selectedPresetId) ?? initialPreset;
@@ -56,9 +56,9 @@ export const RootContainer = ({ initialPreset }: { initialPreset: ChartsPreset }
             params: overriddenParams,
             palette: storedPalette ?? preset.palette,
             strokeDirection,
-            patternFills,
+            accessibleStyling,
         }),
-        [baseTheme, preset, overriddenParams, storedPalette, strokeDirection, patternFills]
+        [baseTheme, preset, overriddenParams, storedPalette, strokeDirection, accessibleStyling]
     );
     const previewTheme = useMemo(
         () => toChartTheme({ ...selection, params: withSansFallback(selection.params) }),

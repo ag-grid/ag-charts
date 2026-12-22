@@ -43,7 +43,7 @@ const Thumbnail = ({ preset }: Props) => {
                 baseTheme: preset.baseTheme,
                 params: withSansFallback(preset.params),
                 palette: preset.palette,
-                patternFills: preset.patternFills,
+                accessibleStyling: preset.accessibleStyling,
             }),
         }),
         [preset]

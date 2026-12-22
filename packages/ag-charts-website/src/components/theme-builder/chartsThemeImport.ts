@@ -17,7 +17,7 @@ import { _Theme } from 'ag-charts-community';
 import type { AgChartThemeName } from 'ag-charts-community';
 
 import { PUBLIC_PARAM_NAMES, isPatternFill } from './chartsTheme';
-import { setStoredPalette, setStoredPatternFills } from './paletteModel';
+import { setStoredAccessibleStyling, setStoredPalette } from './paletteModel';
 import { setImportedBaseTheme, setSelectedPresetId } from './presetModel';
 
 /**
@@ -58,15 +58,15 @@ const patternColors = (fill: unknown): { fill: string; stroke?: string } | undef
     return background == null ? undefined : { fill: background, stroke: asColor(fill.fill) ?? asColor(fill.stroke) };
 };
 
-type ImportedPalette = { palette: Palette | undefined; patternFills: boolean };
+type ImportedPalette = { palette: Palette | undefined; accessibleStyling: boolean };
 
-const NO_PALETTE: ImportedPalette = { palette: undefined, patternFills: false };
+const NO_PALETTE: ImportedPalette = { palette: undefined, accessibleStyling: false };
 
 /**
  * An `AgChartThemePalette` in the editor's shape. Fills and strokes are
  * index-paired, so a fill the editor cannot show - `fills` also admits gradients
  * and images - takes its stroke with it rather than shifting the rest along. A
- * pattern is read back as its colours, and turns the pattern switch on: the
+ * pattern is read back as its colours, and turns accessible styling on: the
  * builder draws every pattern its own way, as `toPatternFills` does.
  */
 const toEditorPalette = (value: unknown, warnings: string[]): ImportedPalette => {
@@ -81,7 +81,7 @@ const toEditorPalette = (value: unknown, warnings: string[]): ImportedPalette =>
     const strokes: string[] = [];
     const strokesDerived: boolean[] = [];
     let droppedFills = 0;
-    let patternFills = false;
+    let accessibleStyling = false;
     rawFills.forEach((rawFill, index) => {
         const pattern = patternColors(rawFill);
         const fill = pattern?.fill ?? asColor(rawFill);
@@ -89,7 +89,7 @@ const toEditorPalette = (value: unknown, warnings: string[]): ImportedPalette =>
             droppedFills++;
             return;
         }
-        patternFills ||= pattern != null;
+        accessibleStyling ||= pattern != null;
         fills.push(fill);
         // A palette may carry fills alone, and AG Charts then outlines each
         // series in the colour it would have derived anyway. A stroke it names is kept as chosen.
@@ -110,7 +110,7 @@ const toEditorPalette = (value: unknown, warnings: string[]): ImportedPalette =>
         ...accentEntries(value),
     };
 
-    return paletteIsEmpty(palette) ? NO_PALETTE : { palette, patternFills };
+    return paletteIsEmpty(palette) ? NO_PALETTE : { palette, accessibleStyling };
 };
 
 const accentEntries = (value: Record<string, unknown>) => {
@@ -150,7 +150,8 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
     const { [PALETTE_KEY]: rawPalette, [BASE_THEME_KEY]: rawBaseTheme, ...rawParams } = parseResult.params;
     const ownWarnings: string[] = [];
 
-    const { palette, patternFills } = rawPalette === undefined ? NO_PALETTE : toEditorPalette(rawPalette, ownWarnings);
+    const { palette, accessibleStyling } =
+        rawPalette === undefined ? NO_PALETTE : toEditorPalette(rawPalette, ownWarnings);
 
     let baseTheme: AgChartThemeName | undefined;
     if (rawBaseTheme !== undefined) {
@@ -168,7 +169,7 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
     const paramCount = Object.keys(preset.params).length;
     const found = [
         ...(paramCount > 0 ? [countedParams(paramCount)] : []),
-        ...(palette ? [patternFills ? 'a palette with pattern fills' : 'a palette'] : []),
+        ...(palette ? [accessibleStyling ? 'a palette with accessible styling' : 'a palette'] : []),
         ...(typeof baseTheme === 'string' ? [`the ${baseTheme} base theme`] : []),
     ];
 
@@ -186,7 +187,7 @@ export const validateChartsThemeCode = (code: string): ValidationResult => {
         // an import rather than a merge - and the four below go the same way.
         applyPreset(store, preset);
         setStoredPalette(store, palette);
-        setStoredPatternFills(store, patternFills);
+        setStoredAccessibleStyling(store, accessibleStyling);
         setImportedBaseTheme(store, baseTheme);
         setSelectedPresetId(store, null);
     };
