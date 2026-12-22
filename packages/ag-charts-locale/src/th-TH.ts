@@ -154,6 +154,8 @@ export const AG_CHARTS_LOCALE_TH_TH: Record<string, string> = {
     toolbarAnnotationsComment: 'ความคิดเห็น',
     toolbarAnnotationsNote: 'บันทึกย่อ',
     toolbarAnnotationsText: 'ข้อความ',
+    toolbarAnnotationsAnchoredText: 'ข้อความแบบตรึง',
+    toolbarAnnotationsAnchoredNote: 'บันทึกย่อแบบตรึง',
     toolbarAnnotationsArrow: 'ลูกศร',
     toolbarAnnotationsArrowUp: 'ลูกศรขึ้น',
     toolbarAnnotationsArrowDown: 'ลูกศรลง',

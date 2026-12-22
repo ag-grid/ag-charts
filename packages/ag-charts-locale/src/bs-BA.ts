@@ -153,6 +153,8 @@ export const AG_CHARTS_LOCALE_BS_BA: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentar',
     toolbarAnnotationsNote: 'Bilješka',
     toolbarAnnotationsText: 'Tekst',
+    toolbarAnnotationsAnchoredText: 'Usidreni tekst',
+    toolbarAnnotationsAnchoredNote: 'Usidrena bilješka',
     toolbarAnnotationsArrow: 'Strelica',
     toolbarAnnotationsArrowUp: 'Strelica gore',
     toolbarAnnotationsArrowDown: 'Strelica dolje',

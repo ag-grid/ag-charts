@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_SV_SE: Record<string, string> = {
     toolbarAnnotationsSettings: 'Inställningar',
     toolbarAnnotationsShapeAnnotations: 'Pilar',
     toolbarAnnotationsText: 'Text',
+    toolbarAnnotationsAnchoredText: 'Förankrad text',
+    toolbarAnnotationsAnchoredNote: 'Förankrad notering',
     toolbarAnnotationsTextAnnotations: 'Textnoteringar',
     toolbarAnnotationsTextColor: 'Textfärg',
     toolbarAnnotationsTextSize: 'Textstorlek',

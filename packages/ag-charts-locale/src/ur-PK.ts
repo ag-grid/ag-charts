@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_UR_PK: Record<string, string> = {
     toolbarAnnotationsSettings: 'ترتیبات',
     toolbarAnnotationsShapeAnnotations: 'تیر',
     toolbarAnnotationsText: 'متن',
+    toolbarAnnotationsAnchoredText: 'مقررہ متن',
+    toolbarAnnotationsAnchoredNote: 'مقررہ نوٹ',
     toolbarAnnotationsTextAnnotations: 'متن کے تشریحات',
     toolbarAnnotationsTextColor: 'متن کا رنگ',
     toolbarAnnotationsTextSize: 'متن کا سائز',

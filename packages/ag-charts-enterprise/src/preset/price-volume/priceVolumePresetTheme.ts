@@ -5,6 +5,8 @@ import type {
     AgAnnotationsThemeableOptions,
     AgFibonacciAnnotationStyles,
     AgMeasurerAnnotationStyles,
+    AgNoteAnnotationStyles,
+    AgTextAnnotationStyles,
     StrokeOptions,
     TextOptions,
     WithThemeParams,
@@ -73,6 +75,28 @@ const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     statistics: { ...MEASURER_STATISTICS_THEME },
 };
 
+const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
+    ...font,
+    ...axes,
+    handle: { ...handle },
+};
+
+const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
+    ...font,
+    ...axes,
+    color: { $ref: 'annotationTextboxTextColor' },
+    fill: { $ref: 'annotationColor' },
+    stroke: { $ref: 'chartBackgroundColor' },
+    strokeWidth: 1,
+    strokeOpacity: 1,
+    handle: { ...handle },
+    background: {
+        fill: { $ref: 'annotationTextboxBackgroundColor' },
+        stroke: { $ref: 'annotationTextboxBorderColor' },
+        strokeWidth: 1,
+    },
+};
+
 export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = {
     // Lines
     line: {
@@ -133,26 +157,10 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         handle: { ...handle },
         fill: { $ref: 'annotationColor' },
     },
-    note: {
-        ...font,
-        ...axes,
-        color: { $ref: 'annotationTextboxTextColor' },
-        fill: { $ref: 'annotationColor' },
-        stroke: { $ref: 'chartBackgroundColor' },
-        strokeWidth: 1,
-        strokeOpacity: 1,
-        handle: { ...handle },
-        background: {
-            fill: { $ref: 'annotationTextboxBackgroundColor' },
-            stroke: { $ref: 'annotationTextboxBorderColor' },
-            strokeWidth: 1,
-        },
-    },
-    text: {
-        ...font,
-        ...axes,
-        handle: { ...handle },
-    },
+    note: { ...noteAnnotation },
+    text: { ...textAnnotation },
+    'anchored-text': { ...textAnnotation },
+    'anchored-note': { ...noteAnnotation },
 
     // Shapes
     arrow: {

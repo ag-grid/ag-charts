@@ -64,6 +64,13 @@ export function convertValue(p: PointType | undefined, context: Pick<AnnotationA
     return scale.convert(value) + offset;
 }
 
+const SERIES_AREA_RATIOS: DataPoint = { x: { ratio: 0 }, y: { ratio: 0 } };
+
+/** The ratios of the series area at which the point falls, on each axis. */
+export function toSeriesAreaRatios(point: DataPoint, context: AnnotationContext) {
+    return invertCoords(convertPoint(point, context), context, SERIES_AREA_RATIOS);
+}
+
 /** The axis values at the coordinates, or for each axis anchored in `like`, the same kind of series area position. */
 export function invertCoords(coords: Point, context: AnnotationContext): { x: PointType; y: PointType };
 export function invertCoords(

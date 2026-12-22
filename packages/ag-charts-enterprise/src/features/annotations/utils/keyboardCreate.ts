@@ -17,6 +17,8 @@ const KEYBOARD_CREATE_SHAPES: Record<AnnotationType, KeyboardCreateShape> = {
     [AnnotationType.Comment]: 'point',
     [AnnotationType.Note]: 'point',
     [AnnotationType.Text]: 'point',
+    [AnnotationType.AnchoredText]: 'point',
+    [AnnotationType.AnchoredNote]: 'point',
     [AnnotationType.ArrowUp]: 'point',
     [AnnotationType.ArrowDown]: 'point',
 

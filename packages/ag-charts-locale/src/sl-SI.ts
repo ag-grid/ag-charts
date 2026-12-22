@@ -153,6 +153,8 @@ export const AG_CHARTS_LOCALE_SL_SI: Record<string, string> = {
     toolbarAnnotationsComment: 'Komentar',
     toolbarAnnotationsNote: 'Opomba',
     toolbarAnnotationsText: 'Besedilo',
+    toolbarAnnotationsAnchoredText: 'Zasidrano besedilo',
+    toolbarAnnotationsAnchoredNote: 'Zasidrana opomba',
     toolbarAnnotationsArrow: 'Puščica',
     toolbarAnnotationsArrowUp: 'Puščica navzgor',
     toolbarAnnotationsArrowDown: 'Puščica navzdol',

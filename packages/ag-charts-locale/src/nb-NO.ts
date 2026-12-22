@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_NB_NO: Record<string, string> = {
     toolbarAnnotationsSettings: 'Innstillinger',
     toolbarAnnotationsShapeAnnotations: 'Piler',
     toolbarAnnotationsText: 'Tekst',
+    toolbarAnnotationsAnchoredText: 'Forankret tekst',
+    toolbarAnnotationsAnchoredNote: 'Forankret notat',
     toolbarAnnotationsTextAnnotations: 'Tekstanmerkninger',
     toolbarAnnotationsTextColor: 'Tekstfarge',
     toolbarAnnotationsTextSize: 'Tekststørrelse',

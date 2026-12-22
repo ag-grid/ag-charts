@@ -245,6 +245,8 @@ export const AG_CHARTS_LOCALE_BG_BG: Record<string, string> = {
     toolbarAnnotationsSettings: 'Настройки',
     toolbarAnnotationsShapeAnnotations: 'Стрели',
     toolbarAnnotationsText: 'Текст',
+    toolbarAnnotationsAnchoredText: 'Закотвен Текст',
+    toolbarAnnotationsAnchoredNote: 'Закотвена Забележка',
     toolbarAnnotationsTextAnnotations: 'Текстови анотации',
     toolbarAnnotationsTextColor: 'Цвят на текста',
     toolbarAnnotationsTextSize: 'Размер на текста',

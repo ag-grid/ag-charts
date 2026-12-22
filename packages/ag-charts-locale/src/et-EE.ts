@@ -153,6 +153,8 @@ export const AG_CHARTS_LOCALE_ET_EE: Record<string, string> = {
     toolbarAnnotationsComment: 'Kommentaar',
     toolbarAnnotationsNote: 'Märkus',
     toolbarAnnotationsText: 'Tekst',
+    toolbarAnnotationsAnchoredText: 'Ankurdatud tekst',
+    toolbarAnnotationsAnchoredNote: 'Ankurdatud märkus',
     toolbarAnnotationsArrow: 'Nool',
     toolbarAnnotationsArrowUp: 'Nool üles',
     toolbarAnnotationsArrowDown: 'Nool alla',
