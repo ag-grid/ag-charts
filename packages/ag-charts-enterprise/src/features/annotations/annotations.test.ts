@@ -1652,7 +1652,7 @@ describe('Annotations', () => {
                 expect(shownTooltip()).toBeNull();
             });
 
-            it('neither selects nor drags a marker', async () => {
+            it('neither selects, deletes, cuts nor drags a marker', async () => {
                 await prepareFixedAxesChart([marker(0.5, { tooltip: 'Launch' })]);
                 const state = chart.getState().annotations;
                 const centre = markerCentre(0.5);
@@ -1660,6 +1660,17 @@ describe('Annotations', () => {
                 await clickAt(centre);
                 expect(shownTooltip()?.textContent).toBe('Launch');
                 expect(chartBody().querySelector('.ag-charts-floating-toolbar')).toBeNull();
+
+                for (const key of [
+                    { key: 'Delete', code: 'Delete' },
+                    { key: 'Backspace', code: 'Backspace' },
+                    { key: 'x', code: 'KeyX', ctrlKey: true },
+                ]) {
+                    await clickAt(centre);
+                    await keyDownAction(centre.x, centre.y, key)(chart);
+                    await waitForChartStability(chart);
+                    expect(chart.getState().annotations).toEqual(state);
+                }
 
                 await hoverAt(centre);
                 await dragAction(centre, { x: centre.x + 50, y: centre.y - 50 })(chart);

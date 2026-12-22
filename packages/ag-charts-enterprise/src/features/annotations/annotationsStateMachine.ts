@@ -339,6 +339,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
             return hasSettings(datum) && isWriteable(datum);
         };
         const guardActiveNotEphemeral = () => this.active != null && !isEphemeralType(this.datum);
+        const guardActiveRemovable = () => guardActiveNotEphemeral() && !this.datum?.readOnly;
         const guardHovered = () => this.hovered != null;
 
         super(States.Idle, {
@@ -382,7 +383,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                 },
 
                 cut: {
-                    guard: guardActiveNotEphemeral,
+                    guard: guardActiveRemovable,
                     action: () => {
                         this.copied = ctx.copy(this.active!);
                         deleteDatum();
@@ -528,7 +529,7 @@ class AnnotationsMainStateMachine extends StateMachine<States, AnnotationStateEv
                 },
 
                 delete: () => {
-                    if (this.active == null) return;
+                    if (this.active == null || this.datum?.readOnly) return;
                     ctx.delete(this.active);
                     if (isEphemeralType(this.datum)) return;
                     ctx.recordAction(`Delete ${this.datum?.type} annotation`);
